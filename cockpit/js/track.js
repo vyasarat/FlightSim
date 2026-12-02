@@ -9,7 +9,9 @@
 //
 // THE RUN: launch tower and its steep drop -> banked turn -> a full loop ->
 // FORK A (hands-off or held left: an easy S; held right: a double corkscrew)
-// -> a booster -> FORK B (the safe span, or the gap jump under an amber ring)
+// -> a booster -> FORK B (v234, three ways: straight on the plain span, held right
+// the gap jump under an amber ring, held left THE HUGE JUMP -- its own rollers, a
+// launcher, a 40 m void under the biggest ring, twice as high as the big jump)
 // -> over the sofa -> the spiral climb round the lamp -> a booster -> FORK C
 // (v140, three ways: straight on, held left a loop, held right the middle
 // jump) -> a drop and a booster -> FORK D (straight on two boosters and THE
@@ -30,12 +32,14 @@
 //   - THE SPEED STEPS are the car's own pair (speed.js): they scale his push,
 //     and between stepBoostMin and stepBoostMax the rollers. Every kicker and
 //     the ski-jump cap his speed (`capV`), so every step lands every jump.
-//   - HE CANNOT FALL OFF, except in two places: short of the landing at the gap
-//     jump, or out of a loop he came into too slowly (the track can push him
-//     round a loop, never pull him). Then he peels off, tumbles, goes bang --
+//   - HE CANNOT FALL OFF, except in two places: short of the landing at a jump,
+//     or out of a loop he came into too slowly (the track can push him round a
+//     loop, never pull him). Then he peels off, tumbles, goes bang --
 //     a machine, a toy car -- and comes back just before that section, free:
 //     at the start of the drop or the run of rollers that feeds it (two boosters
-//     end to end are one run), so he has the speed to go again.
+//     end to end are one run), so he has the speed to go again. Every jump is a
+//     way he chooses (v234: the huge jump is fork B held left); its rollers alone
+//     throw him over it, finger off too.
 //     Falling out of the loop is the best part; it costs nothing.
 //   - THE WAY OFF is an exit lane off the start deck, under a gantry with the
 //     motorway's icon: a full steer held right through the deck takes it, like
@@ -157,14 +161,14 @@ function tkSection(sec) {
 function tkLay(frame, sections, id) {
   const raw = [];                        // world points with the section they came from
   let P = frame.p.clone(), F = frame.f.clone(), U = frame.u.clone();
-  const gaps = [];
+  const gaps = [], gapSecs = [];
   sections.forEach((sec, si) => {
     const pts = tkSection(sec);
     const Lf = new THREE.Vector3().crossVectors(U, F).normalize();       // left
     const W = (a) => new THREE.Vector3().copy(P).addScaledVector(Lf, a[0]).addScaledVector(U, a[1]).addScaledVector(F, a[2]);
     const Wv = (a) => new THREE.Vector3().addScaledVector(Lf, a[0]).addScaledVector(U, a[1]).addScaledVector(F, a[2]).normalize();
     const world = pts.map(q => ({ p: W(q.p), up: Wv(q.up), sec: si, type: sec.type, cap: sec.capV || 0, col: sec.color || null }));
-    if (pts.gap) gaps.push(raw.length);  // the index where the void begins
+    if (pts.gap) { gaps.push(raw.length); gapSecs.push(sec); }  // the index where the void begins, and its section
     for (let i = raw.length ? 1 : 0; i < world.length; i++) raw.push(world[i]);
     // the end frame: the exact tangent, from the section's own curve
     P = world[world.length - 1].p.clone();
@@ -186,6 +190,7 @@ function tkLay(frame, sections, id) {
   for (const gi of gaps) { pieces.push(raw.slice(from, gi)); from = gi; }
   pieces.push(raw.slice(from));
   const out = pieces.map((pc, k) => tkResample(pc, id + (pieces.length > 1 ? ":" + k : "")));
+  gapSecs.forEach((sec, k) => { out[k].gapSec = sec; });        // a piece that ends at a gap knows the gap (its ring, its camera)
   return { pieces: out, end: { p: P, f: F, u: U } };
 }
 
@@ -492,19 +497,27 @@ function tkPoseRollers() {
 }
 
 // An amber ring standing over the middle of the gap, facing along it.
-// One over EVERY gap (v140: three jumps), bigger over a bigger jump.
+// One over EVERY gap (v140: three jumps), bigger over a bigger jump. A gap may
+// say its ring's size (`ring`, times TK.ringR, past the 1.8 the rule tops out
+// at) and how high its middle stands over the lip (`ringUp`: v234's huge jump
+// launches him steeply, and the ring stands where he flies). Such a ring is
+// made on the track's own stream (tkQuiet), after the others: the page's
+// stream sees nothing of it.
 function tkBuildRing(g) {
   trk.rings = [];
   const mat = new THREE.MeshBasicMaterial({ color: 0xffb43a, fog: false });
-  for (const a of trk.order.filter(p => p.gapTo)) {
-    const b = trk.segs[a.gapTo], p = a.S[a.S.length - 1], q = b.S[0];
-    const R = TK.ringR * clamp(Math.hypot(q.x - p.x, q.z - p.z) / 26, 1, 1.8);
+  const own = a => !!(a.gapSec && a.gapSec.ring);
+  const make = a => {
+    const b = trk.segs[a.gapTo], p = a.S[a.S.length - 1], q = b.S[0], G = a.gapSec || {};
+    const R = TK.ringR * (own(a) ? G.ring : clamp(Math.hypot(q.x - p.x, q.z - p.z) / 26, 1, 1.8));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.7 * R / TK.ringR, 10, 30), mat);
-    ring.position.set((p.x + q.x) / 2, Math.max(p.y, q.y) + R * 0.9, (p.z + q.z) / 2);
+    ring.position.set((p.x + q.x) / 2, Math.max(p.y, q.y) + (G.ringUp !== undefined ? G.ringUp : R * 0.9), (p.z + q.z) / 2);
     ring.rotation.y = Math.atan2(p.tx, p.tz);
     g.add(ring);
     trk.rings.push(ring);
-  }
+  };
+  for (const a of trk.order.filter(p => p.gapTo && !own(p))) make(a);
+  for (const a of trk.order.filter(p => p.gapTo && own(p))) tkQuiet(() => make(a));
   trk.ring = trk.rings[0] || null;
 }
 
@@ -517,6 +530,8 @@ function tkRideOf(id) {
   const def = TK.segments.find(d => d.id === id);
   if (!def) return null;
   const t = def.sections.map(s => s.type);
+  // (v234) the huge jump (a gap that names its own ring) draws its own, bigger picture
+  if (def.sections.some(s => s.type === "gap" && s.ring)) return "bigjump";
   return t.includes("gap") ? "jump" : t.includes("corkscrew") ? "spring" : t.includes("loop") ? "loop" : null;
 }
 function tkBuildSigns(g) {
@@ -540,6 +555,9 @@ function tkBuildSigns(g) {
     const panels = [];
     for (const w of ways) {
       if (!w.ride) continue;
+      // (v234) the huge jump's panel is made on the track's own stream (tkQuiet): a panel
+      // more at load would move every seeded thing after it
+      (w.ride === "bigjump" ? tkQuiet : (fn => fn()))(() => {
       // the group is turned to face him: in its frame +x is HIS RIGHT
       const cx = w.side * (S.panel / 2 + 1.5), cy = H + S.panel / 2 + 0.6;
       const p = new THREE.Mesh(new THREE.BoxGeometry(S.panel, S.panel, 0.5), panel); p.position.set(cx, cy, 0); gg.add(p);
@@ -552,12 +570,25 @@ function tkBuildSigns(g) {
       const ic = new THREE.Group(); ic.position.set(cx, cy + S.panel * 0.12, 0.4); gg.add(ic);
       if (w.ride === "loop") { const r = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.55, 8, 24), orange); ic.add(r); }
       else if (w.ride === "spring") { for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.4, 6, 18), orange); r.position.x = (k - 1) * 1.5; r.rotation.y = 0.5; ic.add(r); } }
+      else if (w.ride === "bigjump") {
+        // (round 3) the HUGE jump, to read BIG at a glance: a ramp standing almost upright, a high
+        // arc of white dots right up to the top of the panel, the car at its top, the landing far
+        // below -- the small jump's picture beside it stays low and flat
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.7, 0.3), orange); ramp.position.set(-w.side * 2.8, -1.1, 0); ramp.rotation.z = w.side * 1.25; ic.add(ramp);
+        for (const u of [0.08, 0.2, 0.55, 0.7, 0.84, 0.97]) {
+          const dot = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.3), ink);
+          dot.position.set(w.side * (-2.4 + 4.8 * u), 1.0 + 12.5 * u * (0.8 - u), 0); ic.add(dot);
+        }
+        const car = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.3), ink); car.position.set(-w.side * 0.48, 3.0, 0); ic.add(car);
+        const land = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 0.3), orange); land.position.set(w.side * 2.6, -2.2, 0); land.rotation.z = -w.side * 0.35; ic.add(land);
+      }
       else {
         // a ramp rising the way he goes, a gap, the landing falling away, the car over the gap
         const ramp = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 0.3), orange); ramp.position.set(-w.side * 2.4, -1.6, 0); ramp.rotation.z = w.side * 0.45; ic.add(ramp);
         const land = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 0.3), orange); land.position.set(w.side * 2.4, -1.8, 0); land.rotation.z = -w.side * 0.35; ic.add(land);
         const car = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.3), ink); car.position.set(0, 1.4, 0); ic.add(car);
       }
+      });
     }
     g.add(gg);
     trk.signs.push({ g: gg, seg: seg.id, s: at, panels });
@@ -801,9 +832,11 @@ function trackLeave() {
 }
 
 // ---- THE FRAME ------------------------------------------------------------------------
-const tkPose = { x: 0, y: 0, z: 0, T: new THREE.Vector3(0, 0, -1), N: new THREE.Vector3(0, 1, 0), spin: 0 };
+const tkPose = { x: 0, y: 0, z: 0, T: new THREE.Vector3(0, 0, -1), N: new THREE.Vector3(0, 1, 0), spin: 0,
+                 dT: null, dN: null, eT: new THREE.Vector3(), eN: new THREE.Vector3() };   // (v234) dT/dN: his drawn attitude, when it is eased
 function trackUpdate(dt) {
   trk.t += dt;
+  tkPose.dT = null; tkPose.dN = null;
   const P = TK.physics, touching = state.touching && !menuOpen(), bank = tkBank();
   state.phase = "TAXI";
   tkTrackHold(dt, touching, bank);
@@ -873,6 +906,19 @@ function trackUpdate(dt) {
           trk.seg = seg.id; trk.s = q.s; trk.v = Math.max(4, A.vx * q.tx + A.vy * q.ty + A.vz * q.tz); trk.air = null;
           thunk(); flags.trackGapLandings = (flags.trackGapLandings || 0) + 1;
           return tkRail(dt, touching, bank);
+        }
+      }
+      // (v234) a gap that eases his landing (`ease`, metres): over the last of them above the deck under him his DRAWN
+      // car turns from his flight to the landing's slope, so a steep descent meets the deck and does not go through
+      // it -- the drawing only: where he is, how fast and when he lands are untouched
+      if (A.ease) {
+        let q = null, bd = 1.0;
+        for (const s of seg.S) { const dx = A.x - s.x, dz = A.z - s.z, al = Math.abs(dx * s.tx + dz * s.tz);
+          if (al < bd && Math.abs(dx * s.tz - dz * s.tx) < TK.width / 2 + 1.2) { bd = al; q = s; } }
+        if (q && A.y - q.y < A.ease) {
+          const w = clamp(1 - (A.y - q.y) / A.ease, 0, 1);
+          tkPose.dT = tkPose.eT.copy(tkPose.T).lerp(tkV1.set(q.tx, q.ty, q.tz), w).normalize();
+          tkPose.dN = tkPose.eN.copy(tkPose.N).lerp(tkV1.set(q.nx, q.ny, q.nz), w).normalize();
         }
       }
     }
@@ -968,7 +1014,10 @@ function tkRail(dt, touching, bank) {
     const sg = trk.segs[trk.seg];
     if (q.cap && trk.v > q.cap) trk.v = q.cap;
     trk.air = { kind: st.off === "gap" ? "gap" : "ski", x: q.x, y: q.y, z: q.z, vx: q.tx * trk.v, vy: q.ty * trk.v, vz: q.tz * trk.v, t: 0,
-                to: sg.gapTo, retry: tkRetryFor(trk.seg, trk.s), spinRate: 0 };
+                to: sg.gapTo, retry: tkRetryFor(trk.seg, trk.s), spinRate: 0, side: (sg.gapSec && sg.gapSec.camSide) || 1, back: (sg.gapSec && sg.gapSec.camBack) || 0, up: sg.gapSec ? sg.gapSec.camUp : undefined,
+                look: !!(sg.gapSec && sg.gapSec.camSide), ease: (sg.gapSec && sg.gapSec.ease) || 0,
+                lag: (sg.gapSec && sg.gapSec.camLag) || 1, upLag: (sg.gapSec && sg.gapSec.camUpLag) || 1,
+                lead: (sg.gapSec && sg.gapSec.camLead) || 0, leadUp: (sg.gapSec && sg.gapSec.camLeadUp) || 0 };     // a jump that sets its camera looks along his flight, the horizon level
     whoosh();
     tkSync(trk.v);
     return;
@@ -1088,7 +1137,8 @@ function tkUpdateNet(dt) {
 // ---- the camera and the model: upside down with him, in both views ----------------------
 function trackCamera(dt) {
   const T = tkPose.T, N = tkPose.N;
-  trk.camUp.lerp(N, Math.min(1, TK.cam.upLag * dt)).normalize();
+  // (v234) off the huge jump the horizon stays level: up is the world's up, not his car's
+  trk.camUp.lerp(trk.air && trk.air.look ? tkV2.set(0, 1, 0) : N, Math.min(1, TK.cam.upLag * (trk.air && trk.air.look ? trk.air.upLag : 1) * dt)).normalize();
   camera.up.copy(trk.camUp);
   if (state.viewChase) {
     // On the rail the camera rides the track itself, `back` metres behind him
@@ -1102,15 +1152,19 @@ function trackCamera(dt) {
       // OFF A JUMP (v140): the camera swings out to his RIGHT (the outer side:
       // every jump branch is the right-hand way) and about level with him, so he
       // flies against the sky with the gap under him -- from right behind, a car
-      // in the air looks like a car on the track
-      const fl = Math.hypot(T.x, T.z) || 1, fx = T.x / fl, fz = T.z / fl, J = TK.cam.jump;
-      camDesired.set(tkPose.x - fx * J.back - fz * J.side, tkPose.y + J.up, tkPose.z - fz * J.back + fx * J.side);
+      // in the air looks like a car on the track. A gap may name the side and how
+      // far out (`camSide`, times `side`; v234's huge jump, held left at fork B:
+      // 0.4, out to his right -- the side the sun lights -- and inside its ring as
+      // he flies through, so the ring's near side never sweeps across him).
+      const fl = Math.hypot(T.x, T.z) || 1, fx = T.x / fl, fz = T.z / fl, J = TK.cam.jump, sd = J.side * (trk.air.side || 1), bk = trk.air.back || J.back;
+      camDesired.set(tkPose.x - fx * bk - fz * sd, tkPose.y + (trk.air.up !== undefined ? trk.air.up : J.up), tkPose.z - fz * bk + fx * sd);
     } else {
       camDesired.set(tkPose.x - T.x * TK.cam.back + N.x * TK.cam.up, tkPose.y - T.y * TK.cam.back + N.y * TK.cam.up, tkPose.z - T.z * TK.cam.back + N.z * TK.cam.up);
     }
     if (trk.lift || trk.bounce) camDesired.set(tkPose.x - T.x * TK.cam.back * 1.6, tkPose.y + TK.cam.up * 2, tkPose.z - T.z * TK.cam.back * 1.6);
-    camera.position.lerp(camDesired, Math.min(1, TK.cam.lag * dt));
-    if (trk.air && trk.air.kind !== "peel") lookV.set(tkPose.x + T.x * 8, tkPose.y + 1, tkPose.z + T.z * 8);   // him against the sky, the gap under him
+    camera.position.lerp(camDesired, Math.min(1, TK.cam.lag * (trk.air && trk.air.look ? trk.air.lag : 1) * dt));   // (v234) off the huge jump it swings out quicker: he leaves the screen's top otherwise
+    if (trk.air && trk.air.kind !== "peel" && trk.air.look) lookV.set(tkPose.x + T.x * trk.air.lead, tkPose.y + T.y * trk.air.leadUp + 1, tkPose.z + T.z * trk.air.lead);   // (v234) the huge jump: a little ahead of him, along his flight, up and down
+    else if (trk.air && trk.air.kind !== "peel") lookV.set(tkPose.x + T.x * 8, tkPose.y + 1, tkPose.z + T.z * 8);   // him against the sky, the gap under him
     else lookV.set(tkPose.x + T.x * 8 + N.x * 1.5, tkPose.y + T.y * 8 + N.y * 1.5, tkPose.z + T.z * 8 + N.z * 1.5);
     camera.lookAt(lookV);
     carHideCabin();
@@ -1133,7 +1187,7 @@ function trackCamera(dt) {
 }
 // the model's orientation: it faces -z, so its basis is (T x N, N, -T)
 function tkBasisQuat(out) {
-  const T = tkPose.T, N = tkPose.N;
+  const T = tkPose.dT || tkPose.T, N = tkPose.dN || tkPose.N;     // (v234) drawn: eased toward the landing, when it is
   tkV1.crossVectors(T, N).normalize();
   tkV2.copy(N); tkV3.copy(T).negate();
   tkM.makeBasis(tkV1, tkV2, tkV3);

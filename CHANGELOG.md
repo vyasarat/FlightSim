@@ -10,6 +10,36 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v234 (2026-11-17): the toy track's huge jump
+
+The second fork on the toy track has a third way. Straight on is the plain span, as before; held right is the small
+gap jump, as before; held LEFT -- a new way out on the open side -- is a huge jump: a run of spinning rollers throws
+him up a launcher, over a 40 m gap and through the biggest ring on the track, and he flies 33-40 m above the track he
+took off from -- more than twice as high as the big jump at the last fork takes him -- and 4.7-5.5 seconds in the air,
+coming down 47-62 m on, on a landing that falls away, where more rollers on the climb back carry him on to the sofa,
+and an S puts him back on the line. It goes up more than along: about half as far as the big jump, but much higher and
+longer in the air. Every ramp caps his speed, so the slow steps fly a little lower than the fast ones and every step
+lands it; with his finger OFF, its rollers alone carry him over, even from a standstill on them, and with the finger
+still off after he lands, the rollers on the climb carry him over the sofa too -- he is never left swinging in the dip
+(without those rollers he would be: checked). Only put on the launcher far too slowly does he fall short -- bang, and
+back just before its rollers, still on the left way, where he waits until the finger goes down. Off the jump the camera
+swings out to his right, the side the sun lights, a little above him and further back, keeping his whole car on the
+screen (left of the middle, clear of every button) and the horizon level, so he can see the ramp he lands on. He comes
+down steeply, and his car is drawn turning to meet the landing's slope over the last 8 m, so it lands on the deck instead
+of nosing 2 m into it (the drawing only: where and when he lands, and how fast, are unchanged). The
+fork's sign has a new left panel: a ramp standing almost upright, a high arc of dots to the top of the panel with the
+car at its top, and the landing far below; the small jump's picture beside it stays low and flat. Hands-off and held
+right, everything is as it was, to the hundredth of a metre per second, from the start to the net, and the cameras
+over the older jumps are unchanged frame for frame; held left, after the jump he reaches the sofa slower at the fast
+steps (up to 9.4 m/s at the top step) and from the next fork on within 0.4 m/s of before. The other toy cars go
+straight on and never take it. The jump's ring and its sign's picture are built so the game's random stream is
+untouched. Also checked now: lifting his finger on the climb into the first loop or the giant loop while riding a lap
+never makes him fall (144 tries, each seen off frame by frame); a staged fall no longer draws on the game's random
+numbers; the camera round the loops is tested against everything of the track (two old views where a fork sign or a
+clip stands in front of him for a moment are listed to fix); and the checks that cast rays now bring the track's
+positions up to date first -- without it, rings, signs and props they had not touched were treated as standing at the
+middle of the world.
+
 ## v233 (2026-11-17): the toy track's giant green loop
 
 The giant toy track has another loop, and it is the biggest thing on it: a green loop 48 m tall -- taller than the

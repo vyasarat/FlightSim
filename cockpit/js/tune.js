@@ -1172,7 +1172,7 @@ const TUNE = {
         { type: "corkscrew", len: 80, turns: 2, radius: 6 },
         { type: "sbend", len: 35, shift: 14 },
       ] },
-      { id: "main1", from: "A_safe", fork: { safe: "B_safe", stunt: "B_stunt", approach: 36 }, sections: [
+      { id: "main1", from: "A_safe", fork: { safe: "B_safe", stunt: "B_stunt", left: "B_huge", approach: 36 }, sections: [
         { type: "turn", angle: 180, radius: 36, bank: 30 },    // and round again, the other way: a snake
         { type: "straight", len: 12 },
         { type: "shelf", len: 28 },                            // through the bookshelf
@@ -1190,6 +1190,32 @@ const TUNE = {
         { type: "landing", len: 70, fall: 8 },
         { type: "straight", len: 30, climb: 5.6 },
         { type: "sbend", len: 35, shift: 14 },
+      ] },
+      // FORK B, held LEFT (v234): THE HUGE JUMP. Out on the open side, 24 m to his left;
+      // its own run of rollers, a launcher kicking him up steeply (capped, as every kicker),
+      // a 40 m void under the biggest ring -- set high (`ringUp`, metres over the lip) where
+      // he flies through it --, twice as high as the big jump takes him, a landing falling away, rollers
+      // on the climb back (he comes down steeply: they give him the speed for the sofa), and
+      // an S back on to the line: 210 m along like the other two ways, so it ends exactly
+      // where they do. Short of the landing he comes back at the start of its first rollers,
+      // on this way; they alone (finger off) throw him over. Off it the camera swings out to
+      // his RIGHT, the side the sun lights, nearer, further back and above him (`camSide`,
+      // `camBack`, `camUp`: inside the ring as he flies through it, and looking down on to
+      // where he lands), a little ahead of him (`camLead` along his flight, `camLeadUp` of
+      // it up and down: he sits left of the middle, and comes down to the right of it), the
+      // horizon held level; it swings out `camLag` and levels `camUpLag` times quicker than
+      // the rail's camera. Coming down steeply, his DRAWN car turns from his flight to the
+      // landing's slope over the last `ease` metres above it (physics untouched): nose-down
+      // all the way, it went through the deck before the landing caught him.
+      { id: "B_huge", from: "main1", merge: "main2", sections: [
+        { type: "sbend", len: 38, shift: 24 },
+        { type: "booster", len: 24 },
+        { type: "kicker", len: 16, rise: 7, lipSlope: 2.6, capV: 28 },
+        { type: "gap", len: 40, dy: -2, ring: 2.2, ringUp: 28, ease: 8,
+          camSide: 0.4, camBack: 20, camUp: 5, camLag: 2, camUpLag: 4, camLead: 4, camLeadUp: 2 },
+        { type: "landing", len: 44, fall: 9 },
+        { type: "booster", len: 10, climb: 4 },
+        { type: "sbend", len: 38, shift: -24 },
       ] },
       { id: "main2", from: "B_safe", fork: { safe: "C_safe", stunt: "C_jump", left: "C_loop", approach: 50 }, sections: [
         { type: "straight", len: 12 },
