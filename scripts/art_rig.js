@@ -6,12 +6,13 @@
 const path = require("path");
 const { serve } = require("./polish_check.js");
 
-async function launch() {
+// mode: "swiftshader" (the default: every render and pixel tool) or "metal" (harness_gl.js; run_module passes the
+// module's own, HARNESS_GL with the pixel and timing modules kept on SwiftShader)
+async function launch(mode) {
   const { chromium } = require("playwright-core");
   return chromium.launch({
     executablePath: process.env.CHROME_HEADLESS_SHELL,
-    args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
-           "--disable-dev-shm-usage", "--js-flags=--max-old-space-size=1024"],
+    args: require("./harness_gl.js").glArgs(mode || "swiftshader"),
   });
 }
 

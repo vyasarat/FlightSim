@@ -1393,8 +1393,10 @@ function picDiff(got, ref) {
 }
 
 // one row x orientation: its page, its cells in order, every clean start judged as the last thing's leftover
-async function runRow({ newPage, orient, size, m, out }) {
-  const { page, ctx } = await newPage(size[0], size[1]);
+// (SPEED, C4) `held`: the page the row before left, reused (its ctx kept open; see the row loop for which rows take a
+// fresh page and why). Returns the page for the next row to reuse.
+async function runRow({ newPage, orient, size, m, out, held }) {
+  const { page, ctx } = held || await newPage(size[0], size[1]);
   const exits = exitsOf(m, orient), seat = /Seat$/.test(m.id);
   let audio = (await page.evaluate(install, CFG)).audio;
   const cells = [];   // { exit, status: "ran"|"na"|"skip", ... }
@@ -1453,10 +1455,18 @@ async function runRow({ newPage, orient, size, m, out }) {
     prev = { exit: x, pt: ":next" };
     await clean();
   }
-  await ctx.close().catch(() => {});
   out.cells.push(...cells.map(c => ({ orient, mode: m.id, ...c })));
   out.readings.push(...readings); out.integrity.push(...integrity);
+  return { page, ctx };
 }
+
+// (SPEED, C4) the rows that take a page of their own, and why. None: with one page per orientation every check's name and
+// verdict, every failing key (KNOWN's, by name) and both matrix tables came out line for line as with a page per row
+// (evidence/speed/alone-c4-leave_matrix_checks.txt against bw-leave_matrix_checks-swiftshader.txt, lmcompare.js), in
+// 453 s for 631. Why none needs one: each row's first act is a JUDGED clean start whose leftovers are that row's own
+// "fresh" cell, the relaunch exit reloads the page itself, and install() is idempotent. A row whose subject is the first
+// start of a NEW page would belong here: name it, with why.
+const FRESH_ROWS = {};
 
 // every failing key: "<mode>/<exit><pt>/<kind>/<what>" (readings), "<mode>/<exit>/ran/<what>" (integrity)
 function failingKeys(out, orient) {
@@ -1707,7 +1717,15 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
   const out = { cells: [], readings: [], integrity: [] };
   const only = (process.env.LEAVE_ONLY || "").split(",").filter(Boolean);   // LEAVE_ONLY=heli,race: those rows (iterating; the pins go red)
   for (const [orient, size] of [["portrait", PORTRAIT], ["landscape", LANDSCAPE]]) {
-    for (const m of MODES.filter(q => !only.length || only.includes(q.id))) await runRow({ newPage, orient, size, m, out });
+    // (SPEED, C4) one page per orientation, not per row: every row begins with a JUDGED clean start (its "fresh"
+    // column: what is left after it is a leftover of that start, whatever came before), so a row does not need a page
+    // of its own -- LEAVE_FRESH=1 gives each row one again (to compare). A row in FRESH_ROWS still takes one: see there.
+    let held = null;
+    for (const m of MODES.filter(q => !only.length || only.includes(q.id))) {
+      if (held && (process.env.LEAVE_FRESH === "1" || FRESH_ROWS[m.id])) { await held.ctx.close().catch(() => {}); held = null; }
+      held = await runRow({ newPage, orient, size, m, out, held });
+    }
+    if (held) await held.ctx.close().catch(() => {});
   }
   for (const orient of ["portrait", "landscape"]) {
     console.log(`\nLEAVING MATRIX -- ${orient} ${(orient === "portrait" ? PORTRAIT : LANDSCAPE).join("x")}\n` + table(out, orient));

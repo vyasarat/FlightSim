@@ -265,9 +265,7 @@ nothing else can — paid for by cutting one.
 
 ## Testing habits
 
-- **Before every city release, drive it with a noisy finger** (`scripts/noisy_drive.js`, and
-  in the harness): five REAL minutes at 60 Hz by touch events, portrait, driving seat, one
-  finger wobbling, lifting and overshooting, through five held turns. Ship only on zero
+- **Before every city release, drive it with a noisy finger** (`scripts/noisy_drive.js`, by real touches; the harness dispatches the same touches in the page, shown frame-identical by `scripts/noisy_prove.js`): five minutes of driving at 60 Hz, every touch seen before its frame, portrait, driving seat, one finger wobbling, lifting and overshooting, through five held turns. Ship only on zero
   unintended or missed turns, zero bangs or touches, nothing off the road; run more seeds
   (`node scripts/noisy_drive.js 300 <seed>`) and **report the log, not the pass count**.
 - **A check that passes alone and fails in the full run is a harness bug, not an
@@ -289,8 +287,8 @@ nothing else can — paid for by cutting one.
 1. Work on `cockpit-3d`, keep `main` deployable, **fetch first**.
 2. Bump `CACHE_NAME` in `cockpit/sw.js` for any `cockpit/` change (root `sw.js` only when the
    root build changes) — the gate and `deploy.sh` refuse otherwise.
-3. Harness green: `CHROME_HEADLESS_SHELL=… NODE_PATH=… node scripts/headless_test.js` (~40 min,
-   prints the count): four shards on :8177-8180, then, ALONE, the checks that judge milliseconds
+3. Harness green: `CHROME_HEADLESS_SHELL=… NODE_PATH=… node scripts/headless_test.js` (~50 min,
+   prints the count): six shards on :8177-8182, then, ALONE, the checks that judge milliseconds
    (`SOLO`, `harness_shards.js`). Nothing else runs beside it; don't edit `cockpit/` while it
    runs. A race or track change also needs `scripts/race_sweep.js` (the gate demands it).
    **A background command, output to a file, its exit notifies you — never a waiter loop** (the

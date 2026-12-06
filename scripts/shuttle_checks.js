@@ -269,7 +269,9 @@ module.exports = async function shuttleChecks({ newPage, check, beat }) {
     !k.earth && k.puffs === 0 && !k.chutes && k.house !== "house" && k.stack && !k.numeral, JSON.stringify(k));
   check("shuttle: no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
   await page.close();
-  await shuttleHomeChecks({ newPage, check, beat });
+  // (SPEED) the rest of the shuttle is its own modules now, each on its own page(s): shuttle_home_checks,
+  // shuttle_noisy_checks, shuttle_round2_checks, shuttle_field_checks, shuttle_apron_checks -- all of them from
+  // the functions in this file, so nothing is copied
 };
 
 // ===========================================================================================================
@@ -592,6 +594,10 @@ async function shbNoisyFlights(page, list, beat) {
   return out;
 }
 
+// (round 2) what counts as a landing: anywhere on the airfield's measured flat (TUNE.shuttle.land.field); T is
+// { RL: TUNE.runwayLength, SH: TUNE.shuttle } read in the page (every shuttle module reads it so)
+const shbOnFieldOf = (T) => (td) => td && td.lat >= T.SH.land.field[td.idx].lat[0] && td.lat <= T.SH.land.field[td.idx].lat[1] && td.along >= -T.SH.land.fieldEnd[0] && td.along <= T.RL + T.SH.land.fieldEnd[1];
+
 // (round 3) what check o holds every noisy flight to, stated once (the release's report and the module ask the same)
 // The bounds (round 4), from all 22 flights on the final tree, run three times (a fresh page, and the module twice --
 // the same numbers each time): the longest try 108.0 s (seed 17, a wander hand from the hand-over to its bang), the
@@ -610,19 +616,35 @@ function shbNoisyOk(r, onField) {
   const letGoOk = !r.letGo || (after.length >= 1 && after.length <= NB.letGoN && after[after.length - 1].end === "td");
   return triesOk && bangsOk && landed && letGoOk && !r.inputTimeouts;   // (round 4: and every touch was seen before its frame)
 }
+// (SPEED) how the flights' touches were delivered, said from what each flight really did (r.input)
+function shbInputPhrase(noisy) {
+  const c = noisy.filter(r => r.input === "cdp").length, p = noisy.filter(r => r.input === "page").length;
+  return [c ? `${c} on real touch events` : "", p ? `${p} on the same touches dispatched in the page` : ""].filter(Boolean).join(", ") || "no flights";
+}
+// the real-input witness flew: on real touches, and it passed
+const shbWitnessOk = (noisy, onField) => noisy.some(r => r.seed === SHB_WITNESS && r.input === "cdp" && shbNoisyOk(r, onField));
 function shbNoisyReport(noisy) {
   const bangN = noisy.reduce((n, r) => n + r.bangs.length, 0), tries = noisy.flatMap(r => r.tries || []);
-  return `SHUTTLE NOISY FINGER (real touch events; ${noisy.length} flights, ${bangN} bangs in all; ${tries.length} tries, the longest ${Math.max(...tries.map(q => q.dur))} s, the farthest ${Math.max(...tries.map(q => q.far))} m from the path)\n` + noisy.map(r =>
-    `  seed ${String(r.seed).padStart(2)} ${r.to.padEnd(3)} ${r.vp} ${r.chase ? "chase" : "seat "} ${r.hand || "aim"}${r.letGoAt !== undefined ? " (lets go at " + r.letGoAt + " s)" : ""}: airport ${r.idx}${r.dz < 0 ? "-z" : "+z"}  rings at touchdown ${r.ringsAtTd}/${r.nRings}  bangs ${r.bangs.length}${r.bangs.length ? " " + JSON.stringify(r.bangs.map(b => ({ ph: b.ph, s: b.s, passed: b.passed, by: b.by, alarm: b.alarmLead }))) : ""}` +
+  return `SHUTTLE NOISY FINGER (${shbInputPhrase(noisy)}; ${noisy.length} flights, ${bangN} bangs in all; ${tries.length} tries, the longest ${Math.max(...tries.map(q => q.dur))} s, the farthest ${Math.max(...tries.map(q => q.far))} m from the path)\n` + noisy.map(r =>
+    `  seed ${String(r.seed).padStart(2)} ${r.input === "cdp" ? "real touches" : "in the page "} ${r.to.padEnd(3)} ${r.vp} ${r.chase ? "chase" : "seat "} ${r.hand || "aim"}${r.letGoAt !== undefined ? " (lets go at " + r.letGoAt + " s)" : ""}: airport ${r.idx}${r.dz < 0 ? "-z" : "+z"}  rings at touchdown ${r.ringsAtTd}/${r.nRings}  bangs ${r.bangs.length}${r.bangs.length ? " " + JSON.stringify(r.bangs.map(b => ({ ph: b.ph, s: b.s, passed: b.passed, by: b.by, alarm: b.alarmLead }))) : ""}` +
     `  retries ${JSON.stringify(r.retries.map(q => [q.ring, q.at]))}  TD ${r.td ? `${r.td.v} m/s sink ${r.td.sink} at ${r.td.along} m, ${r.td.lat} m off` : "NONE"}  stop ${r.stop ? r.stop.along + "/" + r.stop.lat : "-"}  pad ${!!r.pad}  ${r.t}s` +
     `\n      tries ${JSON.stringify((r.tries || []).map(q => [q.end, q.dur, q.far].concat(q.afterLetGo ? ["after let-go"] : [])))}  longest ${Math.max(0, ...(r.tries || []).map(q => q.dur))} s, farthest ${Math.max(0, ...(r.tries || []).map(q => q.far))} m` +
     (r.letGo ? `\n      let go at ${r.letGo.t} s: ${JSON.stringify(r.letGo)}` : "") + `\n      at the end: ${JSON.stringify(r.atEnd)}` +
     `\n      hand: ${r.log.filter(e => e.what === "lift").length} lifts, ${r.log.filter(e => e.what === "overshoot").length} overshoots, ${r.log.filter(e => e.what === "wander").length} wanders; first: ${JSON.stringify(r.log.slice(0, 4))}`).join("\n");
 }
 
-// one noisy flight from orbit to the pad, on real touch events (CDP), the hand seeded: "aim" toward the next ring
+// one noisy flight from orbit to the pad, on touch events (see `input` below), the hand seeded: "aim" toward the next ring
 // with its slop, or "wander" -- not aiming at all, a random drag held a second or three at a time
+// (SPEED) `input` (SHUTTLE_INPUT, else F.input, else "cdp" for SHB_WITNESS and "page" for the rest): "cdp" real touches through Chrome's input, each frame waiting
+// for its touches to arrive (Chrome hands them over on its own 60 Hz frame clock, so a flight runs at about real time);
+// "page" the same touches as DOM events dispatched in the frame's own step evaluate (noisy_drive.js fakeTouchInstall), as
+// fast as the page steps -- shuttle_trace.js shows the two the same, frame for frame (seeds 4, 17, 19: the stick he
+// is read and every position, heading and speed; 3.2x faster). SHB_WITNESS flies on real touches every run, the
+// real-input witness: Chrome's own touch path (trusted events, rAF alignment, implicit capture) stays in the module.
+const SHB_WITNESS = 1;
 async function shbNoisyFlight(page, F) {
+  const input = process.env.SHUTTLE_INPUT || F.input || (F.seed === SHB_WITNESS ? "cdp" : "page");
+  if (input === "page") await page.evaluate(require("./noisy_drive.js").fakeTouchInstall);
   const VP = F.vp === "land" ? [1024, 768] : [390, 844];
   await page.setViewportSize({ width: VP[0], height: VP[1] });
   await page.evaluate(() => window.dispatchEvent(new Event("resize")));
@@ -631,7 +653,9 @@ async function shbNoisyFlight(page, F) {
   const cdp = await page.context().newCDPSession(page);
   const geo = await page.evaluate(() => ({ W: innerWidth, H: innerHeight, span: Math.min(innerWidth, innerHeight), rx: TUNE.dragRangeX, ry: TUNE.dragRangeY }));
   const mul = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const send = (type, x, y) => type === "touchEnd" ? cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [] })
+  const pend = [];   // (input "page") this frame's touches, dispatched in its step's evaluate
+  const send = (type, x, y) => input === "page" ? (pend.push(type === "touchEnd" ? { type } : { type, x: Math.round(x), y: Math.round(y) }), Promise.resolve())
+    : type === "touchEnd" ? cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [] })
     : cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x: Math.round(x), y: Math.round(y), id: 1, radiusX: 8, radiusY: 8, force: 1 }] });
   const rand = mul(F.seed * 7919), log = [];
   await page.evaluate(() => { window.__shb.begin({}); window.__lp.api.clearStick(); });
@@ -654,9 +678,13 @@ async function shbNoisyFlight(page, F) {
               nextWander: 10 + rand() * 12, wanderUntil: -1, wander: [0, 0], ph: [rand() * 6.3, rand() * 6.3], f: [1.4 + rand(), 2.2 + rand()], cur: [0, 0], rnd: [0, 0], rndT: 0 };
   let t = 0, gone = false;
   const dt = 1 / 60;
+  // (SPEED) the hand's view of the next frame comes back with this frame's step -- one round trip a frame, not two.
+  // aim() only reads (where the next ring is from him), and nothing between a step and the next aim moves him, so
+  // it is the same value the separate call read (shuttle_trace.js: every frame the same, seeds 4, 17, 19).
+  let aNext = await page.evaluate(() => window.__shb.aim());
   for (let f = 0; f < 60 * 600; f++) {
     t += dt;
-    const a = await page.evaluate(() => window.__shb.aim());
+    const a = aNext;
     if (a.phase === "pad") break;
     // (round 3) the hand that lets go: from `letGo` s on, no finger at all
     if (F.letGo !== undefined && t >= F.letGo && !gone) {
@@ -690,18 +718,21 @@ async function shbNoisyFlight(page, F) {
         await sendSync("touchMove", H.ox + (H.cur[0] + over[0] + wob) * geo.span * geo.rx, H.oy - (H.cur[1] + over[1] + wobY) * geo.span * geo.ry);
       }
     } else if (H.down) { await sendSync("touchEnd"); H.down = false; }
-    const last = await page.evaluate(async ([dt, want]) => {
+    const last = await page.evaluate(async ([dt, want, evs]) => {
+      if (evs) window.__fakeTouch(evs);
       const IN = window.__shbIn, ok = () => IN.down >= want.down && IN.up >= want.up && IN.moves >= want.moves && (!want.pos || (IN.x === want.x && IN.y === want.y));
       if (!ok()) { IN.waits++; const t0 = Date.now(); while (!ok() && Date.now() - t0 < 3000) await new Promise(r => setTimeout(r, 1)); if (!ok()) IN.timeouts++; }
-      const R = window.__shb.step(dt); return { pad: !!R.pad };
-    }, [dt, want]);
+      const R = window.__shb.step(dt); return { pad: !!R.pad, aim: R.pad ? null : window.__shb.aim() };
+    }, [dt, want, input === "page" ? pend.splice(0) : null]);
     if (last.pad) break;
+    aNext = last.aim;
   }
   if (H.down) await sendSync("touchEnd");
+  if (pend.length) await page.evaluate((evs) => window.__fakeTouch(evs), pend.splice(0));
   await cdp.detach();
   const r = await page.evaluate(() => window.__shb.end());
   const IN1 = await page.evaluate(() => ({ waits: window.__shbIn.waits, timeouts: window.__shbIn.timeouts }));
-  return Object.assign(r, { seed: F.seed, to: F.to, vp: F.vp, chase: F.chase, hand: F.hand, letGoAt: F.letGo, log, inputTimeouts: IN1.timeouts - IN0.timeouts });
+  return Object.assign(r, { input, seed: F.seed, to: F.to, vp: F.vp, chase: F.chase, hand: F.hand, letGoAt: F.letGo, log, inputTimeouts: IN1.timeouts - IN0.timeouts });
 }
 
 async function shuttleHomeChecks({ newPage, check, beat }) {
@@ -825,7 +856,7 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
   }
   const onRwy = (td) => td && Math.abs(td.lat) <= T.RWW / 2 && td.along >= 0 && td.along <= T.RL;
   // (round 2) what counts as a landing: anywhere on the airfield's measured flat (TUNE.shuttle.land.field)
-  const onField = (td) => td && td.lat >= T.SH.land.field[td.idx].lat[0] && td.lat <= T.SH.land.field[td.idx].lat[1] && td.along >= -T.SH.land.fieldEnd[0] && td.along <= T.RL + T.SH.land.fieldEnd[1];
+  const onField = shbOnFieldOf(T);
   const landedOk = (r) => !r.noHome && r.idx === r.want[0] && r.dz === r.want[1] && r.bangs.length === 0 && r.ringsAtTd === r.nRings && r.tdGear >= 0.99 &&
     onRwy(r.td) && r.chuteFirstRoll > 0 && r.stop && r.stop.chuteGone && !r.stop.chuteDrawn && Math.abs(r.stop.lat) <= T.RWW / 2 && r.stop.along >= 0 && r.stop.along <= T.RL &&
     r.pad && r.pad.parked && r.pad.toPad < 30 && r.pad.whole && !r.pad.rings && !r.pad.gear && !r.pad.chute && !r.pad.heat && r.pad.edge === 0 && !r.pad.w &&
@@ -895,24 +926,6 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
     "held nose-down it dives in -- every bang with the alarm first and back at the last ring passed -- and the moment he lets go it lands, never stuck",
     [up, down].every(r => r.bangs.length >= 1 && r.bangs.every(b => b.alarmLead >= 0.5) && r.retries.length === r.bangs.length && r.retries.every(q => q.at < 1) && r.td && onField(r.td) && r.pad && r.pad.parked) && up.bangs.length === 2,
     JSON.stringify([up, down].map(r => ({ bangs: r.bangs, retries: r.retries, td: r.td, t: r.t }))));
-
-  // ---- o. the NOISY FINGER: real touch events -- aiming at the rings (wobbling, lifting, overshooting, wandering off),
-  // or (the "wander" hand) not aiming at all -- to California, New York and London, portrait and landscape, chase and
-  // seat. The module flies a spread of them; SHUTTLE_NOISY=full flies every one (the release's report).
-  const noisy = await shbNoisyFlights(page, shbNoisyList(), beat);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => window.dispatchEvent(new Event("resize")));
-  console.log(shbNoisyReport(noisy));
-  const NB = SHB_NOISY_BOUNDS;
-  check(`shuttle o: a NOISY finger on real touch events -- ${noisy.length} flights to ${[...new Set(noisy.map(r => r.to))].join("/")}, portrait and landscape, chase and seat, aiming at the rings or not aiming at all: ` +
-    `every TRY (the hand-over or a come-back, to a landing or a bang) ends inside ${NB.tryT} s and never goes more than ${NB.tryD} m from the path; every bang is announced (the alarm on at least 0.5 s before it), ` +
-    `comes back at the last ring passed on the path (or its top) and never inside 5 s of the last; every aiming hand lands on the airfield and is back on the pad inside 600 s; ` +
-    `and the hand that never aims, let go wherever it has left him, lands within ${NB.letGoN} tries of letting go and is back on the pad inside 600 s`,
-    noisy.every(r => shbNoisyOk(r, onField)), JSON.stringify(noisy.filter(r => !shbNoisyOk(r, onField)).map(r => ({ seed: r.seed, bangs: r.bangs, retries: r.retries, tries: r.tries, td: r.td, pad: !!r.pad, t: r.t, letGo: r.letGo, atEnd: r.atEnd }))));
-  // (round 4, S4) the speed brake's band is set from the aiming hands: none of them ever leaves it
-  const aimers = noisy.filter(r => r.hand !== "wander");
-  check(`shuttle o (band): no aiming hand ever goes further than glide.band (${T.SH.glide.band} m) from the path -- the speed brake's help is never taken from a boy aiming at the rings (the furthest: ${Math.max(...aimers.map(r => r.maxLat))} m)`,
-    aimers.length >= 6 && aimers.every(r => r.maxLat < T.SH.glide.band), JSON.stringify(aimers.map(r => [r.seed, r.maxLat])));
 
   // ---- s. the buttons, phase by phase, in portrait and landscape; no clash, nothing over a control; and the house is gone after the press
   const PIN = ["camBtn", "menuBtn", "viewBtn"];
@@ -998,7 +1011,35 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
     JSON.stringify(camRows));
   check("shuttle (way home): no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
   await page.close();
-  await shuttleRound2Checks({ newPage, check, onField, beat });
+}
+
+// (SPEED) o. the noisy finger, its own module (shuttle_noisy_checks) on its own page: it carried nothing from the
+// checks before it in shuttleHomeChecks (each flight sets its own viewport, view and orbit) and left nothing they read
+async function shuttleNoisyChecks({ newPage, check, beat }) {
+  const { page, errors } = await newPage(390, 844);
+  await page.evaluate(shbInstall);
+  const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, RWW: TUNE.runwayWidth, SH: TUNE.shuttle }));
+  const onField = shbOnFieldOf(T);
+  // ---- o. the NOISY FINGER: touch events (one flight real, see SHB_WITNESS) -- aiming at the rings (wobbling, lifting, overshooting, wandering off),
+  // or (the "wander" hand) not aiming at all -- to California, New York and London, portrait and landscape, chase and
+  // seat. The module flies a spread of them; SHUTTLE_NOISY=full flies every one (the release's report).
+  const noisy = await shbNoisyFlights(page, shbNoisyList(), beat);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+  console.log(shbNoisyReport(noisy));
+  const NB = SHB_NOISY_BOUNDS;
+  check(`shuttle o: a NOISY finger -- ${noisy.length} flights (${shbInputPhrase(noisy)}; the real-touch witness, seed ${SHB_WITNESS}, flown and passed) to ${[...new Set(noisy.map(r => r.to))].join("/")}, portrait and landscape, chase and seat, aiming at the rings or not aiming at all: ` +
+    `every TRY (the hand-over or a come-back, to a landing or a bang) ends inside ${NB.tryT} s and never goes more than ${NB.tryD} m from the path; every bang is announced (the alarm on at least 0.5 s before it), ` +
+    `comes back at the last ring passed on the path (or its top) and never inside 5 s of the last; every aiming hand lands on the airfield and is back on the pad inside 600 s; ` +
+    `and the hand that never aims, let go wherever it has left him, lands within ${NB.letGoN} tries of letting go and is back on the pad inside 600 s`,
+    noisy.every(r => shbNoisyOk(r, onField)) && shbWitnessOk(noisy, onField), JSON.stringify(noisy.filter(r => !shbNoisyOk(r, onField)).map(r => ({ seed: r.seed, bangs: r.bangs, retries: r.retries, tries: r.tries, td: r.td, pad: !!r.pad, t: r.t, letGo: r.letGo, atEnd: r.atEnd }))));
+  // (round 4, S4) the speed brake's band is set from the aiming hands: none of them ever leaves it
+  const aimers = noisy.filter(r => r.hand !== "wander");
+  check(`shuttle o (band): no aiming hand ever goes further than glide.band (${T.SH.glide.band} m) from the path -- the speed brake's help is never taken from a boy aiming at the rings (the furthest: ${Math.max(...aimers.map(r => r.maxLat))} m)`,
+    aimers.length >= 6 && aimers.every(r => r.maxLat < T.SH.glide.band), JSON.stringify(aimers.map(r => [r.seed, r.maxLat])));
+
+  check("shuttle o (noisy): no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
+  await page.close();
 }
 
 // ===========================================================================================================
@@ -1008,10 +1049,11 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
 // the pictures: his own body never over the dash from the seat, the seat stepping out for the boosters and the
 // tank, the tank seen apart, the chute clear of the ship, the burn seen, the hoops and the smoke out of his sky.
 // ===========================================================================================================
-async function shuttleRound2Checks({ newPage, check, onField, beat }) {
+async function shuttleRound2Checks({ newPage, check, beat }) {
   const { page, errors } = await newPage(390, 844);
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, RWW: TUNE.runwayWidth, SH: TUNE.shuttle }));
+  const onField = shbOnFieldOf(T);
 
   // ---- L1. the alarm IS the landing test: put on short final beside, short of and past the airfield and dived in, it
   // sounds before each bang; flown down hands-off (the module's hands-off flights) it never sounds; a rough touchdown on
@@ -1141,10 +1183,6 @@ async function shuttleRound2Checks({ newPage, check, onField, beat }) {
     sky.after.hoopsShown === sky.after.inRange && sky.after.inRange >= 3 && sky.after.firelit > 0 && sky.after.smokeShown > 0, JSON.stringify(sky));
   check("shuttle (round 2): no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
   await page.close();
-  await shuttleRound2Pictures({ newPage, check });
-  await shuttleRound2Files({ newPage, check });
-  await shuttleRound3Checks({ newPage, check, onField, beat });
-  await shuttleRound4Checks({ newPage, check, onField, beat });
 }
 
 // the pictures (round 2, render critic): one whole flight from the pad to the pad per view and orientation, measured by
@@ -1184,11 +1222,10 @@ async function shbSweepAirports(page, idxs, beat) {
 // v235 ROUND 3: the airfield measured and held (B1b), real touchdowns at its every edge rolling out to a stop (B1c),
 // the alarm at the field's edge in a flare (B1), and a wall on the field announced in the flare and rolling out (B1a).
 // ===========================================================================================================
-async function shuttleRound3Checks({ newPage, check, onField, beat }) {
+async function shuttleFieldSweepChecks({ newPage, check, beat }) {
   const { page, errors } = await newPage(390, 844);
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, SH: TUNE.shuttle }));
-  const SHL = T.SH.land, TO = { 0: { x: 0, z: -2000, heading: Math.PI }, 1: {}, 2: { x: 0, z: 5300, heading: Math.PI } };
 
   // ---- B1b / F1. the field, swept at every airport, him on short final there (shbSweepAirports)
   const sweeps = await shbSweepAirports(page, [0, 1, 2], beat);
@@ -1196,6 +1233,18 @@ async function shuttleRound3Checks({ newPage, check, onField, beat }) {
   console.log("SHUTTLE AIRFIELDS SWEPT (" + SWEEP_NAME + ")\n" + sweeps.map(r => `  airport ${r.idx} ${r.label} field x ${T.SH.land.field[r.idx].lat.join("..")}: ${r.nG} ground cells, ${r.nS} solid cells, ${r.nBad} bad ${JSON.stringify(r.byWhy)} x ${JSON.stringify(r.xs)} z ${JSON.stringify(r.zs)} ${JSON.stringify(r.first)}`).join("\n"));
   check("shuttle B1b (F1): every airport's landing field (TUNE.shuttle.land.field / fieldEnd) and its roll-out (to stopBy past the runway's end), and 20 m round both, " + SWEEP_NAME + ", is dry, flat within 1.5 m of the airport's height, and answers no to the shuttle's own three questions -- touchdown (solidQuery, anything at all), roll-out (resolveSolidWalls(shRollBase())'s query) and approach (solidCol to gearAgl)",
     sweeps.length === 3 && sweeps.every((r, i) => r.state.idx === i && r.state.ph === "final" && r.nG > 50000 && r.nS > 12000 && r.nBad === 0), JSON.stringify(sweeps));
+
+  check("shuttle B1b (round 3 sweep): no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
+  await page.close();
+}
+
+// (SPEED) round 3's touchdowns at the field's edges (B1c, B1 edge, B1a), apart from the sweep, on their own page
+async function shuttleRound3Checks({ newPage, check, beat }) {
+  const { page, errors } = await newPage(390, 844);
+  await page.evaluate(shbInstall);
+  const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, SH: TUNE.shuttle }));
+  const onField = shbOnFieldOf(T);
+  const SHL = T.SH.land, TO = { 0: { x: 0, z: -2000, heading: Math.PI }, 1: {}, 2: { x: 0, z: 5300, heading: Math.PI } };
 
   // put him low over a point of an airfield, wheels down, heading `out` of headTol off the runway's toward the side he
   // is on, and let him fly (or `hold` a bank away) until he stops, bangs or 60 s
@@ -1285,10 +1334,11 @@ async function shuttleRound3Checks({ newPage, check, onField, beat }) {
 // v235 ROUND 4: the apron trucks in the state he really leaves them in (F2), the arrow to a ring wholly off his
 // screen (F4), the speed brake's band read off w.k (S4), and the wheels coming down again after a come-back (S4).
 // ===========================================================================================================
-async function shuttleRound4Checks({ newPage, check, onField, beat }) {
+async function shuttleRound4Checks({ newPage, check, beat }) {
   const { page, errors } = await newPage(390, 844);
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, SH: TUNE.shuttle, hasTrucks: AIRPORTS.map((a, i) => !!airports.find(r => r.idx === i && r.vehicles.length)) }));
+  const onField = shbOnFieldOf(T);
   const SHL = T.SH.land, TO = { 0: { x: 0, z: -2000, heading: Math.PI }, 1: {}, 2: { x: 0, z: 5300, heading: Math.PI } };
 
   // a plane landed at airport A -- the harness's own arrival (headless_test.js "arrival"), moved to A -- its celebration
@@ -1407,6 +1457,16 @@ async function shuttleRound4Checks({ newPage, check, onField, beat }) {
   });
   check("shuttle F2: out of the shuttle nothing holds the trucks -- the plane landed at New York after it, they drive out to it as ever (within 40 m, the arrival check's own bound)",
     again.planeD.every(d => d < 40), JSON.stringify(again));
+
+  check("shuttle (round 4): no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
+  await page.close();
+}
+
+// (SPEED) round 4's arrow (F4) and speed brake (S4), apart from the apron trucks, on their own page
+async function shuttleArrowBrakeChecks({ newPage, check, beat }) {
+  const { page, errors } = await newPage(390, 844);
+  await page.evaluate(shbInstall);
+  const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, SH: TUNE.shuttle }));
 
   // ---- F4. the arrow to the next ring: up exactly while the ring is wholly off the picture (above the dash), pinned to
   // the picture's edge on the ring's side, pointing at it; gone when any of the ring is on screen
@@ -1533,7 +1593,7 @@ async function shuttleRound4Checks({ newPage, check, onField, beat }) {
   });
   check("shuttle S4: after a come-back the wheels are up and come down again by themselves WITH their sound -- the gear-down count and the gear sound each move by exactly one",
     gear.first.gear >= 1 && gear.back.gear === 0 && !gear.back.gearCalled && gear.again.gear >= 1 && gear.again.downs - gear.back.downs === 1 && gear.again.sounds - gear.back.sounds === 1, JSON.stringify(gear));
-  check("shuttle (round 4): no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
+  check("shuttle F4, S4 (round 4): no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
   await page.close();
 }
 
@@ -1732,6 +1792,17 @@ module.exports.shbNoisyOk = shbNoisyOk;
 module.exports.shbNoisyReport = shbNoisyReport;
 module.exports.SHB_NOISY_BOUNDS = SHB_NOISY_BOUNDS;
 module.exports.SHB_NOISY_ALL = SHB_NOISY_ALL;
+module.exports.shbInputPhrase = shbInputPhrase;
+module.exports.shbWitnessOk = shbWitnessOk;
 module.exports.shbInstall = shbInstall;
+module.exports.shbOnFieldOf = shbOnFieldOf;
+// (SPEED) the modules: shuttle_checks is this file's own export; the five others call these
+module.exports.shuttleHomeChecks = shuttleHomeChecks;
+module.exports.shuttleNoisyChecks = shuttleNoisyChecks;
+module.exports.shuttleRound2Checks = shuttleRound2Checks;
+module.exports.shuttleRound2Pictures = shuttleRound2Pictures;
+module.exports.shuttleRound2Files = shuttleRound2Files;
+module.exports.shuttleFieldSweepChecks = shuttleFieldSweepChecks;
 module.exports.shuttleRound3Checks = shuttleRound3Checks;
 module.exports.shuttleRound4Checks = shuttleRound4Checks;
+module.exports.shuttleArrowBrakeChecks = shuttleArrowBrakeChecks;
