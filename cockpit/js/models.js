@@ -115,6 +115,15 @@ function modelPrepare(key, scene) {
   const cfg = MODELS[key];
   const g = new THREE.Group();
   g.add(scene);
+  // (v235) `raw`: a file built in its own metres and frame to be put together with another (the shuttle's orbiter
+  // and stack): scaled whole, length / raw, and nothing else -- no turn, no recentre, no lift -- its named nodes kept
+  if (cfg.raw) {
+    scene.scale.multiplyScalar(cfg.length / cfg.raw);
+    scene.updateWorldMatrix(true, true);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+    g.userData.imported = key;
+    return g;
+  }
 
   // 1. orient: the long horizontal axis becomes Z, and the nose points -Z.
   //
@@ -545,8 +554,15 @@ function modelFindWheels(g, key) {
 
 function modelsPreload() {
   if (typeof THREE.GLTFLoader !== "function") { console.warn("models: no GLTFLoader"); return; }
-  const loader = new THREE.GLTFLoader();
-  for (const key of Object.keys(MODELS)) {
+  for (const key of Object.keys(MODELS)) if (!MODELS[key].lazy) modelLoad(key);
+}
+// One model, fetched and prepared. (v235) A `lazy` one is asked for here by its vehicle the first time he picks it.
+let modelLoader = null;
+function modelLoad(key) {
+  if (modelState[key] || typeof THREE.GLTFLoader !== "function") return;
+  if (!modelLoader) modelLoader = new THREE.GLTFLoader();
+  const loader = modelLoader;
+  {
     const cfg = MODELS[key];
     modelState[key] = "loading";
     loader.load(cfg.file, (gltf) => {
@@ -556,6 +572,8 @@ function modelsPreload() {
         flags.modelsLoaded = (flags.modelsLoaded || 0) + 1;
         // if he is already in this vehicle, swap the body in underneath him
         if (state.vehicleKey === key && typeof buildVehicleModel === "function") buildVehicleModel(key);
+        // (v235) ... or in the vehicle this file is a part of
+        if (cfg.forVehicle && state.vehicleKey === cfg.forVehicle && typeof buildVehicleModel === "function") buildVehicleModel(cfg.forVehicle);
         // The yacht is a place in the world as well as a thing he drives, and
         // the world copy is built long before the download lands. Without this
         // she keeps her block-built stand-in for ever while the boat he steps

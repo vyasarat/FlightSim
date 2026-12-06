@@ -54,12 +54,15 @@ const { launch, serve } = require("./art_rig.js");
     if (ok) pass++; else fail++;
     console.log(`${ok ? "PASS" : "FAIL"} ${label}${detail !== undefined ? "  " + (typeof detail === "string" ? detail : JSON.stringify(detail)) : ""}`);
   }
+  // (v235) the module's heartbeat, as headless_test.js hands it (there it feeds the stall watchdog): here a timed line
+  const T0 = Date.now();
+  const beat = (label) => console.log(`BEAT  ${path.basename(name, ".js")}: ${label}  (${((Date.now() - T0) / 1000).toFixed(0)} s)`);
   const SHOTS = path.resolve(__dirname, "..", "evidence", "module");
   require("fs").mkdirSync(SHOTS, { recursive: true });
   // (A1) a throw is one FAIL, `<module>: module threw`, the same guard the harness runs every module through
   // -- and then, here, the whole stack as before A1: this is the tool for hunting the throw (the harness log keeps the one line)
   const threw = await require("./harness_shards.js").guardModule(path.basename(name, ".js"),
-    () => require(name.startsWith("/") ? name : "./" + name)({ newPage, check, shots: SHOTS, viewports, perf }), check);
+    () => require(name.startsWith("/") ? name : "./" + name)({ newPage, check, shots: SHOTS, viewports, perf, beat }), check);
   if (threw) console.log(String(threw.stack || threw));
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close(); srv.close();

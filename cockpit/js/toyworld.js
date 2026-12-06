@@ -540,10 +540,12 @@ function twBuildTrail() {
 }
 const twTrailTint = new THREE.Color();
 function twUpdateTrails(dt) {
-  const T = TW.trails, flying = state.phase === 'AIRBORNE' && !state.exploding && !state.vp.rocket && !menuOpen();
+  const T = TW.trails, flying = state.phase === 'AIRBORNE' && !state.exploding && !state.vp.rocket && !state.vp.shuttle && !menuOpen();   // (v235: nor the shuttle, which has its own smoke)
   for (const c of toyWorld.clouds) {
     // (v208) and not in a race's sky: from a track kilometres off the haze made them white glyphs (race.js rcRaceDay)
-    c.g.visible = !(typeof raceOn === "function" && raceOn()) && Math.hypot(state.x - c.x, state.z - c.z) < TW.visibleRange;
+    // (v235) nor over the airport the shuttle is gliding home to: three hoops hung across its rings (shuttle.js shHidesHoops)
+    c.g.visible = !(typeof raceOn === "function" && raceOn()) && Math.hypot(state.x - c.x, state.z - c.z) < TW.visibleRange &&
+      !(typeof shHidesHoops === "function" && shHidesHoops(c.x, c.z));
     const inside = flying && Math.hypot(state.x - c.x, state.y - c.y, state.z - c.z) < (c.rainbow ? T.rainbowR : T.cloudR);
     if (inside && !c.inside) {
       toyWorld.trailColor = c.color; toyWorld.rainbow = c.rainbow;

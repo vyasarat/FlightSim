@@ -1169,11 +1169,12 @@ module.exports = async function fireworksBargeChecks({ newPage, check }) {
     // under the base, held under the picker and resumed), the lock and the race (they drive the digit: numShow). A new
     // hand-written count, or the sky class moved by anyone but the step, is red here: it goes on spCountStep, or this
     // list grows with its reason.
-    const ON_STEP = ["crane.js crane", "fireworksbarge.js fireworksBarge", "launchsite.js launchSite", "monstertruck.js monsterTruck", "rocketsled.js rocketSled"];
+    const ON_STEP = ["crane.js crane", "fireworksbarge.js fireworksBarge", "launchsite.js launchSite", "monstertruck.js monsterTruck", "rocketsled.js rocketSled",
+                     "shuttle.js shuttle"];   // v235: the shuttle's 3-2-1 on its pad is a held count on the step, like the launch pad's
     const BY_HAND = ["countdownTo marsbase.js marsBase", "countdownTo police.js police", "countdownTo setpieces.js carrier", "countdownTo setpieces.js demolition", "countdownTo setpieces.js towerCatch",
                      "numShow lock.js lock", "numShow race.js race"];
     // ... and who takes the sky class off: the step, each step-owner's reset (a count it holds when it is reset), the race (its own leave)
-    const SKY_OFF = ["crane.js", "fireworksbarge.js", "launchsite.js", "monstertruck.js", "race.js", "rocketsled.js", "setpieces.js"];
+    const SKY_OFF = ["crane.js", "fireworksbarge.js", "launchsite.js", "monstertruck.js", "race.js", "rocketsled.js", "setpieces.js", "shuttle.js"];   // v235: shReset, a step-owner's reset
     const who = { step: new Set(), hand: new Set(), clear: new Set(), skyOn: new Set(), skyOff: new Set() };
     for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".js"))) {
       const src = fs.readFileSync(path.join(dir, f), "utf8").split("\n");
@@ -1213,7 +1214,7 @@ module.exports = async function fireworksBargeChecks({ newPage, check }) {
     const owners = new Set([...ON_STEP.map(x => x.split(" ")[1]), ...BY_HAND.map(x => x.split(" ")[2])]);
     const strayClear = [...who.clear].filter(x => !owners.has(x.split(" ")[1]) || ![...ON_STEP, ...BY_HAND.map(y => y.split(" ").slice(1).join(" "))].includes(x));
     const skyOn = [...who.skyOn].filter(f => f !== "setpieces.js"), skyOff = [...who.skyOff].filter(f => !SKY_OFF.includes(f));
-    check("numeral (v230, B6 done): every point-and-count set-piece counts on the one step (spCountStep: the barge, the truck, the sled, the launch pad and the crane), the counts still written by hand are exactly the stated ones that are not point-and-count (the demolition, the tower catch, the carrier, the police, Mars, the lock, the race), the sky class goes up only in the step, and no one else clears or takes it down",
+    check("numeral (v230, B6 done): every point-and-count set-piece counts on the one step (spCountStep: the barge, the truck, the sled, the launch pad, the crane and the shuttle), the counts still written by hand are exactly the stated ones that are not point-and-count (the demolition, the tower catch, the carrier, the police, Mars, the lock, the race), the sky class goes up only in the step, and no one else clears or takes it down",
       same(who.step, ON_STEP) && same(who.hand, BY_HAND) && strayClear.length === 0 && skyOn.length === 0 && skyOff.length === 0,
       JSON.stringify({ step: [...who.step].sort(), hand: [...who.hand].sort(), strayClear, skyOn, skyOff }));
   }

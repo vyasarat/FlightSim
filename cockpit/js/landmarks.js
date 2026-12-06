@@ -577,6 +577,17 @@ function apPoseTruck(v) {
   o.w[0] = s; o.w[1] = 0; o.w[2] = c;
   solidBound3(v.solid);
 }
+// (v235 round 4) held at home, the parade over, while the shuttle is coming home to this airport (shuttle.js
+// shHoldsApron): a landing's celebration leaves them beside the plane on the runway's edge, and nothing else would
+// send them back before he rolled out among them. AT home, not driving there: the hold begins at the hand-over, in
+// orbit, a minute and more before he can reach the airfield, where no one can see them go. Nothing held once he is
+// out of the shuttle. True if it held them.
+function apronHeld(a) {
+  if (!(typeof shHoldsApron === "function" && shHoldsApron(a.idx))) return false;
+  if (a.twWelcome > 0) a.twWelcome = 0;
+  for (const v of a.vehicles) { v.tx = v.x = v.homeX; v.tz = v.z = v.homeZ; v.mesh.rotation.z = 0; v.mesh.rotation.y = 0; }   // (square, as built: along the runway)
+  return true;
+}
 function apronVehiclesTo(idx, toPlane) {
   const a = airports.find(r => r.idx === idx);
   if (!a) return;
@@ -882,6 +893,7 @@ function updateAirports(dt) {
     if (closeTower && a.flyby <= 0) a.flyby = 2.5;
     if (a.flyby > 0) { a.flyby -= dt; a.cab.material.color.setHex(Math.floor(a.flyby * 8) % 2 ? 0xfff3a8 : 0x2f3a48); if (a.flyby <= 0) a.cab.material.color.setHex(0x2f3a48); }
     // apron vehicles drive to their target (the parked plane or home)
+    apronHeld(a);
     for (const v of a.vehicles) {
       const dx = v.tx - v.x, dz = v.tz - v.z, d = Math.hypot(dx, dz);
       if (d > 0.5) {

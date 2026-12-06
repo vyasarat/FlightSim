@@ -60,6 +60,14 @@ function check(name, ok, extra) {
   harnessTick();
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`);
 }
+// (v235) a module's HEARTBEAT: a long stretch of work between two checks (one noisy flight, one airport's sweep) says
+// it is alive, so the stall watchdog below -- 20 minutes without a check is a hang -- reads it as progress, not a hang.
+// It feeds the watchdog and prints one `BEAT  ` line; it is not a check (the count reads PASS/FAIL lines only) and
+// moves no check's clock. Every module is handed it as `beat` (run_module.js hands the same).
+function beat(label) {
+  harnessTick();
+  console.log(`BEAT  ${curMod}: ${label}  (${((Date.now() - T0) / 1000).toFixed(0)} s)`);
+}
 
 const harnessMain = async () => {
   if (!SHELL) {
@@ -183,6 +191,7 @@ const harnessMain = async () => {
     }
     const before = new Set(liveCtxs), t = Date.now(), n0 = results.length;
     curMod = key;
+    opts = { ...opts, beat };
     if (process.env.HARNESS_TRACE) console.log(`TRACE ${key} at ${((t - T0) / 1000).toFixed(0)} s`);
     lastAt = t;
     // (v177) the solo phase gives each timing part a browser of its own and KILLS it after, rather
@@ -499,8 +508,8 @@ const harnessMain = async () => {
       const visible = [...sv.querySelectorAll(".card:not(.hiddenS)")];
       const hidden = [...sv.querySelectorAll(".card.hiddenS")];
       // Thirteen since v144: the rocket sled's card joined the picker (sledride.js); fourteen since v145,
-      // the wrecking-ball crane's (crane.js); fifteen since v146, the Cybertruck's; sixteen since v159, the Corvette's -- deliberate counts, not drift.
-      if (visible.length !== 16) return { ok: false, why: "visible=" + visible.length };
+      // the wrecking-ball crane's (crane.js); fifteen since v146, the Cybertruck's; sixteen since v159, the Corvette's; seventeen since v235, the space shuttle's -- deliberate counts, not drift.
+      if (visible.length !== 17) return { ok: false, why: "visible=" + visible.length };
       const sized = visible.every(c => {
         const r = c.getBoundingClientRect();
         return r.width >= 100 && r.height >= 100;
@@ -510,9 +519,9 @@ const harnessMain = async () => {
       const fromTune = hidden.every(c => window.__lp.TUNE.vehicles[c.dataset.v].hidden === true);
       // nothing is shelved any more: the helicopter came back off the shelf to fight
       // the rig fire. The TUNE.hidden mechanism itself is still exercised below.
-      return { ok: sized && hidden.length === 0 && hiddenGone && fromTune && keys.includes("fighter") && keys.includes("rocket") && keys.includes("helicopter") && keys.includes("car") && keys.includes("speedboat") && keys.includes("yacht") && keys.includes("monster") && keys.includes("heavy") && keys.includes("sled") && keys.includes("crane") && keys.includes("cybertruck") && keys.includes("corvette"), why: keys.join(",") + (hiddenGone ? "" : " HIDDEN CARDS STILL RENDER") };
+      return { ok: sized && hidden.length === 0 && hiddenGone && fromTune && keys.includes("fighter") && keys.includes("rocket") && keys.includes("helicopter") && keys.includes("car") && keys.includes("speedboat") && keys.includes("yacht") && keys.includes("monster") && keys.includes("heavy") && keys.includes("sled") && keys.includes("crane") && keys.includes("cybertruck") && keys.includes("corvette") && keys.includes("shuttle"), why: keys.join(",") + (hiddenGone ? "" : " HIDDEN CARDS STILL RENDER") };
     });
-    check("vehicles: picker shows all 16 incl the car, the Cybertruck (v146), the Corvette (v159), monster truck (v141), speedboat, yacht, helicopter, fighter, rocket, booster rocket (v142), rocket sled (v144), crane (v145) and starship; a TUNE.hidden card would not render at all", bootOk.ok, bootOk.why);
+    check("vehicles: picker shows all 17 incl the car, the Cybertruck (v146), the Corvette (v159), the space shuttle (v235), monster truck (v141), speedboat, yacht, helicopter, fighter, rocket, booster rocket (v142), rocket sled (v144), crane (v145) and starship; a TUNE.hidden card would not render at all", bootOk.ok, bootOk.why);
 
     const combos = await page.evaluate(() => {
       const vs = Object.values(window.__lp.TUNE.vehicles).filter(v => !v.hidden);
@@ -525,9 +534,10 @@ const harnessMain = async () => {
     // the rocket's own, so eleven distinct combinations; fourteen and twelve with the
     // crane (v145), deliberately -- parked for good, its row is its own. Fifteen with
     // the Cybertruck (v146) and still twelve: it drives on the car's own numbers. Sixteen
-    // with the Corvette (v159), still twelve, for the same reason.
-    check("vehicles: sixteen available, the Cybertruck and the Corvette on the car's numbers, car / monster / speedboat / yacht / fighter / rocket / starship / rocket sled / crane distinct, the airliners share stats and the booster rocket flies as the rocket",
-      combos.n === 16 && combos.uniq === 12, `n=${combos.n} uniq=${combos.uniq}`);
+    // with the Corvette (v159), still twelve, for the same reason. Seventeen with the space shuttle
+    // (v235), still twelve: its row carries the rocket's flight numbers (it flies a path, not them).
+    check("vehicles: seventeen available, the Cybertruck and the Corvette on the car's numbers, the space shuttle on the rocket's, car / monster / speedboat / yacht / fighter / rocket / starship / rocket sled / crane distinct, the airliners share stats and the booster rocket flies as the rocket",
+      combos.n === 17 && combos.uniq === 12, `n=${combos.n} uniq=${combos.uniq}`);
 
     await page.evaluate(() => {
       document.getElementById("screenDir").classList.add("hiddenS");
@@ -1335,6 +1345,43 @@ const harnessMain = async () => {
       return bad;
     });
     check("audit: zero text anywhere in UI (numbers only)", badText.length === 0, JSON.stringify(badText));
+    // (v235) and in the space shuttle: on its pad, counting, climbing and in orbit with the house up
+    const shText = await page.evaluate(() => {
+      const L = window.__lp, bad = [], seen = [];
+      const walk = (at) => {
+        const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (w.nextNode()) {
+          const n = w.currentNode, p = n.parentElement && n.parentElement.tagName;
+          if (p === "SCRIPT" || p === "STYLE") continue;
+          const t = n.nodeValue.trim();
+          if (t && !/^[0-9]+$/.test(t)) bad.push(at + ": " + t.slice(0, 40));
+        }
+        seen.push(at);
+      };
+      L.noRender = true;
+      L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens();
+      for (let i = 0; i < 20; i++) L.update(1 / 60);
+      walk("pad");
+      L.api.setThrottle(true);
+      for (let i = 0; i < 90; i++) L.update(1 / 60);
+      walk("count");
+      for (let i = 0; i < 60 * 8 && sh.phase !== "climb"; i++) L.update(1 / 60);
+      L.api.setThrottle(false);
+      for (let i = 0; i < 60 * 10; i++) L.update(1 / 60);
+      walk("climb");
+      for (let i = 0; i < 60 * 80 && !(sh.phase === "orbit" && sh.doors >= 1); i++) L.update(1 / 60);
+      walk(sh.phase === "orbit" ? "orbit" : "never reached orbit");
+      // the way home (v235): each phase from the house to the pad, read once as it begins
+      if (sh.phase === "orbit") {
+        shHome();
+        const want = ["turn", "burn", "reentry", "glide", "final", "rollout", "stopped"];
+        for (let i = 0; i < 60 * 300 && sh.phase !== "pad"; i++) { L.update(1 / 60); if (want.includes(sh.phase) && seen[seen.length - 1] !== sh.phase) walk(sh.phase); }
+      }
+      L.api.setVehicle("prop"); L.api.spawnAt(0, 0);
+      return { bad, seen };
+    });
+    check("audit: zero text in the space shuttle too -- on its pad, counting, climbing, in orbit and all the way home: the turn, the burn, re-entry, the glide, final, the roll-out and stopped (v235)",
+      shText.bad.length === 0 && shText.seen.join() === "pad,count,climb,orbit,turn,burn,reentry,glide,final,rollout,stopped", JSON.stringify(shText));
     await page.close();
   }
 
@@ -6134,6 +6181,7 @@ const harnessMain = async () => {
     ["./monstertruck_checks", { newPage, check }],
     ["./monster_checks", { newPage, check }],
     ["./heavy_checks", { newPage, check }],
+    ["./shuttle_checks", { newPage, check }],      // v235: the space shuttle -- pad, count, climb, boosters and tank away, orbit, the house
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view
     ["./sledride_checks", { newPage, check }],
     // v145: the wrecking-ball crane -- portrait, a whole go in each camera view, the drag that turns it

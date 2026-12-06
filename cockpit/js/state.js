@@ -146,6 +146,7 @@ const VEHICLE_TONES = [
 //   heli           leaving     last    unwind     the helicopter's tool, load and air
 //   track          leaving     first   -          off the giant toy track
 //   corvette       leaving     -       -          the Corvette's booster flames
+//   shuttle        leaving     -       -          the shuttle's count, flames, smoke, falling boosters and tank, doors, Earth, house
 //   rocketRoar     roar        -       -          the rocket's roar, if its graph exists
 //   cabin          putAway     -       -          the car's cabin (unless he picked a car)
 //   helm           putAway     -       -          the boat's helm (unless he picked a boat)
@@ -203,6 +204,10 @@ const LEAVE = {
   // rail -- the globe took him nowhere, but saved London as his start
   track:         () => { if (typeof trackReset === "function") trackReset(); },
   corvette:      () => { if (typeof cvReset === "function") cvReset(); },   // v159: the booster's flames do not outlive the Corvette
+  // (v235) ... nor the space shuttle's anything: its numeral, its roar, its flames and smoke, the boosters and the tank
+  // still falling, the bay doors, the Earth below and the house on the go button (shuttle.js shReset). Picked again,
+  // the start that follows stands a fresh stack on the pad.
+  shuttle:       () => { if (typeof shReset === "function") shReset(); },
   rocketRoar:    () => { if (typeof rocketNodes !== "undefined" && rocketNodes) setRocketEngine(0, 0); },   // silence the roar, but don't build the graph for a plane
   // the car's cabin is scene-level, so it has to be put away by hand when he
   // climbs out -- otherwise it stays standing in the world behind him
@@ -257,7 +262,7 @@ const LEAVE = {
 };
 const LEAVE_AT = {
   vehicle: {   // applyVehicle(key)
-    leaving:   ["monster", "robot", "crane", "heavy", "heli", "track", "corvette"],   // before the new vehicle is his
+    leaving:   ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "shuttle"],   // before the new vehicle is his
     roar:      ["rocketRoar"],                                                         // his profile is the new one
     putAway:   ["cabin", "helm", "yacht"],                                             // the new model is built
     offBoat:   ["cannon"],                                                             // only if he did not pick a boat
@@ -290,7 +295,7 @@ function applyVehicle(key) {
   leaveRun("vehicle", "putAway", key);
   // Watch the rocket, see the helicopter's tool/load, and see the boat's hull and
   // its wake, in chase view; the view button still toggles.
-  if ((state.vp.rocket || state.vp.heli || state.vp.boat || state.vp.sledRide || state.vp.crane) && !state.viewChase) { state.viewChase = true; el.hud.classList.add("chase"); }
+  if ((state.vp.rocket || state.vp.heli || state.vp.boat || state.vp.sledRide || state.vp.crane || state.vp.shuttle) && !state.viewChase) { state.viewChase = true; el.hud.classList.add("chase"); }
   if (!state.vp.boat) leaveRun("vehicle", "offBoat", key);
   leaveRun("vehicle", "quiet", key);
   el.missileBtn.classList.toggle("lowSlot", !!state.vp.rocket);   // the shared slot is spoken for on a rocket
@@ -304,7 +309,8 @@ function applyVehicle(key) {
 // standing on the launch mount (solid top, so it can land back on it).
 function rocketPad(idx) {
   // the booster rocket stands on the launch site's pad, beside the motorway (heavy.js)
-  if (state.vp && state.vp.heavy && typeof heavyPad === "function") { const hp = heavyPad(); if (hp) return hp; }
+  // ... and so does the space shuttle (v235, shuttle.js)
+  if (state.vp && (state.vp.heavy || state.vp.shuttle) && typeof heavyPad === "function") { const hp = heavyPad(); if (hp) return hp; }
   const ap = AIRPORTS[idx], P = TUNE.rocketTune.pad;
   const m = AIRPORTS[idx].side;
   return { x: -m * P.dx, z: ap.cz + P.dz, ground: ap.elev + P.mountH };
@@ -372,6 +378,7 @@ function spawnForTakeoff(originIdx, dirIdx) {
     rk.groundHere = pad.ground;
     state.y = pad.ground + rocketHalfLen();
   }
+  if (state.vp && state.vp.shuttle && typeof shSpawn === "function") shSpawn();   // v235: on the launch site's pad, a fresh stack, either way
   // (not to the crane, v145: its lot is out in the country, not on an apron -- they stay at their airport)
   if (typeof apronVehiclesTo === "function" && !(state.vp && state.vp.crane)) apronVehiclesTo(originIdx, true);
   placeRings();

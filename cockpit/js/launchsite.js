@@ -605,8 +605,9 @@ function updateLaunchSite(dt) {
   const near = d < TUNE.fogFar * T.drawFog;
   lsite.g.visible = near;
   // v142: in the booster rocket he IS this rocket, on this pad: the site's own
-  // stack steps aside and never counts down; it is back when he leaves it
-  if (state.vp && state.vp.heavy) {
+  // stack steps aside and never counts down; it is back when he leaves it.
+  // (v235) The space shuttle stands on this pad too (shuttle.js), and the same goes for it.
+  if (state.vp && (state.vp.heavy || state.vp.shuttle)) {
     if (!lsite.heavyHeld) {
       if (lsite.phase === "count" && countdownClear("launchSite")) el.bigNum.classList.remove("sky");
       lsReset(); lsite.heavyHeld = true;

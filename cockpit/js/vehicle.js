@@ -84,6 +84,15 @@ function buildVehicleModel(key) {
     vehicleModel = vehTagPlayer(g);
     return;
   }
+  if (key === "shuttle") {
+    // v235: the space shuttle (shuttle.js): the Discovery orbiter seated on its stack, built from the two GLBs
+    // once they have landed, and from a hand-built stand-in until then -- posed every frame from the flight
+    const g = shBuildModel();
+    g.visible = state.viewChase;
+    scene.add(g);
+    vehicleModel = vehTagPlayer(g);
+    return;
+  }
   if (key === "crane") {
     // v145: the wrecking-ball crane (crane.js), posed every frame on its lot
     const g = crBuildModel();
@@ -231,6 +240,8 @@ function updateVehicleModel(dt) {
   if (state.vp.dadJet) { dadPoseModel(vehicleModel); return; }
   // v164: in a race the race poses him, whatever he is in (race.js)
   if (typeof raceOn === "function" && raceOn()) { racePoseModel(vehicleModel); return; }
+  // v235: the space shuttle poses itself, stack, boosters, flames and doors (shuttle.js)
+  if (state.vp.shuttle) { shPoseModel(vehicleModel, dt); return; }
   // (while the camera watches the heavy's boosters home, his rocket waits out of the picture)
   const chaseVisible = state.viewChase && !state.exploding && !(typeof heavyWatching === "function" && heavyWatching());
   // the monster truck is drawn from its own seat too: he sits over its bonnet and wheels (v143)

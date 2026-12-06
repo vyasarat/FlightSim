@@ -39,6 +39,9 @@ const CASES = [
   { key: "rocket",          kind: "rocket" },
   { key: "rover",           kind: "rover" },
   { key: "drone",           kind: "drone" },
+  // v235: the space shuttle -- a new vehicle, so new numbers (its row added to the baseline, deliberately;
+  // every other vehicle's are unchanged). On its pad; the throttle held is its count.
+  { key: "shuttle",         kind: "shuttle" },
 ];
 
 // field -> absolute tolerance. Anything not listed must match exactly.
@@ -65,7 +68,7 @@ module.exports = async function vehicleContractChecks({ newPage, check }) {
     measured[c.key] = await page.evaluate((c) => {
       const L = window.__lp, st = L.state;
       const r3 = v => Math.round(v * 1000) / 1000;
-      const holdsThrottleFor = k => k === "rover" || k === "rocket" || k === "plane";
+      const holdsThrottleFor = k => k === "rover" || k === "rocket" || k === "plane" || k === "shuttle";
       const r1 = v => Math.round(v * 10) / 10;
 
       // ---- put him in it, the way the game does

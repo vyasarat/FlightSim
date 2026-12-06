@@ -73,7 +73,7 @@ MODE, not the picker card, in the one safe order — modes first, `bigBoat` befo
 `vehParked()` and `vehSolid()` are the honest forms. `state.js`'s header says what each
 shared field means per vehicle; `state_semantics_checks.js` enforces what it can.
 
-`scripts/vehicle_baseline.json` pins 162 numbers across 11 vehicles; regenerate **only** for a stated behaviour change.
+`scripts/vehicle_baseline.json` pins 176 numbers across 12 vehicles; regenerate **only** for a stated behaviour change.
 
 ## Architecture (these bite)
 
@@ -175,7 +175,7 @@ shared field means per vehicle; `state_semantics_checks.js` enforces what it can
   frame the last one ended in. Lengthen it by adding sections; a fork's branches (a held left
   is a third way) must end in the same place.
 - **The speed steps are one control he learns once** (`speed.js`): same pair, same slot,
-  every vehicle but the rocket — the helicopter has three of its four slots spent, so it
+  every vehicle but the rocket and the shuttle (v235, the parent's) — the helicopter has three of its four slots spent, so it
   gets one cycling stepper. `TUNE.<vehicle>.speedSteps` scales what the model AIMS for and
   its cap, never the `speed / cruise` ratios behind sound and wake.
 - **Wake stays out of the shot, and SIZE is what does it**: test whether its sphere

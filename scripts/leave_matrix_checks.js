@@ -133,6 +133,15 @@ const MODES = [
   { id: "drone",       kind: "drone",      card: "starship", dest: "mars",  say: "the drone flying on Mars" },
   { id: "astro",       kind: "astro",      card: "rocket", dest: "station", say: "the astronaut in the station" },
   { id: "dad",         kind: "dad",        card: "prop",        say: "dad mode's Canyon Strike (the parent's)" },
+  // (v235) the space shuttle: on its pad mid-count (its main engines lit), climbing on its boosters, in orbit with the house up
+  { id: "shuttlePad",   kind: "shuttle",   card: "shuttle",     say: "the space shuttle on its pad, mid-count, its main engines lit (v235)" },
+  { id: "shuttleClimb", kind: "shuttle",   card: "shuttle",     say: "the space shuttle climbing on its boosters (its roar up) (v235)" },
+  { id: "shuttleOrbit", kind: "shuttle",   card: "shuttle",     say: "the space shuttle in orbit, the doors open, the house up (v235)" },
+  // (v235) the way home: the burn tail-first, re-entry glowing, the glide among its rings, the roll-out with its chute
+  { id: "shuttleBurn",  kind: "shuttle",   card: "shuttle",     say: "the space shuttle on the way home, tail-first, its engines firing (v235)" },
+  { id: "shuttleReentry", kind: "shuttle", card: "shuttle",     say: "the space shuttle re-entering, its belly glowing, the roar up (v235)" },
+  { id: "shuttleGlide", kind: "shuttle",   card: "shuttle",     say: "the space shuttle gliding down its rings, the air rushing (v235)" },
+  { id: "shuttleRoll",  kind: "shuttle",   card: "shuttle",     say: "the space shuttle rolling out on the runway, its drag chute out (v235)" },
 ];
 // each row's OWN voice, which the before-reading must hear (else "no tone after" means nothing); a row with
 // none says why in NO_OWN_TONE
@@ -141,11 +150,13 @@ const OWN_TONE = {
   cybertruck: "tone:carTyre", corvette: "tone:cvRoar", police: "tone:policeSiren", track: "tone:trkRattle", race: "tone:raceCrowd",
   monster: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", boat: "tone:boatHull", boatSeat: "tone:boatHull",
   yacht: "tone:yachtHull", yachtSeat: "tone:yachtHull", rocket: "rocket", rover: "tone:rover", drone: "tone:rover", astro: "tone:fans",
-  dad: "engine:jet",
+  dad: "engine:jet", shuttlePad: "rocket", shuttleClimb: "rocket",
+  shuttleBurn: "rocket", shuttleReentry: "reentry", shuttleGlide: "reentry", shuttleRoll: "reentry",
 };
 const NO_OWN_TONE = {
   planeParked: "parked and still: the engine voice is at its floor (engines.js engUpdate: out 0.0002 under level 0.015) and nothing else of the plane sounds",
   london: "parked and still in the car: no tyres (car.js:1190 needs speed > 2), the engine at its floor",
+  shuttleOrbit: "in orbit its engines are cut (the tank went at the edge of space): nothing of the shuttle sounds (shuttle.js shUpdate)",
 };
 // contract rows with no matrix row, and why (none today: the check below turns a new contract row red)
 const LEFT_OUT = {};
@@ -178,7 +189,7 @@ const SOURCE_TONES = ["policeSiren", "policeSirenB", "demo", "lsRoar", "lsRoar2"
 const DISTANCE_TONES = ["hbCrane", "seaPlane", "evRace", "evComet", "mtRoar"];   // (mtRoar: the arena truck idles, heard by distance, monstertruck.js:503)
 // Every file that writes the big numeral (countdownTo / setBigNum); its "am I counting?" is asked in the page
 const COUNTER_FILES = ["crane.js", "fireworksbarge.js", "launchsite.js", "monstertruck.js", "rocketsled.js", "lock.js",
-                       "police.js", "marsbase.js", "race.js", "setpieces.js"];
+                       "police.js", "marsbase.js", "race.js", "setpieces.js", "shuttle.js"];
 
 // ---- what is left today. Key: "<mode>/<exit>[<point>]/<kind>/<what>", optionally "<orientation>:" first.
 // <point>: "" after the exit, ":mid" during it, ":next" at the next clean start, ":on" after he carries on.
@@ -231,6 +242,12 @@ const KNOWN = {
   "boat/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "yacht/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "rocket/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
+  "shuttleClimb/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
+  "shuttleOrbit/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
+  "shuttleBurn/bang:mid/model/his model hidden": REASSEMBLY_FRAME,    // (v235 the way home: the same blink)
+  "shuttleReentry/bang:mid/model/his model hidden": REASSEMBLY_FRAME, // (v235 the way home: the same blink)
+  "shuttleGlide/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235 the way home: the same blink)
+  "shuttleRoll/bang:mid/model/his model hidden": REASSEMBLY_FRAME,    // (v235 the way home: the same blink)
   "track/bang/ran/no bang": TRACK_SOLID,
   "monster/eject/ran/ejectStart returned false": DEAD_EJECT,
   "yacht/eject/ran/ejectStart returned false": DEAD_EJECT,
@@ -246,10 +263,15 @@ const NA_PIN = {
     "monster/bang", "monster/globe", "monster/own", "plane/globe", "plane/own", "plane/race", "planeDemo/globe", "planeDemo/own",
     "planeDemo/race", "planeParked/bang", "planeParked/own", "planeParked/race", "planeTitan/globe", "planeTitan/own", "planeTitan/race", "planeTitanAttack/globe", "planeTitanAttack/own", "planeTitanAttack/race", "police/own", "race/bang", "race/eject", "race/globe",
     "race/race", "rocket/globe", "rocket/own", "rocket/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
+    "shuttleClimb/eject", "shuttleClimb/globe", "shuttleClimb/own", "shuttleClimb/race", "shuttleOrbit/eject", "shuttleOrbit/globe",
+    "shuttleOrbit/own", "shuttleOrbit/race", "shuttlePad/bang",
+    "shuttleBurn/eject", "shuttleBurn/globe", "shuttleBurn/own", "shuttleBurn/race", "shuttleGlide/eject", "shuttleGlide/globe", "shuttleGlide/own", "shuttleGlide/race",
+    "shuttleReentry/eject", "shuttleReentry/globe", "shuttleReentry/own", "shuttleReentry/race", "shuttleRoll/eject", "shuttleRoll/globe", "shuttleRoll/own", "shuttleRoll/race", "shuttlePad/eject", "shuttlePad/globe", "shuttlePad/own", "shuttlePad/race",
     "sled/bang", "sled/eject", "sled/globe", "sled/own", "sled/race", "track/globe", "track/own", "track/race",
     "yacht/globe", "yacht/own", "yacht/race"],
   landscape: [
-    "astro/eject", "crane/eject", "dad/eject", "dad/picker", "race/eject", "sled/eject"],
+    "astro/eject", "crane/eject", "dad/eject", "dad/picker", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
+    "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject"],
 };
 
 // ===========================================================================
@@ -365,7 +387,7 @@ async function install(cfg) {
       let mine;
       if (x.owner === "world") mine = true;
       else if (x.owner === "source") { try { mine = !!SOURCE_STATE[x.n](); } catch (e) { mine = false; } }
-      else if (x.owner === "rocket*") mine = !!(state.vp && state.vp.rocket);
+      else if (x.owner === "rocket*") mine = !!(state.vp && (state.vp.rocket || state.vp.shuttle));   // (v235: the shuttle's roar is the rocket's voice)
       else if (x.owner === "horn") mine = carHornCan();
       else if (x.owner === "engine") mine = engKeyFor() === x.key;
       else if (x.owner) mine = owns(x.owner);
@@ -396,6 +418,7 @@ async function install(cfg) {
     "marsbase.js": () => !!rk.onBody && (mars.phase === "count" || mars.cargoPhase === "count"),
     "race.js": () => raceOn(),
     "setpieces.js": () => demo.phase === "charging" || !!tcatch.counting || carrier.state === "count",
+    "shuttle.js": () => shActive() && sh.phase === "count",
   };
   const counting = () => Object.keys(COUNTERS).filter(f => { try { return COUNTERS[f](); } catch (e) { return false; } });
   function numeralsUp() {
@@ -439,7 +462,7 @@ async function install(cfg) {
       if (!w && seen(el[id] || document.getElementById(id))) bad.push({ id, d: id });
     }
     // the two whose when() is null are their modules' own: judged by that module's rule
-    const ejSupported = !astroActive() && !srActive() && !crActive() && !dadActive() && !raceOn();   // eject.js:29-30
+    const ejSupported = !astroActive() && !srActive() && !crActive() && !dadActive() && !raceOn() && !shActive();   // eject.js:29-31 (v235: nor the shuttle)
     if (!(eject.active || (ejSupported && !menuOpen() && !st.exploding)) && seen(el.ejectBtn)) bad.push({ id: "ejectBtn", d: "ejectBtn up where eject.js:29-31 hides it" });
     if (!(toyWorld.held && twMagnetOn() && !menuOpen()) && seen(el.magnetBtn)) bad.push({ id: "magnetBtn", d: "magnetBtn up where toyworld.js:586 hides it" });
     for (const e of document.querySelectorAll('[id$="Btn"], button')) {
@@ -473,6 +496,37 @@ async function install(cfg) {
     if (mars.drone && mars.drone.g && shownObj(mars.drone.g) && !onBody("mars")) b("drone left out");
     if (astro.group && shownObj(astro.group) && !(onBody() && rk.onBody.dock)) b("station interior left drawn");
     if (eject.pool && shownObj(eject.pool.root) && !eject.active) b("eject seat left drawn");
+    // (v235 round 2) the shuttle takes the toy world's hoops and the fire rig's smoke out of his picture on the way home:
+    // asked every frame by their owners, never kept. (round 3) Read off what is DRAWN, not off the shuttle's predicates:
+    // out of the shuttle (or off its way home) a hoop in range and out of a race is drawn, and a lit rig's column is
+    // (each its owner's own rule, toyworld.js twUpdateTrails and setpieces.js updateFirefight; neither runs in dad mode)
+    // (not mid-eject: in the eject's 'rejoin' beat, eject.js:240-243, he is already respawned at the airport while the
+    // toy world is not updated until the veil lifts -- a one-beat staleness older than v235, the same rule on HEAD; the
+    // shuttle is not active then, so its hiding cannot be the cause)
+    if (!dadActive() && !(k === "shuttle" && sh.w) && !(typeof eject !== "undefined" && eject.active && eject.phase === "rejoin") && typeof TW !== "undefined") {
+      const held = toyWorld.clouds.filter(c => !raceOn() && Math.hypot(st.x - c.x, st.z - c.z) < TW.visibleRange && !c.g.visible);
+      if (held.length) b("hoops held out", held.length + " of the toy world's hoops in range and not drawn, with no shuttle coming home");
+    }
+    if (!dadActive() && k !== "shuttle" && typeof fire !== "undefined" && fire.smoke && fire.level > 0) {
+      const held = fire.smoke.filter(p => p.t < 0.02 + fire.level && !p.mesh.visible);
+      if (held.length) b("smoke held out", held.length + " puffs of the lit fire rig's smoke not drawn, out of the shuttle");
+    }
+    // (v235 round 3) the home arrow, which the shuttle points at its next ring: up only where its owner wants it -- in the
+    // shuttle only while shArrowAt names a point; out of it, never on the ground (main.js updateHomeArrow)
+    if (k === "shuttle" && seen(el.homeArrow) && !shArrowAt()) b("shuttle arrow left up", "the home arrow up in the shuttle with no ring to point at (" + sh.phase + ")");
+    if (k !== "shuttle" && !dadActive() && seen(el.homeArrow) && st.phase !== "AIRBORNE" && st.phase !== "CLIMB_AWAY") b("home arrow left up", "the home arrow up on the ground in the " + state.vehicleKey);
+    // (v235 round 4) the shuttle holds the apron trucks of the airport it is coming home to at home (landmarks.js
+    // apronHeld, asked every frame): out of the shuttle nothing holds them -- sent anywhere, they go. Read off the
+    // owner's own per-frame step, the truck's target put back after.
+    if (k !== "shuttle" && typeof airports !== "undefined" && typeof apronHeld === "function") {
+      for (const a of airports) {
+        const saved = a.vehicles.map(v => [v.tx, v.tz, v.x, v.z]), tw = a.twWelcome;
+        for (const v of a.vehicles) { v.tx = v.homeX + 37; v.tz = v.homeZ + 41; }
+        const held = apronHeld(a), moved = a.vehicles.some(v => v.tx !== v.homeX + 37 || v.tz !== v.homeZ + 41);
+        a.vehicles.forEach((v, i) => { v.tx = saved[i][0]; v.tz = saved[i][1]; v.x = saved[i][2]; v.z = saved[i][3]; }); a.twWelcome = tw;
+        if (held || moved) b("apron trucks held", "airport " + a.idx + "'s apron trucks held at home out of the shuttle (in the " + state.vehicleKey + ")");
+      }
+    }
     // (v218) the giant robot: its edge arrow up where nothing wants it (behind the cards, in the rescue, in dad mode,
     // in something that cannot shoot, or with the robot not up), and any of its solids live where it is not drawn
     if (typeof titan !== "undefined" && titan.built) {
@@ -669,6 +723,15 @@ async function install(cfg) {
       L.api.setThrottle(true); step(60);
     },
     dad() { L.dadEnter(); step(60); },
+    // (v235) the space shuttle: held through the count to its main engines; then off the pad; then to orbit
+    shuttlePad() { L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); closeScreens(); step(10); L.api.setThrottle(true); for (let i = 0; i < 60 * 3 && !sh.mains; i++) L.update(1 / 60); step(5); },
+    shuttleClimb() { SETUP.shuttlePad(); for (let i = 0; i < 60 * 5 && sh.phase !== "climb"; i++) L.update(1 / 60); L.api.setThrottle(false); step(60 * 6); },
+    shuttleOrbit() { SETUP.shuttleClimb(); for (let i = 0; i < 60 * 90 && !(sh.phase === "orbit" && sh.doors >= 1); i++) L.update(1 / 60); step(5); },
+    // (v235) the way home: the house pressed in orbit, then to the moment of each phase
+    shuttleBurn() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 10 && !(sh.phase === "burn" && sh.t > 1); i++) L.update(1 / 60); },
+    shuttleReentry() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 30 && !(sh.phase === "reentry" && sh.heat > 0.5); i++) L.update(1 / 60); },
+    shuttleGlide() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 60 && !(sh.phase === "glide" && sh.t > 4); i++) L.update(1 / 60); },
+    shuttleRoll() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 300 && !(sh.phase === "rollout" && sh.chuteT > 0.5); i++) L.update(1 / 60); },
   };
   // him 450 m off the robot's side at its body's height, pointed at it, a missile fired by the button, the hit seen
   function titanShot(veh) {
@@ -721,6 +784,13 @@ async function install(cfg) {
     drone: () => marsDroneActive(),
     astro: () => astroActive() && !!rk.onBody && !!rk.onBody.dock,
     dad: () => dadActive() && !!dad.m,
+    shuttlePad: () => sh.phase === "count" && sh.mains && numUp(),
+    shuttleClimb: () => sh.phase === "climb" && sh.srbLit && air(),
+    shuttleOrbit: () => sh.phase === "orbit" && sh.doors >= 1 && B("skipBtn"),
+    shuttleBurn: () => sh.phase === "burn" && sh.burnOn && !!sh.w,
+    shuttleReentry: () => sh.phase === "reentry" && sh.heat > 0.5,
+    shuttleGlide: () => sh.phase === "glide" && sh.w.V > 40 && toyWorld.clouds.filter(c => Math.hypot(c.x, c.z - AIRPORTS[sh.w.idx].cz) < 3000).every(c => !c.g.visible),   // (round 2: the hoops over his airport out)
+    shuttleRoll: () => sh.phase === "rollout" && sh.chuteT > 0,
   };
 
   // ---- the exits. OFFERED: asked of the game. RUN: does it, says whether it happened (and why not), reads
@@ -1270,11 +1340,11 @@ const CFG = { HOLD, FROZEN, SETTLE, CLEAN, TONE_OWNER, SOURCE_TONES, DISTANCE_TO
 
 // (v222) each place's rows, in the order it runs them: written out, never read from state.js
 const LEAVE_ORDER = {
-  "vehicle:plane":  ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold",
+  "vehicle:plane":  ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold",
                      "reentry", "reentryRoar", "rocketButtons", "rover", "astro", "recovery", "body"],
-  "vehicle:boat":   ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "rocketRoar", "cabin", "helm", "yacht", "tones", "audioHold",
+  "vehicle:boat":   ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "tones", "audioHold",
                      "reentry", "reentryRoar", "rocketButtons", "rover", "astro", "recovery", "body"],
-  "vehicle:rocket": ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold"],
+  "vehicle:rocket": ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold"],
   "start":          ["audioHold", "race", "demo", "robot", "police", "track", "events", "towerCatch", "carrier", "heli"],
   "picker":         ["throttle", "keys", "finger", "stick", "pieces", "rover", "astro", "recovery", "heli", "cannon", "horn", "race", "police"],   // (v223: police, Q-21)
 };

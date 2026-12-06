@@ -10,6 +10,45 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v235 (2026-12-06): the space shuttle
+
+He picks the shuttle, holds the go button through 3-2-1 -- the main engines light and a big white cloud of steam rolls
+out both sides of the pad -- and at zero the boosters light and it climbs by itself past the launch site's tower,
+rolling on to its back; the two boosters drop away together under red-and-white parachutes he can watch open, splash
+into the sea, and the orange tank goes at the edge of space. In orbit the doors open over the Earth and the go button
+becomes a pulsing house. Press it and the shuttle shuts its doors, turns tail-first, fires its engines, and comes back
+in with its belly glowing, then glides -- no engine -- down a path of big rings in wide S-turns to the airport nearest
+where he was heading -- California, New York or London -- with its wheels coming down by themselves, a drag parachute
+out on the runway, a celebration, and a fresh shuttle back on the pad. Hands-off it lands every time; his finger can
+fly it anywhere, and if he flies it into the ground it comes back, free, at the last ring he passed. Anywhere on the
+airfield's flat ground counts as a landing -- a rough touchdown on the grass beside the runway still counts, and it
+rolls back on to the runway as it slows. The airfields are measured, not typed: each is as wide as its flat, dry grass
+clear of everything solid round the runway -- the magnet yards, the towers, the parked airliners -- about 100 m either
+side (London's west side wider), and a standing check sweeps them with him there, asking the shuttle's own questions.
+The airport he is coming home to keeps its apron trucks at home until he is out of the shuttle (a plane's landing had
+left them on the runway's edge). The crash alarm is the shuttle's own: the ground alarm is silent exactly where he will
+come down on a landing, and anything solid ahead -- on the airfield too, and rolling out -- always sounds it first.
+Gliding home, when the next ring is wholly off his screen a big pulsing arrow in the rings' own cyan, outlined dark,
+sits at the edge of the picture on the ring's side pointing at it, and goes the moment any of the ring is back; a
+glide that wanders far off the path loses the speed brake's help and comes down in well under a minute, never a long
+float out to sea. From the seat his own ship is never drawn over the
+dashboard; the seat looks up the climb, and steps outside to show the boosters' parachutes and the tank tumbling away
+(a touch brings it back). The burn home is seen and heard, and from the seat the cabin shakes and the engines' light
+comes up at the window's edges; re-entry glows on the ship itself; the drag chute is an open canopy on lines, seen from
+the side as it rolls out; the next ring is the brightest; the toy world's hoops and the fire rig's smoke stay out of his
+sky on the way home. The motorway's tower sign by the pad (and the demolition exit's) is a control tower now, not a
+shape that read as a letter. No new
+button -- the house is the go button with a new picture -- no speed steps (the parent's, as on the rocket), nothing
+kept. One orbiter, the Discovery model, for the whole flight (the parent's: the launch model's own orbiter differs and
+would pop at a swap). The vehicle baseline gained the shuttle's rows; no other vehicle's moved. v234 is the toy
+track's huge jump, built and parked unshipped on branch `v234-huge-jump-wip`.
+
+Credits: the shuttle's two models are Sketchfab downloads, both CC BY 4.0, converted by `scripts/build_models.js` with
+every texture dropped -- so no letter, flag or logo survives -- and repainted in flat colours: "Space Shuttle" by
+Michél (https://sketchfab.com/3d-models/space-shuttle-69cba9fe15ff428eaaba57bf61941109) for the tank and boosters, and
+"Discovery Space Shuttle" by rsatenza
+(https://sketchfab.com/3d-models/discovery-space-shuttle-23c579b845e841c9b6c6d59bd5725bb6) for the orbiter.
+
 ## v233 (2026-11-17): the toy track's giant green loop
 
 The giant toy track has another loop, and it is the biggest thing on it: a green loop 48 m tall -- taller than the

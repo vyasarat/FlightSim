@@ -221,7 +221,11 @@ function updateCrashWarning(dt) {
   // of, measured the way it bangs (heliWarnAhead).
   const heliOwn = vehKind() === "heli";
   if (heliOwn) warn = !muted && !state.exploding && (state.phase === "AIRBORNE" || state.phase === "CLIMB_AWAY") && heliWarnAhead();
-  if (!muted && !heliOwn && (state.phase === "AIRBORNE" || state.phase === "CLIMB_AWAY") && !state.exploding && state.liftoffTimer <= 0) {
+  // (v235) the space shuttle's alarm is its own, asked the way it bangs (shuttle.js shAlarm): a wall always, the
+  // ground only where coming down would not be a landing (its one test, shWouldLand)
+  const shOwn = !!state.vp.shuttle && typeof shAlarm === "function";
+  if (shOwn) warn = !muted && !state.exploding && shAlarm();
+  if (!muted && !heliOwn && !shOwn && (state.phase === "AIRBORNE" || state.phase === "CLIMB_AWAY") && !state.exploding && state.liftoffTimer <= 0) {
     const vx = forward.x * state.speed, vz = forward.z * state.speed, vy = forward.y * state.speed + (state.airVy || 0) - (state.flaring ? TUNE.flareSink : 0);
     // Gear up, lined up with the runway and low: that's a belly landing about
     // to happen -- alarm, no suppression. Touchdown itself explodes.
@@ -286,6 +290,9 @@ function updateSky(dt) {
   let fogNear = mood.fogNear ? lerp(TUNE.fogNear, mood.fogNear, w) : TUNE.fogNear;
   let fogFar = mood.fogFar ? lerp(TUNE.fogFar, mood.fogFar, w) : TUNE.fogFar;
   if (sf > 0.001) { top.lerp(SPACE_TOP, sf); hor.lerp(SPACE_HOR, sf); fogNear = lerp(fogNear, 4000, sf); fogFar = lerp(fogFar, 16000, sf); }
+  // (v235) the space shuttle's Earth is a sphere of its own that fades in over the ground: the ground fades into
+  // the haze first, so nothing of it (its roads) shows through (shuttle.js shFogVeil; no other vehicle has one)
+  if (state.vp.shuttle && typeof shFogVeil === "function") { const v = shFogVeil(sf); if (v > 0) { fogNear = lerp(fogNear, TUNE.shuttle.earthVeil[0], v); fogFar = lerp(fogFar, TUNE.shuttle.earthVeil[1], v); } }
   const dEnv = typeof dadEnv === "function" ? dadEnv() : null;   // v158: a dad mission's own sky (null in his game)
   if (dEnv) { fogNear = dEnv.fogNear; fogFar = dEnv.fogFar; }
   scene.fog.color.copy(hor);
@@ -355,7 +362,7 @@ function updateRewards(dt) {
 
 // Stall wobble when slow and nose-high; a rising whistle in a fast dive.
 function updateFlightTones() {
-  if (state.vp.rocket) { setTone("stall", "triangle", 170, 0); setTone("dive", "sine", 500, 0); return; }
+  if (state.vp.rocket || state.vp.shuttle) { setTone("stall", "triangle", 170, 0); setTone("dive", "sine", 500, 0); return; }   // (v235: nor the shuttle's climb)
   const flying = state.phase === "AIRBORNE" && !state.exploding;
   const slow = flying && state.speed < state.vp.cruiseSpeed * 0.55 && state.pitch > 10;
   const dive = flying && state.pitch < -15 && state.speed > state.vp.cruiseSpeed * 0.9;
@@ -434,7 +441,7 @@ function frameWorld(dt, tail, dadOn) {
     // In deep space the Earth stays far below as a ball in a black sky -- from the
     // Moon it must never fill the view like a blue sky.
     earthMesh.position.set(state.x, Math.min(state.y - 3600, -1400), state.z);
-    earthMesh.visible = sf > 0.02;
+    earthMesh.visible = sf > 0.02 && !state.vp.shuttle;   // (v235) the shuttle has its own Earth below it (shuttle.js shEarth)
     satellite.visible = station.visible = sf > 0.05;
     if (satellite.visible) {
       satellite.rotation.y += dt * 0.4;
@@ -557,7 +564,7 @@ function update(dt) {
   const thOffVis = Math.round(Math.cos(state.dirIdx === 0 ? 0 : Math.PI)) * (TUNE.runwayLength / 2);
   const dzVis = state.z - (AIRPORTS[state.destIdx].cz + thOffVis);
   // the icon only: whether the go button EXISTS is btnSkipShows() in js/buttons.js
-  if (!state.vp.rocket && el.skipBtn.dataset.target !== "home") el.skipBtn.dataset.target = "home";
+  if (!state.vp.rocket && !state.vp.shuttle && el.skipBtn.dataset.target !== "home") el.skipBtn.dataset.target = "home";   // (v235: the shuttle's is the house, shuttle.js)
   // Parked on the carrier deck he is stopped on a ship: no missiles -- the
   // catapult button owns that slot while he is up there. (The speed pair is
   // decided once a frame in spdUpdateButtons, which applies the same test.)
@@ -573,7 +580,7 @@ function update(dt) {
     const seeking = state.explodeTimer <= 0.5;
     updateExplosion(dt, safePos, seeking);
     setEngine(0.01);
-    if (state.vp.rocket) setRocketEngine(0, state.spaceF);
+    if (state.vp.rocket || state.vp.shuttle) setRocketEngine(0, state.spaceF);   // (v235: the shuttle's roar is the rocket's voice)
     state.engaged = false;
     frameWorld(dt, "bang", dadOn);   // the world, the junctions and the chase go on while he is in pieces
     framePicture(dt, "bang");

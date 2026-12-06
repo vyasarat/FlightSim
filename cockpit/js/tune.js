@@ -321,6 +321,15 @@ const TUNE = {
     airlinerEmirates: { file: "models/airliner-emirates.glb", length: 31.5, autoOrient: true, lift: 0, smooth: true, gearFromWheels: true },
     speedboat: { file: "models/speedboat.glb", length: 9.6,  yaw: Math.PI, lift: -0.67, smooth: true },
     yacht:     { file: "models/yacht.glb",     length: 52.0, yaw: Math.PI, lift: -3.5, smooth: true },
+    // v235: THE SPACE SHUTTLE's two files (scripts/build_models.js, shuttle.js). `raw`: the file is already in its own
+    // metres and frame, built to be put together -- the orbiter seated on the stack at TUNE.shuttle.seat -- so it is
+    // scaled WHOLE by length / raw (the source orbiter's 37.98 m) and nothing is moved, turned or recentred; its named
+    // nodes (doorL, doorR, tank, srbL, srbR) are kept. `length` is the ORBITER's in both rows: one scale for the two
+    // files, 1.6 x the real one -- the stack 88 m tall beside the launch site's 140 m tower. `lazy`: fetched the first
+    // time he picks the shuttle, never at load (the game's random stream and the iPad's start do not pay for it);
+    // `forVehicle`: the vehicle rebuilt when it lands.
+    shuttleOrbiter: { file: "models/shuttle-orbiter.glb", length: 60.77, raw: 37.98, lazy: true, forVehicle: "shuttle" },
+    shuttleStack:   { file: "models/shuttle-stack.glb",   length: 60.77, raw: 37.98, lazy: true, forVehicle: "shuttle" },
   },
 
   // ---- The afterburner (js/models.js). The fighter's nozzle is found by
@@ -1285,8 +1294,11 @@ const TUNE = {
   // (landMax*) says what counts as arriving and everything else is a crash.
   // The car's and the boat's crawls are their old crash speeds, unchanged.
   solid: {
-    r:     { plane: 3, heli: 3, rocket: 3, car: 3, cybertruck: 3, corvette: 3, boat: 4.5, yacht: 17, rover: 2.2, drone: 1.6, astro: 1, monster: 5.5, sled: 5, crane: 12, dad: 4, race: 3 },
-    crawl: { plane: 12, heli: 12, rocket: -1, car: 18, cybertruck: 18, corvette: 18, boat: 20, yacht: 6, rover: 6, drone: 7, astro: 99, monster: 99, sled: 99, crane: 99, dad: -1, race: 99 },   // the monster never bangs at any speed
+    r:     { plane: 3, heli: 3, rocket: 3, car: 3, cybertruck: 3, corvette: 3, boat: 4.5, yacht: 17, rover: 2.2, drone: 1.6, astro: 1, monster: 5.5, sled: 5, crane: 12, dad: 4, race: 3, shuttle: 9 },
+    crawl: { plane: 12, heli: 12, rocket: -1, car: 18, cybertruck: 18, corvette: 18, boat: 20, yacht: 6, rover: 6, drone: 7, astro: 99, monster: 99, sled: 99, crane: 99, dad: -1, race: 99, shuttle: -1 },   // the monster never bangs at any speed
+    // v235: the space shuttle (shuttle.js): the orbiter's fuselage, and like the rocket it never crawls -- its
+    // climb is a path that meets nothing, hands-off or not (shuttle_checks), and anything else is a bang and a
+    // free fresh stack on the pad.
     // v147: the parent's jet in dad mode (dadmode.js). Its own rules: anything solid at
     // any speed is a crash that ENDS the mission (crawl -1) -- dad mode is exempt from
     // the free reassembly, and nothing of it exists outside dad mode.
@@ -1564,6 +1576,176 @@ const TUNE = {
     // the watching camera: no nearer or further than this, this high for its distance, looking from this way
     // (along the line of the two pads, a little from the road's side), a narrow lens, and how fast it swings there
     camNear: 90, camFar: 800, camUp: 0.12, camFrom: [-0.3, 1], camFov: 34, camLag: 4.5, camMargin: 1.35, padsBelow: 260,
+  },
+
+  // v235: THE SPACE SHUTTLE (shuttle.js) -- stage 1, part A: the pad, the climb, the boosters and the tank away,
+  // orbit with the bay doors open. Every length below is in GAME metres (the models' scale is already in them).
+  // Times are seconds from lift-off unless named otherwise.
+  shuttle: {
+    // ---- the models' frame (the source orbiter's metres, scripts/build_models.js): the orbiter's origin on the
+    // stack, its three main engines' exits, the boosters' nozzle exits, the cockpit eye, the stack's middle
+    seat: [0, 6.575, -20.613],      // the orbiter's origin in the stack's frame
+    ssme: [[0, 5.6, 18.8], [-1.5, 2.5, 18.8], [1.5, 2.5, 18.8]],   // in the orbiter's frame
+    srb: [[-7.48, 0.4, 0], [7.54, 0.37, 0]],                        // in the stack's frame (srbL, srbR)
+    eye: [0, 8.2, -12.0],           // the seat: over the cockpit roof, in the orbiter's frame (inside it is all walls)
+    stackMid: -27.5, stackLen: 55,  // along the stack (its -Z), from the boosters' nozzle exits
+    baseLift: 1.5,                  // the nozzle exits stand this far over the pad's top (the hold-down posts)
+    padOff: [-5, 0],                // ... this far (x, z) off the pad's middle: its east booster 4.7 m clear of the tower
+    // ---- the count: hold the throttle; let go and it stands down, free
+    count: 3, mainsAt: 2.4,         // 3-2-1, and the main engines light with this much of it left
+    // ---- the climb: a path, not a flight model. Hands-off it reaches orbit, every time.
+    az: 0,                          // its heading: 0 is the game's -z, out to the sea off California (6.4 km)
+    accel: 3.5, accelGain: 0.15,    // m/s^2 off the pad, growing this much a second
+    vMax: 160,                      // ... to this
+    pitchStart: 7, pitchEnd: 26,    // the arc over from straight up, between these times ...
+    pitchMax: 80,                   // ... to this far from vertical (deg)
+    rollStart: 8, rollT: 6,         // the roll on to its back, once clear of the tower: when, and how long for 180 deg
+    rollUpAt: 22, rollUpT: 5,       // ... and back over, heads up, after the boosters and before the tank (it falls away below)
+    leanFrom: 175,                  // his drag leans it only once it is this high over the pad (the tower is 140 m)
+    leanPitch: 6, leanYaw: 8,       // the most his drag can lean it (deg): drag up = nose up; and how fast it follows
+    leanRate: 1.2,
+    climbFloor: 60,                 // the climb never comes nearer the hills it arcs out over than this (m), once this far over the pad
+    // ---- the boosters: away together, tumbling out, a parachute each, into the sea
+    sepT: 20,                       // they let go this long after lift-off (about 750 m up)
+    sepPush: 14, sepKeep: 0.82,     // m/s straight out from the tank; the share of the stack's speed they keep
+    sepSpin: 0.6,                   // rad/s they tumble outward
+    fallT: 22,                      // after the canopies have hung beside him (chuteAt, chuteHold): carried out over the sea, to the top of their descent
+    chuteH: 170, chuteV: 16,        // canopies open this high over the water and bring it down at this
+    chuteR: 22,                     // a canopy's radius (part B fix: big enough to read from the chase camera)
+    sinkT: 2.5, sinkV: 3,           // after the splash it sinks this long, this fast (m/s), then it is gone
+    chuteBleed: 2.2,                // under its canopy a booster's speed bleeds to the canopy's sink with this time constant (s)
+    seaAhead: 600,                  // the splash point: this far past where the sea begins along the climb's heading
+    seaAt: [398, -8200],            // ... or here, if nothing along the heading is sea (it always is today)
+    // ---- the tank: away at the edge of space
+    tankF: 0.5,                     // when the sky is this far into space (state.spaceF) ...
+    tankMaxT: 40,                   // ... or by this long after lift-off, whichever is first
+    tankLife: 14, tankDrop: 28,     // it tumbles away below him for this long, falling this fast (m/s) and gathering
+    tankSpin: 0.3, tankSide: 6,     // ... turning over (rad/s) and drifting out to the side (m/s): clear sky between them in a second
+    tankHold: { to: 5, ease: 0.8, near: 120, up: 0.12 },   // the camera holds the two side by side this long (s), easing; at least this far off (m), a little above
+    // ---- into orbit: the engines cut, it rolls back over, rises to orbit and slows to a coast
+    coastT: 7,                      // seconds from the tank going to orbit
+    rollBackT: 5,                   // ... and in them it levels its nose, bay up
+    orbitAlt: 1500,                 // over the pad's top
+    doorsAfter: 1.2, doorsT: 4.5, doorsOpen: 100,   // the bay doors: start this long into orbit, take this long, open this far (deg)
+    look: { yaw: 70, pitch: 22, rate: 45, settle: 0.8 },   // his drag in orbit: at most this far (deg), this fast (deg/s), easing home
+    // ---- the Earth below him (his own sphere; the rocket's is untouched)
+    earth: { r: 6000, gap: 330, spin: 0.012, fadeFrom: 0.55, tex: [2048, 1024], lands: 34, clouds: 220 },
+    // ---- the show
+    puffs: 520,                     // one instanced pool for every puff of it: the steam, the boosters' trails, the splashes
+    trailEvery: 0.07, trailLife: 7, // the boosters' smoke: a puff this often per booster, lasting this long
+    trailTop: 1150,                 // no trail above this over the pad
+    camClear: 30,                   // a puff nearer the camera than its own size and this is not drawn (it would fill the screen)
+    // ---- the cameras: chase from behind and to the side (the tower stands on its other side), the seat at the window
+    // (orbitFit: in orbit the chase backs off until this many metres either side of the middle fill half the screen's width)
+    cam: { pad: [190, 34, 8], climb: [170, 32, 18], orbit: [70, 46], orbitLook: [30, 4], orbitFit: 50, seatUp: 6, seatDown: 12, blend: 2.5,
+           seatUpClimb: 80 },        // (round 2) on the pad and in the climb the seat looks along the body, up to this high (deg): the launch goes UP
+    roar: 1, mainsRoar: 0.5,        // the bass voice (setRocketEngine): with the boosters, and the main engines alone
+    // (part B fixes) the steam: white clouds billowing out SIDEWAYS from both sides of the pad at ignition, from
+    // this far out of the stack's middle (clear of its flames), this fast, this big, this many a side every `every` s
+    steamSide: { from: 58, out: 34, up: 5, r0: 10, r1: 36, life: 6.5, every: 0.1, n: 2 },
+    // (part B fixes) the boosters' canopies, where he can see them: open this long after they let go, a while
+    // beside him (the chase camera widening to hold both in frame with him), then carried out to their splash
+    chuteAt: 2.2, chuteHold: 6.5, holdCam: { from: 1.6, to: 8.5, back: 0.55, ease: 1.8 },
+    earthVeil: [360, 820],          // (part B fixes) the haze the ground fades into before his Earth fades in: fog near/far
+
+    // ---- PART B: THE WAY HOME (shuttle.js, v235). He presses the house in orbit; nothing else is ever needed.
+    home: {
+      ahead: 8000,                  // the runway: the airport nearest the point this far ahead of him along his heading
+      pickAlong: 0.2,               // ... arriving along his heading when it is at least this much along the runway's line (|cos|), else from the side he is on
+      ringsShowAt: 0.55,            // the rings come up this share of the way through re-entry
+      doorsT: 1.2,                  // the bay doors close ...
+      turnAfter: 0.7, turnT: 2.2,   // ... and it turns tail-first: starting this long after the press, taking this long
+      burnT: 3, burnRoar: 1,        // its engines fire this long, this loud (the bass voice)
+      burnFlame: [1.5, 1.9],        // ... their flames this much wider and longer than at the launch (seen from the chase)
+      burnSwing: 80,                // the chase camera swings this far (deg) round to the side as it turns, to see them fire
+      seatBurn: { shake: 0.35, dist: 20, at: [0.85, 0.75], size: 1.5, op: 0.9 },   // (round 3) from the seat: the cabin shakes this much (m), and the engines' light comes up at the window's lower corners (this far out, share of the half-screen; this big, share of the half-height; this bright)
+      reT: 16,                      // re-entry: from the burn's end to the hand-over (the top of the ring path)
+      reLen: 4500,                  // ... over this far, along a curve from his heading to the path's
+      reChord: 0.92,                // ... its start this share of reLen back from the path's top along the chord of the two headings
+      reTau: 4,                     // ... slowing from very fast to the glide's speed with this time constant (s)
+      flipT: 3, reNose: 32,         // it turns nose-forward, nose high (deg), over this long at re-entry's start
+      sway: { bank: 40, off: 420, rate: 70, ease: 1.6, home: 0.35, gone: [0.62, 0.95] },   // his drag in re-entry: banks (deg), sideways at most (m), at m/s, easing; let go, back to the curve at this rate (1/s); the room closes over these shares of it
+      glow: { peak: 0.95, rise: [0.12, 0.35], fall: [0.62, 0.9], body: 0.55 },   // the belly glow's opacity: peak, rising and fading (share of re-entry); (round 3) the ship's own glow from within at the peak (share of orange)
+      vignette: 0, roar: 0.8, rush: 0.12,   // the window's orange edge (round 2: none -- it lay over the dash and the buttons; the belly's glow says it), the re-entry roar, the glide's quiet air rush
+    },
+    // the glider: a small energy model -- along its flight path gravity less drag (k V^2); its speed comes from
+    // the nose. His stick is the plane's: attitude targets eased by TUNE.controlResponse / autoLevelResponse.
+    glide: {
+      bankLimit: 45, pitchLimit: 14, diveLimit: 22,   // his full drag: bank, nose up, nose down (deg)
+      turnRateDeg: 15,              // heading rate at full bank (deg/s)
+      g: 9.8,                       // (and the falling boosters' and tank's)
+      kMin: 1.0e-4, kMax: 9.0e-4,   // drag: clean, and with the speed brake all the way out (the helper's limits)
+      kE: 0.35,                     // the speed-only helper: how fast it trims the energy error (1/s)
+      vStall: 46, vFull: 66, capLow: -20,   // the nose can come up fully at vFull; at vStall it is held to capLow (deg): slow, the brick mushes down
+                                    // -- so a drag up held when slow flies nose DOWN, down to capLow, while the speed comes back
+      band: 1300, bandEase: 200,    // the speed-only helper works within this of the path (m: the 16 aiming hands' worst is 1102, seed 6), fading out over the next bandEase m; beyond, plain drag (kOff)
+      kOff: 1.6e-3,                 // ... and beyond it the glider's plain drag: held nose-up it sinks ~15 m/s, so a try off the path ends in well under a minute
+    },
+    // the way down, drawn for him: a straight lead-in, wide S-turns about the runway's line, then a straight final
+    path: {
+      slope: 8,                     // glide angle (deg), the whole way
+      past: 200,                    // the path runs on past the far end of the runway this far (the pursuit's look-ahead, the flare, the roll-out)
+      nextWin: 5,                   // a ring is the next one until he is this far past it along the path (m)
+      aim: 260,                     // ... aimed at this far past the threshold (the flare floats him down near it)
+      final: 1400, sLen: 3000, amp: 210, swings: 3, lead: 300,   // the final straight, the S-turns' length and amplitude, the lead-in
+      step: 10,                     // path samples (m)
+      nearFar: 400,                 // the nearest sample is searched about the last one, or everywhere when he is further than this from it (m)
+      ringEvery: 420, ringFirst: 220, ringLast: 260, ringR: 38, ringTube: 3.2, ringTol: 1.15,   // rings: spacing, from the top, last before the threshold, size
+      ringPulse: 0.12, ringAhead: 0.8, ringAheadColor: 0x2b93b8, ringGone: 25,   // the next ring's pulse; the later ones' size and colour; gone this far behind him (m)
+      passWin: 600,                 // a ring counts as passed (his come-back point) once behind him along the path while he is within this of it (m)
+      vGlide: 86, vLand: 70, vFrom: 1500,   // the speed the path wants: in the glide, at the threshold, slowing from this far out
+    },
+    assist: {
+      back: 1.0,                    // after he lets go the wings level this long, then the assist flies the path again
+      distMin: 30,                  // pure pursuit: the turn is worked out to a point at least this far off (m)
+      look: 3.0, lookMin: 260,      // pure pursuit: a point this many seconds (at least this many metres) down the path
+      bankMax: 0.85,                // of the bank limit
+      kH: 0.06, gMax: 9,            // height error to glide angle (deg per m), at most this much off the path's angle
+    },
+    land: {
+      gearS: 900, gearAgl: 110, gearT: 2,   // wheels down by themselves: this far out on the final (or this low anywhere); they take this long
+      chordRings: 3,                // a landing having flown at least this many rings plays the landing chord
+      wheel: 4.4,                   // the main wheels' bottom under the orbiter's origin (its belly), gear down
+      flareAgl: 22, flarePitch: 7, flareSink: 1.7, flareBrake: 0.5,   // the auto-flare: under this (wheels over ground), lined up; nose up, settling at this sink; the speed brake at least this share out
+      headTol: 35, sinkMax: 6,      // a landing: within this heading of the runway's (deg), at no more than this sink (m/s; the flare leaves flareSink)
+      // ... anywhere on the airfield's flat, solid-free ground, x from lat[0] to lat[1] (the runways lie on x = 0). (round 3)
+      // Measured, and held by a standing check (shuttle_checks, __shb.fieldSweepSlab, round 4), swept with him ON SHORT
+      // FINAL there -- an airport's yards and furniture are drawn, and so solid, only near him (collision.js
+      // isSolidHidden): the field and its roll-out to `stopBy`, and 20 m round both, are dry and within 1.5 m of the
+      // airport's height (every 1 m) and answer no to the shuttle's own three questions -- touchdown, roll-out, approach
+      // -- with his radius plus warnMargin (every 2 m, the cell's half-diagonal added). What bounds each (round 4; round 3's
+      // fields, swept from the launch site, saw none of it): New York -x, its magnet yard (pillars from x -158, z -42..42;
+      // a 62 m crane, a pad, a raised building to -244) -- was -320; New York +x, its control tower (150, +260) -- was 40,
+      // when its apron trucks could be left at x 85: they are held at home now (landmarks.js apronHeld). California -x,
+      // its tower (-150, +260) and parked airliners (x -160, z -70/0/70) -- was -138; California +x, its magnet yard
+      // (pillars from 158) -- was 330. London -x, the ground falls away past -380 -- -356 as before; London +x, its tower
+      // and airliners as California's -- was 138. Off the paving it rolls out on the grass, eased back to the centreline.
+      field: [{ lat: [-116, 104] }, { lat: [-104, 116] }, { lat: [-356, 104] }],
+      fieldEnd: [60, 20],           // ... from this far short of the threshold to this far past the far end (m)
+      stopBy: 90,                   // rolling out, it is always stopped by this far past the far end (round 4: was 110; the ground past both ends of New York's and California's runways falls more than 1.5 m below the airport from 114 m out (CA -z) -- 117 (NY -z), 120 (CA +z), 123 (NY +z) -- and the sweep holds 20 m round the roll-out)
+      wheelZ: 6.4,                  // the main wheels this far behind the orbiter's origin (its frame's +z)
+      warnMargin: 8, warnStep: 0.3, // the alarm warns of a wall within this of his line (m, beyond his own radius), looked for at this step (s)
+      rollBase: 0.5,                // rolling out, the registry is asked from this far over the ground (the wheels up)
+      gearLat: 260,                 // on the final, the wheels come down only within this of the centreline
+      roll: { head: 1.2, bank: 4, brakeIn: 1.5, chuteIn: 0.8, centreLook: 3, centreMin: 80, centreMax: 14 },   // roll-out: heading and wings eased (1/s), the brakes and chute biting in (s); back to the centreline: aimed at a point on it this many seconds (at least this many m) ahead, at most this far off the runway's heading (deg)
+      derotT: 2.2,                  // the nose comes down
+      brake: 2.8, chuteK: 1.4e-3, chuteAfter: 0.6, chuteOff: 12, chuteR: 6.5, chuteLine: 48, chuteLineW: 0.6,   // roll-out: wheel brakes, the drag chute (round 2: smaller, further back, on lines he can see; round 3: thicker, for the three-quarter roll-out camera, farther off)
+      chuteDropT: 1.0,              // the chute let go: it collapses and is gone in this long
+      chuteShape: { vent: 0.3, cap: 1.15, depth: 0.7 },   // (round 3) the drag chute's canopy: its crown's vent and its rim (rad from the crown), its depth (share of a sphere's)
+      offEnd: 9,                    // off the runway's end (or the field's side) he stops hard (m/s^2): never stuck, never trapped
+      stopT: 6,                     // stopped: the celebration, then back on the pad
+    },
+    // the belly's glow: [x, y, z, size, share of the peak] in the orbiter's frame (game metres), and the drag chute's root
+    heatAt: [[0, -1, -25, 24, 1], [0, -2, -6, 31, 1], [0, -2, 14, 27, 0.9], [-11, 0, 6, 19, 1], [11, 0, 6, 19, 1], [-17, 0, 18, 13, 1], [17, 0, 18, 13, 1], [0, -1, -36, 16, 1]],   // (round 3: brighter, and the nose's; sized under the 40% cover the checks hold)
+    chuteFrom: [0, 7, 28],
+    orbitHold: [0.45, 1.6],         // into orbit: height error to climb rate (1/s), and how fast the climb rate follows (1/s)
+    boosterSettle: 1.6,             // a falling booster swings upright under its canopy over this long (s)
+    boosterLit: 0.45,               // ... and is lit from within by this share of its own colour, so it stays white under its canopy (round 3)
+    fogVeil: [0.22, 0.52],          // the ground's haze closes over these shares of the way into space (state.spaceF)
+    arrow: { size: 88, sizePhone: 66, phoneBelow: 430, pad: 8, pulse: 0.12, rim: 32 },   // (round 4) the arrow to the next ring off his screen: its size (px; on a narrow phone), its gap from the picture's edge, its pulse's scale, the ring's rim tested at this many points (32: 16 missed a sliver of ring in a corner)
+    homeCam: { re: [125, 8, 70, 4], glide: [105, 26, 90, -10], roll: [70, 26, -40, 6], rollSide: 85, rollIn: 1.5, span: 70, seatDown: 7 },   // chase: back, up, look ahead, look up (m); on the runway (round 3: a three-quarter view from behind and rollSide to his right, looking back between him and the chute, over rollIn s); fit; the seat's tilt
+    gearLook: { tyre: 0.8, leg: 0.55, width: 0.5, door: [2.6, 1.5] },   // the wheels as drawn (the orbiter's metres): tyre radius, leg, tyre width, door
+    hideNear: 3000,                 // the toy world's hoops within this of the airport he is coming home to step out of the picture
   },
 
   // v144: THE ROCKET SLED HE RIDES (sledride.js): the set-piece's own sled
@@ -2561,6 +2743,9 @@ const TUNE = {
     rocket:           { cruiseSpeed: 112, turnRateDeg: 8, pitchLimitDeg: 90, bankLimitDeg: 40, accel: 26, capped: false, size: 1.1, hasGear: false, hidden: false, rocket: true },
     starship:         { cruiseSpeed: 112, turnRateDeg: 7, pitchLimitDeg: 90, bankLimitDeg: 40, accel: 26, capped: false, size: 1.25, hasGear: false, hidden: false, rocket: true, starship: true },
     heavy:            { cruiseSpeed: 112, turnRateDeg: 8, pitchLimitDeg: 90, bankLimitDeg: 40, accel: 26, capped: false, size: 1.5, hasGear: false, hidden: false, rocket: true, heavy: true },   // v142: the launch site's rocket (heavy.js)
+    // v235: the space shuttle (shuttle.js, TUNE.shuttle). NOT `rocket`: the rocket's destinations, rover, satellite,
+    // stages and space events are not its. cruiseSpeed is nominal (the climb is its own path); size is its scale.
+    shuttle:          { cruiseSpeed: 112, turnRateDeg: 8, pitchLimitDeg: 90, bankLimitDeg: 40, accel: 26, capped: false, size: 1.6, hasGear: false, hidden: false, shuttle: true },
     airlinerDelta:    { cruiseSpeed: 54, turnRateDeg: 9, pitchLimitDeg: 25, bankLimitDeg: 38, accel: 12, capped: true, size: 1.85, hasGear: true },
     airlinerEmirates: { cruiseSpeed: 54, turnRateDeg: 9, pitchLimitDeg: 25, bankLimitDeg: 38, accel: 12, capped: true, size: 1.85, hasGear: true },
     fighter:          { cruiseSpeed: 95, turnRateDeg: 22, pitchLimitDeg: 38, bankLimitDeg: 50, accel: 22, capped: true, size: 1.25, hasGear: true },
@@ -3174,6 +3359,7 @@ const TUNE = {
     rocket:           ["#b8bec9", "#d71920"],
     starship:         ["#c9ced6", "#1f2328"],
     heavy:            ["#f2f4f7", "#e0483e"],
+    shuttle:          ["#f2f4f7", "#e07a2e"],   // v235: the orbiter's white and the tank's orange
     airlinerDelta:    ["#0b4ea2", "#d0342c"],
     airlinerEmirates: ["#c9a227", "#d71920"],
     fighter:          ["#6b7280", "#e0483e"],

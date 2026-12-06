@@ -17,11 +17,19 @@ function homeArrowRadius(cx, cy, theta) {
 }
 
 function updateHomeArrow() {
+  el.homeArrow.classList.toggle("sh", !!(state.vp && state.vp.shuttle));   // (v235 round 4) the shuttle's own look, below
   if (state.phase !== "AIRBORNE" && state.phase !== "CLIMB_AWAY") {
     el.homeArrow.classList.remove("on");
     return;
   }
   if (state.vp.rocket && state.spaceF > 0.5) { updateSpaceArrow(); return; }
+  // (v235) the shuttle: in orbit its way home is the house on the go button; gliding home the arrow points at the next
+  // ring (or, past the last, the runway) whenever that is off his screen (shuttle.js shArrowAt)
+  if (state.vp.shuttle) {
+    const t = typeof shArrowAt === "function" ? shArrowAt() : null;
+    if (t) updateEdgeArrow(t, TUNE.shuttle.arrow); else el.homeArrow.classList.remove("on");
+    return;
+  }
   const thz = AIRPORTS[state.destIdx].cz;
   const rx = -state.x, rz = thz - state.z;
   const dist = Math.sqrt(rx * rx + rz * rz);
@@ -52,6 +60,11 @@ function updateSpaceArrow() {
   const body = goingHome ? null : BODIES.find(b => b.name === state.dest);
   if (body) { tx = body.x; ty = body.y; tz = body.z; }
   else { const pad = rocketPad(state.originIdx); tx = pad.x; ty = pad.ground; tz = pad.z; }
+  updatePointArrow(tx, ty, tz);
+}
+// the arrow at the screen's edge toward a point in the world, when it is off the screen (v235: shared by the rocket's
+// way in space and the shuttle's next ring)
+function updatePointArrow(tx, ty, tz) {
   camera.updateMatrixWorld();
   spaceTarget.set(tx, ty, tz).project(camera);
   const behind = spaceTarget.z > 1;
@@ -67,8 +80,77 @@ function updateSpaceArrow() {
   el.homeArrow.style.transform = `translate(-50%,-50%) rotate(${theta * 180 / Math.PI}deg)`;
 }
 
+// (v235 round 4) the shuttle's arrow to its next ring: up only while the ring is WHOLLY off the picture (every point of
+// it, at the top of its pulse, outside the view above the dash), pinned to the picture's edge on the side the ring is
+// -- slid along that edge only as far as it must to clear a button, its turned square's bounding box tested -- and
+// turned to point at it. Its look (the
+// rings' cyan, a dark outline, a pulse, its size) is index.html's `#homeArrow.sh`. The rocket's (updatePointArrow) is
+// not this and does not change.
+const edgeP = new THREE.Vector3(), edgeU = new THREE.Vector3(), edgeV = new THREE.Vector3(), edgeW = new THREE.Vector3(), edgeUp = new THREE.Vector3(0, 1, 0), edgeX = new THREE.Vector3(1, 0, 0);
+function edgeArrowView() {
+  const W = window.innerWidth, H = window.innerHeight;
+  const d = el.dash && el.dash.getBoundingClientRect();
+  const bottom = d && d.height > 0 && d.top > H * 0.3 ? d.top : H;
+  return { W, H, bottom };
+}
+function edgeSeen(p, V) {
+  edgeP.copy(p).project(camera);
+  if (edgeP.z > 1 || edgeP.z < -1) return false;
+  const px = (edgeP.x * 0.5 + 0.5) * V.W, py = (-edgeP.y * 0.5 + 0.5) * V.H;
+  return px >= 0 && px <= V.W && py >= 0 && py <= V.bottom;
+}
+function updateEdgeArrow(t, o) {
+  camera.updateMatrixWorld();
+  const V = edgeArrowView();
+  let seen = edgeSeen(edgeV.set(t.x, t.y, t.z), V);
+  if (!seen && t.r > 0) {
+    // the ring's rim, as many points round as `o.rim`
+    const u = edgeU.copy(Math.abs(t.n.y) < 0.9 ? edgeUp : edgeX).cross(t.n).normalize(), v = edgeW.crossVectors(t.n, u).normalize();
+    for (let k = 0; k < o.rim && !seen; k++) {
+      const a = k / o.rim * Math.PI * 2;
+      seen = edgeSeen(edgeV.set(t.x, t.y, t.z).addScaledVector(u, Math.cos(a) * t.r).addScaledVector(v, Math.sin(a) * t.r), V);
+    }
+  }
+  if (seen) { el.homeArrow.classList.remove("on"); return; }
+  edgeP.set(t.x, t.y, t.z).project(camera);
+  const cx = V.W / 2, cy = V.bottom / 2;
+  let px = (edgeP.x * 0.5 + 0.5) * V.W - cx, py = (-edgeP.y * 0.5 + 0.5) * V.H - cy;
+  if (edgeP.z > 1) { px = -px; py = -py; }   // behind him: the way round is the mirror
+  if (Math.abs(px) + Math.abs(py) < 1e-6) py = -1;
+  const theta = Math.atan2(px, -py);   // 0 = up the screen, clockwise
+  const size = Math.min(V.W, V.H) < o.phoneBelow ? o.sizePhone : o.size, half = size / 2, m = half * (1 + o.pulse) + o.pad;
+  const sx = Math.abs(Math.sin(theta)), sy = Math.abs(Math.cos(theta));
+  const Rx = sx > 1e-6 ? (cx - m) / sx : 1e9, Ry = sy > 1e-6 ? (cy - m) / sy : 1e9, R = Math.min(Rx, Ry);
+  let ax = cx + Math.sin(theta) * R, ay = cy - Math.cos(theta) * R;
+  // what it covers on the screen is the turned, pulsing square's bounding box, not the square
+  const hb = half * (1 + o.pulse) * (sx + sy) + 2;
+  if (typeof btnRectBlocked === "function" && btnRectBlocked(ax - hb, ay - hb, ax + hb, ay + hb)) {
+    // a button on that edge: slide ALONG the edge (it stays at the edge, turned to the ring), the nearest clear place
+    const alongY = Rx <= Ry, lo = m, hi = alongY ? V.bottom - m : V.W - m, at = alongY ? ay : ax;
+    let found = false;
+    for (let d = 8; d < hi - lo && !found; d += 8) {
+      for (const s of [-1, 1]) {
+        const c = at + s * d;
+        if (c < lo || c > hi) continue;
+        const bx = alongY ? ax : c, by = alongY ? c : ay;
+        if (!btnRectBlocked(bx - hb, by - hb, bx + hb, by + hb)) { ax = bx; ay = by; found = true; break; }
+      }
+    }
+    if (!found && typeof btnRingRadius === "function") {
+      const r = btnRingRadius(cx, cy, theta, R, hb);
+      ax = cx + Math.sin(theta) * r; ay = cy - Math.cos(theta) * r;
+    }
+  }
+  el.homeArrow.style.setProperty("--sh-arrow", size + "px");
+  el.homeArrow.style.left = ax + "px";
+  el.homeArrow.style.top = ay + "px";
+  el.homeArrow.style.transform = `translate(-50%,-50%) rotate(${theta * 180 / Math.PI}deg)`;
+  el.homeArrow.dataset.theta = theta.toFixed(4);
+  el.homeArrow.classList.add("on");
+}
+
 function updateAimMarker() {
-  if (state.phase !== "AIRBORNE" && state.phase !== "CLIMB_AWAY") {
+  if ((state.phase !== "AIRBORNE" && state.phase !== "CLIMB_AWAY") || state.vp.shuttle) {   // (v235: the shuttle has nothing to aim)
     el.aimMarker.classList.remove("on");
     return;
   }
@@ -118,12 +200,15 @@ function updateHud() {
   const asiT = `rotate(${(-120 + asiFrac * 240).toFixed(1)}deg)`;
   if (hudLast.asi !== asiT) { hudLast.asi = asiT; el.asiNeedle.style.transform = asiT; }
   const altM = Math.max(0, state.y - Math.max(terrainEff(state.x, state.z), TUNE.waterLevel));
-  const altFrac = clamp(altM / (state.vp.rocket ? TUNE.rocketTune.altMax : TUNE.altMaxMeters), 0, 1);
+  const altFrac = clamp(altM / (state.vp.rocket || state.vp.shuttle ? TUNE.rocketTune.altMax : TUNE.altMaxMeters), 0, 1);   // (v235: the shuttle climbs as high)
   el.altNeedle.style.transform = `rotate(${-120 + altFrac * 240}deg)`;
   const altStr = String(Math.round(altM));
   if (el.altDigits.textContent !== altStr) el.altDigits.textContent = altStr;
   const aiT = `rotate(${(-state.bank).toFixed(1)}deg) translateY(${(clamp(state.pitch, -40, 40) * TUNE.hudPitchPixelsPerDeg).toFixed(1)}px)`;
   if (hudLast.ai !== aiT) { hudLast.ai = aiT; el.aiBall.style.transform = aiT; }
+  // (v235) in space the shuttle's ball is space over the Earth, never sky over brown ground
+  const aiSpace = !!state.vp.shuttle && state.spaceF > 0.5;
+  if (hudLast.aiSpace !== aiSpace) { hudLast.aiSpace = aiSpace; el.aiDial.classList.toggle("space", aiSpace); }
   if (hudLast.altLen !== altStr.length) { hudLast.altLen = altStr.length; el.altDigits.dataset.len = String(altStr.length); }
 
   if (state.engaged && state.approachData) {
@@ -138,7 +223,10 @@ function updateHud() {
   }
 
   updateHomeArrow();
-  updateStrip();
+  // (v235) the route strip is the plane's journey between two airports: nothing of the shuttle's -- hidden in it
+  const stripOff = !!state.vp.shuttle;
+  if (hudLast.stripOff !== stripOff) { hudLast.stripOff = stripOff; el.progressStrip.classList.toggle("hidden", stripOff); }
+  if (!stripOff) updateStrip();
   updateAimMarker();
   if (typeof tnUpdateArrow === "function") tnUpdateArrow();   // (v218) where the giant robot is
 }
@@ -263,7 +351,7 @@ window.__lp = {
   get rcPuffs(){return typeof rcPuffs === "undefined" ? null : rcPuffs;}, get rcSparks(){return typeof rcSparks === "undefined" ? null : rcSparks;},
   race, RC, raceOn, rcStartRace, rce, rceDrag, rceWaveEdge, rceWind, rcGap, rcScOpen, raceItemUse, rcItGive, rcItUse, rcItDraw, rcItRows, raceExit, raceReset, raceAgain, raceOpenPicker, racePlaces, raceBtnShows, rcAt, rcAtQ, rcAI, rcPoint, rcLayTrack,
   ldn, LD, ldCovers, ldInCity, ldStreets, ldEmbank, ldNear, ldCarStartAt, ldDeckY, ldTbUpdate, ldTbAsks, ldTbShut, ldGateCap, ldTbCarClear, ldRiverMid, ldBoatStart, ldTallShipMove, boatHome, boatStranded, ldShape, ldRiverAt, ldCoastZ, ldGroundTint, ldStart, ldCanStart, ldUpdate, ldCityW, ldClockPhase, ldGlobeShows, ldGlobeOpen, ldGlobePick, lpRestoreChoice, solidRegions, apDest, AP_HOME,
-  forEachSolid, isSolidHidden, roadCrossings, trk, TK, tkAt, tkStep, trackUpdate, trackBoard, trackCanBoard, trackReset, tkRetryFor, tkLiftPad, tkNetY, tkPose, SOLID, SOLID_KINDS, solidQuery, solidTest, solidKind, solidBlocks, get surfSolids(){return surfSolids;}, get staticSolids(){return staticSolids;}, get vehicleModel(){return vehicleModel;}, vehPlayerModels, vehTagPlayer,
+  forEachSolid, isSolidHidden, roadCrossings, trk, TK, tkAt, tkStep, trackUpdate, trackBoard, trackCanBoard, trackReset, tkRetryFor, tkLiftPad, tkNetY, tkPose, SOLID, SOLID_KINDS, solidQuery, solidTest, solidKind, solidBlocks, get surfSolids(){return surfSolids;}, get staticSolids(){return staticSolids;}, get vehicleModel(){return vehicleModel;}, vehPlayerModels, vehTagPlayer, sh, SH, SH_PHASE, shHome, shHomeCan, shReset, shSpawn, shActive,
   get traffic(){return traffic;},
   get missilesList(){return missiles;},
   fireMissile,

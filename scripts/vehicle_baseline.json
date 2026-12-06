@@ -229,5 +229,23 @@
   "eyeDz": 1.4,
   "buttons": "camBtn,droneBtn,ejectBtn,fastBtn,menuBtn,slowBtn,viewBtn",
   "crash": null
+ },
+ "shuttle": {
+  "x": 393,
+  "z": -439.5,
+  "heading": 0,
+  "groundY": 7.3,
+  "aboveGround": 38.4,
+  "y": 45.8,
+  "headingAfterStick": 0,
+  "speedAfterHold": 0,
+  "chaseDx": -26.4,
+  "chaseDy": 45,
+  "chaseDz": 177.6,
+  "eyeDx": 0,
+  "eyeDy": 19.2,
+  "eyeDz": 13.1,
+  "buttons": "camBtn,menuBtn,throttleBtn,vehBtn,viewBtn",
+  "crash": null
  }
 }

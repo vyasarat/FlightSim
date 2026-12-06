@@ -639,6 +639,58 @@ module.exports = async function solidityChecks({ newPage, check }) {
   check("solidity: the bore is a corridor -- steered at cruise into either wall of either tube it is a bang, never out through it, and a helicopter rising in the tube meets the roof under the crown",
     tubesOk, JSON.stringify(bore));
 
+  // ---- 3d. (v235 round 3) THE SPACE SHUTTLE'S ROW. It flies a path home and rolls out on a runway, so it is never
+  // driven at the world's own instances above: here a box of each kind is laid in the registry (solidAdd: the one
+  // registry its frame asks through resolveSolidWalls -- never a direct shWallHit call) across its line, on the glide
+  // and rolling out; and its crawl is -1, so every cell is a crash. Each: the registry's own count goes up
+  // (flags.solidHits "shuttle:<kind>:crash"), it bangs, the alarm sounds at least 0.5 s first, and it comes back on
+  // its path; then the box is taken out of the registry.
+  {
+    const { page: p5 } = await newPage(1024, 768);
+    const row = await p5.evaluate((KINDS) => {
+      const L = window.__lp, st = L.state, out = [];
+      L.noRender = true;
+      for (const kind of KINDS) for (const mode of ["glide", "rollout"]) {
+        L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick();
+        for (let i = 0; i < 10; i++) L.update(1 / 60);
+        L.api.setThrottle(true);
+        for (let i = 0; i < 12 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
+        L.api.setThrottle(false);
+        for (let i = 0; i < 10; i++) L.update(1 / 60);
+        shHome();
+        const want = mode === "glide" ? (() => sh.phase === "glide" && sh.t > 2) : (() => sh.phase === "rollout" && sh.w.rollT > 0.3);
+        for (let i = 0; i < 60 * 200 && !want(); i++) L.update(1 / 60);
+        if (!want()) { out.push({ kind, mode, out: "never there", ph: sh.phase }); continue; }
+        // the box: across his line, 2.6 s ahead of him at his height (on the runway, braking: its near side 1.5 s ahead, from the ground up)
+        const h = sh.w.heading, fx = -Math.sin(h), fz = -Math.cos(h), ahead = mode === "glide" ? Math.max(60, st.speed * 2.6) : st.speed * 1.5 + 40;
+        const bx = st.x + fx * ahead, bz = st.z + fz * ahead, g = Math.max(L.terrainEff(bx, bz), L.TUNE.waterLevel);
+        const y0 = mode === "glide" ? st.y - 20 : g, y1 = mode === "glide" ? st.y + 20 : g + 30;
+        const box = L.solidAdd ? L.solidAdd({ x: bx, y0, z: bz, hw: 40, hd: 40, y1 }, kind) : addSolidBox(bx, y0, bz, 40, 40, y1, null, kind);
+        const k0 = (L.flags.solidHits || {})["shuttle:" + kind + ":crash"] || 0, w0 = L.flags.wallHits || 0;
+        let alarmAt = -1, t = 0, bangT = -1;
+        for (let i = 0; i < 60 * 8 && bangT < 0; i++) {
+          L.update(1 / 60); t += 1 / 60;
+          if (alarmAt < 0 && el.alarm.classList.contains("on")) alarmAt = t;
+          if (st.exploding) bangT = t;
+        }
+        const k1 = (L.flags.solidHits || {})["shuttle:" + kind + ":crash"] || 0;
+        // out of the registry again
+        const list = staticSolids, j = list.indexOf(box); if (j >= 0) list.splice(j, 1);
+        let back = null;
+        if (bangT >= 0) { for (let i = 0; i < 60 * 6 && st.exploding; i++) L.update(1 / 60); back = { ph: sh.phase, onPath: sh.w ? Math.round(Math.hypot(sh.P.x - sh.w.path.X[sh.w.iNear], sh.P.z - sh.w.path.Z[sh.w.iNear])) : null }; }
+        out.push({ kind, mode, out: bangT >= 0 ? "crash" : "through", registry: k1 - k0, walls: (L.flags.wallHits || 0) - w0, by: sh.bangBy || null, lead: alarmAt >= 0 && bangT >= 0 ? +(bangT - alarmAt).toFixed(2) : -1, back });
+      }
+      L.api.setVehicle("prop"); L.api.spawnAt(0, 0);
+      return out;
+    }, KINDS);
+    await p5.context().close();
+    console.log("SHUTTLE ROW (glide/rollout)\n" + "shuttle ".padEnd(8) + KINDS.map(k => row.filter(r => r.kind === k).map(r => (SYM[r.out] || "?")).join("/").padStart(10)).join("") +
+      "\n" + JSON.stringify(row.filter(r => r.out !== "crash" || r.registry < 1 || r.lead < 0.5).slice(0, 6)));
+    check("solidity: the space shuttle's row -- a box of every kind laid in the one registry across its line, on the glide and rolling out, is a crash by the registry's own question (its count of shuttle crashes into that kind goes up), the alarm on at least 0.5 s first, and it comes back on its way home",
+      row.length === KINDS.length * 2 && row.every(r => r.out === "crash" && r.registry >= 1 && r.by === "wall" && r.lead >= 0.5 && r.back && (r.back.ph === "glide" || r.back.ph === "final") && r.back.onPath < 5),
+      JSON.stringify(row));
+  }
+
   // ---- 3c. WHERE ROADS MAY CROSS: only at a junction or on a bridge
   const cross = await page.evaluate(() => window.__lp.roadCrossings());
   check("solidity: no traffic route crosses a runway, a taxiway, an apron or another road except at a junction or on a bridge (roadCrossings)",
