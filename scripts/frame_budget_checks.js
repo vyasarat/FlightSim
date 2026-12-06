@@ -13,6 +13,13 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
   // the frame he sees in landscape from the chase view (the budgets), and in portrait from his seat
   const run = async (w, h, chase) => {
   const { page } = await newPage(w, h);
+  // (v235) the shuttle's bodies are fetched the first time he picks it: fetched here, so its scenes cost the real models
+  // (asked again on every poll: modelLoad does nothing until the page's loader is there, and nothing twice)
+  const landed = await page.waitForFunction(() => {
+    modelLoad("shuttleOrbiter"); modelLoad("shuttleStack");
+    return ["shuttleOrbiter", "shuttleStack"].every(k => modelState[k] === "ready" || modelState[k] === "failed") && modelState.shuttleOrbiter + "/" + modelState.shuttleStack;
+  }, null, { timeout: 120000, polling: 250 }).then(h => h.jsonValue()).catch(e => "timeout: " + JSON.stringify(e.message).slice(0, 80));
+  console.log("INFO  the shuttle's bodies: " + landed);
   const res = await page.evaluate((chase) => {
     const L = window.__lp, S = L.state, R = L.race || (typeof race !== "undefined" ? race : null);
     const paint = () => {
@@ -102,6 +109,50 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       out["race:" + id] = share(id);
       reset();
     }
+    // (v235) the space shuttle: on its pad mid-count with the steam out, just after the boosters let go, in orbit over its Earth
+    const shImported = []; let shOwn = null;
+    {
+      reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); settle(10);
+      // (round 2, L6) the real bodies, or the shuttle's scenes measure a stand-in: asked of the model he is in, each scene
+      shImported.push(!!(L.vehicleModel && L.vehicleModel.userData.imported));
+      L.api.setThrottle(true);
+      for (let i = 0; i < 60 * 5 && !(sh.phase === "count" && sh.c.t <= 1.2); i++) L.update(1 / 60);
+      out["shuttle:pad"] = share(null);
+      for (let i = 0; i < 60 * 40 && !(sh.srbGone && sh.t >= L.TUNE.shuttle.sepT + 1); i++) L.update(1 / 60);
+      L.api.setThrottle(false);
+      out["shuttle:sep"] = share(null);
+      for (let i = 0; i < 60 * 60 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { S.touching = false; L.update(1 / 60); }
+      out["shuttle:orbit"] = share(null);
+      // the way home (v235): at the belly's peak glow, mid-glide among the rings, and on the runway with the chute
+      // streaming -- at each kind of airport (California from orbit as it is; New York and London from an orbit moved)
+      shHome();
+      for (let i = 0; i < 60 * 40 && !(sh.phase === "reentry" && sh.heat >= L.TUNE.shuttle.home.glow.peak * 0.95); i++) { S.touching = false; L.update(1 / 60); }
+      out["shuttle:reentry"] = share(null);
+      for (let i = 0; i < 60 * 120 && !(sh.phase === "glide" && sh.w.eaten >= 5); i++) { S.touching = false; L.update(1 / 60); }
+      out["shuttle:glide"] = share(null);
+      // (round 2, L6) what of that frame is the shuttle's own: the same camera, the same world, his model and rings drawn or not
+      {
+        const info = L.renderer.info, was = info.autoReset, draw = () => { info.autoReset = false; info.reset(); L.renderer.render(L.scene, L.camera); const o = [info.render.calls, info.render.triangles]; info.autoReset = was; return o; };
+        const withIt = draw(), m = L.vehicleModel, rg = sh.built.rings;
+        m.visible = false; rg.visible = false; const bare = draw(); m.visible = true; rg.visible = true;
+        shOwn = { calls: withIt[0] - bare[0], tris: withIt[1] - bare[1], of: withIt };
+      }
+      const chute = (key) => { for (let i = 0; i < 60 * 300 && !(sh.phase === "rollout" && sh.chuteT >= 1.5); i++) { S.touching = false; L.update(1 / 60); } out[key] = share(null); };
+      chute("shuttle:chute:ca");
+      for (const [key, z, h] of [["shuttle:chute:ny", -2000, Math.PI], ["shuttle:chute:ldn", 5300, Math.PI]]) {
+        reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); settle(10);
+        shImported.push(!!(L.vehicleModel && L.vehicleModel.userData.imported));
+        L.api.setThrottle(true);
+        for (let i = 0; i < 12 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
+        L.api.setThrottle(false);
+        S.x = 0; S.z = z; sh.az = h; sh.look.yaw = sh.look.pitch = 0;
+        shBasisQ(new THREE.Vector3(-Math.sin(h), 0, -Math.cos(h)), new THREE.Vector3(0, 1, 0), sh.qOrb); sh.qSep.copy(sh.qOrb);
+        for (let i = 0; i < 40; i++) L.update(1 / 60);
+        shHome();
+        chute(key);
+      }
+      reset(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0); settle(5);
+    }
     // what the venues hold, whole
     const held = {};
     for (const id of ids) {
@@ -134,9 +185,10 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       }
       count();                                   // (and the game's own camera puts its masks back)
     }
-    return { out, held, solid, chunk: R && R.cullStats || null };
+    return { out, held, solid, chunk: R && R.cullStats || null, shImported, shOwn };
   }, chase);
   await page.close();
+  res.landed = landed;
   return res;
   };
   const res = await run(1024, 768, true), seat = await run(390, 844, false);
@@ -147,6 +199,13 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
   console.log("INFO  ... and in portrait from his seat:");
   for (const [k, r] of Object.entries(seat.out))
     console.log(`INFO    ${k.padEnd(12)} calls ${String(r.calls).padStart(5)}  tris ${String(r.tris).padStart(8)}   venues +${r.venueCalls} calls +${r.venueTris} tris`);
+  console.log(`INFO  the shuttle's bodies in its scenes: ${JSON.stringify([res.landed, res.shImported, seat.landed, seat.shImported])}`);
+  // (round 2, L6) a stand-in must fail the shuttle's scenes: they are budgets for the real bodies
+  check("frame budget: the shuttle's scenes are measured on its real bodies -- both files landed and the model he is in built from them, every scene, both screens",
+    [res, seat].every(r => r.landed === "ready/ready" && r.shImported.length === 3 && r.shImported.every(Boolean)), JSON.stringify([res.landed, res.shImported, seat.landed, seat.shImported]));
+  console.log(`INFO  the shuttle's own share of the glide's frame: ${JSON.stringify([res.shOwn, seat.shOwn])}`);
+  check("frame budget: in the glide the shuttle itself (its model and its rings, the same camera) adds at most 40 draw calls and 40k triangles -- the rest of the frame is the place (the prop there, same camera, draws more)",
+    [res, seat].every(r => r.shOwn && r.shOwn.calls <= 40 && r.shOwn.tris <= 40000), JSON.stringify([res.shOwn, seat.shOwn]));
   if (process.env.MEASURE) { check("frame budget measured", true); return; }
   const O = res.out;
   // 1. from where he is not at a venue, the venues cost (next to) nothing: on v178 they added
@@ -164,17 +223,23 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
     "by:oval": [885, 865000], "race:oval": [810, 940000], "by:dunes": [905, 800000], "race:dunes": [705, 840000],
     "by:snow": [630, 790000], "race:snow": [420, 935000], "by:beach": [585, 585000], "race:beach": [410, 645000],
     "by:sky": [470, 685000], "race:sky": [360, 690000],
+    // (v235) the space shuttle, v235's measure plus the same margins: on its pad mid-count (the same frame costs the heavy
+    // rocket on that pad as many calls), just after its boosters let go, in orbit over its own Earth
+    "shuttle:pad": [855, 885000], "shuttle:sep": [870, 910000], "shuttle:orbit": [835, 655000],
+    // (v235 part B) the way home, its own measure plus the same margins: at the belly's peak glow, mid-glide among the rings,
+    // and rolling out with the chute streaming at California, New York and London
+    "shuttle:reentry": [880, 500000], "shuttle:glide": [950, 705000], "shuttle:chute:ca": [740, 460000], "shuttle:chute:ny": [495, 450000], "shuttle:chute:ldn": [335, 546000],
   };
   const over = Object.entries(BUDGET).filter(([k, [c, t]]) => !O[k] || O[k].calls > c || O[k].tris > t)
     .map(([k, b]) => [k, O[k] ? [O[k].calls, O[k].tris] : "missing", b]);
-  check("frame budget: the runway, both cities, beside each of the five venues and racing on each -- every frame inside " +
+  check("frame budget: the runway, both cities, beside each of the five venues and racing on each, and the space shuttle on its pad, at booster separation, in orbit, re-entering, gliding and rolling out at each airport (v235) -- every frame inside " +
     "its calls and triangles (beside the oval v178 drew 1.09M triangles; the budget is 865k)", over.length === 0, JSON.stringify(over));
   // 3. the cull never takes what the fog leaves in sight
   const both = [...Object.entries(O), ...Object.entries(seat.out).map(([k, r]) => ["seat " + k, r])];
   const bad = both.filter(([, r]) => r.bad > 0).map(([k, r]) => [k, r.bad]);
   const culled = both.reduce((a, [, r]) => a + r.culled, 0);
   check("frame budget: nothing of a venue the fog leaves any of in sight is ever culled -- every culled piece's nearest corner " +
-    `is past the fog's far edge in view depth, as the fog counts it -- in all 26 frames, both screens (${culled} culls)`,
+    `is past the fog's far edge in view depth, as the fog counts it -- in all ${both.length} frames, both screens (${culled} culls)`,
     bad.length === 0 && culled > 0, JSON.stringify(bad));
   // 4. the cut pieces are the same triangles, and a culled grandstand is still solid
   const ch = res.chunk;

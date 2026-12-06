@@ -1595,7 +1595,7 @@ function ldBoatStart() {
 // the speedboat -- on the Thames. (The yacht stays in California: its lock and garage are there.)
 function ldCanStart(vp) {
   vp = vp || state.vp;
-  return !!vp && !vp.rocket && !vp.monster && !vp.bigBoat && !vp.sledRide && !vp.crane && (!vp.car || !!ldn.roads.airport);
+  return !!vp && !vp.rocket && !vp.shuttle && !vp.monster && !vp.bigBoat && !vp.sledRide && !vp.crane && (!vp.car || !!ldn.roads.airport);   // (v235: the shuttle's pad is in America)
 }
 function ldStart() {
   spawnForTakeoff(ldn.airportIdx, 0);

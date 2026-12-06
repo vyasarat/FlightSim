@@ -166,6 +166,8 @@
     background: linear-gradient(180deg, #79c8f2 0%, #a8dcf7 46%, #f4f8fa 48%, #f4f8fa 50%, #8a6f47 52%, #6f5738 100%);
     will-change: transform;
   }
+  /* (v235) the space shuttle in space: space above the line, the Earth's blue below -- never sky over brown ground */
+  #aiDial.space #aiBall { background: linear-gradient(180deg, #0b1024 0%, #16204a 46%, #f4f8fa 48%, #f4f8fa 50%, #2f6fb0 52%, #23548a 100%); }
   #aiHorizon {
     position: absolute;
     left: 0;
@@ -257,6 +259,14 @@
     opacity: .75;
     animation: homePulse 1.5s ease-in-out infinite;
   }
+  /* v235 round 4: the shuttle's arrow to its next ring, off his screen -- the rings' cyan, a dark outline he can see
+     on sky and on ground, a beat, and big (main.js updateEdgeArrow pins it to the picture's edge). A pointer: no disc,
+     no text. The rocket's and the plane's arrow above are untouched. */
+  #homeArrow.sh svg { width: var(--sh-arrow, 88px); height: var(--sh-arrow, 88px);
+    filter: drop-shadow(0 0 5px rgba(54,224,255,.75)) drop-shadow(0 2px 4px rgba(5,12,20,.7)); }
+  #homeArrow.sh path { fill: #36e0ff; stroke: #0b1622; stroke-width: 8; }
+  #homeArrow.sh.on svg { opacity: 1; animation: shArrowPulse .8s ease-in-out infinite; }
+  @keyframes shArrowPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
   @keyframes homePulse {
     0%, 100% { opacity: .7; transform: scale(1); }
     50% { opacity: .9; transform: scale(1.05); }
@@ -395,7 +405,8 @@
   }
   #skipBtn.hidden { display: none; }
   #skipBtn .tgt { display: none; }
-  #skipBtn[data-target="home"] .home, #skipBtn[data-target="moon"] .moon, #skipBtn[data-target="mars"] .mars, #skipBtn[data-target="station"] .station, #skipBtn[data-target="capsule"] .capsule { display: block; }
+  #skipBtn[data-target="home"] .home, #skipBtn[data-target="moon"] .moon, #skipBtn[data-target="mars"] .mars, #skipBtn[data-target="station"] .station, #skipBtn[data-target="capsule"] .capsule, #skipBtn[data-target="house"] .house { display: block; }
+  #skipBtn[data-target="house"] { border-color: #ffd23e; animation: homePulse 1.4s ease-in-out infinite; }
   #skipBtn[data-target="moon"], #skipBtn[data-target="mars"], #skipBtn[data-target="station"] { border-color: #5ff1ff; animation: homePulse 1.4s ease-in-out infinite; }
   #vehBtn {
     top: calc(var(--top-row) + env(safe-area-inset-top));
@@ -955,6 +966,7 @@
     z-index: 6;
     pointer-events: none;
   }
+  #progressStrip.hidden { display: none; }   /* (v235) not the space shuttle's */
   #progressStrip .rail {
     position: absolute;
     top: 12px; left: 0; right: 0;
@@ -1060,6 +1072,12 @@
     <path d="M44 56 Q50 66 56 56 Z" fill="#ffb43a"/>
     <path d="M14 80 h22 M30 72 l8 8 l-8 8" fill="none" stroke="#5ff1ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="76" cy="76" r="6" fill="#f1c9a5"/><path d="M66 94 a10 10 0 0 1 20 0" fill="#2b4fb0"/>
+  </svg>
+  <svg class="tgt house" viewBox="0 0 100 100">
+    <!-- (v235) the space shuttle's way home: a house -->
+    <path d="M50 12 L90 48 L78 48 L78 88 L22 88 L22 48 L10 48 Z" fill="#ffd23e" stroke="#c9971d" stroke-width="5" stroke-linejoin="round"/>
+    <rect x="42" y="60" width="16" height="28" rx="2" fill="#e0483e"/>
+    <rect x="28" y="54" width="10" height="10" fill="#5ff1ff"/><rect x="62" y="54" width="10" height="10" fill="#5ff1ff"/>
   </svg>
   <svg class="tgt station" viewBox="0 0 100 100">
     <rect x="8" y="42" width="26" height="18" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="2"/>
@@ -1502,6 +1520,19 @@
       <path d="M68 102 Q74 116 80 102 Z M120 102 Q126 116 132 102 Z M90 102 Q100 120 110 102 Z" fill="#ffb43a" stroke="#c96a10" stroke-width="3"/>
     </svg>
   </button>
+  <button class="card vehCard" data-v="shuttle">
+    <svg viewBox="0 0 200 120">
+      <!-- (v235) the space shuttle: the orange tank, two white boosters, the white orbiter with black wings on its face -->
+      <path d="M100 4 Q116 16 116 34 L116 104 L84 104 L84 34 Q84 16 100 4 Z" fill="#e07a2e" stroke="#23282f" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M64 30 Q71 18 78 30 L78 104 L64 104 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M122 30 Q129 18 136 30 L136 104 L122 104 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M100 30 Q111 40 111 56 L111 76 L140 100 L140 106 L60 106 L60 100 L89 76 L89 56 Q89 40 100 30 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M89 80 L63 101 L137 101 L111 80 Z" fill="#1f2328"/>
+      <path d="M95 44 Q100 38 105 44 L105 50 L95 50 Z" fill="#1f2328"/>
+      <path d="M66 106 Q71 118 76 106 Z M124 106 Q129 118 134 106 Z" fill="#ffb43a" stroke="#c96a10" stroke-width="3"/>
+      <path d="M93 106 Q100 116 107 106 Z" fill="#9fd4ff" stroke="#5f9fd0" stroke-width="3"/>
+    </svg>
+  </button>
   <button class="card vehCard" data-v="airlinerDelta">
     <svg viewBox="0 0 200 120">
       <path d="M22 66 Q60 56 108 56 L138 58 Q162 62 164 70 L138 76 L60 78 Q34 76 22 66 Z" fill="#0b4ea2" stroke="#23282f" stroke-width="5" stroke-linejoin="round"/>
@@ -1760,6 +1791,7 @@
 <script src="js/monstertruck.js"></script>
 <script src="js/monster.js"></script>
 <script src="js/heavy.js"></script>
+<script src="js/shuttle.js"></script>
 <script src="js/sledride.js"></script>
 <script src="js/crane.js"></script>
 <script src="js/race.js"></script>

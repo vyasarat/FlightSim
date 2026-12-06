@@ -269,8 +269,8 @@ module.exports = async function craneChecks({ newPage, check }) {
     if (was) sv.classList.add("hiddenS");
     return out;
   });
-  check("crane: a card in the picker, an icon only (no text, no label words), and the picker now has 16 cards (v146: the Cybertruck's joined it; v159: the Corvette's -- deliberate counts)",
-    card.exists && card.visible && card.text === "" && card.words.length === 0 && card.svgText === 0 && card.icon && card.cards === 16, J(card));
+  check("crane: a card in the picker, an icon only (no text, no label words), and the picker now has 17 cards (v146: the Cybertruck's joined it; v159: the Corvette's; v235: the space shuttle's -- deliberate counts)",
+    card.exists && card.visible && card.text === "" && card.words.length === 0 && card.svgText === 0 && card.icon && card.cards === 17, J(card));
 
   // ---- a. picked through the real picker: the menu button, the crane's card, a direction
   let picked = null;

@@ -194,6 +194,7 @@ el.skipBtn.addEventListener("pointerdown", (e) => {
   unlockAudio();
   if (state.exploding) return;
   if (state.vp.rocket) { if (astroActive()) leaveStationAll(); else rocketSkipToLanding(); return; }
+  if (state.vp.shuttle) { if (shHomeCan()) shHome(); return; }   // (v235) the house, in orbit
   restoreShattered();
   skipToLanding();
 });
@@ -552,7 +553,7 @@ window.addEventListener("keydown", (e) => {
   else if (c === "Equal" || c === "NumpadAdd" || c === "BracketRight") spdNudge(1);
   else if (c === "Minus" || c === "NumpadSubtract" || c === "BracketLeft") spdNudge(-1);
   else if (c === "KeyP") takePhoto();
-  else if (c === "KeyL") { if (!el.skipBtn.classList.contains("hidden") && !state.exploding) { if (state.vp.rocket) { if (astroActive()) leaveStationAll(); else rocketSkipToLanding(); } else { restoreShattered(); skipToLanding(); } } }
+  else if (c === "KeyL") { if (!el.skipBtn.classList.contains("hidden") && !state.exploding) { if (state.vp.rocket) { if (astroActive()) leaveStationAll(); else rocketSkipToLanding(); } else if (state.vp.shuttle) { if (shHomeCan()) shHome(); } else { restoreShattered(); skipToLanding(); } } }
 });
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);

@@ -117,6 +117,8 @@ function spCountBusy(me) {
   if (typeof srQuiet === "function" && srQuiet(me)) return true;
   // v145: in the crane, the one countdown on the screen is its swing's
   if (typeof crQuiet === "function" && crQuiet(me)) return true;
+  // v235: in the space shuttle, the one countdown on the screen is its own
+  if (typeof shCountQuiet === "function" && shCountQuiet(me)) return true;
   return spCounters.some(c => c.name !== me && c.counting());
 }
 
@@ -798,7 +800,7 @@ function updateFirefight(dt) {
     p.t += dt / (FF.smokeH / FF.smokeRise);
     if (p.t >= 1) { p.t -= 1; }
     const up = p.t * FF.smokeH;
-    const vis = lit && p.t < 0.02 + lvl;
+    const vis = lit && p.t < 0.02 + lvl && !(typeof shHidesSmoke === "function" && shHidesSmoke());   // (v235: not over the shuttle's space and rings)
     p.mesh.visible = vis;
     if (!vis) continue;
     p.mesh.position.set(fire.x + Math.sin(p.t * 6 + fire.clock * 0.3) * (6 + up * 0.09),

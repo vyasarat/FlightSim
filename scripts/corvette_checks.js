@@ -103,8 +103,8 @@ module.exports = async function corvetteChecks({ newPage, check }) {
       for (let i = 0; i < 30; i++) { S.touching = true; S.ctrlBank = 0; S.ctrlPitch = 0; L.update(1 / 60); }
       return { key: S.vehicleKey, kind: L.vehKind(), isCar: L.vehIsCar(), booster: L.vehBooster(), vpCar: !!S.vp.car, police: L.policeCan(), sp: +S.speed.toFixed(1) };
     });
-    check("corvette: a card beside the Cybertruck's, an icon only (no text, no label words), sixteen cards now; picked through the real picker he is in it, and to the road it is a car (vehIsCar, the police may start)",
-      card.exists && card.visible && card.afterCyber && card.text === "" && card.words.length === 0 && card.svgText === 0 && card.icon && card.cards === 16 &&
+    check("corvette: a card beside the Cybertruck's, an icon only (no text, no label words), seventeen cards now (v235: the space shuttle's); picked through the real picker he is in it, and to the road it is a car (vehIsCar, the police may start)",
+      card.exists && card.visible && card.afterCyber && card.text === "" && card.words.length === 0 && card.svgText === 0 && card.icon && card.cards === 17 &&
       tapped === true && picked.key === "corvette" && picked.kind === "corvette" && picked.isCar && picked.booster && picked.vpCar && picked.police && picked.sp > 0,
       J({ card, tapped, picked }));
 

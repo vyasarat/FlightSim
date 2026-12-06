@@ -932,7 +932,7 @@ function hwyExitBoard(g, bx, by, bz, at, icon) {
 }
 
 // Icons only: a control tower, a wave, an aeroplane, a skyline. Built from
-// boxes so there is not a glyph anywhere near them.
+// shapes so there is not a glyph anywhere near them.
 function hwyIcon(parent, kind, mat, boardH) {
   const G = new THREE.Group();
   G.position.set(0, boardH, 0.5);
@@ -962,7 +962,17 @@ function hwyIcon(parent, kind, mat, boardH) {
     for (const [x, h] of T) box(1.1, h, 0.3, x, -2.6 + h / 2, 0);
     box(0.25, 1.2, 0.3, 0, 3.8, 0);                       // the spire on the tallest
   } else {
-    box(1.5, 5.4, 0.3, 0, -0.4, 0); box(3.6, 1.4, 0.3, 0, 2.4, 0); box(4.6, 0.6, 0.3, 0, 3.3, 0);
+    // (v235 round 3) a CONTROL TOWER, drawn so it cannot be a letter: a wide foot, a shaft tapering up from it, a cab
+    // that flares OUT over it with its roof and mast -- one turned profile, flattened on to the board -- its glazing a
+    // band of the board's blue across the cab, and a beacon on the mast. (Its three meshes, three geometries and no new
+    // material are the old T's own count: this builder runs at load, on the page's random stream.)
+    const prof = [[0, -3.2], [2.3, -3.2], [2.3, -2.7], [1.0, -2.2], [0.62, 1.0], [1.25, 1.0], [2.25, 2.55], [2.45, 2.55], [2.45, 2.85],
+                  [0.35, 3.05], [0.16, 3.1], [0.16, 3.65], [0, 3.65]].map(([x, y]) => new THREE.Vector2(x, y));
+    const tw = new THREE.Mesh(new THREE.LatheGeometry(prof, 16), mat);
+    tw.scale.z = 0.12; G.add(tw);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.7, 0.3), (hwyBoardMats && hwyBoardMats.board) || mat);
+    glass.position.set(0, 1.85, 0.32); G.add(glass);
+    box(0.62, 0.62, 0.3, 0, 4.05, 0, Math.PI / 4);           // the beacon: a diamond over the mast
   }
   parent.add(G);
 }

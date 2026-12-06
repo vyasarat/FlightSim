@@ -41,6 +41,7 @@ function vehKind() {
     if (typeof astroActive === "function" && astroActive()) return "astro";
     return "rocket";
   }
+  if (vp.shuttle) return "shuttle";      // v235: the space shuttle (shuttle.js): not a rocket, its own everything
   if (vp.bigBoat) return "yacht";       // a yacht is a boat: ask first
   if (vp.boat) return "boat";
   if (vp.monster) return "monster";      // v141: its own rules, not the car's
@@ -250,6 +251,21 @@ const VEHICLE_CONTRACT = {
     // pickerCanOpen was saying.
     parked: () => state.phase === "TAXI" && state.speed === 0 && !rk.onBody,
     reassemble: () => rocketAfterReassemble(),
+  },
+  // v235: THE SPACE SHUTTLE (shuttle.js). Its phases are one table there (SH_PHASE), and every slot here asks it:
+  // parked on the pad (the picker's place; not through the count, which hides the picker), solid from lift-off on (its climb is a path that
+  // meets nothing -- shuttle_checks drives it hands-off and with a noisy finger), and a bang comes back on the pad on
+  // a fresh stack -- or, on the way home (part B), at the last landing ring he passed (the path's top, before the glide). Its camera keeps the
+  // world's up, so the roll on to its back never turns his picture over.
+  shuttle: {
+    solidClass: SOLID.AIR,
+    solid: () => shSolid(),
+    update: (dt) => shUpdate(dt),
+    camera: (dt) => shCamera(dt),
+    parked: () => shParked(),
+    reassemble: () => shAfterBang(),
+    // (part B) a wall is the standard bang, his pieces gathering where he comes back: on the way home the last ring passed
+    wallHit: () => shWallHit(),
   },
   // The rocket's three modes. They update through updateRocket, which dispatches
   // to them internally, and they reassemble as the rocket does -- the old code

@@ -143,6 +143,8 @@ function btnSkipShows() {
     return (typeof rocketCanSkip === "function" && rocketCanSkip()) || out;
   }
   if (state.vp.bigBoat || state.vp.boat) return false;
+  // (v235) the space shuttle: the house, in orbit -- the way home (shuttle.js shHomeCan; its icon is shUpdate's)
+  if (state.vp.shuttle) return typeof shHomeCan === "function" && shHomeCan();
   const thOff = Math.round(Math.cos(state.dirIdx === 0 ? 0 : Math.PI)) * (TUNE.runwayLength / 2);
   const dz = state.z - (AIRPORTS[state.destIdx].cz + thOff);
   return state.phase === "AIRBORNE" && !state.engaged &&
@@ -157,6 +159,7 @@ function btnThrottleShows() {
   if (k === "plane") return state.phase === "TAXI" || state.phase === "ROLL";
   if (k === "sled") return srCanGo();   // v144: only at home, where it starts the next run
   if (k === "crane") return crCanGo();  // v145: only while it waits, where it starts the next swing
+  if (k === "shuttle") return shCanThrottle();   // v235: on the pad and through the count; after lift-off it climbs by itself
   return k === "rocket" || k === "rover" || k === "astro";
 }
 
@@ -164,6 +167,7 @@ function btnMissileShows() {
   if (btnWash() || btnDad()) return false;
   if (state.vp.rocket) return btnRocket() && typeof eventsWantMissile === "function" && eventsWantMissile();
   if (state.vp.bigBoat || state.vp.boat) return false;
+  if (state.vp.shuttle) return false;   // (v235) the shuttle carries nothing to fire
   const onDeck = typeof carrierOnDeck === "function" && carrierOnDeck();
   return (state.phase === "AIRBORNE" || state.phase === "CLIMB_AWAY") && !onDeck;
 }
