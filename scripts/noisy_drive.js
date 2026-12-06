@@ -1,9 +1,12 @@
 "use strict";
-// THE NOISY DRIVE: a four-year-old's hand, through New York, in real time.
+// THE NOISY DRIVE: a four-year-old's hand, through New York, five minutes of driving.
 //
-// One finger on the glass, portrait, from the driving seat, driven through the
-// browser's own touch input (CDP Input.dispatchTouchEvent -> the page's pointer
-// handlers -> input.js) at 60 Hz against the wall clock, for five real minutes.
+// One finger on the glass, portrait, from the driving seat, 60 frames a second of game time, every touch seen by the
+// page before the frame it is for. From the command line by the browser's own touch input (CDP
+// Input.dispatchTouchEvent -> the page's pointer handlers -> input.js), which Chrome hands over on its own 60 Hz frame
+// clock, so a drive takes about real time; NOISY_PACED=1 also paces it to the wall clock, as every run before SPEED
+// did. In the harness the same touches are dispatched in the page (input "page", ~40 s), held frame-identical to the
+// real ones by scripts/noisy_prove.js.
 // The hand is noisy on purpose:
 //   - every drag wobbles by up to +-15% of the car's drag range (a tremor of a
 //     few hertz, on both axes);
@@ -44,10 +47,126 @@ function mulberry(seed) {
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+// (SPEED) the finger IN THE PAGE (input "page"), installed once per page (page.evaluate(fakeTouchInstall)) and used by
+// noisy_drive's drive and shuttle_checks' noisy flights alike:
+// the same touches as Chrome's own touch input makes of them, as DOM events -- pointerdown then touchstart on what is
+// under the finger; every move a pointermove then a touchmove to the element it went down on (a touch is captured there
+// implicitly); a lift a pointerup, lostpointercapture, pointerout, touchend -- dispatched in the frame's own evaluate,
+// before it steps. Untrusted events: setPointerCapture on them throws (input.js catches it) and Chrome's rAF alignment
+// and coalescing are not in it -- why noisy_prove.js and shuttle_trace.js compare it, frame for frame, with real CDP
+// touches.
+function fakeTouchInstall() {
+  if (window.__fakeTouch) return;
+  window.__fakeTouch = (evs) => {
+    const F = window.__ndF || (window.__ndF = { id: 1, tgt: null, x: 0, y: 0 });
+    const pe = (type, x, y, buttons, button) => new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, view: window,
+      pointerId: F.id, pointerType: "touch", isPrimary: true, clientX: x, clientY: y, screenX: x, screenY: y, width: 16, height: 16,
+      pressure: buttons ? 0.5 : 0, buttons, button });
+    const te = (type, x, y, live) => {
+      const t = new Touch({ identifier: 0, target: F.tgt, clientX: x, clientY: y, screenX: x, screenY: y, pageX: x, pageY: y, radiusX: 8, radiusY: 8, force: 1 });
+      return new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, view: window, touches: live ? [t] : [], targetTouches: live ? [t] : [], changedTouches: [t] });
+    };
+    for (const e of evs) {
+      if (e.type === "touchStart") {
+        F.tgt = document.elementFromPoint(e.x, e.y) || document.body; F.x = e.x; F.y = e.y;
+        F.tgt.dispatchEvent(pe("pointerover", e.x, e.y, 1, -1)); F.tgt.dispatchEvent(pe("pointerdown", e.x, e.y, 1, 0));
+        F.tgt.dispatchEvent(te("touchstart", e.x, e.y, true));
+      } else if (e.type === "touchMove") {
+        if (!F.tgt) continue;
+        F.x = e.x; F.y = e.y;
+        F.tgt.dispatchEvent(pe("pointermove", e.x, e.y, 1, -1)); F.tgt.dispatchEvent(te("touchmove", e.x, e.y, true));
+      } else if (F.tgt) {
+        const t = F.tgt;
+        t.dispatchEvent(pe("pointerup", F.x, F.y, 0, 0)); t.dispatchEvent(pe("lostpointercapture", F.x, F.y, 0, -1));
+        t.dispatchEvent(pe("pointerout", F.x, F.y, 0, -1)); t.dispatchEvent(te("touchend", F.x, F.y, false));
+        F.tgt = null; F.id++;
+      }
+    }
+  };
+}
+
+// (SPEED, C2) THE FINGER for any module's frame loop (titan_checks' and track_checks' noisy fingers): the same touches,
+// by real CDP touch events or dispatched in the page, and either way every touch seen by the page before the frame it
+// is for. makeFinger(page, { input, paced }) -> await f.init(); per frame: f.pace(frame) (only if paced: the real
+// clock, as before SPEED), f.send(type, x, y) for each touch, then the frame's own evaluate takes f.args() and first
+// does `await window.__ndArrive(...args)`; at the end f.stats() says how many frames waited and how many stepped
+// without a touch they were owed (a timeout: the check must hold it to 0). What the page is owed is what Chrome would
+// hand it: every press and lift, every move that changes the finger's place (none for a move to where it is).
+function fingerPageInstall() {
+  if (!window.__ndIn) {
+    const IN = window.__ndIn = { down: 0, up: 0, moves: 0, x: NaN, y: NaN, waits: 0, timeouts: 0 };
+    const at = (e) => { IN.x = Math.round(e.clientX); IN.y = Math.round(e.clientY); };
+    window.addEventListener("pointerdown", (e) => { IN.down++; at(e); }, true);
+    window.addEventListener("pointermove", (e) => { IN.moves += e.getCoalescedEvents ? Math.max(1, e.getCoalescedEvents().length) : 1; at(e); }, true);
+    window.addEventListener("pointerup", () => { IN.up++; }, true);
+    window.addEventListener("pointercancel", () => { IN.up++; }, true);
+  }
+  window.__ndArrive = async (evs, want, wait) => {
+    if (evs && evs.length) window.__fakeTouch(evs);
+    const IN = window.__ndIn, ok = () => IN.down >= want.down && IN.up >= want.up && IN.moves >= want.moves && (!want.pos || (IN.x === want.x && IN.y === want.y));
+    if (ok()) return;
+    if (wait) { IN.waits++; const t0 = Date.now(); while (!ok() && Date.now() - t0 < 3000) await new Promise(r => setTimeout(r, 1)); }
+    if (!ok()) IN.timeouts++;
+  };
+}
+function makeFinger(page, { input = "page", paced = false, sync = true } = {}) {
+  let cdp = null, want = null, IN0 = null, t0 = 0;
+  const pend = [];
+  return {
+    input, paced,
+    async init() {
+      await page.evaluate(fakeTouchInstall); await page.evaluate(fingerPageInstall);
+      if (input === "cdp") cdp = await page.context().newCDPSession(page);
+      IN0 = await page.evaluate(() => Object.assign({}, window.__ndIn));
+      want = { down: IN0.down, up: IN0.up, moves: IN0.moves, pos: false, x: 0, y: 0 };
+      t0 = Date.now();
+    },
+    async pace(frame) {
+      if (!paced) return;
+      const due = t0 + frame * 1000 / 60, now = Date.now();
+      if (due > now) await new Promise(r => setTimeout(r, due - now));
+    },
+    async send(type, x, y) {
+      if (type === "touchEnd") {
+        want.up++; want.pos = false;
+        if (input === "page") { pend.push({ type }); return; }
+        return cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [] });
+      }
+      const nx = Math.round(x), ny = Math.round(y);
+      if (type === "touchStart") { want.down++; want.pos = true; want.x = nx; want.y = ny; }
+      else { if (want.pos && nx === want.x && ny === want.y) return; want.moves++; want.pos = true; want.x = nx; want.y = ny; }
+      if (input === "page") { pend.push({ type, x: nx, y: ny }); return; }
+      return cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x: nx, y: ny, id: 1, radiusX: 8, radiusY: 8, force: 1 }] });
+    },
+    // (sync false: the old send-then-step, nothing waited for -- for measuring only; its timeouts say what it missed)
+    args() { return [pend.splice(0), Object.assign({}, want), input === "cdp" && sync]; },
+    // the touches sent after the last frame (a final lift), delivered and waited for
+    async flush() { await page.evaluate(async (a) => window.__ndArrive(...a), this.args()); },
+    async stats() {
+      const n = await page.evaluate(() => Object.assign({}, window.__ndIn));
+      if (cdp) await cdp.detach().catch(() => {});
+      return { input, paced, sync, inputWaits: n.waits - IN0.waits, inputTimeouts: n.timeouts - IN0.timeouts };
+    },
+  };
+}
+
 // In the page, once: the probe the driver reads each frame, and one frame.
 function install() {
   const L = window.__lp, st = L.state;
   L.noRender = true;
+  // (SPEED) what the page has really been handed of the finger, counted as shuttle_checks counts it (shbInstall):
+  // Chrome hands a touch's pointer events over on its own frame clock (rAF-aligned), not when the CDP call returns,
+  // so the driver waits, before each frame, until every touch sent for it has arrived -- a frame's input is then the
+  // same whatever the machine's load or pace, and the real clock is no longer needed to give Chrome time to deliver.
+  if (!window.__ndIn) {
+    const IN = window.__ndIn = { down: 0, up: 0, moves: 0, x: NaN, y: NaN, waits: 0, timeouts: 0 };
+    const at = (e) => { IN.x = Math.round(e.clientX); IN.y = Math.round(e.clientY); };
+    window.addEventListener("pointerdown", (e) => { IN.down++; at(e); }, true);
+    window.addEventListener("pointermove", (e) => { IN.moves += e.getCoalescedEvents ? Math.max(1, e.getCoalescedEvents().length) : 1; at(e); }, true);
+    window.addEventListener("pointerup", () => { IN.up++; }, true);
+    window.addEventListener("pointercancel", () => { IN.up++; }, true);
+  }
+  window.__ndTrace = null;
   window.__nd = {
     setup(where) {
       if (window.__ndCity === "ldn") {
@@ -81,6 +200,11 @@ function install() {
     // one frame, and what the driver can see: where he is, the junction ahead
     // and its streets, his road, and the counters
     step() {
+      // (SPEED) NOISY_FRAMES: the per-frame trace -- what the game READS of the finger this frame, and where he goes
+      if (window.__ndTrace) {
+        const f5 = v => typeof v === "number" ? +v.toFixed(5) : v;
+        window.__ndTrace.push([st.touching ? 1 : 0, f5(st.ctrlBank), f5(st.ctrlPitch), f5(st.startX), f5(st.startY)].join(" "));
+      }
       L.update(1 / 60);
       if (st.exploding) { st.explodeTimer = 0; L.update(1 / 60); }
       const P = L.stPlan, road = P.road;
@@ -126,6 +250,7 @@ function install() {
       } else window.__nd.prev = null;
       out.dbg = P.dbg ? { ...P.dbg, node: P.turn && P.turn.node ? P.turn.node.id : null, yld: +(L.car.yield || 0).toFixed(2), hold: L.car.lastHeld } : null;
       out.lastTouch = L.stTraffic.lastTouch || null;
+      if (window.__ndTrace) { const f5 = v => +v.toFixed(5); window.__ndTrace[window.__ndTrace.length - 1] += " | " + [f5(st.x), f5(st.y), f5(st.z), f5(st.heading), f5(st.speed), L.flags.carCrashes || 0].join(" "); }
       // the nearest city car, for the log when something is hit
       let nv = null, nd = 25;
       for (const v of L.stTraffic.list) { if (!v.alive) continue; const d = Math.hypot(v.wx - st.x, v.wz - st.z); if (d < nd) { nd = d; nv = v; } }
@@ -201,13 +326,20 @@ function makeHand(rand, geo) {
   return H;
 }
 
-async function drive(page, { seconds = 300, seed = 1, onLog } = {}) {
+// `paced` (NOISY_PACED=1): frame f is sent at t0 + f/60 s of the real clock, as every run before SPEED. Unset, frames go
+// as fast as the page takes them. `sync` (default on; NOISY_SYNC=0 is the old send-and-step): each frame waits in the
+// page until every touch sent for it has arrived. With it, paced and unpaced give the same frames (scripts/noisy_prove.js).
+// `input` (NOISY_INPUT): "cdp", real touches through Chrome's input (CDP Input.dispatchTouchEvent), or "page", the
+// same touches dispatched as DOM events in the frame's own evaluate (__ndFake).
+async function drive(page, { seconds = 300, seed = 1, onLog, paced = !!+(process.env.NOISY_PACED || 0), sync = process.env.NOISY_SYNC !== "0", frames: traceFrames = !!process.env.NOISY_FRAMES, input = process.env.NOISY_INPUT || "cdp" } = {}) {
   await page.evaluate((v) => { window.__ndVeh = v; }, process.env.NOISY_VEH || "car");
   await page.evaluate((c) => { window.__ndCity = c; }, process.env.NOISY_CITY || "ny");
   if (process.env.NOISY_STEP !== undefined) await page.evaluate((k) => { window.__ndStep = k; }, +process.env.NOISY_STEP);
   await page.evaluate(install);
+  if (input === "page") await page.evaluate(fakeTouchInstall);
   const cdp = await page.context().newCDPSession(page);
   const geo = await page.evaluate(() => window.__nd.setup(800));
+  if (traceFrames) await page.evaluate(() => { window.__ndTrace = []; });
   geo.boostUp = process.env.NOISY_BOOST ? 0.75 : 0;
   const rand = mulberry(seed);
   // how long the finger stays down after a turn is done: its own stream, so a
@@ -223,18 +355,29 @@ async function drive(page, { seconds = 300, seed = 1, onLog } = {}) {
   const hand = makeHand(rand, geo);
   const S = { phase: "motorway", turnsWanted: 5, turnsDone: 0, turn: null, lastTurnNode: null, sinceTurn: 99, prev: null,
               junctions: [], offRoad: false, lastSide: 1, late: 0, reachedOut: false };
+  // what the page must have seen before the frame steps (sync): every press and lift sent, every move that changes
+  // the finger's place (Chrome sends nothing for a move to where it already is, so neither is one owed), and the last place
+  const IN0 = await page.evaluate(() => ({ down: window.__ndIn.down, up: window.__ndIn.up, moves: window.__ndIn.moves, timeouts: window.__ndIn.timeouts, waits: window.__ndIn.waits }));
+  const want = { down: IN0.down, up: IN0.up, moves: IN0.moves, pos: false, x: 0, y: 0 };
+  const pend = [];   // (input "page") this frame's touches, dispatched in its step's evaluate
   const send = async (e) => {
-    if (e.type === "touchEnd") return cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    return cdp.send("Input.dispatchTouchEvent", { type: e.type, touchPoints: [{ x: Math.round(e.x), y: Math.round(e.y), id: 1, radiusX: 8, radiusY: 8, force: 1 }] });
+    if (e.type === "touchEnd") { want.up++; want.pos = false; if (input === "page") { pend.push({ type: "touchEnd" }); return; } return cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); }
+    const nx = Math.round(e.x), ny = Math.round(e.y);
+    if (e.type === "touchStart") { want.down++; want.pos = true; want.x = nx; want.y = ny; }
+    else { if (want.pos && nx === want.x && ny === want.y) return; want.moves++; want.pos = true; want.x = nx; want.y = ny; }
+    if (input === "page") { pend.push({ type: e.type, x: nx, y: ny }); return; }
+    return cdp.send("Input.dispatchTouchEvent", { type: e.type, touchPoints: [{ x: nx, y: ny, id: 1, radiusX: 8, radiusY: 8, force: 1 }] });
   };
   if (geo.ldn) S.phase = "airport";
   L("start", { seed, seconds, where: geo.ldn ? "London, on the way in from its airport, its left lane" : "motorway, 800 m before New York's far gantry, inner lane" });
   const frames = seconds * FPS;
   for (let f = 0; f < frames; f++) {
-    // real-clock pacing: frame f is due at t0 + f/60 s
-    const due = t0 + (f * 1000) / FPS, now = Date.now();
-    if (due > now) await new Promise(r => setTimeout(r, due - now));
-    else if (now - due > 50) S.late++;
+    // real-clock pacing (paced): frame f is due at t0 + f/60 s
+    if (paced) {
+      const due = t0 + (f * 1000) / FPS, now = Date.now();
+      if (due > now) await new Promise(r => setTimeout(r, due - now));
+      else if (now - due > 50) S.late++;
+    }
     t = f / FPS; simT = t;
     for (const e of hand.frame(t, L)) await send(e);
     // (v160) the hand's own record since the last turn it made: its longest lift, and how near
@@ -242,7 +385,16 @@ async function drive(page, { seconds = 300, seed = 1, onLog } = {}) {
     S.hr = S.hr || { lift: 0, maxLift: 0, minDrag: Infinity };
     if (!hand.down) { S.hr.lift += 1 / FPS; S.hr.maxLift = Math.max(S.hr.maxLift, S.hr.lift); }
     else { S.hr.lift = 0; S.hr.minDrag = Math.min(S.hr.minDrag, Math.abs(hand.lastDrag || 0)); }
-    const o = await page.evaluate(() => window.__nd.step());
+    const o = input === "page" ? await page.evaluate(([evs, want]) => {
+      window.__fakeTouch(evs);
+      const IN = window.__ndIn;   // (they are synchronous: anything not seen now never will be)
+      if (!(IN.down >= want.down && IN.up >= want.up && IN.moves >= want.moves && (!want.pos || (IN.x === want.x && IN.y === want.y)))) IN.timeouts++;
+      return window.__nd.step();
+    }, [pend.splice(0), want]) : sync ? await page.evaluate(async (want) => {
+      const IN = window.__ndIn, ok = () => IN.down >= want.down && IN.up >= want.up && IN.moves >= want.moves && (!want.pos || (IN.x === want.x && IN.y === want.y));
+      if (!ok()) { IN.waits++; const t0 = Date.now(); while (!ok() && Date.now() - t0 < 3000) await new Promise(r => setTimeout(r, 1)); if (!ok()) IN.timeouts++; }
+      return window.__nd.step();
+    }, want) : await page.evaluate(() => window.__nd.step());
     // ---- what the hand means next
     if (S.phase === "airport") {
       // (v198) London: finger down meaning straight, along the airport road and into the grid
@@ -361,10 +513,12 @@ async function drive(page, { seconds = 300, seed = 1, onLog } = {}) {
   const wall = (Date.now() - t0) / 1000;
   L("end", { realSeconds: +wall.toFixed(1), simSeconds: seconds, lateFrames: S.late });
   await cdp.detach().catch(() => {});
+  const IN1 = await page.evaluate(() => ({ waits: window.__ndIn.waits, timeouts: window.__ndIn.timeouts }));
+  const trace = traceFrames ? await page.evaluate(() => { const t = window.__ndTrace; window.__ndTrace = null; return t; }) : null;
   const count = (ty) => log.filter(e => e.type === ty).length;
   const J = S.junctions;
   const summary = {
-    seed, realSeconds: +wall.toFixed(1), simSeconds: seconds, lateFrames: S.late,
+    seed, realSeconds: +wall.toFixed(1), simSeconds: seconds, frames: S.frames || 0, lateFrames: S.late,
     wayIn: log.some(e => e.type === "way in"), wayOut: S.reachedOut, merged: !!S.merged,
     junctions: J.length, turnsMeant: J.filter(j => j.meant !== "straight").length, turnsMade: S.turnsDone,
     unintended: J.filter(j => j.verdict === "UNINTENDED TURN").length, missed: J.filter(j => j.verdict === "MISSED TURN").length,
@@ -374,20 +528,28 @@ async function drive(page, { seconds = 300, seed = 1, onLog } = {}) {
     boosting: Math.round(100 * (S.burnF || 0) / Math.max(1, S.frames || 0)) + "%",   // v159: of the frames, the Corvette's booster burning
     cityMean: +((S.cityV || 0) / Math.max(1, S.cityF || 0)).toFixed(1), cityMax: Math.round(S.cityMax || 0),   // v160: m/s on the city's grid streets
   };
-  return { summary, log };
+  // (SPEED) how the frames went: paced or not, and the touches waited for (a timeout is a frame stepped without its touch)
+  const pace = { paced, sync, input, inputWaits: IN1.waits - IN0.waits, inputTimeouts: IN1.timeouts - IN0.timeouts };
+  return { summary, log, pace, trace };
 }
 
 // ---- the harness check ----------------------------------------------------
+// (SPEED) the module drives its five minutes with the finger in the page (input "page", unpaced: ~40 s, not 300):
+// noisy_prove.js showed it the same as real CDP touches with each frame waiting for them, frame for frame, seeds 1-3
+// (and the old send-and-step, no wait, read a move a frame late at Chrome's whim: not even the same twice). The real
+// touch path keeps its witness in shuttle_checks' CDP flight; NOISY_INPUT=cdp drives this one on it too.
 async function harness({ newPage, check }) {
   const { page, errors } = await newPage(820, 1180);
-  const { summary, log } = await drive(page, { seconds: 300, seed: 1 });
+  const { summary, log, pace } = await drive(page, { seconds: 300, seed: 1, input: process.env.NOISY_INPUT || "page" });
   const out = path.resolve(__dirname, "..", "evidence", "noisy");
   try { fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, "harness-seed1.json"), JSON.stringify({ summary, log }, null, 1)); } catch (e) {}
   const ok = summary.wayIn && summary.wayOut && summary.unintended === 0 && summary.missed === 0 && summary.spentHold === 0 && summary.bangs === 0 &&
-             summary.turnsMade >= 5 && summary.touches === 0 && summary.offRoad === 0 && errors.length === 0;
-  const tail = log.filter(e => !["lift", "overshoot"].includes(e.type)).map(e => `${e.real}s ${e.type}${e.verdict ? " " + e.meant + "->" + e.did + " " + e.verdict : ""}${e.why ? " (" + e.why + ")" : ""}`).join("; ");
-  check(`noisy drive: five real minutes of a four-year-old's hand through New York (touch events at 60 Hz, portrait, driving seat, +-15% wobble, ${summary.lifts} lifts, ${summary.overshoots} overshoots) -- way in, ${summary.turnsMade}/5 held turns made, ${summary.junctions} junctions, ${summary.unintended} unintended turns, ${summary.missed} missed, ${summary.spentHold} held on from the last turn, ${summary.bangs} bangs, ${summary.touches} touches, ${summary.offRoad} times off the road, way out`,
-    ok, JSON.stringify(summary) + " || " + tail.slice(0, 2500));
+             summary.turnsMade >= 5 && summary.touches === 0 && summary.offRoad === 0 && errors.length === 0 &&
+             !pace.inputTimeouts;   // (SPEED) and every touch arrived before the frame it was sent for
+  const tail = log.filter(e => !["lift", "overshoot"].includes(e.type)).map(e => `${e.sim}s ${e.type}${e.verdict ? " " + e.meant + "->" + e.did + " " + e.verdict : ""}${e.why ? " (" + e.why + ")" : ""}`).join("; ");
+  const how = pace.input === "page" ? "the touches dispatched in the page" : "real touch events";
+  check(`noisy drive: five minutes of driving (${summary.frames} frames at 60 Hz, ${pace.paced ? "paced to the real clock" : "unpaced"}) of a four-year-old's hand through New York (${how}${pace.sync ? ", each seen before its frame" : ""}, portrait, driving seat, +-15% wobble, ${summary.lifts} lifts, ${summary.overshoots} overshoots) -- way in, ${summary.turnsMade}/5 held turns made, ${summary.junctions} junctions, ${summary.unintended} unintended turns, ${summary.missed} missed, ${summary.spentHold} held on from the last turn, ${summary.bangs} bangs, ${summary.touches} touches, ${summary.offRoad} times off the road, way out`,
+    ok, JSON.stringify(summary) + " " + JSON.stringify(pace) + " || " + tail.slice(0, 2500));
   await page.context().close();
 }
 
@@ -395,6 +557,8 @@ module.exports = harness;
 module.exports.drive = drive;
 module.exports.makeHand = makeHand;      // the track drives the same hand (track_checks.js)
 module.exports.mulberry = mulberry;
+module.exports.fakeTouchInstall = fakeTouchInstall;
+module.exports.makeFinger = makeFinger;   // (SPEED, C2) titan_checks' and track_checks' noisy fingers   // (SPEED) shuttle_checks' noisy flights dispatch the same way
 
 if (require.main === module) {
   (async () => {
@@ -407,6 +571,7 @@ if (require.main === module) {
     const res = await drive(page, { seconds: +(secs || 300), seed: +(seed || 1),
       onLog: e => { if (!["lift", "overshoot"].includes(e.type) || process.env.ALL) console.log(JSON.stringify(e)); } });
     console.log("SUMMARY " + JSON.stringify(res.summary));
+    console.log("PACE " + JSON.stringify(res.pace));
     if (errors.length) console.log("ERRORS", errors.slice(0, 5));
     const out = path.resolve(__dirname, "..", "evidence", "noisy");
     fs.mkdirSync(out, { recursive: true });

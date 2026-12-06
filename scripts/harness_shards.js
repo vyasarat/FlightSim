@@ -5,7 +5,7 @@
 // check still runs on every full run; nothing moved out but the race sweep (race_sweep.js):
 //
 //   - `node scripts/headless_test.js` (no HARNESS_SHARD) is the ORCHESTRATOR. It starts
-//     HARNESS_SHARDS copies of itself (default 4), each with its own static server on its own
+//     HARNESS_SHARDS copies of itself (default 6 since SPEED C3; 4 before), each with its own static server on its own
 //     port (8177, 8178, ...), its own browser and its own log (evidence/harness-shard-<k>.txt).
 //   - Shard 0 runs the inline checks first, in their order, exactly as before (one page
 //     reused, state carried). Every shard then takes the next module nobody has claimed,
@@ -20,8 +20,8 @@
 //       dadmode_checks    a valley chunk under 3x a plains one  -- its timing part
 //       events_perf_checks  frame time in the meteor shower (from T-EV) -- the whole module
 //     In the shards those four modules run with perf: "skip", everything else they check.
-//     (The FPS smoke test is advisory, never judged. noisy_drive keeps to the real clock but
-//     its hand is keyed to the frame it drives, so load slows it without changing what it does.)
+//     (The FPS smoke test is advisory, never judged. noisy_drive no longer keeps to the real clock (SPEED): its
+//     touches are dispatched in the page and each is seen before its frame, so load changes nothing it does.)
 //   - At the end it prints every log in order, where the time went, and the one count,
 //     `N/M checks passed`, exactly as before.
 //
@@ -30,19 +30,22 @@
 // changes nothing it sees.
 const fs = require("fs"), path = require("path"), http = require("http"), { spawn } = require("child_process");
 
-// minutes each module took in a serial run (v177's own clock, its pages' closing included);
-// only the ORDER they are claimed in, dearest first, comes from it
+// minutes each module takes IN A SHARD -- only the ORDER they are claimed in, dearest first, comes from it, and the
+// shards end together only if it is near the truth (C5). (SPEED, 2026-12-06) Re-measured: every module from the 65.2-min
+// full run's own clock (evidence/harness-times.json, pages' closing included; the solo phase's modules are not claimed
+// and are not here); what SPEED changed since from each module alone, x1.1 for a shard's load: the shuttle's six
+// (shuttle_checks.js holds them all), titan and the track (their noisy fingers in the page), leave_matrix (pages reused),
+// noisy_drive (unpaced). Before, 39 of 70 rows were out by more than x1.6 (titan 9.5 for 20, leave_matrix 5 for 12.3).
 const COST = {
-  "corner_cam_checks": 7.5, "sea_checks": 5.7, "noisy_drive": 5.0, "city_checks": 4.9,
-  "race_track_checks": 4.8, "monstertruck_checks": 4.5, "track_checks": 4.4, "yacht_checks": 4.2,
-  "boat_checks": 4.7, "road_checks": 3.2, "launchsite_checks": 3.2, "rocketsled_checks": 2.9,
-  "race_checks": 2.9, "fireworksbarge_checks": 2.7, "workshop_play_checks": 2.4, "robot_play_checks": 2.2,
-  "garden_play_checks": 2.1, "lights_police_checks": 2.0, "heli_play_checks": 1.9, "toyworld_checks": 1.9,
-  "cleanup_checks": 1.7, "payoff_size_checks": 1.5, "dadmissions_checks": 1.4, "engine_sound_checks": 1.4,
-  "car_feel_checks": 1.4, "event_pool_checks": 1.3, "corvette_checks": 1.3,
-  "leave_matrix_checks": 5.0,
-  "shuttle_checks": 65.0,       // (v235) the space shuttle: to orbit and home at every airport, two viewports; measured alone, twice: 64.1 and 65.8 min (the 9 noisy-finger flights 22 min, the airfield sweep 11, the apron trucks 11)
-  "titan_checks": 9.5,          // (v218) the giant robot: two felling rounds and a rebuild wait; (v219) its attacks and the noisy-finger sweep (65 runs by real touches): ~9.5 min alone   // (B1) 176 cells on 48 pages, ~5 min alone
+  "shuttle_apron_checks": 13.5, "titan_checks": 13.4, "race_track_checks": 13.2, "shuttle_field_checks": 11.8,
+  "shuttle_round2_checks": 10.2, "shuttle_home_checks": 10.0, "corner_cam_checks": 9.4, "shuttle_noisy_checks": 8.4,
+  "leave_matrix_checks": 8.3, "city_checks": 8.0, "solidity_checks": 7.1, "fireworksbarge_checks": 6.3,
+  "race_checks": 5.0, "track_checks": 4.7, "road_checks": 3.9, "cleanup_checks": 3.8, "frame_budget_checks": 3.6,
+  "heli_control_checks": 2.6, "robot_play_checks": 2.6, "workshop_play_checks": 2.5, "garden_play_checks": 2.4,
+  "toyworld_checks": 2.3, "race_event_checks": 2.2, "corvette_checks": 2.2, "shuttle_checks": 2.1,
+  "heli_play_checks": 2.1, "event_pool_checks": 1.9, "payoff_size_checks": 1.8, "london_thames_checks": 1.7,
+  "dadmissions_checks": 1.6, "engine_sound_checks": 1.6, "audit_dad_checks": 1.3, "dadmode_checks": 1.2,
+  "london_checks": 1.2, "lights_police_checks": 1.1, "london_race_checks": 1.0,
 };
 const DEFAULT = 1.0;
 // (v194) launchsite_checks and monstertruck_checks render frame after frame: 38 s and 2 min alone, 12-17 and 9 min
@@ -84,6 +87,8 @@ async function orchestrate(file, shards) {
   for (const f of fs.readdirSync(EV)) if (/^harness-(times-\d+\.json|shard-.*\.txt)$/.test(f)) fs.rmSync(path.join(EV, f), { force: true });   // nothing from an earlier run
   const claims = path.join(EV, "harness-claims");
   fs.rmSync(claims, { recursive: true, force: true }); fs.mkdirSync(claims, { recursive: true });
+  const sw = switchesSet();
+  if (sw.length) console.log(`INFO  switches set: ${switchesLine(sw)}`);
   console.log(`INFO  harness in ${shards} shards (ports ${BASE_PORT}-${BASE_PORT + shards - 1}; logs in evidence/harness-shard-<k>.txt), then the solo phase on ${BASE_PORT + shards}`);
   for (let k = 0; k < shards; k++) {
     const log = path.join(EV, `harness-shard-${k}.txt`), fd = fs.openSync(log, "w");
@@ -131,8 +136,43 @@ async function orchestrate(file, shards) {
   const v = verdict({ texts, jsons, codes: ends.map(e => e.code), shards });
   for (const p of v.problems) console.error(p);
   console.log(`\n${v.pass}/${v.pass + v.fail} checks passed${v.problems.length ? " (INCOMPLETE -- " + v.problems.length + " problem(s) above)" : ""}`);
+  if (sw.some(x => x.weak)) { console.error(`NOT A SHIPPING RUN: a weakening switch was set -- ${switchesLine(sw.filter(x => x.weak))}`); process.exit(v.code || 4); }
+  if (sw.length) console.log(`INFO  switches set: ${switchesLine(sw)}`);
   process.exit(v.code);
 }
+
+// THE MEASURING SWITCHES (SPEED). Environment switches that change how a run goes. The orchestrator names every one
+// that is set (an INFO line at the start and again at the end), and a run with a WEAKENING one set exits 4 even when
+// every check passed, so it can never be taken for a run that ships. Weakening: it drops a check's evidence or puts a
+// judged thing where it was not proved. Not weakening: a different, equally proved way (HARNESS_GL=metal, the real
+// touches instead of the in-page ones, more modules kept on SwiftShader, pacing to the clock).
+const SWITCHES = {
+  HARNESS_ONLY: { weak: true, why: "a subset of the modules" },
+  HARNESS_GL_FORCE: { weak: true, why: "puts the pixel and timing modules on the GPU" },
+  HARNESS_CHROME_EXTRA: { weak: true, why: "unproved Chrome flags" },
+  NOISY_SYNC: { weak: v => v === "0", why: "=0: steps a frame without waiting for its touches (not repeatable)" },
+  SHUTTLE_INPUT: { weak: v => v !== "cdp", why: "takes the real-touch witness off real touches" },
+  SHUTTLE_NOISY_SEEDS: { weak: true, why: "flies only the seeds named" },
+  SHUTTLE_NOISY: { weak: false, why: "=full flies every seed (more, not fewer)" },
+  TN_PIN_ONLY: { weak: true, why: "titan's noisy sweep cut to the pinned rows" },
+  TN_HOME_ONLY: { weak: true, why: "titan's noisy sweep cut to the home rows" },
+  TN_SEEDS: { weak: true, why: "titan's noisy sweep cut to the seeds named" },
+  TN_INPUT: { weak: v => v !== "cdp", why: "takes titan's witness off real touches (or =cdp-nowait: the old unwaited path)" },
+  TN_PACED: { weak: false, why: "titan's noisy finger paced to the real clock" },
+  TRACK_INPUT: { weak: v => v !== "cdp", why: "takes the track's witness off real touches" },
+  LEAVE_FRESH: { weak: false, why: "=1: every leave_matrix row on a page of its own, as before C4" },
+  TN_TRACE: { weak: false, why: "titan's per-frame trace kept (evidence/speed)" },
+  TRACK_TRACE: { weak: false, why: "the track's per-frame trace kept (evidence/speed)" },
+  HARNESS_GL: { weak: false, why: "the GPU for the modules proved on it" },
+  HARNESS_GL_KEEP: { weak: false, why: "more modules kept on SwiftShader" },
+  NOISY_INPUT: { weak: false, why: "the noisy drive's touches by the other proved path" },
+  NOISY_PACED: { weak: false, why: "paced to the real clock" },
+};
+function switchesSet(env = process.env) {
+  return Object.entries(SWITCHES).filter(([k]) => env[k] !== undefined && env[k] !== "")
+    .map(([k, d]) => ({ k, v: env[k], weak: typeof d.weak === "function" ? d.weak(env[k]) : d.weak, why: d.why }));
+}
+const switchesLine = set => set.map(x => `${x.k}=${x.v}${x.weak ? " (WEAKENING: " + x.why + ")" : ""}`).join(", ");
 
 // A MODULE THAT THROWS (A1). Every module, in every way one runs -- serial, a shard, the solo
 // phase, run_module.js -- runs through here: a throw out of it is ONE failed check,
@@ -179,7 +219,9 @@ function verdict({ texts, jsons, codes, shards }) {
   for (let k = 0; k < shards; k++) for (const m of (jsons[k] && jsons[k].modules) || []) ranN[m.mod] = (ranN[m.mod] || 0) + 1;
   for (const m of expected) if (!SOLO.includes(m) && ranN[m] !== 1) problems.push(`HARNESS INCOMPLETE: ${m} ran ${ranN[m] || 0} times, not once`);
   const solo = ((jsons[shards] && jsons[shards].modules) || []).map(m => m.mod).sort();
-  const wantSolo = SOLO.concat(PERF_PARTS.map(m => m + " (timing part)")).sort();
+  // (SPEED) a HARNESS_ONLY subset (measuring) is owed only its own modules' solo parts
+  const inRun = m => !process.env.HARNESS_ONLY || expected.some(e => e.split(" ")[0] === m);
+  const wantSolo = SOLO.filter(inRun).concat(PERF_PARTS.filter(inRun).map(m => m + " (timing part)")).sort();
   if (JSON.stringify(solo) !== JSON.stringify(wantSolo)) problems.push(`HARNESS INCOMPLETE: the solo phase ran [${solo.join(", ")}], not [${wantSolo.join(", ")}]`);
   return { pass, fail, problems, code: fail ? 1 : problems.length ? (stalled ? 3 : 2) : 0 };
 }
@@ -283,4 +325,4 @@ if (require.main === module && process.argv.includes("--selftest")) (async () =>
   process.exit(cases.every(c => c.ok) ? 0 : 1);
 })();
 
-module.exports = { COST, DEFAULT, SOLO, PERF_PARTS, BASE_PORT, order, claim, orchestrate, verdict, selftest, selftestGuard, guardModule };
+module.exports = { SWITCHES, switchesSet, switchesLine, COST, DEFAULT, SOLO, PERF_PARTS, BASE_PORT, order, claim, orchestrate, verdict, selftest, selftestGuard, guardModule };

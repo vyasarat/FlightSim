@@ -17,7 +17,7 @@
 // Renders -- from the seat on the drop, upside down in the loop, from the air --
 // are scripts/track_renders.js, and are LOOKED at.
 // ---------------------------------------------------------------------------
-const { makeHand, mulberry } = require("./noisy_drive.js");
+const { makeHand, mulberry, makeFinger } = require("./noisy_drive.js");
 
 // (v233) his speed arriving at each section of the track on v232 -- before the giant loop was laid --
 // lap by lap, from the deck with a held finger, at every speed step, hands-off (0), held right (R) and
@@ -911,15 +911,21 @@ module.exports = async function trackChecks({ newPage, check }) {
     !rear.carGone && rear.minAhead > 7.5 && rear.crashes === 0 && rear.waitGap > 20, JSON.stringify(rear));
 
   // ---- 6. the noisy finger, by touch events, five simulated minutes
-  const noisy = await noisyRun(page, 300, 1);
+  // (SPEED, C2) the five minutes on the same touches dispatched in the page; the leave run, below, is the WITNESS on
+  // real touch events (CDP). Both wait, each frame, until the page has seen every touch sent for it (makeFinger), so
+  // they are the same frame for frame whichever way (scripts/finger_prove.js); TRACK_INPUT=cdp|page puts both on one.
+  const noisy = await noisyRun(page, 300, 1, false, undefined, process.env.TRACK_INPUT || "page");
   console.log("TRACK NOISY LOG (seed 1)\n" + noisy.log.filter(e => !["lift", "overshoot"].includes(e.type)).map(e => "  " + JSON.stringify(e)).join("\n"));
   check("track: a noisy four-year-old's finger (wobble, lifts, overshoots) for five minutes on the track -- never stuck, every fork the way the hand meant, round and into the net again and again",
-    noisy.summary.stuck === 0 && noisy.summary.wrongWay === 0 && noisy.summary.leftUnasked === 0 && noisy.summary.runs >= 3 && noisy.summary.errors === 0, JSON.stringify(noisy.summary));
+    noisy.summary.stuck === 0 && noisy.summary.wrongWay === 0 && noisy.summary.leftUnasked === 0 && noisy.summary.runs >= 3 && noisy.summary.errors === 0 &&
+    !noisy.summary.inputTimeouts, JSON.stringify(noisy.summary));
   // and the way off, by the same hand: it decides part-way round a lap
-  const leave = await noisyRun(page, 240, 7, false, 37);
+  const leave = await noisyRun(page, 240, 7, false, 37, process.env.TRACK_INPUT || "cdp");
   console.log("TRACK NOISY LEAVE LOG (seed 7)\n" + leave.log.filter(e => !["lift", "overshoot"].includes(e.type)).map(e => "  " + JSON.stringify(e)).join("\n"));
   check("track: the noisy finger can leave -- deciding part-way round a lap, it holds toward the exit lane at the next start deck and is off the track within one lap, the right way",
-    leave.summary.leftWithinOneLap && leave.summary.wrongWay === 0 && leave.summary.stuck === 0, JSON.stringify(leave.summary));
+    leave.summary.leftWithinOneLap && leave.summary.wrongWay === 0 && leave.summary.stuck === 0 &&
+    // (SPEED, C2) and it is the real-touch witness: flown on real touch events, every touch arrived before its frame
+    leave.summary.input === "cdp" && !leave.summary.inputTimeouts, JSON.stringify(leave.summary));
 
   // ---- 8. no text; props never solid; the exit crosses nothing
   const misc = await page.evaluate(() => {
@@ -980,9 +986,14 @@ module.exports = async function trackChecks({ newPage, check }) {
 // `leaveAfter`: at that many seconds the hand decides it wants off, and from
 // then on means a full steer right at the start deck. It must be off the track
 // at the first deck it comes to: within one lap of deciding.
-async function noisyRun(page, seconds, seed, real, leaveAfter) {
+// `real` paces it to the wall clock; `input` (C2): "cdp" real touch events, "page" the same touches dispatched in the
+// page, "cdp-nowait" the old send-then-step (measuring only) -- see noisy_drive.js makeFinger. TRACK_TRACE=<tag> keeps
+// a per-frame trace in evidence/speed/track-trace-<tag>-<seed>.txt.
+async function noisyRun(page, seconds, seed, real, leaveAfter, input = "cdp") {
   await page.evaluate(install);
-  const cdp = await page.context().newCDPSession(page);
+  const finger = makeFinger(page, { input: input.replace("-nowait", ""), paced: !!real, sync: !/nowait/.test(input) });
+  await finger.init();
+  const TRACE = process.env.TRACK_TRACE, trace = [];
   const geo = await page.evaluate(() => {
     window.__tk.board();
     const L = window.__lp;
@@ -992,24 +1003,26 @@ async function noisyRun(page, seconds, seed, real, leaveAfter) {
   let simT = 0;
   const L = (type, info) => log.push({ real: +((Date.now() - t0) / 1000).toFixed(2), sim: +simT.toFixed(2), type, ...info });
   const hand = makeHand(rand, geo);
-  const send = e => e.type === "touchEnd" ? cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-    : cdp.send("Input.dispatchTouchEvent", { type: e.type, touchPoints: [{ x: Math.round(e.x), y: Math.round(e.y), id: 1, radiusX: 8, radiusY: 8, force: 1 }] });
+  const send = e => finger.send(e.type, e.x, e.y);
   const S = { stuck: 0, lastProgT: 0, prog: 0, lastKey: null, forkN: {}, runs0: 0, errors: 0, meaning: {} };
   L("start", { seed, seconds, where: "the start deck" });
   const f0 = await page.evaluate(() => window.__tk.flags());
   Object.assign(S.forkN, f0.forks);
   for (let f = 0; f < seconds * 60; f++) {
-    if (real) { const due = t0 + f * 1000 / 60, now = Date.now(); if (due > now) await new Promise(r => setTimeout(r, due - now)); }
+    await finger.pace(f);
     simT = f / 60;
     for (const e of hand.frame(simT, L)) await send(e);
-    const o = await page.evaluate(() => {
+    const o = await page.evaluate(async ([fa, TRACE]) => {
+      await window.__ndArrive(...fa);
       const L = window.__lp, T = L.trk, seg = T.segs[T.seg];
       L.update(1 / 60);
+      if (TRACE) { const S = L.state; window.__tkTrace = [T.seg, T.s, T.v, S.x, S.y, S.z, S.heading, T.air ? 1 : 0, T.bang ? 1 : 0].map(v => typeof v === "number" ? +v.toFixed(4) : v).join(" "); }
       const toFork = seg.fork ? seg.len - T.s : null;
       const left = {}; for (const p of T.order) if (p.fork) left[p.id] = !!p.fork.left;
       return { left, seg: T.seg, s: T.s, v: T.v, air: !!T.air, bang: !!T.bang, bounce: !!T.bounce, lift: !!T.lift, on: T.on,
-               toFork, approach: seg.fork ? seg.fork.approach : 0, forks: { ...(L.flags.trackForks || {}) }, fe: L.frameErrors || 0 };
-    });
+               toFork, approach: seg.fork ? seg.fork.approach : 0, forks: { ...(L.flags.trackForks || {}) }, fe: L.frameErrors || 0, tr: TRACE ? window.__tkTrace : null };
+    }, [finger.args(), !!TRACE]);
+    if (TRACE) trace.push(o.tr);
     if (o.fe) S.errors = o.fe;
     // what the hand means: at a fork's approach, sometimes a full hold
     if (leaveAfter !== undefined && simT >= leaveAfter && S.decided === undefined) {
@@ -1056,10 +1069,15 @@ async function noisyRun(page, seconds, seed, real, leaveAfter) {
     if (o.bounce && !S.inNet) { S.inNet = true; L("net", {}); S.meaning = {}; } else if (!o.bounce) S.inNet = false;
     if (o.bang && !S.inBang) { S.inBang = true; L("bang", { seg: o.seg, s: +o.s.toFixed(1) }); } else if (!o.bang) S.inBang = false;
   }
-  await send({ type: "touchEnd" });
+  if (hand.down) await send({ type: "touchEnd" });   // (a lift with no finger down is owed no pointerup: Chrome sends none)
+  await finger.flush();
+  const fin = await finger.stats();
+  if (TRACE) { const fs = require("fs"), path = require("path"), out = path.resolve(__dirname, "..", "evidence", "speed");
+    fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, `track-trace-${TRACE}-${seed}.txt`), trace.join("\n") + "\n"); }
   const f1 = await page.evaluate(() => window.__tk.flags());
   const summary = { seconds, seed, runs: f1.runs - f0.runs, crashes: f1.crashes - f0.crashes, peels: f1.peels - f0.peels,
-                    gaps: f1.gaps - f0.gaps, stuck: S.stuck, wrongWay: S.wrong || 0, errors: S.errors };
+                    gaps: f1.gaps - f0.gaps, stuck: S.stuck, wrongWay: S.wrong || 0, errors: S.errors,
+                    input: fin.input, inputWaits: fin.inputWaits, inputTimeouts: fin.inputTimeouts };
   if (leaveAfter !== undefined) Object.assign(summary, { decidedAt: S.decided, leftAt: S.left === undefined ? null : +S.left.toFixed(1),
     leftWithinOneLap: S.left !== undefined && S.deckPasses <= 1, deckPasses: S.deckPasses });
   if (leaveAfter === undefined) summary.leftUnasked = S.leftUnasked || 0;
@@ -1080,7 +1098,8 @@ if (require.main === module && process.argv[2] === "noisy") {
     const root = path.resolve(rootArg && !rootArg.startsWith("--") ? rootArg : path.join(__dirname, ".."));
     const port = +(process.env.PORT || 8197), srv = serve(root, port), browser = await launch();
     const page = await openGame(browser, port, { width: 820, height: 1180 });
-    const res = await noisyRun(page, +(secs || 300), +(seed || 1), real, lv ? +lv.slice(8) : undefined);
+    const inArg = process.argv.find(a => a.startsWith("--input="));
+    const res = await noisyRun(page, +(secs || 300), +(seed || 1), real, lv ? +lv.slice(8) : undefined, inArg ? inArg.slice(8) : "cdp");
     for (const e of res.log) if (!["lift", "overshoot"].includes(e.type) || process.env.ALL) console.log(JSON.stringify(e));
     console.log("SUMMARY " + JSON.stringify(res.summary));
     const out = path.resolve(__dirname, "..", "evidence", "track");

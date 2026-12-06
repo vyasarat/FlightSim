@@ -14,8 +14,10 @@
 const path = require("path");
 const { launch, serve } = require("./art_rig.js");
 
-async function count(root, port) {
-  const srv = serve(path.resolve(root), port), browser = await launch();
+// (SPEED) STREAM_GL_A / STREAM_GL_B (swiftshader|metal, default swiftshader): the GL each side's Chrome runs on, so the
+// same tree can be compared against itself across backends (the stream must not depend on the GL)
+async function count(root, port, gl) {
+  const srv = serve(path.resolve(root), port), browser = await launch(gl || "swiftshader");
   const pg = await browser.newPage({ viewport: { width: 1024, height: 768 } });
   await pg.addInitScript(() => {
     let seed = 0x2F6E2B1; window.__draws = 0;
@@ -48,7 +50,7 @@ if (require.main === module) {
     const As = [], Bs = [], key = o => o.load + "|" + o.after.join();
     let same = false;
     for (let i = 0; i < 3 && !same; i++) {
-      const A = await count(a, 8211 + 2 * i), B = await count(b, 8212 + 2 * i);
+      const A = await count(a, 8211 + 2 * i, process.env.STREAM_GL_A), B = await count(b, 8212 + 2 * i, process.env.STREAM_GL_B);
       As.push(A); Bs.push(B);
       console.log("A", JSON.stringify(A)); console.log("B", JSON.stringify(B));
       same = As.some(x => Bs.some(y => key(x) === key(y)));

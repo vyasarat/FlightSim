@@ -1,4 +1,5 @@
 "use strict";
+const { makeFinger } = require("./noisy_drive.js");   // (SPEED, C2) the noisy finger's touches
 // ---------------------------------------------------------------------------
 // THE GIANT ROBOT (v218, stage 1), watched the way he will meet it.
 //
@@ -1928,9 +1929,8 @@ async function noisyFinger({ newPage, check }) {
   for (const [key, w, h] of [["P", 820, 1180], ["L", 1180, 820]]) {
     const { page } = await newPage(w, h);
     await page.evaluate(tnaHelpers);
-    const cdp = await page.context().newCDPSession(page);
     const geo = await page.evaluate(() => { const L = window.__lp, span = Math.min(innerWidth, innerHeight); return { W: innerWidth, H: innerHeight, dx: span * L.TUNE.dragRangeX, dy: span * L.TUNE.dragRangeY }; });
-    screens[key] = { page, cdp, geo };
+    screens[key] = { page, geo };
   }
   const log = [], table = {};
   const SEEDS = [1, 2, 3, 4];
@@ -1945,14 +1945,25 @@ async function noisyFinger({ newPage, check }) {
   for (const kind of ["boulder", "beam"]) for (const intent of ["left", "right", "up", "none"]) for (const seed of (intent === "none" ? [0] : SEEDS)) runs.push({ sc: "planeN", kind, intent, seed, scr: "P", view: "chase" });
   // (reported, not asserted: a LATE steer, 3-5 s after the flash; and away-then-BACK. Being hit there is fair)
   for (const [sc, kind] of KINDS) { runs.push({ sc, kind, intent: "left", seed: 7, scr: "P", view: "chase", late: true }); runs.push({ sc, kind, intent: "right", seed: 8, scr: "P", view: "chase", late: true }); runs.push({ sc, kind, intent: "left", seed: 9, scr: "P", view: "chase", back: true }); }
+  // (SPEED, C2) the touches: one row -- the first, the plane steering left from the boulder, seed 1 -- flies on real
+  // touch events (CDP), the WITNESS, asserted below to have flown; every other row has the same touches dispatched in
+  // the page. Either way each frame waits until the page has seen every touch sent for it (noisy_drive.js makeFinger),
+  // so a row is the same frame for frame whatever the machine's load (scripts/finger_prove.js, both ways, the logs in
+  // evidence/speed). TN_INPUT=cdp|page puts every row on one; TN_INPUT=cdp-nowait is the old send-then-step, for
+  // measuring; TN_PACED=1 paces to the real clock; TN_TRACE=<tag> writes every row's per-frame trace to evidence/speed/titan-trace-<tag>.json.
+  runs[0].witness = true;
+  if (process.env.TN_SEEDS) { const want = process.env.TN_SEEDS.split(",").map(Number);   // (measuring: the rows of these seeds, KINDS only)
+    runs.splice(0, runs.length, ...runs.filter(R => want.includes(R.seed) && R.pin === undefined && !R.late && !R.back && R.sc !== "planeN" && R.scr === "P" && R.view === "chase")); }
   if (process.env.TN_PIN_ONLY) runs.splice(0, runs.length, ...runs.filter(R => R.pin !== undefined || R.late || (R.intent === "none" && R.scr === "P")));   // (a developer's filter)
   if (process.env.TN_HOME_ONLY) runs.splice(0, runs.length, ...runs.filter(R => R.sc === "planeN"));   // (a developer's filter: the home rows alone)
+  const TRACE = !!process.env.TN_TRACE, traces = [];
   for (const R of runs) {
-    const { page, cdp, geo } = screens[R.scr];
-    const touch = async (type, x, y) => {
-      if (type === "touchEnd") return cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [] });
-      return cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x: Math.round(x), y: Math.round(y), id: 1, radiusX: 8, radiusY: 8, force: 1 }] });
-    };
+    const { page, geo } = screens[R.scr];
+    const envIn = process.env.TN_INPUT || "";
+    const input = envIn ? envIn.replace("-nowait", "") : R.witness ? "cdp" : "page";
+    const finger = makeFinger(page, { input, paced: !!+(process.env.TN_PACED || 0), sync: !/nowait/.test(envIn) });
+    await finger.init();
+    const touch = (type, x, y) => finger.send(type, x, y);
     const rand = mulberry(R.seed * 7919 + R.kind.length * 31 + R.intent.length);
     // (a LATE steer begins 3-5 s after the flash; a BACK one steers away for 2 s, then back the other way for 2 s, then lets go)
     // (the parent, 2026-11-15: a steer begun within 3 s of the flash must escape -- the steer begins uniformly 0-3 s
@@ -1978,6 +1989,7 @@ async function noisyFinger({ newPage, check }) {
     const evs = [];
     for (let f = 0; f < 60 * 9; f++) {
       const t = f / 60;
+      await finger.pace(f);
       // the hand
       const intent = !R.back ? R.intent : t < delay + 2 ? R.intent : t < delay + 4 ? opp[R.intent] : "none";
       if (R.back && intent === "none" && t >= delay + 4) { if (down) { await touch("touchEnd"); down = false; } }
@@ -2001,27 +2013,31 @@ async function noisyFinger({ newPage, check }) {
           await touch("touchMove", x, y);
         }
       }
-      const o = await page.evaluate(() => {
+      const o = await page.evaluate(async ([fa, TRACE]) => {
+        await window.__ndArrive(...fa);
         const { L, st, tn } = window.__tna, N = window.__nf;
         L.update(1 / 60);
+        if (TRACE) (N.trace = N.trace || []).push([st.x, st.y, st.z, st.heading, st.pitch, st.roll, st.speed, window.heli ? heli.vertical : null, st.exploding ? 1 : 0, tn.atk ? tn.atk.stage : null].map(v => typeof v === "number" ? +v.toFixed(4) : v).join(" "));
         if (!N.was && st.exploding) N.bangs++;
         N.was = !!st.exploding;
         if (tn.atk && tn.atk.lastGap !== undefined && tn.atk.stage === "strike") N.minGap = Math.min(N.minGap, tn.atk.lastGap);
         if (tn.atk && tn.atk.firstLive >= 0) N.struck = true;   // its own test ran: the strike was really made
         if (st.engaged) N.engF = (N.engF || 0) + 1;
         return { done: tn.atk && !tn.atk.on, t: tn.atk && tn.atk.t };
-      });
+      }, [finger.args(), TRACE]);
     }
-    if (down) await touch("touchEnd");
+    if (down) { await touch("touchEnd"); await finger.flush(); }
+    const fin = await finger.stats();
     const res = await page.evaluate(() => {
       const { L, st, tn } = window.__tna, N = window.__nf;
       const out = { hits: (L.flags.tnAtkHits || 0) - N.h0, bangs: N.bangs, minGap: N.minGap === Infinity ? null : +N.minGap.toFixed(1),
-        fromMark: N.mark ? Math.round(Math.hypot(st.x - N.mark[0], st.y - N.mark[1], st.z - N.mark[2])) : null, why: tn.atk && tn.atk.why, struck: N.struck, engagedF: N.engF || 0, wallHits: (L.flags.wallHits || 0) - N.w0, nearRobot: Math.round(L.tnGap()) };
+        trace: N.trace || null, fromMark: N.mark ? Math.round(Math.hypot(st.x - N.mark[0], st.y - N.mark[1], st.z - N.mark[2])) : null, why: tn.atk && tn.atk.why, struck: N.struck, engagedF: N.engF || 0, wallHits: (L.flags.wallHits || 0) - N.w0, nearRobot: Math.round(L.tnGap()) };
       L.api.clearStick(); heli.vertical = 0;
       for (let i = 0; i < 60 * 3 && st.exploding; i++) L.update(1 / 60);
       return out;
     });
-    const line = { veh: R.sc === "plane" ? "plane" : R.sc === "planeN" ? "planeHome" : "heli", kind: R.kind, intent: R.intent + (R.late ? " LATE" : R.back ? " AWAY-AND-BACK" : R.pin !== undefined ? " PINNED " + R.pin + " s" : ""), seed: R.seed, screen: (R.scr === "P" ? "portrait " : "landscape ") + R.view, delay: R.intent === "none" ? null : +delay.toFixed(2), lifts: lifted, overshoot: overs, ...res };
+    const line = { veh: R.sc === "plane" ? "plane" : R.sc === "planeN" ? "planeHome" : "heli", kind: R.kind, intent: R.intent + (R.late ? " LATE" : R.back ? " AWAY-AND-BACK" : R.pin !== undefined ? " PINNED " + R.pin + " s" : ""), seed: R.seed, screen: (R.scr === "P" ? "portrait " : "landscape ") + R.view, delay: R.intent === "none" ? null : +delay.toFixed(2), lifts: lifted, overshoot: overs, ...res, trace: undefined, input: fin.input, inputTimeouts: fin.inputTimeouts, witness: !!R.witness };
+    if (res.trace) traces.push({ i: traces.length, R: { sc: R.sc, kind: R.kind, intent: R.intent, seed: R.seed, scr: R.scr, view: R.view, pin: R.pin, late: !!R.late, back: !!R.back }, input: fin.input, trace: res.trace });
     log.push(line);
     const key = `${line.veh}/${R.kind}/${R.intent === "none" ? "hands-off" : "steered"}`;
     if (R.pin !== undefined) { const k5 = `${line.veh}/${R.kind}/pinned`; table[k5] = table[k5] || { hits: 0, attempts: 0, bangs: 0, perSeed: {} }; table[k5].hits += res.hits; table[k5].attempts++; table[k5].bangs += res.bangs; continue; }
@@ -2034,6 +2050,11 @@ async function noisyFinger({ newPage, check }) {
     if (R.intent !== "none") { const ps = table[key].perSeed[R.seed] = table[key].perSeed[R.seed] || [0, 0]; ps[0] += res.hits; ps[1]++; }
   }
   for (const k in screens) await screens[k].page.context().close();
+  if (TRACE) { const fs = require("fs"), path = require("path"), out = path.resolve(__dirname, "..", "evidence", "speed");
+    fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, `titan-trace-${process.env.TN_TRACE}.json`), JSON.stringify(traces)); }
+  // (SPEED, C2) the witness flew on real touches, and every row's every touch arrived before its frame
+  const witness = log.find(l => l.witness), lostTouch = log.filter(l => l.inputTimeouts);
+  const witnessOk = !!(witness && witness.input === "cdp" && !witness.error && witness.hits === 0 && witness.bangs === 0 && witness.struck && !witness.why);
   console.log("INFO  titan noisy finger -- each attempt (delay: s after the flash the steer began; minGap: closest the strike's own test came, m; fromMark: where he was from its mark at the end):");
   for (const l of log) console.log("INFO    " + JSON.stringify(l));
   console.log("INFO  titan noisy finger -- hits / attempts:");
@@ -2041,11 +2062,11 @@ async function noisyFinger({ newPage, check }) {
   const steered = Object.entries(table).filter(([k]) => k.endsWith("steered") && !k.startsWith("planeHome")), handsOff = Object.entries(table).filter(([k]) => k.endsWith("hands-off") && !k.startsWith("planeHome"));
   const home = Object.entries(table).filter(([k]) => k.startsWith("planeHome") && !k.endsWith("/pinned"));
   const extra = Object.entries(table).filter(([k]) => k.endsWith("/seat") || k.endsWith("/landscape"));
-  check(`titan attacks: DODGEABLE BY THE NOISY FINGER -- real touches at 60 Hz, a wobbling, lifting, overshooting finger steering away 0-2 s after the flash, every strike really made (none called off): ${steered.map(([k, v]) => k.replace("/steered", "") + " " + v.hits + "/" + v.attempts).join(", ")} hit, and one seed each from the SEAT and in LANDSCAPE ${extra.reduce((a, [, v]) => a + v.hits, 0)}/${extra.length} (and no bang of any kind)`,
-    log.every(l => !l.error) && steered.length === 5 && steered.every(([, v]) => v.attempts === 12 && v.hits === 0 && v.bangs === 0) &&
+  check(`titan attacks: DODGEABLE BY THE NOISY FINGER -- touches at 60 Hz (${log.filter(l => l.input === "cdp").length} row(s) on real touch events, the witness flown and dodged; ${log.filter(l => l.input === "page").length} on the same touches dispatched in the page; every touch seen before its frame), a wobbling, lifting, overshooting finger steering away 0-2 s after the flash, every strike really made (none called off): ${steered.map(([k, v]) => k.replace("/steered", "") + " " + v.hits + "/" + v.attempts).join(", ")} hit, and one seed each from the SEAT and in LANDSCAPE ${extra.reduce((a, [, v]) => a + v.hits, 0)}/${extra.length} (and no bang of any kind)`,
+    witnessOk && !lostTouch.length && log.every(l => !l.error) && steered.length === 5 && steered.every(([, v]) => v.attempts === 12 && v.hits === 0 && v.bangs === 0) &&
     extra.length === 10 && extra.every(([, v]) => v.attempts === 1 && v.hits === 0 && v.bangs === 0) &&
     // (the tail from the SEAT: he cannot be shown it there -- it is called off, "unseen", before it is live)
-    log.filter(l => !/LATE|BACK|PINNED/.test(l.intent)).every(l => (l.kind === "tail" && l.screen === "portrait seat") ? (l.why === "unseen" && l.hits === 0) : (l.struck && !l.why)), { table, notStruck: log.filter(l => !/LATE|BACK|PINNED/.test(l.intent) && (!l.struck || l.why)) });
+    log.filter(l => !/LATE|BACK|PINNED/.test(l.intent)).every(l => (l.kind === "tail" && l.screen === "portrait seat") ? (l.why === "unseen" && l.hits === 0) : (l.struck && !l.why)), { table, notStruck: log.filter(l => !/LATE|BACK|PINNED/.test(l.intent) && (!l.struck || l.why)), witness, lostTouch });
   check(`titan attacks: AT HOME, him from the north as on his real route, the approach to New York left to the game (engaged on ${home.map(([k, v]) => k.replace("planeHome/", "") + " " + Math.round(v.engagedF / Math.max(1, v.attempts))).join(", ")} frames an attempt): the noisy finger steering away is never hit (${home.filter(([k]) => k.endsWith("steered")).map(([k, v]) => k.replace("planeHome/", "").replace("/steered", "") + " " + v.hits + "/" + v.attempts).join(", ")}), and hands-off is (${home.filter(([k]) => k.endsWith("hands-off")).map(([k, v]) => k.replace("planeHome/", "").replace("/hands-off", "") + " " + v.hits + "/" + v.attempts).join(", ")})`,
     home.length === 4 && home.every(([k, v]) => k.endsWith("steered") ? (v.attempts === 12 && v.hits === 0 && v.bangs === 0) : (v.attempts === 1 && v.hits === 1)) &&
     log.filter(l => l.veh === "planeHome").every(l => l.struck && !l.why) && home.some(([, v]) => v.engagedF > 0), home);

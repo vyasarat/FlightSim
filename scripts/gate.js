@@ -65,7 +65,7 @@ const MODULES = {
   "lights.js": ["lights_police_checks", "road_checks"], "police.js": ["lights_police_checks", "cybertruck_checks", "corvette_checks"],
   "vehiclekit.js": ["road_checks", "city_checks", "london_drive_checks"],
   "solids.js": ["solidity_checks", "corner_cam_checks"], "collision.js": ["solidity_checks"],
-  "track.js": ["track_checks", "race_checks"], "race.js": ["audit_race_checks", "race_checks", "london_race_checks", "race_track_checks", "race_item_checks", "frame_budget_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "raceitems.js": ["race_item_checks", "race_checks", "race_track_checks", "slot_checks"], "raceevents.js": ["race_event_checks", "race_track_checks", "race_item_checks", "solidity_checks", "frame_budget_checks"], "launchsite.js": ["launchsite_checks", "payoff_size_checks", "heavy_checks"], "heavy.js": ["heavy_checks", "launchsite_checks"], "shuttle.js": ["shuttle_checks", "launchsite_checks", "heavy_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "rocketsled.js": ["rocketsled_checks", "payoff_size_checks", "sledride_checks"], "sledride.js": ["sledride_checks", "rocketsled_checks", "slot_checks", "solidity_checks"], "crane.js": ["crane_checks", "slot_checks", "solidity_checks", "vehicle_contract_checks", "state_semantics_checks"], "dadmode.js": ["audit_hud_checks", "dadmode_checks", "dadmissions_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks"], "valley.js": ["dadmode_checks", "solidity_checks"], "dadair.js": ["dadmissions_checks"], "dad_dam.js": ["dadmissions_checks"], "fireworksbarge.js": ["fireworksbarge_checks", "payoff_size_checks"], "titan.js": ["titan_checks", "leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"], "monstertruck.js": ["monstertruck_checks", "payoff_size_checks", "monster_checks"], "monster.js": ["monster_checks", "solidity_checks", "slot_checks", "corner_cam_checks"],
+  "track.js": ["track_checks", "race_checks"], "race.js": ["audit_race_checks", "race_checks", "london_race_checks", "race_track_checks", "race_item_checks", "frame_budget_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "raceitems.js": ["race_item_checks", "race_checks", "race_track_checks", "slot_checks"], "raceevents.js": ["race_event_checks", "race_track_checks", "race_item_checks", "solidity_checks", "frame_budget_checks"], "launchsite.js": ["launchsite_checks", "payoff_size_checks", "heavy_checks"], "heavy.js": ["heavy_checks", "launchsite_checks"], "shuttle.js": ["shuttle_checks", "shuttle_home_checks", "shuttle_noisy_checks", "shuttle_round2_checks", "shuttle_field_checks", "shuttle_apron_checks", "launchsite_checks", "heavy_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "rocketsled.js": ["rocketsled_checks", "payoff_size_checks", "sledride_checks"], "sledride.js": ["sledride_checks", "rocketsled_checks", "slot_checks", "solidity_checks"], "crane.js": ["crane_checks", "slot_checks", "solidity_checks", "vehicle_contract_checks", "state_semantics_checks"], "dadmode.js": ["audit_hud_checks", "dadmode_checks", "dadmissions_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks"], "valley.js": ["dadmode_checks", "solidity_checks"], "dadair.js": ["dadmissions_checks"], "dad_dam.js": ["dadmissions_checks"], "fireworksbarge.js": ["fireworksbarge_checks", "payoff_size_checks"], "titan.js": ["titan_checks", "leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"], "monstertruck.js": ["monstertruck_checks", "payoff_size_checks", "monster_checks"], "monster.js": ["monster_checks", "solidity_checks", "slot_checks", "corner_cam_checks"],
   "boat.js": ["boat_checks", "sea_checks", "london_thames_checks"], "harbor.js": ["boat_checks", "lock_checks", "sea_checks", "audit_hud_checks"],
   "lock.js": ["lock_checks"], "yacht.js": ["yacht_checks"], "seaevents.js": ["sea_checks"],
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
@@ -969,6 +969,39 @@ for (const f of Object.keys(PARTIAL)) if (!MODULES[f]) fail("tune-map", `gate.js
       });
     }
   } catch (e) { fail("leave-table", "state.js's LEAVE table would not read for gate 20: " + e.message); }
+}
+
+// ---------- 21. every module that reads pixels or times something says which GL it needs (SPEED) ----------
+// HARNESS_GL=metal puts modules on the Mac's GPU; one that READS PIXELS back (gl.readPixels) or judges MILLISECONDS
+// must stay on SwiftShader (harness_gl.js KEEP_SWIFTSHADER: its READS_PIXELS, and harness_shards.js's SOLO and
+// PERF_PARTS). A module that times with performance.now() but only prints it is in harness_gl.js MS_INFO_ONLY. A new
+// readPixels or performance.now() in a *_checks.js that is in neither list fails here: the GPU must never judge it
+// silently. Comments are no use; a list naming a module that does not exist is stale. glFor's own cases run too.
+function gateGlProblems(srcs, keep, info) {
+  const out = [];
+  for (const [n, src] of Object.entries(srcs)) {
+    const code = gateStripComments(src);
+    if (/\breadPixels\s*\(/.test(code) && !keep[n]) out.push(`scripts/${n}.js reads pixels (readPixels) but is not kept on SwiftShader -- add it to harness_gl.js READS_PIXELS`);
+    if (/performance\.now\s*\(/.test(code) && !keep[n] && !info[n]) out.push(`scripts/${n}.js times something (performance.now) but is in neither harness_gl.js's kept lists (judges ms: SOLO/PERF_PARTS in harness_shards.js) nor MS_INFO_ONLY (prints ms only) -- say which`);
+  }
+  for (const n of Object.keys(Object.assign({}, keep, info))) if (srcs[n] === undefined) out.push(`harness_gl.js names ${n}, which is no scripts/*_checks.js -- a stale entry`);
+  return out;
+}
+{
+  const GL = require("./harness_gl.js");
+  const srcs = {};
+  for (const f of fs.readdirSync(path.join(ROOT, "scripts"))) if (/_checks\.js$/.test(f)) srcs[f.replace(/\.js$/, "")] = read("scripts/" + f);
+  for (const p of gateGlProblems(srcs, GL.KEEP_SWIFTSHADER, GL.MS_INFO_ONLY)) fail("gl", p);
+  const K = { a_checks: "x" }, I = { b_checks: "y" };
+  const cases = [
+    ["a readPixels outside the lists is found", gateGlProblems({ c_checks: "gl.readPixels(0,0,1,1)", a_checks: "", b_checks: "" }, K, I).length === 1],
+    ["a readPixels in a comment is nothing", gateGlProblems({ c_checks: "// gl.readPixels(0,0)\nx()", a_checks: "", b_checks: "" }, K, I).length === 0],
+    ["performance.now() in a kept module, or an info-only one, is fine; elsewhere it is found",
+      gateGlProblems({ a_checks: "performance.now()", b_checks: "performance.now()", c_checks: "", d_checks: "const t = performance.now();" }, K, I).length === 1],
+    ["a list entry with no module is stale", gateGlProblems({ a_checks: "" }, K, I).length === 1],
+  ];
+  for (const [label, ok] of cases) if (!ok) fail("gate", `gate 21: ${label} -- the GL rule's reader went blind`);
+  for (const c of GL.selftest()) if (!c.ok) fail("gl", `harness_gl.js glFor: ${c.label} -- broke`);
 }
 
 // ---------- which modules the change answers to ----------

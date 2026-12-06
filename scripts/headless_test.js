@@ -19,7 +19,9 @@ const SHOTS = path.resolve(__dirname, "..", "qa-screenshots");
 // (v177) sharded: with no HARNESS_SHARD this process is the orchestrator and runs
 // HARNESS_SHARDS copies of itself (harness_shards.js); a shard serves on 8177 + k
 const SHARDING = require("./harness_shards.js");
-const SHARDS = Math.max(1, Math.floor(+(process.env.HARNESS_SHARDS || 4)));
+// (SPEED, C3) six by default: on the same subset, alternated (4, 6, 6, 4), 17.5 / 15.1 / 14.4 / 17.2 min, the same
+// 230 checks passed every time, no boot retried or timed out (evidence/speed/c3-*.txt). HARNESS_SHARDS=4 is the old run.
+const SHARDS = Math.max(1, Math.floor(+(process.env.HARNESS_SHARDS || 6)));
 const SHARD = process.env.HARNESS_SHARD === undefined ? (SHARDS > 1 ? null : 0) : +process.env.HARNESS_SHARD;
 let inlinePhase = false;
 const PORT = SHARDING.BASE_PORT + SHARD;
@@ -144,15 +146,21 @@ const harnessMain = async () => {
   }, 60 * 1000);
   watchdog.unref();
 
-  const launchBrowser = () => chromium.launch({
+  // (SPEED) `gl`: "swiftshader" (art_rig's flags, as ever) or "metal" (harness_gl.js: HARNESS_GL=metal puts every
+  // module that neither reads pixels nor judges milliseconds on the Mac's GPU; the rest, and the inline phase with
+  // its visual hashes, stay on SwiftShader). Unset, everything is SwiftShader, exactly as before.
+  const HGL = require("./harness_gl.js");
+  const launchBrowser = (gl) => HGL.launchTracked(chromium, {
     executablePath: SHELL,
     // (v207) art_rig's flags (run_module's): the solo phase 537/538 s against 752/725 s with --use-angle,
     // alternated (B A, then A B), every check passing either way -- the harness-booted page's slow renders
     // (QUEUE, "the harness is 55 min") were the ANGLE path. HARNESS_GLFLAGS=angle puts the old ones back.
     args: process.env.HARNESS_GLFLAGS === "angle" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
-                                                  : ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-dev-shm-usage", "--js-flags=--max-old-space-size=1024"]
+                                                  : HGL.glArgs(gl || "swiftshader")
   });
-  let browser = await launchBrowser();
+  let browser = await launchBrowser("swiftshader");
+  const browsers = { swiftshader: browser };   // one per GL, launched when a module first needs it
+  if (HGL.glMode() !== "swiftshader") console.log(`INFO  HARNESS_GL=${HGL.glMode()}: modules on it but ${Object.keys(HGL.KEEP_SWIFTSHADER).join(", ")} and the inline phase, which stay on SwiftShader`);
 
   // Every navigation goes through here: behind a health check, and retried on a
   // timeout (re-navigating keeps the context's storage, which the persistence
@@ -189,6 +197,10 @@ const harnessMain = async () => {
         if (part) opts = { ...opts, perf: "skip" };
       }
     }
+    // (SPEED) the module's GL (harness_gl.js glFor): its own browser, launched the first time one is needed
+    const gl = HGL.glFor(key);
+    if (!browsers[gl] || !browsers[gl].isConnected()) browsers[gl] = await launchBrowser(gl);
+    browser = browsers[gl];
     const before = new Set(liveCtxs), t = Date.now(), n0 = results.length;
     curMod = key;
     opts = { ...opts, beat };
@@ -211,7 +223,7 @@ const harnessMain = async () => {
     let threw = null;
     try { threw = await SHARDING.guardModule(key, () => require(name)(opts), check); }
     finally {
-      if (solo) { for (const c of [...liveCtxs]) liveCtxs.delete(c); try { browser.process().kill("SIGKILL"); } catch (e) {} browser = await launchBrowser(); }
+      if (solo) { for (const c of [...liveCtxs]) liveCtxs.delete(c); HGL.killBrowser(browser); browser = browsers[gl] = await launchBrowser(gl); }
       // (the pages it left open are closed in its time: closing one runs the SwiftShader work
       // its frames queued -- 240 s of boat_checks' 283, which no clock used to count)
       const left = [...liveCtxs].filter(c => !before.has(c));
@@ -219,9 +231,10 @@ const harnessMain = async () => {
       if (threw && !solo && !browser.isConnected()) {
         console.log(`INFO  the browser went with ${key}'s throw -- launching a fresh one for what follows`);
         for (const c of [...liveCtxs]) liveCtxs.delete(c);
-        try { browser.process().kill("SIGKILL"); } catch (e) {}
-        browser = await launchBrowser();
+        HGL.killBrowser(browser);
+        browser = browsers[gl] = await launchBrowser(gl);
       }
+      browser = browsers.swiftshader;
       modTimes.push({ mod: curMod, s: (Date.now() - t) / 1000, checks: results.length - n0, at: (t - T0) / 1000 });
       curMod = null; lastAt = Date.now();
     }
@@ -300,7 +313,10 @@ const harnessMain = async () => {
 
   // (v177) the inline checks are shard 0's, in their order, one page reused as before
   inlinePhase = true;
-  if (SHARD === 0 || SHARDS === 1) {
+  // (SPEED) HARNESS_ONLY=a_checks,b_checks[,inline]: those modules (and the inline checks only if named) -- a subset
+  // for MEASURING (the shard count, C3), weakening by definition (harness_shards.js SWITCHES): never a shipping run
+  const ONLY = process.env.HARNESS_ONLY ? new Set(process.env.HARNESS_ONLY.split(",").map(x => x.trim()).filter(Boolean)) : null;
+  if ((SHARD === 0 || SHARDS === 1) && (!ONLY || ONLY.has("inline"))) {
   // ---------- T0 phone landscape: nothing overlaps ----------
   {
     const { page } = await newPage(844, 390);
@@ -6182,6 +6198,11 @@ const harnessMain = async () => {
     ["./monster_checks", { newPage, check }],
     ["./heavy_checks", { newPage, check }],
     ["./shuttle_checks", { newPage, check }],      // v235: the space shuttle -- pad, count, climb, boosters and tank away, orbit, the house
+    ["./shuttle_home_checks", { newPage, check }],   // (SPEED) the shuttle's way home, cut out of shuttle_checks (its functions, its checks)
+    ["./shuttle_noisy_checks", { newPage, check }],  // (SPEED) its noisy finger (check o)
+    ["./shuttle_round2_checks", { newPage, check }], // (SPEED) its rounds 2 and 3 but the sweep
+    ["./shuttle_field_checks", { newPage, check }],  // (SPEED) the airfield sweep (B1b)
+    ["./shuttle_apron_checks", { newPage, check }],  // (SPEED) the apron trucks (F2)
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view
     ["./sledride_checks", { newPage, check }],
     // v145: the wrecking-ball crane -- portrait, a whole go in each camera view, the drag that turns it
@@ -6223,10 +6244,11 @@ const harnessMain = async () => {
     ["./audit_london_checks", { newPage, check }],   // v215: the audit's London findings (LONDON-*)
     ["./leave_matrix_checks", { newPage, check }],   // B1: every mode x every way out of it -- no tone, numeral, button or model left behind (KNOWN: what fails today)
   ];
+  if (ONLY) MODULES.splice(0, MODULES.length, ...MODULES.filter(([n]) => ONLY.has(n.replace("./", ""))));
   expectedMods = MODULES.map(([n, o]) => modKey(n, o));
   for (const [name, opts] of SHARDS > 1 ? SHARDING.order(MODULES) : MODULES) await runModule(name, opts);
 
-  await browser.close().catch(() => {});
+  for (const b of new Set(Object.values(browsers).concat([browser]))) await b.close().catch(() => {});
   killAll();
 
   harnessTimes();
@@ -6234,6 +6256,9 @@ const harnessMain = async () => {
   const failed = results.filter(r => !r.ok);
   if (restarts) console.log(`INFO  the static server was restarted ${restarts} time(s) during the run`);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+  // (SPEED) a serial run (HARNESS_SHARDS=1) is held to the same switches as the orchestrator (harness_shards.js SWITCHES)
+  if (SHARDS === 1) { const sw = SHARDING.switchesSet(); if (sw.length) console.log(`INFO  switches set: ${SHARDING.switchesLine(sw)}`);
+    if (sw.some(x => x.weak)) { console.error(`NOT A SHIPPING RUN: a weakening switch was set -- ${SHARDING.switchesLine(sw.filter(x => x.weak))}`); process.exit(failed.length ? 1 : 4); } }
   process.exit(failed.length ? 1 : 0);
 };
 if (SHARD === null) SHARDING.orchestrate(__filename, SHARDS);

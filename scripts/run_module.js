@@ -26,9 +26,28 @@ const { launch, serve } = require("./art_rig.js");
   const viewports = vpArg ? vpArg.split(",").map(s => s.split("x").map(Number)) : harnessVp || [[1024, 768]];
   if (!vpArg && harnessVp) console.log("INFO  the harness's viewports for " + name + ": " + JSON.stringify(harnessVp));
   const root = path.resolve(rootArg || path.join(__dirname, ".."));
-  const port = +(process.env.PORT || 8191), srv = serve(root, port), browser = await launch();
+  // (SPEED) the module's GL: HARNESS_GL (harness_gl.js), the pixel and timing modules kept on SwiftShader
+  const gl = require("./harness_gl.js").glFor(name);
+  if (gl !== "swiftshader") console.log(`INFO  GL: ${gl} (HARNESS_GL)`);
+  const port = +(process.env.PORT || 8191), srv = serve(root, port), browser = await launch(gl);
+  // (SPEED, step A) HARNESS_PROFILE=1: where the wall clock goes (harness_profile.js); nothing the module sees changes
+  const PROF = process.env.HARNESS_PROFILE ? require("./harness_profile.js") : null, prof = PROF && PROF.makeProfile();
+  const procDone = PROF ? PROF.procSampler(browser, prof) : null, profPages = [];
   const URL = `http://127.0.0.1:${port}/cockpit/index.html`;
   async function newPage(w, h) {
+    if (!PROF) return newPageBare(w, h);
+    const t0 = Date.now(), r = await newPageBare(w, h);
+    prof.boots++; prof.bootS += (Date.now() - t0) / 1000;
+    await PROF.instrumentPageSide(r.page);
+    PROF.instrumentPage(r.page, prof);
+    const close = r.page.close.bind(r.page);
+    r.page.close = async (...a) => { await PROF.harvestPageSide(r.page, prof); return close(...a); };
+    const cclose = r.ctx.close.bind(r.ctx);   // (a module that closes the context, not the page)
+    r.ctx.close = async (...a) => { await PROF.harvestPageSide(r.page, prof); return cclose(...a); };
+    profPages.push(r.page);
+    return r;
+  }
+  async function newPageBare(w, h) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     // SEED=<n> runs the page on another random stream (for a check run many times
     // over, each on different traffic); unset, the harness's own
@@ -61,9 +80,17 @@ const { launch, serve } = require("./art_rig.js");
   require("fs").mkdirSync(SHOTS, { recursive: true });
   // (A1) a throw is one FAIL, `<module>: module threw`, the same guard the harness runs every module through
   // -- and then, here, the whole stack as before A1: this is the tool for hunting the throw (the harness log keeps the one line)
+  // (SPEED) RUN_EXPORT=<fn>: one exported part of the module instead of the whole (titan_checks' noisyFinger, for
+  // measuring) -- unset, the module itself (M.call(null, ctx))
   const threw = await require("./harness_shards.js").guardModule(path.basename(name, ".js"),
-    () => require(name.startsWith("/") ? name : "./" + name)({ newPage, check, shots: SHOTS, viewports, perf, beat }), check);
+    () => require(name.startsWith("/") ? name : "./" + name)[process.env.RUN_EXPORT || "call"](...(process.env.RUN_EXPORT ? [] : [null]), { newPage, check, shots: SHOTS, viewports, perf, beat }), check);
   if (threw) console.log(String(threw.stack || threw));
+  // (SPEED) the contexts it left open are closed in its time, as headless_test.js's runModule does: closing one runs
+  // the GL work its frames queued (on SwiftShader, minutes of it), which the harness's clock counts and this one did not
+  if (PROF) for (const p of profPages) await PROF.harvestPageSide(p, prof);
+  for (const c of browser.contexts()) await c.close().catch(() => {});
+  console.log(`TIME  ${((Date.now() - T0) / 1000).toFixed(1)} s, the module and its pages closed (GL ${gl})`);
+  if (PROF) { procDone(); PROF.report(prof, path.basename(name, ".js"), gl, (Date.now() - T0) / 1000); }
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close(); srv.close();
   process.exit(fail ? 1 : 0);

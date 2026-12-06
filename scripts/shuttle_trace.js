@@ -10,14 +10,15 @@
 //   the first frame where any run differs from run 0.
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { launch, serve } = require("./art_rig.js");
-const SC = require("./shuttle_checks.js");
+// SHUTTLE_CHECKS=<path>: fly another copy of the module's driver (an older one, to compare it frame for frame)
+const SC = require(process.env.SHUTTLE_CHECKS ? path.resolve(process.env.SHUTTLE_CHECKS) : "./shuttle_checks.js");
 
 (async () => {
   const args = process.argv.slice(2);
   const seed = +(args[0] || 4), runs = +(args[1] || 2);
   const after = (args.find(a => a.startsWith("--after=")) || "").slice(8);
   const tag = (args.find(a => a.startsWith("--tag=")) || "").slice(6) || ("s" + seed + (after ? "after" + after : ""));
-  const port = +(process.env.PORT || 8193), srv = serve(path.resolve(__dirname, ".."), port), browser = await launch();
+  const port = +(process.env.PORT || 8193), srv = serve(path.resolve(__dirname, ".."), port), browser = await launch(require("./harness_gl.js").glFor("shuttle_checks"));
   const URL = `http://127.0.0.1:${port}/cockpit/index.html`;
   async function newPage(w, h) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
@@ -76,7 +77,9 @@ const SC = require("./shuttle_checks.js");
       c.send = (m, p) => { if (m === "Input.dispatchTouchEvent") sends.push(p.type + " " + (p.touchPoints[0] ? p.touchPoints[0].x + "," + p.touchPoints[0].y : "")); return s0(m, p); }; return c; };
     const ev0 = page.evaluate.bind(page); let nStep = 0;
     page.evaluate = (fn, arg) => { if (String(fn).includes("__shb.step")) sends.push("STEP " + (++nStep)); return ev0(fn, arg); };
+    const tw = Date.now();
     const r = await SC.shbNoisyFlight(page, F0);
+    const wallS = ((Date.now() - tw) / 1000).toFixed(1);
     page.evaluate = ev0;
     const mvLog = await page.evaluate(() => window.__trMv);
     fs.writeFileSync(path.join(__dirname, "..", "evidence", "module", `shuttle_trace_${tag}_${k}.events.txt`), mvLog.map(e => e.join(" ")).join("\n") + "\n");
@@ -86,7 +89,7 @@ const SC = require("./shuttle_checks.js");
     const file = path.join(__dirname, "..", "evidence", "module", `shuttle_trace_${tag}_${k}.txt`);
     fs.writeFileSync(file, tr.join("\n") + "\n");
     const h = crypto.createHash("sha1").update(tr.join("\n")).digest("hex").slice(0, 12);
-    console.log(`run ${k}: seed ${seed} TD ${r.td && r.td.along} try ${JSON.stringify(r.tries)} t ${r.t} frames ${tr.length} hash ${h} timeouts ${r.inputTimeouts} waits ${waits} errors ${errors.length}  -> ${file}`);
+    console.log(`run ${k}: wall ${wallS} s seed ${seed} TD ${r.td && r.td.along} try ${JSON.stringify(r.tries)} t ${r.t} frames ${tr.length} hash ${h} timeouts ${r.inputTimeouts} waits ${waits} errors ${errors.length}  -> ${file}`);
     out.push(tr);
     await ctx.close();
   }
