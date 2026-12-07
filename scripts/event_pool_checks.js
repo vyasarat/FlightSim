@@ -53,12 +53,15 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         livery: Object.values(pools).filter(p => p.kind === "livery").map(p => p.policy),
       };
     });
-    check("events: one registry, two policies -- the space programme draws ONE per launch and never the same one twice, the harbour has every one of its eight standing and on its own clock, the coast its giant robot (v218) standing on its rebuild clock, every event in all three can be forced through the same door, and the police borrow the draw for their colour scheme without borrowing the rules",
+    // (v236) four event pools, sixteen events: the space shuttle's missions joined as a "once" pool of its own (one per
+    // flight, never the same twice running), its one member the satellite, forcible through the same door
+    check("events: one registry, two policies -- the space programme draws ONE per launch and never the same one twice, the harbour has every one of its eight standing and on its own clock, the coast its giant robot (v218) standing on its rebuild clock, the space shuttle's missions (v236) drawn once a flight, every event in all four can be forced through the same door, and the police borrow the draw for their colour scheme without borrowing the rules",
       r.pools.space && r.pools.space.policy === "once" &&
       r.pools.sea && r.pools.sea.policy === "standing" &&
       r.pools.coast && r.pools.coast.policy === "standing" && JSON.stringify(r.pools.coast.keys) === '["titan"]' &&
       r.spaceMatches && r.pools.sea.keys.length === 8 &&
-      r.eventPools.length === 3 && r.events === 15 && r.forcible === 15 &&
+      r.pools.shuttleMission && r.pools.shuttleMission.policy === "once" && JSON.stringify(r.pools.shuttleMission.keys) === '["satellite"]' &&
+      r.eventPools.length === 4 && r.events === 16 && r.forcible === 16 &&
       r.livery.length === 1 && r.livery[0] === "once", JSON.stringify(r));
     await page.close();
   }
@@ -192,10 +195,29 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         compare(before, snapshot(), "space/" + m.key, m.button);
         L.eventsReset();
       }
-      return { out, coastSeen };
+
+      // ---- (v236) the shuttle's missions: each forced before orbit, flown hands-off from the first frame of orbit to
+      // its payoff and 5 s on -- both snapshots in orbit, so the house and the view are there both times
+      let missionsSeen = 0;
+      for (const m of L.evpEventPools().shuttleMission.members) {
+        L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick();
+        for (let i = 0; i < 10; i++) L.update(1 / 60);
+        L.evpForce("shuttleMission", m.key);
+        L.api.setThrottle(true);
+        for (let i = 0; i < 12 * 140 && sh.phase !== "orbit"; i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
+        L.api.setThrottle(false);
+        if (!sh.m || sh.m.key !== m.key) { out.push(`shuttleMission/${m.key}: forced, but orbit began with ${sh.m ? sh.m.key : "none"}`); continue; }
+        const before = snapshot(), p0 = L.flags.shmPayoffs || 0;
+        for (let i = 0; i < 60 * 60 && (L.flags.shmPayoffs || 0) === p0; i++) L.update(1 / 60);
+        for (let i = 0; i < 60 * 5; i++) L.update(1 / 60);
+        if ((L.flags.shmPayoffs || 0) === p0) out.push(`shuttleMission/${m.key}: no payoff hands-off in 60 s`);
+        compare(before, snapshot(), "shuttleMission/" + m.key, m.button);
+        missionsSeen++;
+      }
+      return { out, coastSeen, missionsSeen };
     });
-    check("events: every one of the fifteen, forced to happen on its own -- the fourteen make nothing solid (read from a counter that is not there: Q-24, queued); the giant robot is the stated exception (the parent asked for it in the pool AND solid, 2026-11-13; the wording proposed to him): solid while it stands, and every live solid of it in deep sea, outside the road and runway corridors and clear of the ships' water; not one of the fifteen takes a flag backwards, removes a control he had, or costs him a card in the picker",
-      bad.out.length === 0 && !!bad.coastSeen, JSON.stringify({ bad: bad.out.slice(0, 8), coast: bad.coastSeen }));
+    check("events: every one of the sixteen, forced to happen on its own (the shuttle's satellite flown from orbit to its payoff) -- the fifteen make nothing solid (read from a counter that is not there: Q-24, queued); the giant robot is the stated exception (the parent asked for it in the pool AND solid, 2026-11-13; the wording proposed to him): solid while it stands, and every live solid of it in deep sea, outside the road and runway corridors and clear of the ships' water; not one of the sixteen takes a flag backwards, removes a control he had, or costs him a card in the picker",
+      bad.out.length === 0 && !!bad.coastSeen && bad.missionsSeen === 1, JSON.stringify({ bad: bad.out.slice(0, 8), coast: bad.coastSeen, missions: bad.missionsSeen }));
     await page.close();
   }
 

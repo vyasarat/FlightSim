@@ -1746,6 +1746,78 @@ const TUNE = {
     homeCam: { re: [125, 8, 70, 4], glide: [105, 26, 90, -10], roll: [70, 26, -40, 6], rollSide: 85, rollIn: 1.5, span: 70, seatDown: 7 },   // chase: back, up, look ahead, look up (m); on the runway (round 3: a three-quarter view from behind and rollSide to his right, looking back between him and the chute, over rollIn s); fit; the seat's tilt
     gearLook: { tyre: 0.8, leg: 0.55, width: 0.5, door: [2.6, 1.5] },   // the wheels as drawn (the orbiter's metres): tyre radius, leg, tyre width, door
     hideNear: 3000,                 // the toy world's hoops within this of the airport he is coming home to step out of the picture
+    // v236: THE MISSIONS (shuttlemission.js), one drawn per flight when orbit begins. Lengths in the ORBITER's own metres
+    // (raw: game = raw x shScale(), its origin, nose -Z, top +Y, port -X) unless named game; times in seconds.
+    mission: {
+      startAfter: 0.4,              // the arm reaches for it this long after the doors are open
+      doorHide: 0.05,               // the satellite left in the bay is drawn only while the doors are open more than this share
+      // the robot arm: its shoulder on a post on the port side of the bay, forward; two booms, a wrist and a hand that
+      // holds the satellite from above; elbow always up, in the plane of the reach and `pole` (up, leaning to starboard: over the bay, never over the port door). stowTip: the hand's end, folded along the port side of the bay
+      // (near full stretch, and the shoulder low in the trough, so the folded arm's top stays under the doors' hinge line,
+      // 4.31: the closing doors sweep only above it -- measured off the GLB, shuttle_mission_checks M17). `thick` booms
+      // that read as an ARM from the chase camera, each with a yellow `band` (its length, at this share along it)
+      arm: { shoulder: [-2.4, 3.3, -8.4], post: 1.71, upper: 7.6, lower: 7.0, hand: 1.3, thick: 1.05, joint: 1.3, finger: 1.1, fingerOpen: 38,
+             stowTip: [-2.4, 3.1, 7.45], stowT: 2.4, skipStowT: 0.3, band: 0.7, bandAt: [0.72, 0.62], pole: [0.6, 1, 0],
+             bez: { reach: [4, 3], lift: [5, -2], stow: [2, 4] } },   // the hand's paths: how far up (raw m) its two handles stand over each end (the reach in, the lift out, the stow)
+      // the satellite: rocket.js buildSatellite at this scale, in the bay (on its side, its dish forward) at bayAt; held
+      // `grip` under the hand; the hand closes on it this share of the lift in (its fingers shut over `closeT` s), then
+      // it rises to the cap's middle
+      sat: { scale: 2.6, bayAt: [0.8, 3.6, 0.8], grip: 2.1, liftT: 3.5, gripAt: 0.4, closeT: 0.25 },
+      // the aim: the hand on a cap of radius `reach` about `pivot` (on the bay's centre line under the shoulder, so left
+      // and right are alike and clear of the open doors; the arm solves it from its shoulder), in (lat, fore) degrees
+      // about `center` (lat + to starboard, fore + toward the nose): a DIAMOND |u| + |v| <= 1 over (lat, fore) halves, cut
+      // at v >= `vMin` -- so the satellite at rest (the middle) sits on its bottom edge and the spots are its THREE
+      // corners, `corners` (u, v): left, right, toward the nose. (Toward the tail, from the chase camera, sat in depth
+      // behind the satellite: dropped, v236 round 2.) His drag pushes it at `rate` deg/s; a full drag in a plain direction
+      // on the screen comes to rest at that corner. Inside: `rIn` to enter, `rOut` to stay (deg). No command (|drag| <
+      // deadzone): the first `firstWait` s nothing moves for him; after he has commanded once, `back` s. Then it coasts to
+      // the spot at `assistRate`. Inside: lifted, it lets go that frame; held `holdMax`, or left `settle`, it lets go. A
+      // finger already pushed over as the aim begins moves it, but is not his first command until it has centred or
+      // lifted once, or moved it `carry` deg
+      aim: { reach: 13.5, pivot: [0, 3.3, -8.4], center: [0, -36], lat: 40, fore: 46, vMin: 0, corners: [[-1, 0], [1, 0], [0, 1]], rate: 38, deadzone: 0.12, rIn: 9, rOut: 13,
+             back: 0.5, firstWait: 25, assistRate: 16, settle: 0.7, holdMax: 2.0, carry: 4 },
+      // THE SPOT, a HOOP (raw m): radius `r`, its bright rim `tube` of r (green, `tubeIn`), a dark `edge` round it (share
+      // of r, each side), drawn over everything (depthTest off: the satellite never hides it); a faint fill (`fill`
+      // opacity); yellow it pulses by `pulse` at `pulseRate` rad/s; turning green its rim thickens and its glow pops to `pop` x and back over `popT` s. The colours are
+      // TUNE.palette's warning and green, the edge its ink.
+      // Every hoop is drawn the size on the screen of the left and right ones (its world size scaled by its distance over
+      // theirs, held to `nearClamp`), so the one toward the nose -- nearer from the seat, farther in the chase -- is neither
+      // swallowing the satellite nor lost
+      spot: { nearClamp: [0.5, 1.5], pulseRate: 6, r: 2.7, tube: 0.16, tubeIn: 0.26, edge: 0.07, fill: 0.14, pulse: 0.1, pop: 1.3, popT: 0.3 },
+      // let go: pushed out at `push` (game m/s), its push bleeding into the slow `drift` over `bleed` s; on the house, out
+      // of the hand at `skipPush` (raw m/s, mostly up: `skipUp` of it up, the rest out along the arm) bleeding over
+      // `skipBleed`, its panels opening after `skipUnfoldAfter`, so by the time the doors are half shut it is ship-heights
+      // clear and unfolding (M17)
+      release: { openT: 0.5, push: 2.2, bleed: 1.2, skipPush: 110, skipUp: 0.85, skipBleed: 6, skipUnfoldAfter: 0.1, spin: 0.2, unfoldAfter: 0.6, unfoldT: 1.6, overshoot: 0.12 },   // rad/s
+      // the payoff: one flash (up over `flashRise` of flashT; game m across at its peak, and at most flashNear x its distance from the camera, so close in the
+      // aft window it never swallows the screen), sparks (game m/s, s, game m across), the panels lit (emissive share),
+      // the tip's glow (game m), the lamp's blink (s); the cameras hold the satellite `hold` s past the flash
+      payoff: { flash: 46, flashNear: 0.85, flashT: 0.9, flashRise: 0.15, sparks: 36, sparkV: 7, sparkLife: 1.6, sparkSize: 7, lit: 0.9, tipGlow: 9, blink: 0.8, hold: 1.6 },
+      drift: [0, 1.6, -1.2],        // let go, it drifts this way (game m/s, the ship's frame at release): up and ahead
+      // THE CAMERAS: each FITS what he needs into the part of the screen he can see (the picture between the dash and the
+      // brow, inside the pillars, beside or under the buttons, `pad` px in), its direction fixed in the ship's frame as
+      // it was when the aim began (so a ship he turned before, or turns after, never swings the shot). In the aim: the
+      // satellite at rest and at every corner, and the hoop; let go, the satellite. Eased over `ease` s.
+      // chase: from behind and `elev` deg above, `az` deg to starboard, eased in over `blend` from the grip
+      cam: { elev: 50, az: 0, pad: 18, ease: 0.5, blend: 1.5 },
+      // the seat: the mission's window, from the doors opening -- high behind the tail looking down and forward
+      // into the bay, the satellite lying in it, the grab and the panels opening facing him, the Earth behind, and his
+      // drag moving the satellite across the glass both ways (round 3: looked at from over the cabin, its way to the
+      // nose came straight at him). It FITS what he needs along this line, as the chase camera does: before the grip the
+      // satellite in the bay, `bay` raw m round it, and the hand (`hand` m round its tip); from the grip the satellite and
+      // the hoops; let go, the satellite and the hand folding home. Round 4: the
+      // satellite held towards the window's middle (each point mirrored about it, `centre` of the way: the hoop ahead no
+      // longer pushes it to the bottom), and the hoop drawn `spot` x in this window. (`look`, raw, and the eye `dist` m
+      // behind and above it, `elev` deg down -- the first on a screen `aspect[0]` wide to tall, the second at
+      // `aspect[1]`, between them in step: lower on a tall screen, where the steep line set the nose hoop on the nose;
+      // `fit`: with nothing to fit, backed off until `fit` m either side of `look` fill a tall screen's width)
+      aft: { look: [0, 4, 3], dist: 25.6, elev: [30, 50], aspect: [0.46, 1.33], fit: 11, bay: 6, hand: 1.5, centre: 0.6, spot: 1.15 },
+    },
+    // (v236, Q-41 m) air traffic near the shuttle side-slips and climbs out of its way: within `clear` (game m) of him,
+    // `slip` and `climb` m/s, the corridor's own move (traffic.js). A glider cannot go round.
+    // And should one still come within a touch of him, it eases `apart` m off along the line from him (and `lift` m up)
+    // over `aside` s, its heading turned away: no bang, and no jump.
+    traffic: { clear: 320, slip: 25, climb: 30, apart: 40, lift: 6, aside: 0.4 },
   },
 
   // v144: THE ROCKET SLED HE RIDES (sledride.js): the set-piece's own sled

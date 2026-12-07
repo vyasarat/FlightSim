@@ -52,7 +52,8 @@ const EVENT_POOLS = {};
 // because it is paint. So a pool declares its `kind`, and `evpEventPools()`
 // returns the ones the three-rules audit is about.
 //
-// `spec`: { name, policy, kind?, members: [{ key, state, gap?, valid?, force? }] }
+// `spec`: { name, policy, kind?, rnd?, members: [{ key, state, gap?, valid?, force? }] }
+//   rnd     (v236) the stream a "once" draw uses (default: the game's rnd()); the shuttle's missions keep their own
 //   state   the object the event keeps its own fields on (its re-arm clock
 //           lives there, so nothing has to be moved)
 //   gap     [min, max] seconds between runs -- "standing" only
@@ -107,12 +108,13 @@ function evpLoadLast(pool) {
 function evpDraw(name, chance) {
   const pool = EVENT_POOLS[name];
   if (!pool) return null;
-  if (chance !== undefined && rnd() >= chance) return null;
+  const R = pool.rnd || rnd;   // (v236) a pool may draw on its own stream (the shuttle's missions: shmRnd)
+  if (chance !== undefined && R() >= chance) return null;
   const ok = (m) => !m.valid || m.valid();
   let able = pool.members.filter(m => m.key !== pool.prev && ok(m));
   if (!able.length) able = pool.members.filter(ok);     // only one left: allow the repeat
   if (!able.length) return null;
-  const m = able[Math.min(able.length - 1, Math.floor(rnd() * able.length))];
+  const m = able[Math.min(able.length - 1, Math.floor(R() * able.length))];
   pool.prev = m.key;
   try { localStorage.setItem(pool.memory, m.key); } catch (err) {}
   return m.key;

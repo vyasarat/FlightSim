@@ -1387,6 +1387,11 @@ const harnessMain = async () => {
       walk("climb");
       for (let i = 0; i < 60 * 80 && !(sh.phase === "orbit" && sh.doors >= 1); i++) L.update(1 / 60);
       walk(sh.phase === "orbit" ? "orbit" : "never reached orbit");
+      // (v236) the mission, each step read once as it begins, and the payoff at its flash
+      if (sh.phase === "orbit") {
+        for (let i = 0; i < 60 * (TUNE.shuttle.mission.aim.firstWait + 30) && !(sh.m && sh.m.step === "done" && sh.m.payT > 0.2); i++) { L.update(1 / 60); const st = sh.m && "mission:" + sh.m.step; if (st && seen[seen.length - 1] !== st) walk(st); }
+        walk("mission:payoff");
+      }
       // the way home (v235): each phase from the house to the pad, read once as it begins
       if (sh.phase === "orbit") {
         shHome();
@@ -1396,8 +1401,8 @@ const harnessMain = async () => {
       L.api.setVehicle("prop"); L.api.spawnAt(0, 0);
       return { bad, seen };
     });
-    check("audit: zero text in the space shuttle too -- on its pad, counting, climbing, in orbit and all the way home: the turn, the burn, re-entry, the glide, final, the roll-out and stopped (v235)",
-      shText.bad.length === 0 && shText.seen.join() === "pad,count,climb,orbit,turn,burn,reentry,glide,final,rollout,stopped", JSON.stringify(shText));
+    check("audit: zero text in the space shuttle too -- on its pad, counting, climbing, in orbit, through every step of its mission (v236: the arm reaching, the lift, the aim, the let-go, the unfold, the payoff) and all the way home: the turn, the burn, re-entry, the glide, final, the roll-out and stopped (v235)",
+      shText.bad.length === 0 && shText.seen.join() === "pad,count,climb,orbit,mission:wait,mission:lift,mission:aim,mission:release,mission:unfold,mission:done,mission:payoff,turn,burn,reentry,glide,final,rollout,stopped", JSON.stringify(shText));
     await page.close();
   }
 
@@ -6203,6 +6208,7 @@ const harnessMain = async () => {
     ["./shuttle_round2_checks", { newPage, check }], // (SPEED) its rounds 2 and 3 but the sweep
     ["./shuttle_field_checks", { newPage, check }],  // (SPEED) the airfield sweep (B1b)
     ["./shuttle_apron_checks", { newPage, check }],  // (SPEED) the apron trucks (F2)
+    ["./shuttle_mission_checks", { newPage, check }], // v236: the shuttle's first mission -- the arm, the satellite, the spot, the let-go; the framework; Q-41 (m)
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view
     ["./sledride_checks", { newPage, check }],
     // v145: the wrecking-ball crane -- portrait, a whole go in each camera view, the drag that turns it

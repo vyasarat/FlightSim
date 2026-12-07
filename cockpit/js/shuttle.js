@@ -122,6 +122,7 @@ const sh = {
   built: null, sepAt: -1, tankAt: -1, splashes: 0, chutes: 0,
   w: null,          // part B: the way home, while it is on (shHome .. the pad)
   hidRings: false,  // the plane's own rings and guide lines put away while he is in the shuttle
+  m: null,          // (v236) the mission in orbit, while one is on (shuttlemission.js)
 };
 const shV1 = new THREE.Vector3(), shV2 = new THREE.Vector3(), shV3 = new THREE.Vector3(), shV4 = new THREE.Vector3();
 const shX = new THREE.Vector3(), shY = new THREE.Vector3(), shZ = new THREE.Vector3(), shM = new THREE.Matrix4();
@@ -227,6 +228,7 @@ function shReset() {
     if (sh.built.rings) { sh.built.rings.visible = false; sh.built.rings.count = 0; }
   }
   if (el.skipBtn && el.skipBtn.dataset.target === "house") el.skipBtn.dataset.target = "home";
+  if (el.skipBtn) el.skipBtn.removeAttribute("data-calm");
   // part B: the way home -- the glow, the window's edge, the roar and the rush, the rings, the gear, the chute,
   // the remembered ring, the camera -- all of it off
   sh.w = null; sh.burnOn = false; sh.heat = 0; sh.gear = 0; sh.chuteT = -1; sh.chuteGone = 0; sh.holdCam = 0;
@@ -235,6 +237,7 @@ function shReset() {
   shHomeOverlay(0, 0);
   if (sh.hidRings && typeof ringsGroup !== "undefined") { ringsGroup.visible = true; guideGroup.visible = true; }
   sh.hidRings = false;
+  if (typeof shmReset === "function") shmReset();   // (v236) and the mission's: nothing of it drawn, sounding or remembered
 }
 // the window's orange edge and the re-entry roar (shared with the rocket's capsule, which writes its own each frame:
 // reentryShown is reset so the capsule's next write is never skipped as "unchanged")
@@ -335,6 +338,7 @@ function shPathV(s) { return lerp(SHP.vLand, SHP.vGlide, smoothstep(0, SHP.vFrom
 // The house, pressed in orbit: the way home starts.
 function shHome() {
   if (!shHomeCan()) return false;
+  shmSkip();   // (v236) a mission hands back at once: the way home never waits for it
   flags.shuttleHomes = (flags.shuttleHomes || 0) + 1;
   shEnsure();
   const fwdH = state.heading;
@@ -887,6 +891,7 @@ function shUpdate(dt) {
   // (round 2) a new touch ends a beat the seat stepped outside for
   if (state.touching && !sh.wasTouch) sh.touchAt = state.gameT;
   sh.wasTouch = !!state.touching;
+  shmFrame(dt);   // (v236) the mission, when one is on (shuttlemission.js)
   const ph = sh.phase;
   if (ph === "pad" || ph === "count") shPadFrame(dt);
   else if (ph === "climb") shClimbFrame(dt);
@@ -909,6 +914,9 @@ function shUpdate(dt) {
   // the go button's picture: the house, in orbit
   const want = shHomeCan() ? "house" : "home";
   if (el.skipBtn.dataset.target !== want) el.skipBtn.dataset.target = want;
+  // (v236) steady, not pulsing, while a mission has his eyes on its hoop (index.html: [data-calm] stops the pulse)
+  const calm = want === "house" && shmHouseCalm();
+  if (el.skipBtn.hasAttribute("data-calm") !== calm) el.skipBtn.toggleAttribute("data-calm", calm);
 }
 
 function shPadFrame(dt) {
@@ -995,11 +1003,13 @@ function shFreeFrame(dt) {
   state.speed = sh.V.length();
   // attitude: from where the tank let go to bay-up, nose level; then his look on top
   shQ1.copy(sh.qSep).slerp(sh.qOrb, smoothstep(0, SH.rollBackT, sh.freeT));
-  if (sh.phase === "coast" && sh.freeT >= SH.coastT) { sh.phase = "orbit"; sh.ot = 0; flags.shuttleOrbits = (flags.shuttleOrbits || 0) + 1; }
+  if (sh.phase === "coast" && sh.freeT >= SH.coastT) { sh.phase = "orbit"; sh.ot = 0; flags.shuttleOrbits = (flags.shuttleOrbits || 0) + 1; shmBegin(); }   // (v236: a mission drawn)
   if (sh.phase === "orbit") {
     sh.ot += dt;
     const L = SH.look, rate = L.rate * dt;
-    if (state.touching) {
+    const mine = shmDragMine();   // (v236) his drag is the mission's: the ship's look HOLDS, neither turning nor settling
+    if (mine) { /* held */ }
+    else if (state.touching) {
       sh.look.yaw = clamp(sh.look.yaw - clamp(state.ctrlBank, -1, 1) * rate, -L.yaw, L.yaw);
       sh.look.pitch = clamp(sh.look.pitch + clamp(state.ctrlPitch, -1, 1) * rate, -L.pitch, L.pitch);
     } else {
@@ -1310,6 +1320,7 @@ function shEnsure() {
     B.burnGlow = [-1, 1].map(() => { const g = glowSprite(0xff8a3a, 1, 0); g.visible = false; g.renderOrder = 3; g.material.depthTest = false; scene.add(g); return g; });
     return B;
   });
+  shmEnsure();   // (v236) the missions' things, once, on their own stream
   return sh.built;
 }
 
@@ -1402,6 +1413,7 @@ function shBuildModel() {
     root.add(dchute);
     root.userData = { shuttle: true, orb, stack, mains, srbs, glows, gear, heat, dchute, imported: !!(orbIn && stkIn) };
     root.userData.gear = gear;
+    shmBuildModel(root, s);   // (v236) the robot arm, on the missions' stream
     flags.shuttleModelBuilds = (flags.shuttleModelBuilds || 0) + 1;
     return root;
   });
@@ -1446,13 +1458,14 @@ function shPoseModel(g, dt) {
   const U = g.userData;
   if (!U || !U.shuttle) return;
   g.visible = !state.exploding;
+  // (round 2) from the seat none of his own body is drawn -- it stood over the dash line (the nose, the tank, a
+  // wheel); the flames and the glow are not his body and stay. (v236) From the mission's aft window it is drawn.
+  const seat = !state.viewChase && !shSeatOut() && !shmAftView();
+  shmPose(g, seat);   // (v236) the arm, the satellite, the spot (hidden with him in pieces)
   if (!g.visible) return;
   g.position.set(sh.P.x, sh.P.y, sh.P.z);
   g.quaternion.copy(sh.Q);
   const stack = U.stack;
-  // (round 2) from the seat none of his own body is drawn -- it stood over the dash line (the nose, the tank, a
-  // wheel); the flames and the glow are not his body and stay
-  const seat = !state.viewChase && !shSeatOut();
   U.orb.visible = !seat;
   stack.visible = !sh.tankGone && !seat;
   for (const n of ["srbL", "srbR"]) { const m = stack.getObjectByName(n); if (m) m.visible = !sh.srbGone; }
@@ -1529,9 +1542,11 @@ function shCamera(dt) {
       // (as far back as it takes for its wings to fit the screen's width: a tall screen backs off)
       const fit = Math.max(1, C.orbitFit / (Math.tan(camera.fov * DEG / 2) * camera.aspect) / C.orbit[0]);
       shV2.copy(nose).multiplyScalar(-C.orbit[0] * fit); shV2.y = C.orbit[1] * fit;
+      shmCamChase(nose, shV2, "off");   // (v236) eased toward the mission's framing while one is on
       sh.camOff.lerp(shV2, k);
       camera.position.copy(sh.P).add(sh.camOff);
       shV3.copy(nose).multiplyScalar(C.orbitLook[0] * fit); shV3.y += C.orbitLook[1] * fit;
+      shmCamChase(nose, shV3, "look");
       if (first || !sh.lookOff) sh.lookOff = shV3.clone(); else sh.lookOff.lerp(shV3, k);
       shV4.copy(sh.P).add(sh.lookOff);
       // (round 2) the tank going: from the side, the two of them in frame with clear sky growing between
@@ -1610,6 +1625,9 @@ function shCamera(dt) {
     }
     return;
   }
+  // (v236) a mission's own window (high behind the tail, looking down and forward into the bay at the arm and the
+  // satellite, fitted along that line: TUNE.shuttle.mission.aft): a cut, in and out
+  if (shmSeatCam(dt)) return;
   // the seat: over the cockpit, looking out along the orbiter's top and nose -- never down the tank, never upside down
   shV1.set(SH.eye[0] * s, SH.eye[1] * s, SH.eye[2] * s).applyQuaternion(sh.Q).add(sh.P);
   camera.position.copy(shV1);

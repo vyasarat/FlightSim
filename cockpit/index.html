@@ -407,6 +407,7 @@
   #skipBtn .tgt { display: none; }
   #skipBtn[data-target="home"] .home, #skipBtn[data-target="moon"] .moon, #skipBtn[data-target="mars"] .mars, #skipBtn[data-target="station"] .station, #skipBtn[data-target="capsule"] .capsule, #skipBtn[data-target="house"] .house { display: block; }
   #skipBtn[data-target="house"] { border-color: #ffd23e; animation: homePulse 1.4s ease-in-out infinite; }
+  #skipBtn[data-target="house"][data-calm] { animation: none; }   /* (v236) steady while he aims a mission's hoop */
   #skipBtn[data-target="moon"], #skipBtn[data-target="mars"], #skipBtn[data-target="station"] { border-color: #5ff1ff; animation: homePulse 1.4s ease-in-out infinite; }
   #vehBtn {
     top: calc(var(--top-row) + env(safe-area-inset-top));
@@ -1792,6 +1793,7 @@
 <script src="js/monster.js"></script>
 <script src="js/heavy.js"></script>
 <script src="js/shuttle.js"></script>
+<script src="js/shuttlemission.js"></script>
 <script src="js/sledride.js"></script>
 <script src="js/crane.js"></script>
 <script src="js/race.js"></script>
