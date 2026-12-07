@@ -2253,7 +2253,9 @@ const harnessMain = async () => {
   }
 
   // ---------- T-V visual regression (perceptual hashes of fixed scenes) ----------
-  {
+  // (CI pilot) HARNESS_NO_VISUAL=1 leaves them out: their baseline is this Mac's renderer (scripts/ci_shard.js) -- a
+  // weakening switch (harness_shards.js SWITCHES), never set for a run that ships
+  if (!process.env.HARNESS_NO_VISUAL) {
     const fs = require("fs");
     const baselinePath = path.resolve(__dirname, "visual_baseline.json");
     const update = !!process.env.UPDATE_VISUAL;

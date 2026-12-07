@@ -150,6 +150,7 @@ const SWITCHES = {
   HARNESS_ONLY: { weak: true, why: "a subset of the modules" },
   HARNESS_GL_FORCE: { weak: true, why: "puts the pixel and timing modules on the GPU" },
   HARNESS_CHROME_EXTRA: { weak: true, why: "unproved Chrome flags" },
+  HARNESS_NO_VISUAL: { weak: true, why: "the visual hashes left out (the CI pilot, scripts/ci_shard.js: their baseline is the Mac's renderer)" },
   NOISY_SYNC: { weak: v => v === "0", why: "=0: steps a frame without waiting for its touches (not repeatable)" },
   SHUTTLE_INPUT: { weak: v => v !== "cdp", why: "takes the real-touch witness off real touches" },
   SHUTTLE_NOISY_SEEDS: { weak: true, why: "flies only the seeds named" },

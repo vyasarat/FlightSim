@@ -1,0 +1,120 @@
+# THE HARNESS ACROSS MACHINES (a pilot). Fans headless_test.js's modules out over standard Linux runners, one shard
+# per runner, by a fixed plan (scripts/ci_shard.js). Never on a push to main or cockpit-3d.
+#
+# Kept OFF the cloud, run only on the Mac: the visual hashes (their baseline is the Mac's renderer) and the solo
+# phase (checks that judge milliseconds on a quiet machine). So a green run here is NOT a shipping run on its own.
+#
+# Triggers: workflow_dispatch (once this file is on the default branch), or a push to the ci-shards branch whose
+# head commit message carries `[harness]` (a full fan-out) or `[harness smoke]` (one job, two small modules).
+name: harness-shards
+
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: "machines (one shard each)"
+        default: "20"
+      modules:
+        description: "smoke: a comma list of modules on ONE machine (empty: the full fan-out)"
+        default: ""
+  push:
+    branches: [ci-shards]
+
+concurrency:
+  group: harness-shards-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT_CORE: "1.62.0"   # the Mac's (chromium_headless_shell-1234)
+
+jobs:
+  plan:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[harness')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      n: ${{ steps.p.outputs.n }}
+      ks: ${{ steps.p.outputs.ks }}
+      modules: ${{ steps.p.outputs.modules }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        env:
+          IN_SHARDS: ${{ github.event.inputs.shards }}
+          IN_MODULES: ${{ github.event.inputs.modules }}
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          n="${IN_SHARDS:-20}"; modules="${IN_MODULES:-}"
+          if [ -z "$modules" ] && printf '%s' "$MSG" | grep -q '\[harness smoke\]'; then modules="vehicle_contract_checks,heli_land_checks"; fi
+          if [ -n "$modules" ]; then
+            # one machine, not machine 0 (that one also runs the inline phase)
+            echo "n=2" >> "$GITHUB_OUTPUT"; echo 'ks=[1]' >> "$GITHUB_OUTPUT"
+          else
+            echo "n=$n" >> "$GITHUB_OUTPUT"
+            echo "ks=$(node -e "console.log(JSON.stringify([...Array(+process.argv[1]).keys()]))" "$n")" >> "$GITHUB_OUTPUT"
+            node scripts/ci_shard.js --plan --of="$n"
+          fi
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+
+  shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        k: ${{ fromJSON(needs.plan.outputs.ks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: playwright-core
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm i --no-audit --no-fund --silent "playwright-core@$PLAYWRIGHT_CORE"
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-headless-shell-${{ runner.os }}-${{ env.PLAYWRIGHT_CORE }}
+      - name: chrome-headless-shell
+        run: |
+          node "$RUNNER_TEMP/pw/node_modules/playwright-core/cli.js" install --with-deps --only-shell chromium
+          bin=$(find ~/.cache/ms-playwright -type f \( -name chrome-headless-shell -o -name headless_shell \) | head -1)
+          test -x "$bin"
+          echo "CHROME_HEADLESS_SHELL=$bin" >> "$GITHUB_ENV"
+          nproc; free -g | head -2
+      - name: harness shard ${{ matrix.k }} of ${{ needs.plan.outputs.n }}
+        env:
+          MODULES: ${{ needs.plan.outputs.modules }}
+        run: |
+          extra=""; [ -n "$MODULES" ] && extra="--modules=$MODULES"
+          node scripts/ci_shard.js --run --shard=${{ matrix.k }} --of=${{ needs.plan.outputs.n }} $extra
+      - name: upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.k }}
+          path: |
+            evidence/harness-ci-shard-*.txt
+            evidence/harness-times-*.json
+          retention-days: 7
+          if-no-files-found: warn
+
+  summary:
+    needs: [plan, shard]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: shards
+      - name: sum
+        run: node scripts/ci_shard.js --summarize shards --of=${{ needs.plan.outputs.modules == '' && needs.plan.outputs.n || '0' }}
