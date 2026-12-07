@@ -10,6 +10,29 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v236 (2026-12-07): the shuttle's first mission -- the satellite
+
+In orbit, when the bay doors open, a gold satellite lies in the bay with its red lamp blinking, and a white robot arm
+with a yellow hand lies folded along the side. Half a second later the arm reaches over, the hand closes on the
+satellite with a clank, and lifts it up out of the bay. A thick yellow hoop with a dark edge, drawn over everything,
+appears at one of three places round it -- left, right or ahead, never the same place twice
+running -- clear of the satellite, both framed big on the screen while the house beside them holds steady instead of
+pulsing. His drag now moves the arm, by the screen: drag right and the satellite goes right, drag up and it goes up, from
+behind the ship or from the seat, which for the mission cuts to a window high behind the tail looking down and forward
+into the bay as the doors begin to open, the satellite held towards its middle and clear above the dashboard. Pushing it straight towards the hoop and holding it there brings it in;
+the hoop turns green and pops, and when he lifts his finger the hand opens on that frame (held in it two seconds, or left there,
+it lets go too). Lifted anywhere else, nothing drops. Then the satellite floats free, its gold panels swing open with a
+beep, and there is a flash, a burst of sparks and a chime: its panels light up blue, its tip glows and its lamp keeps
+blinking as it drifts slowly up and away, and the arm folds itself back into the bay. Nothing ever runs out on him:
+hands-off the arm waits twenty-five seconds, a real go of his own, before it coasts in by itself and lets go, so the
+payoff still comes in under a minute even if he never touches it. The house works at every moment and the way home is exactly as before: a satellite
+in the hand is whisked up and away, unfolding, the arm snaps down under the closing doors, and one still in the bay rides home
+under them. No new button, no text, nothing counted or kept; the next flight brings a fresh satellite. This is also the
+small framework later missions (the dock, a spacewalk) join: one mission drawn per flight from its own pool, on its own
+random stream, so nothing else in the game moves. And air traffic now keeps out of the shuttle's way: a plane near it
+side-slips and climbs away, and one that would still touch it eases quickly aside and up, turned away -- a glider cannot
+go round, and that bang had no alarm.
+
 ## v235 (2026-12-06): the space shuttle
 
 He picks the shuttle, holds the go button through 3-2-1 -- the main engines light and a big white cloud of steam rolls

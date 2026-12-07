@@ -41,6 +41,9 @@ Ask these, in this order, and stop at the first one that blocks:
    change (v144's leave-mid-run check did)? Does it run in the states he is really in (portrait, both camera
    views)? Was an expected value edited to match — and if so, is the reason
    stated and true? A changed behaviour with no check is a finding.
+   A check that proves an ABSENCE (a sweep, a scan, "nothing solid here") must show it can
+   see: the state it ran in, and one planted thing it finds (v235's field sweep started above
+   every solid and ran where the airports' solids are hidden; it passed for three rounds).
 4. **The dinner test.** In one sentence: what would he tell his parents about at
    dinner? If you cannot write that sentence, say so. Calm, subtle, collecting,
    persistence and errands have already failed with this child.

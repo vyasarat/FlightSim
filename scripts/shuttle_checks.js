@@ -1386,9 +1386,12 @@ async function shuttleRound4Checks({ newPage, check, beat }) {
       const out = { idx: sh.w.idx, trucksAtHandOver: null, finalAt: null };
       L.update(1 / 60);
       out.trucksAtHandOver = ap.vehicles.map(v => [Math.round(v.x), Math.round(v.z - AIRPORTS[A].cz)]);
+      const fromHome = () => +Math.max(...ap.vehicles.map(v => Math.hypot(v.x - v.homeX, v.z - v.homeZ))).toFixed(2);   // (v236, Q-41 k)
+      out.homeDAtHandOver = fromHome();
       for (let i = 0; i < 60 * 240 && !(sh.phase === "final" && sh.gear >= 1); i++) L.update(1 / 60);
       out.finalAt = sh.phase;
       out.trucksOnFinal = ap.vehicles.map(v => [Math.round(v.x), Math.round(v.z - AIRPORTS[A].cz)]);
+      out.homeDOnFinal = fromHome();
       return out;
     }, A);
     r.sweep = await sweep(A);
@@ -1406,8 +1409,8 @@ async function shuttleRound4Checks({ newPage, check, beat }) {
     beat(`F2: airport ${A} with its trucks out, home and swept (${r.sweep.nBad} bad)`);
   }
   console.log("SHUTTLE HOME AFTER A PLANE'S LANDING (the apron trucks out)\n" + real.map(r => "  " + JSON.stringify(r)).join("\n"));
-  check("shuttle F2: a plane landed at New York, California and London sends their apron trucks out beside it (still out when he picks the shuttle with another airport's start); the shuttle coming home there finds them at home from the hand-over on, the field swept clean on short final (the shuttle's own three questions), and a hands-off landing on the centreline rolls out to a stop with no bang, never within 100 m of a truck",
-    real.length === 3 && real.every(r => r.pick.landedIdx === r.A && r.pick.outAtPick && r.home.idx === r.A && r.home.finalAt === "final" &&
+  check("shuttle F2: a plane landed at New York, California and London sends their apron trucks out beside it (still out when he picks the shuttle with another airport's start: over 20 m from home); the shuttle coming home there finds them at home from the hand-over on (v236, Q-41 k: within 1 m of home at the hand-over's first frame and on short final, by the measure that saw them out), the field swept clean on short final (the shuttle's own three questions), and a hands-off landing on the centreline rolls out to a stop with no bang, never within 100 m of a truck",
+    real.length === 3 && real.every(r => r.pick.landedIdx === r.A && r.pick.outAtPick && r.home.idx === r.A && r.home.finalAt === "final" && r.home.homeDAtHandOver < 1 && r.home.homeDOnFinal < 1 &&
       r.sweep.nBad === 0 && r.land.td && onField(r.land.td) && r.land.stopped && !r.land.bang && r.land.minTruckD > 100), JSON.stringify(real));
   check("shuttle F2: every airport he can come home to has its apron trucks (London's too: london.js builds its airport with landmarks.js buildAirport)", T.hasTrucks.every(Boolean), JSON.stringify(T.hasTrucks));
 
@@ -1514,6 +1517,15 @@ async function shuttleArrowBrakeChecks({ newPage, check, beat }) {
             const A = TUNE.shuttle.arrow, sz = Math.min(vw.W, vw.H) < A.phoneBelow ? A.sizePhone : A.size, m = sz / 2 * (1 + A.pulse) + A.pad;
             const side = (sx > 1e-6 ? cx / sx : 1e9) < (sy > 1e-6 ? cy / sy : 1e9) ? (Math.sin(want) > 0 ? "right" : "left") : (Math.cos(want) > 0 ? "top" : "bottom");
             const gap = side === "right" ? vw.W - ax : side === "left" ? ax : side === "top" ? ay : vw.bottom - ay;
+            // (v236, Q-41 l) how far it slid along the edge off the ray (its own theta's), and whether a button stood on the ray's
+            // place: none there, no slide; one there, the nearest clear place (8 px less would still be blocked)
+            const th = theta, Rx = Math.abs(Math.sin(th)) > 1e-6 ? (cx - m) / Math.abs(Math.sin(th)) : 1e9, Ry = Math.abs(Math.cos(th)) > 1e-6 ? (cy - m) / Math.abs(Math.cos(th)) : 1e9;
+            const R0 = Math.min(Rx, Ry), ux = cx + Math.sin(th) * R0, uy = cy - Math.cos(th) * R0, slide = Math.hypot(ax - ux, ay - uy);
+            const hb = sz / 2 * (1 + A.pulse) * (Math.abs(Math.sin(th)) + Math.abs(Math.cos(th))) + 2;
+            const blockedAt = (x, y) => typeof btnRectBlocked === "function" && btnRectBlocked(x - hb, y - hb, x + hb, y + hb);
+            const onRayBlocked = blockedAt(ux, uy), kk = slide > 1e-6 ? Math.max(0, slide - 8) / slide : 0;
+            const nearest = !onRayBlocked || slide < 8 || blockedAt(ux + (ax - ux) * kk, uy + (ay - uy) * kk);
+            Object.assign(row, { slide: Math.round(slide), onRayBlocked, nearest });
             Object.assign(row, { size: Math.round(svg.width), at: [Math.round(ax), Math.round(ay)], dTheta: +dTheta.toFixed(1), out: +(along / toEdge).toFixed(2), side, gap: Math.round(gap), atEdge: gap <= m + 4 && along > 0,
               edge: Math.abs(px / cx) > Math.abs(py / cy) ? (px > 0 ? "right" : "left") : (py > 0 ? "bottom" : "top"),
               over: (typeof btnObstructions === "function" ? btnObstructions() : []).filter(b => b.startsWith("homeArrow")) });
@@ -1551,9 +1563,9 @@ async function shuttleArrowBrakeChecks({ newPage, check, beat }) {
   await page.evaluate(() => window.dispatchEvent(new Event("resize")));
   console.log("SHUTTLE ARROW TO A RING OFF THE SCREEN\n" + arrows.map(a => `  ${a.vp} ${a.chase ? "chase" : "seat "} frames ${a.frames} on-when-seen ${a.onWhenSeen} off-when-gone ${a.offWhenGone}  ` + JSON.stringify(a.rows)).join("\n"));
   const gone = arrows.flatMap(a => a.rows.filter(r => !r.seen));
-  check(`shuttle F4: the arrow to the next ring, portrait and landscape, chase and seat -- turned 100 deg either way, 140 deg and 180 deg from the path: wherever the ring is wholly off the picture the arrow is up, at least 60 px, at the picture's edge on the ring's side (no further in than its own inset, slid along that edge if a button is there), pointing within ${ARROW_DEG} deg of the ring, over no button, and wherever any of it is on the picture the arrow is gone; and frame by frame through 20 s of swinging off the ring and back, up exactly while the whole ring is off the picture`,
+  check(`shuttle F4: the arrow to the next ring, portrait and landscape, chase and seat -- turned 100 deg either way, 140 deg and 180 deg from the path: wherever the ring is wholly off the picture the arrow is up, at least 60 px, at the picture's edge on the ring's side (no further in than its own inset; v236, Q-41 l: on the ray to the ring within 2 px when no button stands there, and slid along that edge only to the nearest clear place when one does), pointing within ${ARROW_DEG} deg of the ring, over no button, and wherever any of it is on the picture the arrow is gone; and frame by frame through 20 s of swinging off the ring and back, up exactly while the whole ring is off the picture`,
     arrows.length === 4 && arrows.every(a => a.rows.filter(r => !r.seen).length >= 2 && a.rows.every(r => r.seen === !r.up) && a.onWhenSeen === 0 && a.offWhenGone === 0 && a.frames > 300 && a.goneFrames > 30) &&
-    gone.every(r => r.size >= 60 && r.atEdge && r.dTheta <= ARROW_DEG && r.over.length === 0), JSON.stringify(arrows));
+    gone.every(r => r.size >= 60 && r.atEdge && r.dTheta <= ARROW_DEG && r.over.length === 0 && (r.onRayBlocked ? r.nearest : r.slide <= 2)), JSON.stringify(arrows));
 
   // ---- S4. the speed brake's band, read off w.k: on the path it is the helper's (between its limits); out past
   // band + bandEase it is plain drag (kOff); half-way through the ease, between the two
@@ -1642,8 +1654,12 @@ async function shuttleRound2Pictures({ newPage, check }) {
         const m = L.vehicleModel, U = m && m.userData;
         if (!U || !U.shuttle) continue;
         const camToMe = L.camera.position.distanceTo(sh.P);
-        // R1: from the seat (not stepped outside), nothing of his body drawn over the dash line
-        if (!chase && !shSeatOut() && !S.exploding && f % 15 === 0) {
+        // R1: from the seat (not stepped outside), nothing of his body drawn over the dash line -- except through the
+        // mission's window (v236, the parent's): it looks at his own bay, his arm and the satellite in it on purpose
+        // (shuttle_mission_checks R4 holds the satellite, the hoop and the hand above the dash line there instead)
+        const missionWin = typeof shmAftView === "function" && shmAftView();
+        if (!chase && missionWin && f % 15 === 0) out.missionWin = (out.missionWin || 0) + 1;
+        if (!chase && !shSeatOut() && !missionWin && !S.exploding && f % 15 === 0) {
           const top = dashTop(), bad = [];
           m.traverse(o => { if (!o.isMesh || !shown(o)) return; const mt = o.material; if (mt && mt.blending === THREE.AdditiveBlending) return;
             const r = rect([o]); if (r && r.y0 < top && r.x1 > 0 && r.x0 < innerWidth && r.y1 > 0) bad.push(o.name || o.parent && o.parent.name || "mesh"); });
@@ -1692,9 +1708,9 @@ async function shuttleRound2Pictures({ newPage, check }) {
   await page.evaluate(() => window.dispatchEvent(new Event("resize")));
   console.log("SHUTTLE PICTURES (round 2)\n" + rows.map(r => "  " + JSON.stringify(r)).join("\n"));
   const seat = rows.filter(r => !r.chase), chase = rows.filter(r => r.chase);
-  check("shuttle R1: from the seat none of his own body is drawn over the dash line in any phase, from the pad to the pad -- portrait and landscape (a cabin scan by projection, every quarter second)",
-    seat.every(r => Object.keys(r.standing).length === 0 && ["pad", "count", "climb", "coast", "orbit", "turn", "burn", "reentry", "glide", "final", "rollout", "stopped"].every(ph => r.scanned[ph] > 0)),
-    JSON.stringify(seat.map(r => ({ vp: r.vp, standing: r.standing, scanned: r.scanned }))));
+  check("shuttle R1: from the seat none of his own body is drawn over the dash line in any phase, from the pad to the pad -- portrait and landscape (a cabin scan by projection, every quarter second; the mission's window, which looks at his bay on purpose, is left out and counted)",
+    seat.every(r => Object.keys(r.standing).length === 0 && r.missionWin > 0 && ["pad", "count", "climb", "coast", "orbit", "turn", "burn", "reentry", "glide", "final", "rollout", "stopped"].every(ph => r.scanned[ph] > 0)),
+    JSON.stringify(seat.map(r => ({ vp: r.vp, standing: r.standing, scanned: r.scanned, missionWin: r.missionWin }))));
   check("shuttle R2: from the seat he sees the launch go UP (the seat looks >= 45 deg up through the first 6 s of the climb); it steps outside for the boosters " +
     "(both canopies in the picture >= 2 s) and the tank, and is back in the seat after -- a new touch ends the tank's beat at once",
     seat.every(r => r.lookUpMin >= 45 && r.outBoost >= 4 && r.canopiesOut >= 2 && r.backInSeat === true && r.touchEnds === true && r.outTank >= 1.4),

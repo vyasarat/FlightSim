@@ -28,6 +28,7 @@ function makeTrafficModel(colorHex) {
 
 function spawnTraffic(t, farFromPlayer) {
   const px = state ? state.x : 0, pz = state ? state.z : 0;
+  t.dodge = null;
   let placed = false;
   for (let tries = 0; tries < 40; tries++) {
     t.heading = Math.random() < 0.5 ? 0 : Math.PI;
@@ -71,6 +72,7 @@ function killTraffic(t, px, py, pz) {
 }
 
 function updateTraffic(dt, px, py, pz) {
+  const shT = typeof shActive === "function" && shActive() ? TUNE.shuttle.traffic : null;   // (v236) the shuttle's numbers, in it
   for (const t of traffic) {
     if (!t.alive) {
       t.respawn -= dt;
@@ -79,12 +81,25 @@ function updateTraffic(dt, px, py, pz) {
     }
     t.x += -Math.sin(t.heading) * t.speed * dt;
     t.z += -Math.cos(t.heading) * t.speed * dt;
+    // (v236, Q-41 m) moved clear of the shuttle: a fast ease aside and up, its heading turned away (never a jump)
+    if (t.dodge) {
+      const D = t.dodge, k = Math.min(dt, Math.max(0, D.T - D.t)) / D.T;
+      t.x += D.x * k; t.y += D.y * k; t.z += D.z * k; D.t += dt;
+      t.heading = D.h0 + D.dh * smoothstep(0, 1, Math.min(1, D.t / D.T));   // (turned away over the same ease)
+      if (D.t >= D.T) t.dodge = null;
+    }
     const groundNow = Math.max(terrainEff(t.x, t.z), TUNE.waterLevel);
     if (t.y < groundNow + 40) t.y += 30 * dt;
     // Never transit the ring tunnel at glide altitude: side-slip out and climb.
     if (inCorridor(t.x, t.z, 100)) {
       t.x += (t.x >= 0 ? 1 : -1) * 25 * dt;
       if (t.y < groundNow + 260) t.y += 30 * dt;
+    }
+    // (v236, Q-41 m) nor the space shuttle's way: a glider cannot go round, so near him it side-slips and climbs away
+    if (shT && Math.hypot(t.x - state.x, t.y - state.y, t.z - state.z) < shT.clear) {
+      t.x += (t.x >= state.x ? 1 : -1) * shT.slip * dt;
+      t.y += shT.climb * dt;
+      flags.shuttleTrafficAside = (flags.shuttleTrafficAside || 0) + 1;
     }
     if (Math.abs(t.z) > ROUTE_HALF() + 900) {
       spawnTraffic(t, true);
@@ -100,6 +115,19 @@ function updateTraffic(dt, px, py, pz) {
       if (!t.alive) continue;
       const dx = t.x - state.x, dy = t.y - state.y, dz = t.z - state.z;
       if (dx * dx + dy * dy + dz * dz < 13 * 13) {
+        // (v236, Q-41 m) in the shuttle no plane blows up at his nose: it is moved clear, still flying
+        if (shT) {
+          if (!t.dodge) {
+            // away from him, level (straight below or above him: to his right), eased over `aside`, and turned that way
+            let hx = dx, hz = dz, hd = Math.hypot(hx, hz);
+            if (hd < 1e-3) { hx = Math.cos(state.heading || 0); hz = -Math.sin(state.heading || 0); hd = 1; }
+            hx /= hd; hz /= hd;
+            const h1 = Math.atan2(-hx, -hz), dh = Math.atan2(Math.sin(h1 - t.heading), Math.cos(h1 - t.heading));
+            t.dodge = { x: hx * shT.apart, y: Math.abs(dy) / 13 * shT.apart + shT.lift, z: hz * shT.apart, t: 0, T: shT.aside, h0: t.heading, dh };
+            flags.shuttleTrafficMoved = (flags.shuttleTrafficMoved || 0) + 1;
+          }
+          continue;
+        }
         killTraffic(t, state.x, state.y, state.z);
         if (heliMidairSoft()) continue;       // it flew into HIM, hovering (heli.js)
         flags.midairs++;

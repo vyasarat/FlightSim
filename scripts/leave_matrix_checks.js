@@ -137,6 +137,9 @@ const MODES = [
   { id: "shuttlePad",   kind: "shuttle",   card: "shuttle",     say: "the space shuttle on its pad, mid-count, its main engines lit (v235)" },
   { id: "shuttleClimb", kind: "shuttle",   card: "shuttle",     say: "the space shuttle climbing on its boosters (its roar up) (v235)" },
   { id: "shuttleOrbit", kind: "shuttle",   card: "shuttle",     say: "the space shuttle in orbit, the doors open, the house up (v235)" },
+  // (v236) its first mission: the satellite held up on the arm with the spot glowing; and lit, at the payoff's flash
+  { id: "shuttleMissionAim", kind: "shuttle", card: "shuttle",   say: "the space shuttle's mission: the satellite up on the arm, the spot glowing (v236)" },
+  { id: "shuttleMissionLit", kind: "shuttle", card: "shuttle",   say: "the space shuttle's mission at its payoff: the flash, the sparks, the satellite lit (v236)" },
   // (v235) the way home: the burn tail-first, re-entry glowing, the glide among its rings, the roll-out with its chute
   { id: "shuttleBurn",  kind: "shuttle",   card: "shuttle",     say: "the space shuttle on the way home, tail-first, its engines firing (v235)" },
   { id: "shuttleReentry", kind: "shuttle", card: "shuttle",     say: "the space shuttle re-entering, its belly glowing, the roar up (v235)" },
@@ -157,6 +160,8 @@ const NO_OWN_TONE = {
   planeParked: "parked and still: the engine voice is at its floor (engines.js engUpdate: out 0.0002 under level 0.015) and nothing else of the plane sounds",
   london: "parked and still in the car: no tyres (car.js:1190 needs speed > 2), the engine at its floor",
   shuttleOrbit: "in orbit its engines are cut (the tank went at the edge of space): nothing of the shuttle sounds (shuttle.js shUpdate)",
+  shuttleMissionAim: "in orbit, the engines cut: the mission's sounds are one-shots (the clank, the beep, the chime) and none holds a tone (shuttlemission.js)",
+  shuttleMissionLit: "in orbit, the engines cut: the mission's sounds are one-shots (the clank, the beep, the chime) and none holds a tone (shuttlemission.js)",
 };
 // contract rows with no matrix row, and why (none today: the check below turns a new contract row red)
 const LEFT_OUT = {};
@@ -244,6 +249,8 @@ const KNOWN = {
   "rocket/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "shuttleClimb/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
   "shuttleOrbit/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
+  "shuttleMissionAim/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v236: the orbit's own blink, the mission on)
+  "shuttleMissionLit/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v236: the orbit's own blink, the mission on)
   "shuttleBurn/bang:mid/model/his model hidden": REASSEMBLY_FRAME,    // (v235 the way home: the same blink)
   "shuttleReentry/bang:mid/model/his model hidden": REASSEMBLY_FRAME, // (v235 the way home: the same blink)
   "shuttleGlide/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235 the way home: the same blink)
@@ -265,13 +272,15 @@ const NA_PIN = {
     "race/race", "rocket/globe", "rocket/own", "rocket/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
     "shuttleClimb/eject", "shuttleClimb/globe", "shuttleClimb/own", "shuttleClimb/race", "shuttleOrbit/eject", "shuttleOrbit/globe",
     "shuttleOrbit/own", "shuttleOrbit/race", "shuttlePad/bang",
+    "shuttleMissionAim/eject", "shuttleMissionAim/globe", "shuttleMissionAim/own", "shuttleMissionAim/race",
+    "shuttleMissionLit/eject", "shuttleMissionLit/globe", "shuttleMissionLit/own", "shuttleMissionLit/race",
     "shuttleBurn/eject", "shuttleBurn/globe", "shuttleBurn/own", "shuttleBurn/race", "shuttleGlide/eject", "shuttleGlide/globe", "shuttleGlide/own", "shuttleGlide/race",
     "shuttleReentry/eject", "shuttleReentry/globe", "shuttleReentry/own", "shuttleReentry/race", "shuttleRoll/eject", "shuttleRoll/globe", "shuttleRoll/own", "shuttleRoll/race", "shuttlePad/eject", "shuttlePad/globe", "shuttlePad/own", "shuttlePad/race",
     "sled/bang", "sled/eject", "sled/globe", "sled/own", "sled/race", "track/globe", "track/own", "track/race",
     "yacht/globe", "yacht/own", "yacht/race"],
   landscape: [
     "astro/eject", "crane/eject", "dad/eject", "dad/picker", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
-    "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject"],
+    "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleMissionAim/eject", "shuttleMissionLit/eject"],
 };
 
 // ===========================================================================
@@ -514,6 +523,14 @@ async function install(cfg) {
     // (v235 round 3) the home arrow, which the shuttle points at its next ring: up only where its owner wants it -- in the
     // shuttle only while shArrowAt names a point; out of it, never on the ground (main.js updateHomeArrow)
     if (k === "shuttle" && seen(el.homeArrow) && !shArrowAt()) b("shuttle arrow left up", "the home arrow up in the shuttle with no ring to point at (" + sh.phase + ")");
+    // (v236) the shuttle's mission: nothing of it drawn with none on (the satellite, the spot, the flash, the sparks, the glow)
+    if (typeof shm !== "undefined" && shm.built && shm.built.satellite && !(k === "shuttle" && sh.m)) {
+      const MB = shm.built.satellite, left = [["satellite", MB.sat], ["spot", MB.spotRing], ["spot glow", MB.spotGlow], ["flash", MB.flash], ["sparks", MB.sparks], ["tip glow", MB.tipGlow]].filter(([, o]) => shownObj(o)).map(([n]) => n);
+      // (B-6, round 3) and what the mission hides or calms put back: the Moon and Mars drawn, the house pulsing again
+      if (typeof BODIES !== "undefined") for (const bd of BODIES) if (!bd.dock && bd.mesh && !bd.mesh.visible) left.push("the body " + (bd.name || "?") + " hidden");
+      if (el.skipBtn && el.skipBtn.hasAttribute("data-calm")) left.push("the house kept calm");
+      if (left.length) b("mission left drawn", "the shuttle's mission left drawn with none on (" + left.join(", ") + ") in the " + state.vehicleKey);
+    }
     if (k !== "shuttle" && !dadActive() && seen(el.homeArrow) && st.phase !== "AIRBORNE" && st.phase !== "CLIMB_AWAY") b("home arrow left up", "the home arrow up on the ground in the " + state.vehicleKey);
     // (v235 round 4) the shuttle holds the apron trucks of the airport it is coming home to at home (landmarks.js
     // apronHeld, asked every frame): out of the shuttle nothing holds them -- sent anywhere, they go. Read off the
@@ -730,7 +747,11 @@ async function install(cfg) {
     // (v235) the way home: the house pressed in orbit, then to the moment of each phase
     shuttleBurn() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 10 && !(sh.phase === "burn" && sh.t > 1); i++) L.update(1 / 60); },
     shuttleReentry() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 30 && !(sh.phase === "reentry" && sh.heat > 0.5); i++) L.update(1 / 60); },
-    shuttleGlide() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 60 && !(sh.phase === "glide" && sh.t > 4); i++) L.update(1 / 60); },
+    // (v236, Q-41 n) and turned 100 deg off its path, held until the next ring is off his screen: the home arrow up
+    shuttleGlide() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 60 && !(sh.phase === "glide" && sh.t > 4); i++) L.update(1 / 60); const h0 = sh.w.heading; for (let i = 0; i < 90; i++) { sh.w.heading = h0 + 100 * Math.PI / 180; L.update(1 / 60); } },
+    // (v236) the mission: hands-off from orbit to the satellite held up with the spot glowing; on to its payoff
+    shuttleMissionAim() { SETUP.shuttleOrbit(); for (let i = 0; i < 60 * 30 && !(sh.m && sh.m.step === "aim" && sh.m.t > 0.5); i++) L.update(1 / 60); },
+    shuttleMissionLit() { SETUP.shuttleOrbit(); for (let i = 0; i < 60 * 40 && !(sh.m && sh.m.step === "done" && sh.m.payT >= 0.2); i++) L.update(1 / 60); },
     shuttleRoll() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 300 && !(sh.phase === "rollout" && sh.chuteT > 0.5); i++) L.update(1 / 60); },
   };
   // him 450 m off the robot's side at its body's height, pointed at it, a missile fired by the button, the hit seen
@@ -789,7 +810,9 @@ async function install(cfg) {
     shuttleOrbit: () => sh.phase === "orbit" && sh.doors >= 1 && B("skipBtn"),
     shuttleBurn: () => sh.phase === "burn" && sh.burnOn && !!sh.w,
     shuttleReentry: () => sh.phase === "reentry" && sh.heat > 0.5,
-    shuttleGlide: () => sh.phase === "glide" && sh.w.V > 40 && toyWorld.clouds.filter(c => Math.hypot(c.x, c.z - AIRPORTS[sh.w.idx].cz) < 3000).every(c => !c.g.visible),   // (round 2: the hoops over his airport out)
+    shuttleGlide: () => sh.phase === "glide" && sh.w.V > 40 && toyWorld.clouds.filter(c => Math.hypot(c.x, c.z - AIRPORTS[sh.w.idx].cz) < 3000).every(c => !c.g.visible) && seen(el.homeArrow),   // (round 2: the hoops over his airport out; v236 Q-41 n: turned away, the arrow up)
+    shuttleMissionAim: () => sh.phase === "orbit" && !!sh.m && sh.m.step === "aim" && sh.m.held && shownObj(shm.built.satellite.sat) && shownObj(shm.built.satellite.spotRing) && B("skipBtn"),
+    shuttleMissionLit: () => sh.phase === "orbit" && !!sh.m && sh.m.step === "done" && shownObj(shm.built.satellite.sat) && shownObj(shm.built.satellite.flash) && sh.m.lit > 0.9 && B("skipBtn"),
     shuttleRoll: () => sh.phase === "rollout" && sh.chuteT > 0,
   };
 
@@ -1466,7 +1489,12 @@ async function runRow({ newPage, orient, size, m, out, held }) {
 // 453 s for 631. Why none needs one: each row's first act is a JUDGED clean start whose leftovers are that row's own
 // "fresh" cell, the relaunch exit reloads the page itself, and install() is idempotent. A row whose subject is the first
 // start of a NEW page would belong here: name it, with why.
-const FRESH_ROWS = {};
+const FRESH_ROWS = {
+  // (v236, Q-42 a) a new mode's rows start on a page of their own until a LEAVE_FRESH comparison proves reuse: the
+  // mission's things are built lazily with the shuttle's model (first-time state a reused page would not exercise)
+  shuttleMissionAim: "new in v236: its satellite, arm and spot built on the page's first shuttle",
+  shuttleMissionLit: "new in v236: its flash and sparks first shown on the page",
+};
 
 // every failing key: "<mode>/<exit><pt>/<kind>/<what>" (readings), "<mode>/<exit>/ran/<what>" (integrity)
 function failingKeys(out, orient) {

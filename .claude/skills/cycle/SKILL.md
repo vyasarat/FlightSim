@@ -33,6 +33,11 @@ step.
 
 ## 2. Check first, then build — by a subagent
 
+**Before the build, the plan is reviewed** (the parent, 2026-12-05): give `law-reviewer` the
+brief and the plan (what he will see, the rules that bite, the checks to be written) and fix
+what it blocks before a line is built. v234 lost a whole round, and v235 two, to design
+points a plan review would have caught.
+
 The main session supervises (`CLAUDE.md`, "The loop"): it writes the brief and does not
 write game code. Hand the build to ONE subagent (the Agent tool, general-purpose), with a
 brief that stands on its own: what he will see, the QUEUE item and its file:line evidence,
@@ -57,6 +62,16 @@ change, never the gate. If city or car code changed, `node scripts/noisy_drive.j
 300 <seed>` on at least two seeds, and keep the logs. The subagent runs these, and the
 race sweep and stream compare the gate asks for; only ONE thing that launches a browser
 runs at a time.
+
+**Between fixes the subagent runs only the mapped modules** (`gate.js --run`'s list for the
+files it touched), and a new check ALONE before it joins any chain. The long runs -- full
+harness, race sweep, stream compare, the full noisy sets -- run once, on the final tree. A
+chain stops at its first failure (`&&`); nothing under `cockpit/` or `scripts/` is edited
+while one runs. v235 spent 76% of its working hours waiting on runs, most of them repeats.
+
+**While any subagent or long run is out, the main session keeps a 30-minute fallback
+wake-up** (a background `sleep 1800` that prints what is running and the newest evidence
+file), re-armed until the report arrives: v235 sat unwatched for six hours without one.
 
 **The main session then reads the diff itself** before any reviewer does: it is the
 supervisor's review, not the subagent's summary, that decides the next step. If the work

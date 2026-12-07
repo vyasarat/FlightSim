@@ -46,6 +46,10 @@ VERDICT: PASS | BLOCK
 NOT RENDERED (what the change touches that no frame shows — ask for it)
 ```
 
+A pictogram that could be read as a letter or numeral is text (v235: a tower drawn as a
+bar on a stem was a T). A seat frame filled by his own vehicle, or empty at the moment
+something happens outside, hides what he needs to see.
+
 Block on text, on a hidden or unreadable control, on broken geometry, and on a
 frame that does not show what it claims to. Everything else is a note. A frame
 you cannot read is a BLOCK, not a pass.

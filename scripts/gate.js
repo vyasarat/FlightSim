@@ -9,6 +9,7 @@
 //   node scripts/gate.js --base=<ref>    ... against another ref
 //   node scripts/gate.js --modules       only print the harness modules the change touches (stdout, one a line);
 //                                        what they do NOT cover goes to stderr as "note: ..." lines
+//   node scripts/gate.js --changed=a,b   dry run: take these repo paths as the change instead of git's (with --modules)
 //   node scripts/gate.js --tune-readers  print the TUNE aliases and which game files read each TUNE_MODULES row
 //   node scripts/gate.js --run           gate, then run those modules (needs
 //                                        CHROME_HEADLESS_SHELL and NODE_PATH, as the harness does)
@@ -65,12 +66,13 @@ const MODULES = {
   "lights.js": ["lights_police_checks", "road_checks"], "police.js": ["lights_police_checks", "cybertruck_checks", "corvette_checks"],
   "vehiclekit.js": ["road_checks", "city_checks", "london_drive_checks"],
   "solids.js": ["solidity_checks", "corner_cam_checks"], "collision.js": ["solidity_checks"],
-  "track.js": ["track_checks", "race_checks"], "race.js": ["audit_race_checks", "race_checks", "london_race_checks", "race_track_checks", "race_item_checks", "frame_budget_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "raceitems.js": ["race_item_checks", "race_checks", "race_track_checks", "slot_checks"], "raceevents.js": ["race_event_checks", "race_track_checks", "race_item_checks", "solidity_checks", "frame_budget_checks"], "launchsite.js": ["launchsite_checks", "payoff_size_checks", "heavy_checks"], "heavy.js": ["heavy_checks", "launchsite_checks"], "shuttle.js": ["shuttle_checks", "shuttle_home_checks", "shuttle_noisy_checks", "shuttle_round2_checks", "shuttle_field_checks", "shuttle_apron_checks", "launchsite_checks", "heavy_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "rocketsled.js": ["rocketsled_checks", "payoff_size_checks", "sledride_checks"], "sledride.js": ["sledride_checks", "rocketsled_checks", "slot_checks", "solidity_checks"], "crane.js": ["crane_checks", "slot_checks", "solidity_checks", "vehicle_contract_checks", "state_semantics_checks"], "dadmode.js": ["audit_hud_checks", "dadmode_checks", "dadmissions_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks"], "valley.js": ["dadmode_checks", "solidity_checks"], "dadair.js": ["dadmissions_checks"], "dad_dam.js": ["dadmissions_checks"], "fireworksbarge.js": ["fireworksbarge_checks", "payoff_size_checks"], "titan.js": ["titan_checks", "leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"], "monstertruck.js": ["monstertruck_checks", "payoff_size_checks", "monster_checks"], "monster.js": ["monster_checks", "solidity_checks", "slot_checks", "corner_cam_checks"],
+  "track.js": ["track_checks", "race_checks"], "race.js": ["audit_race_checks", "race_checks", "london_race_checks", "race_track_checks", "race_item_checks", "frame_budget_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "raceitems.js": ["race_item_checks", "race_checks", "race_track_checks", "slot_checks"], "raceevents.js": ["race_event_checks", "race_track_checks", "race_item_checks", "solidity_checks", "frame_budget_checks"], "launchsite.js": ["launchsite_checks", "payoff_size_checks", "heavy_checks"], "heavy.js": ["heavy_checks", "launchsite_checks"], "shuttle.js": ["shuttle_checks", "shuttle_mission_checks", "shuttle_home_checks", "shuttle_noisy_checks", "shuttle_round2_checks", "shuttle_field_checks", "shuttle_apron_checks", "launchsite_checks", "heavy_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "rocketsled.js": ["rocketsled_checks", "payoff_size_checks", "sledride_checks"], "sledride.js": ["sledride_checks", "rocketsled_checks", "slot_checks", "solidity_checks"], "crane.js": ["crane_checks", "slot_checks", "solidity_checks", "vehicle_contract_checks", "state_semantics_checks"], "dadmode.js": ["audit_hud_checks", "dadmode_checks", "dadmissions_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks"], "valley.js": ["dadmode_checks", "solidity_checks"], "dadair.js": ["dadmissions_checks"], "dad_dam.js": ["dadmissions_checks"], "fireworksbarge.js": ["fireworksbarge_checks", "payoff_size_checks"], "titan.js": ["titan_checks", "leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"], "monstertruck.js": ["monstertruck_checks", "payoff_size_checks", "monster_checks"], "monster.js": ["monster_checks", "solidity_checks", "slot_checks", "corner_cam_checks"],
   "boat.js": ["boat_checks", "sea_checks", "london_thames_checks"], "harbor.js": ["boat_checks", "lock_checks", "sea_checks", "audit_hud_checks"],
   "lock.js": ["lock_checks"], "yacht.js": ["yacht_checks"], "seaevents.js": ["sea_checks"],
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks"],
+  "shuttlemission.js": ["shuttle_mission_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
   "eventpool.js": ["event_pool_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
   "vehicles.js": ["vehicle_contract_checks", "state_semantics_checks", "solidity_checks", "cybertruck_checks", "corvette_checks", "leave_matrix_checks"],
   "state.js": ["state_semantics_checks", "vehicle_contract_checks", "audit_hud_checks", "audit_cars_checks", "leave_matrix_checks"], "setpieces.js": ["audit_hud_checks"],
@@ -155,7 +157,7 @@ const TUNE_MODULES = {
   fireworksBarge: { add: ["monster_checks", "monstertruck_checks"] },
   titan: { add: ["leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"] },
   heavy: {},
-  shuttle: {},
+  shuttle: { add: ["shuttle_mission_checks"] },   // (v236) TUNE.shuttle.mission and .traffic
   sledRide: {},
   crane: {},
   monster: { add: ["corner_cam_checks"] },
@@ -182,6 +184,23 @@ const TUNE_MODULES = {
   vehicleColors: { partial: PICTURE },
 };
 const CITY_FILES = new Set(["car.js", "streets.js", "city.js", "citydata.js", "lights.js", "highway.js"]);
+// (v235) fireworksbarge_checks' numeral source check reads EVERY game file for these calls and the sky class: v235's
+// shuttle.js called spCountStep and countdownClear, the check went red only in the full harness, and --run never ran
+// it. So a changed game file whose text has one selects it, whatever its row. Comments go as the check takes them
+// (each line's `//` tail). Gate 16 holds these to the check's own patterns, so the two cannot drift apart silently.
+const NUMERAL_CALLS = ["countdownTo", "countdownClear", "numShow", "countdownBlocked", "countdownHeldBy", "spCountStep"];
+const NUMERAL_ALSO = ['classList\\.(add|toggle)\\("sky"', 'classList\\.remove\\("sky"\\)', '\\bcountdownEndAll\\(\\)', '\\bsetBigNum\\('];
+const NUMERAL_RES = [new RegExp(`\\b(${NUMERAL_CALLS.join("|")})\\(`), ...NUMERAL_ALSO.map(s => new RegExp(s))];
+const gateNumeralUser = src => (src || "").split("\n").some(l => { const code = l.replace(/\/\/.*$/, ""); return NUMERAL_RES.some(r => r.test(code)); });
+// what that check's source says it scans: its call alternation, and whether each NUMERAL_ALSO pattern is written in it
+function gateNumeralDrift(checkSrc) {
+  const m = /code\.matchAll\(\/\\b\(([\w|]+)\)\\\(\/g\)/.exec(checkSrc || "");
+  if (!m) return ["scripts/fireworksbarge_checks.js has no `code.matchAll(/\\b(a|b|...)\\(/g)` -- gate.js's NUMERAL_CALLS cannot be held to it; update the reader"];
+  const out = [], theirs = m[1].split("|").sort(), ours = [...NUMERAL_CALLS].sort();
+  if (theirs.join() !== ours.join()) out.push(`gate.js NUMERAL_CALLS (${ours.join(", ")}) is not the numeral check's list in fireworksbarge_checks.js (${theirs.join(", ")}) -- a changed file calling the difference would not select the check; make them one list`);
+  for (const s of NUMERAL_ALSO) if (!checkSrc.includes("/" + s + "/")) out.push(`gate.js NUMERAL_ALSO has /${s}/, which fireworksbarge_checks.js no longer scans for -- make them one list`);
+  return out;
+}
 
 // ---------- the A2 readers: pure, so gate 18 can hold each to its cases ----------
 // JS with its comments out and its strings kept whole (a "https://" in a string is not a comment).
@@ -439,7 +458,8 @@ for (const out of [git("ls-files"), git("ls-files", "--others", "--exclude-stand
 // ---------- what changed ----------
 const base = opt("base") || ["origin/main", "main"].find(r => git("rev-parse", "--verify", "-q", r) !== null) || "HEAD";
 const changed = new Set();
-for (const out of [git("diff", "--name-only", base), git("ls-files", "--others", "--exclude-standard")])
+if (opt("changed")) opt("changed").split(",").filter(Boolean).forEach(f => changed.add(f));
+else for (const out of [git("diff", "--name-only", base), git("ls-files", "--others", "--exclude-standard")])
   if (out) out.split("\n").filter(Boolean).forEach(f => changed.add(f));
 const changedList = [...changed].sort();
 const runtime = changedList.filter(f => /^cockpit\//.test(f));         // what the iPad loads
@@ -671,6 +691,17 @@ if (fs.existsSync(path.join(ROOT, "scripts", "stream_compare.js"))) {
   }
 }
 
+// ---------- 10d. a harness-only switch is the harness's (v236) ----------
+// `shm.off` flies a shuttle with no mission, for the checks to compare against: nothing under cockpit/ may set it. (The
+// reader is held to planted lines first: one that sets it, which it must see; the declaration and a comparison, not.)
+{
+  const sets = (code) => /\bshm\s*\.\s*off\s*=(?!=)/.test(code) || /\bshm\s*\[\s*["']off["']\s*\]\s*=(?!=)/.test(code);
+  if (!sets("x; shm.off = true;") || sets("const shm = { off: false };") || sets("if (shm.off === true) y();")) fail("harness-only", "gate.js 10d's reader is broken: it must see `shm.off = true` and not the declaration or a comparison");
+  for (const f of fs.readdirSync(path.join(ROOT, "cockpit", "js")).filter(f => f.endsWith(".js")).map(f => "cockpit/js/" + f)) {
+    fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").forEach((ln, i) => { if (sets(ln.replace(/\/\/.*$/, ""))) fail("harness-only", `${f}:${i + 1} sets shm.off -- the harness's switch (a flight with no mission), never the game's`); });
+  }
+}
+
 // ---------- 11. a race or track change has been swept (v177) ----------
 // The full harness runs race_track_checks as a sample, one car per track; every car on every
 // track is scripts/race_sweep.js. When the race's content (its files, TUNE.race) differs from
@@ -797,7 +828,8 @@ if (fs.existsSync(path.join(ROOT, "scripts", "harness_shards.js"))) {
 // the harness does not run was silently dropped, so a typo ran nothing and said nothing.
 // (Its modules are judged only when gate 15 could read the harness's list.)
 for (const p of gateRunMapProblems(MODULES, f => fs.existsSync(path.join(jsDir, f)), HARNESS_MODS_READ, n => fs.existsSync(path.join(ROOT, "scripts", n + ".js")))) fail("run-map", p);
-for (const f of CITY_FILES) if (!fs.existsSync(path.join(jsDir, f))) fail("run-map", `gate.js CITY_FILES has "${f}", which is not in cockpit/js/ -- the noisy-drive reminder never fires for the file meant`);
+for (const p of gateNumeralDrift(modSrc("fireworksbarge_checks"))) fail("run-map", p);
+for (const f of CITY_FILES) if (!fs.existsSync(path.join(jsDir, f))) fail("run-map",`gate.js CITY_FILES has "${f}", which is not in cockpit/js/ -- the noisy-drive reminder never fires for the file meant`);
 
 // ---------- 17. three.js is the revision the game is built on, byte for byte (A2) ----------
 // No upgrade is planned (QUEUE: "NOT doing: any three.js upgrade"); every shader include, the log depth and the
@@ -833,6 +865,13 @@ for (const f of CITY_FILES) if (!fs.existsSync(path.join(jsDir, f))) fail("run-m
     ["run map: a clean map has nothing to say", gateRunMapProblems({ "a.js": ["a_checks"] }, () => true, new Set(["a_checks"]), () => true).length === 0],
     ["three: REVISION through its constant, and written out", gateThreeRevisionOf('"use strict";const e="128",n=1;t.REVISION=e,t.X=1') === "128" && gateThreeRevisionOf('t.REVISION="160",') === "160" && gateThreeRevisionOf("nothing") === undefined],
     ["three: one byte more is another file", gateSha256(Buffer.from("x")) !== gateSha256(Buffer.from("x "))],
+    ["numeral: a file calling spCountStep (or taking the sky class down) answers to the numeral check", gateNumeralUser('function f() {\n  spCountStep("x", dt, held);\n}\n') && gateNumeralUser('el.classList.remove("sky");\n')],
+    ["numeral: the same call in a // comment does not, nor a file with none of the calls", !gateNumeralUser('// spCountStep("x", dt, held);\nconst a = 1; // countdownClear("x")\n') && !gateNumeralUser("function g() { return mySpCountStep2; }\n")],
+    ["numeral: the list held to the check -- equal is clean, a name missing on either side is found",
+      gateNumeralDrift(`code.matchAll(/\\b(${NUMERAL_CALLS.join("|")})\\(/g) ${NUMERAL_ALSO.map(s => "/" + s + "/").join(" ")}`).length === 0 &&
+      gateNumeralDrift(`code.matchAll(/\\b(${NUMERAL_CALLS.slice(1).join("|")})\\(/g) ${NUMERAL_ALSO.map(s => "/" + s + "/").join(" ")}`).length === 1 &&
+      gateNumeralDrift(`code.matchAll(/\\b(${NUMERAL_CALLS.join("|")}|newCount)\\(/g) ${NUMERAL_ALSO.map(s => "/" + s + "/").join(" ")}`).length === 1 &&
+      gateNumeralDrift("nothing").length === 1],
   ];
   // (A3) the tune.js readers, on a made-up tune.js and made-up game files: what moved, who reads it (through
   // aliases too), what it answers to, and when the gate must say "full harness"
@@ -1022,6 +1061,10 @@ for (const f of changedList) {
     if (MODULES[m[1]]) MODULES[m[1]].forEach(x => mods.add(x)); else fullFiles.push(m[1]);
     if (PARTIAL[m[1]]) partNotes.push(`${m[1]}: the modules above are partial (${PARTIAL[m[1]]}) -- only the full harness is complete for it`);
   }
+  // (v235) a game file with a numeral call or the sky class, now or at the base (one that drops its last call
+  // changes the check's lists too), answers to the numeral check whatever its row says
+  if (m && !mods.has("fireworksbarge_checks") &&
+      (gateNumeralUser(fs.existsSync(path.join(ROOT, f)) ? read(f) : "") || gateNumeralUser(git("show", `${base}:${f}`)))) mods.add("fireworksbarge_checks");
   const s = /^scripts\/([a-z_]+_checks?)\.js$/.exec(f);
   if (s) mods.add(s[1]);
   // a helper the modules require (audit_eject.js, race_drive.js, art_rig.js ...): one level, the modules that require it
