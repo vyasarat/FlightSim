@@ -68,6 +68,13 @@ files it touched), and a new check ALONE before it joins any chain. The long run
 harness, race sweep, stream compare, the full noisy sets -- run once, on the final tree. A
 chain stops at its first failure (`&&`); nothing under `cockpit/` or `scripts/` is edited
 while one runs. v235 spent 76% of its working hours waiting on runs, most of them repeats.
+The final-tree run is the gate's WHOLE mapped list, every time the game code moved after the
+last one: v236 moved a camera, skipped the module holding the seat's dash-line check, and
+the full harness found it an hour later. **A check edited in order to pass is named as such
+to the law-reviewer**, with the evidence for its explanation (v236's M16 blamed "the world"
+for a child nobody had named; it was a carrier jet on the page's clock). The full harness
+starts only after both reviewers are back; a harness stopped by hand leaves its file
+servers on :8177-8182 -- stop them before the next start.
 
 **While any subagent or long run is out, the main session keeps a 30-minute fallback
 wake-up** (a background `sleep 1800` that prints what is running and the newest evidence
