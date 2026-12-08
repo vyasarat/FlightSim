@@ -538,6 +538,7 @@ function frameControls(tail) {
 
 function update(dt) {
   frameCount++;
+  missionScreenTick();   // (v238) the shuttle's mission cards come up full once the tap rule's frames have passed (input.js)
   state.gameT += dt;   // (v203) the game's own clock: every bob and pulse times off it
   // v147: dad mode's pad lockout and, inside dad mode, its sortie (dadmode.js)
   if (typeof dadTick === "function") dadTick(dt);

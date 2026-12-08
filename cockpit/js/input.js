@@ -99,6 +99,7 @@ window.addEventListener("pagehide", releaseAllInputs);
 let throttlePointerId = null;
 function menuOpen() {
   return !el.screenVehicle.classList.contains("hiddenS") || !el.screenDir.classList.contains("hiddenS") || !el.screenDest.classList.contains("hiddenS") ||
+    !el.screenMission.classList.contains("hiddenS") ||                       // v238: the shuttle's missions
     !!(el.screenRace && !el.screenRace.classList.contains("hiddenS")) ||   // v164: the track picker
     !!(el.screenGlobe && !el.screenGlobe.classList.contains("hiddenS"));   // v197: where to start
 }
@@ -326,6 +327,9 @@ document.querySelectorAll(".vehCard").forEach(card => {
     // celebration), the direction screen as ever.
     if (typeof ldn !== "undefined" && state.originIdx === ldn.airportIdx && typeof ldNear === "function" && ldNear(state.x, state.z) &&
         typeof ldCanStart === "function" && ldCanStart()) { ldStart(); return; }
+    // (v238) the space shuttle has no direction: its missions instead -- behind them he is the shuttle applyVehicle'd,
+    // not yet spawned, as behind the direction screen
+    if (state.vp.shuttle) { missionScreenOpen(); return; }
     el.screenDir.classList.remove("hiddenS");
   });
 });
@@ -340,6 +344,48 @@ document.querySelectorAll(".dirCard").forEach(card => {
     if (state.vp.rocket) el.screenDest.classList.remove("hiddenS");   // the rocket picks where it is going
     unlockAudio();
   });
+});
+// ---------------------------------------------------------------------------
+// (v238) THE SHUTTLE'S MISSION SCREEN -- the parent's brief, 2026-12-07 (QUEUE.md "THE MISSION PICKER").
+//
+// WORKING RULES. Where every other vehicle shows the direction screen, the shuttle shows one picture card per registered
+// mission (shuttlemission.js shmCards: built from the registry, a new mission adds its card by adding its row) -- and,
+// like the direction screen, nothing else: no way back (the parent's call, not this file's), so it is left the way the
+// direction screen is, by a card; the menu button then brings the vehicles. A card does, in order: STORE and CHOOSE
+// (shmChoose: lp.mission, then shm.chosen -- a storage that refuses the write still chooses), then SPAWN -- from the
+// airport nearest the launch pad, paired as spawnAtAirport pairs it (computed, never a literal, never what is lying in
+// state) -- clearing lp.start as the direction card does. The cards are bound once, on the screen (they are rebuilt
+// each time it opens). THE TAP RULE: a card acts only on a press that comes `freshFrames` frames after the screen came
+// up, counted in frames: the second tap of a double tap on the shuttle's card never picks the mission under his finger.
+// And it SHOWS: for those frames the screen carries `notReady` (index.html: the cards dimmed, not pressing in), set and
+// cleared by the frame count (missionScreenTick, from update()), so a tap that does nothing looks like it does nothing.
+// Nothing is ever locked: every card is there every time.
+let missionScreenAt = -Infinity, missionReadyShown = true;
+function missionScreenReady() { return frameCount - missionScreenAt >= TUNE.shuttle.mission.picker.freshFrames; }
+function missionScreenOpen() {
+  shmCards();   // (his choice lit)
+  missionScreenAt = frameCount;
+  missionReadyShown = false;
+  el.screenMission.classList.add("notReady");
+  el.screenMission.classList.remove("hiddenS");
+}
+// every frame (flight.js update, after the frame count moves): the cards come up full the frame a press would act
+function missionScreenTick() {
+  if (missionReadyShown || !missionScreenReady()) return;
+  missionReadyShown = true;
+  el.screenMission.classList.remove("notReady");
+}
+el.screenMission.addEventListener("pointerdown", (e) => {
+  const card = e.target && e.target.closest ? e.target.closest(".missionCard") : null;
+  if (!card) return;
+  e.preventDefault();
+  e.stopPropagation();
+  unlockAudio();
+  if (!missionScreenReady()) return;   // the tap that opened it, again (the cards still dimmed)
+  if (!shmChoose(card.dataset.m)) return;
+  try { localStorage.removeItem("lp.start"); } catch (err) {}
+  spawnAtAirport(shmPadAirport());
+  el.screenMission.classList.add("hiddenS");
 });
 document.querySelectorAll(".destCard").forEach(card => {
   card.addEventListener("pointerdown", (e) => {
@@ -454,6 +500,7 @@ function openPicker() {
   keys.clear();
   el.screenDir.classList.add("hiddenS");
   el.screenDest.classList.add("hiddenS");
+  el.screenMission.classList.add("hiddenS");
   el.screenVehicle.classList.remove("hiddenS");
 }
 el.vehBtn.addEventListener("pointerdown", (e) => {
@@ -496,6 +543,7 @@ function openPickerAnywhere() {
   // has the way back to the vehicles underneath it.
   el.screenDir.classList.add("hiddenS");
   el.screenDest.classList.add("hiddenS");
+  el.screenMission.classList.add("hiddenS");
   if (el.screenGlobe) el.screenGlobe.classList.add("hiddenS");
   el.screenVehicle.classList.remove("hiddenS");
   unlockAudio();

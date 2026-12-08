@@ -21,7 +21,8 @@
 //        a planted pose IS found -- and never a solid
 //   DK9  (A9) a lift outside docks nothing until it docks by itself; a drag in the join changes nothing; a finger held
 //        through the join is ignored until it lifts
-//   DK10 (A7) the pool alternates over six flights with a reload between two; the starts never repeat
+//   DK10 (v238, EDITED: the card is the mission) the same card twice flies it twice, then the other, then a flight after a
+//        landing with no picker, and across a reload; the starts never repeat
 //   DK11 nothing accumulates (three docks, and the two missions alternating); DK12 the sounds once each, by origin
 //   DK13 the streams: nothing drawn from the page's, rnd() or shRnd; the dock's build draws nothing of shmRnd (the
 //        satellite's spots unmoved)
@@ -762,25 +763,43 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     beat("DK9");
   });
 
-  // ---- DK10 (A7). the pool's own draw alternates over six flights, a reload between two; the starts never repeat
+  // ---- DK10 (v238, EDITED to the parent's brief of 2026-12-07; v237 asked the pool's own draw to alternate). THE CARD IS
+  // THE MISSION: through the card's own path (the vehicles screen, the shuttle's card, the tap rule's frames, the mission's
+  // card) the dock's card twice running flies the dock twice -- the red case on v237, where the draw alternated -- then the
+  // satellite's; then the way home, and the next flight from the pad with no picker is his card's again; and after a
+  // reload (the storage kept, as the iPad keeps it) a flight with no picker is still his card's
   await sec("DK10", async () => {
-    const fly = () => page.evaluate(() => { const H = window.__shmH; H.toOrbit({ chase: true, draw: true }); return { key: sh.m && sh.m.key, mem: localStorage.getItem("lp.lastMission") }; });
+    const fly = (key) => page.evaluate((key) => {
+      const L = window.__lp, H = window.__shmH, b0 = L.flags.shmBegins || 0;
+      const ok = key ? H.card(key) : true;
+      const r = H.toOrbit({ chase: true, noSpawn: !!key, draw: true });
+      return { card: key, ok, key: r.key, m: !!sh.m, begins: (L.flags.shmBegins || 0) - b0, mem: localStorage.getItem("lp.mission") };
+    }, key);
     const keys = [];
-    for (let i = 0; i < 3; i++) keys.push(await fly());
-    // a reload: the harness's page clears its storage as it loads (run_module/headless_test's own fresh start), so the
-    // memory is written back as the iPad would have kept it, and read again the way the file reads it as it loads
-    const mem = keys[2].mem;
+    for (const k of ["dock", "dock", "satellite"]) keys.push(await fly(k));
+    // the way home after the satellite, to the pad: the next flight, no picker
+    keys.push(await page.evaluate(() => {
+      const L = window.__lp, H = window.__shmH, back0 = L.flags.shuttleBackToPad || 0;
+      shHome(); for (let i = 0; i < 60 * 400 && (L.flags.shuttleBackToPad || 0) === back0; i++) L.update(1 / 60);
+      const b0 = L.flags.shmBegins || 0, back = (L.flags.shuttleBackToPad || 0) - back0;
+      const r = H.toOrbit({ chase: true, noSpawn: true, draw: true });
+      return { card: "(after landing, no picker)", ok: back === 1, key: r.key, m: !!sh.m, begins: (L.flags.shmBegins || 0) - b0, mem: localStorage.getItem("lp.mission") };
+    }));
+    keys.push(await fly("dock"));
+    const mem = await page.evaluate(() => localStorage.getItem("lp.mission"));
     await page.reload(); await page.waitForFunction(() => !!window.__lp, null, { timeout: 60000 });
-    await page.evaluate(() => window.__lp.api.skipScreens());
-    const reread = await page.evaluate((mem) => { localStorage.setItem("lp.lastMission", mem); SHM_POOL.prev = evpLoadLast(SHM_POOL); return SHM_POOL.prev; }, mem);
+    // the harness's page wipes its storage as it loads: what the game had written is written back and read as the file reads it on load
+    const reread = await page.evaluate((mem) => { localStorage.setItem("lp.mission", mem); window.__lp.lpRestoreChoice(); window.__lp.api.skipScreens(); return shm.chosen; }, mem);
     await page.evaluate(shmInstall); await page.evaluate(dkInstall);
     await page.waitForFunction(() => { window.__lp.api.setVehicle("shuttle"); return modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready"; }, null, { timeout: 90000, polling: 250 }).catch(() => {});
     await page.evaluate(() => { window.__lp.noRender = true; });
-    for (let i = 0; i < 3; i++) keys.push(await fly());
+    keys.push(Object.assign(await fly(null), { card: "(after a reload, no picker)" }));
+    console.log("DOCK THE CARD IS THE MISSION (v238)\n  " + JSON.stringify({ keys, reread }));
+    const want = ["dock", "dock", "satellite", "satellite", "dock", "dock"];
+    check("shuttle dock DK10 (v238, EDITED: the card is the mission) -- through the card's own path the dock's card twice running flies the dock twice, then the satellite's the satellite; after the way home the next flight from the pad (no picker) is the satellite again; the dock's card, and after a reload (the storage kept) a flight with no picker flies the dock -- each a mission begun (flags.shmBegins +1, sh.m set)",
+      keys.length === 6 && keys.every((r, i) => r.ok && r.key === want[i] && r.m && r.begins === 1) && reread === "dock", JSON.stringify({ keys, reread }));
     const starts = await page.evaluate(() => { const D = window.__dkH, out = []; for (let i = 0; i < 9; i++) { D.toOrbit({ chase: true }); out.push(sh.m.k); } return out; });
-    console.log("DOCK POOL (A7)\n  " + JSON.stringify({ keys, reread, starts }));
-    check("shuttle dock DK10 (A7): the missions' pool's own draw (eventpool's \"once\", no second draw written) -- six flights alternate between the satellite and the dock, never the same twice running, across a reload between the third and the fourth (the memory read back as the file reads it on load)",
-      keys.length === 6 && keys.every((r, i) => (r.key === "satellite" || r.key === "dock") && (i === 0 || r.key !== keys[i - 1].key)) && reread === keys[2].key, JSON.stringify({ keys, reread }));
+    console.log("DOCK STARTS\n  " + JSON.stringify(starts));
     check("shuttle dock DK10: over nine docks the start (left, right or ahead of the hoop) is never the same twice running, and every one comes up",
       starts.length === 9 && starts.every((k, i) => i === 0 || k !== starts[i - 1]) && new Set(starts).size === 3, JSON.stringify(starts));
     beat("DK10");
@@ -804,14 +823,14 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
         for (const q in calls) calls[q] = 0;
         D.toOrbit({ chase: true, noSpawn: true }); H.until(() => sh.m.step === "home" && sh.m.undocked, 80);
         const sounds = Object.assign({}, calls);
-        L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); for (let i = 0; i < 5; i++) L.update(1 / 60);
+        L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); for (let i = 0; i < 5; i++) L.update(1 / 60);
         clearCarrier();
         out.flights.push({ relaunch, sounds, kids: L.scene.children.length, ids: ids() });
         counting = true;
       }
       // the two missions alternating: the scene's children the same after each pair
       const pairs = [];
-      for (let p = 0; p < 2; p++) { for (const key of ["satellite", "dock"]) { H.toOrbit({ chase: true, key }); H.until(() => (L.flags.shmPayoffs || 0) > 0 && sh.m && (sh.m.step === "done" || sh.m.step === "home"), 80); } L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); for (let i = 0; i < 5; i++) L.update(1 / 60); clearCarrier(); pairs.push(L.scene.children.length); }
+      for (let p = 0; p < 2; p++) { for (const key of ["satellite", "dock"]) { H.toOrbit({ chase: true, key }); H.until(() => (L.flags.shmPayoffs || 0) > 0 && sh.m && (sh.m.step === "done" || sh.m.step === "home"), 80); } L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); for (let i = 0; i < 5; i++) L.update(1 / 60); clearCarrier(); pairs.push(L.scene.children.length); }
       // the counter can see: the dock's things built once more by its own file
       const built = shm.built, before = mineAdds, kids0 = L.scene.children.slice();
       shm.built = Object.assign({}, built, { dock: shmDockEnsure() });
@@ -836,7 +855,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
   await sec("DK13", async () => {
     const p2 = await newPage(1024, 768);
     await p2.page.evaluate(shmInstall); await p2.page.evaluate(dkInstall);
-    await p2.page.evaluate(() => { const L = window.__lp; L.noRender = true; L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); });
+    await p2.page.evaluate(() => { const L = window.__lp; L.noRender = true; L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); });
     await p2.page.waitForFunction(() => modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready", null, { timeout: 90000, polling: 200 }).catch(() => {});
     const d = await p2.page.evaluate(() => {
       const L = window.__lp, D = window.__dkH, H = window.__shmH;
@@ -1007,7 +1026,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
         R.stop = [+S.x.toFixed(1), +S.z.toFixed(1)]; R.landings = (L.flags.shuttleLandings || 0) - R.l0; R.phase = sh.phase; R.what = Object.assign({}, what); for (const k in what) delete what[k];
         return R;
       };
-      const ref = (ot) => { shm.off = true; H.toOrbit({ chase: true, draw: true });   // (draw: no pin -- the pool's memory left as the dock flight left it)
+      const ref = (ot) => { shm.off = true; H.toOrbit({ chase: true, draw: true });   // (draw: nothing chosen -- no mission flies anyway: shm.off)
         H.until(() => sh.ot >= ot - 1e-9, 90); shm.off = false; shHome(); return fly(false); };
       const one = (name, setup) => {
         let pre = 0;
@@ -1022,9 +1041,9 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
       out.push(one("completed", () => { D.toOrbit({ chase: true }); H.until(() => sh.m.step === "home" && sh.m.undocked, 90); return sh.m.key + ":" + sh.m.step + ":" + sh.m.undocked; }));
       // a skipped dock: the house in the aim, the ship slid
       out.push(one("skipped", () => { D.toOrbit({ chase: false }); D.toStep("aim", 40); L.api.setStick(1, 0); for (let i = 0; i < 20; i++) L.update(1 / 60); L.api.clearStick(); return sh.m.key + ":" + sh.m.step; }));
-      // the next flight, the pool's own draw (after a dock: the satellite), hands-off to its payoff -- watched from the pad
+      // the next flight (v238, EDITED: his card -- the satellite's -- not the pool's draw), hands-off to its payoff -- watched from the pad
       out.push(one("next", (mark) => {
-        H.toOrbit({ chase: true, draw: true });
+        H.toOrbit({ chase: true, key: "satellite" });
         const key = sh.m && sh.m.key, p0 = L.flags.shmPayoffs || 0;
         H.until(() => (L.flags.shmPayoffs || 0) > p0 && sh.m.step === "done", 60, () => { if (dockDrawn()) mark(1); });
         for (let i = 0; i < 60 * 3; i++) { L.update(1 / 60); if (dockDrawn()) mark(1); }
@@ -1034,7 +1053,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     });
     console.log("DOCK THE WAY HOME (r2)\n" + r17.map(r => "  " + JSON.stringify(r)).join("\n"));
     const ORDER = "turn,burn,reentry,glide,final,rollout,stopped";
-    check("shuttle dock DK17 (r2): the way home after a COMPLETED dock, after a SKIPPED one (the house in the aim, slid), and on the next flight (the pool's own draw: the satellite) -- flown hands-off from the house to the stop: every phase in order, no bang, wheels down at touchdown, one landing, the same runway and the same stop (to the metre) as a flight with no mission pressed at the same orbit time; nothing of the dock in the picture from re-entry on (after a completed dock the station drifts off lit through the turn and the burn, as designed; after the house, nothing from the burn on), and on the next flight not on any frame from the pad",
+    check("shuttle dock DK17 (r2): the way home after a COMPLETED dock, after a SKIPPED one (the house in the aim, slid), and on the next flight (v238: the satellite's card) -- flown hands-off from the house to the stop: every phase in order, no bang, wheels down at touchdown, one landing, the same runway and the same stop (to the metre) as a flight with no mission pressed at the same orbit time; nothing of the dock in the picture from re-entry on (after a completed dock the station drifts off lit through the turn and the burn, as designed; after the house, nothing from the burn on), and on the next flight not on any frame from the pad",
       r17.length === 3 && r17.every(r => !r.noHome && r.run.order.join() === ORDER && r.run.bangs === 0 && r.run.gearTd >= 0.99 && r.run.landings === 1 && r.run.idx === r.ref.idx && r.ref.order.join() === ORDER && Math.hypot(r.run.stop[0] - r.ref.stop[0], r.run.stop[1] - r.ref.stop[1]) <= 1 && !r.run.drawnFromRe && (r.name === "completed" || r.run.drawnFromBurn === 0)) &&
       /^dock:home:true$/.test(r17[0].key) && /^dock:aim$/.test(r17[1].key) && /^satellite:/.test(r17[2].key) && r17[2].pre === 0 && r17[2].run.drawnAll === 0,
       JSON.stringify(r17));

@@ -51,17 +51,21 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         // policy for the police colour scheme and none of the three rules,
         // because paint is not a thing that happens to him
         livery: Object.values(pools).filter(p => p.kind === "livery").map(p => p.policy),
+        // (v238) a "chosen" pool is never drawn
+        chosenDraw: L.evpDraw("shuttleMission", 1),
       };
     });
     // (v236) four event pools, sixteen events: the space shuttle's missions joined as a "once" pool of its own (one per
     // flight, never the same twice running), its one member the satellite, forcible through the same door. (v237) The
     // dock joins it: seventeen events, the pool's two members the satellite and the dock (expected values moved with it)
-    check("events: one registry, two policies -- the space programme draws ONE per launch and never the same one twice, the harbour has every one of its eight standing and on its own clock, the coast its giant robot (v218) standing on its rebuild clock, the space shuttle's missions (v236) drawn once a flight, every event in all four can be forced through the same door, and the police borrow the draw for their colour scheme without borrowing the rules",
+    // (v238, EDITED to the parent's brief of 2026-12-07: he picks the mission on its card) the shuttle's pool's policy
+    // is "chosen" -- never drawn; its members still the satellite and the dock, still forcible, still events
+    check("events: one registry, three policies -- the space programme draws ONE per launch and never the same one twice, the harbour has every one of its eight standing and on its own clock, the coast its giant robot (v218) standing on its rebuild clock, the space shuttle's missions (v238) CHOSEN on their cards and never drawn (evpDraw refuses the pool), every event in all four can be forced through the same door, and the police borrow the draw for their colour scheme without borrowing the rules",
       r.pools.space && r.pools.space.policy === "once" &&
       r.pools.sea && r.pools.sea.policy === "standing" &&
       r.pools.coast && r.pools.coast.policy === "standing" && JSON.stringify(r.pools.coast.keys) === '["titan"]' &&
       r.spaceMatches && r.pools.sea.keys.length === 8 &&
-      r.pools.shuttleMission && r.pools.shuttleMission.policy === "once" && JSON.stringify(r.pools.shuttleMission.keys) === '["satellite","dock"]' &&
+      r.pools.shuttleMission && r.pools.shuttleMission.policy === "chosen" && JSON.stringify(r.pools.shuttleMission.keys) === '["satellite","dock"]' && r.chosenDraw === null &&
       r.eventPools.length === 4 && r.events === 17 && r.forcible === 17 &&
       r.livery.length === 1 && r.livery[0] === "once", JSON.stringify(r));
     await page.close();
@@ -197,28 +201,47 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         L.eventsReset();
       }
 
-      // ---- (v236) the shuttle's missions: each forced before orbit, flown hands-off from the first frame of orbit to
-      // its payoff and 5 s on -- both snapshots in orbit, so the house and the view are there both times
+      // ---- (v236) the shuttle's missions: flown hands-off from the first frame of orbit to its payoff and 5 s on --
+      // both snapshots in orbit, so the house and the view are there both times. (v238, EDITED: A7) each BEGUN THROUGH
+      // ITS CARD, as he begins it -- the vehicles screen, the shuttle's card, the frames the tap rule asks, the mission's
+      // card -- and "never blocks" asked of the live solids round him (the registry's own, not snapshot()'s solid count,
+      // which reads a field the api does not have: Q-24's dead read, not carried here)
       let missionsSeen = 0;
+      const liveSeen = [];
+      const tapEl = (e) => { for (const t of ["pointerdown", "pointerup"]) e && e.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 5, clientX: 0, clientY: 0 })); };
+      const liveNear = () => { let n = 0; L.forEachSolid(b => { if (!L.isSolidHidden(b) && Math.hypot(b.x - st.x, b.z - st.z) < 400) n++; }); return n; };
       for (const m of L.evpEventPools().shuttleMission.members) {
-        L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick();
+        L.api.setVehicle("prop"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick();
+        L.openPickerAnywhere(); for (let i = 0; i < 2; i++) L.update(1 / 60);
+        tapEl(document.querySelector('.vehCard[data-v="shuttle"]'));
+        for (let i = 0; i < TUNE.shuttle.mission.picker.freshFrames + 2; i++) L.update(1 / 60);
+        const card = document.querySelector(`#screenMission .missionCard[data-m="${m.key}"]`);
+        if (!card) { out.push(`shuttleMission/${m.key}: no card on the mission screen`); continue; }
+        card.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 5, clientX: 0, clientY: 0 }));
+        if (L.menuOpen()) { out.push(`shuttleMission/${m.key}: its card did not start a flight`); L.api.skipScreens(); continue; }
         for (let i = 0; i < 10; i++) L.update(1 / 60);
-        L.evpForce("shuttleMission", m.key);
         L.api.setThrottle(true);
         for (let i = 0; i < 12 * 140 && sh.phase !== "orbit"; i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
         L.api.setThrottle(false);
-        if (!sh.m || sh.m.key !== m.key) { out.push(`shuttleMission/${m.key}: forced, but orbit began with ${sh.m ? sh.m.key : "none"}`); continue; }
-        const before = snapshot(), p0 = L.flags.shmPayoffs || 0;
-        for (let i = 0; i < 60 * 60 && (L.flags.shmPayoffs || 0) === p0; i++) L.update(1 / 60);
+        if (!sh.m || sh.m.key !== m.key) { out.push(`shuttleMission/${m.key}: its card, but orbit began with ${sh.m ? sh.m.key : "none"}`); continue; }
+        const before = snapshot(), p0 = L.flags.shmPayoffs || 0, live0 = liveNear();
+        let liveMax = live0;
+        for (let i = 0; i < 60 * 60 && (L.flags.shmPayoffs || 0) === p0; i++) { L.update(1 / 60); if (i % 15 === 0) liveMax = Math.max(liveMax, liveNear()); }
+        if (liveMax > live0) out.push(`shuttleMission/${m.key}: BLOCKS -- live solids round him ${live0} -> ${liveMax}`);
+        // (round 2) the read can see: one solid planted 50 m from him is counted, and gone again when taken out
+        const pb = addSolidBox(st.x + 50, st.y - 4, st.z, 4, 4, st.y + 4, null, "building"), withPlant = liveNear();
+        { const Ls = solidList(); Ls.splice(Ls.indexOf(pb), 1); }
+        liveSeen.push({ key: m.key, live0, liveMax, withPlant, after: liveNear() });
+        if (withPlant !== liveMax + 1) out.push(`shuttleMission/${m.key}: the live-solid read is blind -- a solid planted 50 m away read ${withPlant} against ${liveMax}`);
         for (let i = 0; i < 60 * 5; i++) L.update(1 / 60);
         if ((L.flags.shmPayoffs || 0) === p0) out.push(`shuttleMission/${m.key}: no payoff hands-off in 60 s`);
         compare(before, snapshot(), "shuttleMission/" + m.key, m.button);
         missionsSeen++;
       }
-      return { out, coastSeen, missionsSeen };
+      return { out, coastSeen, missionsSeen, liveSeen };
     });
-    check("events: every one of the seventeen, forced to happen on its own (the shuttle's satellite and, v237, its dock, each flown from orbit to its payoff) -- the sixteen make nothing solid (read from a counter that is not there: Q-24, queued); the giant robot is the stated exception (the parent asked for it in the pool AND solid, 2026-11-13; the wording proposed to him): solid while it stands, and every live solid of it in deep sea, outside the road and runway corridors and clear of the ships' water; not one of the sixteen takes a flag backwards, removes a control he had, or costs him a card in the picker",
-      bad.out.length === 0 && !!bad.coastSeen && bad.missionsSeen === 2, JSON.stringify({ bad: bad.out.slice(0, 8), coast: bad.coastSeen, missions: bad.missionsSeen }));
+    check("events: every one of the seventeen, made to happen on its own (the shuttle's satellite and, v237, its dock, each begun through its card -- v238 -- and flown from orbit to its payoff, the live solids round him never rising) -- the sixteen make nothing solid (read from a counter that is not there: Q-24, queued); the giant robot is the stated exception (the parent asked for it in the pool AND solid, 2026-11-13; the wording proposed to him): solid while it stands, and every live solid of it in deep sea, outside the road and runway corridors and clear of the ships' water; not one of the sixteen takes a flag backwards, removes a control he had, or costs him a card in the picker",
+      bad.out.length === 0 && !!bad.coastSeen && bad.missionsSeen === 2 && bad.liveSeen.length === 2 && bad.liveSeen.every(l => l.withPlant === l.liveMax + 1 && l.after === l.liveMax), JSON.stringify({ bad: bad.out.slice(0, 8), coast: bad.coastSeen, missions: bad.missionsSeen, live: bad.liveSeen }));
     await page.close();
   }
 
@@ -247,6 +270,24 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
     });
     check("events: a flight that draws nothing at all is a complete flight -- the rocket still climbs, still gets its go button, and nothing anywhere waits on an event that never came",
       r.drewNothing && !r.exploded && r.alt > 500, JSON.stringify(r));
+    // (v238) and the "chosen" pool: a shuttle flight that begins NO mission (shm.off, the harness's switch) reaches orbit,
+    // gets the house, and the house takes him home -- nothing waits on a mission
+    const s = await page.evaluate(() => {
+      const L = window.__lp;
+      L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); L.api.clearStick();
+      shm.off = true;
+      const h0 = L.flags.shuttleHomes || 0;
+      L.api.setThrottle(true);
+      for (let i = 0; i < 12 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
+      L.api.setThrottle(false);
+      const r = { phase: sh.phase, m: !!sh.m, house: !el.skipBtn.classList.contains("hidden"), canHome: shHomeCan() };
+      r.home = shHome(); r.homes = (L.flags.shuttleHomes || 0) - h0;
+      shm.off = false;
+      L.api.setVehicle("prop"); L.api.spawnAt(0, 0);
+      return r;
+    });
+    check("events: (v238) a shuttle flight that begins no mission at all is a complete flight -- orbit, the house up, and the house takes him home",
+      s.phase === "orbit" && !s.m && s.house && s.canHome && s.home === true && s.homes === 1, JSON.stringify(s));
     await page.close();
   }
 };

@@ -1375,10 +1375,10 @@ const harnessMain = async () => {
         seen.push(at);
       };
       L.noRender = true;
-      L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens();
+      L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens();
       for (let i = 0; i < 20; i++) L.update(1 / 60);
       walk("pad");
-      { const P = L.evpPool("shuttleMission"); P.prev = "dock"; }   // (v237, A7) pinned: the satellite's mission, as v236 read it (the dock's text: shuttle_dock_checks DT)
+      shmChoose("satellite");   // (v237, A7) pinned: the satellite's mission (the dock's text: shuttle_dock_checks DT); (v238) chosen through the card's own step
       L.api.setThrottle(true);
       for (let i = 0; i < 90; i++) L.update(1 / 60);
       walk("count");
@@ -1404,6 +1404,25 @@ const harnessMain = async () => {
     });
     check("audit: zero text in the space shuttle too -- on its pad, counting, climbing, in orbit, through every step of its mission (v236: the arm reaching, the lift, the aim, the let-go, the unfold, the payoff) and all the way home: the turn, the burn, re-entry, the glide, final, the roll-out and stopped (v235)",
       shText.bad.length === 0 && shText.seen.join() === "pad,count,climb,orbit,mission:wait,mission:lift,mission:aim,mission:release,mission:unfold,mission:done,mission:payoff,turn,burn,reentry,glide,final,rollout,stopped", JSON.stringify(shText));
+    // (v238) the shuttle's mission screen, a walked state both ways up: opened as he opens it (the vehicles, the shuttle's card)
+    const msText = [];
+    for (const [w, h] of [[1180, 820], [820, 1180]]) {
+      await page.setViewportSize({ width: w, height: h });
+      msText.push(await page.evaluate(([w, h]) => {
+        const L = window.__lp, bad = [];
+        L.api.skipScreens(); L.openPickerAnywhere(); L.update(1 / 60);
+        const v = document.querySelector('.vehCard[data-v="shuttle"]');
+        for (const t of ["pointerdown", "pointerup"]) v.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 4, clientX: 0, clientY: 0 }));
+        const up = !document.getElementById("screenMission").classList.contains("hiddenS"), cards = document.querySelectorAll("#screenMission .missionCard").length;
+        const w2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (w2.nextNode()) { const n = w2.currentNode, p = n.parentElement && n.parentElement.tagName; if (p === "SCRIPT" || p === "STYLE") continue; const t = n.nodeValue.trim(); if (t && !/^[0-9]+$/.test(t)) bad.push(t.slice(0, 40)); }
+        L.api.skipScreens(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0);
+        return { vp: w + "x" + h, up, cards, bad };
+      }, [w, h]));
+    }
+    await page.setViewportSize({ width: 1180, height: 820 });
+    check("audit: zero text on the space shuttle's mission screen (v238), landscape and portrait -- opened by the shuttle's card, its picture cards up",
+      msText.every(r => r.up && r.cards >= 2 && r.bad.length === 0), JSON.stringify(msText));
     await page.close();
   }
 
@@ -6211,6 +6230,7 @@ const harnessMain = async () => {
     ["./shuttle_apron_checks", { newPage, check }],  // (SPEED) the apron trucks (F2)
     ["./shuttle_mission_checks", { newPage, check }], // v236: the shuttle's first mission -- the arm, the satellite, the spot, the let-go; the framework; Q-41 (m)
     ["./shuttle_dock_checks", { newPage, check }],    // v237: its second mission -- the dock: the slide, the hoop, the join, the station lit; A1-A9, Q-43 (b)
+    ["./shuttle_picker_checks", { newPage, check }],  // v238: the shuttle's mission screen -- a card per mission, the tap rule, the relaunch; A1-A8
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view
     ["./sledride_checks", { newPage, check }],
     // v145: the wrecking-ball crane -- portrait, a whole go in each camera view, the drag that turns it

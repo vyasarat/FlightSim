@@ -667,9 +667,9 @@ async function render(root) {
     for (const view of ["chase", "seat"]) {
       await page.evaluate((view) => {
         const L = window.__lp;
-        L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens();
+        L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens();
         L.api.setView(view === "chase");
-        { const P = L.evpPool("shuttleMission"); P.prev = "dock"; }   // (v237) pinned: the satellite's flight
+        shmChoose("satellite");   // (v237) pinned: the satellite's flight; (v238) chosen through the card's own step
         window.__n = 0;
         confetti.length = 0;   // (the last flight's celebration: the render run's leftover, never the game's -- confetti lives 3.4 s, the pad comes 6 s after the stop)
       }, view);
@@ -715,7 +715,7 @@ async function render(root) {
       if (DOCK) {
         for (const [fname, fscenes] of [["main", DOCK_SCENES], ...DOCK_FLIGHTS]) {
         if (only && !fscenes.some(([n]) => only.includes(n))) continue;
-        await page.evaluate((view) => { const L = window.__lp; L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick(); L.api.setView(view === "chase"); confetti.length = 0; const P = L.evpPool("shuttleMission"); P.prev = "satellite"; window.__drag = null; }, view);
+        await page.evaluate((view) => { const L = window.__lp; L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); L.api.clearStick(); L.api.setView(view === "chase"); confetti.length = 0; shmChoose("dock"); window.__drag = null; }, view);
         for (const [name, until, then] of fscenes) {
           const ok = await runTo(until);
           if (!ok) { console.log("never reached", fname, name, view); factFails.push(`${orient}-${view}-${name} never reached`); break; }
@@ -753,10 +753,10 @@ async function render(root) {
         if (MISSION && !F.mission) continue;
         await page.evaluate(([o, chase]) => {
           const L = window.__lp, S = L.state;
-          L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick(); L.api.setView(chase);
+          L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); L.api.clearStick(); L.api.setView(chase);
           confetti.length = 0;
           for (let i = 0; i < 10; i++) L.update(1 / 60);
-          { const P = L.evpPool("shuttleMission"); P.prev = "dock"; }   // (v237) pinned: the satellite's flight
+          shmChoose("satellite");   // (v237) pinned: the satellite's flight; (v238) chosen through the card's own step
           L.api.setThrottle(true);
           for (let i = 0; i < 12 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
           L.api.setThrottle(false);
@@ -781,7 +781,7 @@ async function render(root) {
     if (!MISSION && (!only || only.includes("card"))) {
       await page.evaluate(() => {
         const L = window.__lp;
-        L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens();
+        L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens();
         for (let i = 0; i < 10; i++) L.update(1 / 60);
         el.screenVehicle.classList.remove("hiddenS");
         document.querySelector('.vehCard[data-v="shuttle"]').scrollIntoView({ block: "center" });

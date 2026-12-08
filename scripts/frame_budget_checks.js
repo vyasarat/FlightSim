@@ -111,10 +111,10 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
     }
     // (v235) the space shuttle: on its pad mid-count with the steam out, just after the boosters let go, in orbit over its Earth
     const shImported = []; let shOwn = null, shmOwn = null, shdOwn = null;
-    // (v237, A7) pinned: the next orbit draws `key` (the pool's last draw read as the other member)
-    const pinMission = (key) => { const P = L.evpPool("shuttleMission"); P.prev = key === "dock" ? "satellite" : "dock"; };
+    // (v237, A7) pinned; (v238) chosen through the card's own step (shmChoose): the next orbit flies `key`
+    const pinMission = (key) => { shmChoose(key); };
     {
-      reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); settle(10);
+      reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); settle(10);
       // (round 2, L6) the real bodies, or the shuttle's scenes measure a stand-in: asked of the model he is in, each scene
       shImported.push(!!(L.vehicleModel && L.vehicleModel.userData.imported));
       pinMission("satellite");
@@ -143,7 +143,7 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       const chute = (key) => { for (let i = 0; i < 60 * 300 && !(sh.phase === "rollout" && sh.chuteT >= 1.5); i++) { S.touching = false; L.update(1 / 60); } out[key] = share(null); };
       chute("shuttle:chute:ca");
       for (const [key, z, h] of [["shuttle:chute:ny", -2000, Math.PI], ["shuttle:chute:ldn", 5300, Math.PI]]) {
-        reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); settle(10);
+        reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); settle(10);
         shImported.push(!!(L.vehicleModel && L.vehicleModel.userData.imported));
         pinMission("satellite");
         L.api.setThrottle(true);
@@ -157,7 +157,7 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       }
       // (v236) the mission's payoff, hands-off from the pad: the flash and the sparks at their peak, the arm, the lit
       // satellite; and what of that frame is the mission's (the same camera, its things drawn or not)
-      reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); settle(10);
+      reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); settle(10);
       shImported.push(!!(L.vehicleModel && L.vehicleModel.userData.imported));
       pinMission("satellite");
       L.api.setThrottle(true);
@@ -175,7 +175,7 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       }
       // (v237) the dock, hands-off from the pad: in the aim (the station, the collar, the hoop) and at its payoff (docked,
       // the joint's sparks, the station lighting up); what of each frame is the dock's own (its things drawn or not)
-      reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); settle(10);
+      reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); settle(10);
       pinMission("dock");
       L.api.setThrottle(true);
       for (let i = 0; i < 12 * 140 && sh.phase !== "orbit"; i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }

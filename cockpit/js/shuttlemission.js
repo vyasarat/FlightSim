@@ -8,15 +8,22 @@
 //
 // THE FRAMEWORK. Each mission registers once (shmRegister) with what it does at each hook; shuttle.js calls the
 // hooks and nothing else of it:
-//   shmBegin   the coast becomes orbit: ONE mission drawn from the pool (the "once" policy, eventpool.js: never the
-//              same twice running, remembered across reloads; drawn here, in orbit, so a bang on the climb spends nothing)
+//   shmBegin   the coast becomes orbit: HIS mission begins (v238) -- the one whose card he touched on the mission screen
+//              (shmChoose: stored as lp.mission, read back on load by shmLoadChoice, and NOT cleared by shReset/shmReset:
+//              it is his choice, like the vehicle). None valid (a harness flight that skips the screens, a key since
+//              renamed or removed): the first registered, the satellite (shmDefault). Begun here, in orbit, so a bang on
+//              the climb begins nothing. (v236-v237 drew one from the pool, never the same twice running; the parent's
+//              brief of 2026-12-07 made it his choice. v237's lp.lastMission, its last DRAW, is removed on load, never read.)
 //   shmFrame   every frame of his flight (sh.m holds the mission's state)
 //   shmDragMine  true while his drag is the mission's (the ship's look then HOLDS: it neither turns nor settles)
 //   shmSkip    the house pressed (after shHomeCan): the mission hands back at once; the way home never waits for it
-//   shmReset   shReset: nothing of any mission left drawn, sounding or remembered (the LEAVE row `shuttle`)
+//   shmReset   shReset: nothing of any mission left drawn or sounding (the LEAVE row `shuttle`); his choice stays
+//   shmCards   (v238) the mission screen's cards, one per registered mission, its picture the spec's `card` (an inline
+//              svg in the palette, no text): a new mission adds its card by adding its row
 //   shmPose / shmCamChase / shmSeatCam / shmAftView   the model, the chase camera's framing, the seat
-// One pool, its members the registered missions (kind "event": the three rules are asked of it). Everything is built
-// on the missions' own random stream (shmRnd): the page's stream, the game's rnd() and the shuttle's shRnd see none.
+// One pool, its members the registered missions (kind "event": the three rules are asked of it), its policy (v238)
+// "chosen": never drawn -- he picks it on its card. Everything is built on the missions' own random stream (shmRnd): the
+// page's stream, the game's rnd() and the shuttle's shRnd see none.
 // `shm.off` is a HARNESS-ONLY switch (no code under cockpit/ sets it): a flight with no mission, to compare against.
 //
 // THE SATELLITE (mission a). In orbit, the doors open: a gold satellite lies in the bay, its lamp blinking, the white
@@ -47,7 +54,7 @@
 // ---------------------------------------------------------------------------
 const SHM = TUNE.shuttle.mission;
 const SHM_MISSIONS = {};
-const shm = { off: false, forced: null, camW: 0, lastSpot: -1, lastStart: -1, built: null, stationHid: false };
+const shm = { off: false, forced: null, chosen: null, camW: 0, lastSpot: -1, lastStart: -1, built: null, stationHid: false };
 let shmSeed = 236236;
 function shmRnd() { shmSeed = (shmSeed * 1664525 + 1013904223) >>> 0; return shmSeed / 4294967296; }
 function shmSeeded(fn) {
@@ -60,9 +67,55 @@ function shmSeeded(fn) {
 function shmRegister(key, spec) { SHM_MISSIONS[key] = spec; return spec; }
 function shmMission() { return sh.m ? SHM_MISSIONS[sh.m.key] : null; }
 
+// (v238) his choice: valid only while a mission of that name is registered
+function shmValid(key) { return typeof key === "string" && Object.prototype.hasOwnProperty.call(SHM_MISSIONS, key); }
+function shmDefault() { return Object.keys(SHM_MISSIONS)[0] || null; }
+// the card's own step (input.js): STORE, then CHOOSE -- the card spawns after (A1)
+function shmChoose(key) {
+  if (!shmValid(key)) return false;
+  try { localStorage.setItem("lp.mission", key); } catch (err) {}
+  shm.chosen = key;
+  return true;
+}
+// on load, and on every relaunch's restore (main.js lpRestoreChoice): his stored card, if it is still a mission; v237's
+// last DRAW is not his choice, and goes
+function shmLoadChoice() {
+  let k = null;
+  try { k = localStorage.getItem("lp.mission"); localStorage.removeItem("lp.lastMission"); } catch (err) {}
+  shm.chosen = shmValid(k) ? k : null;
+  return shm.chosen;
+}
+// the airport nearest the launch pad: where a mission card starts him from (paired as spawnAtAirport pairs it). It is the
+// runway the way home has always found from every orbit he can reach (shPickRunway, untouched: shuttle_picker_checks SP9)
+function shmPadAirport() {
+  const p = (typeof heavyPad === "function" && heavyPad()) || { x: TUNE.launchSite.x, z: TUNE.launchSite.z };
+  let idx = 0, best = Infinity;
+  for (let i = 0; i < AIRPORTS.length; i++) { const d = Math.hypot(p.x, p.z - AIRPORTS[i].cz); if (d < best) { best = d; idx = i; } }
+  return idx;
+}
+// the mission screen's cards (index.html #screenMission), rebuilt from the registry: one per mission, its picture its
+// spec's `card`, his choice lit (`sel`), and nothing else (as the direction screen). Called on load and each time it opens.
+function shmCards() {
+  const scr = document.getElementById("screenMission");
+  if (!scr) return 0;
+  for (const c of [...scr.querySelectorAll(".missionCard")]) c.remove();
+  let n = 0;
+  for (const key of Object.keys(SHM_MISSIONS)) {
+    const b = document.createElement("button");
+    b.className = "card missionCard";
+    b.dataset.m = key;
+    if (SHM_MISSIONS[key].card) b.innerHTML = SHM_MISSIONS[key].card;
+    b.classList.toggle("sel", key === shm.chosen);
+    scr.appendChild(b);
+    n++;
+  }
+  scr.dataset.n = String(n);   // (index.html: four cards lay out two to a row)
+  return n;
+}
+
 function shmBegin() {
   if (shm.off || !shActive() || sh.m) return;
-  const key = shm.forced || evpDraw("shuttleMission");
+  const key = shm.forced || (shmValid(shm.chosen) ? shm.chosen : shmDefault());
   shm.forced = null;
   if (!key || !SHM_MISSIONS[key]) return;
   sh.m = { key, step: "", t: 0, T: 0, skipped: false };
@@ -70,7 +123,8 @@ function shmBegin() {
   flags.shmBegins = (flags.shmBegins || 0) + 1;
   flags.shmLast = key;
 }
-// the pool's door in (eventpool.js evpForce): in orbit with none on, it begins now; otherwise the next orbit's draw
+// the pool's door in (eventpool.js evpForce): in orbit with none on, it begins now; otherwise the next orbit's (the
+// harness's only; his choice is untouched)
 function shmForce(key) {
   if (shActive() && sh.phase === "orbit" && !sh.m && !shm.off) { shm.forced = key; shmBegin(); return; }
   shm.forced = key;
@@ -754,6 +808,9 @@ shmRegister("satellite", {
   start: shmSatStart, frame: shmSatFrame, skip: shmSatSkip, reset: shmSatReset, pose: shmSatPose, cam: shmSatCamW,
   aft: shmSatAft, dragMine: shmSatDragMine, ensure: shmSatEnsure, model: shmSatModel, chase: shmSatChase, seat: shmSatSeat,
   houseCalm: shmSatHouseCalm,
+  // (v238) its card on the mission screen: the gold satellite with its blue panels, tilted, on the white arm's hand over
+  // the open bay -- in colour and at an angle, so no part of it reads as a letter
+  card: '<svg viewBox="0 0 220 160"><path d="M8 156 L56 118 L164 118 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 112 L48 106 L56 118 Z M212 156 L218 112 L172 106 L164 118 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M44 132 L60 66 L104 84" fill="none" stroke="#f2f4f7" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="66" r="7" fill="#ffd23e"/><circle cx="104" cy="84" r="7" fill="#ffd23e"/><g transform="rotate(-24 146 70)"><rect x="86" y="60" width="40" height="20" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="3"/><rect x="166" y="60" width="40" height="20" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="3"/><path d="M99 60 V80 M112 60 V80 M179 60 V80 M192 60 V80" stroke="#5ff1ff" stroke-width="2"/><rect x="126" y="52" width="40" height="36" rx="6" fill="#d4a72c" stroke="#8a6a12" stroke-width="3"/><path d="M134 52 Q146 30 158 52 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><circle cx="146" cy="70" r="5" fill="#e0483e"/></g></svg>',
 });
 
 // ===========================================================================================================
@@ -1254,12 +1311,16 @@ shmRegister("dock", {
   start: shmDockStart, frame: shmDockFrame, skip: shmDockSkip, reset: shmDockReset, pose: shmDockPose, cam: shmDockCamW,
   aft: shmDockAft, dragMine: shmDockDragMine, ensure: shmDockEnsure, model: shmDockModel, chase: shmSatChase, seat: shmDockSeat,
   houseCalm: shmDockHouseCalm,
+  // (v238) its card: the station with its windows lit and its gold panels, tilted, the orange collar rising to its port
+  // out of the open bay -- unlike the rocket's plain station card (blue panels, no bay)
+  card: '<svg viewBox="0 0 220 160"><path d="M8 156 L56 118 L164 118 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 112 L48 106 L56 118 Z M212 156 L218 112 L172 106 L164 118 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><rect x="100" y="96" width="20" height="26" fill="#9aa2ad" stroke="#23282f" stroke-width="3"/><ellipse cx="110" cy="96" rx="17" ry="6" fill="none" stroke="#ff7a1a" stroke-width="5"/><g transform="rotate(-12 110 46)"><path d="M12 22 L50 30 L50 44 L12 36 Z M12 54 L50 50 L50 64 L12 68 Z M208 22 L170 30 L170 44 L208 36 Z M208 54 L170 50 L170 64 L208 68 Z" fill="#d4a72c" stroke="#8a6a12" stroke-width="2"/><path d="M50 47 H170" stroke="#9aa2ad" stroke-width="6"/><rect x="62" y="34" width="96" height="26" rx="12" fill="#cfd6df" stroke="#23282f" stroke-width="3"/><circle cx="76" cy="47" r="4" fill="#ffd23e"/><circle cx="92" cy="47" r="4" fill="#ffd23e"/><circle cx="108" cy="47" r="4" fill="#ffd23e"/><circle cx="124" cy="47" r="4" fill="#ffd23e"/><circle cx="140" cy="47" r="4" fill="#ffd23e"/><rect x="101" y="60" width="18" height="12" fill="#9aa2ad" stroke="#23282f" stroke-width="3"/><circle cx="110" cy="76" r="4" fill="#36c46a"/></g></svg>',
 });
 
-// THE POOL: one mission drawn per flight, never the same twice running (eventpool.js "once"), on the missions' stream.
-// Its members are events in the pool's sense, and the three rules are asked of them (shuttle_mission_checks M10).
+// THE POOL (v238): the policy "chosen" (eventpool.js) -- never drawn, he picks the mission on its card. Its members are
+// events in the pool's sense, and the three rules are asked of each, begun through its card (event_pool_checks, M10).
 const SHM_POOL = evpRegister({
-  name: "shuttleMission", policy: "once", kind: "event", memory: "lp.lastMission", rnd: shmRnd,
+  name: "shuttleMission", policy: "chosen", kind: "event",
   members: Object.keys(SHM_MISSIONS).map(key => ({ key, state: shm, force: () => shmForce(key) })),
 });
-SHM_POOL.prev = evpLoadLast(SHM_POOL);
+shmLoadChoice();
+shmCards();

@@ -11,12 +11,11 @@
 // (v235) `beat`: the harness's heartbeat (headless_test.js), said after each long unit of work -- a noisy flight, an
 // airport's sweep, an airport of the apron trucks -- so no stretch between two things the stall watchdog hears runs
 // near its 20 minutes (the noisy flights alone ran 22.4 min between two checks). Not a check: names and count unchanged.
-// (v237, A7) every page here flies the SATELLITE's mission, as on v236: the missions' pool reads its last draw as the dock
-// on every draw, so each draws the satellite -- one draw on the missions' stream per orbit, as v236's one-member pool made
-// (the dock's flights are shuttle_dock_checks.js's)
+// (v237, A7) every page here flies the SATELLITE's mission, as on v236 (the dock's flights are shuttle_dock_checks.js's).
+// (v238) chosen through the card's own step (shmChoose), replacing v237's getter on the pool's memory: he picks it now
 async function shPinSat(newPage, w, h) {
   const r = await newPage(w, h);
-  await r.page.evaluate(() => { const P = window.__lp.evpPool("shuttleMission"); Object.defineProperty(P, "prev", { get: () => "dock", set() {}, configurable: true }); });
+  await r.page.evaluate(() => { shmChoose("satellite"); });
   return r;
 }
 module.exports = async function shuttleChecks({ newPage, check, beat }) {
@@ -95,7 +94,7 @@ module.exports = async function shuttleChecks({ newPage, check, beat }) {
     L.noRender = true;
     const card = document.querySelector('.vehCard[data-v="shuttle"]');
     const out = { card: !!card && !card.classList.contains("hiddenS") && !!card.querySelector("svg[viewBox='0 0 200 120']") };
-    L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens();
+    L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens();
     for (let i = 0; i < 60; i++) L.update(1 / 60);
     out.pad = { kind: L.vehKind(), toPad: +Math.hypot(S.x - LS.x, S.z - LS.z).toFixed(1), parked: L.vehParked(), phase: S.phase,
                 stackHidden: !L.lsite.stack.visible, shPhase: sh.phase, rocketish: !!S.vp.rocket, noSteps: L.spdStepsFor ? L.spdStepsFor("shuttle") === null : spdStepsFor("shuttle") === null,
@@ -121,7 +120,7 @@ module.exports = async function shuttleChecks({ newPage, check, beat }) {
   const b = await page.evaluate(() => {
     const L = window.__lp, S = L.state;
     L.noRender = true;
-    L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens();
+    L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens();
     for (let i = 0; i < 30; i++) L.update(1 / 60);
     const numeral = () => el.bigNum.classList.contains("on") ? el.bigNum.textContent.trim() : "";
     const out = { first: [], second: [] };
@@ -146,7 +145,7 @@ module.exports = async function shuttleChecks({ newPage, check, beat }) {
     b.second.join("") === "321" && b.go.phase === "climb" && b.go.fresh && b.go.mainsAt < b.go.boostersAt && b.go.numeral === "", JSON.stringify(b.second) + " " + JSON.stringify(b.go));
 
   // ---- c, d, e, f. hands-off at 60 Hz (chase), then at a coarse step (the seat), then noisy fingers on three seeds
-  const reset = () => page.evaluate(() => { const L = window.__lp; L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); for (let i = 0; i < 10; i++) L.update(1 / 60); });
+  const reset = () => page.evaluate(() => { const L = window.__lp; L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); for (let i = 0; i < 10; i++) L.update(1 / 60); });
   await reset();
   const h60 = await FLY(page, { dt: 1 / 60, until: "clear" });
   await reset();
@@ -224,7 +223,7 @@ module.exports = async function shuttleChecks({ newPage, check, beat }) {
   const btns = await page.evaluate(() => {
     const L = window.__lp, out = {};
     const shown = () => Object.keys(BUTTONS).filter(id => el[id] && !el[id].classList.contains("hidden") && getComputedStyle(el[id]).display !== "none").sort();
-    L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens();
+    L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens();
     for (let i = 0; i < 20; i++) L.update(1 / 60);
     out.pad = shown();
     L.api.setThrottle(true);
@@ -319,7 +318,7 @@ function shbInstall() {
     toOrbit(o) {
       o = o || {};
       // (round 4: `noSpawn` -- the caller has already picked the shuttle and its start, as the picker does)
-      if (!o.noSpawn) { L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); }
+      if (!o.noSpawn) { L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ }
       L.api.skipScreens(); L.api.clearStick();
       L.api.setView(o.chase !== false);
       for (let i = 0; i < 10; i++) L.update(1 / 60);
@@ -759,7 +758,7 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
       const L = window.__lp, S = L.state, V = new THREE.Vector3(), out = { vp: w + "x" + h, chase, bothOpenSeen: 0, steamSide: 0, steamN: 0, steamFar: 0,
         strip: 0, streaks: 0, veilBad: 0, dialSpace: 0, dialSpaceWrong: 0, splashBursts: 0, splashes: 0, fogFarMin: 1e9, holdMax: 0 };
       const nb = window.noiseBurst; window.noiseBurst = function () { out.splashBursts++; return nb.apply(this, arguments); };
-      L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick(); L.api.setView(chase);
+      L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); L.api.clearStick(); L.api.setView(chase);
       for (let i = 0; i < 10; i++) L.update(1 / 60);
       const s0 = L.flags.shuttleSplashes || 0, base = shPadBase(new THREE.Vector3()), az = TUNE.shuttle.az * Math.PI / 180;
       const dx = -Math.sin(az), dz = -Math.cos(az);
@@ -1642,7 +1641,7 @@ async function shuttleRound2Pictures({ newPage, check }) {
       const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
       const dashEl = document.getElementById("dash");
       const dashTop = () => { const r = dashEl && getComputedStyle(dashEl).display !== "none" ? dashEl.getBoundingClientRect() : null; return r && r.height > 0 ? r.top : innerHeight; };
-      L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick(); L.api.setView(chase);
+      L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); L.api.clearStick(); L.api.setView(chase);
       for (let i = 0; i < 10; i++) L.update(1 / 60);
       let touchedOnce = false, f = 0;
       const dt = 1 / 60;
@@ -1750,7 +1749,7 @@ async function shuttleRound2Files({ newPage, check }) {
       L.noRender = true;
       const r = o.r || { empty: 0, frames: 0, bangs: 0 };
       const meshes = () => { let n = 0; const m = L.vehicleModel; if (!m || !m.visible) return 0; m.traverse(q => { if (q.isMesh) { let v = true; for (let p = q; p; p = p.parent) if (!p.visible) v = false; if (v) n++; } }); return n; };
-      if (o.start) { L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick(); L.api.setView(true); for (let i = 0; i < 10; i++) L.update(1 / 60); L.api.setThrottle(true); }
+      if (o.start) { L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); L.api.clearStick(); L.api.setView(true); for (let i = 0; i < 10; i++) L.update(1 / 60); L.api.setThrottle(true); }
       for (let i = 0; i < 60 * 200; i++) {
         if (o.until === "count" && sh.phase === "count" && sh.c.t < 2) break;
         if (o.until === "climb" && sh.phase === "climb" && sh.t > 12) break;

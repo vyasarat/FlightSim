@@ -606,14 +606,14 @@ async function install(cfg) {
   // last cell's ":next" -- or the mode's "switch" when the last thing done was setting the mode up.
   // (Harness-only, and said so: an eject is let run out, the screens are put away, the demolition re-armed.)
   function closeScreens() {
-    for (const id of ["screenVehicle", "screenDir", "screenDest", "screenRace", "screenGlobe"]) { const e = document.getElementById(id); if (e) e.classList.add("hiddenS"); }
+    for (const id of ["screenVehicle", "screenDir", "screenDest", "screenMission", "screenRace", "screenGlobe"]) { const e = document.getElementById(id); if (e) e.classList.add("hiddenS"); }
   }
   function cleanStart(seat) {
     return guard(() => {
       // what the last exit left that only the harness's own hand would clear, RECORDED before it is cleared:
       // a card screen still up (it hides every button and numeral from seen()), a rescue still running, him in pieces
       const pre = { tone: [], numeral: [], button: [], model: [] };
-      for (const id of ["screenVehicle", "screenDir", "screenDest", "screenRace", "screenGlobe"]) if (onScreen(id)) pre.button.push({ id: "screen left open: " + id, d: id + " still up" });
+      for (const id of ["screenVehicle", "screenDir", "screenDest", "screenMission", "screenRace", "screenGlobe"]) if (onScreen(id)) pre.button.push({ id: "screen left open: " + id, d: id + " still up" });
       if (eject.active) pre.model.push({ id: "eject still running", d: "the rescue still running at the next start" });
       if (st.exploding) pre.model.push({ id: "still in pieces", d: "still exploding at the next start" });
       L.api.clearStick(); L.api.setThrottle(false);
@@ -763,9 +763,9 @@ async function install(cfg) {
     },
     dad() { L.dadEnter(); step(60); },
     // (v235) the space shuttle: held through the count to its main engines; then off the pad; then to orbit
-    // (v237, A7) pinned: every shuttle row flies the satellite's mission as on v236 (the pool's last draw read as the dock),
-    // the dock rows the dock's
-    shuttlePad(key) { L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); closeScreens(); step(10); { const P = L.evpPool("shuttleMission"); P.prev = key === "dock" ? "satellite" : "dock"; } L.api.setThrottle(true); for (let i = 0; i < 60 * 3 && !sh.mains; i++) L.update(1 / 60); step(5); },
+    // (v237, A7) pinned: every shuttle row flies the satellite's mission as on v236, the dock rows the dock's; (v238)
+    // chosen through the card's own step (shmChoose), replacing the pin on the pool's memory
+    shuttlePad(key) { L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ closeScreens(); step(10); shmChoose(key === "dock" ? "dock" : "satellite"); L.api.setThrottle(true); for (let i = 0; i < 60 * 3 && !sh.mains; i++) L.update(1 / 60); step(5); },
     shuttleClimb(key) { SETUP.shuttlePad(key); for (let i = 0; i < 60 * 5 && sh.phase !== "climb"; i++) L.update(1 / 60); L.api.setThrottle(false); step(60 * 6); },
     shuttleOrbit(key) { SETUP.shuttleClimb(key); for (let i = 0; i < 60 * 90 && !(sh.phase === "orbit" && sh.doors >= 1); i++) L.update(1 / 60); step(5); },
     // (v235) the way home: the house pressed in orbit, then to the moment of each phase
@@ -875,8 +875,15 @@ async function install(cfg) {
       return { kind, ok, offered, before: probes(), at: { phase: st.phase, speed: +st.speed.toFixed(1), chase: !!state.viewChase } };
     });
   }
+  // (v238) the shuttle's mission screen: its card pressed after the frames the tap rule asks (his lit card, else the first)
+  function pickMission() {
+    if (!onScreen("screenMission")) return;
+    step(TUNE.shuttle.mission.picker.freshFrames + 1);
+    press(document.querySelector("#screenMission .missionCard.sel") || document.querySelector("#screenMission .missionCard"));
+  }
   function pickCard(key) {
     tap(document.querySelector(`.vehCard[data-v="${key}"]`));
+    pickMission();
     if (onScreen("screenDir")) press(document.querySelector('.dirCard[data-d="0"]'));
     if (onScreen("screenDest")) press(document.querySelector(".destCard"));
   }
@@ -884,6 +891,7 @@ async function install(cfg) {
   function carryOn(dir) {
     const card = document.querySelector(".vehCard.sel") || document.querySelector(`.vehCard[data-v="${state.vehicleKey}"]`);
     if (onScreen("screenVehicle")) tap(card);
+    pickMission();
     if (onScreen("screenDir")) press(document.querySelector(`.dirCard[data-d="${dir === "1" ? 1 : 0}"]`));
     if (onScreen("screenDest")) press(document.querySelector(".destCard.sel") || document.querySelector(".destCard"));
     step(SETTLE);
@@ -1001,6 +1009,8 @@ async function install(cfg) {
       el.menuBtn && press(el.menuBtn);
       if (!menuOpen()) { closeScreens(); el.screenVehicle.classList.remove("hiddenS"); }
       tap(document.querySelector(`.vehCard[data-v="${row.card}"]`));
+      // (v238) the shuttle: its mission's card -- the dock rows the dock's -- after the tap rule's frames
+      if (onScreen("screenMission")) { step(TUNE.shuttle.mission.picker.freshFrames + 1); press(document.querySelector(`#screenMission .missionCard[data-m="${/^shuttleDock/.test(mode) ? "dock" : "satellite"}"]`)); }
       if (onScreen("screenDir")) press(document.querySelector('.dirCard[data-d="0"]'));
       if (onScreen("screenDest")) press(document.querySelector(`.destCard[data-dest="${row.dest || "moon"}"]`));
       step(10);
@@ -1008,7 +1018,7 @@ async function install(cfg) {
       const s = setup(mode);
       if (s.threw) return s;
       const saved = {};
-      for (const k of ["lp.vehicle", "lp.dir", "lp.dest", "lp.start"]) { const v = localStorage.getItem(k); if (v !== null) saved[k] = v; }
+      for (const k of ["lp.vehicle", "lp.dir", "lp.dest", "lp.start", "lp.mission"]) { const v = localStorage.getItem(k); if (v !== null) saved[k] = v; }
       return { setup: s, saved };
     });
   }
@@ -1020,7 +1030,10 @@ async function install(cfg) {
       L.lpRestoreChoice();
       const why = [];
       if (state.vehicleKey !== saved["lp.vehicle"]) why.push("vehicle not restored");
-      if (String(state.dirIdx) !== saved["lp.dir"] && saved["lp.start"] !== "ldn") why.push("direction not restored");
+      // (v238) the shuttle has no direction: its mission is what is restored, and its start is the pad's airport
+      const shut = !!(TUNE.vehicles[saved["lp.vehicle"]] && TUNE.vehicles[saved["lp.vehicle"]].shuttle);
+      if (!shut && String(state.dirIdx) !== saved["lp.dir"] && saved["lp.start"] !== "ldn") why.push("direction not restored");
+      if (shut && (shm.chosen !== saved["lp.mission"] || state.originIdx !== shmPadAirport())) why.push("mission not restored");
       if (saved["lp.dest"] && state.dest !== saved["lp.dest"]) why.push("destination not restored");
       if (saved["lp.start"] === "ldn" && state.originIdx !== ldn.airportIdx) why.push("London not restored");
       if (!((L.flags.repositioned || 0) > r0)) why.push("no fresh start");
@@ -1130,7 +1143,7 @@ function bodyLeaveInPage(arg) {
   const press = (e, type) => e && e.dispatchEvent(new PointerEvent(type || "pointerdown", { bubbles: true, cancelable: true, pointerId: 7, clientX: 0, clientY: 0 }));
   const tap = (e) => { press(e, "pointerdown"); press(e, "pointerup"); };
   const onScreen = (id) => { const e = document.getElementById(id); return !!e && !e.classList.contains("hiddenS"); };
-  const closeScreens = () => { for (const id of ["screenVehicle", "screenDir", "screenDest", "screenRace", "screenGlobe"]) { const e = document.getElementById(id); if (e) e.classList.add("hiddenS"); } };
+  const closeScreens = () => { for (const id of ["screenVehicle", "screenDir", "screenDest", "screenMission", "screenRace", "screenGlobe"]) { const e = document.getElementById(id); if (e) e.classList.add("hiddenS"); } };
   const on = () => rk.onBody ? rk.onBody.name : null;
   // (v223, Q-26) the PICTURE: the motorway and its signal heads drawn (highway.js updateHighway, lights.js ltUpdate),
   // the light environment and its values (scene.js updateLightMood), the fog and the body's haze (flight.js updateSky,
@@ -1183,7 +1196,7 @@ function bodyLeaveInPage(arg) {
       step(30); const card = Object.assign(snap(), { dirUp: onScreen("screenDir") });
       press(document.querySelector('.dirCard[data-d="0"]'));
       if (onScreen("screenDest")) press(document.querySelector(".destCard.sel") || document.querySelector(".destCard"));
-      return { opened, card, away: snap(), up: ["screenVehicle", "screenDir", "screenDest"].filter(onScreen) };
+      return { opened, card, away: snap(), up: ["screenVehicle", "screenDir", "screenDest", "screenMission"].filter(onScreen) };
     },
     // the matrix's switch: applyVehicle and spawnForTakeoff, the game's own two
     switch(to) { L.api.setVehicle(to); L.api.spawnAt(0, 0); closeScreens(); return { away: snap(), up: [] }; },
@@ -1226,11 +1239,75 @@ function bodyLeaveInPage(arg) {
       if (onScreen("screenDest")) press(document.querySelector(".destCard.sel") || document.querySelector(".destCard"));
       step(60);
       const pad = rocketPad(0), dPad = Math.hypot(st.x - pad.x, st.z - pad.z);
-      out.stay.push({ where, kind: "rocket again", before, card, after: snap(), dPad: +dPad.toFixed(1), up: ["screenVehicle", "screenDir", "screenDest"].filter(onScreen) });
+      out.stay.push({ where, kind: "rocket again", before, card, after: snap(), dPad: +dPad.toFixed(1), up: ["screenVehicle", "screenDir", "screenDest", "screenMission"].filter(onScreen) });
     }
   }
   fresh();
   window.ltUpdate = ltReal;
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// (v238) THE SHUTTLE'S MISSION SCREEN, each way he can leave it, on a FRESH page each (Q-42 a), read by the matrix's own
+// probes (window.__lm.measure: a tone nobody owns, a numeral nothing counts, a stray button, a model hidden or left drawn)
+// and by the missions' own pieces (anything of a mission drawn that is not the one flying):
+//   mistake   (round 2: the screen has no way back, as the direction screen has none) opened by mistake: behind it he is
+//             the shuttle applyVehicle'd, NOT spawned; left as the direction screen is left -- a card, then the menu
+//             button, then the plane and its direction card
+//   switch    the menu opened mid-mission (the satellite in the hoop's step), the shuttle's card, the OTHER mission's card
+//   flight    a flight from each card, to orbit and its mission under way
+function missionLeaveInPage(row) {
+  const L = window.__lp, st = L.state, LM = window.__lm;
+  const step = (n) => { for (let i = 0; i < n; i++) L.update(1 / 60); };
+  const press = (e, type) => e && e.dispatchEvent(new PointerEvent(type || "pointerdown", { bubbles: true, cancelable: true, pointerId: 7, clientX: 0, clientY: 0 }));
+  const tap = (e) => { press(e, "pointerdown"); press(e, "pointerup"); };
+  const onScreen = (id) => { const e = document.getElementById(id); return !!e && !e.classList.contains("hiddenS"); };
+  const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return !!o; };
+  const FRESH = TUNE.shuttle.mission.picker.freshFrames + 1;
+  const pieces = (exceptKey) => {
+    const B = shm.built || {}, out = [];
+    if (exceptKey !== "satellite" && B.satellite) for (const n of ["sat", "spotRing", "spotEdge", "flash", "sparks", "tipGlow"]) if (B.satellite[n] && shown(B.satellite[n])) out.push("satellite." + n);
+    if (exceptKey !== "dock" && B.dock) for (const n of ["station", "hoopRing", "hoopEdge", "sparks"]) if (B.dock[n] && shown(B.dock[n])) out.push("dock." + n);
+    return out;
+  };
+  const toMission = () => { L.api.clearStick(); L.api.setThrottle(false); press(el.menuBtn); step(2); const v = onScreen("screenVehicle"); tap(document.querySelector('.vehCard[data-v="shuttle"]')); step(FRESH); return v && onScreen("screenMission"); };
+  const card = (key) => { press(document.querySelector(`#screenMission .missionCard[data-m="${key}"]`)); step(2); return !L.menuOpen(); };
+  const fly = () => { L.api.setThrottle(true); for (let i = 0; i < 60 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 60); } L.api.setThrottle(false); return sh.phase === "orbit"; };
+  const out = { row, proof: {} };
+  const rep0 = L.flags.repositioned || 0;
+  if (row === "mistake") {
+    out.proof.opened = toMission();
+    out.proof.behind = { key: state.vehicleKey, spawned: (L.flags.repositioned || 0) - rep0, menu: L.menuOpen() };
+    out.mid = LM.measure(false);
+    out.proof.left = card((document.querySelector("#screenMission .missionCard.sel") || document.querySelector("#screenMission .missionCard")).dataset.m);
+    step(30);
+    press(el.menuBtn); step(2);
+    out.proof.vehicles = onScreen("screenVehicle") && !onScreen("screenMission");
+    tap(document.querySelector('.vehCard[data-v="prop"]')); step(2); press(document.querySelector('.dirCard[data-d="0"]')); step(60);
+    out.proof.now = { key: state.vehicleKey, kind: vehKind(), menu: L.menuOpen() };
+    out.after = LM.measure(true);
+    out.pieces = pieces(null);
+  } else if (row === "switch") {
+    toMission(); card("satellite"); out.proof.flew = fly();
+    for (let i = 0; i < 60 * 30 && !(sh.m && sh.m.step === "aim" && sh.m.t > 0.5); i++) L.update(1 / 60);
+    out.proof.first = sh.m ? sh.m.key + ":" + sh.m.step : null;
+    out.proof.opened = toMission();
+    out.mid = LM.measure(false);
+    out.proof.midPieces = pieces(null);
+    out.proof.started = card("dock");
+    out.proof.flew2 = fly();
+    step(60);
+    out.proof.second = sh.m ? sh.m.key : null;
+    out.after = LM.measure(true);
+    out.pieces = pieces("dock");
+  } else {
+    const key = row.split(":")[1];
+    out.proof.opened = toMission(); out.proof.started = card(key); out.proof.flew = fly();
+    for (let i = 0; i < 60 * 6; i++) L.update(1 / 60);
+    out.proof.m = sh.m ? sh.m.key : null;
+    out.after = LM.measure(true);
+    out.pieces = pieces(key);
+  }
   return out;
 }
 
@@ -1249,7 +1326,7 @@ async function chaseMenuInPage() {
   const press = (e, type) => e && e.dispatchEvent(new PointerEvent(type || "pointerdown", { bubbles: true, cancelable: true, pointerId: 7, clientX: 0, clientY: 0 }));
   const tap = (e) => { press(e, "pointerdown"); press(e, "pointerup"); };
   const onScreen = (id) => { const e = document.getElementById(id); return !!e && !e.classList.contains("hiddenS"); };
-  const closeScreens = () => { for (const id of ["screenVehicle", "screenDir", "screenDest", "screenRace", "screenGlobe"]) { const e = document.getElementById(id); if (e) e.classList.add("hiddenS"); } };
+  const closeScreens = () => { for (const id of ["screenVehicle", "screenDir", "screenDest", "screenMission", "screenRace", "screenGlobe"]) { const e = document.getElementById(id); if (e) e.classList.add("hiddenS"); } };
   // the siren's writes, stamped (put back at the end)
   // (v224, Q-27b) ... and each write above zero, and the police cars and the numeral in every reading
   const setToneReal = window.setTone, wrote = {}, hot = {};
@@ -1295,7 +1372,7 @@ async function chaseMenuInPage() {
       tap(document.querySelector('.vehCard[data-v="car"]')); step(10);
       press(document.querySelector('.dirCard[data-d="0"]'));
       const after = series(60 * 2);
-      out.menu = { before, opened, parked, behind, writes, after, ended: (flags.policeEnded || 0) - e0, up: ["screenVehicle", "screenDir", "screenDest"].filter(onScreen) };
+      out.menu = { before, opened, parked, behind, writes, after, ended: (flags.policeEnded || 0) - e0, up: ["screenVehicle", "screenDir", "screenDest", "screenMission"].filter(onScreen) };
     }
     // ---- a stay: a bang mid-chase (him, at speed, inside the nearest solid that blocks a car -- the leaving matrix's bang)
     {
@@ -1635,6 +1712,35 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
         { got: rows, want, wrongAt, unwrapped: o.unwrapped, pickerOpened: o.pickerOpened });
     }
     await ctx.close().catch(() => {});
+  }
+
+  // ---- 0f. (v238) the shuttle's mission screen, every way out of it, a fresh page each (Q-42 a); nothing added to KNOWN
+  {
+    const rows = ["mistake", "switch", "flight:satellite", "flight:dock"], res = [];
+    for (const row of rows) {
+      const { page, ctx } = await newPage(PORTRAIT[0], PORTRAIT[1]);
+      const audio = (await page.evaluate(install, CFG)).audio;
+      await page.waitForFunction(() => { window.__lp.api.setVehicle("shuttle"); return modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready"; }, null, { timeout: 90000, polling: 250 }).catch(() => {});
+      await page.evaluate(() => { window.__lp.api.setVehicle("prop"); window.__lp.api.spawnAt(0, 0); window.__lp.api.skipScreens(); });
+      const r = await page.evaluate(missionLeaveInPage, row).catch(e => ({ row, threw: String(e).slice(0, 300) }));
+      r.audio = audio;
+      res.push(r);
+      await ctx.close().catch(() => {});
+    }
+    const left = (m) => m ? ["tone", "numeral", "button", "model"].flatMap(k => m[k].map(x => k + ":" + x.id)) : ["no reading"];
+    console.log("LEAVE THE MISSION SCREEN (v238)\n" + res.map(r => "  " + JSON.stringify({ row: r.row, audio: r.audio, threw: r.threw, proof: r.proof, mid: r.mid && left(r.mid), after: left(r.after), pieces: r.pieces })).join("\n"));
+    const by = Object.fromEntries(res.map(r => [r.row, r]));
+    const clean = (r) => r && !r.threw && r.audio === "running" && left(r.after).length === 0 && (r.pieces || []).length === 0;
+    check("leave the mission screen (v238, round 2: no way back, as the direction screen has none): opened by mistake -- behind the cards the shuttle applyVehicle'd and never spawned, nothing left at the cards; left as the direction screen is (a card, the menu button, then the plane and its direction card) -- nothing of the shuttle or its missions left sounding, counting, shown or drawn",
+      clean(by.mistake) && by.mistake.proof.opened && by.mistake.proof.behind.key === "shuttle" && by.mistake.proof.behind.spawned === 0 && left(by.mistake.mid).length === 0 &&
+        by.mistake.proof.left && by.mistake.proof.vehicles && by.mistake.proof.now.key === "prop" && !by.mistake.proof.now.menu,
+      JSON.stringify(by.mistake && { proof: by.mistake.proof, mid: left(by.mistake.mid), after: left(by.mistake.after), pieces: by.mistake.pieces }));
+    check("leave the mission screen (v238): the menu opened mid-mission (the satellite up on the arm), the shuttle's card and the OTHER mission's card -- behind the cards nothing of the satellite drawn, and flying the dock nothing of the satellite drawn or sounding",
+      clean(by.switch) && by.switch.proof.flew && /^satellite:aim$/.test(by.switch.proof.first) && by.switch.proof.opened && by.switch.proof.midPieces.length === 0 && by.switch.proof.started && by.switch.proof.flew2 && by.switch.proof.second === "dock",
+      JSON.stringify({ proof: by.switch && by.switch.proof, mid: by.switch && left(by.switch.mid), after: by.switch && left(by.switch.after), pieces: by.switch && by.switch.pieces }));
+    check("leave the mission screen (v238): a flight from each card -- to orbit, its own mission under way, and nothing of the other mission drawn, nothing left sounding, counting or shown",
+      ["satellite", "dock"].every(k => { const r = by["flight:" + k]; return clean(r) && r.proof.opened && r.proof.started && r.proof.flew && r.proof.m === k; }),
+      JSON.stringify(["satellite", "dock"].map(k => { const r = by["flight:" + k] || {}; return { k, proof: r.proof, after: r.after && left(r.after), pieces: r.pieces, threw: r.threw }; })));
   }
 
   // ---- 0d. (v222, Q-18) off a body, the body is gone: rk.onBody, and the bed is the new place's; on it, he stays

@@ -10,6 +10,21 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v238 (2026-12-08): the shuttle's mission picker
+
+When he picks the space shuttle, the New York / California screen no longer comes up. Instead there is one big picture
+card for each mission the shuttle has -- today two: the gold satellite on the robot arm, and the space station with its
+windows lit above the open bay -- and nothing else, just as the direction screen has nothing else. He taps one and that is the mission he flies
+in orbit; tap the same one again next time and he flies it again. Nothing is drawn for him any more, and both missions
+are always there. A relaunch puts the shuttle back on its pad with his last mission chosen (its card lit when he taps the
+shuttle again); after he lands, the next launch from the pad flies the same mission. The shuttle always started from
+the same pad and always came home to California, so nothing about the flight changes; only the airport recorded as his
+start (California, as if he had tapped California), so the far airport's landing rings and which airport's ground
+trucks are sent home are California's choice for every boy who used to tap New York. For the first third of a second
+the cards show dimmed and a tap on them does nothing, so a double tap on the shuttle cannot pick a mission by accident;
+once they are bright, a tap picks. If he opened it by mistake, it is the same as the plane's screen: he taps a card,
+then the menu button takes him back to the vehicles. When the next missions are built, each adds its own card.
+
 ## v237 (2026-12-08): the shuttle's second mission -- docking with the station
 
 Every other flight now, when the bay doors open in orbit, the space station hangs just above the ship -- the same

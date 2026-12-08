@@ -22,7 +22,7 @@
 // (scripts/event_pool_checks.js asserts both halves.)
 //
 // A POOL is a set of events plus a POLICY saying when the set is consulted.
-// There are exactly two policies and they are genuinely different questions:
+// There are three policies and they are genuinely different questions:
 //
 //   "once"      ONE member is drawn per occasion and never the same one twice
 //               running. It stages when its own moment arrives, and if that
@@ -33,6 +33,14 @@
 //   "standing"  EVERY member is always eligible and runs its own clock,
 //               re-arming after it finishes. Several can be going at once.
 //               -- the harbour, where eight things are always about to happen.
+//
+//   "chosen"    (v238) NEVER DRAWN: he picks the member himself, on its card -- the
+//               space shuttle's missions (shuttlemission.js, the mission screen).
+//               Still events, and the three rules are asked of every member, each
+//               begun through its card (scripts/event_pool_checks.js): it is never
+//               required (a flight that begins none is a whole flight), never
+//               blocks, never takes anything away -- and nothing is ever locked:
+//               every card is there every time. evpDraw refuses such a pool.
 //
 // WHAT THIS IS NOT. It is not a lifecycle, a base class or a scheduler. The
 // events keep their own bodies and their own state exactly where they were;
@@ -53,7 +61,7 @@ const EVENT_POOLS = {};
 // returns the ones the three-rules audit is about.
 //
 // `spec`: { name, policy, kind?, rnd?, members: [{ key, state, gap?, valid?, force? }] }
-//   rnd     (v236) the stream a "once" draw uses (default: the game's rnd()); the shuttle's missions keep their own
+//   rnd     (v236) the stream a "once" draw uses (default: the game's rnd())
 //   state   the object the event keeps its own fields on (its re-arm clock
 //           lives there, so nothing has to be moved)
 //   gap     [min, max] seconds between runs -- "standing" only
@@ -107,7 +115,7 @@ function evpLoadLast(pool) {
 
 function evpDraw(name, chance) {
   const pool = EVENT_POOLS[name];
-  if (!pool) return null;
+  if (!pool || pool.policy === "chosen") return null;   // (v238) he chooses it: never drawn
   const R = pool.rnd || rnd;   // (v236) a pool may draw on its own stream (the shuttle's missions: shmRnd)
   if (chance !== undefined && R() >= chance) return null;
   const ok = (m) => !m.valid || m.valid();

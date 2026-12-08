@@ -260,6 +260,7 @@ function dadEnter(id) {
   el.screenVehicle.classList.add("hiddenS");
   el.screenDir.classList.add("hiddenS");
   el.screenDest.classList.add("hiddenS");
+  el.screenMission.classList.add("hiddenS");   // (v238) the shuttle's missions
   if (typeof restoreShattered === "function") restoreShattered();
   state.exploding = false; state.explodeTimer = 0;
   applyVehicle("fighter");        // his fighter's model and the clean-up of whatever he was in
@@ -344,6 +345,7 @@ function dadExit() {
   // ALWAYS back on the vehicles, never anywhere else
   el.screenDir.classList.add("hiddenS");
   el.screenDest.classList.add("hiddenS");
+  el.screenMission.classList.add("hiddenS");   // (v238)
   el.screenVehicle.classList.remove("hiddenS");
 }
 
