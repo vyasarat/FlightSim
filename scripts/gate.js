@@ -488,9 +488,17 @@ fs.readdirSync(path.join(ROOT, "scripts")).filter(n => n.endsWith(".js")).forEac
 // `function foo` silently replaces an earlier one.
 {
   const decl = /^(?:const|let|var|function)\s+([A-Za-z_$][\w$]*)/, owner = new Map();
+  // (v237) and twice in ONE file: a second `function ldTbShut` in london.js silently replaced the predicate the
+  // bridge's gate reads, and he drove through a shut Tower Bridge until a London check said so
+  const fnDecl = /^function\s+([A-Za-z_$][\w$]*)/, fnSeen = new Set();
   for (const f of jsFiles) for (const line of read("cockpit/js/" + f).split("\n")) {
     const m = decl.exec(line);
     if (!m) continue;
+    const fn = fnDecl.exec(line);
+    if (fn) {
+      if (fnSeen.has(f + ":" + fn[1])) fail("scope", `function ${fn[1]} is declared twice at top level in ${f} -- the later one silently replaces the first; rename the new one`);
+      fnSeen.add(f + ":" + fn[1]);
+    }
     const prev = owner.get(m[1]);
     if (prev && prev !== f) fail("scope", `${m[1]} is declared at top level in ${prev} and ${f} -- the later file silently wins; prefix the new one`);
     else owner.set(m[1], f);
