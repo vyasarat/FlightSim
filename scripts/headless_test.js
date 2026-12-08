@@ -1378,6 +1378,7 @@ const harnessMain = async () => {
       L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens();
       for (let i = 0; i < 20; i++) L.update(1 / 60);
       walk("pad");
+      { const P = L.evpPool("shuttleMission"); P.prev = "dock"; }   // (v237, A7) pinned: the satellite's mission, as v236 read it (the dock's text: shuttle_dock_checks DT)
       L.api.setThrottle(true);
       for (let i = 0; i < 90; i++) L.update(1 / 60);
       walk("count");
@@ -6209,6 +6210,7 @@ const harnessMain = async () => {
     ["./shuttle_field_checks", { newPage, check }],  // (SPEED) the airfield sweep (B1b)
     ["./shuttle_apron_checks", { newPage, check }],  // (SPEED) the apron trucks (F2)
     ["./shuttle_mission_checks", { newPage, check }], // v236: the shuttle's first mission -- the arm, the satellite, the spot, the let-go; the framework; Q-41 (m)
+    ["./shuttle_dock_checks", { newPage, check }],    // v237: its second mission -- the dock: the slide, the hoop, the join, the station lit; A1-A9, Q-43 (b)
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view
     ["./sledride_checks", { newPage, check }],
     // v145: the wrecking-ball crane -- portrait, a whole go in each camera view, the drag that turns it

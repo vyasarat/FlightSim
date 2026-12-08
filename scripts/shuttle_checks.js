@@ -11,6 +11,14 @@
 // (v235) `beat`: the harness's heartbeat (headless_test.js), said after each long unit of work -- a noisy flight, an
 // airport's sweep, an airport of the apron trucks -- so no stretch between two things the stall watchdog hears runs
 // near its 20 minutes (the noisy flights alone ran 22.4 min between two checks). Not a check: names and count unchanged.
+// (v237, A7) every page here flies the SATELLITE's mission, as on v236: the missions' pool reads its last draw as the dock
+// on every draw, so each draws the satellite -- one draw on the missions' stream per orbit, as v236's one-member pool made
+// (the dock's flights are shuttle_dock_checks.js's)
+async function shPinSat(newPage, w, h) {
+  const r = await newPage(w, h);
+  await r.page.evaluate(() => { const P = window.__lp.evpPool("shuttleMission"); Object.defineProperty(P, "prev", { get: () => "dock", set() {}, configurable: true }); });
+  return r;
+}
 module.exports = async function shuttleChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
   const FLY = async (page, o) => page.evaluate((o) => {
@@ -80,7 +88,7 @@ module.exports = async function shuttleChecks({ newPage, check, beat }) {
   }, o);
   const ok = (r, label) => r.phase === "orbit" && r.doors === 1 && r.bangs === 0 && r.nHits === 0 && r.seps === 1 && r.tanks === 1;
 
-  const { page, errors } = await newPage(1024, 768);
+  const { page, errors } = await shPinSat(newPage, 1024, 768);
   // ---- a. the card, the kind, the pad, parked, the site's own stack stepped aside, and a relaunch
   const a = await page.evaluate(() => {
     const L = window.__lp, S = L.state, LS = L.TUNE.launchSite;
@@ -737,7 +745,7 @@ async function shbNoisyFlight(page, F) {
 
 async function shuttleHomeChecks({ newPage, check, beat }) {
   const RW = 1400;   // TUNE.runwayLength (read again in the page)
-  const { page, errors } = await newPage(390, 844);
+  const { page, errors } = await shPinSat(newPage, 390, 844);
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, RWW: TUNE.runwayWidth, SH: TUNE.shuttle, ap: AIRPORTS.map(a => a.cz) }));
 
@@ -1016,7 +1024,7 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
 // (SPEED) o. the noisy finger, its own module (shuttle_noisy_checks) on its own page: it carried nothing from the
 // checks before it in shuttleHomeChecks (each flight sets its own viewport, view and orbit) and left nothing they read
 async function shuttleNoisyChecks({ newPage, check, beat }) {
-  const { page, errors } = await newPage(390, 844);
+  const { page, errors } = await shPinSat(newPage, 390, 844);
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, RWW: TUNE.runwayWidth, SH: TUNE.shuttle }));
   const onField = shbOnFieldOf(T);
@@ -1050,7 +1058,7 @@ async function shuttleNoisyChecks({ newPage, check, beat }) {
 // tank, the tank seen apart, the chute clear of the ship, the burn seen, the hoops and the smoke out of his sky.
 // ===========================================================================================================
 async function shuttleRound2Checks({ newPage, check, beat }) {
-  const { page, errors } = await newPage(390, 844);
+  const { page, errors } = await shPinSat(newPage, 390, 844);
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, RWW: TUNE.runwayWidth, SH: TUNE.shuttle }));
   const onField = shbOnFieldOf(T);
@@ -1223,7 +1231,7 @@ async function shbSweepAirports(page, idxs, beat) {
 // the alarm at the field's edge in a flare (B1), and a wall on the field announced in the flare and rolling out (B1a).
 // ===========================================================================================================
 async function shuttleFieldSweepChecks({ newPage, check, beat }) {
-  const { page, errors } = await newPage(390, 844);
+  const { page, errors } = await shPinSat(newPage, 390, 844);
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, SH: TUNE.shuttle }));
 
@@ -1240,7 +1248,7 @@ async function shuttleFieldSweepChecks({ newPage, check, beat }) {
 
 // (SPEED) round 3's touchdowns at the field's edges (B1c, B1 edge, B1a), apart from the sweep, on their own page
 async function shuttleRound3Checks({ newPage, check, beat }) {
-  const { page, errors } = await newPage(390, 844);
+  const { page, errors } = await shPinSat(newPage, 390, 844);
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, SH: TUNE.shuttle }));
   const onField = shbOnFieldOf(T);
@@ -1335,7 +1343,7 @@ async function shuttleRound3Checks({ newPage, check, beat }) {
 // screen (F4), the speed brake's band read off w.k (S4), and the wheels coming down again after a come-back (S4).
 // ===========================================================================================================
 async function shuttleRound4Checks({ newPage, check, beat }) {
-  const { page, errors } = await newPage(390, 844);
+  const { page, errors } = await shPinSat(newPage, 390, 844);
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, SH: TUNE.shuttle, hasTrucks: AIRPORTS.map((a, i) => !!airports.find(r => r.idx === i && r.vehicles.length)) }));
   const onField = shbOnFieldOf(T);
@@ -1467,7 +1475,7 @@ async function shuttleRound4Checks({ newPage, check, beat }) {
 
 // (SPEED) round 4's arrow (F4) and speed brake (S4), apart from the apron trucks, on their own page
 async function shuttleArrowBrakeChecks({ newPage, check, beat }) {
-  const { page, errors } = await newPage(390, 844);
+  const { page, errors } = await shPinSat(newPage, 390, 844);
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, SH: TUNE.shuttle }));
 
@@ -1610,7 +1618,7 @@ async function shuttleArrowBrakeChecks({ newPage, check, beat }) {
 }
 
 async function shuttleRound2Pictures({ newPage, check }) {
-  const { page, errors } = await newPage(390, 844);
+  const { page, errors } = await shPinSat(newPage, 390, 844);
   await page.evaluate(shbInstall);
   const rows = [];
   for (const [w, h] of [[390, 844], [1024, 768]]) {
@@ -1730,7 +1738,7 @@ async function shuttleRound2Pictures({ newPage, check }) {
 async function shuttleRound2Files({ newPage, check }) {
   const rows = [];
   for (const mode of ["late", "fail"]) {
-    const { page, errors } = await newPage(390, 844);
+    const { page, errors } = await shPinSat(newPage, 390, 844);
     const held = {};
     await page.route(/shuttle-(orbiter|stack)\.glb/, async (route) => {
       const k = route.request().url().includes("orbiter") ? "orb" : "stk";
@@ -1779,7 +1787,7 @@ async function shuttleRound2Files({ newPage, check }) {
     fail.end.state.orb === "failed" && fail.end.state.stk === "failed" && !fail.end.imported && fail.end.phase === "orbit" && fail.empty === 0 && fail.bangs === 0 && !fail.errors.length, JSON.stringify(fail));
 
   // L4: picking the car on a fresh page (its audio running) builds no rocket voice -- the shuttle's reset only silences one that exists
-  const { page, errors } = await newPage(390, 844);
+  const { page, errors } = await shPinSat(newPage, 390, 844);
   const l4 = await page.evaluate(async () => {
     const L = window.__lp;
     try { unlockAudio(); if (audioCtx && audioCtx.state !== "running") await audioCtx.resume(); } catch (e) {}
@@ -1800,6 +1808,7 @@ async function shuttleRound2Files({ newPage, check }) {
 }
 
 // (for a release report: every noisy flight, outside the module -- scripts not run by the harness)
+module.exports.shPinSat = shPinSat;
 module.exports.shbNoisyFlight = shbNoisyFlight;
 module.exports.shbNoisyFlights = shbNoisyFlights;
 module.exports.shbNoisyList = shbNoisyList;

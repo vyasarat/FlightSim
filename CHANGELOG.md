@@ -10,6 +10,31 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v237 (2026-12-08): the shuttle's second mission -- docking with the station
+
+Every other flight now, when the bay doors open in orbit, the space station hangs just above the ship -- the same
+station the rocket visits, its white tube and blue panels, its windows dark and a red lamp blinking on the docking port
+under it. A white collar stands up out of the open bay with a ring on top, and the station comes slowly down towards it
+over three seconds while the house holds steady (the house stops pulsing for the station coming down, the aim and the
+last rise, exactly as it does for the satellite's aim -- it is never dimmed, and pressing it works at every moment). Then
+a thick yellow hoop with a dark edge lies flat under the port, and the ship sits a little to its left, its right or
+behind it -- never the same side twice running. His drag slides the whole ship under the station, by the screen: drag
+right and the ship goes right, from behind it or from the seat (which cuts to the window high behind the tail, as for
+the satellite); the camera and the station hold still while the ship moves. When the collar's ring is inside the hoop
+the hoop turns green; lifting his finger there (or holding it in for two seconds) and the ship rises the last few metres
+by itself, the collar meets the port with a clunk, a ring of sparks flies out of the joint, and the station lights up
+window by window from end to end, its lamp turning green, its panels turning gold, and a chime. The picture widens to
+show the whole lit station; a few seconds later the ship eases back down, the collar folds into the bay and the station
+drifts slowly up and away, still lit. Lifted anywhere outside the hoop, nothing happens; hands-off, after twenty-five
+seconds the ship coasts in and docks by itself. The slide is only drawn: the ship's real place and speed never change,
+so the way home is exactly as before -- pressing the house at any step eases the ship back under the station in half a
+second and turns for home. No new button, no text, nothing kept. The station hangs higher over the ship than first
+built, so that wherever he slides it the collar's ring is never hidden behind the station's port and never looks as if
+it is already touching it while the hoop is still yellow. Once docked, his drag no longer turns the ship until it has
+eased clear of the station again: the lit station stays whole in the picture, and the ship cannot swing into it as it
+drifts off. Also: Tower Bridge's leaves shutting are now heard only near London (in orbit their thunk sounded like the
+shuttle's own).
+
 ## v236 (2026-12-07): the shuttle's first mission -- the satellite
 
 In orbit, when the bay doors open, a gold satellite lies in the bay with its red lamp blinking, and a white robot arm
