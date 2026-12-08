@@ -72,15 +72,15 @@ const MODULES = {
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks"],
-  "shuttlemission.js": ["shuttle_mission_checks", "shuttle_dock_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
-  "eventpool.js": ["event_pool_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
+  "shuttlemission.js": ["shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
+  "eventpool.js": ["event_pool_checks", "shuttle_picker_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
   "vehicles.js": ["vehicle_contract_checks", "state_semantics_checks", "solidity_checks", "cybertruck_checks", "corvette_checks", "leave_matrix_checks"],
   "state.js": ["state_semantics_checks", "vehicle_contract_checks", "audit_hud_checks", "audit_cars_checks", "leave_matrix_checks"], "setpieces.js": ["audit_hud_checks"],
   "vehicle.js": ["aircraft_orientation_checks", "cybertruck_checks", "corvette_checks"], "models.js": ["aircraft_orientation_checks", "cybertruck_checks", "corvette_checks"],
   "eject.js": ["eject_framing_checks", "audit_cars_checks", "audit_flight_checks", "leave_matrix_checks"], "toyfinish.js": ["toyfinish_checks"],
   "toyworld.js": ["toyworld_checks", "audit_race_checks"], "workshop.js": ["workshop_checks", "workshop_play_checks"],
   "marsbase.js": ["robot_checks", "robot_play_checks", "audit_space_checks"], "rover.js": ["robot_play_checks", "audit_space_checks"],
-  "input.js": ["hardening_checks", "slot_checks", "london_checks", "audit_flight_checks", "audit_harness_checks", "audit_london_checks", "audit_hud_checks"],
+  "input.js": ["shuttle_picker_checks", "hardening_checks", "slot_checks", "london_checks", "audit_flight_checks", "audit_harness_checks", "audit_london_checks", "audit_hud_checks"],
   "london.js": ["audit_london_checks", "london_checks", "shuttle_dock_checks", "london_drive_checks", "london_thames_checks", "london_race_checks", "city_checks", "slot_checks", "solidity_checks", "frame_budget_checks", "dadmissions_checks", "sea_checks"],
   // the world's shape and what stands on it: v197 moved them and only the full harness saw the
   // Doolittle carrier land in Britain (dadmissions) and a runway drawn from every venue (frame budget)

@@ -955,6 +955,19 @@
     height: clamp(140px, 23vmin, 215px);
   }
   .destCard { width: clamp(150px, 24vmin, 220px); height: clamp(150px, 24vmin, 220px); }
+  /* v238: the shuttle's mission cards are the direction cards' size; four of them fit every screen without a scroll
+     (shuttle_picker_checks SP6). Like the direction screen, the cards are the only things on it: no way back. For the
+     tap rule's frames after the screen opens (input.js, counted in frames) the cards are dimmed and do not press in --
+     a tap there does nothing, and looks it */
+  .card.missionCard { width: clamp(180px, 30vmin, 270px); height: clamp(140px, 23vmin, 215px); }
+  /* four cards: never more than two to a row (2 + 2, or one column on a phone), so a row is never three over one; the
+     side padding leaves room for two cards and the gap between them and no more */
+  #screenMission[data-n="4"] {
+    padding-left: max(calc(16px + env(safe-area-inset-left)), calc(50% - clamp(180px, 30vmin, 270px) - clamp(16px, 3vmin, 34px) / 2 - 2px));
+    padding-right: max(calc(16px + env(safe-area-inset-right)), calc(50% - clamp(180px, 30vmin, 270px) - clamp(16px, 3vmin, 34px) / 2 - 2px));
+  }
+  #screenMission.notReady .missionCard { opacity: .35; filter: saturate(.3); }
+  #screenMission.notReady .missionCard:active { transform: none; }
   #photo.patch .frame { border-radius: 50%; padding: 16px; background: #1b2a44; border: 6px solid #d4a72c; transform: rotate(0deg); }
   #photo.patch img { border-radius: 50%; width: min(52vw, 560px); aspect-ratio: 1 / 1; object-fit: cover; }
   #progressStrip {
@@ -1705,6 +1718,10 @@
       <path d="M8 146 Q34 134 60 145" fill="none" stroke="#e8f4fc" stroke-width="4" stroke-linecap="round"/>
     </svg>
   </button>
+</div>
+<div id="screenMission" class="screen hiddenS">
+  <!-- v238: the space shuttle's missions, in place of the direction screen and like it: one picture card per registered
+       mission, built from the registry (shuttlemission.js shmCards), and nothing else. -->
 </div>
 <div id="screenDest" class="screen hiddenS">
   <button class="card destCard" data-dest="moon">

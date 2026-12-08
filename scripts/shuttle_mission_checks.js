@@ -19,20 +19,30 @@ function shmInstall() {
     // a fresh shuttle, hands-off at a twelfth of a second through the climb, to the first frame of orbit
     toOrbit(o) {
       o = o || {};
-      if (!o.noSpawn) { L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); }
+      // (v238 r2) as his mission card spawns him; `oldSpawn`: v237's spawn (origin 0), kept for M11 alone -- see there
+      if (!o.noSpawn) { L.api.setVehicle("shuttle"); if (o.oldSpawn) L.api.spawnAt(0, 0); else spawnAtAirport(shmPadAirport()); }
       L.api.skipScreens(); L.api.clearStick(); L.api.setView(o.chase !== false);
       for (let i = 0; i < 10; i++) L.update(1 / 60);
-      // (v237, A7) PINNED: this flight's mission is `o.key` (the satellite unless named) -- the pool's last draw read as the
-      // other, so its draw takes this one, drawing once on the missions' stream exactly as v236's one-member pool did
-      // (`o.draw`: the pool's own draw, unpinned)
+      // (v238) CHOSEN: this flight's mission is `o.key` (the satellite unless named), chosen through the card's own step
+      // (shmChoose: stored and chosen, as his touch on its card does) -- `o.draw`: nothing chosen here, his last card flies
       if (!o.draw) H.pin(o.key || "satellite");
       L.api.setThrottle(true);
       for (let i = 0; i < 12 * 140 && sh.phase !== "orbit"; i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
       L.api.setThrottle(false);
       return { phase: sh.phase, m: !!sh.m, key: sh.m ? sh.m.key : null };
     },
-    // (v237) the next draw takes `key`: the pool's memory set to the other member
-    pin(key) { const P = L.evpPool("shuttleMission"); P.prev = P.members.map(m => m.key).find(k => k !== key) || null; },
+    // (v238) his card's choice: the card's own step (shmChoose), replacing v237's pin on the pool's memory
+    pin(key) { shmChoose(key); },
+    // (v238) the whole card path, by the game's own handlers: the vehicles screen, the shuttle's card, the frames the tap
+    // rule asks, the mission's card (which stores, chooses and spawns); true when the flight is set up on the pad
+    card(key) {
+      L.api.clearStick(); L.api.setThrottle(false); L.api.skipScreens(); L.openPickerAnywhere(); L.update(1 / 60);
+      const tap = (e, t) => e && e.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 6, clientX: 0, clientY: 0 }));
+      const v = document.querySelector('.vehCard[data-v="shuttle"]'); tap(v, "pointerdown"); tap(v, "pointerup");
+      for (let i = 0; i < TUNE.shuttle.mission.picker.freshFrames + 2; i++) L.update(1 / 60);
+      tap(document.querySelector(`#screenMission .missionCard[data-m="${key}"]`), "pointerdown");
+      return !L.menuOpen() && shm.chosen === key && sh.phase === "pad";
+    },
     // step at 1/60 until test() or maxT, running each(i) first
     until(test, maxT, each) {
       let t = 0;
@@ -820,46 +830,43 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
     beat("M7 M8 M19");
 
   });
-  // ---- M9. the draw: one member; a stub second member (eventpool's two-member alternation); a bang on the climb; the streams
+  // ---- M9. (v238, EDITED to the parent's brief of 2026-12-07: he picks the mission on its card; v236-v237 asked the
+  // pool's draw here) the card is the mission; a stub mission's card; a bang on the climb; a skip
   await sec('M9', async () => {
     const m9 = await page.evaluate(() => {
       const L = window.__lp, H = window.__shmH, out = {};
-      // (a) the pool's own draw (v237: two members): three flights alternate
+      // (a) each card, twice running, through the card's own path: the same mission twice, then the other
       out.one = [];
-      for (let i = 0; i < 3; i++) { H.toOrbit({ chase: true, draw: true }); out.one.push(sh.m ? sh.m.key : null); }
-      out.remembered = localStorage.getItem("lp.lastMission");
-      // (b) a stub second member: eight orbits alternate, never the same twice running (registered, then REMOVED)
-      const pool = L.evpPool("shuttleMission"), prev0 = pool.prev, mem0 = localStorage.getItem("lp.lastMission");
-      shmRegister("stub", { start: (m) => { m.step = "stub"; }, frame() {}, skip() {}, reset() {}, pose() {}, cam: () => 0, aft: () => false, dragMine: () => false, ensure: () => ({}), chase() {}, seat() {} });
-      pool.members.push({ key: "stub", state: shm, pool: "shuttleMission", force: () => shmForce("stub") });
-      out.two = [];
-      for (let i = 0; i < 8; i++) { H.toOrbit({ chase: true, draw: true }); out.two.push(sh.m ? sh.m.key : null); }
-      out.twoLast = localStorage.getItem("lp.lastMission");
-      pool.members.pop(); delete SHM_MISSIONS.stub; pool.prev = prev0;
-      if (mem0 === null) localStorage.removeItem("lp.lastMission"); else localStorage.setItem("lp.lastMission", mem0);
-      out.restored = { members: pool.members.map(m => m.key), prev: pool.prev, mem: localStorage.getItem("lp.lastMission"), missions: Object.keys(SHM_MISSIONS), prev0, mem0, twoPrev: out.two[7] };
-      // (c) a bang on the climb draws nothing; a skip counts as drawn
-      L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens();
+      for (const key of ["satellite", "satellite", "dock", "dock", "satellite"]) { const ok = H.card(key); const r = H.toOrbit({ chase: true, noSpawn: true, draw: true }); out.one.push({ key, ok, got: r.key }); }
+      out.remembered = localStorage.getItem("lp.mission");
+      // (b) a stub mission registered: its card is on the screen and flies it; removed, the registry and the cards as before
+      shmRegister("stub", { start: (m) => { m.step = "stub"; }, frame() {}, skip() {}, reset() {}, pose() {}, cam: () => 0, aft: () => false, dragMine: () => false, ensure: () => ({}), chase() {}, seat() {}, card: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#ffd23e"/></svg>' });
+      out.stubOk = H.card("stub");
+      out.stubCards = [...document.querySelectorAll("#screenMission .missionCard")].map(c => c.dataset.m);
+      out.stub = H.toOrbit({ chase: true, noSpawn: true, draw: true }).key;
+      L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens();
+      delete SHM_MISSIONS.stub; shmCards(); shmChoose("satellite");
+      out.restored = { missions: Object.keys(SHM_MISSIONS), cards: [...document.querySelectorAll("#screenMission .missionCard")].map(c => c.dataset.m), pool: L.evpPool("shuttleMission").members.map(m => m.key) };
+      // (c) a bang on the climb begins nothing (its stream unmoved); after a skip, the next orbit is his choice again
+      L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens();
       const b0 = L.flags.shmBegins || 0, seed0 = shmSeed;
       L.api.setThrottle(true);
       for (let i = 0; i < 60 * 30 && !(sh.phase === "climb" && sh.t > 10); i++) { if (sh.phase === "climb") L.api.setThrottle(false); L.update(1 / 60); }
       shBang(L.state.x, L.state.y, L.state.z);
       for (let i = 0; i < 60 * 6 && (L.state.exploding || sh.phase !== "pad"); i++) L.update(1 / 60);
       out.climbBang = { begins: (L.flags.shmBegins || 0) - b0, seedMoved: shmSeed !== seed0, phase: sh.phase };
-      H.toOrbit({ chase: true }); H.until(() => sh.m && sh.m.step === "lift", 20);
-      const seedAtSkip = shmSeed; shHome();
+      H.card("dock"); H.toOrbit({ chase: true, noSpawn: true, draw: true }); H.until(() => sh.m && sh.m.step === "aim", 30);
+      shHome();
       H.toOrbit({ chase: true, draw: true });
-      out.skipThenNext = { key: sh.m && sh.m.key, drew: shmSeed !== seedAtSkip };
+      out.skipThenNext = { key: sh.m && sh.m.key };
       return out;
     });
-    // (v237) the pool has two members now: its own draws alternate (the expected value moved with the dock's joining, A7)
-    check("shuttle mission M9 (a): the pool's own draw, unpinned -- three flights alternate between its two members (the satellite and, v237, the dock), never the same twice running, the last remembered",
-      m9.one.length === 3 && m9.one.every((k, i) => (k === "satellite" || k === "dock") && (i === 0 || k !== m9.one[i - 1])) && m9.remembered === m9.one[2], JSON.stringify(m9.one));
-    check("shuttle mission M9 (b): eventpool's two-member alternation, with a harness stub registered and then removed -- eight orbits never draw the same twice running; the stub gone, the pool, its memory and the mission list as before",
-      m9.two.length === 8 && m9.two.every((k, i) => k && (i === 0 || k !== m9.two[i - 1])) && m9.restored.members.join() === "satellite,dock" && m9.restored.missions.join() === "satellite,dock" &&
-        m9.restored.prev === m9.restored.prev0 && m9.restored.mem === m9.restored.mem0 && m9.twoLast !== null, JSON.stringify(m9));
-    check("shuttle mission M9 (c): a bang on the climb draws nothing (no mission begun, its stream unmoved); a flight skipped in the lift has spent its draw, and the next orbit draws again",
-      m9.climbBang.begins === 0 && !m9.climbBang.seedMoved && m9.skipThenNext.key === "dock" && m9.skipThenNext.drew, JSON.stringify({ climb: m9.climbBang, skip: m9.skipThenNext }));
+    check("shuttle mission M9 (a) (v238, EDITED: the card is the mission): through the card's own path, the satellite's card twice running flies the satellite twice, then the dock's card twice the dock twice, then the satellite -- each card's choice stored (lp.mission), never drawn",
+      m9.one.length === 5 && m9.one.every(r => r.ok && r.got === r.key) && m9.remembered === "satellite", JSON.stringify(m9.one));
+    check("shuttle mission M9 (b): a mission registered (a harness stub with its picture) gets its own card and its card flies it; removed, the registry, the cards and the pool are as before",
+      m9.stubOk && m9.stubCards.join() === "satellite,dock,stub" && m9.stub === "stub" && m9.restored.missions.join() === "satellite,dock" && m9.restored.cards.join() === "satellite,dock" && m9.restored.pool.join() === "satellite,dock", JSON.stringify(m9));
+    check("shuttle mission M9 (c): a bang on the climb begins nothing (no mission begun, its stream unmoved); after a mission skipped by the house, the next flight from the pad -- spawned as his card spawns him (round 2), no picker shown -- is his last card's again",
+      m9.climbBang.begins === 0 && !m9.climbBang.seedMoved && m9.skipThenNext.key === "dock", JSON.stringify({ climb: m9.climbBang, skip: m9.skipThenNext }));
     beat("M9");
 
     // (d) the streams, on a fresh page, both GLBs landed first: Math.random (the page's), rnd() and shRnd -- delta 0 across
@@ -868,7 +875,7 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
       const p2 = await newPage(1024, 768);
       await p2.page.evaluate(shmInstall);
       // (the card picked ONCE, then waited for: a poll that picked it again would draw shRnd once per poll)
-      await p2.page.evaluate(() => { const L = window.__lp; L.noRender = true; L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); });
+      await p2.page.evaluate(() => { const L = window.__lp; L.noRender = true; L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); });
       await p2.page.waitForFunction(() => modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready", null, { timeout: 90000, polling: 200 }).catch(() => {});
       const d = await p2.page.evaluate(() => {
         const L = window.__lp, H = window.__shmH;
@@ -879,17 +886,26 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
         Math.random = function () { if (mine()) n.page++; return R.apply(this, arguments); };
         window.rnd = function () { if (mine()) n.rnd++; return Rn.apply(this, arguments); };
         window.shRnd = function () { if (mine()) n.sh++; return Rs.apply(this, arguments); };
-        // the flight exactly as v235's was measured on HEAD (scratchpad seedprobe.js, the same steps), then the whole mission
+        // (M9 d, v238 r3) the flight IN HIS STATE -- spawned as his mission card spawns him (origin 1), the satellite chosen
+        // -- from the pad through its payoff: the draws counted over this flight alone
+        const c0 = Object.assign({}, n);
+        H.toOrbit({ chase: true });
+        const cardFlight = { key: sh.m && sh.m.key, origin: state.originIdx, dir: state.dirIdx, dest: state.destIdx };
+        { const q0 = L.flags.shmPayoffs || 0; H.until(() => (L.flags.shmPayoffs || 0) > q0 && sh.m.t > 2, 60); cardFlight.payoff = (L.flags.shmPayoffs || 0) - q0; }
+        const flight = Object.assign(cardFlight, { page: n.page - c0.page, rnd: n.rnd - c0.rnd, sh: n.sh - c0.sh });
         // (M11) the same flight from the same seeds with no mission first (shm.off): where it leaves shSeed and rnd's seed
         // (a page's first flight draws for the world's first-time builds, so a warm-up flight with no mission comes first)
-        shm.off = true; H.toOrbit({ chase: true }); shm.off = false;
+        // (v238 r2) these three flights keep v237's spawn (origin 0, `oldSpawn`): from the card's (origin 1) two flights with
+        // NO mission from the same seeds already disagree -- scenery.js streams in near California's airport on the climb
+        // and draws rnd (120 draws against 42), so the pair's premise fails without any mission (evidence/v238/r2/diag-m11.txt)
+        shm.off = true; H.toOrbit({ chase: true, oldSpawn: true }); shm.off = false;
         const sh0 = shSeed, r0 = seed;
-        H.toOrbit({ chase: true });
+        H.toOrbit({ chase: true, oldSpawn: true });
         const atOrbit = { sh: shSeed, rnd: seed, key: sh.m && sh.m.key, off: null };
         const p0 = L.flags.shmPayoffs || 0;
         H.until(() => (L.flags.shmPayoffs || 0) > p0 && sh.m.t > 2, 60);
-        const flight = Object.assign({}, n, { payoff: (L.flags.shmPayoffs || 0) - p0 });
-        shSeed = sh0; seed = r0; shm.off = true; H.toOrbit({ chase: true }); atOrbit.off = { sh: shSeed, rnd: seed }; shm.off = false;
+        atOrbit.payoff = (L.flags.shmPayoffs || 0) - p0;
+        shSeed = sh0; seed = r0; shm.off = true; H.toOrbit({ chase: true, oldSpawn: true }); atOrbit.off = { sh: shSeed, rnd: seed }; shm.off = false;
         // the counters can see: the mission's things built with its stream switched off (the page's draws), inside the
         // shuttle's (shRnd's), and a draw with the pool's own stream taken away (rnd's)
         const keep = window.shmSeeded, built = shm.built;
@@ -898,17 +914,19 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
         shm.built = null; shmEnsure();
         shSeeded(() => { shm.built = null; shmEnsure(); });
         window.shmSeeded = keep; shm.built = built;
-        const m0 = sh.m, pr = SHM_POOL.rnd; sh.m = null; SHM_POOL.rnd = undefined; shmBegin(); SHM_POOL.rnd = pr; sh.m = m0;
+        // (v238, EDITED: the pool no longer draws) the mission's stream routed through the game's rnd() for one burst of
+        // the satellite's sparks: rnd's counter must see those draws
+        { const keepS = window.shmRnd, sd = shmSeed; window.shmRnd = () => window.rnd(); shmSparks({ free: null, sparkT: -1 }); window.shmRnd = keepS; shmSeed = sd; }
         const sees = { page: n.page - s0.page, rnd: n.rnd - s0.rnd, sh: n.sh - s0.sh };
         Math.random = R; window.rnd = Rn; window.shRnd = Rs;
         return { flight, sees, atOrbit, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
       });
-      check("shuttle mission M9 (d): the mission draws nothing from the page's stream, the game's rnd() or the shuttle's shRnd -- from the pad through its payoff, no draw on any of the three with shuttlemission.js on the stack (both GLBs landed first: " + d.landed + "); each counter seen to count the mission's draws when its own stream is taken away",
-        d.landed === "ready/ready" && d.atOrbit.key === "satellite" && d.flight.payoff === 1 && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && d.sees.page > 0 && d.sees.rnd > 0 && d.sees.sh > 0, JSON.stringify(d));
+      check("shuttle mission M9 (d): the mission draws nothing from the page's stream, the game's rnd() or the shuttle's shRnd -- over a flight in HIS state (spawned as his card spawns him: origin 1, dir 1, dest 0; v238 r3), from the pad through its payoff, no draw on any of the three with shuttlemission.js on the stack (both GLBs landed first: " + d.landed + "); each counter seen to count the mission's draws when its own stream is taken away",
+        d.landed === "ready/ready" && d.flight.key === "satellite" && d.flight.origin === 1 && d.flight.dir === 1 && d.flight.dest === 0 && d.flight.payoff === 1 && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && d.sees.page > 0 && d.sees.rnd > 0 && d.sees.sh > 0, JSON.stringify(d));
       // M11: shSeed and rnd's seed at orbit entry where a flight with no mission leaves them, from the same seeds. (Pinned
       // to HEAD's absolute value it passed twice and moved once: what the first pick of the card draws depends on whether
       // the GLBs had landed yet -- HEAD's own value, evidence/v236/m11-v235-seed.txt, is a race; the pair is not.)
-      check("shuttle mission M11 (the draw at orbit entry): the one draw the mission makes as orbit begins (which mission, its spot) and the build of its arm and satellite leave shSeed and rnd's seed exactly where the same flight with no mission leaves them, from the same seeds (" + JSON.stringify(d.atOrbit) + ") -- the climb before it is the same flight either way",
+      check("shuttle mission M11 (the draw at orbit entry): what the mission draws as orbit begins (v238: no longer which mission -- his card says that) and the build of its arm and satellite leave shSeed and rnd's seed exactly where the same flight with no mission leaves them, from the same seeds (" + JSON.stringify(d.atOrbit) + ") -- the climb before it is the same flight either way",
         d.atOrbit.key === "satellite" && d.atOrbit.sh === d.atOrbit.off.sh && d.atOrbit.rnd === d.atOrbit.off.rnd, JSON.stringify(d.atOrbit));
       await p2.page.close();
     }
@@ -916,6 +934,27 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
   });
   // ---- M10. the three rules: never blocks (no live solid near him, nothing at the tip -- one planted there IS found)
   await sec('M10', async () => {
+    // (v238, EDITED: A7) the three rules asked of EVERY registered mission, each begun through its card: never blocks
+    // (the live solids round him never rise), never takes away (no flag goes backwards, no control he had goes)
+    const m10all = await page.evaluate(() => {
+      const L = window.__lp, H = window.__shmH, S = L.state, out = [];
+      const live = () => { let n = 0; L.forEachSolid(b => { if (!L.isSolidHidden(b) && Math.hypot(b.x - S.x, b.z - S.z) < 400) n++; }); return n; };
+      // the COUNTS only: a flag that reads a state (which hoop, which start, which runway, a time) is not a tally
+      const NOT_COUNTS = new Set(["shmSpot", "shmDockStart", "shuttleRunway", "shuttleArriveDz", "shuttleRetryAt", "shuttleMainsAt"]);
+      const flagsNow = () => { const f = {}; for (const k in L.flags) if (typeof L.flags[k] === "number" && !NOT_COUNTS.has(k)) f[k] = L.flags[k]; return f; };
+      const btns = () => Object.keys(BUTTONS).filter(id => el[id] && !el[id].classList.contains("hidden") && getComputedStyle(el[id]).display !== "none");
+      for (const key of Object.keys(SHM_MISSIONS)) {
+        const ok = H.card(key); const r = H.toOrbit({ chase: true, noSpawn: true, draw: true });
+        const n0 = live(), f0 = flagsNow(), b0 = btns(); let nMax = n0;
+        const p0 = L.flags.shmPayoffs || 0;
+        H.until(() => (L.flags.shmPayoffs || 0) > p0 && sh.m && sh.m.t > 2, 70, (i) => { if (i % 15 === 0) nMax = Math.max(nMax, live()); });
+        const f1 = flagsNow(), b1 = btns();
+        out.push({ key, ok, got: r.key, n0, nMax, payoff: (L.flags.shmPayoffs || 0) - p0, back: Object.keys(f0).filter(k => (f1[k] || 0) < f0[k]), gone: b0.filter(id => !b1.includes(id)) });
+      }
+      return out;
+    });
+    check("shuttle mission M10 (v238: every registered mission, each begun through its card): never blocks -- no live solid round him rises from orbit to the payoff; never takes away -- no flag goes backwards and no control he had goes",
+      m10all.length >= 2 && m10all.every(r => r.ok && r.got === r.key && r.payoff === 1 && r.nMax === r.n0 && r.back.length === 0 && r.gone.length === 0), JSON.stringify(m10all));
     const m10 = await page.evaluate(() => {
       const L = window.__lp, H = window.__shmH, S = L.state;
       H.toOrbit({ chase: true });
@@ -1121,7 +1160,7 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
         const p0 = L.flags.shmPayoffs || 0; H.until(() => (L.flags.shmPayoffs || 0) > p0 && sh.m.t > 1, 60);
         const sounds = Object.assign({}, calls);
         // the card picked again (a new model of him, its arm with it)
-        L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); for (let i = 0; i < 5; i++) L.update(1 / 60);
+        L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); for (let i = 0; i < 5; i++) L.update(1 / 60);
         // (round 5) the carrier's own jets (setpieces.js updateCarrier: one off its catapult every aiEvery s, gone 9 s
         // after its run) are a scene child or not by the page's clock, carried in from every section before this one --
         // the one the scene total differed by. Cleared and its clock reset before each count, so the counts compare.
@@ -1333,7 +1372,7 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
           flying: t.alive && t.mesh.visible, minD: Math.round(minD), climbed: Math.round(t.y - y0), boom, overRing, jump: +jump.toFixed(2), away, turn: +hSum.toFixed(2), turnMaxFrame: +hMax.toFixed(3), endD: Math.round(Math.hypot(t.x - S.x, t.y - S.y, t.z - S.z)) };
       };
       // on the climb, over the tower
-      const climb = () => { L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.setThrottle(true);
+      const climb = () => { L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); L.api.setThrottle(true);
         for (let i = 0; i < 60 * 20 && !(sh.phase === "climb" && sh.t > 12); i++) { if (sh.phase === "climb") L.api.setThrottle(false); L.update(1 / 60); } };
       const final = () => { window.__shmH.toOrbit({ chase: true }); shHome(); for (let i = 0; i < 60 * 120 && !(sh.phase === "final"); i++) L.update(1 / 60); };
       climb(); out.climb = run("climb", 260);

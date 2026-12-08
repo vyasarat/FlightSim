@@ -240,7 +240,10 @@ function updateHud() {
 // no way back to the vehicles except a button hidden behind them. Whatever he
 // had been flying, the first thing he saw was a question about space. The
 // vehicles come first now and the destination screen is only ever reached by
-// choosing a rocket, which is the only place it means anything.
+// choosing a rocket, which is the only place it means anything. (v238) So is the
+// shuttle's mission screen, by choosing the shuttle: a relaunch with a shuttle stored
+// comes back as the shuttle on its pad, his mission chosen (or none, if that mission
+// has gone: no card lit), and the vehicles up.
 function lpRestoreChoice() {
   let v = null, d = null;
   try {
@@ -253,26 +256,33 @@ function lpRestoreChoice() {
     if (de === "moon" || de === "mars" || de === "station") state.dest = de;
   } catch (err) {}
   document.querySelectorAll(".destCard").forEach(c2 => c2.classList.toggle("sel", c2.dataset.dest === state.dest));
+  if (typeof shmLoadChoice === "function") shmLoadChoice();   // (v238) the shuttle's mission he last picked (lp.mission), if it is still one
+  el.screenMission.classList.add("hiddenS");                   // (v238, A2) and whatever is restored, never its screen
   restoreSpots();
   if (window.__lp && window.__lp.noRestore) return;
   // A vehicle that has since been removed falls back to an airliner rather than
   // dropping him on the picker: airlinerJetblue was retired and the boy who last
   // flew it should still get an aeroplane when he opens the game.
   if (v && (!TUNE.vehicles[v] || TUNE.vehicles[v].hidden)) v = "airlinerDelta";
-  if (!v || d === null || !TUNE.vehicles[v] || TUNE.vehicles[v].hidden) return;
+  // (v238, A3) the space shuttle has no direction (it starts from the airport nearest its pad): a shuttle stored with no
+  // lp.dir -- his first pick ever was the shuttle -- comes back as the shuttle, never the prop
+  const noDir = !!(v && TUNE.vehicles[v] && TUNE.vehicles[v].shuttle && typeof shmPadAirport === "function");
+  if (!v || (d === null && !noDir) || !TUNE.vehicles[v] || TUNE.vehicles[v].hidden) return;
   const di = d === "1" ? 1 : 0;
   applyVehicle(v);
   document.querySelectorAll(".vehCard").forEach(c2 => c2.classList.toggle("sel", c2.dataset.v === v));
   // (v197) a London start, from the globe, comes back as London -- if this vehicle can start there
   let start = null;
   try { start = localStorage.getItem("lp.start"); } catch (err) {}
-  if (start === "ldn" && typeof ldCanStart === "function" && ldCanStart()) ldStart();
+  if (noDir) spawnAtAirport(shmPadAirport());
+  else if (start === "ldn" && typeof ldCanStart === "function" && ldCanStart()) ldStart();
   else spawnForTakeoff(di, di);
   // the card he used last is already lit, so carrying on is a tap on the thing
   // that is already highlighted rather than a choice he has to make again
   el.screenVehicle.classList.remove("hiddenS");
   el.screenDir.classList.add("hiddenS");
   el.screenDest.classList.add("hiddenS");
+  el.screenMission.classList.add("hiddenS");   // (v238, A2) never the mission screen on a relaunch, known key or not
 }
 lpRestoreChoice();
 updateChunks(state.x, state.z, true);
@@ -351,7 +361,7 @@ window.__lp = {
   get rcPuffs(){return typeof rcPuffs === "undefined" ? null : rcPuffs;}, get rcSparks(){return typeof rcSparks === "undefined" ? null : rcSparks;},
   race, RC, raceOn, rcStartRace, rce, rceDrag, rceWaveEdge, rceWind, rcGap, rcScOpen, raceItemUse, rcItGive, rcItUse, rcItDraw, rcItRows, raceExit, raceReset, raceAgain, raceOpenPicker, racePlaces, raceBtnShows, rcAt, rcAtQ, rcAI, rcPoint, rcLayTrack,
   ldn, LD, ldCovers, ldInCity, ldStreets, ldEmbank, ldNear, ldCarStartAt, ldDeckY, ldTbUpdate, ldTbAsks, ldTbShut, ldGateCap, ldTbCarClear, ldRiverMid, ldBoatStart, ldTallShipMove, boatHome, boatStranded, ldShape, ldRiverAt, ldCoastZ, ldGroundTint, ldStart, ldCanStart, ldUpdate, ldCityW, ldClockPhase, ldGlobeShows, ldGlobeOpen, ldGlobePick, lpRestoreChoice, solidRegions, apDest, AP_HOME,
-  forEachSolid, isSolidHidden, roadCrossings, trk, TK, tkAt, tkStep, trackUpdate, trackBoard, trackCanBoard, trackReset, tkRetryFor, tkLiftPad, tkNetY, tkPose, SOLID, SOLID_KINDS, solidQuery, solidTest, solidKind, solidBlocks, get surfSolids(){return surfSolids;}, get staticSolids(){return staticSolids;}, get vehicleModel(){return vehicleModel;}, vehPlayerModels, vehTagPlayer, sh, SH, SH_PHASE, shHome, shHomeCan, shReset, shSpawn, shActive,
+  forEachSolid, isSolidHidden, roadCrossings, trk, TK, tkAt, tkStep, trackUpdate, trackBoard, trackCanBoard, trackReset, tkRetryFor, tkLiftPad, tkNetY, tkPose, SOLID, SOLID_KINDS, solidQuery, solidTest, solidKind, solidBlocks, get surfSolids(){return surfSolids;}, get staticSolids(){return staticSolids;}, get vehicleModel(){return vehicleModel;}, vehPlayerModels, vehTagPlayer, sh, SH, SH_PHASE, shm, shmChoose, shmCards, shmPadAirport, shmLoadChoice, shHome, shHomeCan, shReset, shSpawn, shActive,
   get traffic(){return traffic;},
   get missilesList(){return missiles;},
   fireMissile,
@@ -377,6 +387,7 @@ window.__lp = {
       el.screenVehicle.classList.add("hiddenS");
       el.screenDir.classList.add("hiddenS");
       el.screenDest.classList.add("hiddenS");
+      el.screenMission.classList.add("hiddenS");
     },
     teleportAirborne(distBehind, lateral, alt, headingDeg) {
       state.x = lateral;

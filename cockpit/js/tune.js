@@ -1749,6 +1749,9 @@ const TUNE = {
     // v236: THE MISSIONS (shuttlemission.js), one drawn per flight when orbit begins. Lengths in the ORBITER's own metres
     // (raw: game = raw x shScale(), its origin, nose -Z, top +Y, port -X) unless named game; times in seconds.
     mission: {
+      // (v238) the mission screen (input.js): a card acts only on a press this many frames after the screen came up -- the
+      // second tap of a double tap on the shuttle's card never picks the mission under his finger (HUD-6, the toggles' 18)
+      picker: { freshFrames: 18 },
       startAfter: 0.4,              // the arm reaches for it this long after the doors are open
       doorHide: 0.05,               // the satellite left in the bay is drawn only while the doors are open more than this share
       // the robot arm: its shoulder on a post on the port side of the bay, forward; two booms, a wrist and a hand that
