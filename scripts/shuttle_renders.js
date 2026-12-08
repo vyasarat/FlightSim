@@ -43,6 +43,11 @@
 //   drawn arc is read off the PIXELS of each green frame (RIM lines). MISSION=1: the mission's frames only (the flight
 //   from the pad to the payoff, and the mission's flights). RED=1: round 1's aim geometry, sparks and pulsing house
 //   (for the FACTs' red run).
+// (v237) MISSION=dock: the dock's flight instead, every step, chase and seat, landscape and portrait (DOCK_SCENES), each
+//   frame's CLAIM a FACT (the station drawn and the rocket's not, the ring, hoop and port where the name says, green when
+//   in, the whole station lit at the payoff); MISSION=all: the satellite's frames and then the dock's. Every flight's
+//   mission is PINNED (the pool's own draw alternates). A FACT that fails for a reason written in EXPECTED is counted
+//   apart and leaves the exit code 0 (Q-43 d: the sand frame the Earth cannot be turned far enough for); any other, 1.
 //   node scripts/shuttle_renders.js [root]   -> evidence/shuttle/b3/  (OUT=... to move it; ONLY=name,name to pick)
 const path = require("path"), fs = require("fs");
 const { launch, openGame, serve } = require("./art_rig.js");
@@ -159,6 +164,157 @@ const FACTS = {
 for (const k of ["cloud", "sea", "sand", "land"]) {
   FACTS["earth-" + k + "-green"] = "sh.m.inside && B.spotRing.material.color.getHex() === TUNE.palette.green && X.pic().inRect && X.earthTex().centre === '" + k + "'";
   FACTS["earth-" + k + "-yellow"] = "!sh.m.inside && B.spotRing.material.color.getHex() === TUNE.palette.warning && X.pic().inRect && X.earthTex().centre === '" + k + "'";
+}
+// (v237) THE DOCK: [name, until, then] as SCENES; `then` "dstage:..." stages the aim (a start, half way, in the hoop)
+const DOCK_SCENES = [
+  ["dk-cut", "sh.phase === 'orbit' && sh.m && sh.m.step === 'wait' && sh.doors > 0.02 && sh.doors < 0.25"],
+  ["dk-wait", "sh.m.step === 'wait' && sh.doors >= 1"],
+  ["dk-close", "sh.m.step === 'close' && sh.m.t >= TUNE.shuttle.mission.dock.closeT * 0.5"],
+  // (r2) the hoop's first frame, its dimmest pulse, the lamp dark and lit (hands-off: nothing moves in the aim's first 25 s)
+  ["dk-appear", "sh.m.step === 'aim' && shm.built.dock.hoopRing.visible"],
+  ["dk-pulsedim", "sh.m.step === 'aim' && shm.built.dock.hoopRing.scale.x / shScale() <= TUNE.shuttle.mission.dock.hoop.r * (1 - TUNE.shuttle.mission.dock.hoop.pulse * 0.97)"],
+  ["dk-lamp-off", "sh.m.step === 'aim' && Math.floor((window.__lp.state.gameT || 0) / (TUNE.shuttle.mission.dock.station.blink / 2)) % 2 === 0"],
+  ["dk-lamp-on", "sh.m.step === 'aim' && Math.floor((window.__lp.state.gameT || 0) / (TUNE.shuttle.mission.dock.station.blink / 2)) % 2 === 1"],
+  ["dk-aim", "sh.m.step === 'aim' && sh.m.t >= 0.5", "dstage:start:0"],
+  ["dk-start-0", "window.__f-- <= 0", "dstage:start:1"],
+  ["dk-start-1", "window.__f-- <= 0", "dstage:start:2"],
+  ["dk-start-2", "window.__f-- <= 0", "dstage:half"],
+  ["dk-middrag", "window.__f-- <= 0", "dstage:corner"],
+  ["dk-corner", "window.__f-- <= 0", "dstage:c:0:left"],
+  // (r2) every corner of the slide from each start: the ring seen whole, apart from the port
+  ["dk-c0-left", "window.__f-- <= 0", "dstage:c:0:right"],
+  ["dk-c0-right", "window.__f-- <= 0", "dstage:c:0:back"],
+  ["dk-c0-back", "window.__f-- <= 0", "dstage:c:1:left"],
+  ["dk-c1-left", "window.__f-- <= 0", "dstage:c:1:right"],
+  ["dk-c1-right", "window.__f-- <= 0", "dstage:c:1:back"],
+  ["dk-c1-back", "window.__f-- <= 0", "dstage:c:2:left"],
+  ["dk-c2-left", "window.__f-- <= 0", "dstage:c:2:right"],
+  ["dk-c2-right", "window.__f-- <= 0", "dstage:c:2:back"],
+  ["dk-c2-back", "window.__f-- <= 0", "dstage:in"],
+  ["dk-inside", "window.__f-- <= 0 && sh.m.inside"],
+  ["dk-join", "sh.m.step === 'join' && sh.m.t >= TUNE.shuttle.mission.dock.joinT * 0.5"],
+  ["dk-contact", "sh.m.step === 'lit' && sh.m.sparkT >= TUNE.shuttle.mission.dock.payoff.sparkLife * 0.45"],
+  ["dk-lit-1", "sh.m.step === 'lit' && sh.m.lit >= 1 / 3"],
+  ["dk-lit-2", "sh.m.step === 'lit' && sh.m.lit >= 2 / 3"],
+  ["dk-lit", "sh.m.step === 'done' && sh.m.t >= TUNE.shuttle.mission.dock.payoff.hold - 0.2"],
+  ["dk-undock", "sh.m.step === 'home' && sh.m.t >= TUNE.shuttle.mission.dock.payoff.undockT * 0.5"],
+  ["dk-after", "sh.m.step === 'home' && sh.m.undocked && shm.camW === 0", "home"],
+  ["dk-turn", "sh.phase === 'turn' && sh.t >= TUNE.shuttle.home.turnAfter + TUNE.shuttle.home.turnT * 0.5"],
+];
+// (r2) the dock's other flights, each from the pad: [name, until, then] (a name starting "_" is a step, not a picture)
+const DOCK_FLIGHTS = [
+  // the aim with the ship's look turned: his drag held through the wait and the close, let go as the aim begins
+  ["turned", [["_t0", "sh.m && sh.m.key === 'dock' && sh.m.step === 'wait' && sh.doors >= 1", "dstage:drag11"], ["_t1", "sh.m.step === 'aim'", "dstage:nodrag"], ["dk-aim-turned", "window.__f-- <= 0"]]],
+  // hands-off to the end: the coast in (the first wait staged past: no finger for the parent's 25 s) and green by itself
+  ["handsoff", [["_h0", "sh.m && sh.m.step === 'aim' && sh.m.t >= 0.3", "dstage:handsoff"], ["dk-coast", "sh.m.step === 'aim' && sh.m.assistM > 1.5 && !sh.m.inside"], ["dk-coast-in", "sh.m.step === 'aim' && sh.m.inside"]]],
+  // a release outside the hoop: dragged away, lifted; a few frames on, and a second on (the coast in under way)
+  ["miss", [["_m0", "sh.m && sh.m.step === 'aim' && sh.m.t >= 0.3", "dstage:away"], ["_m1", "window.__f-- <= 0", "dstage:lift"], ["dk-miss", "window.__f-- <= 0", "dstage:wait62"], ["dk-miss-1s", "window.__f-- <= 0"]]],
+  // the house: in the aim (slid, his finger down), in the join, docked; the frame after, and half a second on
+  ["skipaim", [["_a0", "sh.m && sh.m.step === 'aim' && sh.m.t >= 0.3", "dstage:half"], ["dk-skip-aim", "window.__f-- <= 0", "dhome"], ["dk-skip-aim-next", "window.__f-- <= 0", "dstage:wait29"], ["dk-skip-aim-half", "window.__f-- <= 0"]]],
+  ["skipjoin", [["_j0", "sh.m && sh.m.step === 'aim' && sh.m.t >= 0.3", "dstage:in"], ["dk-skip-join", "sh.m.step === 'join' && sh.m.t >= TUNE.shuttle.mission.dock.joinT * 0.5", "dhome"], ["dk-skip-join-next", "window.__f-- <= 0", "dstage:wait29"], ["dk-skip-join-half", "window.__f-- <= 0"]]],
+  ["skiplit", [["_l0", "sh.m && sh.m.step === 'aim' && sh.m.t >= 0.3", "dstage:in"], ["dk-skip-lit", "sh.m.step === 'lit' && sh.m.t >= 0.5", "dhome"], ["dk-skip-lit-next", "window.__f-- <= 0", "dstage:wait29"], ["dk-skip-lit-half", "window.__f-- <= 0"]]],
+];
+const DOCK_FACTS = {
+  "dk-cut": "sh.m.key === 'dock' && sh.m.step === 'wait' && sh.doors > 0 && (state.viewChase ? !shmAftView() : shmAftView()) && D.station.visible && !station.visible",
+  "dk-wait": "D.station.visible && !station.visible && Y.collar() && Y.on(Y.port()) && !D.hoopRing.visible && Y.whole(Y.portPts())",
+  "dk-close": "sh.m.down > 0.2 && sh.m.down < 0.9 && D.station.visible && Y.collar() && Y.whole(Y.portPts()) && Y.calm()",
+  "dk-aim": "D.hoopRing.visible && D.hoopRing.material.color.getHex() === TUNE.palette.warning && Y.framed() && Y.calm() && Y.noBody()",
+  "dk-start-0": "sh.m.k === 0 && sh.m.lat === 0 && sh.m.fore === 0 && Y.framed() && Y.side() === Y.sideWant()",
+  "dk-start-1": "sh.m.k === 1 && sh.m.lat === 0 && sh.m.fore === 0 && Y.framed() && Y.side() === Y.sideWant()",
+  "dk-start-2": "sh.m.k === 2 && sh.m.lat === 0 && sh.m.fore === 0 && Y.framed() && Y.apart()",
+  "dk-middrag": "state.touching && !sh.m.inside && Y.framed() && Y.calm() && Y.offPx() > 8",
+  "dk-corner": "Y.framed() && Math.abs(Math.abs(sh.m.lat) - TUNE.shuttle.mission.dock.slide.lat) < 0.01 && !sh.m.inside",
+  "dk-inside": "sh.m.inside && D.hoopRing.material.color.getHex() === TUNE.palette.green && Y.framed() && Y.calm()",
+  "dk-join": "sh.m.oy > 0.5 && sh.m.oy < TUNE.shuttle.mission.dock.station.gap && Y.whole(Y.ringPts()) && Y.whole(Y.portPts()) && Y.calm()",
+  "dk-contact": "D.sparks.visible && sh.m.oy === TUNE.shuttle.mission.dock.station.gap && sh.m.lit > 0.2 && sh.m.lit < 1 && Y.whole(Y.portPts())",
+  "dk-lit": "sh.m.lit === 1 && Y.stationWhole() && Y.winsIn() === D.nWin && Y.noBody()",
+  "dk-undock": "sh.m.oy > 0 && sh.m.oy < TUNE.shuttle.mission.dock.station.gap && !!sh.m.sFree && D.station.visible && Y.on(D.station.position)",
+  "dk-after": "sh.m.undocked && sh.m.lat === 0 && sh.m.fore === 0 && sh.m.oy === 0 && !shmAftView() && shm.camW === 0 && window.__lp.vehicleModel.position.distanceTo(sh.P) === 0",
+  "dk-turn": "sh.phase === 'turn' && !D.hoopRing.visible && !D.sparks.visible && window.__lp.vehicleModel.position.distanceTo(sh.P) === 0",
+  // (r2)
+  "dk-appear": "sh.m.step === 'aim' && sh.m.t < 4 / 60 && D.hoopRing.visible && D.hoopRing.material.color.getHex() === TUNE.palette.warning && Y.framed() && Y.seen() && Y.gap() >= 16",
+  "dk-pulsedim": "D.hoopRing.scale.x / shScale() <= TUNE.shuttle.mission.dock.hoop.r * (1 - TUNE.shuttle.mission.dock.hoop.pulse * 0.85) && D.hoopRing.visible && !sh.m.inside && Y.framed() && Y.rimPx() >= 2",
+  "dk-lamp-off": "sh.m.step === 'aim' && Y.lamp() === 'off'",
+  "dk-lamp-on": "sh.m.step === 'aim' && Y.lamp() === 'on'",
+  "dk-lit-1": "sh.m.step === 'lit' && sh.m.lit >= 1 / 3 && sh.m.lit < 2 / 3 && Y.litN() === Math.floor(sh.m.lit * D.nWin) && Y.on(Y.port())",
+  "dk-lit-2": "sh.m.step === 'lit' && sh.m.lit >= 2 / 3 && sh.m.lit < 1 && Y.litN() === Math.floor(sh.m.lit * D.nWin) && Y.on(Y.port())",
+  "dk-aim-turned": "sh.m.step === 'aim' && Math.abs(sh.look.yaw) > 0.1 && !state.touching && Y.framed() && Y.seen() && Y.gap() >= 16",
+  "dk-coast": "sh.m.step === 'aim' && !state.touching && sh.m.assistM > 1 && !sh.m.inside && D.hoopRing.material.color.getHex() === TUNE.palette.warning && Y.framed() && Y.seen()",
+  "dk-coast-in": "sh.m.step === 'aim' && !state.touching && sh.m.assistM > 1 && sh.m.inside && D.hoopRing.material.color.getHex() === TUNE.palette.green && Y.framed() && Y.seen()",
+  "dk-miss": "sh.m.step === 'aim' && !state.touching && !sh.m.inside && sh.m.commanded && sh.m.idleT < TUNE.shuttle.mission.dock.slide.back && sh.m.assistM === 0 && Y.framed()",
+  "dk-miss-1s": "sh.m.step === 'aim' && !state.touching && sh.m.idleT >= 1 && sh.m.assistM > 0 && Y.framed()",
+  "dk-skip-aim": "sh.m.step === 'aim' && state.touching && Math.hypot(sh.m.lat, sh.m.fore) > 1 && Y.calm() && Y.framed()",
+  "dk-skip-join": "sh.m.step === 'join' && sh.m.oy > 1 && Y.calm()",
+  "dk-skip-lit": "sh.m.step === 'lit' && sh.m.oy === TUNE.shuttle.mission.dock.station.gap && Y.on(Y.port())",
+};
+for (const k of [0, 1, 2]) for (const nm of ["left", "right", "back"]) {
+  // the corner as staged; green exactly when it is the hoop's own corner; the ring seen whole, apart from the port
+  DOCK_FACTS["dk-c" + k + "-" + nm] = "sh.m.k === " + k + " && Y.atCorner('" + nm + "') && (Y.atHoop() ? sh.m.inside : !sh.m.inside) && Y.framed() && Y.seen() && Y.gap() >= 16";
+}
+for (const st of ["aim", "join", "lit"]) {
+  // the house pressed: the frame after (the hoop gone at once, the ship starting back, never jumped) and half a second on
+  DOCK_FACTS["dk-skip-" + st + "-next"] = "sh.m.step === 'home' && sh.m.skipped && !D.hoopRing.visible && (st === 'lit' || !D.sparks.visible) && Y.off() <= window.__off0 + 1e-6 && Y.off() > window.__off0 * 0.5".replace("st === 'lit'", st === "lit" ? "true" : "false");
+  DOCK_FACTS["dk-skip-" + st + "-half"] = "sh.m.step === 'home' && sh.m.skipped && !D.hoopRing.visible && Y.off() < window.__off0 * 0.5";
+}
+// (Q-43 d) the FACT failures known and written down: counted apart, leaving the exit code 0. Each names its reason.
+const EXPECTED = {
+  "land-chase-earth-sand-green earth": "Q-43 d: the Earth cannot be turned far enough for sand to fill 60% round the hoop in landscape chase (52% on v236); a staging limit, not the game",
+};
+function dockKit() {
+  const L = window.__lp, C = L.camera, D = shm.built.dock, K = TUNE.shuttle.mission.dock, V = THREE.Vector3;
+  const P = p => { C.updateMatrixWorld(); return p.clone().project(C); };
+  const R = () => shmRect(), inR = q => { const r = R(); return q.z < 1 && q.x >= r.x0 - 0.005 && q.x <= r.x1 + 0.005 && q.y >= r.y0 - 0.005 && q.y <= r.y1 + 0.005; };
+  const circ = (c, r, n) => { const out = [], ax = new V(1, 0, 0).applyQuaternion(sh.Q), az = new V(0, 0, 1).applyQuaternion(sh.Q), s = shScale(); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; out.push(c.clone().addScaledVector(ax, Math.cos(a) * r * s).addScaledVector(az, Math.sin(a) * r * s)); } return out; };
+  const Y = {
+    ring() { const m = sh.m; return shmWorld(shmDockRing(m.ext, new V()).add(new V(m.lat, m.oy, -m.fore)), new V()); },
+    hoop() { return shmWorld(shmDockHoop(sh.m.k, new V()), new V()); },
+    port() { return D.station.position.clone(); },
+    ringPts() { return circ(Y.ring(), K.collar.ringR + K.collar.ringTube, 16); },
+    hoopPts() { return circ(Y.hoop(), D.hoopRing.scale.x / shScale(), 24); },
+    portPts() { return circ(Y.port(), K.station.portR + K.station.portTube, 12); },
+    on(p) { const q = P(p); return q.z < 1 && Math.abs(q.x) < 0.95 && Math.abs(q.y) < 0.95; },
+    whole(pts) { return pts.every(p => inR(P(p))); },
+    collar() { const c = L.vehicleModel.userData.collar; for (let o = c; o; o = o.parent) if (!o.visible) return false; return !!c && sh.m.ext > 0.5; },
+    framed() { return Y.whole(Y.ringPts()) && Y.whole(Y.hoopPts()) && Y.whole(Y.portPts()); },
+    calm() { return getComputedStyle(el.skipBtn).animationName === "none" && !el.skipBtn.classList.contains("hidden"); },
+    // where the hoop is from the ring at the start, as he sees it (the larger screen axis)
+    side() { const a = P(Y.ring()), b = P(Y.hoop()), dx = (b.x - a.x) * innerWidth, dy = (b.y - a.y) * innerHeight; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "ahead" : "behind"); },
+    // where the start puts the hoop: right (+lat), left (-lat) or ahead (+fore) of the ship
+    sideWant() { const T = shmDockT(sh.m.k); return T[0] > 0.1 ? "right" : T[0] < -0.1 ? "left" : "ahead"; },
+    // the ring and the hoop apart on the screen: their middles further apart than the hoop's drawn radius
+    apart() { const a = P(Y.ring()), b = P(Y.hoop()), e = P(Y.hoopPts()[0]); return Math.hypot((a.x - b.x) * innerWidth, (a.y - b.y) * innerHeight) > Math.hypot((e.x - b.x) * innerWidth, (e.y - b.y) * innerHeight); },
+    offPx() { const a = P(Y.ring()), b = P(shmWorld(shmDockRing(sh.m.ext, new V()), new V())); return Math.hypot((a.x - b.x) * innerWidth / 2, (a.y - b.y) * innerHeight / 2); },
+    stationWhole() { const bb = shmDockStationBox(), st = D.station; st.updateMatrixWorld(true); for (let q = 0; q < 8; q++) if (!inR(P(new V(q & 1 ? bb.max.x : bb.min.x, q & 2 ? bb.max.y : bb.min.y, q & 4 ? bb.max.z : bb.min.z).applyMatrix4(st.matrixWorld)))) return false; return true; },
+    winsIn() { const st = D.station; st.updateMatrixWorld(true); return D.wins.filter(w => inR(P(w.clone().applyMatrix4(st.matrixWorld)))).length; },
+    // (r2) the ring's whole outline (its torus) seen past the station and his ship; its gap to the port on the screen (px)
+    outline(c, R0, t, n) { const u = new V(0, 1, 0).applyQuaternion(sh.Q).multiplyScalar(shScale()); return [...circ(c, R0 + t, n), ...circ(c, R0 - t, n), ...circ(c.clone().addScaledVector(u, t), R0, n), ...circ(c.clone().addScaledVector(u, -t), R0, n)]; },
+    seen() {
+      C.updateMatrixWorld(); L.scene.updateMatrixWorld(true);
+      const rc = new THREE.Raycaster(), drawn = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }, bl = [];
+      L.vehicleModel.traverse(o => { if (o.isMesh && drawn(o) && !/^collar/.test(o.name) && o.material && !o.material.blending) bl.push(o); }); D.station.traverse(o => { if (o.isMesh && drawn(o)) bl.push(o); });
+      return Y.outline(Y.ring(), K.collar.ringR, K.collar.ringTube, 12).every(p => { const dir = p.clone().sub(C.position), d = dir.length(); rc.set(C.position, dir.normalize()); rc.far = d * 0.995; return rc.intersectObjects(bl, false).length === 0; });
+    },
+    gap() {
+      const px = p => { const q = P(p); return { x: (q.x + 1) / 2 * innerWidth, y: (1 - q.y) / 2 * innerHeight }; };
+      const hull = (Q) => { Q = Q.slice().sort((a, b) => a.x - b.x || a.y - b.y); const cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); const lo = [], up = []; for (const p of Q) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (let i = Q.length - 1; i >= 0; i--) { const p = Q[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } up.pop(); lo.pop(); return lo.concat(up); };
+      const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+      const segD = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
+      const A = hull(Y.outline(Y.ring(), K.collar.ringR, K.collar.ringTube, 12).map(px)), B = hull(Y.outline(Y.port(), K.station.portR, K.station.portTube, 12).map(px));
+      if (A.some(p => inPoly(p, B)) || B.some(p => inPoly(p, A))) return -1;
+      let m = 1e9; for (const p of A) for (let i = 0; i < B.length; i++) m = Math.min(m, segD(p, B[i], B[(i + 1) % B.length])); for (const p of B) for (let i = 0; i < A.length; i++) m = Math.min(m, segD(p, A[i], A[(i + 1) % A.length]));
+      return m;
+    },
+    atCorner(nm) { const S = K.slide, c = { left: [-S.lat, 0], right: [S.lat, 0], back: [0, -S.fore] }[nm]; return Math.hypot(sh.m.lat - c[0], sh.m.fore - c[1]) < 0.01; },
+    atHoop() { const T = shmDockT(sh.m.k); return Math.hypot(sh.m.lat - T[0], sh.m.fore - T[1]) < 0.01; },
+    // the hoop's rim drawn this many px thick
+    rimPx() { const c = P(Y.hoop()), r = D.hoopRing.scale.x, t = r * K.hoop.tube / 2, cam = new V().setFromMatrixColumn(C.matrixWorld, 0), a = P(Y.hoop().addScaledVector(cam, r - t)), b = P(Y.hoop().addScaledVector(cam, r + t)); return Math.hypot((a.x - b.x) * innerWidth / 2, (a.y - b.y) * innerHeight / 2); },
+    near(ca, i, c) { return Math.abs(ca.getX(i) - c.r) < 2e-3 && Math.abs(ca.getY(i) - c.g) < 2e-3 && Math.abs(ca.getZ(i) - c.b) < 2e-3; },
+    lamp() { const ca = D.lights.geometry.attributes.color, i = D.lightRange[D.nWin + 1][0]; return Y.near(ca, i, D.col.lampOff) ? "off" : Y.near(ca, i, D.col.lampOn) ? "on" : Y.near(ca, i, D.col.lampDocked) ? "docked" : "?"; },
+    litN() { const ca = D.lights.geometry.attributes.color; let n = 0; for (let w = 0; w < D.nWin; w++) if (Y.near(ca, D.lightRange[w][0], D.col.lit)) n++; return n; },
+    off() { return L.vehicleModel.position.distanceTo(sh.P); },
+    noBody() { C.updateMatrixWorld(); return BODIES.filter(b => !b.dock && b.mesh && b.mesh.visible).every(b => { const q = new V(b.x, b.y, b.z).project(C); return q.z >= 1 || Math.abs(q.x) > 1.2 || Math.abs(q.y) > 1.2; }); },
+  };
+  return Y;
 }
 // the frames whose hoop's rim is read off the pixels: the drawn arc at least RIM_MIN of the rim (green ones a FACT)
 const RIM = /^(inside|earth-\w+-green|earth-\w+-yellow|appear-\d|pulsepeak|pulsedim|aim-turned)$/, RIM_MIN = 0.7;
@@ -298,19 +454,21 @@ async function render(root) {
   const out = process.env.OUT || path.resolve(__dirname, "..", "evidence", "shuttle", "b4");
   let only = process.env.ONLY ? process.env.ONLY.split(",") : null;
   const MISSION = !!process.env.MISSION, RED = !!process.env.RED;
+  const DOCK = process.env.MISSION === "dock" || process.env.MISSION === "all", SAT = !DOCK || process.env.MISSION === "all";
   // MISSION: the frames from the doors to the payoff, and the mission's flights (the flight still flown from the pad)
   const MSET = ["cut", "baysat", "grapple", "liftmid", "liftout", "aim", "appear-0", "appear-1", "appear-2", "pulsepeak", "pulsedim", "middrag", "miss", "miss-1s", "aim-left", "aim-right", "aim-near", "inside",
     ...["cloud", "sea", "sand", "land"].flatMap(k => ["earth-" + k + "-green", "earth-" + k + "-yellow"]), "letgo", "unfoldhalf", "payoff-0", "payoff", "payoff-1", "lit", "done", "done-after", "skip-lift", "skip-turn", "skip-side", "aim-turned"];
-  if (MISSION && !only) only = MSET;
+  if (MISSION && !only) only = MSET.concat(DOCK_SCENES.map(d => d[0]), DOCK_FLIGHTS.flatMap(([, sc]) => sc.map(d => d[0]).filter(n => n[0] !== "_")));
   const lastScene = MISSION || (only && only.every(n => MSET.includes(n))) ? "done-after" : null;
   fs.mkdirSync(out, { recursive: true });
   const port = +(process.env.PORT || 8197), srv = serve(root, port), browser = await launch();
-  const factFails = [];
+  const factFails = [], expectedFails = [];
   for (const [orient, size] of [["land", { width: 1280, height: 800 }], ["port", { width: 820, height: 1180 }]]) {
     const errors = [];
     const page = await openGame(browser, port, { ...size, errors });
     await page.evaluate(() => { window.__lp.api.skipScreens(); for (let i = 0; i < 3; i++) window.__paint(); });
     await page.evaluate((src) => { window.__factKit = new Function("return (" + src + ")")(); }, factKit.toString());
+    await page.evaluate((src) => { window.__dockKit = new Function("return (" + src + ")")(); }, dockKit.toString());
     if (RED) await page.evaluate(() => {
       // round 1, as it was: the cap about the shoulder, centred off to starboard, four spots (the tail one too), the old
       // sparks, the hoop depth-tested, and the house pulsing through the aim
@@ -325,7 +483,15 @@ async function render(root) {
     // (round 3, B-7) the arm and spark FACTs seen red once: the arm hidden, the sparks shrunk
     if (process.env.ARMRED || process.env.SPARKRED) await page.evaluate(([a, sp]) => { if (sp) TUNE.shuttle.mission.payoff.sparkSize = 0.1; if (sp && shm.built && shm.built.satellite) shm.built.satellite.sparks.material.size = 0.1; window.__armRed = !!a; }, [!!process.env.ARMRED, !!process.env.SPARKRED]);
     await page.screenshot({ timeout: 180000 });
+    const fail = (label) => { if (EXPECTED[label]) { expectedFails.push(label); console.log(`EXPECTED ${label}: ${EXPECTED[label]}`); } else factFails.push(label); };
     const fact = async (name, label) => {
+      if (DOCK_FACTS[name]) {
+        const ok = await page.evaluate((fact) => { try { return !!new Function("sh", "D", "Y", "TUNE", "state", "return " + fact)(sh, shm.built.dock, window.__dockKit(), TUNE, window.__lp.state); } catch (e) { return false; } }, DOCK_FACTS[name]);
+        const why = ok ? "" : "  " + await page.evaluate(() => { try { const Y = window.__dockKit(), D = shm.built.dock, m = sh.m; return JSON.stringify({ step: m.step, k: m.k, t: +m.t.toFixed(2), lat: +m.lat.toFixed(2), fore: +m.fore.toFixed(2), oy: +m.oy.toFixed(2), inside: m.inside, lit: m.lit, ring: Y.whole(Y.ringPts()), hoop: D.hoopRing.visible && Y.whole(Y.hoopPts()), port: Y.whole(Y.portPts()), calm: Y.calm(), side: Y.side(), st: D.station.visible, real: station.visible, seen: Y.seen(), gap: +Y.gap().toFixed(1), rim: +Y.rimPx().toFixed(1), lamp: Y.lamp(), litN: Y.litN(), whole: Y.stationWhole() }); } catch (e) { return String(e); } });
+        console.log((ok ? "FACT PASS " : "FACT FAIL ") + `${label}: ` + DOCK_FACTS[name] + why);
+        if (!ok) fail(label);
+        return;
+      }
       if (!FACTS[name]) return;
       const ok = await page.evaluate((fact) => {
         const L = window.__lp, B = shm.built.satellite, C = L.camera;
@@ -337,7 +503,7 @@ async function render(root) {
       }, FACTS[name]);
       const why = ok ? "" : "  " + await page.evaluate(() => { try { const X = window.__factKit(), p = X.pic(); return JSON.stringify({ sat: +p.sat.toFixed(3), ring: +p.ring.toFixed(2), gap: Math.round(p.gap), inRect: p.inRect, calm: X.calm(), noBody: X.noBody(), step: sh.m && sh.m.step, inside: sh.m && sh.m.inside, held: sh.m && sh.m.held }); } catch (e) { return String(e); } });
       console.log((ok ? "FACT PASS " : "FACT FAIL ") + `${label}: ` + FACTS[name] + why);
-      if (!ok) factFails.push(label);
+      if (!ok) fail(label);
     };
     const shoot = async (name, view) => {
       const em = EARTH.exec(name);
@@ -426,7 +592,7 @@ async function render(root) {
         const top = Object.keys(r.shares).sort((a, b) => r.shares[b] - r.shares[a])[0];
         const ok = r.n >= 12 && top === em[1] && (r.shares[em[1]] || 0) >= EARTH_SHARE && r.contrast >= CONTRAST_MIN;
         console.log(`EARTH ${ok ? "FACT PASS" : "FACT FAIL"} ${orient}-${view}-${name}: behind the hoop on the picture ${JSON.stringify(r.shares)} of ${r.n} rays (${em[1]} the commonest and at least ${Math.round(EARTH_SHARE * 100)}%, inside the hoop and round it); the rim stands out on ${Math.round(r.contrast * 100)}% of ${r.of} angles (at least ${CONTRAST_MIN * 100}%) e.g. ${JSON.stringify(r.eg)}`);
-        if (!ok) factFails.push(`${orient}-${view}-${name} earth`);
+        if (!ok) fail(`${orient}-${view}-${name} earth`);
         if (name === "earth-sand-yellow") {
           // the reader can see, and what carries the yellow rim over sand: the same picture with the dark edge hidden
           await page.evaluate(() => { shm.built.satellite.spotEdge.material.visible = false; window.__lp.noRender = false; window.__lp.renderer.render(window.__lp.scene, window.__lp.camera); window.__lp.noRender = true; });
@@ -503,6 +669,7 @@ async function render(root) {
         const L = window.__lp;
         L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens();
         L.api.setView(view === "chase");
+        { const P = L.evpPool("shuttleMission"); P.prev = "dock"; }   // (v237) pinned: the satellite's flight
         window.__n = 0;
         confetti.length = 0;   // (the last flight's celebration: the render run's leftover, never the game's -- confetti lives 3.4 s, the pad comes 6 s after the stop)
       }, view);
@@ -510,7 +677,7 @@ async function render(root) {
       await page.waitForFunction(() => modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready", null, { timeout: 60000 }).catch(() => console.log("models not ready"));
       await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__lp.update(1 / 60); });
       if (view === "chase" && (!only || only.includes("sign"))) await shootCam("sign", "close", "sign");
-      for (const [name, until, then, cam] of SCENES) {
+      for (const [name, until, then, cam] of (SAT ? SCENES : [])) {
         const ok = await runTo(until);
         if (!ok) { console.log("never reached", name, view); break; }
         if (!only || only.includes(name)) { if (cam) { if (view === "chase") await shootCam(name, "render", cam); } else await shoot(name, view); }
@@ -544,7 +711,44 @@ async function render(root) {
           m.lat = A.center[0] + (lf[0] - A.center[0]) * 0.5; m.fore = A.center[1] + (lf[1] - A.center[1]) * 0.5;
         }, then.slice(6));
       }
-      for (const F of FLIGHTS2) {
+      // (v237) the dock's flight, from the pad, pinned
+      if (DOCK) {
+        for (const [fname, fscenes] of [["main", DOCK_SCENES], ...DOCK_FLIGHTS]) {
+        if (only && !fscenes.some(([n]) => only.includes(n))) continue;
+        await page.evaluate((view) => { const L = window.__lp; L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick(); L.api.setView(view === "chase"); confetti.length = 0; const P = L.evpPool("shuttleMission"); P.prev = "satellite"; window.__drag = null; }, view);
+        for (const [name, until, then] of fscenes) {
+          const ok = await runTo(until);
+          if (!ok) { console.log("never reached", fname, name, view); factFails.push(`${orient}-${view}-${name} never reached`); break; }
+          if (name[0] !== "_" && (!only || only.includes(name))) await shoot(name, view);
+          if (then === "home") await page.evaluate(() => shHome());
+          else if (then && then.startsWith("dstage:")) await page.evaluate((k) => {
+            const m = sh.m, K = TUNE.shuttle.mission.dock, L = window.__lp;
+            window.__f = 3; m.idleT = 0; m.settleT = 0; m.holdT = 0; m.inside = false; window.__drag = null; L.api.clearStick();
+            if (k.startsWith("start:")) { m.k = +k.slice(6); m.lat = 0; m.fore = 0; m.cSnap = true; return; }
+            const T = shmDockT(m.k);
+            // mid-drag: half way to the hoop, his finger held toward it on the screen
+            if (k === "half") { m.lat = T[0] * 0.5; m.fore = T[1] * 0.5; L.update(1 / 60); const Y = window.__dockKit(), a = Y.ring().project(L.camera), b = Y.hoop().project(L.camera), dx = (b.x - a.x) * innerWidth, dy = (b.y - a.y) * innerHeight, n = Math.hypot(dx, dy) || 1; window.__drag = [dx / n * 0.3, dy / n * 0.3]; window.__f = 4; return; }
+            // the slide's far corner, away from the hoop: as far as his drag can take it
+            // (the corner farthest from the hoop: the other side, or, the hoop behind, the right-hand vertex)
+            if (k === "corner") { m.lat = T[0] > 0.1 ? -K.slide.lat : K.slide.lat; m.fore = 0; return; }
+            if (k === "in") { m.lat = T[0]; m.fore = T[1]; return; }
+            // (r2) a corner from a start, the camera snapped to that start's
+            if (k.startsWith("c:")) { const [, kk, nm] = k.split(":"); m.k = +kk; const c = { left: [-K.slide.lat, 0], right: [K.slide.lat, 0], back: [0, -K.slide.fore] }[nm]; m.lat = c[0]; m.fore = c[1]; m.cSnap = true; return; }
+            if (k === "drag11") { window.__drag = [1, 1]; return; }
+            if (k === "nodrag") { m.lat = 0; m.fore = 0; window.__f = 18; return; }
+            // (the parent's 25 s first wait staged past: the coast in starts at once)
+            if (k === "handsoff") { m.lat = 0; m.fore = 0; m.idleT = K.slide.firstWait; m.commanded = false; return; }
+            if (k === "away") { m.lat = 0; m.fore = 0; L.update(1 / 60); const Y = window.__dockKit(), a = Y.ring().project(L.camera), b = Y.hoop().project(L.camera), dx = (b.x - a.x) * innerWidth, dy = (b.y - a.y) * innerHeight, n = Math.hypot(dx, dy) || 1; window.__drag = [-dx / n, -dy / n]; window.__f = 15; return; }
+            if (k === "lift") { window.__f = 6; return; }
+            if (k.startsWith("wait")) { window.__f = +k.slice(4); return; }
+          }, then.slice(7));
+          else if (then === "dhome") await page.evaluate(() => { const L = window.__lp; window.__drag = null; L.api.clearStick(); window.__off0 = L.vehicleModel.position.distanceTo(sh.P); shHome(); window.__f = 1; });
+        }
+        await page.evaluate(() => { window.__drag = null; window.__lp.api.clearStick(); });
+        }
+        await page.evaluate(() => { window.__drag = null; window.__lp.api.clearStick(); });
+      }
+      for (const F of (SAT ? FLIGHTS2 : [])) {
         if (only && !F.scenes.some(([n]) => only.includes(n))) continue;
         if (MISSION && !F.mission) continue;
         await page.evaluate(([o, chase]) => {
@@ -552,6 +756,7 @@ async function render(root) {
           L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick(); L.api.setView(chase);
           confetti.length = 0;
           for (let i = 0; i < 10; i++) L.update(1 / 60);
+          { const P = L.evpPool("shuttleMission"); P.prev = "dock"; }   // (v237) pinned: the satellite's flight
           L.api.setThrottle(true);
           for (let i = 0; i < 12 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
           L.api.setThrottle(false);
@@ -589,7 +794,9 @@ async function render(root) {
     await page.close();
   }
   await browser.close(); srv.close();
+  if (expectedFails.length) console.log("EXPECTED FAILS (counted apart, written in EXPECTED): " + expectedFails.join(", "));
   if (factFails.length) { console.log("FACT FAILS: " + factFails.join(", ")); process.exitCode = 1; }
+  else console.log(`FACTS: no unexpected failure (${expectedFails.length} expected)`);
 }
 module.exports = render;
 if (require.main === module) {

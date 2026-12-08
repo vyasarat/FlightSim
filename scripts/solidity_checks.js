@@ -653,6 +653,7 @@ module.exports = async function solidityChecks({ newPage, check }) {
       for (const kind of KINDS) for (const mode of ["glide", "rollout"]) {
         L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick();
         for (let i = 0; i < 10; i++) L.update(1 / 60);
+        { const P = L.evpPool("shuttleMission"); P.prev = "dock"; }   // (v237, A7) pinned: the satellite's flight, as on v236
         L.api.setThrottle(true);
         for (let i = 0; i < 12 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
         L.api.setThrottle(false);

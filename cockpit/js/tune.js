@@ -1812,6 +1812,64 @@ const TUNE = {
       // `aspect[1]`, between them in step: lower on a tall screen, where the steep line set the nose hoop on the nose;
       // `fit`: with nothing to fit, backed off until `fit` m either side of `look` fill a tall screen's width)
       aft: { look: [0, 4, 3], dist: 25.6, elev: [30, 50], aspect: [0.46, 1.33], fit: 11, bay: 6, hand: 1.5, centre: 0.6, spot: 1.15 },
+      // v237: THE SECOND MISSION, DOCK WITH THE STATION (shuttlemission.js). Raw metres (the orbiter's frame) unless named.
+      // The station hangs over the open bay, its port facing down; a docking COLLAR stands up out of the forward bay. His
+      // drag SLIDES the ship under the station -- a DRAWN offset of the model only (sh.P, sh.V and the cameras never see
+      // it) -- until the collar's ring is inside the hoop drawn under the port; let go there and the ship rises the last
+      // metres by itself, the collar meets the port, the station lights up.
+      dock: {
+        startAfter: 0.4,            // "wait": this long after the doors are open the station starts down ("close")
+        closeT: 3.0,                // "close": the station eases down from `farUp` over the hold to the hold, the hoop appears at its end
+        farUp: 10,                  // ... from this far above its hold (wait + close = 3.4 s: no longer than the satellite's wait + lift, 3.9)
+        // the collar: a tube on the bay floor (`at`: its foot) of radius `r`, its top ring `ringR` across (tube `ringTube`),
+        // the ring's centre `top` high when up and `low` folded down (under the stowed arm and the closing doors' sweep);
+        // it rises with the doors (from `riseFrom` open), folds in `downT` after the undock and `skipDownT` on the house
+        collar: { at: [0, 0.5, -5], r: 1.1, ringR: 2.0, ringTube: 0.3, top: 8.8, low: 1.6, riseFrom: 0.5, downT: 2.4, skipDownT: 0.45, flare: 1.15, tubeGlow: 0x23272c, ringGlow: 0x585c62 },   // (flare: the tube's foot wider by this; glows: their emissives)
+        // the station: the rocket's station (scene.js) at `scale`, turned over so its port faces down, on a docking tunnel
+        // `tunnel` long (radius `tunnelR`); its port ring `portR` (tube `portTube`); `gap` from the collar's ring to the port
+        // at the hold (more than the tail fin stands over the ring: at the hold nothing of the ship can reach it; and (r2) far
+        // enough that from either camera the port never hides any of the ring, nor seems to touch it, anywhere on the slide:
+        // at 6.5 the ring slid to the far side of a hoop toward the tail went behind the port); its
+        // windows in `rings` rings of 6 on the core and `arm` along each arm, lit `litT` s end to end; self-lit `glow` (its
+        // emissive) so it reads on black space; the lamp blinking every `blink` s until it is docked, then steady
+        station: { scale: 0.85, tunnel: 6, tunnelR: 2.0, portR: 2.4, portTube: 0.45, gap: 11, rings: 3, arm: 4, litT: 2.4, portDim: 0.55, glow: 0x3e454e, blink: 1.2,
+                   // (r2) the model, scene.js's station's numbers (metres at scale 1, times `scale`): the core (radius, length, its
+                   // middle `coreUp` over the tunnel's top), the two arms (`armY` either side of the core's middle), the four panels
+                   // (`panelX` out), the core's windows (`winPer` a ring, `winUp` over the tunnel, the rings spread over `winSpan`,
+                   // `winR` out, `win` w/h/d), the arms' (`armWin0` out then every `armWinStep`, `armWinZ` either face), the lamp
+                   // (`lampR`, raw m: `lampUp` over the port, `lampOut` past the tunnel), and the order the windows light in (height
+                   // plus `order` times the distance out). The hull's shine and specular.
+                   model: { coreR: 4.5, coreLen: 20, coreUp: 10, armLen: 30, armH: 1.4, armD: 5, armY: 6.5, panelW: 13, panelH: 0.5, panelD: 7.5, panelX: 10.5,
+                            winPer: 6, winUp: 3, winSpan: 14, winR: 4.6, win: [1.4, 2.6, 0.3], armWin0: 6, armWinStep: 2.2, armWinZ: 2.55, armWin: [1.2, 0.8, 0.15],
+                            lampR: 0.55, lampUp: 1.2, lampOut: 0.2, order: 0.8, shine: 50, spec: 0x4a5058 },
+                   colors: { hull: 0xc9ced6, arm: 0x9a9ea6, panel: 0x2b4fb0, gold: 0xd8b04a, dark: 0x2f3a48, lit: 0xfff2b0, port: 0x5ff1ff, lampOff: 0x3a0c0a, lampOn: 0xff4a3a, lampDocked: 0x7cff5a, collar: 0x8a929c, ring: 0xf2f4f7 } },
+        // the slide: (lat, fore) metres, a DIAMOND |u| + |v| <= 1 over these half-sizes cut at fore <= 0 -- its corners left,
+        // right and toward the tail. The hoop is at ONE corner, a start each flight (never the same twice running): the
+        // collar starting LEFT of it (the hoop at the right corner), RIGHT of it, or AHEAD of it (the hoop toward the tail).
+        // A full drag in a plain direction on the screen comes to rest in that corner. `rate` m/s; inside: the collar's
+        // centre within `rIn` of the hoop's to go green, `rOut` to stay (its whole ring is then inside the hoop: ringR +
+        // ringTube + rIn < hoop r). firstWait (the parent's 25), back, assistRate (m/s), settle, holdMax, carry (m): v236's law
+        slide: { lat: 7, fore: 7, rate: 7, deadzone: 0.12, starts: [[1, 0], [-1, 0], [0, -1]], rIn: 1.3, rOut: 1.6,
+                 back: 0.5, firstWait: 25, assistRate: 3, settle: 0.7, holdMax: 2.0, carry: 0.7 },
+        // the hoop: flat in the collar ring's plane under the port, radius `r` (its rim `tube` of r, `tubeIn` green, a dark
+        // `edge`), yellow pulsing by `pulse`, green it thickens; never painted, drawn over everything
+        hoop: { r: 3.8, tube: 0.12, tubeIn: 0.2, edge: 0.06, pulse: 0.06, pulseRate: 6, edgeOpacity: 0.85 },
+        joinT: 2.2,                 // the last metres, by itself: the ring centred and up to the port
+        offOut: 0.6,                // the house: the drawn offset eased out over this (shorter than the turn: 0.7 + 2.2)
+        // the payoff: a ring of `sparks` at the joint (game m/s out, s, size), the station lit (`litT`), the panels gold,
+        // the lamp green; held `hold` s; then the ship lets go and sinks back over `undockT`, the station drifting off at
+        // `drift` (game m/s, the ship's frame: up and ahead)
+        payoff: { sparks: 40, sparkV: 9, sparkLife: 1.4, sparkSize: 6, hold: 2.0, undockT: 3.0, spin: 0.05, sparkColor: 0xfff6c8, sparkJitter: 0.2, sparkSlow: 0.3 },   // (spin: the station let go turns slowly, rad/s; each spark's angle jittered by up to `sparkJitter` rad, its speed down to 1 - `sparkSlow` of sparkV)
+        // (r2) the house: the station left behind is taken away once it is out of his picture -- `after` s on, its middle
+        // beyond `ndc` of the picture's half-size, or `far` (game m) off with the ship no longer in orbit
+        vanish: { after: 0.1, ndc: 1.6, far: 60 },
+        drift: [0, 2.2, -1.0],
+        // THE CAMERAS (the satellite's fit, along these lines; fixed in the ship's frame as the dock begins): chase from
+        // behind, `elev` deg above, `az` deg to starboard; the seat's window lower, `seatElev` deg, `seatAz` to port. From
+        // the wait to the join they hold the collar over the whole slide, the hoop, the port at the hold and as it comes down;
+        // from the payoff the whole station (widening over cam.ease)
+        cam: { elev: 20, az: 24, seatElev: 20, seatAz: -26, ball: 1.2, passes: 16, fill: 0.94 },   // (passes: the dock's own fitting passes after the satellite's eight; fill: the rect's share the extremes reach)
+      },
     },
     // (v236, Q-41 m) air traffic near the shuttle side-slips and climbs out of its way: within `clear` (game m) of him,
     // `slip` and `climb` m/s, the corridor's own move (traffic.js). A glider cannot go round.

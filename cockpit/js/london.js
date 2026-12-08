@@ -1393,7 +1393,7 @@ function ldTbUpdate(dt) {
   } else if (T.state === "fall") {
     if (want && (T.open >= O.wallAt || ldTbDeckClear())) T.state = "rise";
     T.open = Math.max(0, T.open - dt / O.fall);
-    if (T.open <= 0) { T.state = "settle"; T.t = O.settle; thunk(); noiseBurst(0.4, 130, 0.14, 0); }
+    if (T.open <= 0) { T.state = "settle"; T.t = O.settle; ldTbShutSound(); }
   } else if (T.state === "settle") {
     T.gate = Math.max(0, T.gate - dt / O.settle);
     T.t -= dt;
@@ -1419,6 +1419,12 @@ function ldTbBells() {
   if (Math.hypot(state.x - ldn.tb.x, state.z - ldn.tb.z) > LD.bigBen.hear) return;
   for (let i = 0; i < 8; i++) synthBlip("triangle", 900, 680, 0.16, 0.05, i * 0.34);
   for (let i = 0; i < 8; i++) synthBlip("triangle", 1200, 920, 0.13, 0.03, 0.09 + i * 0.34);
+}
+// (v237, Q-43 b) the leaves coming down shut: heard only near London, as the bells and the hydraulics are (in orbit it
+// was the shuttle's own clank, from the far side of the sea)
+function ldTbShutSound() {
+  if (Math.hypot(state.x - ldn.tb.x, state.z - ldn.tb.z) > LD.bigBen.hear) return;
+  thunk(); noiseBurst(0.4, 130, 0.14, 0);
 }
 function ldTbHydraulics() {
   if (Math.hypot(state.x - ldn.tb.x, state.z - ldn.tb.z) > LD.bigBen.hear) return;

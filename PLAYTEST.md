@@ -106,6 +106,7 @@ entry below.
 | v233 | he will shout that there is ANOTHER loop -- a big green one -- the first lap he goes straight on at the last fork, and will start letting that fork go straight on (not choosing the tall loop or the big jump) to ride it again (a regression would be falling out of the green loop on an ordinary lap -- it pushes him round unless he is somehow slow on its climb --, the toy track feeling slower, the forks' signs harder to read, or any other loop or jump suddenly failing him) |  open |
 | v235 | he will pick the shuttle card the moment he sees it, hold the button through 3-2-1 and shout when the boosters fall away on their parachutes; in orbit he will find the pulsing house by himself, and after his first landing say "the parachute came out!" and fly it again straight away -- several flights in a row, more than any other vehicle that session (a regression would be: not knowing what to do in orbit, the roll on to its back confusing him, losing his shuttle in the booster smoke, the glide feeling like something being done to him rather than by him, or banging short of the runway more than once and giving up) |  open |
 | v236 | in orbit he will see the gold satellite come up out of the bay on the white arm and say "a robot arm!" or "what's that?"; he will drag it at the glowing yellow hoop without being shown, lift his finger when it turns green and shout when the panels pop open and it lights up ("it opened!"); he will ask to launch again to do it again (a different corner next time), and press the house only after it has opened (a regression would be: pressing the house before the arm has moved because nothing seemed to be happening; dragging, finding the ship no longer turns, and stopping; not connecting his lift to the let-go ("it did it by itself" -- the arm only coasts in after 25 s of nothing); or the mission making orbit feel like a wait before the landing he wanted) | open |
+| v237 | on the flights that dock he will say "the space station!" as it comes down over the bay, drag the ship sideways under it at the yellow hoop without being shown, lift his finger when it turns green and watch it go up and clunk on, and point at the windows lighting up ("it's turning on!"); he will ask to launch again and be pleased when the next flight is the satellite and the one after the station again (a regression would be: dragging and expecting the ship to turn, then stopping when the ship slides instead; pressing the house while the station is still coming down because nothing seemed his to do; not seeing the hoop under the station from the seat; or asking "where did the station go?" when it drifts away) | open |
 
 ## Entries
 
@@ -117,6 +118,11 @@ Newest first. Copy the block.
 - Did again and again / said out loud:
 - Stuck, lost, bored, or broke:
 ```
+
+### 2026-12-07 — v236 (the shuttle's satellite mission) — from his dad
+- Went to first / stayed longest: flew the satellite mission.
+- Did again and again / said out loud: his first word was "longer?".
+- Stuck, lost, bored, or broke: nothing reported; the mission was over too soon for him (the parent's reading: rebuild the shuttle missions long -- 10 to 13 steps, 8 to 12 minutes; the brief is at the top of QUEUE.md).
 
 ### 2026-10-30 — v209 (the sleepy rover) — from his dad, as written in QUEUE.md
 - Went to first / stayed longest: not recorded.

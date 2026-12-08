@@ -47,7 +47,7 @@
 // ---------------------------------------------------------------------------
 const SHM = TUNE.shuttle.mission;
 const SHM_MISSIONS = {};
-const shm = { off: false, forced: null, camW: 0, lastSpot: -1, built: null };
+const shm = { off: false, forced: null, camW: 0, lastSpot: -1, lastStart: -1, built: null, stationHid: false };
 let shmSeed = 236236;
 function shmRnd() { shmSeed = (shmSeed * 1664525 + 1013904223) >>> 0; return shmSeed / 4294967296; }
 function shmSeeded(fn) {
@@ -754,6 +754,506 @@ shmRegister("satellite", {
   start: shmSatStart, frame: shmSatFrame, skip: shmSatSkip, reset: shmSatReset, pose: shmSatPose, cam: shmSatCamW,
   aft: shmSatAft, dragMine: shmSatDragMine, ensure: shmSatEnsure, model: shmSatModel, chase: shmSatChase, seat: shmSatSeat,
   houseCalm: shmSatHouseCalm,
+});
+
+// ===========================================================================================================
+// THE DOCK (v237)
+// ===========================================================================================================
+const SHD = SHM.dock, SHDC = SHD.collar, SHDS = SHD.station, SHDL = SHD.slide, SHDH = SHD.hoop, SHDP = SHD.payoff;
+// its things are built on a stream of their own (three.js draws an id per object): the satellite's draws, and every
+// satellite flight's spots, stay exactly where they were before the dock joined
+let shmDockSeed = 237237;
+function shmDockRnd() { shmDockSeed = (shmDockSeed * 1664525 + 1013904223) >>> 0; return shmDockSeed / 4294967296; }
+function shmDockSeeded(fn) { const R = Math.random; Math.random = shmDockRnd; try { return fn(); } finally { Math.random = R; } }
+const SHD_STEPS = ["wait", "close", "aim", "join", "lit", "done", "home"];
+const shdA = new THREE.Vector3(), shdB = new THREE.Vector3(), shdC = new THREE.Vector3(), shdQ = new THREE.Quaternion();
+const shdFoot = new THREE.Vector3().fromArray(SHDC.at);
+// the hoop's corner (lat, fore) for start k, metres
+function shmDockT(k) { const c = SHDL.starts[k]; return [c[0] * SHDL.lat, c[1] * SHDL.fore]; }
+// raw (the ship's frame, no offset): the collar ring's centre up (ext 1) or folded (ext 0), the hoop's centre, the port's
+function shmDockRing(ext, out) { return out.set(shdFoot.x, SHDC.low + (SHDC.top - SHDC.low) * ext, shdFoot.z); }
+function shmDockHoop(k, out) { const T = shmDockT(k); return out.set(shdFoot.x + T[0], SHDC.top, shdFoot.z - T[1]); }
+function shmDockPortY() { return SHDC.ringTube + SHDS.gap + SHDS.portTube; }
+function shmDockPort(k, up, out) { return shmDockHoop(k, out).add(shdC.set(0, shmDockPortY() + up, 0)); }
+// the drawn offset (raw): (lat, oy, -fore)
+function shmDockOffRaw(m, out) { return out.set(m.lat, m.oy, -m.fore); }
+// the model's drawn offset (world), added by shPoseModel: the slide, the rise, the sink back. sh.P never sees it
+function shmDrawOff(v) {
+  const m = sh.m;
+  if (!m || m.key !== "dock" || (m.lat === 0 && m.oy === 0 && m.fore === 0)) return v;
+  return v.add(shmDockOffRaw(m, shdA).multiplyScalar(shScale()).applyQuaternion(sh.Q));
+}
+// the diamond, about the start: the nearest point inside (cut at fore <= 0: corners left, right, toward the tail)
+function shmDockDiamond(m) {
+  let u = m.lat / SHDL.lat, v = m.fore / SHDL.fore;
+  const a = Math.abs(u), b = Math.abs(v);
+  if (a + b > 1) {
+    let pa, pb;
+    if (a - b >= 1) { pa = 1; pb = 0; } else if (b - a >= 1) { pa = 0; pb = 1; } else { const th = (a + b - 1) / 2; pa = a - th; pb = b - th; }
+    u = Math.sign(u) * pa; v = Math.sign(v) * pb;
+  }
+  if (v > 0) { v = 0; u = clamp(u, -1, 1); }
+  m.lat = u * SHDL.lat; m.fore = v * SHDL.fore;
+}
+
+function shmDockStart(m) {
+  // one start a flight, on the missions' stream, never the same twice running
+  const n = SHDL.starts.length;
+  let k = Math.floor(shmRnd() * (shm.lastStart >= 0 ? n - 1 : n));
+  if (shm.lastStart >= 0 && k >= shm.lastStart) k++;
+  k = Math.min(n - 1, k); shm.lastStart = k;
+  Object.assign(m, {
+    step: "wait", t: 0, k, ext: 0, down: 0, lat: 0, fore: 0, oy: 0, inside: false, holdT: 0, settleT: 0, idleT: 0, commanded: false,
+    carry: false, carryAt: null, assistM: 0, popT: -1, wasTouch: !!state.touching, lastF: -9, dragHeld: false, J: [1, 0, 0, 1],
+    releaseBy: null, sounds: { clunk: 0, chime: 0 }, lit: 0, payT: -1, sparkT: -1, sFree: null, gone: false,
+    offFrom: null, offT: 0, offDur: 1, joinFrom: null, foldFrom: -1, foldT: 0, foldDur: 1, undocked: false,
+    camQ: null, cP: null, cL: null, cSnap: true,
+  });
+  flags.shmDockStart = k;
+}
+function shmDockSetStep(m, s) { m.step = s; m.t = 0; flags.shmStep = s; }
+function shmDockFrame(m, dt) {
+  m.t += dt;
+  const live = m.lastF === frameCount - 1;
+  m.lastF = frameCount;
+  const touch = !!state.touching;
+  const lifted = live && m.wasTouch && !touch;
+  m.wasTouch = touch;
+  const mag = touch ? Math.hypot(state.ctrlBank, state.ctrlPitch) : 0;
+  const cmd = touch && mag >= SHDL.deadzone;
+  if (m.dragHeld && (!touch || mag < SHDL.deadzone)) m.dragHeld = false;
+  if (m.carry && (!touch || mag < SHDL.deadzone)) m.carry = false;
+  // (r2) a finger dragging while docked stays the mission's until it lifts or centres, past the undock too (as A9's join)
+  if (cmd && (m.step === "lit" || m.step === "done" || (m.step === "home" && !m.skipped && !m.undocked))) m.dragHeld = true;
+  if (m.step === "wait") {
+    m.ext = smoothstep(SHDC.riseFrom, 1, sh.doors);
+    if (sh.doors < 1) m.t = 0;
+    else if (m.t >= SHD.startAfter) shmDockSetStep(m, "close");
+  } else if (m.step === "close") {
+    m.ext = 1;
+    m.down = smoothstep(0, 1, clamp(m.t / SHD.closeT, 0, 1));
+    if (m.t >= SHD.closeT) {
+      m.down = 1;
+      shmDockSetStep(m, "aim");
+      m.camQ = sh.Q.clone();   // (the cameras' frame from here: a ship he turns never swings the shot)
+      m.carry = cmd; m.carryAt = cmd ? [m.lat, m.fore] : null;
+      flags.shmAims = (flags.shmAims || 0) + 1;
+    }
+  } else if (m.step === "aim") {
+    shmDockAim(m, dt, cmd, lifted);
+  } else if (m.step === "join") {
+    if (cmd) m.dragHeld = true;
+    const u = smoothstep(0, 1, clamp(m.t / SHD.joinT, 0, 1)), T = shmDockT(m.k);
+    m.lat = m.joinFrom[0] + (T[0] - m.joinFrom[0]) * u; m.fore = m.joinFrom[1] + (T[1] - m.joinFrom[1]) * u; m.oy = SHDS.gap * u;
+    if (m.t >= SHD.joinT) {
+      m.lat = T[0]; m.fore = T[1]; m.oy = SHDS.gap;
+      shmDockSetStep(m, "lit");
+      m.payT = 0; m.sounds.clunk++; thunk();
+      shmDockSparks(m);
+      flags.shmPayoffs = (flags.shmPayoffs || 0) + 1;
+    }
+  } else if (m.step === "lit") {
+    m.lit = clamp(m.t / SHDS.litT, 0, 1);
+    if (m.t >= SHDS.litT) { m.lit = 1; m.sounds.chime++; chime(); shmDockSetStep(m, "done"); }
+  } else if (m.step === "done") {
+    if (m.t >= SHDP.hold) {
+      // the ship lets go by itself and sinks back; the station drifts off, still lit; the collar folds
+      shmDockSetStep(m, "home");
+      shmDockFree(m, true);
+      shmDockOffOut(m, SHDP.undockT);
+      shmDockFold(m, SHDC.downT);
+    }
+  }
+  if (m.popT >= 0) m.popT += dt;
+  if (m.payT >= 0) m.payT += dt;
+  if (m.sparkT >= 0) m.sparkT += dt;
+  // the offset easing out (the undock, or the house): never snapped, exactly zero at its end
+  if (m.offFrom) {
+    m.offT += dt;
+    const k = 1 - smoothstep(0, 1, clamp(m.offT / m.offDur, 0, 1));
+    m.lat = m.offFrom[0] * k; m.fore = m.offFrom[1] * k; m.oy = m.offFrom[2] * k;
+    if (m.offT >= m.offDur) { m.lat = m.fore = m.oy = 0; m.offFrom = null; if (!m.skipped) m.undocked = true; flags.shmDockOffOuts = (flags.shmDockOffOuts || 0) + 1; }
+  }
+  if (m.foldFrom >= 0) {
+    m.foldT += dt;
+    m.ext = m.foldFrom * (1 - smoothstep(0, 1, clamp(m.foldT / m.foldDur, 0, 1)));
+    if (m.foldT >= m.foldDur) { m.ext = 0; m.foldFrom = -1; }
+  }
+  // the station let go drifts on (the house: it stays where it was)
+  if (m.sFree) {
+    m.sFree.pos.addScaledVector(m.sFree.v, dt);
+    m.sFree.spin += SHDP.spin * dt;
+  }
+  if (sh.w && (sh.phase === "reentry" || sh.phase === "glide" || sh.phase === "final" || sh.phase === "rollout" || sh.phase === "stopped")) m.gone = true;
+  shmDockCamFrame(m, dt);
+}
+// THE AIM: his drag slides the ship (the drawn model) by the screen; nothing he does or does not do can fail it
+function shmDockAim(m, dt, cmd, lifted) {
+  const switched = m.mapView !== undefined && m.mapView !== !!state.viewChase;
+  m.mapView = !!state.viewChase;
+  if (!switched) shmDockMapping(m);
+  const T = shmDockT(m.k);
+  if (cmd && switched) m.idleT = 0;
+  else if (cmd) {
+    // (A1) straight at the hoop on his screen is straight at it in the slide: his drag's direction on the screen taken
+    // back through the camera into the slide's plane (a straight line on the picture of a plane is a straight line in
+    // it), at the slide's rate times how far he drags
+    const b = clamp(state.ctrlBank, -1, 1), p = clamp(state.ctrlPitch, -1, 1), mag = Math.min(1, Math.hypot(b, p)), J = m.J;
+    const det = J[0] * J[3] - J[1] * J[2];
+    let wl = (J[3] * b - J[1] * p) / det, wf = (-J[2] * b + J[0] * p) / det;
+    const wn = Math.hypot(wl, wf);
+    if (wn > 1e-9) { const k = SHDL.rate * mag * dt / wn; m.lat += wl * k; m.fore += wf * k; }
+    shmDockDiamond(m);
+    m.idleT = 0;
+    if (m.carry && Math.hypot(m.lat - m.carryAt[0], m.fore - m.carryAt[1]) > SHDL.carry) m.carry = false;
+    if (!m.carry) m.commanded = true;
+  } else {
+    m.idleT += dt;
+    if (m.idleT >= (m.commanded ? SHDL.back : SHDL.firstWait)) {
+      const dl = T[0] - m.lat, df = T[1] - m.fore, d = Math.hypot(dl, df), step = SHDL.assistRate * dt;
+      if (d > 1e-6) { const k = Math.min(1, step / d); m.lat += dl * k; m.fore += df * k; m.assistM += Math.min(d, step); flags.shmAssistDeg = (flags.shmAssistDeg || 0) + Math.min(d, step); }
+      flags.shmAssistFrames = (flags.shmAssistFrames || 0) + 1;
+    }
+  }
+  const d = Math.hypot(m.lat - T[0], m.fore - T[1]);
+  const was = m.inside;
+  m.inside = m.inside ? d < SHDL.rOut : d < SHDL.rIn;
+  if (m.inside && !was) m.popT = 0;
+  if (!m.inside) { m.holdT = 0; m.settleT = 0; return; }
+  if (lifted) return shmDockRelease(m, "lift");
+  if (cmd) { m.holdT += dt; m.settleT = 0; if (m.holdT >= SHDL.holdMax) return shmDockRelease(m, "hold"); }
+  else { m.settleT += dt; if (m.settleT >= SHDL.settle) return shmDockRelease(m, m.assistM > 0 ? "assist" : "settle"); }
+}
+// which way on his screen the slide's two axes take the collar's ring, from the camera he has
+const shdP0 = new THREE.Vector3(), shdP1 = new THREE.Vector3();
+function shmDockRingW(m, dLat, dFore, out) {
+  shmDockRing(m.ext, out).add(shdB.set(m.lat + dLat, m.oy, -(m.fore + dFore)));
+  return shmWorld(out, out);
+}
+// (the screen's metres: x across, y up, in pixels -- each slide axis's step of one metre as the camera draws it, J)
+function shmDockMapping(m) {
+  camera.updateMatrixWorld();
+  const hw = innerWidth / 2, hh = innerHeight / 2;
+  const a = shmDockRingW(m, 0, 0, shdP0).project(camera), ax = a.x * hw, ay = a.y * hh, az = a.z;
+  const bx = shmDockRingW(m, 1, 0, shdP1).project(camera), j0 = bx.x * hw - ax, j2 = bx.y * hh - ay, bz = bx.z;
+  const by = shmDockRingW(m, 0, 1, shdP1).project(camera), j1 = by.x * hw - ax, j3 = by.y * hh - ay;
+  if (az < 1 && bz < 1 && by.z < 1 && Math.abs(j0 * j3 - j1 * j2) > 1e-6) { m.J[0] = j0; m.J[1] = j1; m.J[2] = j2; m.J[3] = j3; }
+}
+function shmDockRelease(m, by) {
+  m.releaseBy = by;
+  flags.shmReleases = (flags.shmReleases || 0) + 1;
+  flags.shmReleaseBy = by;
+  m.dragHeld = !!state.touching;   // (a finger held through the join is ignored until it lifts or centres)
+  m.joinFrom = [m.lat, m.fore];
+  m.inside = true;
+  shmDockSetStep(m, "join");
+}
+function shmDockOffOut(m, dur) { m.offFrom = [m.lat, m.fore, m.oy]; m.offT = 0; m.offDur = dur; }
+function shmDockFold(m, dur) { m.foldFrom = m.ext; m.foldT = 0; m.foldDur = dur; }
+// the station off the ship: its world place kept, drifting (`drift`) or still
+function shmDockFree(m, drift) {
+  if (m.sFree) return;
+  const B = shm.built && shm.built.dock;
+  const pos = shmWorld(shmDockPort(m.k, SHD.farUp * (1 - m.down), shdA), new THREE.Vector3());
+  m.sFree = { pos, q: sh.Q.clone(), spin: 0, v: drift ? new THREE.Vector3().fromArray(SHD.drift).applyQuaternion(sh.Q) : new THREE.Vector3() };
+  if (B) B.station.position.copy(pos);
+}
+// THE HOUSE, at any step: the ship backs straight down and away (the offset eased out), the collar folds under the
+// closing doors, the station stays where it is (hidden once out of his picture); nothing is drawn of the hoop
+function shmDockSkip(m) {
+  shmDockFree(m, false);
+  if (m.lat !== 0 || m.fore !== 0 || m.oy !== 0) shmDockOffOut(m, SHD.offOut);
+  if (m.ext > 0) shmDockFold(m, SHDC.skipDownT);
+  shmDockSetStep(m, "home");
+  m.inside = false; m.dragHeld = false; m.carry = false;
+}
+// (A9) the join is the mission's own: a finger that lands in it is ignored, and held on, until it lifts or centres.
+// (r2) and so are the lit, the done and the undock, until the ship is clear of the station: docked, the ship does not turn
+// (the station lit stays whole in the picture; nothing of the ship swings through the station drifting off). The house
+// gives the drag back at once (the turn for home is the game's own)
+function shmDockDragMine(m) { return m.step === "aim" || m.step === "join" || m.step === "lit" || m.step === "done" || (m.step === "home" && !m.skipped && !m.undocked) || m.dragHeld; }
+// the mission's camera, chase and seat: from the doors opening through the undock
+function shmDockCamW(m) { return (m.step === "wait" && sh.doors > 0) || m.step === "close" || m.step === "aim" || m.step === "join" || m.step === "lit" || m.step === "done" || (m.step === "home" && !m.skipped && !m.undocked) ? 1 : 0; }
+function shmDockAft(m) { return shmDockCamW(m) > 0; }
+function shmDockHouseCalm(m) { return m.step === "close" || m.step === "aim" || m.step === "join"; }
+
+// ---- THE CAMERAS: the satellite's fit along the dock's lines; the points precomputed (raw), moved to the world in place
+let shdAimRaw = null, shdLitRaw = null;
+const shdWorldPts = [];
+function shmDockBall(out, c, r) { for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) out.push(new THREE.Vector3(x, y, z).multiplyScalar(r).add(c)); }
+function shmDockPts() {
+  if (shdAimRaw) return;
+  const R = SHDC.ringR + SHDC.ringTube, ring = shmDockRing(1, new THREE.Vector3()), ball = SHD.cam.ball;
+  shdAimRaw = []; shdLitRaw = [];
+  for (let k = 0; k < SHDL.starts.length; k++) {
+    const out = [];
+    // the collar's ring over the whole slide (its start and the three corners), at the hold and at the port
+    for (const [la, fo] of [[0, 0], [-SHDL.lat, 0], [SHDL.lat, 0], [0, -SHDL.fore]]) shmDockBall(out, ring.clone().add(new THREE.Vector3(la, 0, -fo)), R * ball);
+    // the hoop's rim (at its pulse's peak), the port at the hold and coming down, the tunnel's foot
+    const h = shmDockHoop(k, new THREE.Vector3()), hr = SHDH.r * (1 + SHDH.pulse) * (1 + SHDH.tubeIn / 2 + SHDH.edge);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; out.push(h.clone().add(new THREE.Vector3(Math.cos(a) * hr, 0, Math.sin(a) * hr))); }
+    for (const up of [0, SHD.farUp]) shmDockBall(out, shmDockPort(k, up, new THREE.Vector3()), (SHDS.portR + SHDS.portTube) * ball);
+    shmDockBall(out, shmDockPort(k, SHDS.tunnel, new THREE.Vector3()), SHDS.tunnelR * 1.5);
+    shdAimRaw.push(out);
+    // from the payoff: the whole station (its box, docked) and the ring at the port
+    const lit = [], bb = shmDockStationBox();
+    const p = shmDockPort(k, 0, new THREE.Vector3());
+    for (let q = 0; q < 8; q++) lit.push(new THREE.Vector3(q & 1 ? bb.max.x : bb.min.x, q & 2 ? bb.max.y : bb.min.y, q & 4 ? bb.max.z : bb.min.z).add(p));
+    shmDockBall(lit, ring.clone().add(new THREE.Vector3(shmDockT(k)[0], SHDS.gap, -shmDockT(k)[1])), R * ball);
+    // (and through the undock: the ring back down at its start, up and folding into the bay)
+    shmDockBall(lit, ring.clone(), R * ball);
+    shmDockBall(lit, shmDockRing(0, new THREE.Vector3()), R * ball);
+    shdLitRaw.push(lit);
+  }
+  for (let i = 0; i < 80; i++) shdWorldPts.push(new THREE.Vector3());
+}
+const shdFwd = new THREE.Vector3(), shdUp = new THREE.Vector3(), shdPos = new THREE.Vector3(), shdLook = new THREE.Vector3();
+function shmDockCamFrame(m, dt) {
+  const chase = !!state.viewChase;
+  if (chase ? shm.camW <= 0 && shmDockCamW(m) <= 0 : !shmAftView()) { m.cSnap = true; return; }
+  if (m.cView !== chase) { m.cView = chase; m.cSnap = true; }
+  shmDockPts();
+  const q = m.camQ || sh.Q, C = SHD.cam;
+  shdUp.set(0, 1, 0).applyQuaternion(q);
+  const e = (chase ? C.elev : C.seatElev) * DEG, az = (chase ? C.az : C.seatAz) * DEG;
+  shdFwd.set(-Math.sin(az) * Math.cos(e), -Math.sin(e), -Math.cos(az) * Math.cos(e)).applyQuaternion(q);
+  const wide = m.step === "lit" || m.step === "done" || m.step === "home";
+  const raw = (wide ? shdLitRaw : shdAimRaw)[m.k];
+  const pts = shdWorldPts.slice(0, raw.length);
+  for (let i = 0; i < raw.length; i++) shmWorld(raw[i], pts[i], q);
+  shmFit(shdFwd, shdUp, pts, shmRect(), shdPos, shdLook);
+  shmDockFitMore(shdFwd, pts, shmRect(), shdPos, shdLook);
+  shdPos.sub(sh.P); shdLook.sub(sh.P);
+  if (m.cSnap || !m.cP) { m.cP = shdPos.clone(); m.cL = shdLook.clone(); m.cSnap = false; }
+  else { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(shdPos, k); m.cL.lerp(shdLook, k); }
+}
+// (the satellite's fit leaves a deep set -- the whole station, 29 m across and as deep -- off centre: its eight passes
+// centre on the look's depth. The dock's own passes on from where it stopped, measured from the camera it found, until the
+// points' extremes sit on the rect -- the satellite's camera is not touched)
+function shmDockFitMore(fwd, pts, rect, pos, look) {
+  const tv = Math.tan(camera.fov * DEG / 2), th = tv * camera.aspect;
+  const cx = (rect.x0 + rect.x1) / 2, cy = (rect.y0 + rect.y1) / 2, hx = (rect.x1 - rect.x0) / 2, hy = (rect.y1 - rect.y0) / 2;
+  let D = pos.distanceTo(look);
+  for (let it = 0; it < SHD.cam.passes; it++) {
+    pos.copy(look).addScaledVector(fwd, -D);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const p of pts) {
+      shmFD.subVectors(p, pos);
+      const z = Math.max(1e-3, shmFD.dot(fwd)), x = shmFD.dot(shmFR) / (z * th), y = shmFD.dot(shmFU) / (z * tv);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    // (the shift as seen at the points' own depth: the camera moves, so a shift of s at depth z moves them s / z)
+    const zc = shmFD.subVectors(look, pos).dot(fwd);
+    look.addScaledVector(shmFR, ((x0 + x1) / 2 - cx) * zc * th).addScaledVector(shmFU, ((y0 + y1) / 2 - cy) * zc * tv);
+    D *= Math.max((x1 - x0) / 2 / hx, (y1 - y0) / 2 / hy) / SHD.cam.fill;
+  }
+  pos.copy(look).addScaledVector(fwd, -D);
+}
+function shmDockSeat(m, dt) {
+  if (!m.cP) shmDockCamFrame(m, dt);
+  camera.position.copy(sh.P).add(m.cP);
+  camera.up.set(0, 1, 0).applyQuaternion(m.camQ || sh.Q);
+  camera.lookAt(shmCamL0.copy(sh.P).add(m.cL));
+}
+
+// ---- built once: the station (the rocket's, scene.js, turned over on a docking tunnel), its lights, the hoop, sparks
+// one geometry of boxes and cylinders, each placed (local: the port's middle at 0, up +y) and coloured per vertex
+function shmDockMerge(parts) {
+  let n = 0;
+  const gs = parts.map(([g, col]) => { const ng = g.index ? g.toNonIndexed() : g; n += ng.attributes.position.count; return [ng, col]; });
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), colr = new Float32Array(n * 3), ranges = [];
+  let o = 0; const c = new THREE.Color();
+  for (const [g, col] of gs) {
+    const p = g.attributes.position, nn = g.attributes.normal; c.setHex(col);
+    ranges.push([o, p.count]);
+    for (let i = 0; i < p.count; i++) {
+      pos[(o + i) * 3] = p.getX(i); pos[(o + i) * 3 + 1] = p.getY(i); pos[(o + i) * 3 + 2] = p.getZ(i);
+      nor[(o + i) * 3] = nn.getX(i); nor[(o + i) * 3 + 1] = nn.getY(i); nor[(o + i) * 3 + 2] = nn.getZ(i);
+      colr[(o + i) * 3] = c.r; colr[(o + i) * 3 + 1] = c.g; colr[(o + i) * 3 + 2] = c.b;
+    }
+    o += p.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.BufferAttribute(pos, 3)); out.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); out.setAttribute("color", new THREE.BufferAttribute(colr, 3));
+  out.userData.ranges = ranges;
+  return out;
+}
+let shdBox = null;
+function shmDockStationBox() { return shdBox; }
+function shmDockEnsure() {
+  return shmDockSeeded(() => {
+    const S = SHDS, k = S.scale, K = S.colors, M = S.model, B = {};
+    const place = (g, x, y, z, rx, ry) => { if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x, y, z); return g; };
+    const coreY = S.tunnel + M.coreUp * k;
+    // the hull: the tunnel, the core, two arms (as scene.js's), four panels open
+    const hull = [
+      [place(new THREE.CylinderGeometry(S.tunnelR, S.tunnelR, S.tunnel - S.portTube, 12), 0, S.portTube + (S.tunnel - S.portTube) / 2, 0), K.hull],
+      [place(new THREE.CylinderGeometry(M.coreR * k, M.coreR * k, M.coreLen * k, 12), 0, coreY, 0), K.hull],
+    ];
+    const panels = [];
+    for (const sy of [-M.armY, M.armY]) {
+      hull.push([place(new THREE.BoxGeometry(M.armLen * k, M.armH * k, M.armD * k), 0, coreY + sy * k, 0), K.arm]);
+      for (const sx of [-M.panelX, M.panelX]) panels.push([place(new THREE.BoxGeometry(M.panelW * k, M.panelH * k, M.panelD * k), sx * k, coreY + sy * k, 0), K.panel]);
+    }
+    const hg = shmDockMerge(hull.concat(panels));
+    B.panelRange = hg.userData.ranges.slice(hull.length);
+    B.hullMat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: M.shine, specular: M.spec, emissive: S.glow });
+    B.hull = new THREE.Mesh(hg, B.hullMat); B.hull.name = "shmDockHull";
+    // the lights: windows round the core in rings and along the arms (both faces), the port's ring, the lamp
+    const lights = [], wins = [];
+    for (let r = 0; r < S.rings; r++) for (let i = 0; i < M.winPer; i++) {
+      const a = i / M.winPer * Math.PI * 2 + Math.PI / M.winPer, y = S.tunnel + (M.winUp + r * (M.winSpan / Math.max(1, S.rings - 1))) * k;
+      lights.push([place(new THREE.BoxGeometry(M.win[0] * k, M.win[1] * k, M.win[2] * k), Math.sin(a) * M.winR * k, y, Math.cos(a) * M.winR * k, 0, a), K.dark]);
+      wins.push(new THREE.Vector3(Math.sin(a) * M.winR * k, y, Math.cos(a) * M.winR * k));
+    }
+    for (const sy of [-M.armY, M.armY]) for (const sx of [-1, 1]) for (let i = 0; i < S.arm; i++) for (const sz of [-1, 1]) {
+      const x = sx * (M.armWin0 + i * M.armWinStep) * k, y = coreY + sy * k, z = sz * M.armWinZ * k;
+      lights.push([place(new THREE.BoxGeometry(M.armWin[0] * k, M.armWin[1] * k, M.armWin[2] * k), x, y, z), K.dark]);
+      wins.push(new THREE.Vector3(x, y, z));
+    }
+    const nWin = lights.length;
+    lights.push([place(new THREE.TorusGeometry(S.portR, S.portTube, 8, 28), 0, 0, 0, Math.PI / 2), K.port]);
+    lights.push([place(new THREE.OctahedronGeometry(M.lampR), 0, S.portTube + M.lampUp, S.tunnelR + M.lampOut), K.lampOff]);
+    const lg = shmDockMerge(lights);
+    B.lightRange = lg.userData.ranges;
+    B.lights = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); B.lights.name = "shmDockLights";
+    // the order they light in: end to end, from the port up the core and out along the arms
+    B.winOrder = wins.map((w, i) => [i, w.y + Math.abs(w.x) * M.order]).sort((a, b) => a[1] - b[1]).map(([i]) => i);
+    B.winJ = new Int16Array(nWin); B.winOrder.forEach((i, j) => { B.winJ[i] = j; });
+    B.wins = wins; B.nWin = nWin; B.lightKey = "";
+    B.station = new THREE.Group(); B.station.name = "shmDockStation"; B.station.add(B.hull); B.station.add(B.lights);
+    B.station.visible = false; scene.add(B.station);
+    hg.computeBoundingBox(); lg.computeBoundingBox();
+    shdBox = hg.boundingBox.clone().union(lg.boundingBox);
+    B.col = { dark: new THREE.Color(K.dark), lit: new THREE.Color(K.lit), port: new THREE.Color(K.port), lampOff: new THREE.Color(K.lampOff), lampOn: new THREE.Color(K.lampOn), lampDocked: new THREE.Color(K.lampDocked), panel: new THREE.Color(K.panel), gold: new THREE.Color(K.gold), tmp: new THREE.Color() };
+    // the hoop: flat (its plane the collar ring's), a dark edge and a bright rim over everything, never painted
+    const H = SHDH, top = (mt) => { mt.depthTest = false; mt.depthWrite = false; mt.fog = false; mt.transparent = true; return mt; };
+    const flat = (g) => { g.rotateX(Math.PI / 2); return g; };
+    B.hoopEdge = new THREE.Mesh(flat(new THREE.TorusGeometry(1, H.tubeIn / 2 + H.edge, 6, 64)), top(new THREE.MeshBasicMaterial({ color: TUNE.palette.ink, opacity: H.edgeOpacity })));
+    B.ringGeoY = flat(new THREE.TorusGeometry(1, H.tube / 2, 6, 64)); B.ringGeoG = flat(new THREE.TorusGeometry(1, H.tubeIn / 2, 6, 64));
+    B.hoopRing = new THREE.Mesh(B.ringGeoY, top(new THREE.MeshBasicMaterial({ color: TUNE.palette.warning, opacity: 1 })));
+    B.hoopEdge.renderOrder = 5; B.hoopRing.renderOrder = 6;
+    B.hoopEdge.visible = B.hoopRing.visible = false; scene.add(B.hoopEdge); scene.add(B.hoopRing);
+    // the joint's ring of sparks: additive points, one call
+    const n = SHDP.sparks, sg = new THREE.BufferGeometry();
+    sg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); sg.attributes.position.setUsage(THREE.DynamicDrawUsage);
+    B.sparks = new THREE.Points(sg, new THREE.PointsMaterial({ map: glowTex, color: SHDP.sparkColor, size: SHDP.sparkSize, sizeAttenuation: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    B.sparks.frustumCulled = false; B.sparks.visible = false; B.sparks.renderOrder = 4; scene.add(B.sparks);
+    B.sparkV = []; for (let i = 0; i < n; i++) B.sparkV.push(new THREE.Vector3());
+    B.sparkAt = new THREE.Vector3();
+    // the collar's shapes and paints (meshes of them with every model of him)
+    B.tubeGeo = new THREE.CylinderGeometry(SHDC.r, SHDC.r * SHDC.flare, 1, 14); B.tubeGeo.translate(0, 0.5, 0);
+    B.ringGeo = flat(new THREE.TorusGeometry(SHDC.ringR, SHDC.ringTube, 8, 32));
+    B.tubeMat = new THREE.MeshLambertMaterial({ color: K.collar, emissive: SHDC.tubeGlow });
+    B.ringMat = new THREE.MeshLambertMaterial({ color: K.ring, emissive: SHDC.ringGlow });
+    return B;
+  });
+}
+function shmDockModel(root, s) {
+  const B = shm.built.dock;
+  shmDockSeeded(() => {
+    const c = new THREE.Group(); c.name = "shmCollar"; c.scale.setScalar(s); c.visible = false;
+    const tube = new THREE.Mesh(B.tubeGeo, B.tubeMat), ring = new THREE.Mesh(B.ringGeo, B.ringMat);
+    tube.name = "collarTube"; ring.name = "collarRing"; tube.castShadow = ring.castShadow = false;
+    tube.position.copy(shdFoot); c.add(tube); c.add(ring);
+    c.userData.parts = { tube, ring };
+    root.add(c); root.userData.collar = c;
+  });
+}
+const shdSpinQ = new THREE.Quaternion();
+function shmDockPose(m, g, seat) {
+  const B = shm.built && shm.built.dock;
+  if (!B) return;
+  const pieces = !!state.exploding, s = shScale();
+  // the collar, in the model (it moves with the drawn ship)
+  const U = g && g.userData, col = U && U.collar;
+  if (col) {
+    col.visible = !!m && !seat && !pieces && sh.doors > SHM.doorHide;
+    if (col.visible) {
+      const y = shmDockRing(m.ext, shdA).y, P = col.userData.parts;
+      P.tube.scale.y = Math.max(0.05, y - shdFoot.y); P.ring.position.set(shdFoot.x, y, shdFoot.z);
+    }
+  }
+  // the station: over the bay, or let go where it was
+  const st = B.station;
+  st.visible = !!m && !pieces && !m.gone;
+  if (st.visible) {
+    st.scale.setScalar(s);
+    if (m.sFree) { st.position.copy(m.sFree.pos); st.quaternion.copy(m.sFree.q).multiply(shdSpinQ.setFromAxisAngle(shmUp, m.sFree.spin)); }
+    else { shmWorld(shmDockPort(m.k, SHD.farUp * (1 - m.down), shdA), st.position); st.quaternion.copy(sh.Q); }
+    shmDockLights(m, B);
+    // (the house pressed: once it is out of his picture, it is gone)
+    if (m.skipped && m.sFree && m.t > SHD.vanish.after) {
+      camera.updateMatrixWorld();
+      const q = shdB.copy(st.position).project(camera), far = st.position.distanceTo(camera.position) > SHD.vanish.far * s, N = SHD.vanish.ndc;
+      if (q.z >= 1 || Math.abs(q.x) > N || Math.abs(q.y) > N || far && sh.phase !== "orbit") { m.gone = true; st.visible = false; }
+    }
+  }
+  // (A5) the rocket's own station is not drawn while this one is
+  if (st.visible) { if (station.visible) { station.visible = false; shm.stationHid = true; } }
+  else if (shm.stationHid) { shm.stationHid = false; station.visible = state.spaceF > 0.05; }
+  // the hoop: from the aim through the join
+  const hoopOn = !!m && !pieces && (m.step === "aim" || m.step === "join");
+  B.hoopEdge.visible = B.hoopRing.visible = hoopOn;
+  if (hoopOn) {
+    const H = SHDH, green = m.inside || m.step === "join";
+    const r = H.r * s * (green ? 1 : 1 + H.pulse * Math.sin((state.gameT || 0) * H.pulseRate));
+    const at = shmWorld(shmDockHoop(m.k, shdA), shdC);
+    for (const o of [B.hoopEdge, B.hoopRing]) { o.position.copy(at); o.quaternion.copy(sh.Q); o.scale.setScalar(r); }
+    B.hoopRing.geometry = green ? B.ringGeoG : B.ringGeoY;
+    B.hoopRing.material.color.setHex(green ? TUNE.palette.green : TUNE.palette.warning);
+  }
+  // the sparks at the joint, flying out round it
+  const sp = !!m && !pieces && !m.gone && m.sparkT >= 0 && m.sparkT < SHDP.sparkLife;
+  B.sparks.visible = sp;
+  if (sp) {
+    const pos = B.sparks.geometry.attributes.position, t = m.sparkT;
+    for (let i = 0; i < B.sparkV.length; i++) { const v = B.sparkV[i]; pos.setXYZ(i, B.sparkAt.x + v.x * t, B.sparkAt.y + v.y * t, B.sparkAt.z + v.z * t); }
+    pos.needsUpdate = true;
+    B.sparks.material.opacity = 1 - smoothstep(0.5, 1, t / SHDP.sparkLife);
+  }
+}
+// the station's lights: windows dark until the payoff, then lit one by one end to end; the panels gold; the port
+// bright; the lamp blinking until docked, then steady green. Written only when what is drawn changes.
+function shmDockLights(m, B) {
+  const nLit = m.lit >= 1 ? B.nWin : Math.floor(m.lit * B.nWin);
+  const docked = m.payT >= 0;
+  const blink = docked ? 2 : Math.floor((state.gameT || 0) / (SHDS.blink / 2)) % 2;
+  const key = nLit + "/" + blink + "/" + (docked ? 1 : 0) + "/" + m.lit.toFixed(2);
+  if (key === B.lightKey) return;
+  B.lightKey = key;
+  const ca = B.lights.geometry.attributes.color, C = B.col, set = (rg, c) => { for (let i = rg[0]; i < rg[0] + rg[1]; i++) ca.setXYZ(i, c.r, c.g, c.b); };
+  for (let w = 0; w < B.nWin; w++) set(B.lightRange[w], B.winJ[w] < nLit ? C.lit : C.dark);
+  set(B.lightRange[B.nWin], C.tmp.copy(C.port).multiplyScalar(docked ? 1 : SHDS.portDim));
+  set(B.lightRange[B.nWin + 1], docked ? C.lampDocked : blink ? C.lampOn : C.lampOff);
+  ca.needsUpdate = true;
+  const hc = B.hull.geometry.attributes.color;
+  C.tmp.copy(C.panel).lerp(C.gold, m.lit);
+  for (const rg of B.panelRange) for (let i = rg[0]; i < rg[0] + rg[1]; i++) hc.setXYZ(i, C.tmp.r, C.tmp.g, C.tmp.b);
+  hc.needsUpdate = true;
+}
+function shmDockSparks(m) {
+  const B = shm.built.dock;
+  shmWorld(shmDockRing(1, shdA).add(shdB.set(m.lat, m.oy + SHDC.ringTube, -m.fore)), B.sparkAt);
+  const right = shdB.set(1, 0, 0).applyQuaternion(sh.Q), fwd = shdC.set(0, 0, 1).applyQuaternion(sh.Q);
+  for (let i = 0; i < B.sparkV.length; i++) {
+    const a = i / B.sparkV.length * Math.PI * 2 + shmRnd() * SHDP.sparkJitter;
+    B.sparkV[i].set(0, 0, 0).addScaledVector(right, Math.cos(a)).addScaledVector(fwd, Math.sin(a)).multiplyScalar(SHDP.sparkV * (1 - SHDP.sparkSlow + SHDP.sparkSlow * shmRnd()));
+  }
+  m.sparkT = 0;
+}
+function shmDockReset() {
+  const B = shm.built && shm.built.dock;
+  if (!B) return;
+  B.station.visible = B.hoopEdge.visible = B.hoopRing.visible = B.sparks.visible = false;
+  B.lightKey = "";
+  if (shm.stationHid) { shm.stationHid = false; station.visible = state.spaceF > 0.05; }
+  if (typeof vehicleModel !== "undefined" && vehicleModel && vehicleModel.userData && vehicleModel.userData.collar) vehicleModel.userData.collar.visible = false;
+}
+shmRegister("dock", {
+  start: shmDockStart, frame: shmDockFrame, skip: shmDockSkip, reset: shmDockReset, pose: shmDockPose, cam: shmDockCamW,
+  aft: shmDockAft, dragMine: shmDockDragMine, ensure: shmDockEnsure, model: shmDockModel, chase: shmSatChase, seat: shmDockSeat,
+  houseCalm: shmDockHouseCalm,
 });
 
 // THE POOL: one mission drawn per flight, never the same twice running (eventpool.js "once"), on the missions' stream.

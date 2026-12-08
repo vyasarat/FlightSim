@@ -1464,6 +1464,7 @@ function shPoseModel(g, dt) {
   shmPose(g, seat);   // (v236) the arm, the satellite, the spot (hidden with him in pieces)
   if (!g.visible) return;
   g.position.set(sh.P.x, sh.P.y, sh.P.z);
+  shmDrawOff(g.position);   // (v237) the dock's slide: a DRAWN offset of the model only -- sh.P, sh.V and the cameras never see it
   g.quaternion.copy(sh.Q);
   const stack = U.stack;
   U.orb.visible = !seat;

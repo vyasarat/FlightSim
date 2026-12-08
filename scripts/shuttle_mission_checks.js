@@ -22,11 +22,17 @@ function shmInstall() {
       if (!o.noSpawn) { L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); }
       L.api.skipScreens(); L.api.clearStick(); L.api.setView(o.chase !== false);
       for (let i = 0; i < 10; i++) L.update(1 / 60);
+      // (v237, A7) PINNED: this flight's mission is `o.key` (the satellite unless named) -- the pool's last draw read as the
+      // other, so its draw takes this one, drawing once on the missions' stream exactly as v236's one-member pool did
+      // (`o.draw`: the pool's own draw, unpinned)
+      if (!o.draw) H.pin(o.key || "satellite");
       L.api.setThrottle(true);
       for (let i = 0; i < 12 * 140 && sh.phase !== "orbit"; i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
       L.api.setThrottle(false);
       return { phase: sh.phase, m: !!sh.m, key: sh.m ? sh.m.key : null };
     },
+    // (v237) the next draw takes `key`: the pool's memory set to the other member
+    pin(key) { const P = L.evpPool("shuttleMission"); P.prev = P.members.map(m => m.key).find(k => k !== key) || null; },
     // step at 1/60 until test() or maxT, running each(i) first
     until(test, maxT, each) {
       let t = 0;
@@ -818,16 +824,16 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
   await sec('M9', async () => {
     const m9 = await page.evaluate(() => {
       const L = window.__lp, H = window.__shmH, out = {};
-      // (a) one member: three flights, the satellite three times
+      // (a) the pool's own draw (v237: two members): three flights alternate
       out.one = [];
-      for (let i = 0; i < 3; i++) { H.toOrbit({ chase: true }); out.one.push(sh.m ? sh.m.key : null); }
+      for (let i = 0; i < 3; i++) { H.toOrbit({ chase: true, draw: true }); out.one.push(sh.m ? sh.m.key : null); }
       out.remembered = localStorage.getItem("lp.lastMission");
       // (b) a stub second member: eight orbits alternate, never the same twice running (registered, then REMOVED)
       const pool = L.evpPool("shuttleMission"), prev0 = pool.prev, mem0 = localStorage.getItem("lp.lastMission");
       shmRegister("stub", { start: (m) => { m.step = "stub"; }, frame() {}, skip() {}, reset() {}, pose() {}, cam: () => 0, aft: () => false, dragMine: () => false, ensure: () => ({}), chase() {}, seat() {} });
       pool.members.push({ key: "stub", state: shm, pool: "shuttleMission", force: () => shmForce("stub") });
       out.two = [];
-      for (let i = 0; i < 8; i++) { H.toOrbit({ chase: true }); out.two.push(sh.m ? sh.m.key : null); }
+      for (let i = 0; i < 8; i++) { H.toOrbit({ chase: true, draw: true }); out.two.push(sh.m ? sh.m.key : null); }
       out.twoLast = localStorage.getItem("lp.lastMission");
       pool.members.pop(); delete SHM_MISSIONS.stub; pool.prev = prev0;
       if (mem0 === null) localStorage.removeItem("lp.lastMission"); else localStorage.setItem("lp.lastMission", mem0);
@@ -842,17 +848,18 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
       out.climbBang = { begins: (L.flags.shmBegins || 0) - b0, seedMoved: shmSeed !== seed0, phase: sh.phase };
       H.toOrbit({ chase: true }); H.until(() => sh.m && sh.m.step === "lift", 20);
       const seedAtSkip = shmSeed; shHome();
-      H.toOrbit({ chase: true });
+      H.toOrbit({ chase: true, draw: true });
       out.skipThenNext = { key: sh.m && sh.m.key, drew: shmSeed !== seedAtSkip };
       return out;
     });
-    check("shuttle mission M9 (a): with one member (the satellite) every flight draws it -- three flights, three satellites, the draw remembered (eventpool's own 'only one left' rule; the dock, when it lands, alternates with it)",
-      m9.one.join() === "satellite,satellite,satellite" && m9.remembered === "satellite", JSON.stringify(m9.one));
+    // (v237) the pool has two members now: its own draws alternate (the expected value moved with the dock's joining, A7)
+    check("shuttle mission M9 (a): the pool's own draw, unpinned -- three flights alternate between its two members (the satellite and, v237, the dock), never the same twice running, the last remembered",
+      m9.one.length === 3 && m9.one.every((k, i) => (k === "satellite" || k === "dock") && (i === 0 || k !== m9.one[i - 1])) && m9.remembered === m9.one[2], JSON.stringify(m9.one));
     check("shuttle mission M9 (b): eventpool's two-member alternation, with a harness stub registered and then removed -- eight orbits never draw the same twice running; the stub gone, the pool, its memory and the mission list as before",
-      m9.two.length === 8 && m9.two.every((k, i) => k && (i === 0 || k !== m9.two[i - 1])) && m9.restored.members.join() === "satellite" && m9.restored.missions.join() === "satellite" &&
+      m9.two.length === 8 && m9.two.every((k, i) => k && (i === 0 || k !== m9.two[i - 1])) && m9.restored.members.join() === "satellite,dock" && m9.restored.missions.join() === "satellite,dock" &&
         m9.restored.prev === m9.restored.prev0 && m9.restored.mem === m9.restored.mem0 && m9.twoLast !== null, JSON.stringify(m9));
     check("shuttle mission M9 (c): a bang on the climb draws nothing (no mission begun, its stream unmoved); a flight skipped in the lift has spent its draw, and the next orbit draws again",
-      m9.climbBang.begins === 0 && !m9.climbBang.seedMoved && m9.skipThenNext.key === "satellite" && m9.skipThenNext.drew, JSON.stringify({ climb: m9.climbBang, skip: m9.skipThenNext }));
+      m9.climbBang.begins === 0 && !m9.climbBang.seedMoved && m9.skipThenNext.key === "dock" && m9.skipThenNext.drew, JSON.stringify({ climb: m9.climbBang, skip: m9.skipThenNext }));
     beat("M9");
 
     // (d) the streams, on a fresh page, both GLBs landed first: Math.random (the page's), rnd() and shRnd -- delta 0 across
@@ -1099,7 +1106,7 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
       // (round 5) what is added to the scene and by whom: every scene.add with its caller; the mission's own counted by
       // its file on the stack (as M9d and M19 do), from the second flight on
       const where = () => (new Error().stack || "").split("\n").slice(3).filter(l => /cockpit\/js\//.test(l)).slice(0, 4).map(l => l.replace(/^\s*at\s*/, "").replace(/\(?https?:\/\/[^/]+\/cockpit\/js\//, "").replace(/\)$/, "")).join(" < ");
-      const adds = new Map(), sAdd = L.scene.add;
+      const adds = new Map(), sAdd = L.scene.add, aiT0 = carrier.aiT;   // (v237, Q-43 l: the carrier's jet clock, put back at the end)
       window.__m16adds = (o) => { const w = adds.get(o.uuid); if (w) return w.split(" < ")[0].replace(/:\d+:\d+$/, ""); return "before M16: " + (o.name || o.type) + (o.isMesh ? "/" + o.geometry.type : "") + "/" + o.children.length; };
       let mineAdds = 0, counting = false;
       L.scene.add = function (...objs) { const w = where(); for (const o of objs) adds.set(o.uuid, w); if (counting && /shuttlemission\.js/.test(new Error().stack || "")) mineAdds++; return sAdd.apply(this, objs); };
@@ -1136,6 +1143,7 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
       out.byWhoDiff = [...keys].map(k => [k, out.flights.map(f => f.mem.byWho[k] || 0)]).filter(([, n]) => n[0] !== n[1] || n[1] !== n[2]);
       for (const f of out.flights) delete f.mem.byWho;
       delete window.__m16adds;
+      carrier.aiT = aiT0;   // (Q-43 l) the page's carrier clock as M16 found it
       un.forEach(f => f());
       out.worldBy = worldBy;
       return out;

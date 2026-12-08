@@ -110,11 +110,14 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       reset();
     }
     // (v235) the space shuttle: on its pad mid-count with the steam out, just after the boosters let go, in orbit over its Earth
-    const shImported = []; let shOwn = null, shmOwn = null;
+    const shImported = []; let shOwn = null, shmOwn = null, shdOwn = null;
+    // (v237, A7) pinned: the next orbit draws `key` (the pool's last draw read as the other member)
+    const pinMission = (key) => { const P = L.evpPool("shuttleMission"); P.prev = key === "dock" ? "satellite" : "dock"; };
     {
       reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); settle(10);
       // (round 2, L6) the real bodies, or the shuttle's scenes measure a stand-in: asked of the model he is in, each scene
       shImported.push(!!(L.vehicleModel && L.vehicleModel.userData.imported));
+      pinMission("satellite");
       L.api.setThrottle(true);
       for (let i = 0; i < 60 * 5 && !(sh.phase === "count" && sh.c.t <= 1.2); i++) L.update(1 / 60);
       out["shuttle:pad"] = share(null);
@@ -142,6 +145,7 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       for (const [key, z, h] of [["shuttle:chute:ny", -2000, Math.PI], ["shuttle:chute:ldn", 5300, Math.PI]]) {
         reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); settle(10);
         shImported.push(!!(L.vehicleModel && L.vehicleModel.userData.imported));
+        pinMission("satellite");
         L.api.setThrottle(true);
         for (let i = 0; i < 12 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
         L.api.setThrottle(false);
@@ -155,6 +159,7 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       // satellite; and what of that frame is the mission's (the same camera, its things drawn or not)
       reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); settle(10);
       shImported.push(!!(L.vehicleModel && L.vehicleModel.userData.imported));
+      pinMission("satellite");
       L.api.setThrottle(true);
       for (let i = 0; i < 12 * 140 && sh.phase !== "orbit"; i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
       L.api.setThrottle(false);
@@ -168,6 +173,26 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
         things.forEach(o => { o.visible = false; }); const bare = draw(); things.forEach((o, i) => { o.visible = vis[i]; });
         shmOwn = { calls: withIt[0] - bare[0], tris: withIt[1] - bare[1], of: withIt, step: sh.m && sh.m.step, flash: B.flash.visible, sparks: B.sparks.visible, sat: B.sat.visible };
       }
+      // (v237) the dock, hands-off from the pad: in the aim (the station, the collar, the hoop) and at its payoff (docked,
+      // the joint's sparks, the station lighting up); what of each frame is the dock's own (its things drawn or not)
+      reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); L.api.spawnAt(0, 0); L.api.skipScreens(); settle(10);
+      pinMission("dock");
+      L.api.setThrottle(true);
+      for (let i = 0; i < 12 * 140 && sh.phase !== "orbit"; i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
+      L.api.setThrottle(false);
+      const dockOwn = () => {
+        const info = L.renderer.info, was = info.autoReset, draw = () => { info.autoReset = false; info.reset(); L.renderer.render(L.scene, L.camera); const o = [info.render.calls, info.render.triangles]; info.autoReset = was; return o; };
+        const D = shm.built.dock, col = L.vehicleModel.userData.collar;
+        const things = [col, D.station, D.hoopEdge, D.hoopRing, D.sparks], vis = things.map(o => o.visible);
+        const withIt = draw();
+        things.forEach(o => { o.visible = false; }); const bare = draw(); things.forEach((o, i) => { o.visible = vis[i]; });
+        return { calls: withIt[0] - bare[0], tris: withIt[1] - bare[1], of: withIt, step: sh.m && sh.m.key === "dock" && sh.m.step, station: D.station.visible, hoop: D.hoopRing.visible, sparks: D.sparks.visible, collar: !!col && col.visible };
+      };
+      for (let i = 0; i < 60 * 60 && !(sh.m && sh.m.step === "aim" && sh.m.t >= 0.5); i++) { S.touching = false; L.update(1 / 60); }
+      shdOwn = { aim: dockOwn() };
+      for (let i = 0; i < 60 * 60 && !(sh.m && sh.m.step === "lit" && sh.m.sparkT >= 0.3); i++) { S.touching = false; L.update(1 / 60); }
+      out["shuttle:dock"] = share(null);
+      shdOwn.lit = dockOwn();
       reset(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0); settle(5);
     }
     // what the venues hold, whole
@@ -202,7 +227,7 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       }
       count();                                   // (and the game's own camera puts its masks back)
     }
-    return { out, held, solid, chunk: R && R.cullStats || null, shImported, shOwn, shmOwn };
+    return { out, held, solid, chunk: R && R.cullStats || null, shImported, shOwn, shmOwn, shdOwn };
   }, chase);
   await page.close();
   res.landed = landed;
@@ -227,6 +252,12 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
   console.log(`INFO  the shuttle mission's own share of its payoff frame: ${JSON.stringify([res.shmOwn, seat.shmOwn])}`);
   check("frame budget: at the shuttle mission's payoff (the flash and the sparks at their peak, the arm, the lit satellite) the mission's own things add at most 30 draw calls and 8k triangles, both screens -- and they ARE drawn in that frame",
     [res, seat].every(r => r.shmOwn && r.shmOwn.step === "done" && r.shmOwn.flash && r.shmOwn.sparks && r.shmOwn.sat && r.shmOwn.calls > 0 && r.shmOwn.calls <= 30 && r.shmOwn.tris <= 8000), JSON.stringify([res.shmOwn, seat.shmOwn]));
+  // (v237) the dock: its own things (the station: two calls, its hull and its lights; the collar: two; the hoop: two;
+  // the joint's sparks: one) -- at most 7 calls and 6k triangles, in the aim and at the payoff, both screens, and drawn
+  console.log(`INFO  the dock's own share: ${JSON.stringify([res.shdOwn, seat.shdOwn])} (the satellite's at its payoff: ${JSON.stringify([res.shmOwn && res.shmOwn.calls, seat.shmOwn && seat.shmOwn.calls])} calls)`);
+  check("frame budget: the shuttle's dock (v237) -- in the aim (the station, the collar, the hoop) and at its payoff (docked, the joint's sparks, the station lit) its own things add at most 7 draw calls and 6k triangles, both screens -- and they ARE drawn in those frames",
+    [res, seat].every(r => r.shdOwn && r.shdOwn.aim.step === "aim" && r.shdOwn.aim.station && r.shdOwn.aim.hoop && r.shdOwn.aim.collar && r.shdOwn.lit.step === "lit" && r.shdOwn.lit.station && r.shdOwn.lit.sparks &&
+      [r.shdOwn.aim, r.shdOwn.lit].every(q => q.calls > 0 && q.calls <= 7 && q.tris <= 6000)), JSON.stringify([res.shdOwn, seat.shdOwn]));
   if (process.env.MEASURE) { check("frame budget measured", true); return; }
   const O = res.out;
   // 1. from where he is not at a venue, the venues cost (next to) nothing: on v178 they added
@@ -251,6 +282,11 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
     // and rolling out with the chute streaming at California, New York and London
     // (v236) the mission's payoff in orbit: held to the orbit's own budget
     "shuttle:mission": [835, 655000],
+    // (v237 r2) the dock's own: its measure (625 calls, 455k triangles, landscape chase, the lit) plus the same margins. The
+    // portrait seat frame (510) costs more than the satellite's (411) for the toy track (track.js) far below: the dock's
+    // seat camera looks across (20 deg down) where the satellite's looks down (50 deg), so the track enters the frustum
+    // behind the Earth's sphere -- 191 calls against 11 (probe: evidence/v237/r2/probe_calls2.txt)
+    "shuttle:dock": [675, 510000],
     "shuttle:reentry": [880, 500000], "shuttle:glide": [950, 705000], "shuttle:chute:ca": [740, 460000], "shuttle:chute:ny": [495, 450000], "shuttle:chute:ldn": [335, 546000],
   };
   const over = Object.entries(BUDGET).filter(([k, [c, t]]) => !O[k] || O[k].calls > c || O[k].tris > t)
