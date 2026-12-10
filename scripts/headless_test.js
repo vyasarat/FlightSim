@@ -1386,12 +1386,22 @@ const harnessMain = async () => {
       L.api.setThrottle(false);
       for (let i = 0; i < 60 * 10; i++) L.update(1 / 60);
       walk("climb");
-      for (let i = 0; i < 60 * 80 && !(sh.phase === "orbit" && sh.doors >= 1); i++) L.update(1 / 60);
-      walk(sh.phase === "orbit" ? "orbit" : "never reached orbit");
-      // (v236) the mission, each step read once as it begins, and the payoff at its flash
+      // (v239, A1 restaged) the satellite's doors open under his hold: the game's stick held through orbit's first
+      // moments (read once at the doors' step, half open), lifted when they are open; reached, or the walk says not
+      for (let i = 0; i < 60 * 80 && sh.phase !== "orbit"; i++) L.update(1 / 60);
+      for (let i = 0; i < 60 * 10 && sh.phase === "orbit" && sh.doors < 1; i++) { if (sh.m && sh.m.k && sh.m.k.ignore) L.api.clearStick(); else L.api.setStick(0, 0); L.update(1 / 60); if (sh.doors > 0.5 && seen[seen.length - 1] !== "mission:doors") walk("mission:doors"); }
+      L.api.clearStick();
+      walk(sh.phase === "orbit" && sh.doors >= 1 ? "orbit" : "never reached orbit with the doors open");
+      // (v236; v239, EDITED: the long satellite) each of its steps read once (the harness's staging door, shmSatStage,
+      // the step asserted current), and the payoff with the booster climbing and the picture arriving
       if (sh.phase === "orbit") {
-        for (let i = 0; i < 60 * (TUNE.shuttle.mission.aim.firstWait + 30) && !(sh.m && sh.m.step === "done" && sh.m.payT > 0.2); i++) { L.update(1 / 60); const st = sh.m && "mission:" + sh.m.step; if (st && seen[seen.length - 1] !== st) walk(st); }
-        walk("mission:payoff");
+        for (let n = 2; n <= 10; n++) { shmSatStage(n, n % 3); for (let i = 0; i < 30; i++) L.update(1 / 60); walk(sh.m && sh.m.k.i === n - 1 ? "mission:" + sh.m.step : "mission step " + n + " not reached"); }
+        const t = sh.m.k.rows[9].targets(sh.m)[0];
+        L.api.setTouch(t.x / innerWidth * 2 - 1, 1 - t.y / innerHeight * 2);
+        for (let i = 0; i < 60 * 6 && !sh.m.fired; i++) L.update(1 / 60);
+        L.api.clearStick();
+        for (let i = 0; i < 60 * 4; i++) L.update(1 / 60);
+        walk(sh.m.given ? "mission:payoff" : "mission payoff not reached");
       }
       // the way home (v235): each phase from the house to the pad, read once as it begins
       if (sh.phase === "orbit") {
@@ -1403,7 +1413,8 @@ const harnessMain = async () => {
       return { bad, seen };
     });
     check("audit: zero text in the space shuttle too -- on its pad, counting, climbing, in orbit, through every step of its mission (v236: the arm reaching, the lift, the aim, the let-go, the unfold, the payoff) and all the way home: the turn, the burn, re-entry, the glide, final, the roll-out and stopped (v235)",
-      shText.bad.length === 0 && shText.seen.join() === "pad,count,climb,orbit,mission:wait,mission:lift,mission:aim,mission:release,mission:unfold,mission:done,mission:payoff,turn,burn,reentry,glide,final,rollout,stopped", JSON.stringify(shText));
+      // (v239, EDITED: the long satellite's ten steps and its payoff, in place of v236's six)
+      shText.bad.length === 0 && shText.seen.join() === "pad,count,climb,mission:doors,orbit,mission:choose,mission:reach,mission:capture,mission:lift,mission:antennas,mission:wings,mission:release,mission:back,mission:booster,mission:payoff,turn,burn,reentry,glide,final,rollout,stopped", JSON.stringify(shText));
     // (v238) the shuttle's mission screen, a walked state both ways up: opened as he opens it (the vehicles, the shuttle's card)
     const msText = [];
     for (const [w, h] of [[1180, 820], [820, 1180]]) {
@@ -6230,6 +6241,7 @@ const harnessMain = async () => {
     ["./shuttle_apron_checks", { newPage, check }],  // (SPEED) the apron trucks (F2)
     ["./shuttle_mission_checks", { newPage, check }], // v236: the shuttle's first mission -- the arm, the satellite, the spot, the let-go; the framework; Q-41 (m)
     ["./shuttle_dock_checks", { newPage, check }],    // v237: its second mission -- the dock: the slide, the hoop, the join, the station lit; A1-A9, Q-43 (b)
+    ["./shuttle_sat_checks", { newPage, check, beat }], // v239: the satellite rebuilt long -- the kit, the ten steps, the ladder, the house, the touch law, the sight
     ["./shuttle_picker_checks", { newPage, check }],  // v238: the shuttle's mission screen -- a card per mission, the tap rule, the relaunch; A1-A8
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view
     ["./sledride_checks", { newPage, check }],

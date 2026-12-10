@@ -214,7 +214,10 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     check("shuttle dock DK1: and 30 s on nothing changes and nothing is left on -- undocked, the drawn offset EXACTLY zero (the model at sh.P), the collar folded, the clunk and the chime once each, the station drifting off lit; never the rocket's station drawn beside it",
       r1.every(r => r.after.step === "home" && r.after.undocked && r.after.off.every(v => v === 0) && r.after.model === 0 && r.after.ext === 0 && r.after.sounds.clunk === 1 && r.after.sounds.chime === 1 && r.after.drifting && r.both === 0 && r.ours > 0),
       JSON.stringify(r1.map(r => ({ after: r.after, both: r.both, ours: r.ours }))));
-    const sat = await page.evaluate(() => { const M = TUNE.shuttle.mission, K = M.dock; return { dock: K.startAfter + K.closeT, sat: M.startAfter + M.sat.liftT }; });
+    // (v239, EDITED: the satellite rebuilt long has no passive wait -- he acts from step 1 -- so its TUNE numbers are gone;
+    // the bound is v236-v238's satellite wait + lift, read at 9eb9683: TUNE.shuttle.mission.startAfter 0.4 + sat.liftT 3.5)
+    const V238_SAT_WAIT_LIFT = 0.4 + 3.5;
+    const sat = await page.evaluate((bound) => { const K = TUNE.shuttle.mission.dock; return { dock: K.startAfter + K.closeT, sat: bound }; }, V238_SAT_WAIT_LIFT);
     check(`shuttle dock DK1 (A9): the passive time from the doors open to the hoop up -- wait + close, ${sat.dock} s in TUNE, no longer than the satellite's wait + lift (${sat.sat} s) -- and so measured in every flight (within the two frames between the doors' last step and the hoop's first drawing)`,
       sat.dock <= sat.sat && r1.every(r => r.passive > 0 && r.passive <= sat.dock + 2.5 / 60), JSON.stringify({ sat, measured: r1.map(r => r.passive) }));
     beat("DK1");
@@ -935,9 +938,12 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
       // R4c: a dock cut short by the house in the close; the NEXT mission's window (the satellite's) frames his own bay
       D.toOrbit({ chase: false }); D.toStep("close", 40); L.update(1 / 60); shHome();
       for (let i = 0; i < 60 * 30 && !(sh.phase === "turn" && sh.doors <= 0.5); i++) L.update(1 / 60);
+      // (v239, EDITED: the satellite rebuilt long) its doors under his hold (lifted once if a finger was down as it
+      // began, then held), on to the choice with the three in the bay, 2 s on; the middle one on the glass
       H.toOrbit({ chase: false, key: "satellite" });
-      for (let i = 0; i < 60 * 40 && !(sh.m && sh.m.step === "aim" && sh.m.t >= 0.5); i++) { L.update(1 / 60); if (shmAftView()) out.c.worst = Math.max(out.c.worst, Math.round(C.position.distanceTo(sh.P))); }
-      const q = shm.built.satellite.sat.position.clone().project(C); out.c.onGlass = Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && q.z < 1; out.c.dockDrawn = D.B().station.visible;
+      for (let i = 0; i < 60 * 40 && !(sh.m && sh.m.step === "choose" && sh.m.k.stepT[1] >= 2); i++) { if (sh.m && sh.m.step === "doors") { if (sh.m.k.ignore) L.api.clearStick(); else L.api.setStick(0, 0); } else L.api.clearStick(); L.update(1 / 60); if (shmAftView()) out.c.worst = Math.max(out.c.worst, Math.round(C.position.distanceTo(sh.P))); }
+      L.api.clearStick(); out.c.step = sh.m && sh.m.step;
+      const q = shm.built.satellite.sats[1].position.clone().project(C); out.c.onGlass = out.c.step === "choose" && shm.built.satellite.sats[1].visible && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && q.z < 1; out.c.dockDrawn = D.B().station.visible;
       // R4d: from the seat, the house in the close, the aim and the join: the window shut from the frame after, his body hidden
       for (const st of ["close", "aim", "join"]) {
         D.toOrbit({ chase: false }); H.until(() => sh.m && sh.m.step === st && sh.m.t >= 0.2, 70);
@@ -950,7 +956,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
       }
       return out;
     });
-    check("shuttle dock DK14 (R4c): after a dock the house cut short in the close, the next mission's seat window frames his own bay -- the camera never further than 150 m from him, the satellite on the glass, nothing of the dock drawn",
+    check("shuttle dock DK14 (R4c; v239, EDITED: the satellite's window read at its choice, the three in the bay): after a dock the house cut short in the close, the next mission's seat window frames his own bay -- the camera never further than 150 m from him, the satellite on the glass, nothing of the dock drawn",
       r14cd.c.worst > 0 && r14cd.c.worst < 150 && r14cd.c.onGlass && !r14cd.c.dockDrawn, JSON.stringify(r14cd.c));
     check("shuttle dock DK14 (R4d): from the seat, the house pressed in the close, the aim and the join -- the dock's window open before (his ship drawn in it), shut from the frame after the press and his own body hidden again, for the 3 s after, still in the seat",
       r14cd.d.length === 3 && r14cd.d.every(r => r.before.win && r.before.orb && r.n > 60 && r.open === 0 && r.drawn === 0 && r.view === "seat"), JSON.stringify(r14cd.d));

@@ -981,6 +981,49 @@
     pointer-events: none;
   }
   #progressStrip.hidden { display: none; }   /* (v235) not the space shuttle's */
+  /* v239: the mission kit's displays (missionkit.js) -- the strip across the top, the target rings, the sight, the ghost
+     hand. None is a button and none takes a touch; the strip's pictures are not round (a button is), the current one
+     glows cyan (not the house's gold ring, not a button's pulse), a done one is stamped with a gold star. */
+  .mkHidden { display: none !important; }
+  #mkStrip { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
+  /* (v239 r2) flat pictures on a band -- no frame, no fill, no ring round any one (nothing like a button); the current
+     one big and glowing cyan round its own shape */
+  #mkStrip .mkBand { position: absolute; background: rgba(10,16,26,.5); border-radius: 4px; }
+  #mkStrip .mkIcon { position: absolute; }
+  #mkStrip .mkIcon > svg { position: absolute; left: 4%; top: 4%; width: 92%; height: 92%; }
+  #mkStrip .mkIcon.cur > svg:first-child { filter: drop-shadow(0 0 3px #5ff1ff) drop-shadow(0 0 9px rgba(95,241,255,.85)); }
+  #mkStrip .mkIcon.done > svg:first-child { opacity: .5; }
+  #mkStrip .mkIcon .mkStar { display: none; left: auto; top: auto; right: -16%; bottom: -16%; width: 60%; height: 60%; }
+  #mkStrip .mkIcon.done .mkStar { display: block; }
+  #mkLayer { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 6; pointer-events: none; overflow: visible; }
+  #mkLayer .mkRing .e { fill: none; stroke: rgba(15,18,24,.75); stroke-width: 12px; }
+  #mkLayer .mkRing .l { fill: none; stroke: #f2f4f7; stroke-width: 6px; }
+  #mkCueHold .edge { fill: none; stroke: rgba(15,18,24,.75); stroke-width: 16px; }
+  #mkCueHold .base { fill: rgba(95,241,255,.14); stroke: rgba(95,241,255,.35); stroke-width: 6px; }
+  #mkCueHold .fill { fill: none; stroke: #5ff1ff; stroke-width: 11px; stroke-linecap: round; }
+  #mkCueTap .pop { fill: none; stroke: #f2f4f7; stroke-width: 5px; }
+  #mkCueTrack .edge { fill: none; stroke: rgba(15,18,24,.55); stroke-width: 16px; stroke-linecap: round; }
+  #mkCueTrack .line { fill: none; stroke: rgba(95,241,255,.5); stroke-width: 8px; stroke-linecap: round; stroke-dasharray: 2 14; }
+  #mkCueTrack .chev { fill: #5ff1ff; stroke: #0f1218; stroke-width: 2.5px; stroke-linejoin: round; }
+  #mkCueTo .sedge { fill: none; stroke: rgba(15,18,24,.7); stroke-width: 12px; }
+  #mkCueTo .socket { fill: rgba(95,241,255,.14); stroke: #5ff1ff; stroke-width: 6px; stroke-dasharray: 12 8; }
+  #mkCueTo .handle .hb { fill: #f2f4f7; stroke: #23282f; stroke-width: 4px; }
+  #mkCueTo .handle .hd { fill: #5ff1ff; stroke: #23282f; stroke-width: 3px; }
+  #mkCueDest .bull { fill: none; stroke: #5ff1ff; stroke-width: 7px; }
+  #mkCueDest .bull + .bull { fill: #5ff1ff; stroke: #0f1218; stroke-width: 3px; }
+  #mkSight .bg { fill: rgba(10,18,32,.62); stroke: #f2f4f7; stroke-width: 5; }
+  #mkSight .ticks { stroke: #f2f4f7; stroke-width: 5; stroke-linecap: round; }
+  /* (v239 r3) one vocabulary for "drag it to": the sight's ring is step 3's dashed socket, its mark step 3's handle */
+  #mkSight .bigEdge { fill: none; stroke: rgba(15,18,24,.7); stroke-width: 12; }
+  #mkSight .big { fill: rgba(95,241,255,.14); stroke: #5ff1ff; stroke-width: 6; stroke-dasharray: 12 8; }
+  #mkSight.green .big { fill: rgba(54,196,106,.22); stroke: #36c46a; stroke-dasharray: none; }
+  #mkSight .snares path { fill: none; stroke: #ffd23e; stroke-width: 6; stroke-linecap: round; }
+  #mkSight.green .snares path { stroke: #36c46a; }
+  #mkSight .mark .hb { fill: #f2f4f7; stroke: #23282f; stroke-width: 4px; }
+  #mkSight .mark .hd { fill: #5ff1ff; stroke: #23282f; stroke-width: 3px; }
+  #mkSight.green .mark .hd { fill: #36c46a; }
+  #mkGhost .rip { fill: none; stroke: #f2f4f7; stroke-width: 4; }
+  #mkGhost .trail { fill: none; stroke: rgba(242,244,247,.7); stroke-width: 6; stroke-dasharray: 2 12; stroke-linecap: round; }
   #progressStrip .rail {
     position: absolute;
     top: 12px; left: 0; right: 0;
@@ -1178,6 +1221,26 @@
 <div id="photo" aria-hidden="true"><div class="frame"><img id="photoImg" alt=""></div></div>
 <div id="flash" aria-hidden="true"></div>
 <div id="bigNum" aria-hidden="true"></div>
+<!-- v239: the mission kit's displays (missionkit.js; shown only in a mission that uses the kit) -->
+<div id="mkStrip" class="mkHidden" aria-hidden="true"></div>
+<svg id="mkLayer" class="mkHidden" aria-hidden="true">
+  <g class="mkRing" style="display:none"><circle class="e" r="40"/><circle class="l" r="40"/></g>
+  <g class="mkRing" style="display:none"><circle class="e" r="40"/><circle class="l" r="40"/></g>
+  <g class="mkRing" style="display:none"><circle class="e" r="40"/><circle class="l" r="40"/></g>
+  <g id="mkCueHold" class="mkHidden"><circle class="edge" r="40"/><circle class="base" r="40"/><circle class="fill" r="40" transform="rotate(-90)"/></g>
+  <g id="mkCueTap" class="mkHidden"><circle class="pop" r="40"/><circle class="pop" r="40"/><circle class="pop" r="40"/></g>
+  <g id="mkCueTrack" class="mkHidden"><path class="edge" d="M0 0"/><path class="line" d="M0 0"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/></g>
+  <g id="mkCueTo" class="mkHidden"><circle class="sedge" r="40"/><circle class="socket" r="40"/><g class="handle"><circle class="hb" r="20"/><circle class="hd" r="8"/></g></g>
+  <g id="mkCueDest" class="mkHidden"><circle class="bull" r="30"/><circle class="bull" r="12"/></g>
+  <g id="mkSight" class="mkHidden">
+    <circle class="bg" r="100"/>
+    <path class="ticks" d="M0 -96 V-70 M0 96 V70 M-96 0 H-70 M96 0 H70"/>
+    <circle class="bigEdge" r="30"/><circle class="big" r="30"/>
+    <g class="snares"><path d="M0 -44 Q30 -40 40 -14"/><path d="M38 22 Q28 46 0 46"/><path d="M-38 22 Q-46 -6 -26 -36"/></g>
+    <g class="mark"><circle class="hb" r="20" vector-effect="non-scaling-stroke"/><circle class="hd" r="8" vector-effect="non-scaling-stroke"/></g>
+  </g>
+  <g id="mkGhost" class="mkHidden"><path class="trail" d="M0 0"/><circle class="rip" r="10"/><g class="hand"><path transform="translate(0 8)" d="M-8 0 Q-8 -8 0 -8 Q8 -8 8 0 L8 34 L26 30 Q36 30 36 40 L36 70 Q36 92 14 92 L-6 92 Q-24 92 -28 74 L-36 46 Q-38 38 -30 36 Q-22 34 -18 44 L-8 56 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="5" stroke-linejoin="round"/></g></g>
+</svg>
 <button id="speedBtn" class="roundBtn hidden" aria-hidden="true" data-step="3"><svg viewBox="0 0 32 46" fill="none" stroke="#f2f4f7" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="c1" d="M8 40 l8 -6 8 6" /><path class="c2" d="M8 33 l8 -6 8 6" /><path class="c3" d="M8 26 l8 -6 8 6" /><path class="c4" d="M8 19 l8 -6 8 6" /><path class="c5" d="M8 12 l8 -6 8 6" /></svg></button>
 <button id="fastBtn" class="roundBtn" aria-hidden="true">
   <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
@@ -1810,6 +1873,7 @@
 <script src="js/monster.js"></script>
 <script src="js/heavy.js"></script>
 <script src="js/shuttle.js"></script>
+<script src="js/missionkit.js"></script>
 <script src="js/shuttlemission.js"></script>
 <script src="js/sledride.js"></script>
 <script src="js/crane.js"></script>

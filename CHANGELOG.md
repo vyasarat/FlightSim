@@ -10,6 +10,59 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v239 (2026-12-08): the satellite mission, rebuilt long
+
+The satellite mission is now ten things he does himself, one after another, with a row of little pictures across the
+top of the screen showing all ten (flat pictures on a dark band, not buttons): the one he is on is big and glowing, each
+one done gets a gold star. In orbit he holds a finger down and the bay doors creep open (about four seconds of holding,
+a ring filling round as he holds). Three satellites sit in the bay -- a gold box, a blue one with a dish, a silver drum
+-- and he taps the one he wants (any of the three, from the very first go); from then on it is lit, with a soft halo
+for a moment, and the other two go dim. He drags the robot arm's hand, which carries a round handle, to a socket drawn
+on his satellite's pin; a drawn round sight then comes up beside the picture with the same round handle in it, pulsing,
+and he drags it into the same dashed socket -- it turns green and the hand closes on the pin. Then he pulls along a drawn
+track with running arrows and the arm lifts the satellite up the picture out of the bay: it moves only while his finger
+is down and pulled along the track; let go and it stops where it is (it never drops back), pull again and it carries
+on. He taps each of its three folded antennas (red ball) and each springs up (green ball); he pulls along each wing's
+track the same way -- it unrolls only while he pulls, starting from a ring near the wing's root (at
+three tenths of the way out, `wings.ringAt` 0.3, was 0.4, so its track is drawn long enough) -- one wing and then the other, the camera turning to each in turn
+(the drum drops its skirt of blue cells in two halves, seen from a little below, close). He holds on the hand and it
+opens; he drags the shuttle down the picture to a target ring behind it (putting his finger down on the target itself
+works as well as anywhere); then he holds the satellite and a big 3-2-1 counts down, drawn clear of his finger, of
+the satellite, of the strip and of every button on the screen (placed each time it comes up; full size on the iPad both
+ways (apart from the portrait iPad's chase view of the gold and blue ones, a little smaller as before) and on the landscape phone; on a narrow portrait phone the 3 and the 2 come up a little smaller, the game's own
+smaller size, because at full size the 3 is as wide as the gap between the two top button columns) -- lift his finger and it waits, put it back and it counts from 3 again. It fires: a big flame under it,
+the camera low behind his ship, and the satellite climbs away up the picture, getting smaller, until it is a bright star
+that stays; then the camera comes close on a picture of the Earth on the bay's control screen.
+
+Brisk, the parent's word: no held pull and no hold takes longer than about five seconds -- the lift, each wing and each
+skirt half about 4.3 s of pulling from rest, the doors and the release 4.3 s of holding, the count 4.8 s, the reach, the
+sight and the slide back each well under five at a full drag (all measured, every screen, both views). Every pull's
+track lies wholly inside the picture he can see, both its ends, on phones both ways and the iPad both ways; the second
+wing's track is drawn only once the camera has settled on that wing. The wings and the skirt are framed close: each
+skirt half's own drop on the screen is at least 90 px on the iPad both ways and on the portrait phone. On the landscape
+phone the picture is about 205 px tall, and two things are short there: the lift travels about 100 px up it, a named
+exception of the parent's (2026-12-09: he plays on the iPad); and the skirt's halves drop about 54 px, the parent's
+named exception too (2026-12-10, like the lift's: at least 52 px on a picture that short; the landscape phone's wings are
+still judged at their own 90 px). No check is red. His drag never turns the shuttle during the
+mission (the look around is his again at the end). The house stays steady (not pulsing) all the way through, and it
+still takes him home at any moment; the next satellite flight then starts again from the doors. Nothing can go wrong and
+nothing runs out: if he stops, the thing to touch pulses harder, then a see-through hand shows him the move (on the lift
+and the wings it presses and keeps pulling, as he must), and after a minute the game does the step with him, slowly,
+from wherever he left it (never under his finger; at the choice it picks the gold satellite). The help's "camera moves
+in" rung of earlier rounds is gone: it barely moved the picture. The dock mission is unchanged.
+
+How long it takes, measured by scripted plays (a script measures what it measures; only the playtest can say what a
+four-year-old takes): done as fast as the game allows (no looking, a quick finger, each pull held) 75-80 s; a
+competent play (a 1.5 s look at each step, a steady finger) 89-94 s; a slow play that waits for the see-through hand at
+every step before doing it 324-334 s; hands-off, the help doing every step, 674 s. Each job is meant as a brisk act
+of about two minutes; the parent's plan (2026-12-09) is that length comes from a FLIGHT that strings three or four
+different acts together with a short steering leg between them, built after the remaining acts (dock and unload at the
+station, the telescope, the tumbling satellite, a jetpack ride) ship one release each.
+
+APPROVED BY THE PARENT (2026-12-09): his drag does not turn the ship during the mission; from the seat he sees the
+mission's view until the tenth star; the house mid-mission means the next flight starts again at step 1; after a minute
+of nothing at the choice the help picks the gold satellite; the lift and the wings move only while he pulls.
+
 ## v238 (2026-12-08): the shuttle's mission picker
 
 When he picks the space shuttle, the New York / California screen no longer comes up. Instead there is one big picture

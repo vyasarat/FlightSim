@@ -226,7 +226,10 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         if (!sh.m || sh.m.key !== m.key) { out.push(`shuttleMission/${m.key}: its card, but orbit began with ${sh.m ? sh.m.key : "none"}`); continue; }
         const before = snapshot(), p0 = L.flags.shmPayoffs || 0, live0 = liveNear();
         let liveMax = live0;
-        for (let i = 0; i < 60 * 60 && (L.flags.shmPayoffs || 0) === p0; i++) { L.update(1 / 60); if (i % 15 === 0) liveMax = Math.max(liveMax, liveNear()); }
+        // (v239, EDITED: the satellite rebuilt long) hands-off the help completes it in its own exact time (shmSatHandsOff:
+        // each step's t4, its help, its payoff) -- the bound is that sum and a second; the dock's 60 s as before
+        const handsOffT = m.key === "satellite" ? shmSatHandsOff(SHM_SAT_KINDS[TUNE.shuttle.mission.sat.choose.pick]) + 1 : 60;
+        for (let i = 0; i < 60 * handsOffT && (L.flags.shmPayoffs || 0) === p0; i++) { L.update(1 / 60); if (i % 15 === 0) liveMax = Math.max(liveMax, liveNear()); }
         if (liveMax > live0) out.push(`shuttleMission/${m.key}: BLOCKS -- live solids round him ${live0} -> ${liveMax}`);
         // (round 2) the read can see: one solid planted 50 m from him is counted, and gone again when taken out
         const pb = addSolidBox(st.x + 50, st.y - 4, st.z, 4, 4, st.y + 4, null, "building"), withPlant = liveNear();
@@ -234,7 +237,7 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         liveSeen.push({ key: m.key, live0, liveMax, withPlant, after: liveNear() });
         if (withPlant !== liveMax + 1) out.push(`shuttleMission/${m.key}: the live-solid read is blind -- a solid planted 50 m away read ${withPlant} against ${liveMax}`);
         for (let i = 0; i < 60 * 5; i++) L.update(1 / 60);
-        if ((L.flags.shmPayoffs || 0) === p0) out.push(`shuttleMission/${m.key}: no payoff hands-off in 60 s`);
+        if ((L.flags.shmPayoffs || 0) === p0) out.push(`shuttleMission/${m.key}: no payoff hands-off in ${handsOffT.toFixed(1)} s`);
         compare(before, snapshot(), "shuttleMission/" + m.key, m.button);
         missionsSeen++;
       }

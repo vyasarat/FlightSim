@@ -50,7 +50,9 @@ Ask these, in this order, and stop at the first one that blocks:
 5. **Was it asked for?** Changing a control mapping, adding a permanent HUD
    element or a second button to one feature, anything that persists or counts,
    reworking a shipped feature, or a new dependency all need the parent's yes
-   first. Flag any that slipped in.
+   first. Flag any that slipped in. On a PLAN, read the brief beside it and name every
+   control the plan adds that the brief does not (v238's way-back tile came from a plan
+   amendment, not the parent, and cost a round); never propose one in an amendment.
 
 Report exactly this, and nothing else:
 
