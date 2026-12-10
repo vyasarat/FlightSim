@@ -48,7 +48,11 @@ really in; and a fix with two parts gets a red for EACH: take one part out in a 
 ship could not reach the helicopter it was "never sailing through"), every number in `TUNE`, work on `cockpit-3d`, bump `CACHE_NAME`, write the
 CHANGELOG paragraph and the PLAYTEST prediction, do not commit to `main`, do not deploy.
 Ask it to report: the diff summary, the check failing before and passing after, anything
-it cut or was unsure of.
+it cut or was unsure of, and EVERY existing check whose measurement, floor or staging moved --
+a changed measurement that turns a check green is "in order to pass" (v239: the skirt was
+judged on its drawn guide track, reported as "no expected value edited", and cost a round).
+A check across screens runs the iPad both ways, 1024x768 and 820x1180: he plays on it (v239:
+the seat framing ran two phones and passed while the strip covered the satellite on the iPad).
 
 ## 3. The inner loop — fast judges, run by the subagent until green
 
