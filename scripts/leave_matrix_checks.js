@@ -137,9 +137,19 @@ const MODES = [
   { id: "shuttlePad",   kind: "shuttle",   card: "shuttle",     say: "the space shuttle on its pad, mid-count, its main engines lit (v235)" },
   { id: "shuttleClimb", kind: "shuttle",   card: "shuttle",     say: "the space shuttle climbing on its boosters (its roar up) (v235)" },
   { id: "shuttleOrbit", kind: "shuttle",   card: "shuttle",     say: "the space shuttle in orbit, the doors open, the house up (v235)" },
-  // (v236) its first mission: the satellite held up on the arm with the spot glowing; and lit, at the payoff's flash
-  { id: "shuttleMissionAim", kind: "shuttle", card: "shuttle",   say: "the space shuttle's mission: the satellite up on the arm, the spot glowing (v236)" },
-  { id: "shuttleMissionLit", kind: "shuttle", card: "shuttle",   say: "the space shuttle's mission at its payoff: the flash, the sparks, the satellite lit (v236)" },
+  // (v239, A12 f: v236's two rows replaced) its first mission rebuilt long: a row at every one of its ten steps, mid-gesture
+  // where the step has one, and its payoff
+  { id: "shuttleSat01Doors", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the bay doors half open under his hold (v239)" },
+  { id: "shuttleSat02Choose", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the three satellites standing in the bay, to choose from (v239)" },
+  { id: "shuttleSat03Reach", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the arm's hand moved by his drag toward the gold one (v239)" },
+  { id: "shuttleSat04Capture", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the arm-eye sight open, its mark moved by his drag (v239)" },
+  { id: "shuttleSat05Lift", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the satellite half lifted out on the arm (v239)" },
+  { id: "shuttleSat06Antennas", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the satellite held up, its antennas folded (v239)" },
+  { id: "shuttleSat07Wings", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: a solar wing half unrolled by his drag (v239)" },
+  { id: "shuttleSat08Release", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the snares opening under his held finger (v239)" },
+  { id: "shuttleSat09Back", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the ship slid back toward the safe ring (the drawn offset on) (v239)" },
+  { id: "shuttleSat10Count", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the 3-2-1 counting under his finger on the satellite (v239)" },
+  { id: "shuttleSatLit", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the booster climbing away, the picture arriving on the control screen (v239)" },
   // (v237) its second mission, the dock: slid under the station (the drawn offset on), rising the last metres, docked and lit
   { id: "shuttleDockAim",  kind: "shuttle", card: "shuttle",     say: "the space shuttle's dock: slid under the station, the hoop up (v237)" },
   { id: "shuttleDockJoin", kind: "shuttle", card: "shuttle",     say: "the space shuttle's dock: rising the last metres to the port (v237)" },
@@ -164,8 +174,17 @@ const NO_OWN_TONE = {
   planeParked: "parked and still: the engine voice is at its floor (engines.js engUpdate: out 0.0002 under level 0.015) and nothing else of the plane sounds",
   london: "parked and still in the car: no tyres (car.js:1190 needs speed > 2), the engine at its floor",
   shuttleOrbit: "in orbit its engines are cut (the tank went at the edge of space): nothing of the shuttle sounds (shuttle.js shUpdate)",
-  shuttleMissionAim: "in orbit, the engines cut: the mission's sounds are one-shots (the clank, the beep, the chime) and none holds a tone (shuttlemission.js)",
-  shuttleMissionLit: "in orbit, the engines cut: the mission's sounds are one-shots (the clank, the beep, the chime) and none holds a tone (shuttlemission.js)",
+  shuttleSat01Doors: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
+  shuttleSat02Choose: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
+  shuttleSat03Reach: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
+  shuttleSat04Capture: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
+  shuttleSat05Lift: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
+  shuttleSat06Antennas: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
+  shuttleSat07Wings: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
+  shuttleSat08Release: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
+  shuttleSat09Back: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
+  shuttleSat10Count: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
+  shuttleSatLit: "in orbit, the engines cut: the satellite's sounds are one-shots (the clank, the clunk, the boings, the chimes, the whoosh) and none holds a tone (shuttlemission.js; v239)",
   shuttleDockAim: "in orbit, the engines cut: the dock's sounds are one-shots (the clunk, the chime) and none holds a tone (shuttlemission.js)",
   shuttleDockJoin: "in orbit, the engines cut: the dock's sounds are one-shots (the clunk, the chime) and none holds a tone (shuttlemission.js)",
   shuttleDockLit: "in orbit, the engines cut: the dock's sounds are one-shots (the clunk, the chime) and none holds a tone (shuttlemission.js)",
@@ -201,7 +220,8 @@ const SOURCE_TONES = ["policeSiren", "policeSirenB", "demo", "lsRoar", "lsRoar2"
 const DISTANCE_TONES = ["hbCrane", "seaPlane", "evRace", "evComet", "mtRoar"];   // (mtRoar: the arena truck idles, heard by distance, monstertruck.js:503)
 // Every file that writes the big numeral (countdownTo / setBigNum); its "am I counting?" is asked in the page
 const COUNTER_FILES = ["crane.js", "fireworksbarge.js", "launchsite.js", "monstertruck.js", "rocketsled.js", "lock.js",
-                       "police.js", "marsbase.js", "race.js", "setpieces.js", "shuttle.js"];
+                       "police.js", "marsbase.js", "race.js", "setpieces.js", "shuttle.js",
+                       "shuttlemission.js"];   // (v239) the satellite's booster 3-2-1 (spCountStep "shuttleMission"; asked via sh.m.counting)
 
 // ---- what is left today. Key: "<mode>/<exit>[<point>]/<kind>/<what>", optionally "<orientation>:" first.
 // <point>: "" after the exit, ":mid" during it, ":next" at the next clean start, ":on" after he carries on.
@@ -256,8 +276,17 @@ const KNOWN = {
   "rocket/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "shuttleClimb/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
   "shuttleOrbit/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
-  "shuttleMissionAim/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v236: the orbit's own blink, the mission on)
-  "shuttleMissionLit/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v236: the orbit's own blink, the mission on)
+  "shuttleSat01Doors/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
+  "shuttleSat05Lift/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
+  "shuttleSat02Choose/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
+  "shuttleSat03Reach/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
+  "shuttleSat04Capture/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
+  "shuttleSat06Antennas/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
+  "shuttleSat07Wings/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
+  "shuttleSat08Release/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
+  "shuttleSat09Back/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
+  "shuttleSat10Count/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
+  "shuttleSatLit/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
   "shuttleDockAim/bang:mid/model/his model hidden": REASSEMBLY_FRAME,      // (v237: the orbit's own blink, the dock on)
   "shuttleDockJoin/bang:mid/model/his model hidden": REASSEMBLY_FRAME,     // (v237: the orbit's own blink, the dock on)
   "shuttleDockLit/bang:mid/model/his model hidden": REASSEMBLY_FRAME,      // (v237: the orbit's own blink, the dock on)
@@ -282,8 +311,17 @@ const NA_PIN = {
     "race/race", "rocket/globe", "rocket/own", "rocket/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
     "shuttleClimb/eject", "shuttleClimb/globe", "shuttleClimb/own", "shuttleClimb/race", "shuttleOrbit/eject", "shuttleOrbit/globe",
     "shuttleOrbit/own", "shuttleOrbit/race", "shuttlePad/bang",
-    "shuttleMissionAim/eject", "shuttleMissionAim/globe", "shuttleMissionAim/own", "shuttleMissionAim/race",
-    "shuttleMissionLit/eject", "shuttleMissionLit/globe", "shuttleMissionLit/own", "shuttleMissionLit/race",
+    "shuttleSat01Doors/eject", "shuttleSat01Doors/globe", "shuttleSat01Doors/own", "shuttleSat01Doors/race",
+    "shuttleSat02Choose/eject", "shuttleSat02Choose/globe", "shuttleSat02Choose/own", "shuttleSat02Choose/race",
+    "shuttleSat03Reach/eject", "shuttleSat03Reach/globe", "shuttleSat03Reach/own", "shuttleSat03Reach/race",
+    "shuttleSat04Capture/eject", "shuttleSat04Capture/globe", "shuttleSat04Capture/own", "shuttleSat04Capture/race",
+    "shuttleSat05Lift/eject", "shuttleSat05Lift/globe", "shuttleSat05Lift/own", "shuttleSat05Lift/race",
+    "shuttleSat06Antennas/eject", "shuttleSat06Antennas/globe", "shuttleSat06Antennas/own", "shuttleSat06Antennas/race",
+    "shuttleSat07Wings/eject", "shuttleSat07Wings/globe", "shuttleSat07Wings/own", "shuttleSat07Wings/race",
+    "shuttleSat08Release/eject", "shuttleSat08Release/globe", "shuttleSat08Release/own", "shuttleSat08Release/race",
+    "shuttleSat09Back/eject", "shuttleSat09Back/globe", "shuttleSat09Back/own", "shuttleSat09Back/race",
+    "shuttleSat10Count/eject", "shuttleSat10Count/globe", "shuttleSat10Count/own", "shuttleSat10Count/race",
+    "shuttleSatLit/eject", "shuttleSatLit/globe", "shuttleSatLit/own", "shuttleSatLit/race",
     "shuttleDockAim/eject", "shuttleDockAim/globe", "shuttleDockAim/own", "shuttleDockAim/race",
     "shuttleDockJoin/eject", "shuttleDockJoin/globe", "shuttleDockJoin/own", "shuttleDockJoin/race",
     "shuttleDockLit/eject", "shuttleDockLit/globe", "shuttleDockLit/own", "shuttleDockLit/race",
@@ -293,7 +331,7 @@ const NA_PIN = {
     "yacht/globe", "yacht/own", "yacht/race"],
   landscape: [
     "astro/eject", "crane/eject", "dad/eject", "dad/picker", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
-    "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleMissionAim/eject", "shuttleMissionLit/eject", "shuttleDockAim/eject", "shuttleDockJoin/eject", "shuttleDockLit/eject"],
+    "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleSat01Doors/eject", "shuttleSat02Choose/eject", "shuttleSat03Reach/eject", "shuttleSat04Capture/eject", "shuttleSat05Lift/eject", "shuttleSat06Antennas/eject", "shuttleSat07Wings/eject", "shuttleSat08Release/eject", "shuttleSat09Back/eject", "shuttleSat10Count/eject", "shuttleSatLit/eject", "shuttleDockAim/eject", "shuttleDockJoin/eject", "shuttleDockLit/eject"],
 };
 
 // ===========================================================================
@@ -536,9 +574,14 @@ async function install(cfg) {
     // (v235 round 3) the home arrow, which the shuttle points at its next ring: up only where its owner wants it -- in the
     // shuttle only while shArrowAt names a point; out of it, never on the ground (main.js updateHomeArrow)
     if (k === "shuttle" && seen(el.homeArrow) && !shArrowAt()) b("shuttle arrow left up", "the home arrow up in the shuttle with no ring to point at (" + sh.phase + ")");
-    // (v236) the shuttle's mission: nothing of it drawn with none on (the satellite, the spot, the flash, the sparks, the glow)
+    // (v236) the shuttle's mission: nothing of it drawn with none on. (v239) The satellite's world things by its own list
+    // (B.things: the three satellites, the control screen, the ring and its edge, the sun's sweep, the flame, the star,
+    // the glow) and EVERY DOM node of the mission kit by name (MK_NODE_IDS: the strip, the rings' layer, the sight, the
+    // ghost hand), and the count's digit if the mission's
     if (typeof shm !== "undefined" && shm.built && shm.built.satellite && !(k === "shuttle" && sh.m)) {
-      const MB = shm.built.satellite, left = [["satellite", MB.sat], ["spot", MB.spotRing], ["spot glow", MB.spotGlow], ["flash", MB.flash], ["sparks", MB.sparks], ["tip glow", MB.tipGlow]].filter(([, o]) => shownObj(o)).map(([n]) => n);
+      const MB = shm.built.satellite, left = MB.things.filter(([, o]) => shownObj(o)).map(([n]) => n);
+      for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && !e.classList.contains("mkHidden") && getComputedStyle(e).display !== "none") left.push("the kit's #" + id); }
+      if (typeof mk !== "undefined" && (mk.sightOn || mk.stripOn || mk.layerOn || mk.ghostOn)) left.push("the kit's flags on");
       // (B-6, round 3) and what the mission hides or calms put back: the Moon and Mars drawn, the house pulsing again
       if (typeof BODIES !== "undefined") for (const bd of BODIES) if (!bd.dock && bd.mesh && !bd.mesh.visible) left.push("the body " + (bd.name || "?") + " hidden");
       if (el.skipBtn && el.skipBtn.hasAttribute("data-calm")) left.push("the house kept calm");
@@ -668,6 +711,9 @@ async function install(cfg) {
   // ---- the rows' setups, and each one's proof that he got there
   const finger = (n, x, y) => step(n, () => L.api.setStick(x || 0, y || 0));
   const numUp = () => el.bigNum.classList.contains("on");
+  // (v239) the satellite at step `st`, in orbit, the house up; a node of its kit drawn
+  const satOn = (st) => sh.phase === "orbit" && !!sh.m && sh.m.key === "satellite" && sh.m.step === st && (() => { try { return !!L.BUTTONS.skipBtn.when(); } catch (e) { return false; } })();
+  const kitUp = (id) => { const e = document.getElementById(id); return !!e && !e.classList.contains("mkHidden") && getComputedStyle(e).display !== "none"; };
   const SETUP = {
     plane() { L.api.setVehicle("prop"); L.api.teleportAirborne(1200, 0, 320, 0); step(20); finger(40, 0, -1); st.pitch = -30; step(4); },
     planeParked() { L.api.setVehicle("prop"); L.api.spawnAt(0, 0); step(30); },
@@ -767,15 +813,17 @@ async function install(cfg) {
     // chosen through the card's own step (shmChoose), replacing the pin on the pool's memory
     shuttlePad(key) { L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ closeScreens(); step(10); shmChoose(key === "dock" ? "dock" : "satellite"); L.api.setThrottle(true); for (let i = 0; i < 60 * 3 && !sh.mains; i++) L.update(1 / 60); step(5); },
     shuttleClimb(key) { SETUP.shuttlePad(key); for (let i = 0; i < 60 * 5 && sh.phase !== "climb"; i++) L.update(1 / 60); L.api.setThrottle(false); step(60 * 6); },
-    shuttleOrbit(key) { SETUP.shuttleClimb(key); for (let i = 0; i < 60 * 90 && !(sh.phase === "orbit" && sh.doors >= 1); i++) L.update(1 / 60); step(5); },
+    // (v239, A1 restaged) the satellite's doors open only under his hold: held (the game's own stick, a finger down) until
+    // they are open, then lifted; every other flight's open by the clock as before
+    shuttleOrbit(key) { SETUP.shuttleClimb(key); for (let i = 0; i < 60 * 90 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase === "orbit" && sh.m && sh.m.key === "satellite") (sh.m.k && sh.m.k.ignore ? L.api.clearStick() : L.api.setStick(0, 0));   /* (a finger down as the mission begins is a stale one, ignored till it lifts: lifted once, then held) */ L.update(1 / 60); } L.api.clearStick(); step(5); },
     // (v235) the way home: the house pressed in orbit, then to the moment of each phase
     shuttleBurn() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 10 && !(sh.phase === "burn" && sh.t > 1); i++) L.update(1 / 60); },
     shuttleReentry() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 30 && !(sh.phase === "reentry" && sh.heat > 0.5); i++) L.update(1 / 60); },
     // (v236, Q-41 n) and turned 100 deg off its path, held until the next ring is off his screen: the home arrow up
     shuttleGlide() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 60 && !(sh.phase === "glide" && sh.t > 4); i++) L.update(1 / 60); const h0 = sh.w.heading; for (let i = 0; i < 90; i++) { sh.w.heading = h0 + 100 * Math.PI / 180; L.update(1 / 60); } },
-    // (v236) the mission: hands-off from orbit to the satellite held up with the spot glowing; on to its payoff
-    shuttleMissionAim() { SETUP.shuttleOrbit(); for (let i = 0; i < 60 * 30 && !(sh.m && sh.m.step === "aim" && sh.m.t > 0.5); i++) L.update(1 / 60); },
-    shuttleMissionLit() { SETUP.shuttleOrbit(); for (let i = 0; i < 60 * 40 && !(sh.m && sh.m.step === "done" && sh.m.payT >= 0.2); i++) L.update(1 / 60); },
+    // (v239) the satellite rebuilt long: at each step (the harness's staging door, shmSatStage), mid-gesture by the game's
+    // own touch (a finger at a point: setTouch; a drag: setStick) where the step has one
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => [["shuttleSat01Doors", "shuttleSat02Choose", "shuttleSat03Reach", "shuttleSat04Capture", "shuttleSat05Lift", "shuttleSat06Antennas", "shuttleSat07Wings", "shuttleSat08Release", "shuttleSat09Back", "shuttleSat10Count", "shuttleSatLit"][n - 1], () => satAt(n)])),
     // (v237) the dock: slid by his drag a second toward the hoop (the drawn offset on); rising (the join, mid-way); docked
     // and lighting up
     shuttleDockAim() { SETUP.shuttleOrbit("dock"); for (let i = 0; i < 60 * 30 && !(sh.m && sh.m.step === "aim" && sh.m.t > 0.3); i++) L.update(1 / 60); L.api.setStick(0, -1); for (let i = 0; i < 20; i++) L.update(1 / 60); L.api.setStick(1, 0); for (let i = 0; i < 20; i++) L.update(1 / 60); L.api.clearStick(); step(2); },
@@ -783,6 +831,32 @@ async function install(cfg) {
     shuttleDockLit() { SETUP.shuttleOrbit("dock"); for (let i = 0; i < 60 * 60 && !(sh.m && sh.m.step === "lit" && sh.m.t >= 1.0); i++) L.update(1 / 60); },
     shuttleRoll() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 300 && !(sh.phase === "rollout" && sh.chuteT > 0.5); i++) L.update(1 / 60); },
   };
+  // (v239) the satellite's step n (11: its payoff), from orbit with the doors shut
+  function satAt(n) {
+    SETUP.shuttleClimb();
+    for (let i = 0; i < 60 * 90 && sh.phase !== "orbit"; i++) L.update(1 / 60);
+    const m = sh.m, ndc = (p) => [p.x / innerWidth * 2 - 1, 1 - p.y / innerHeight * 2];
+    const at = (i) => { const r = m.k.rows[m.k.i]; const ts = r.targets(m); return ts[i]; };
+    // (a finger already down as the mission begins is ignored till it lifts: a few frames into orbit first; and a point
+    // touch lands where the game's own touchstart would have put it -- state.startX/Y -- not where the last one did)
+    L.api.clearStick(); step(3);
+    // (v239 r2: held to half open at the doors' own rate)
+    if (n === 1) { L.api.setStick(0, 0); step(Math.round(60 * 0.5 / TUNE.shuttle.mission.sat.doors.rate)); L.api.clearStick(); step(2); return; }
+    shmSatStage(Math.min(n, 10), (n - 1) % 3); step(30);
+    if (n === 3) { L.api.setStick(0.6, -0.6); step(20); L.api.clearStick(); }
+    else if (n === 4) { L.api.setStick(0.5, 0.5); step(10); L.api.clearStick(); }
+    else if (n === 5 || n === 7) {
+      // (v239 r3, hold-to-go: the lift and each wing move only while his finger is down and pulled along the thing's line
+      // on the screen -- the game's own drag, the stick, held along it at 0.6 of its range, part-way being the state wanted)
+      const ax = n === 5 ? shmLiftAxis(m) : shmWingAxis(m, 0);
+      L.api.setStick(ax.ux * 0.6, -ax.uy * 0.6); step(n === 5 ? 120 : 60);
+    }
+    else if (n === 8) { const q = ndc(at(0)); L.state.startX = at(0).x; L.state.startY = at(0).y; L.api.setTouch(q[0], q[1]); step(30); }
+    else if (n === 9) { L.api.setStick(1, 0); step(30); L.api.clearStick(); }
+    else if (n === 10) { const q = ndc(at(0)); L.state.startX = at(0).x; L.state.startY = at(0).y; L.api.setTouch(q[0], q[1]); step(70); }
+    else if (n === 11) { const q = ndc(at(0)); L.state.startX = at(0).x; L.state.startY = at(0).y; L.api.setTouch(q[0], q[1]); for (let i = 0; i < 60 * 12 && !m.fired; i++) step(1); L.api.clearStick(); step(60 * 3.5); }
+    step(2);
+  }
   // him 450 m off the robot's side at its body's height, pointed at it, a missile fired by the button, the hit seen
   function titanShot(veh) {
     L.tnForce("up"); step(2);
@@ -840,8 +914,18 @@ async function install(cfg) {
     shuttleBurn: () => sh.phase === "burn" && sh.burnOn && !!sh.w,
     shuttleReentry: () => sh.phase === "reentry" && sh.heat > 0.5,
     shuttleGlide: () => sh.phase === "glide" && sh.w.V > 40 && toyWorld.clouds.filter(c => Math.hypot(c.x, c.z - AIRPORTS[sh.w.idx].cz) < 3000).every(c => !c.g.visible) && seen(el.homeArrow),   // (round 2: the hoops over his airport out; v236 Q-41 n: turned away, the arrow up)
-    shuttleMissionAim: () => sh.phase === "orbit" && !!sh.m && sh.m.step === "aim" && sh.m.held && shownObj(shm.built.satellite.sat) && shownObj(shm.built.satellite.spotRing) && B("skipBtn"),
-    shuttleMissionLit: () => sh.phase === "orbit" && !!sh.m && sh.m.step === "done" && shownObj(shm.built.satellite.sat) && shownObj(shm.built.satellite.flash) && sh.m.lit > 0.9 && B("skipBtn"),
+    // (v239) each step's moment, its things drawn, the house up
+    shuttleSat01Doors: () => satOn("doors") && sh.m.doors > 0.2 && sh.m.doors < 1 && kitUp("mkStrip"),
+    shuttleSat02Choose: () => satOn("choose") && shm.built.satellite.sats.every(shownObj) && kitUp("mkLayer"),
+    shuttleSat03Reach: () => satOn("reach") && !sh.m.snapped && !!L.vehicleModel.userData.arm && shownObj(L.vehicleModel.userData.arm),
+    shuttleSat04Capture: () => satOn("capture") && mk.sightOn && kitUp("mkSight") && (sh.m.mark[0] !== TUNE.shuttle.mission.sat.capture.start[0] || sh.m.mark[1] !== TUNE.shuttle.mission.sat.capture.start[1]),
+    shuttleSat05Lift: () => satOn("lift") && sh.m.held && sh.m.lift > 0.05 && sh.m.lift < 1,
+    shuttleSat06Antennas: () => satOn("antennas") && sh.m.held,
+    shuttleSat07Wings: () => satOn("wings") && sh.m.wing[0] > 0.05 && sh.m.wing[0] < 1,
+    shuttleSat08Release: () => satOn("release") && sh.m.open > 0.05 && sh.m.held,
+    shuttleSat09Back: () => satOn("back") && L.vehicleModel.position.distanceTo(sh.P) > 0.5,
+    shuttleSat10Count: () => satOn("booster") && sh.m.counting && numUp(),
+    shuttleSatLit: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "satellite" && sh.m.given && sh.m.climbT > 1 && shownObj(shm.built.satellite.star) && B("skipBtn"),
     // (v237, A6) each with the drawn offset ON before he leaves (his model not at sh.P), the station drawn, the real one not
     shuttleDockAim: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "dock" && sh.m.step === "aim" && L.vehicleModel.position.distanceTo(sh.P) > 1 && shownObj(shm.built.dock.station) && shownObj(shm.built.dock.hoopRing) && !station.visible && B("skipBtn"),
     shuttleDockJoin: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "dock" && sh.m.step === "join" && sh.m.oy > 0.5 && L.vehicleModel.position.distanceTo(sh.P) > 1 && shownObj(shm.built.dock.station) && !station.visible && B("skipBtn"),
@@ -1254,7 +1338,7 @@ function bodyLeaveInPage(arg) {
 //   mistake   (round 2: the screen has no way back, as the direction screen has none) opened by mistake: behind it he is
 //             the shuttle applyVehicle'd, NOT spawned; left as the direction screen is left -- a card, then the menu
 //             button, then the plane and its direction card
-//   switch    the menu opened mid-mission (the satellite in the hoop's step), the shuttle's card, the OTHER mission's card
+//   switch    the menu opened mid-mission (the satellite in the hoop's step; v239: held in the lift), the shuttle's card, the OTHER mission's card
 //   flight    a flight from each card, to orbit and its mission under way
 function missionLeaveInPage(row) {
   const L = window.__lp, st = L.state, LM = window.__lm;
@@ -1266,13 +1350,14 @@ function missionLeaveInPage(row) {
   const FRESH = TUNE.shuttle.mission.picker.freshFrames + 1;
   const pieces = (exceptKey) => {
     const B = shm.built || {}, out = [];
-    if (exceptKey !== "satellite" && B.satellite) for (const n of ["sat", "spotRing", "spotEdge", "flash", "sparks", "tipGlow"]) if (B.satellite[n] && shown(B.satellite[n])) out.push("satellite." + n);
+    if (exceptKey !== "satellite" && B.satellite) { for (const [n, o] of B.satellite.things) if (shown(o)) out.push("satellite." + n); for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && !e.classList.contains("mkHidden")) out.push("kit." + id); } }
     if (exceptKey !== "dock" && B.dock) for (const n of ["station", "hoopRing", "hoopEdge", "sparks"]) if (B.dock[n] && shown(B.dock[n])) out.push("dock." + n);
     return out;
   };
   const toMission = () => { L.api.clearStick(); L.api.setThrottle(false); press(el.menuBtn); step(2); const v = onScreen("screenVehicle"); tap(document.querySelector('.vehCard[data-v="shuttle"]')); step(FRESH); return v && onScreen("screenMission"); };
   const card = (key) => { press(document.querySelector(`#screenMission .missionCard[data-m="${key}"]`)); step(2); return !L.menuOpen(); };
-  const fly = () => { L.api.setThrottle(true); for (let i = 0; i < 60 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 60); } L.api.setThrottle(false); return sh.phase === "orbit"; };
+  // (v239, A1 restaged) the satellite's doors under his hold (the game's stick held), the others' by the clock; reached
+  const fly = () => { L.api.setThrottle(true); for (let i = 0; i < 60 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); if (sh.phase === "orbit" && sh.m && sh.m.key === "satellite") (sh.m.k && sh.m.k.ignore ? L.api.clearStick() : L.api.setStick(0, 0));   /* (a finger down as the mission begins is a stale one, ignored till it lifts: lifted once, then held) */ L.update(1 / 60); } L.api.setThrottle(false); L.api.clearStick(); return sh.phase === "orbit" && sh.doors >= 1; };
   const out = { row, proof: {} };
   const rep0 = L.flags.repositioned || 0;
   if (row === "mistake") {
@@ -1289,7 +1374,8 @@ function missionLeaveInPage(row) {
     out.pieces = pieces(null);
   } else if (row === "switch") {
     toMission(); card("satellite"); out.proof.flew = fly();
-    for (let i = 0; i < 60 * 30 && !(sh.m && sh.m.step === "aim" && sh.m.t > 0.5); i++) L.update(1 / 60);
+    // (v239) mid-mission: the satellite half lifted out on the arm (staged, then asserted in proof.first)
+    shmSatStage(5, 0); step(30);
     out.proof.first = sh.m ? sh.m.key + ":" + sh.m.step : null;
     out.proof.opened = toMission();
     out.mid = LM.measure(false);
@@ -1602,8 +1688,17 @@ async function runRow({ newPage, orient, size, m, out, held }) {
 const FRESH_ROWS = {
   // (v236, Q-42 a) a new mode's rows start on a page of their own until a LEAVE_FRESH comparison proves reuse: the
   // mission's things are built lazily with the shuttle's model (first-time state a reused page would not exercise)
-  shuttleMissionAim: "new in v236: its satellite, arm and spot built on the page's first shuttle",
-  shuttleMissionLit: "new in v236: its flash and sparks first shown on the page",
+  shuttleSat01Doors: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
+  shuttleSat02Choose: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
+  shuttleSat03Reach: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
+  shuttleSat04Capture: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
+  shuttleSat05Lift: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
+  shuttleSat06Antennas: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
+  shuttleSat07Wings: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
+  shuttleSat08Release: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
+  shuttleSat09Back: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
+  shuttleSat10Count: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
+  shuttleSatLit: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
   shuttleDockAim: "new in v237: the station, the collar and the hoop built on the page's first shuttle",
   shuttleDockJoin: "new in v237: the drawn offset rising, first on the page",
   shuttleDockLit: "new in v237: its sparks and lights first shown on the page",
@@ -1735,8 +1830,8 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
       clean(by.mistake) && by.mistake.proof.opened && by.mistake.proof.behind.key === "shuttle" && by.mistake.proof.behind.spawned === 0 && left(by.mistake.mid).length === 0 &&
         by.mistake.proof.left && by.mistake.proof.vehicles && by.mistake.proof.now.key === "prop" && !by.mistake.proof.now.menu,
       JSON.stringify(by.mistake && { proof: by.mistake.proof, mid: left(by.mistake.mid), after: left(by.mistake.after), pieces: by.mistake.pieces }));
-    check("leave the mission screen (v238): the menu opened mid-mission (the satellite up on the arm), the shuttle's card and the OTHER mission's card -- behind the cards nothing of the satellite drawn, and flying the dock nothing of the satellite drawn or sounding",
-      clean(by.switch) && by.switch.proof.flew && /^satellite:aim$/.test(by.switch.proof.first) && by.switch.proof.opened && by.switch.proof.midPieces.length === 0 && by.switch.proof.started && by.switch.proof.flew2 && by.switch.proof.second === "dock",
+    check("leave the mission screen (v238; v239, EDITED: mid-mission is now the long satellite held in its lift step): the menu opened mid-mission (the satellite up on the arm), the shuttle's card and the OTHER mission's card -- behind the cards nothing of the satellite or its kit drawn, and flying the dock nothing of the satellite drawn or sounding",
+      clean(by.switch) && by.switch.proof.flew && /^satellite:lift$/.test(by.switch.proof.first) && by.switch.proof.opened && by.switch.proof.midPieces.length === 0 && by.switch.proof.started && by.switch.proof.flew2 && by.switch.proof.second === "dock",
       JSON.stringify({ proof: by.switch && by.switch.proof, mid: by.switch && left(by.switch.mid), after: by.switch && left(by.switch.after), pieces: by.switch && by.switch.pieces }));
     check("leave the mission screen (v238): a flight from each card -- to orbit, its own mission under way, and nothing of the other mission drawn, nothing left sounding, counting or shown",
       ["satellite", "dock"].every(k => { const r = by["flight:" + k]; return clean(r) && r.proof.opened && r.proof.started && r.proof.flew && r.proof.m === k; }),

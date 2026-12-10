@@ -1752,69 +1752,204 @@ const TUNE = {
       // (v238) the mission screen (input.js): a card acts only on a press this many frames after the screen came up -- the
       // second tap of a double tap on the shuttle's card never picks the mission under his finger (HUD-6, the toggles' 18)
       picker: { freshFrames: 18 },
-      startAfter: 0.4,              // the arm reaches for it this long after the doors are open
-      doorHide: 0.05,               // the satellite left in the bay is drawn only while the doors are open more than this share
+      doorHide: 0.05,               // a satellite left in the bay is drawn only while the doors are open more than this share
       // the robot arm: its shoulder on a post on the port side of the bay, forward; two booms, a wrist and a hand that
       // holds the satellite from above; elbow always up, in the plane of the reach and `pole` (up, leaning to starboard: over the bay, never over the port door). stowTip: the hand's end, folded along the port side of the bay
       // (near full stretch, and the shoulder low in the trough, so the folded arm's top stays under the doors' hinge line,
-      // 4.31: the closing doors sweep only above it -- measured off the GLB, shuttle_mission_checks M17). `thick` booms
+      // 4.31: the closing doors sweep only above it -- measured off the GLB). `thick` booms
       // that read as an ARM from the chase camera, each with a yellow `band` (its length, at this share along it)
       arm: { shoulder: [-2.4, 3.3, -8.4], post: 1.71, upper: 7.6, lower: 7.0, hand: 1.3, thick: 1.05, joint: 1.3, finger: 1.1, fingerOpen: 38,
-             stowTip: [-2.4, 3.1, 7.45], stowT: 2.4, skipStowT: 0.3, band: 0.7, bandAt: [0.72, 0.62], pole: [0.6, 1, 0],
+             stowTip: [-2.4, 3.1, 7.45], stowT: 2.4, skipStowT: 0.3, band: 0.7, bandAt: [0.72, 0.62], pole: [0.8, 1, 0],   // (v239 r2: 0.6 grazed the cabin's crest with the upper boom a third of the way up the slower lift -- SAT16, sampled now it creeps)
              bez: { reach: [4, 3], lift: [5, -2], stow: [2, 4] } },   // the hand's paths: how far up (raw m) its two handles stand over each end (the reach in, the lift out, the stow)
-      // the satellite: rocket.js buildSatellite at this scale, in the bay (on its side, its dish forward) at bayAt; held
-      // `grip` under the hand; the hand closes on it this share of the lift in (its fingers shut over `closeT` s), then
-      // it rises to the cap's middle
-      sat: { scale: 2.6, bayAt: [0.8, 3.6, 0.8], grip: 2.1, liftT: 3.5, gripAt: 0.4, closeT: 0.25 },
-      // the aim: the hand on a cap of radius `reach` about `pivot` (on the bay's centre line under the shoulder, so left
-      // and right are alike and clear of the open doors; the arm solves it from its shoulder), in (lat, fore) degrees
-      // about `center` (lat + to starboard, fore + toward the nose): a DIAMOND |u| + |v| <= 1 over (lat, fore) halves, cut
-      // at v >= `vMin` -- so the satellite at rest (the middle) sits on its bottom edge and the spots are its THREE
-      // corners, `corners` (u, v): left, right, toward the nose. (Toward the tail, from the chase camera, sat in depth
-      // behind the satellite: dropped, v236 round 2.) His drag pushes it at `rate` deg/s; a full drag in a plain direction
-      // on the screen comes to rest at that corner. Inside: `rIn` to enter, `rOut` to stay (deg). No command (|drag| <
-      // deadzone): the first `firstWait` s nothing moves for him; after he has commanded once, `back` s. Then it coasts to
-      // the spot at `assistRate`. Inside: lifted, it lets go that frame; held `holdMax`, or left `settle`, it lets go. A
-      // finger already pushed over as the aim begins moves it, but is not his first command until it has centred or
-      // lifted once, or moved it `carry` deg
-      aim: { reach: 13.5, pivot: [0, 3.3, -8.4], center: [0, -36], lat: 40, fore: 46, vMin: 0, corners: [[-1, 0], [1, 0], [0, 1]], rate: 38, deadzone: 0.12, rIn: 9, rOut: 13,
-             back: 0.5, firstWait: 25, assistRate: 16, settle: 0.7, holdMax: 2.0, carry: 4 },
-      // THE SPOT, a HOOP (raw m): radius `r`, its bright rim `tube` of r (green, `tubeIn`), a dark `edge` round it (share
-      // of r, each side), drawn over everything (depthTest off: the satellite never hides it); a faint fill (`fill`
-      // opacity); yellow it pulses by `pulse` at `pulseRate` rad/s; turning green its rim thickens and its glow pops to `pop` x and back over `popT` s. The colours are
-      // TUNE.palette's warning and green, the edge its ink.
-      // Every hoop is drawn the size on the screen of the left and right ones (its world size scaled by its distance over
-      // theirs, held to `nearClamp`), so the one toward the nose -- nearer from the seat, farther in the chase -- is neither
-      // swallowing the satellite nor lost
-      spot: { nearClamp: [0.5, 1.5], pulseRate: 6, r: 2.7, tube: 0.16, tubeIn: 0.26, edge: 0.07, fill: 0.14, pulse: 0.1, pop: 1.3, popT: 0.3 },
-      // let go: pushed out at `push` (game m/s), its push bleeding into the slow `drift` over `bleed` s; on the house, out
-      // of the hand at `skipPush` (raw m/s, mostly up: `skipUp` of it up, the rest out along the arm) bleeding over
-      // `skipBleed`, its panels opening after `skipUnfoldAfter`, so by the time the doors are half shut it is ship-heights
-      // clear and unfolding (M17)
-      release: { openT: 0.5, push: 2.2, bleed: 1.2, skipPush: 110, skipUp: 0.85, skipBleed: 6, skipUnfoldAfter: 0.1, spin: 0.2, unfoldAfter: 0.6, unfoldT: 1.6, overshoot: 0.12 },   // rad/s
-      // the payoff: one flash (up over `flashRise` of flashT; game m across at its peak, and at most flashNear x its distance from the camera, so close in the
-      // aft window it never swallows the screen), sparks (game m/s, s, game m across), the panels lit (emissive share),
-      // the tip's glow (game m), the lamp's blink (s); the cameras hold the satellite `hold` s past the flash
-      payoff: { flash: 46, flashNear: 0.85, flashT: 0.9, flashRise: 0.15, sparks: 36, sparkV: 7, sparkLife: 1.6, sparkSize: 7, lit: 0.9, tipGlow: 9, blink: 0.8, hold: 1.6 },
-      drift: [0, 1.6, -1.2],        // let go, it drifts this way (game m/s, the ship's frame at release): up and ahead
       // THE CAMERAS: each FITS what he needs into the part of the screen he can see (the picture between the dash and the
-      // brow, inside the pillars, beside or under the buttons, `pad` px in), its direction fixed in the ship's frame as
-      // it was when the aim began (so a ship he turned before, or turns after, never swings the shot). In the aim: the
-      // satellite at rest and at every corner, and the hoop; let go, the satellite. Eased over `ease` s.
-      // chase: from behind and `elev` deg above, `az` deg to starboard, eased in over `blend` from the grip
-      cam: { elev: 50, az: 0, pad: 18, ease: 0.5, blend: 1.5 },
-      // the seat: the mission's window, from the doors opening -- high behind the tail looking down and forward
-      // into the bay, the satellite lying in it, the grab and the panels opening facing him, the Earth behind, and his
-      // drag moving the satellite across the glass both ways (round 3: looked at from over the cabin, its way to the
-      // nose came straight at him). It FITS what he needs along this line, as the chase camera does: before the grip the
-      // satellite in the bay, `bay` raw m round it, and the hand (`hand` m round its tip); from the grip the satellite and
-      // the hoops; let go, the satellite and the hand folding home. Round 4: the
-      // satellite held towards the window's middle (each point mirrored about it, `centre` of the way: the hoop ahead no
-      // longer pushes it to the bottom), and the hoop drawn `spot` x in this window. (`look`, raw, and the eye `dist` m
-      // behind and above it, `elev` deg down -- the first on a screen `aspect[0]` wide to tall, the second at
-      // `aspect[1]`, between them in step: lower on a tall screen, where the steep line set the nose hoop on the nose;
-      // `fit`: with nothing to fit, backed off until `fit` m either side of `look` fill a tall screen's width)
-      aft: { look: [0, 4, 3], dist: 25.6, elev: [30, 50], aspect: [0.46, 1.33], fit: 11, bay: 6, hand: 1.5, centre: 0.6, spot: 1.15 },
+      // brow, inside the pillars, beside or under the buttons, clear of the mission's strip, `pad` px in), its direction
+      // fixed in the ship's frame as the mission began. Chase: from behind and `elev` deg above, `az` deg to starboard,
+      // eased in over `blend`; each step's framing eased over `ease` s. (v239) `az` from a screen `aspect[0]` wide to tall
+      // to one `aspect[1]` (the aft window's): straight from behind on a tall screen, where the bay's length runs up it;
+      // turned that far to starboard on a wide one, so its length runs across too and the three satellites stand apart
+      // (`steep`: the three satellites to choose from are seen from at least that high, so the far one is not squeezed)
+      cam: { elev: 50, az: [0, 70], steep: 70, pad: 18, ease: 0.5, blend: 1.5 },
+      // the seat: the mission's window -- high behind the tail looking down and forward into the bay (`look`, raw, the eye
+      // `dist` m behind and above it, `elev` deg down -- the first on a screen `aspect[0]` wide to tall, the second at
+      // `aspect[1]`, between them in step), fitting each step's things along that line as the chase camera does
+      aft: { look: [0, 4, 3], dist: 25.6, elev: [30, 50], aspect: [0.46, 1.33], az: [0, 70] },
+      // v239: THE MISSION KIT (missionkit.js), shared by every long mission: the ladder, the touch law, the strip across
+      // the top, the ghost hand, the target rings, the sight. Times in seconds of his flight; px in CSS pixels.
+      kit: {
+        // the help ladder, per step, from the last touch that made PROGRESS on it (none while the picker holds the world,
+        // nor in pieces): t1 its target pulses harder; t3 a ghost hand shows the move; t4 (the parent's minute) the game
+        // does it WITH him -- slowly, any touch takes it back, and what it did is kept. t4 is per STEP: past it, the help
+        // finishes every part of the step left, one after another, each in its own `assist` time
+        // (TUNE.shuttle.mission.sat.<step>.assist). (v239 r5, the parent's "visibly moves or goes": the old rung t2, "the
+        // camera closes in", is GONE -- the choice's three satellites and the lift's whole way already fill the picture,
+        // so it could not close in on every step; the rungs keep their numbers, 1, 3 and 4, and their times)
+        ladder: { t1: 6, t3: 24, t4: 60 },
+        // the touch law (A3): a target's hit radius `r` px (never under `floor`, the size a four-year-old's fingertip
+        // finds); a tap lands and lifts inside it, any duration; a hold is a finger down inside it (wobble inside is
+        // still a hold); the nearest target wins; a drag under `deadzone` of the stick's range commands nothing
+        hit: { r: 48, floor: 44, keep: 2.5 }, deadzone: 0.12,   // (keep: a hold begun on a target stays on it within keep x its radius)
+        // the strip: one picture per step, `icon` px (the current one `cur` px, glowing `glow`; a done one stamped with a
+        // star), `gap` apart. Between the top buttons where they leave room for it; else in the band over them (from the
+        // brow to the buttons), shrunk to fit there but never under `min` px. `pad`: its box's margin
+        // (`topRow`: a button whose top is in this share of the screen's height is one of the top corners' -- the strip's row)
+        strip: { icon: 34, cur: 46, gap: 6, min: 24, pad: 4, glow: "#5ff1ff", topRow: 0.34 },
+        // the ghost hand: its size (px), one showing of the move (s); the beats of each showing (shares of it): a TAP pressed
+        // by `tap[0]`, held to `tap[1]`, its ripple out to `tap[2]`; a HOLD pressed by `hold`; a DRAG carried from `drag[0]`
+        // to `drag[1]`, lifted at `drag[2]`; pressed it shrinks by `press`; its ripple from `rip[0]` px, out by `rip[1]`.
+        // (v239 r5, the law-reviewer: "keep pulling") a PULL (the lift, a wing, a skirt half) is a HELD pull: pressed by
+        // `pullIn` s, carried along the whole way in the time his own held pull takes, kept down there `pullRest` s, lifted
+        ghost: { size: 76, period: 1.8, tap: [0.35, 0.55, 0.85], hold: 0.2, drag: [0.15, 0.85, 0.92], press: 0.12, rip: [10, 50], pullIn: 0.3, pullRest: 0.6 },
+        // the big numeral while the strip is up: its middle at `top` of the screen (the sky class's own, #bigNum.sky), or
+        // lower if that would put its box over the strip -- never over the strip (`gap` px under it), even at the start
+        // of its beat (`beat`: the scale #bigNum's numBeat starts each digit at, index.html)
+        num: { top: 0.22, gap: 8, beat: 1.5 },
+        pulse: { rate: 5, base: 0.06, strong: 0.2 },   // the target rings: their pulse (rad/s), its size steady and from t1
+        ring: { width: 6, edge: 3 },                   // the target rings (px): the bright line, the dark edge each side
+        // (v239 r2, C5) one cue per gesture: a TAP's ring pops a ripple out to `pop` x its size every `popT` s; a DRAG
+        // ALONG's track and step 9's carry chevrons `chev` px, `gap` px apart, running `rate` px a second the way to pull;
+        // a DRAG TO's handle on what he moves is `handle` px across
+        // (`bull`: step 9's bullseye, its two rings at these shares of a ring's size)
+        cue: { pop: 1.6, popT: 1.1, chev: 22, gap: 46, rate: 70, handle: 30, bull: [0.62, 0.25] },
+        // (v239 r2, C3) the count's digit: the first of these places (fractions of the screen, across x down) that keeps it
+        // clear of his target and the thing he holds (and of the strip and the dash); else the clearest; smaller, by
+        // `shrink`, only where nothing is clear at its own size
+        place: { xs: [0.5, 0.25, 0.75, 0.12, 0.88], ys: [0.22, 0.36, 0.5, 0.64, 0.78, 0, 0.92], shrink: [1, 0.8, 0.65] },
+      },
+      // v239: THE SATELLITE, REBUILT LONG (shuttlemission.js), ten steps. Raw metres (the orbiter's frame) unless named.
+      sat: {
+        // the three satellites, all there from the first play (the drum is a choice, never an unlock): standing in the bay,
+        // their middles at `bay` -- the gold box (fore), the blue dish-topped one (middle), the silver drum (aft); the
+        // grapple pin `grip` over the middle (the hand's end on it). (The fore one stands far enough aft of the shoulder that
+        // the arm reaching it keeps its upper boom inside the bay's lining: 1.4 m nearer, the elbow-up pose leant the boom
+        // through the forward wall under the rim -- no pole clears that; only distance does. Measured: SAT16, the boom's
+        // four edges cast against the doors and the hull. And at 3.5 m up, every one's nozzle clears the bay's floor, 1.71:
+        // at 3.3 the gold's and the drum's poked through it)
+        bay: [[0.7, 3.5, -3.4], [0.7, 3.5, 1.0], [0.7, 3.5, 5.4]], grip: 1.75,
+        // (v239 r5, the parent's: "keep every step brisk: no single held pull longer than about 5 seconds") every held
+        // pull (the lift, each wing, each skirt half), every hold (the doors, the release, the booster's count) and every
+        // rate-capped drag at full stretch (the reach, the sight, the slide back) is done in at most `briskS` s of holding
+        briskS: 5,
+        // 1 DOORS: a finger down anywhere off the buttons opens them `rate` a second while it stays down; let go, they stop
+        // (v239 r2, the supervisor's pacing: a hold of 8 s, the doors visibly creeping; v239 r5, the parent's briskS: 4.3 s)
+        // (v239 r3) `at`: where its ring is drawn (raw, over the bay's middle: it only says where the doors are); the sun's
+        // sweep along the bay `sweepT` s, at `sweepY` up from `sweepZ[0]` to `sweepZ[1]` (raw), `sweepK` of `sweep` across, at
+        // most `sweepOp` bright
+        doors: { rate: 0.23, assist: 6, pay: 2.5, sweepT: 1.6, at: [0, 6.2, 0], sweepY: 5.2, sweepZ: [-9, 9], sweepK: 0.5, sweepOp: 0.7 },
+        // 2 CHOOSE: a tap on one; from the tap to the end it is lit (its paint lifted by `glow`, `lit` of it; brighter still
+        // in the choice's own moment) and the others dimmed to `dim` of theirs. The help picks `pick` (the gold one)
+        // (v239 r3, the critic: a lit white or silver paint bloomed to a white ball) no paint's own glow lifted past `emMax`
+        // of each channel, so the lit one keeps its detail; the choice's halo `halo` game m across x his scale, pulsing
+        // `haloPulse` of itself at `haloRate` rad/s, `haloOp` bright
+        choose: { assist: 1.2, pay: 2.0, pick: 0, lit: 1.0, dim: 0.32, glow: [0.34, 0.29, 0.13], emMax: 0.36, halo: 5.5, haloPulse: 0.08, haloRate: 6, haloOp: 0.55 },
+        // 3 REACH: the hand rises to `ready` (over the bay's middle, `up` m over the grapple pins) in the choose's payoff,
+        // then his drag moves it by the screen at `rate` m/s (full drag) in that plane, inside `pad` m round the hand's
+        // start and the satellite; within `snapR` of the pin -- or with the hand drawn within `snapK` of a touch radius of
+        // the socket on the pin (v239 r2: the socket is drawn ON the chosen one's pin) -- it snaps down on to it over `snapT`
+        reach: { up: 2.4, ready: [-0.6, -1.0], rate: 0.8, snapR: 1.7, snapK: 0.6, snapT: 0.8, pad: 1.4, assist: 4, pay: 1.0 },
+        // 4 CAPTURE: the sight (a circle `size` of the picture's short side, `sizePx` px at least and at most): the target
+        // mark starts at `start` (of the sight's radius) and his drag moves it at `rate` radii a second the way he drags;
+        // inside the big circle (`rIn`) it turns green and latches, and the snares twist shut over `closeT`
+        // (`hover`: the open hand's height over the pin, m, until it closes)
+        // (v239 r3, the critic: his eye went to the ring, not the dot he drags) the mark is step 3's handle -- a knob `markR`
+        // of the sight's radius across its middle, never under `markPx` px, pulsing -- and the ring is step 3's dashed socket;
+        // the knob latches once its middle is within `rIn` - `markR` / 2 of the socket's, and is drawn home to the middle as
+        // the snares close. (v239 r3 again: the knob is step 3's handle -- `markPx` px, the kit's cue.handle -- and the
+        // socket opens to the knob's size + `socketPad` px where the sight is small, so the knob can sit inside it; the
+        // latch then counts in those sizes)
+        capture: { start: [0.62, -0.42], rate: 0.12, rIn: 0.34, markR: 0.2, markPx: 30, socketPad: 8, closeT: 1.2, assist: 3, pay: 1.5, size: 0.42, sizePx: [150, 240], nudge: 0.9, hover: 0.35 },
+        // 5 LIFT: his drag up raises it along its way out (the screen length of that way, never under `floorPx`, is a
+        // whole lift) to the hand at `top`; it sways (`sway` deg per unit of lift a second, a spring `swayK`/`swayD`)
+        // and settles. The drum, at the top, rolls out spinning: `spin` turns over `spinT` (the payoff as long).
+        // (v239 r3, the parent's brief: "hold-to-go creeps, letting go stops") it rises `creep` of the whole lift a second
+        // while his finger is down and pulled along its line past the drag's deadzone -- and only then: let go and it stops
+        // where it is (never falls back); `floorPx` is also its cue's track at its shortest
+        // (v239 r5, the parent's briskS: `creep` 0.23, a held lift of 4.3 s -- was 0.042, 24 s. `swayZ`: its fore-aft sway,
+        // this share of its sideways one. The cue's track ends where the lift ends: the satellite's own way, no floor)
+        // (v239 r5, the parent's, 2026-12-09: a named exception; the arithmetic: 205 px picture, the start ring 54, the
+        // satellite's half box 26, hand and wrist above) on a picture (the clear rect) shorter than `shortPic` px -- of the
+        // four screens only the 844x390 phone's, both views -- the lift's travel floor is `floorPxShort`, not `floorPx`
+        lift: { top: [0.4, 12.5, -1.0], bez: [3.5, 1.0], floorPx: 120, shortPic: 260, floorPxShort: 95, creep: 0.23, assist: 5, pay: 2.6, sway: 9, swayZ: 0.6, swayK: 14, swayD: 4.5, spin: 2, spinT: 2.4 },
+        // 6 ANTENNAS: a tap on each folded one springs it out over `springT` (overshoot `over`); the help springs one every `assist`
+        // (v239 r2: three on every satellite; a folded one's ball `folded`, a sprung one's `sprung`)
+        antennas: { len: 1.5, springT: 0.5, over: 0.3, assist: 1.2, pay: 2.5, folded: 0xe0483e, sprung: 0x36c46a },
+        // 7 WINGS: his drag along each wing's line ON THE SCREEN unrolls it (the screen length of the whole wing, never
+        // under `floorPx`, is a whole unroll), from wherever he lands; full, it locks and lights. The drum: its skirt
+        // drops the same way, along the drum's line, in two halves. The help unrolls each in `assist`. (v239 r3, hold-to-go)
+        // each unrolls `creep` of itself a second while his finger is down and pulled along its line past the deadzone, and
+        // only then; full, it lights over `litT`. The skirt's cue: its track `skirtOut` of the drum's radius out beside the
+        // half he pulls, as long as the half's own drop on the screen (v239 r5: it ends where the half ends -- no floor).
+        // (v239 r5) `ringAt` 0.3 (was 0.4): a wing's ring nearer its root, so its track (from the ring to the tip) is drawn
+        // at least `floorPx` long with no clamp. `creep` 0.23, the parent's briskS: a held wing (a skirt half) in 4.3 s -- was 0.068, 14.7 s. A wing's
+        // own line on the screen at least `floorPx`; the skirt half's own DROP on the screen at least `skirtFloorPx` (the
+        // parent's: "the skirt check must measure the skirt")
+        // (v239 r6) `skirtFloorPxShort`: the parent's, 2026-12-10: a named exception, like the lift's; the arithmetic: a
+        // ~206 px picture, drum + hand + dropped skirt ~5.7 m tall, the 1.5 m drop ~54 px. It applies ONLY where the
+        // picture (the clear rect) is shorter than `lift.shortPic` -- the one definition of a short picture; of the four
+        // screens only the 844x390 phone's. The wings keep `floorPx` there.
+        wings: { len: 4.4, w: 1.3, skirt: 1.6, skirtX: 0.7, floorPx: 90, skirtFloorPx: 90, skirtFloorPxShort: 52, creep: 0.23, assist: 2.5, pay: 2.0, lit: 0.85, litT: 0.5, ringAt: 0.3, skirtOut: 0.1 },
+        // 8 RELEASE: a finger held on the hand opens the snares `rate` a second; open, the satellite floats `rise` m up
+        // over `riseT` and stays there (the drum spinning `spin` rad/s like a frisbee)
+        // (`skipRise`: on the house, how far a held one is whisked up and away, m)
+        // (v239 r5, the parent's briskS: `rate` 0.23, a hold of 4.3 s -- was 0.16, 6.25 s)
+        release: { rate: 0.23, rise: 3.0, riseT: 2.2, assist: 2.5, pay: 2.5, spin: 0.8, skipRise: 36 },
+        // 9 BACK AWAY: his drag slides the ship (a DRAWN offset of the model, never sh.P or sh.V) by the screen at `rate`
+        // m/s over a diamond (`lat`, `fore` m: left, right, and toward the tail), into the ring at its tail corner (`ringR`
+        // m); within `rIn` of its middle it turns green and latches. After the payoff the offset eases out over `undockT`
+        // (on the house, `offOut`)
+        // (`pulse`: the ring's breathing, a share of its size at `pulseRate` rad/s, until he is in)
+        // (v239 r5, the parent's briskS: `rate` 1.7, a full drag in 4.3 s -- was 0.9, 8.0 s)
+        back: { lat: 7, fore: 9, rate: 1.7, ringR: 4.2, rIn: 1.8, assist: 4, pay: 2.0, offOut: 0.6, undockT: 2.5, tube: 0.18, edge: 0.07, pulse: 0.06, pulseRate: 6 },
+        // 10 BOOSTER: a finger held on the satellite counts 3-2-1 (the launch's law: let go and it stands down, the next
+        // hold starts from 3) at one digit every `beat` s; at its end the booster lights and it climbs `climb` m over
+        // `climbT` to a star, and the picture arrives on the bay's control screen. `pay`: the climb and the picture held
+        // (v239 r3, the critic: the payoff was not in the picture) it climbs along `dir` (the ship's frame as it let go: up and
+        // ahead, AWAY from the camera behind, so it goes up the picture and shrinks); its flame under it `flame` m (x his
+        // scale) and never under `flamePx` px across; the star it becomes `star` m and never under `starPx` px, `starOp`
+        // bright, and it STAYS (drawn while it is inside the picture he can see); from the firing to 3/4 of its climb, it
+        // rises at least `upPx` px up the picture
+        // (v239 r5) the flame `flameOp` bright, flickering `flicker` of its size at `flickerRate` rad/s, `flameBack` m (raw)
+        // behind the satellite's end; the star grows to `star` m over `starGrow` of the climb, to `starPx` and `starOp` over
+        // `starIn` of it, twinkling `twinkle` of its size at `twinkleRate` rad/s
+        booster: { count: 3, beat: 1.6, climb: 70, climbT: 7.0, pay: 14.0, assist: 0, star: 14, flame: 3.2, dir: [0, 0.4, -1], flamePx: 60, starPx: 34, starOp: 1, upPx: 60,
+                   flameOp: 0.95, flicker: 0.15, flickerRate: 40, flameBack: 0.6, starGrow: [0.4, 1], starIn: [0.2, 0.6], twinkle: 0.1, twinkleRate: 5 },
+        // the bay's control screen (its middle, raw; `w` x `h` m; tilted back `tilt` deg toward the tail): dark until the
+        // payoff, then the picture from the satellite fades in over `fadeT`
+        // (v239 r2, C7) at the payoff the camera frames it at least `minPx` across its short side, once the star has
+        // twinkled out over `hold` s at the top of its climb
+        screen: { at: [1.0, 4.9, -8.5], w: 3.2, h: 2.1, tilt: 40, fadeT: 1.2, hold: 1.2, minPx: 80 },
+        // (v239 r2, C2) what each step needs drawn at least `minPx` across (the hand that carries it `handPx`) and seen past his own ship (its middle, and
+        // `seen` of its outline); the seat's window looks down into the bay `elev` deg (tall screen .. wide)
+        // (v239 r3: step 7's satellite `wingPx` at least -- twice the ~51 px it was drawn in the portrait seat -- on every
+        // screen, framed close on the wing he unrolls)
+        view: { minPx: 50, handPx: 32, wingPx: 100, seen: 0.8 }, seat: { elev: [70, 60] },
+        // (v239 r2, N3) the cameras' framing: each step's things as balls (raw m) -- a satellite folded `satR`, the pin
+        // `pin`, the hand `hand` (over the drum at its skirt `skirtHand`), the hand's height `top`, a part
+        // `part`, the satellite's own ball past its half `pad`, the skirt's `skirtR`, a wing's end `wingEnd`, the ship's
+        // middle `ship`, its sides `side`, a free one `spanK` of its span, the climb's star `climb` (its glow's half), room
+        // under the skirt `skirtRoom` x its drop, the screen `screenK`
+        // of its size (`screenFar` before the picture); then fitted to `fill` of the picture over `passes`
+        // (v239 r3) `doorsBox`: the bay's corners framed at the doors (raw). `views`: the steps whose things must run a
+        // certain way on the picture, each seen from its own direction (both views; deg, a tall screen .. a wide one):
+        // the lift UP the picture, a wing (gold, dish) unrolled across it close, the skirt dropped down it, the climb away.
+        // (v239 r5, the parent's "frame the skirt closer": the skirt's view from a little BELOW the drum (elev -25), square
+        // on (az 0), its tracks `skirtOut` 0.1 of the drum's radius out, the hand `skirtHand` 0.6 over it, and a view's own
+        // `fill` -- the skirt's 0.98 -- so the drop is >= skirtFloorPx on the iPad both ways and the portrait phone)
+        // up it (from behind, low). `climbEnd`: the star's ball at the top of the climb
+        // (v239 r3 again) the lift's view is each satellite's own (gold, dish, drum: swung aside so its way up passes beside
+        // the ones in front of it, never over them); `wrist`: the wrist's ball (raw, its drawn size); `near`: no fitted
+        // point nearer the camera than this (raw), the climb's near end and far end fitted together; `ringPad`: px
+        // round a target's ring when the camera keeps it whole (its sway and pulse)
+        cam: { doorsBox: [[-5.4, 6.4, -9.6], [5.4, 6.4, -9.6], [-5.4, 6.4, 9.6], [5.4, 6.4, 9.6], [-3, 1.5, -9.6], [3, 1.5, 9.6]],
+               views: { lift: [{ elev: [40, 25], az: [25, 60] }, { elev: [30, 30], az: [60, 60] }, { elev: [30, 30], az: [60, 60] }], wings: { elev: [60, 45], az: [60, 0] }, skirt: { elev: [-25, -25], az: [0, 0], fill: 0.98 }, climb: { elev: [10, 10], az: [0, 0] } },
+               climbEnd: 3, wrist: 0.9, near: 4, ringPad: 6,
+               // (v239 r5) `settle`: the camera within this (raw m) of its framing -- a wing's track is drawn only then;
+               // `endPad`: px round a track's end chevron when the camera keeps the track whole
+               settle: 0.2, endPad: 2,
+               satR: 1.9, liftR: 1.5, pin: 1.8, hand: 1.4, skirtHand: 0.6, top: 1.0, part: 0.6, pad: 0.3, skirtR: 2.4, wingEnd: 0.6, ship: 3, side: 2.6, spanK: 0.8, climb: 7.5, skirtRoom: 2.5, screenK: 0.42, screenFar: 0.6, fill: 0.94, passes: 12 },
+        // the satellites' sizes (raw m): the gold box, the blue box under its dish, the drum (radius, height)
+        gold: { w: 2.0, h: 2.4 }, dish: { w: 1.8, h: 2.0, dishR: 1.05 }, drum: { r: 1.1, h: 2.3 },
+        sweep: 26,                   // the sunlight's sweep across the bay (game m across)
+      },
       // v237: THE SECOND MISSION, DOCK WITH THE STATION (shuttlemission.js). Raw metres (the orbiter's frame) unless named.
       // The station hangs over the open bay, its port facing down; a docking COLLAR stands up out of the forward bay. His
       // drag SLIDES the ship under the station -- a DRAWN offset of the model only (sh.P, sh.V and the cameras never see

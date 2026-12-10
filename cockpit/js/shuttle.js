@@ -136,7 +136,7 @@ function shSolid() { return (SH_PHASE[sh.phase] || SH_PHASE.pad).solid; }
 function shCanThrottle() { return shActive() && (sh.phase === "pad" || sh.phase === "count") && !state.exploding; }
 function shHomeCan() { return shActive() && sh.phase === "orbit" && !state.exploding && !menuOpen(); }
 // (the one numeral: riding it, the only count on the screen is his own)
-function shCountQuiet(me) { return shActive() && me !== "shuttle"; }
+function shCountQuiet(me) { return shActive() && me !== "shuttle" && me !== "shuttleMission"; }   // (v239: and the satellite's booster, in orbit)
 spCountRegister("shuttle", () => shActive() && sh.phase === "count");
 
 // ---- its own random stream: three.js draws Math.random for every object's id ------------------
@@ -1016,7 +1016,8 @@ function shFreeFrame(dt) {
       const e = Math.exp(-dt * L.settle);
       sh.look.yaw *= e; sh.look.pitch *= e;
     }
-    sh.doors = smoothstep(SH.doorsAfter, SH.doorsAfter + SH.doorsT, sh.ot);
+    const md = shmDoors();   // (v239, A1) the satellite's: his hold opens them; every other flight's, the clock's
+    sh.doors = md !== null ? md : smoothstep(SH.doorsAfter, SH.doorsAfter + SH.doorsT, sh.ot);
     if (sh.doors >= 1 && !flags.shuttleDoorsOpen) flags.shuttleDoorsOpen = 1;
   }
   shQ2.setFromAxisAngle(shUp, sh.look.yaw * DEG);

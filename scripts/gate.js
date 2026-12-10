@@ -72,7 +72,8 @@ const MODULES = {
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks"],
-  "shuttlemission.js": ["shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
+  "missionkit.js": ["shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
+  "shuttlemission.js": ["shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
   "eventpool.js": ["event_pool_checks", "shuttle_picker_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
   "vehicles.js": ["vehicle_contract_checks", "state_semantics_checks", "solidity_checks", "cybertruck_checks", "corvette_checks", "leave_matrix_checks"],
   "state.js": ["state_semantics_checks", "vehicle_contract_checks", "audit_hud_checks", "audit_cars_checks", "leave_matrix_checks"], "setpieces.js": ["audit_hud_checks"],
@@ -157,7 +158,7 @@ const TUNE_MODULES = {
   fireworksBarge: { add: ["monster_checks", "monstertruck_checks"] },
   titan: { add: ["leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"] },
   heavy: {},
-  shuttle: { add: ["shuttle_mission_checks", "shuttle_dock_checks"] },   // (v236) TUNE.shuttle.mission and .traffic
+  shuttle: { add: ["shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks"] },   // (v236) TUNE.shuttle.mission and .traffic
   sledRide: {},
   crane: {},
   monster: { add: ["corner_cam_checks"] },
@@ -707,6 +708,26 @@ if (fs.existsSync(path.join(ROOT, "scripts", "stream_compare.js"))) {
   if (!sets("x; shm.off = true;") || sets("const shm = { off: false };") || sets("if (shm.off === true) y();")) fail("harness-only", "gate.js 10d's reader is broken: it must see `shm.off = true` and not the declaration or a comparison");
   for (const f of fs.readdirSync(path.join(ROOT, "cockpit", "js")).filter(f => f.endsWith(".js")).map(f => "cockpit/js/" + f)) {
     fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").forEach((ln, i) => { if (sets(ln.replace(/\/\/.*$/, ""))) fail("harness-only", `${f}:${i + 1} sets shm.off -- the harness's switch (a flight with no mission), never the game's`); });
+  }
+}
+// (v239 r2, N4 i) the mission kit's harness doors: the staging door (shmSatStage, mkStageTo) is CALLED by nothing under
+// cockpit/ but its own definition and the one door into the other, and the ladder's switch `mk.noLadder` is SET by nothing
+// there but its declaration. (The reader is held to planted lines first.)
+{
+  const calls = (code, fn) => new RegExp("(?<![\\w.])" + fn + "\\s*\\(").test(code) && !new RegExp("function\\s+" + fn + "\\s*\\(").test(code);
+  const setsNL = (code) => /\bmk\s*\.\s*noLadder\s*=(?!=)/.test(code);
+  if (!calls("x; shmSatStage(3, 0);", "shmSatStage") || calls("function shmSatStage(n, sel) {", "shmSatStage") || !setsNL("mk.noLadder = true;") || setsNL("if (mk.noLadder) y();") || setsNL("const mk = { noLadder: false };"))
+    fail("harness-only", "gate.js 10d's staging reader is broken: it must see a call of shmSatStage / mkStageTo and `mk.noLadder = true`, and not their definitions, the declaration or a reading");
+  // (the one allowed call: shmSatStage's own body calls mkStageTo)
+  const allowed = new Set(["cockpit/js/shuttlemission.js:mkStageTo"]);
+  for (const f of fs.readdirSync(path.join(ROOT, "cockpit", "js")).filter(f => f.endsWith(".js")).map(f => "cockpit/js/" + f)) {
+    const lines = fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").map(l => l.replace(/\/\/.*$/, ""));
+    for (const fn of ["shmSatStage", "mkStageTo"]) {
+      const at = lines.map((l, i) => calls(l, fn) ? i + 1 : 0).filter(Boolean);
+      const ok = allowed.has(f + ":" + fn) ? 1 : 0;
+      if (at.length > ok) fail("harness-only", `${f}:${at.join(",")} calls ${fn} -- the harness's staging door, never the game's`);
+    }
+    lines.forEach((ln, i) => { if (setsNL(ln)) fail("harness-only", `${f}:${i + 1} sets mk.noLadder -- the harness's switch (the ladder off), never the game's`); });
   }
 }
 

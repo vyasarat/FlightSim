@@ -212,7 +212,20 @@ module.exports = async function shuttleChecks({ newPage, check, beat }) {
                pulse: getComputedStyle(el.skipBtn).animationName, clashes: btnSlotClashes(), blocked: btnObstructions() };
     });
   };
+  // (v239, EDITED: restaged) the orbit itself, with no mission (shm.off, the harness's switch): the satellite's mission
+  // frames its bay from step 1 and keeps the house calm until its tenth star (A-11), so the orbit's own look -- the doors
+  // by the clock, the Earth below, the orbiter clear of the buttons, the house pulsing -- is read on a flight with none,
+  // reached and asserted (orbitReached)
+  const orbitReached = await page.evaluate(() => {
+    const L = window.__lp;
+    L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport()); L.api.skipScreens(); L.api.clearStick();
+    shm.off = true; L.api.setThrottle(true);
+    for (let i = 0; i < 12 * 140 && !(sh.phase === "orbit" && sh.doors >= 1); i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
+    L.api.setThrottle(false); shm.off = false;
+    return { phase: sh.phase, doors: sh.doors, m: !!sh.m };
+  });
   const fl = await orbitLook(page, 1024, 768), fp = await orbitLook(page, 390, 844);
+  check("shuttle f (v239, restaged): the orbit read below was reached with no mission and the doors open", orbitReached.phase === "orbit" && orbitReached.doors >= 1 && !orbitReached.m, JSON.stringify(orbitReached));
   check("shuttle f: in orbit the bay doors are open (~100 deg) and the Earth fills the lower half of the frame -- landscape and portrait",
     [fl, fp].every(r => r.doorsDeg >= 95 && r.earth >= 0.7), JSON.stringify([fl, fp].map(r => ({ doors: r.doorsDeg, earth: r.earth }))));
   check("shuttle f: the orbiter is clear of every button, and the go button is the HOUSE, pulsing, with no slot clash and nothing drawn over a control",
@@ -1157,16 +1170,19 @@ async function shuttleRound2Checks({ newPage, check, beat }) {
   for (const c of [{ say: "yawed right 60 deg", yaw: 1 }, { say: "yawed left 60 deg", yaw: -1 }, { say: "3 km off the axis", x: 3000, z: -2500, h: 0 }, { say: "4 km off, yawed", x: -4000, z: 3000, h: Math.PI, yaw: 1 }]) {
     homes.push(await page.evaluate((c) => {
       const L = window.__lp, S = L.state, B = window.__shb;
+      // (v239, EDITED: restaged with no mission -- the satellite rebuilt long keeps his drag for itself and never turns the
+      // ship, so a yawed orbit is one flown with no mission; shm.off is the harness-only switch)
+      shm.off = true;
       B.toOrbit(c.x !== undefined ? { x: c.x, z: c.z, heading: c.h } : {});
       const h0 = S.heading;
       if (c.yaw) { for (let i = 0; i < 60 * 3; i++) { L.api.setStick(c.yaw, 0); L.update(1 / 60); } L.api.clearStick(); L.update(1 / 60); }
       const pick = shPickRunway(S.x, S.z, S.heading), yawed = Math.round(Math.abs(L.wrapPi(S.heading - h0)) * 180 / Math.PI);
-      const r = B.run({ dt: 1 / 60, hand: "off" });
+      const r = B.run({ dt: 1 / 60, hand: "off" }); shm.off = false;
       return { say: c.say, yawed, want: [pick.idx, pick.dz], got: [r.idx, r.dz], td: r.td, bangs: r.bangs.length, jump: r.jumpMax, pad: !!r.pad, fwd: +r.fwd.toFixed(3) };
     }, c));
   }
   console.log("SHUTTLE HOME FROM A YAWED ORBIT, OFF THE AXIS\n" + homes.map(r => "  " + JSON.stringify(r)).join("\n"));
-  check("shuttle L7: HOME from an orbit he has yawed (left, right) and from 3-4 km off the runway's axis: the runway the real shPickRunway gives for where he is and faces at the press, landed hands-off, no bang, nothing seen jumping",
+  check("shuttle L7 (v239, EDITED: flown with no mission): HOME from an orbit he has yawed (left, right) and from 3-4 km off the runway's axis: the runway the real shPickRunway gives for where he is and faces at the press, landed hands-off, no bang, nothing seen jumping",
     homes.every(r => r.got[0] === r.want[0] && r.got[1] === r.want[1] && r.td && onField(r.td) && r.bangs === 0 && r.jump <= 0 && r.pad) && homes.filter(r => r.say.includes("yawed")).every(r => r.yawed >= 20),
     JSON.stringify(homes));
 
@@ -1643,6 +1659,10 @@ async function shuttleRound2Pictures({ newPage, check }) {
       const dashTop = () => { const r = dashEl && getComputedStyle(dashEl).display !== "none" ? dashEl.getBoundingClientRect() : null; return r && r.height > 0 ? r.top : innerHeight; };
       L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); L.api.clearStick(); L.api.setView(chase);
       for (let i = 0; i < 10; i++) L.update(1 / 60);
+      // (v239, EDITED: flown on the dock -- the satellite rebuilt long has its window open from the first frame of orbit,
+      // so its orbit has no seat frame outside the window to scan; the dock's orbit before its doors does, as v238's did)
+      const chosen0 = shm.chosen, stored0 = (() => { try { return localStorage.getItem("lp.mission"); } catch (e) { return null; } })();
+      shmChoose("dock");
       let touchedOnce = false, f = 0;
       const dt = 1 / 60;
       for (f = 0; f < 60 * 400; f++) {
@@ -1706,6 +1726,7 @@ async function shuttleRound2Pictures({ newPage, check }) {
         }
       }
       L.api.clearStick();
+      shm.chosen = chosen0; try { if (stored0 === null) localStorage.removeItem("lp.mission"); else localStorage.setItem("lp.mission", stored0); } catch (e) {}   // (the card as it was)
       for (const k of ["outBoost", "canopiesOut", "outTank", "tankApart", "tankWin", "burnSeen", "chuteSeen"]) out[k] = +out[k].toFixed(2);
       out.frames = f;
       return out;
@@ -1715,7 +1736,7 @@ async function shuttleRound2Pictures({ newPage, check }) {
   await page.evaluate(() => window.dispatchEvent(new Event("resize")));
   console.log("SHUTTLE PICTURES (round 2)\n" + rows.map(r => "  " + JSON.stringify(r)).join("\n"));
   const seat = rows.filter(r => !r.chase), chase = rows.filter(r => r.chase);
-  check("shuttle R1: from the seat none of his own body is drawn over the dash line in any phase, from the pad to the pad -- portrait and landscape (a cabin scan by projection, every quarter second; the mission's window, which looks at his bay on purpose, is left out and counted)",
+  check("shuttle R1 (v239, EDITED: flown on the dock): from the seat none of his own body is drawn over the dash line in any phase, from the pad to the pad -- portrait and landscape (a cabin scan by projection, every quarter second; the mission's window, which looks at his bay on purpose, is left out and counted)",
     seat.every(r => Object.keys(r.standing).length === 0 && r.missionWin > 0 && ["pad", "count", "climb", "coast", "orbit", "turn", "burn", "reentry", "glide", "final", "rollout", "stopped"].every(ph => r.scanned[ph] > 0)),
     JSON.stringify(seat.map(r => ({ vp: r.vp, standing: r.standing, scanned: r.scanned, missionWin: r.missionWin }))));
   check("shuttle R2: from the seat he sees the launch go UP (the seat looks >= 45 deg up through the first 6 s of the climb); it steps outside for the boosters " +
