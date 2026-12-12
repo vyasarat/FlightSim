@@ -31,7 +31,7 @@
 // v237's plane direction screen and rocket destination screen, outerHTML (shown), sha-256's first 16 hex
 // (evidence/v238/dirdom-v237.txt, read on v237 = de8d53f)
 const V237_DIR = "fb715a42d0fa4f73", V237_DEST = "56f06eecbe96fcdb";
-const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock" || k === "telescope";   // (v241: the telescope)
+const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock" || k === "telescope" || k === "rescue";   // (v241: the telescope; v242: the rescue)
 
 function spInstall() {
   const L = window.__lp;
@@ -485,12 +485,14 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     await resize(page, 1024, 768);
     await page.evaluate(() => { window.__lp.api.skipScreens(); const e = document.getElementById("screenMission"); if (e) e.classList.add("hiddenS"); });
     console.log("PICKER LAYOUT\n" + out.map(r => "  " + JSON.stringify(r)).join("\n"));
-    check("shuttle picker SP6 (A6; round 2: no tile): every mission card WHOLLY on the screen, no scroll, no two overlapping, the rows even (no two differing by more than one card) and centred -- at 820x1180, 1024x768 and 1280x800, both ways up, with three, four and five cards",
-      out.length === 18 && out.every(r => r.inside && r.overlap === 0 && r.scroll <= 0 && r.scrollW <= 0 && Math.max(...r.rowN) - Math.min(...r.rowN) <= 1 && r.centred) && JSON.stringify([...new Set(out.map(r => r.n))].sort()) === "[3,4,5]", JSON.stringify(out));
+    check("shuttle picker SP6 (A6; round 2: no tile): every mission card WHOLLY on the screen, no scroll, no two overlapping, the rows even (no two differing by more than one card) and centred -- at 820x1180, 1024x768 and 1280x800, both ways up, with four, five and six cards",
+      out.length === 18 && out.every(r => r.inside && r.overlap === 0 && r.scroll <= 0 && r.scrollW <= 0 && Math.max(...r.rowN) - Math.min(...r.rowN) <= 1 && r.centred) && JSON.stringify([...new Set(out.map(r => r.n))].sort()) === "[4,5,6]", JSON.stringify(out));
     // (v241, EDITED: a third card, the telescope -- the registered count is three, planted four and five; the counts
     // above moved from [2,3,4]) and the three laid out evenly: one row of three on every iPad screen, both ways up
-    check("shuttle picker SP6 (v241): the three mission cards (the satellite, the dock, the telescope) in ONE row of three, centred, on every iPad viewport both ways up",
-      out.filter(r => r.n === 3).length === 6 && out.filter(r => r.n === 3).every(r => r.rowN.length === 1 && r.rowN[0] === 3 && r.centred && r.inside), JSON.stringify(out.filter(r => r.n === 3).map(r => [r.vp, r.rowN, r.minW, r.centred])));
+    // (v242, EDITED: a fourth card, the rescue -- the registered count is four, planted five and six, the counts above
+    // moved from [3,4,5]; the four laid out as the four always were: two rows of two, centred)
+    check("shuttle picker SP6 (v242): the four mission cards (the satellite, the dock, the telescope, the rescue) in TWO rows of two, centred, on every iPad viewport both ways up",
+      out.filter(r => r.n === 4).length === 6 && out.filter(r => r.n === 4).every(r => r.rowN.length === 2 && r.rowN.every(k => k === 2) && r.centred && r.inside), JSON.stringify(out.filter(r => r.n === 4).map(r => [r.vp, r.rowN, r.minW, r.centred])));
     // (2026-12-12, the parent's cuts) "the mission cards as big as the direction cards, to the pixel" is cut (cuts_done.md)
     check("shuttle picker SP6: with the mission screen up, btnSlotClashes() and btnObstructions() are empty on every viewport",
       out.every(r => r.clashes === 0 && r.obs === 0), JSON.stringify(out.map(r => [r.vp, r.n, r.clashes, r.obs])));
@@ -587,7 +589,18 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
         } else if (c.startsWith("after") && key === "telescope" && sh.m && sh.m.key === "telescope") {
           // (v241, EDITED: the telescope, a third act on the kit -- its rows the dock's, its payoff reached by its own
           // staging door, shmTelStage, and the release held)
-          shmTelStage(10); for (let i = 0; i < 30; i++) L.update(1 / 60);
+          // (v242, EDITED: its payoff is now the gallery, step 11 -- four taps on the picture, each a touch put down on
+          // the gallery's target and lifted)
+          shmTelStage(11); for (let i = 0; i < 60; i++) L.update(1 / 60);
+          for (let n = 0; n < 4 && !sh.m.given; n++) {
+            const t = shmTelRows[10].targets(sh.m)[0]; L.state.startX = t.x; L.state.startY = t.y; L.api.setTouch(t.x / innerWidth * 2 - 1, 1 - t.y / innerHeight * 2);
+            for (let i = 0; i < 3; i++) L.update(1 / 60); L.api.clearStick(); for (let i = 0; i < 20; i++) L.update(1 / 60);
+          }
+          for (let i = 0; i < 60 * 4 && !sh.m.given; i++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60);
+        } else if (c.startsWith("after") && key === "rescue" && sh.m && sh.m.key === "rescue") {
+          // (v242, EDITED: the rescue, a fourth act on the kit -- its rows the telescope's, its payoff reached by its own
+          // staging door, shmResStage, at its last step on the boost ending: the flame held)
+          shmResStage(SHR_STEPS.length, "boost"); for (let i = 0; i < 30; i++) L.update(1 / 60);
           L.api.setTouch(0, -0.2);
           for (let i = 0; i < 60 * 12 && !sh.m.given; i++) L.update(1 / 60); L.api.clearStick(); for (let i = 0; i < 60; i++) L.update(1 / 60);
         } else if (c.startsWith("after")) { const p0 = L.flags.shmPayoffs || 0; for (let i = 0; i < 60 * 90 && (L.flags.shmPayoffs || 0) === p0; i++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60); }

@@ -1,8 +1,8 @@
 "use strict";
-// THE SHUTTLE'S THIRD ACT (v241): FIX THE SPACE TELESCOPE ON A SPACEWALK -- ten steps on the mission kit (shuttlemission.js,
+// THE SHUTTLE'S THIRD ACT (v241): FIX THE SPACE TELESCOPE ON A SPACEWALK -- eleven steps on the mission kit (shuttlemission.js,
 // its TELESCOPE section). Checked the way he plays it -- by REAL touches on the glass (the satellite's player,
 // shuttle_sat_checks.js satInstall), the iPad both ways (1024x768, 820x1180), the seat's window and the chase view.
-//   TE1  whole plays by a competent child: the ten steps in order, one payoff, none by the help, no bang, the house up and
+//   TE1  whole plays by a competent child: the eleven steps in order, one payoff, none by the help, no bang, the house up and
 //        steady, each payoff's sound once
 //   TE2  the four times (fastest, competent, slow, hands-off; hands-off the kit's sum, each step's within five frames of
 //        its row's); every passive interval under `passiveCapS`; every hold and held pull in `briskS`
@@ -24,6 +24,10 @@
 //   TE14 (Q-44 j) the world below not drawn under the act's camera in orbit; a planted mesh found
 //   TE15 (v241 review) the old wing drifts clear: never over the orbiter, the astronaut or the new wing; gone before
 //        the new wing's pull ends
+//   TE16 (v242, the parent's) the payoff and the gallery: the sharp galaxy held at least about 4 s and grown (his hold,
+//        exempt from the passive cap by name -- TE2 -- and no wider); four pictures, each tap on the picture exactly one
+//        more; no timing (nothing moves on with no finger before the help's top rung, and then never faster than one a
+//        `gallery.assist`; the help shows a cue first); the house mid-gallery (TE5); nothing drawn covers the picture
 const { satSetup } = require("./shuttle_sat_checks.js");
 const { fastSkip } = require("./harness_tiers.js");
 const { shmInstall } = require("./shuttle_mission_checks.js");
@@ -45,13 +49,13 @@ function teInstall() {
     sem() {
       const m = sh.m; if (!m || !m.k) return null;
       const r = (v) => +v.toFixed(4);
-      return { i: m.k.fin ? 10 : m.k.i, ph: m.k.phase, app: r(m.app), cap: r(m.cap), captured: m.captured, mark: m.mark.map(r), low: r(m.low), astU: r(m.astU), onPlate: m.onPlate, carU: r(m.carU), atDoor: m.atDoor,
+      return { i: m.k.fin ? SHT_STEPS.length : m.k.i, gal: m.gal, ph: m.k.phase, app: r(m.app), cap: r(m.cap), captured: m.captured, mark: m.mark.map(r), low: r(m.low), astU: r(m.astU), onPlate: m.onPlate, carU: r(m.carU), atDoor: m.atDoor,
                bolt: m.bolt.map(Number).join(""), camPh: m.camPh, camOut: r(m.camOut), camIn: r(m.camIn), wOld: r(m.wOld), wNew: r(m.wNew), gy: m.gyP.map(p => p.toArray().map(v => +v.toFixed(3)).join(",")).join(";"), gyIn: m.gyIn.map(Number).join(""), rel: r(m.rel) };
     },
     prog() {
       const m = sh.m, k = A.key();
       return { star: m.app, capture: m.mark.map(v => v.toFixed(4)).join(",") + (m.captured ? "!" : ""), lower: m.low, astronaut: m.astU, carry: m.carU, bolts: m.bolt.filter(Boolean).length,
-               camera: m.camOut + m.camIn, wing: m.wOld + m.wNew, gyros: m.gyP.map(p => p.toArray().map(v => v.toFixed(3)).join(",")).join(";") + "/" + m.gyIn.map(Number).join(""), release: m.rel }[k];
+               camera: m.camOut + m.camIn, wing: m.wOld + m.wNew, gyros: m.gyP.map(p => p.toArray().map(v => v.toFixed(3)).join(",")).join(";") + "/" + m.gyIn.map(Number).join(""), release: m.rel, gallery: m.gal }[k];
     },
     // ---- THE PLAYER (a generator: one yield a frame, each yield that frame's touch)
     *stepGen(o, rec) {
@@ -73,7 +77,7 @@ function teInstall() {
           const c = H.centre(); yield D(c.x + jit(), c.y + jit()); rec.touches++;
           while (left() && !over() && !(key === "wing" && m.wOld >= 1)) { yield N ? Mv(c.x + jit(), c.y + jit()) : null; if (lifts()) { yield U(); yield null; yield D(c.x + jit(), c.y + jit()); rec.touches++; } }
           yield U(); yield null;
-        } else if (key === "bolts") {
+        } else if (key === "bolts" || key === "gallery") {
           const tg = ts.find(p => !p.off); if (!tg) { yield null; continue; }
           const r = N ? mkHitR() * 0.6 * N() : 0, a = N ? N() * 6.283 : 0;
           yield D(tg.x + r * Math.cos(a), tg.y + r * Math.sin(a)); rec.touches++;
@@ -144,7 +148,7 @@ function teInstall() {
     *playGen(o, out) {
       o = o || {};
       const m = sh.m; out.T0 = m.T; out.steps = [];
-      for (let s = 0; s < 10 && sh.m === m && !m.k.fin; s++) {
+      for (let s = 0; s < SHT_STEPS.length && sh.m === m && !m.k.fin; s++) {
         const i0 = m.k.i, rec = { key: m.k.rows[i0].key, touches: 0 };
         yield* A.stepGen(o, rec);
         out.steps.push(rec);
@@ -189,7 +193,7 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     beat(label);
   };
   const VP4 = [[1024, 768], [820, 1180]];   // (he plays on the iPad)
-  const ORDER = "star,capture,lower,astronaut,carry,bolts,camera,wing,gyros,release,done";
+  const ORDER = "star,capture,lower,astronaut,carry,bolts,camera,wing,gyros,release,gallery,done";
   const ok = await page.evaluate(() => typeof shmTelStage === "function" && !!SHM_MISSIONS.telescope);
   check("shuttle tele: the telescope act is registered (SHM_MISSIONS.telescope, shmTelStage)", ok, String(ok));
   if (!ok) { check("shuttle tele: no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5))); await page.close(); return; }
@@ -215,12 +219,12 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("TE1 PLAYS\n" + rows.map(r => "  " + JSON.stringify(r)).join("\n"));
-    const STRIPS = "0:0 1:1 2:2 3:3 4:4 5:5 6:6 7:7 8:8 9:9 9:10";
-    check("shuttle tele TE1: a competent child's whole play by real touches -- the iPad both ways (1024x768, 820x1180), from the seat and in chase: the ten steps in order and done, none by the help, one payoff, the strip right at every step, no bang, nothing not-a-number, the house shown every frame and steady to the end",
-      rows.length === 4 && rows.every(r => r.fin && r.order === ORDER && r.strips === STRIPS && r.assisted === 0 && r.payoffs === 1 && r.mkSteps === 10 && r.bangs === 0 && r.nan === 0 && r.houseOff === 0 && r.calmOff === 0),
+    const STRIPS = "0:0 1:1 2:2 3:3 4:4 5:5 6:6 7:7 8:8 9:9 10:10 10:11";
+    check("shuttle tele TE1: a competent child's whole play by real touches -- the iPad both ways (1024x768, 820x1180), from the seat and in chase: the eleven steps in order and done, none by the help, one payoff, the strip right at every step, no bang, nothing not-a-number, the house shown every frame and steady to the end",
+      rows.length === 4 && rows.every(r => r.fin && r.order === ORDER && r.strips === STRIPS && r.assisted === 0 && r.payoffs === 1 && r.mkSteps === 11 && r.bangs === 0 && r.nan === 0 && r.houseOff === 0 && r.calmOff === 0),
       JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, fin: r.fin, order: r.order === ORDER || r.order, strips: r.strips === STRIPS || r.strips, a: r.assisted, p: r.payoffs, n: r.mkSteps, b: r.bangs, ho: r.houseOff, calm: r.calmOff, steps: r.steps }))));
-    check("shuttle tele TE1: each payoff sounds once a play -- the star's chime, the capture's and the latch's and the camera's clunks, the boots' click, the door's clank, the three bolts, the camera's beep, the old wing's and the lid's whooshes, the new wing's ting, the gyros' three pops, the door shut's chime and the picture's chime",
-      rows.every(r => r.sounds.chime === 3 && r.sounds.clunk === 3 && r.sounds.click === 1 && r.sounds.clank === 1 && r.sounds.boing === 3 && r.sounds.beep === 1 && r.sounds.whoosh === 3 && r.sounds.ting === 1 && r.sounds.pop === 3),
+    check("shuttle tele TE1: each payoff sounds once a play -- the star's chime, the capture's and the latch's and the camera's clunks, the boots' click, the door's clank, the three bolts, the camera's beep, the old wing's and the lid's whooshes, the new wing's ting, the gyros' three pops, the door shut's chime and the picture's chime; the gallery's four pages and its chime",
+      rows.every(r => r.sounds.chime === 4 && r.sounds.page === 4 && r.sounds.clunk === 3 && r.sounds.click === 1 && r.sounds.clank === 1 && r.sounds.boing === 3 && r.sounds.beep === 1 && r.sounds.whoosh === 3 && r.sounds.ting === 1 && r.sounds.pop === 3),
       JSON.stringify(rows.map(r => r.sounds)));
   });
 
@@ -238,6 +242,8 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
       r.handsOff = +(m.T - T0).toFixed(3); r.handsFin = m.k.fin; r.sum = +shmTelHandsOff().toFixed(3);
       const pas = { capClose: K.capture.closeT, walkSnap: K.walk.snapT, carrySnap: K.carry.snapT, camStow: K.camera.stowT, gySnap: K.gyros.snapT, back: K.gyros.backT + K.gyros.homeT, lid: K.release.lidT + K.release.sharpT };
       for (const row of shmTelRows) pas["pay:" + row.key] = row.pay;
+      // (v242, the parent's: the sharp galaxy's hold, exempt by name and no wider -- the release's payoff less it is asked)
+      pas["pay:release"] = K.release.pay - K.release.hold; r.exempt = { "release hold (the parent's)": K.release.hold };
       Object.assign(pas, r.settle);
       r.passive = pas; r.passiveMax = Math.max(...Object.values(pas)); r.cap = K.passiveCapS;
       A.toOrbit({ chase: true }); shmTelStage(5); H.tick(2);
@@ -248,9 +254,9 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     });
     console.log("TE2 THE FOUR TIMES (1024x768, chase)\n  " + JSON.stringify(t));
     check(`shuttle tele TE2: the four times, printed -- fastest ${t.fastest} s, competent ${t.competent} s (looks 1.5 s a step, 8 px a frame), slow ${t.slow} s (waits for the ghost each step), hands-off ${t.handsOff} s; all complete; hands-off is the kit's sum (shmTelHandsOff ${t.sum} s) within five frames a step, each step's own within five frames of its row's sum and finished by the help`,
-      t.fastestFin && t.competentFin && t.slowFin && t.handsFin && Math.abs(t.handsOff - t.sum) <= 10 * 5 / 60 + 1e-6 && t.perStep.length === 10 && t.perStep.every(p => Math.abs(p[1] - p[2]) <= 5 / 60 + 1e-6 && p[3] > 0), JSON.stringify(t));
-    check(`shuttle tele TE2: no passive interval over passiveCapS (${t.cap} s) -- every payoff, the capture's close, each snap, the old camera's float to the rack, the way back, the lid and the picture, each step's wait for its camera (worst ${t.passiveMax.toFixed(2)} s)`,
-      t.passiveMax <= t.cap + 1e-9 && Object.keys(t.settle).length >= 8, JSON.stringify(t.passive));
+      t.fastestFin && t.competentFin && t.slowFin && t.handsFin && Math.abs(t.handsOff - t.sum) <= 11 * 5 / 60 + 1e-6 && t.perStep.length === 11 && t.perStep.every(p => Math.abs(p[1] - p[2]) <= 5 / 60 + 1e-6 && p[3] > 0), JSON.stringify(t));
+    check(`shuttle tele TE2: no passive interval over passiveCapS (${t.cap} s) -- every payoff, the capture's close, each snap, the old camera's float to the rack, the way back, the lid and the picture, each step's wait for its camera (worst ${t.passiveMax.toFixed(2)} s); the sharp galaxy's ${TK.release.hold} s hold exempt by name (the parent's)`,
+      t.passiveMax <= t.cap + 1e-9 && Object.keys(t.settle).length >= 9 && Object.keys(t.exempt).length === 1, JSON.stringify(t.passive));
     check(`shuttle tele TE2 (the parent's briskS): every hold and held pull at full stretch done in at most briskS (${t.brisk} s) from rest (worst ${t.holdMax.toFixed(2)} s)`,
       t.holdMax <= t.brisk + 1e-9, JSON.stringify(t.holds));
   });
@@ -262,7 +268,7 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
       await resize(page, w, h);
       rows.push(...await page.evaluate((vp) => {
         const L = window.__lp, A = window.__teH, H = window.__satH, out = [];
-        for (let n = 1; n <= 10; n++) {
+        for (let n = 1; n <= SHT_STEPS.length; n++) {
           const chase = n % 2 === 0;
           A.stage(n, chase); mk.noLadder = true;
           const key = A.key(), p0 = JSON.stringify(A.prog()), s0 = JSON.stringify(A.sem());
@@ -272,7 +278,7 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
           // gyro's first move -- the first run's 0.5 s tapped all three bolts and let a gyro go in), the finger lifted:
           // it moved, and stays where it was
           const g = A.stepGen({ speed: 8, maxT: 1e9 }, { touches: 0 }); let f = 0;
-          for (let v = g.next(); !v.done && f < 30; v = g.next(), f++) { H.apply(v.value); L.update(1 / 60); if (JSON.stringify(A.prog()) !== p0 && (key === "bolts" || key === "gyros")) break; }
+          for (let v = g.next(); !v.done && f < 30; v = g.next(), f++) { H.apply(v.value); L.update(1 / 60); if (JSON.stringify(A.prog()) !== p0 && (key === "bolts" || key === "gyros" || key === "gallery")) break; }
           H.up(); L.update(1 / 60);
           const p1 = JSON.stringify(A.prog()); H.tick(90); const p2 = JSON.stringify(A.prog());
           // then the whole gesture: the step done, by him
@@ -286,9 +292,9 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("TE3 " + JSON.stringify(rows));
-    check("shuttle tele TE3: at each of the ten steps (the iPad both ways), nothing happens in 5 s with no finger (the ladder off); a part of his gesture (half a second) moves it, and with the finger lifted it stays exactly where it was",
-      rows.length === 20 && rows.every(r => r.idle && r.moved && r.stays), JSON.stringify(rows.filter(r => !(r.idle && r.moved && r.stays))));
-    check("shuttle tele TE3: at each of the ten steps his gesture finishes it -- the star comes, the capture latches, the telescope lowers, the astronaut steps on, the arm carries them, the bolts spin out, the cameras swap, the wings swap, the gyros go in, the telescope rises -- none by the help",
+    check("shuttle tele TE3: at each of the eleven steps (the iPad both ways), nothing happens in 5 s with no finger (the ladder off); a part of his gesture (half a second) moves it, and with the finger lifted it stays exactly where it was",
+      rows.length === 22 && rows.every(r => r.idle && r.moved && r.stays), JSON.stringify(rows.filter(r => !(r.idle && r.moved && r.stays))));
+    check("shuttle tele TE3: at each of the eleven steps his gesture finishes it -- the star comes, the capture latches, the telescope lowers, the astronaut steps on, the arm carries them, the bolts spin out, the cameras swap, the wings swap, the gyros go in, the telescope rises, the gallery's pictures come -- none by the help",
       rows.every(r => r.done && r.by), JSON.stringify(rows.filter(r => !(r.done && r.by))));
   });
 
@@ -297,7 +303,7 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     await resize(page, 1024, 768);
     const r = await page.evaluate(() => {
       const L = window.__lp, A = window.__teH, H = window.__satH, K = TUNE.shuttle.mission.kit.ladder, out = [];
-      for (const half of [false, true]) for (let n = 1; n <= 10; n++) {
+      for (const half of [false, true]) for (let n = 1; n <= SHT_STEPS.length; n++) {
         A.stage(n, n % 2 === 1);
         const m = sh.m, k = m.k, row = k.rows[n - 1];
         if (half) { const g = A.stepGen({ speed: 8, maxT: 1e9 }, { touches: 0 }); let f = 0; for (let v = g.next(); !v.done && f < 40; v = g.next(), f++) { H.apply(v.value); L.update(1 / 60); } H.up(); }
@@ -308,8 +314,8 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
       return out;
     });
     console.log("TE4 " + JSON.stringify(r));
-    check("shuttle tele TE4: the ladder finishes each of the ten steps when he stalls -- from the step's start, and stalled half done (his finger lifted) -- within its fourth rung's time and the row's help",
-      r.length === 20 && r.every(o => o.done && o.t <= o.lim), JSON.stringify(r.filter(o => !(o.done && o.t <= o.lim))));
+    check("shuttle tele TE4: the ladder finishes each of the eleven steps when he stalls -- from the step's start, and stalled half done (his finger lifted) -- within its fourth rung's time and the row's help",
+      r.length === 22 && r.every(o => o.done && o.t <= o.lim), JSON.stringify(r.filter(o => !(o.done && o.t <= o.lim))));
   });
 
   // ---- TE5. the house at every step; a bang ---------------------------------------------------------------------------
@@ -318,15 +324,16 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     const r = await page.evaluate(() => {
       const L = window.__lp, A = window.__teH, H = window.__satH, out = [];
       const cases = [];
-      for (let n = 1; n <= 10; n++) cases.push({ n });
-      cases.push({ n: 5, mid: "carry" }, { n: 7, mid: "stow" }, { n: 9, mid: "gyro" }, { n: 10, mid: "lid" });
+      for (let n = 1; n <= SHT_STEPS.length; n++) cases.push({ n });
+      cases.push({ n: 5, mid: "carry" }, { n: 7, mid: "stow" }, { n: 9, mid: "gyro" }, { n: 10, mid: "lid" }, { n: 11, mid: "gallery" });
       for (const c of cases) for (const chase of [false, true]) {
         A.stage(c.n, chase);
         const m = sh.m;
+        if (c.mid === "gallery") { const g = A.stepGen({ speed: 8, maxT: 1e9 }, { touches: 0 }); for (let f = 0; f < 60 && m.gal < 1; f++) { const v = g.next(); if (v.done) break; H.apply(v.value); L.update(1 / 60); } H.up(); H.tick(2); }
         if (c.mid === "carry" || c.mid === "gyro") { const g = A.stepGen({ speed: 8, maxT: 1e9 }, { touches: 0 }); for (let f = 0; f < 25; f++) { const v = g.next(); if (v.done) break; H.apply(v.value); L.update(1 / 60); } }
         if (c.mid === "stow") { m.camOut = 1; shmTelCamFree(m); H.tick(20); }
         if (c.mid === "lid") { mk.noLadder = true; H.down(H.centre().x, H.centre().y); H.until(() => m.k.fin || m.k.phase === "pay", 8); H.up(); H.tick(40); }
-        const midOk = c.mid === "gyro" ? m.gyHeld >= 0 : c.mid === "stow" ? m.camPh === 1 : c.mid === "carry" ? m.carU > 0 && !m.atDoor : c.mid === "lid" ? m.lidT > 0 : true;
+        const midOk = c.mid === "gyro" ? m.gyHeld >= 0 : c.mid === "stow" ? m.camPh === 1 : c.mid === "carry" ? m.carU > 0 && !m.atDoor : c.mid === "lid" ? m.lidT > 0 : c.mid === "gallery" ? m.gal === 1 && m.k.i === 10 : true;
         const h0 = L.flags.shuttleHomes || 0;
         H.press(el.skipBtn); H.up(); H.tick(1);
         const kit = Object.values(H.kitShown()).some(Boolean), home = m.astP.distanceTo(new THREE.Vector3().fromArray(TUNE.shuttle.mission.tele.astro.home)) < 1e-6;
@@ -345,8 +352,8 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     });
     await resize(page, 1024, 768);
     console.log("TE5 " + JSON.stringify(r));
-    check("shuttle tele TE5: the house by a real press at every one of the ten steps, mid-carry, mid-stow, with a gyro held, and in the lid's payoff, from the seat and in chase (iPad portrait) -- home that frame (one home), the strip, rings, sight and ghost gone that frame; the astronaut put straight back home; the arm stowed; the telescope gone once out of the picture",
-      r.out.length === 28 && r.out.every(o => o.midOk && o.homes === 1 && o.step === "home" && !o.kit && o.home && o.astHome && o.stowed && o.gone), JSON.stringify(r.out.filter(o => !(o.midOk && o.homes === 1 && o.step === "home" && !o.kit && o.home && o.astHome && o.stowed && o.gone)).slice(0, 8)));
+    check("shuttle tele TE5: the house by a real press at every one of the eleven steps, mid-carry, mid-stow, with a gyro held, in the lid's payoff and mid-gallery (one picture tapped to), from the seat and in chase (iPad portrait) -- home that frame (one home), the strip, rings, sight and ghost gone that frame; the astronaut put straight back home; the arm stowed; the telescope gone once out of the picture",
+      r.out.length === 32 && r.out.every(o => o.midOk && o.homes === 1 && o.step === "home" && !o.kit && o.home && o.astHome && o.stowed && o.gone), JSON.stringify(r.out.filter(o => !(o.midOk && o.homes === 1 && o.step === "home" && !o.kit && o.home && o.astHome && o.stowed && o.gone)).slice(0, 8)));
     check("shuttle tele TE5: a bang mid-act (the astronaut on the arm) leaves nothing of the act drawn -- the astronaut never in pieces -- and none of the kit; the flight after starts the act at step 1",
       r.bang.left.length === 0 && !r.bang.kit && r.next.i === 0 && r.next.step === "star", JSON.stringify({ bang: r.bang, next: r.next }));
   });
@@ -394,13 +401,13 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     const r = await page.evaluate(() => {
       const A = window.__teH, H = window.__satH, out = [];
       const text = () => { const bad = []; for (const id of ["mkStrip", "mkLayer", "mkGhost", "mkSight"]) { const e = document.getElementById(id); if (e && e.textContent.trim()) bad.push(id + ":" + e.textContent.trim().slice(0, 20)); } return bad; };
-      for (let n = 1; n <= 10; n++) { A.toOrbit({ chase: true }); if (n > 1) shmTelStage(n); sh.m.k.idle = TUNE.shuttle.mission.kit.ladder.t3 + 0.01; H.tick(60); out.push({ n, bad: text() }); }
+      for (let n = 1; n <= SHT_STEPS.length; n++) { A.toOrbit({ chase: true }); if (n > 1) shmTelStage(n); sh.m.k.idle = TUNE.shuttle.mission.kit.ladder.t3 + 0.01; H.tick(60); out.push({ n, bad: text() }); }
       const card = SHM_MISSIONS.telescope.card, icons = shmTelRows.map(r => r.icon).join("");
       const svgText = /<text|<tspan|<foreignObject/i.test(card + icons);
       const e = document.getElementById("mkStrip"), s = document.createElement("span"); s.textContent = "SCOPE"; e.appendChild(s); const planted = text(); s.remove();
       return { out, svgText, planted };
     });
-    check("shuttle tele TE7: no text in the act's strip, rings, sight or ghost hand at any of the ten steps (the ghost up), nor in its card or its strip's pictures; a word planted in the strip IS found",
+    check("shuttle tele TE7: no text in the act's strip, rings, sight or ghost hand at any of the eleven steps (the ghost up), nor in its card or its strip's pictures; a word planted in the strip IS found",
       r.out.every(o => o.bad.length === 0) && !r.svgText && r.planted.length > 0, JSON.stringify(r));
   });
 
@@ -470,7 +477,7 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
       out.push({ card: "(stored)", ok: shm.chosen === "telescope", key: r.key, first: sh.m && sh.m.step });
       return out;
     });
-    check("shuttle tele TE10: the telescope's card twice flies the ten-step act twice from step 1, the dock's and the satellite's their own, the telescope's again; a stored lp.mission \"telescope\" (as a relaunch reads it) flies THIS act from its first step",
+    check("shuttle tele TE10: the telescope's card twice flies the eleven-step act twice from step 1, the dock's and the satellite's their own, the telescope's again; a stored lp.mission \"telescope\" (as a relaunch reads it) flies THIS act from its first step",
       r.length === 6 && r.every(o => o.ok && o.key === (o.card === "(stored)" ? "telescope" : o.card) && (o.key !== "telescope" || o.first === "star")), JSON.stringify(r));
   });
 
@@ -481,7 +488,7 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
       await resize(page, w, h);
       rows.push(...await page.evaluate((vp) => {
         const L = window.__lp, A = window.__teH, H = window.__satH, out = [];
-        for (const chase of [true, false]) for (let n = 1; n <= 10; n++) {
+        for (const chase of [true, false]) for (let n = 1; n <= SHT_STEPS.length; n++) {
           A.stage(n, chase);
           const m = sh.m, k = m.k, i0 = k.i; mk.noLadder = true;
           // (the parts he holds or pulls: from his first touch to the step's latch, his own passive waits taken out --
@@ -505,7 +512,7 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     // only to finish)
     const holdy = new Set(["star", "capture", "lower", "astronaut", "carry", "camera", "wing", "release"]);
     check(`shuttle tele TE11: every hold and held pull timed by touches -- a competent finger (8 px a frame) from its first touch to the step's latch -- in at most briskS (${TK.briskS} s) a part (the camera's two pulls and the wing's hold and pull counted as two each); the taps and drags-to finish; iPad both ways, seat and chase`,
-      rows.length === 40 && rows.every(o => o.s > 0 && (!holdy.has(o.key) || o.s <= TK.briskS * (o.key === "camera" || o.key === "wing" ? 2 : 1) + 1e-9)), JSON.stringify(rows));
+      rows.length === 44 && rows.every(o => o.s > 0 && (!holdy.has(o.key) || o.s <= TK.briskS * (o.key === "camera" || o.key === "wing" ? 2 : 1) + 1e-9)), JSON.stringify(rows));
   });
 
   // ---- TE12. the touch law -----------------------------------------------------------------------------------------
@@ -517,7 +524,7 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
         const A = window.__teH, H = window.__satH, out = [];
         const btns = [...document.querySelectorAll("button, .btn")].filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== "hidden" && !b.classList.contains("hidden"); }).map(b => b.getBoundingClientRect());
         const strip = document.getElementById("mkStrip");
-        for (let n = 1; n <= 10; n++) {
+        for (let n = 1; n <= SHT_STEPS.length; n++) {
           A.stage(n, chase);
           // (the strip as drawn: its pictures' box -- the #mkStrip element itself is the whole screen)
           const ic = strip && !strip.classList.contains("mkHidden") ? [...strip.querySelectorAll(".mkIcon")].map(e => e.getBoundingClientRect()) : [];
@@ -538,7 +545,7 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     const fails = rows.filter(r => r.bad.length || (r.key !== "capture" && r.n_ts === 0));
     console.log("TE12 " + JSON.stringify(fails.length ? fails : rows.map(r => r.vp + "/" + r.chase + "/" + r.key + ":" + r.n_ts)));
     check("shuttle tele TE12: the touch law -- at every step, the iPad both ways, seat and chase, each target he must touch is drawn once its camera has come, inside the screen by half a ring, clear of every button and of the strip",
-      rows.length === 40 && fails.length === 0, JSON.stringify(fails.slice(0, 10)));
+      rows.length === 44 && fails.length === 0, JSON.stringify(fails.slice(0, 10)));
   });
 
   // ---- TE13. the floors ---------------------------------------------------------------------------------------------
@@ -645,6 +652,97 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
     console.log("TE15 " + JSON.stringify(rows));
     check("shuttle tele TE15 (v241 review): the old wing drifts clear -- steps 8 and 9 played, the iPad both ways, seat and chase: while drifting and drawn (not see-through) its screen box covers at most 12% of the orbiter's, the astronaut's and (once half out) the new wing's; its box never meets the astronaut's; gone before the new wing's pull ends and before the gyros",
       rows.length === 4 && rows.every(r => r.ok), JSON.stringify(rows));
+  });
+
+  // ---- TE16. the payoff's hold and the gallery (v242, the parent's) ---------------------------------------------------
+  // The sharp galaxy is held at least about 4 s (his hold: `release.hold`, exempt from the passive cap by name in TE2,
+  // no wider) and grows; the gallery is four pictures; each tap on the picture shows exactly one more (and a tap off it
+  // none); with no finger nothing moves on before the help's top rung -- the help shows a cue first -- and then never
+  // faster than one a `gallery.assist` (over 4 s); after the last the act ends; nothing drawn covers the picture by more
+  // than 12% of its own points (every frame of the hold and the gallery, the iPad both ways, seat and chase); a box
+  // planted over the picture IS found. (The house mid-gallery: TE5.)
+  await sec("TE16", async () => {
+    const rows = [];
+    for (const [w, h] of VP4) {
+      await resize(page, w, h);
+      for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
+        const L = window.__lp, A = window.__teH, H = window.__satH, K = TUNE.shuttle.mission.tele, B = () => shm.built.telescope, cap = 0.12, cam = L.camera, V = THREE.Vector3;
+        // (the read: a 9 x 7 grid of points over the picture as drawn; from the camera to each one, the first thing met --
+        // a ray against the coverer's own meshes, drawn ones only -- nearer than the point covers it there; of the grid's
+        // on-screen points, the share covered)
+        const P = K.release.pic, rc = new THREE.Raycaster(), pt = new V(), dir = new V();
+        const meshes = (o) => { const a = []; if (!o || !o.visible) return a; for (let p = o.parent; p; p = p.parent) if (!p.visible) return a; o.traverseVisible(x => { if (x.isMesh || x.isSprite) a.push(x); }); return a; };
+        const coverP = (o, t) => {
+          if (!t || !t.visible) return 0; const ms = meshes(o); if (!ms.length) return 0;
+          cam.updateMatrixWorld(); t.updateMatrixWorld(true); o.updateMatrixWorld(true);
+          let n = 0, hid = 0;
+          for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) {
+            pt.set((i / 8 - 0.5) * P.w * 0.96, (j / 6 - 0.5) * P.h * 0.96, 0.05).applyMatrix4(t.matrixWorld);
+            const q = pt.clone().project(cam); if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1 || q.z > 1) continue; n++;
+            dir.copy(pt).sub(cam.position); const d = dir.length(); dir.normalize();
+            rc.set(cam.position, dir); rc.camera = cam; rc.near = cam.near; rc.far = d * 0.999;
+            if (rc.intersectObjects(ms, false).length) hid++;
+          }
+          return n ? hid / n : 0;
+        };
+        const out = { vp, chase, hold: -1, grow: 0, pics: 0, distinct: 0, steps: [], offTap: null, idle: null, cueBefore: null, firstAssist: -1, gaps: [], fin: false, cover: {}, frames: 0, planted: 0 };
+        const covers = () => {
+          cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); out.frames++;
+          const b = B(), others = [["telescope", b.tel], ["astronaut", b.astro], ["bay things", b.bay], ["foot plate", b.plate], ["star", b.star]].concat(chase ? [["orbiter", L.vehicleModel]] : []);
+          for (const [n, o] of others) { const v = coverP(o, b.pic); if (v > (out.cover[n] || 0)) out.cover[n] = +v.toFixed(3); }
+        };
+        // 1. the hold: the release done by a held finger, then from the picture's sharp moment to the gallery's start
+        A.stage(10, chase); const m = sh.m;
+        const c = H.centre(); H.down(c.x, c.y); H.until(() => m.k.phase === "pay" || m.k.i > 9, 12); H.up();
+        let tSharp = -1, s0 = 0, s1 = 0;
+        for (let f = 0; f < 60 * 14 && m.k.i === 9; f++) {
+          L.update(1 / 60);
+          if (tSharp < 0 && m.picT >= K.release.sharpT) { tSharp = m.T; s0 = B().pic.scale.x; }
+          if (B().pic.visible && m.picT >= 0) covers();
+        }
+        if (tSharp >= 0) { out.hold = +(m.T - tSharp).toFixed(2); s1 = B().pic.scale.x; out.grow = +(s1 / Math.max(1e-9, s0)).toFixed(3); }
+        // 2. the gallery: a tap OFF the picture shows nothing; each tap on it exactly one more, a new picture each
+        H.until(() => m.camOff <= K.cam.settle, 6); H.tick(2);
+        out.pics = (B().gallery || []).length; out.distinct = new Set((B().gallery || []).map(t => t.uuid)).size;
+        { const g0 = m.gal; H.down(6, innerHeight - 6); H.tick(2); H.up(); H.tick(3); out.offTap = m.gal === g0; }
+        const seen = new Set();
+        for (let n = 0; n < 4 && !m.k.fin; n++) {
+          const g0 = m.gal, t = H.targets()[0];
+          if (!t || t.off) { out.steps.push("off"); break; }
+          H.down(t.x, t.y); H.tick(2); H.up(); H.tick(2);
+          const map = B().picSharpMat.map; seen.add(map && map.uuid);
+          out.steps.push((m.gal - g0) + (map === (B().gallery || [])[m.gal - 1] ? "" : "?"));
+          for (let f = 0; f < 30; f++) { L.update(1 / 60); covers(); }
+        }
+        out.seen = seen.size;
+        H.until(() => m.k.fin, 6); out.fin = m.k.fin;
+        // 3. no timing: staged at the gallery, no finger -- nothing before the top rung; a cue first; then one a `assist`
+        A.stage(11, chase); const m2 = sh.m, LD = TUNE.shuttle.mission.kit.ladder;
+        let shown = false, last = -1;
+        for (let f = 0; f < 60 * (LD.t4 + 4 * K.gallery.assist + 4) && !m2.k.fin && m2.k.i === 10; f++) {
+          const g0 = m2.gal; L.update(1 / 60);
+          if (m2.k.idle >= LD.t1 + 0.5 && m2.k.idle < LD.t4 && !shown) shown = Object.values(H.kitShown()).some(Boolean);
+          if (m2.gal !== g0) { if (out.firstAssist < 0) out.firstAssist = +m2.k.idle.toFixed(2); if (last >= 0) out.gaps.push(+(m2.T - last).toFixed(2)); last = m2.T; }
+        }
+        out.cueBefore = shown;
+        // (the read can see: a box planted between the camera and the picture IS found)
+        A.stage(11, chase); H.tick(30); cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+        const pb = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshBasicMaterial()); pb.position.copy(B().pic.getWorldPosition(new V())).lerp(cam.position, 0.4); pb.scale.setScalar(shScale()); L.scene.add(pb); pb.updateMatrixWorld(true);
+        out.planted = +coverP(pb, B().pic).toFixed(3); L.scene.remove(pb);
+        out.ok = out.hold >= K.release.hold - 0.1 && out.grow >= 1.2 && out.pics === 4 && out.distinct === 4 && out.seen === 4 && out.offTap && out.steps.join() === "1,1,1,1" && out.fin &&
+          out.cueBefore && out.firstAssist >= LD.t4 - 1e-6 && out.gaps.length === 3 && out.gaps.every(g => g >= 4) && Object.values(out.cover).every(v => v <= cap) && out.planted > cap && out.frames > 200;
+        return out;
+      }, [chase, w + "x" + h]));
+    }
+    await resize(page, 1024, 768);
+    console.log("TE16 " + JSON.stringify(rows));
+    check(`shuttle tele TE16 (v242, the parent's): the sharp galaxy held at least about ${TK.release.hold} s (his hold, exempt from the passive cap by name) and grown; the gallery is four different pictures; a tap off the picture shows nothing, each tap on it exactly one more, its own picture; after the last the act ends -- the iPad both ways, seat and chase`,
+      rows.length === 4 && rows.every(r => r.hold >= TK.release.hold - 0.1 && r.grow >= 1.2 && r.pics === 4 && r.distinct === 4 && r.seen === 4 && r.offTap && r.steps.join() === "1,1,1,1" && r.fin),
+      JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, hold: r.hold, grow: r.grow, pics: r.pics, distinct: r.distinct, seen: r.seen, off: r.offTap, steps: r.steps, fin: r.fin }))));
+    check(`shuttle tele TE16: no timing in the gallery -- with no finger nothing moves on before the help's top rung (a cue shown first), and then never faster than one picture a ${TK.gallery.assist} s (over 4 s)`,
+      rows.every(r => r.cueBefore && r.firstAssist >= 0 && r.gaps.length === 3 && r.gaps.every(g => g >= 4)), JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, cue: r.cueBefore, first: r.firstAssist, gaps: r.gaps }))));
+    check("shuttle tele TE16: nothing drawn covers the picture -- the telescope, the astronaut, the bay's things, the foot plate, the star and (in chase) his orbiter each in front of at most 12% of a grid of points over it, every frame of the hold and the gallery; a box planted in front of it IS found",
+      rows.every(r => r.frames > 200 && Object.values(r.cover).every(v => v <= 0.12) && r.planted > 0.12), JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, f: r.frames, cover: r.cover, planted: r.planted }))));
   });
 
   check("shuttle tele: no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));

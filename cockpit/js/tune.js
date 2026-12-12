@@ -2197,8 +2197,14 @@ const TUNE = {
         // 10 RELEASE (a hold anywhere): the clamps open and the telescope rises `scope.rise` m, `rate` of it a second while
         // he holds; the arm folds home meanwhile (`stowT`). Payoff: the lid swings open over `lidT`, then its first
         // picture comes up (`pic`: `w` x `h` m, `side` m beside the tube, `up` m over its middle) blurry and sharpens over
-        // `sharpT`, a chime
-        release: { rate: 0.3, assist: 4, stowT: 2.4, lidT: 0.8, sharpT: 2.2, pay: 3.6, popT: 0.3, pic: { w: 6.6, h: 4.6, side: 1.4, up: 0.5, frame: 0.25 } },
+        // `sharpT`, a chime; then (v242, the parent's) it stays, growing to `grow` times over `growT`, for `hold` s -- the
+        // parent's own hold, longer than the passive cap by his choice. `pay` is lidT + sharpT + hold
+        release: { rate: 0.3, assist: 4, stowT: 2.4, lidT: 0.8, sharpT: 2.2, hold: 4.0, grow: 1.3, growT: 0.8, pay: 7.0, popT: 0.3, pic: { w: 6.6, h: 4.6, side: 2.2, up: 0.5, frame: 0.25 } },
+        // 11 THE GALLERY (v242, the parent's: a tap on the picture, one big target): each tap shows the next of its pictures
+        // -- pillars of gas, a deep field of galaxies, Jupiter, Saturn (drawn here, no text) -- popping `pop` bigger over
+        // `popT`. No timing: nothing moves on until he taps; the help pulses the picture, and only at its top rung shows the
+        // next one every `assist` s. Payoff: Saturn stays `pay` s, a chime; the act ends as before
+        gallery: { assist: 4.5, pay: 2.5, popT: 0.3, pop: 0.08 },
         // the house: what was held floats up `skipRise` m out of the bay over `skipT` and is left in space; the astronaut is
         // put straight back at home; once out of his picture it is gone (`vanish`, as the dock's)
         skipRise: 4, skipT: 1.2, vanish: { after: 0.1, ndc: 1.6 },
@@ -2206,10 +2212,146 @@ const TUNE = {
         // to starboard; [chase, seat]), eased only while no finger is down; `fill`, `passes`, `near` (raw) as the dock's;
         // a step's targets drawn once its camera is within `settle` (raw m) of its framing; cut to over the first `cutIn` s
         cam: { views: { star: [[14, 0], [24, 0]], capture: [[22, 36], [30, 30]], lower: [[16, -24], [22, -20]], astronaut: [[55, -30], [60, -26]], carry: [[46, -26], [52, -22]],
-                        bolts: [[28, -14], [32, -12]], camera: [[28, -18], [32, -14]], wing: [[22, 24], [28, 20]], gyros: [[30, -14], [34, -12]], release: [[12, 40], [18, 34]] },
+                        bolts: [[28, -14], [32, -12]], camera: [[28, -18], [32, -14]], wing: [[22, 24], [28, 20]], gyros: [[30, -14], [34, -12]], release: [[12, 40], [18, 34]], gallery: [[12, 40], [18, 34]] },
                cutIn: 0.5, settle: 0.5, fill: 0.9, passes: 12, near: 6, appFrom: 0 },
         // (the floors: px across as the camera draws each part where he acts on it)
         floors: { telescope: 44, astronaut: 40, bolt: 22, camera: 34, gyro: 28 },
+      },
+      // v242: THE RESCUE (shuttlemission.js), the fourth act -- rescue the tumbling satellite with the jetpack astronaut,
+      // ten steps. Raw metres in the act's frame (the orbiter's as the act began: x starboard, y up, z toward the tail)
+      // unless named; times in seconds.
+      rescue: {
+        // (the parent's, as the other acts') no passive interval longer than `passiveCapS`; no hold or held pull over `briskS`
+        passiveCapS: 4, briskS: 5,
+        // the bay doors: this act's own (a hook, as the satellite's): open over `doorsT` from the act's start (the clock's,
+        // 5.7 s, would leave him waiting at step 1 for the jetpack in the bay)
+        doorsT: 1.5,
+        // THE SATELLITE (a box `body` [w, h, d] in gold foil, its capture cone on its +z face toward the astronaut, a
+        // wing each side along x on a mast, a lid on its top over three shaped sockets, a ring of lamps and a beacon):
+        // tumbling at `at`, `spin` rad/s about its axis (its +z), wobbling `wob` deg at `wobRate` rad/s; matched, it stops
+        // turned `stop` deg about its axis (its lid and sockets toward -x: the steps after face them from over his orbiter,
+        // looking level out past it -- his orbiter below their picture)
+        sat: { at: [6.5, 10.0, -3.0], body: [2.0, 1.6, 2.0], wingLen: 2.6, wingW: 1.1, mast: 0.4, cone: { r: 0.55, len: 0.6, throat: 0.18 },
+               spin: 1.6, wob: 14, wobRate: 2.3, lamps: 8, beaconRate: 7, stop: 90,
+               colors: { body: 0xd4a72c, band: 0x23282f, cone: 0xcfd6df, coneIn: 0x1b2a44, wing: 0x2b4fb0, cell: 0x5ff1ff, mast: 0x9aa2ad, lid: 0xe8ecf0, plate: 0x23282f, dish: 0xf2f4f7, lampOff: 0x3a3020, lampOn: 0xffe27a, beacon: 0x36ff6a },
+               glow: 0x3a3018, wake: 0x8a6a20 },
+        // the bay's things (ride home with him): the astronaut's post (the tether's), the cradle (a pedestal and a rim,
+        // warning yellow, green once the satellite latches in it -- the home ending's), the jetpack's stand
+        bay: { post: [1.9, 2.0, 6.8], postH: 1.1, cradle: [0.3, 1.71, -3.0], cradleTop: 3.55, cradleR: 1.4,
+               colors: { post: 0xffd23e, cradle: 0x6a727d, rim: 0xffd23e, rimOn: 0x36c46a } },
+        // THE ASTRONAUT (living: tethered always, never solid, never shattered, never left out, never hit): the
+        // telescope's own figure (tele.astro), at `home` (feet) in the bay; facing forward (-z) while it flies
+        astro: { home: [1.0, 1.8, 5.6] },
+        // the jetpack (a chair on its back: `w` x `h` x `d`, its arm rails, two lamps); the probe on its front at the
+        // chest, `len` m out, its tip a little cross of jaws `jaw` m across
+        jet: { w: 0.62, h: 0.85, d: 0.3, y: 0.85, probe: { len: 1.4, r: 0.06, jaw: 0.34 }, lampOff: 0x3a3f46, lampOn: 0x5ff1ff,
+               colors: { pack: 0xe8ecf0, rail: 0x9aa2ad, probe: 0xffd23e } },
+        // ---- THE TWENTY-THREE STEPS (v242, the parent: about two minutes competent, by more to do) ----
+        // 1 THE JETPACK (three taps: the pack, then its two buckles at `buckles`, from the astronaut's feet, on the side
+        // the step's camera sees, `buckle` m):
+        // its arms fold down round the astronaut over `foldT`; each buckle clicks shut, yellow to green; its lamps light
+        jetpack: { foldT: 0.6, assist: 1.5, pay: 1.2, buckles: [[-0.24, 1.42, -0.12], [-0.24, 0.98, -0.12]], buckle: 0.13, colors: { off: 0xffd23e, on: 0x36c46a } },
+        // 2 FLY and 3 APPROACH (pulls along the dotted path from the astronaut to the satellite): the way is a curve
+        // bowed by `bow` from the bay to `hold` m behind the satellite's cone on its axis (the chest on the axis), with
+        // glowing hoops (`hoopR` m) at `rings` of the way: 2 flies them through them, hoop to hoop (a pull each), 3 on from
+        // the last to the satellite. Each leg: `creep` of the WHOLE way a second while he pulls; past `snapU`
+        // of the leg they glide on by themselves over `snapT`; a ring note at each hoop, a beep behind the cone
+        fly: { creep: 0.26, snapU: 0.86, snapT: 0.4, bow: [-1.0, 7.0, 3.0], hold: 4.45, rings: [0.25, 0.5, 0.75], hoopR: 0.85, assist: 5, pay: 1.0, samples: 20, hoop: 0x5ff1ff },
+        approach: { assist: 5, pay: 1.0 },
+        // 4 THE SPIN (THE CIRCLE, his one new control): his finger going ROUND the satellite the way it spins, past `minR`
+        // px from its middle and at least `minW` rad/s, fills the match -- `turns` turns fill it; the tumble slows with it.
+        // The cue a track round it `ringR` m out (its arrows the spin's way). Payoff: it stops square (wings level, lid up)
+        // and its wobble dies over `pay`
+        spin: { turns: 1.25, minR: 30, minW: 0.6, ringR: 3.8, assist: 4, pay: 1.4, ghostW: 4.2, arc: 0.85, samples: 28 },
+        // 5 THE THRUSTERS (three taps): stopped, it still wobbles -- three little thrusters at `at` (its own frame, round
+        // its cone) puff (`puff` m, `rate` rad/s); a tap on each caps it (green) and the wobble eases a third (over `ease` s).
+        // Payoff: still
+        thrusters: { at: [[-0.75, 0.62, 1.0], [0.75, 0.62, 1.0], [0.75, -0.62, 1.0]], puff: 0.55, ease: 0.4, rate: 9, assist: 1.5, pay: 1.2, colors: { nozzle: 0x6a727d, cap: 0x36c46a, puff: 0xdfe8ff } },
+        // 6 THE LOOSE PART (a drag TO): a bit knocked off it (`size` m, grey with a yellow stripe) floating at `home`
+        // (from the satellite's middle); dragged to the jetpack's net bag (`bag`, from the astronaut's feet) and let go
+        // within `snapK` of a touch radius it goes in over `snapT`, and rides home with them
+        debris: { home: [-1.2, 0.9, -1.0], bag: [-0.5, 1.0, 0.1], size: 0.34, snapK: 1.1, snapT: 0.35, assist: 2.0, pay: 1.0, colors: { part: 0x9aa2ad, stripe: 0xffd23e, bag: 0x5ff1ff } },
+        // 7 THE PROBE (a pull along the short way from the astronaut to the cone): they drift in `creep` of the way a
+        // second; past `snapU` the probe slides home by itself over `snapT`; the jaws close. The astronaut stops `dock` m
+        // behind the satellite's middle (the probe's tip in the cone's throat)
+        probe: { creep: 0.42, snapU: 0.85, snapT: 0.35, dock: 2.75, assist: 4, pay: 1.2, jawT: 0.3 },
+        // 8 THE FUEL (a hold): a hose from the jetpack to its tank (`at`, its own frame, along its x, `len` by `r` m); its
+        // gauge fills `rate` of the way a second while he holds. Payoff: full, green
+        fuel: { at: [0, 1.0, -0.66], len: 1.1, r: 0.2, rate: 0.4, assist: 4, pay: 1.2, hose: 0.04, colors: { tank: 0xf2f4f7, empty: 0x3a3f46, full: 0x36c46a, hose: 0x9aa2ad } },
+        // 9 THE LID (four taps: its latches at `latches`, [x, z] on the lid, `latch` m): each pops up red to green; with
+        // the fourth it swings open `open` deg over `openT`
+        lid: { w: 1.5, d: 0.8, open: 110, openT: 0.6, assist: 1.0, pay: 1.0, latches: [[-0.6, -0.3], [0.6, -0.3], [0.6, 0.3], [-0.6, 0.3]], latch: 0.14, colors: { off: 0xe0483e, on: 0x36c46a } },
+        // 10 THE PLUGS (three drags TO their shapes): a red ball, a blue cube, a yellow drum (`size` m) floating out from
+        // the jetpack on cables to `homes` (from the satellite's middle); their sockets on its lid's face (`sockets`, its own frame); let go
+        // within `snapK` of a touch radius of ITS shape it goes in over `snapT`; anywhere else it stays
+        plugs: { size: 0.42, homes: [[-1.5, -0.5, 2.3], [-1.5, 0.25, 2.3], [-1.5, 1.0, 2.3]], sockets: [[-0.45, 0.82, 0.05], [0, 0.82, 0.05], [0.45, 0.82, 0.05]], sockR: 0.15,
+                 snapK: 1.0, snapT: 0.35, dim: 0.5, assist: 1.6, pay: 1.2, popT: 0.3, cable: 0.035,
+                 colors: [0xe0483e, 0x2f6fd0, 0xffd23e] },
+        // 12 THE WINGS (two pulls along, root to tip, one wing then the other): space dust on each (`dust`, `dustOp`) wiped
+        // `creep` of a wing a second as he pulls; each wiped wing's cells shine. Payoff: both shining
+        wipe: { creep: 0.55, assist: 2.5, pay: 1.2, dust: 0x8a7a5a, dustOp: 0.9 },
+        // 13 THE PATCH (a drag TO): a hole in its top (`hole`, [x, z]), a plate (`size` m) floating at `home` (from the
+        // satellite's middle) by the jetpack; let go within `snapK` of a touch radius of the hole it goes on over `snapT`
+        patch: { hole: [-0.5, 0.68], size: 0.5, home: [-1.6, 1.7, 1.6], snapK: 1.1, snapT: 0.35, assist: 2.0, pay: 1.0, colors: { plate: 0xcfd6df, hole: 0x14161a, rim: 0x6a727d } },
+        // 14 THE RIVETS (four taps): yellow marks at the patch's corners (`k` of its half size); each tap a rivet in
+        rivets: { k: 0.72, r: 0.075, assist: 1.0, pay: 1.0, colors: { mark: 0xffd23e, on: 0x9aa2ad } },
+        // 15 THE DISH (a pull along its arc): knocked `bent` deg round about its foot (`at`, its own frame), it turns back
+        // `creep` of the way a second; past `snapU` it settles over `snapT`. Payoff: its middle lights
+        dish: { at: [0, -0.2, -1.12], bent: 75, rim: 0.5, creep: 0.5, snapU: 0.85, snapT: 0.35, assist: 3, pay: 1.2, colors: { dish: 0xf2f4f7, lamp: 0x3a3f46, lit: 0x36ff6a } },
+        // 11 THE ANTENNA (a pull along its arc): bent `bent` deg over at its foot `base` (its own frame; `len` m, straight
+        // along its +x), it comes up `creep` of the way a second; past `snapU` it springs straight over `snapT`. Payoff:
+        // its tip lights
+        antenna: { base: [1.0, 0.35, -0.5], len: 1.1, bent: 100, creep: 0.5, snapU: 0.85, snapT: 0.35, assist: 3, pay: 1.2, colors: { rod: 0xcfd6df, tip: 0xffd23e, lit: 0x36ff6a } },
+        // 16 THE CRANK (THE CIRCLE again): his finger round the crank on its top (`at`, its own frame; its arm `arm` m)
+        // the way the arrows go, `turns` turns, winds its battery (the arm turning with him). Payoff: its lamp lights
+        crank: { at: [0.55, 0.8, 0.68], arm: 0.32, turns: 1.25, ringR: 1.2, assist: 4, pay: 1.2, colors: { base: 0x6a727d, arm: 0xffd23e, lamp: 0x3a3f46, lit: 0x36ff6a } },
+        // 17 WAKE (a hold anywhere): its lamps light one by one round it `rate` of the way a second while he holds. Payoff
+        // (THE HERO): its wings flare bright, its beacon flashes, a chord
+        wake: { rate: 0.45, assist: 4, pay: 1.6, flareT: 0.8 },
+        // 18 UNPLUG (three taps, one on each plug): its cable lets go and reels back into the jetpack over `reelT`
+        unplug: { reelT: 0.4, assist: 1.0, pay: 1.0 },
+        // 19 THE PHOTO (a tap on it): a picture of it mended for home -- its body flashes white over `flashT`, a click
+        photo: { flashT: 0.35, assist: 1.5, pay: 1.2, flash: 0xffffff },
+        // 20 THE CHOICE (a tap on one of two big pictures, no text): HOME (the orbiter, the satellite in its bay) or BOOST
+        // (the satellite, a flame under it, climbing to a star), each `size` m across in a frame, `side` m either side of
+        // the satellite and `up` m over it as the step's camera sees it; the help picks `pick`. Payoff: the chosen one pops
+        // (`popK` bigger) and fades, the other fades; for the boost the probe comes out and the astronaut backs off to `aside`
+        choose: { size: 3.4, side: 4.0, up: 2.8, frame: 0.18, popK: 0.1, pick: "home", assist: 1.5, pay: 1.3, popT: 0.5, aside: [2.6, 0.4, 4.2] },
+        // 21a TOW (home: a pull along the dotted path): the astronaut pushes the satellite `creep` of the way a second to
+        // `over` m over the cradle (bowed by `bow`); past `snapU` it glides there by itself over `snapT`. Payoff: a beep
+        tow: { creep: 0.26, snapU: 0.88, snapT: 0.4, over: 3.6, bow: [0, 2.2, 0], assist: 5, pay: 0.8, samples: 16 },
+        // 23a STOW (home: a pull DOWN its way on the screen): it sinks into the cradle `creep` of the way a second, its
+        // wings drawing in to `fold` of their length. Payoff: the cradle latches green
+        stow: { creep: 0.32, fold: 0.12, assist: 4, pay: 3.4, latchT: 0.4 },
+        // 21b THE BOOSTER (boost: a drag TO the cone): it rises out of the bay to `home` (from the satellite's middle) over
+        // `popT`; let go within `snapK` of a touch radius of the cone it slides in over `snapT`. Payoff: the satellite turns
+        // its booster back along its way out (`pitchT`)
+        booster: { home: [-2.6, -2.0, 3.2], len: 1.3, r: 0.42, snapK: 1.1, snapT: 0.4, popT: 0.5, assist: 2.0, pay: 3.4, pitchT: 2.4,
+                   colors: { body: 0xf2f4f7, band: 0xe0483e, nozzle: 0x6a727d } },
+        // 23b FIRE (boost: a hold anywhere): its flame grows `rate` of the way a second while he holds. Payoff: it climbs
+        // away `climb` m along `dir` (out past his orbiter, away from the camera, a little up) over `pay` less `star` s; then a
+        // star where it went for `star` s, a chime
+        fire: { rate: 0.4, assist: 4, pay: 3.6, climb: 60, dir: [1, 0.45, -0.3], flame: [0.5, 3.2], star: 0.9 },
+        // 22 HOME (either way: two pulls along the dotted path): the jaws let go and the astronaut flies home along a
+        // curve bowed `bow` up from where they are, through a hoop at `ring` of the way, `creep` of the way a second; past
+        // `snapU` of a leg they glide on over `snapT`. A ring at the hoop; payoff: a chime, back in the bay. HOME's end:
+        // through the tow's payoff the astronaut steps out from behind the satellite to `aside` of it (its chest), and
+        // the satellite fades to `see` opacity until `seeTill` of the first leg (RS15: it hid the astronaut)
+        ret: { creep: 0.3, snapU: 0.88, snapT: 0.4, bow: [0, 3.0, 0], ring: 0.5, assist: 5, pay: 1.0, samples: 16, aside: [-1.8, 0.6, 3.0], see: 0.3, seeTill: 0.6 },
+        // the house: the astronaut put straight back home; what is out there left in space and gone once out of his
+        // picture (`vanish`, as the telescope's)
+        vanish: { after: 0.1, ndc: 1.6 },
+        // THE CAMERAS (the telescope's, A1): each step framed ONCE as it begins, from its own direction (deg: `elev` above,
+        // `az` to starboard; [chase, seat]), eased only while no finger is down; a step's targets drawn once its camera is
+        // within `settle` (raw m) of its framing; cut to over the first `cutIn` s
+        cam: { views: { jetpack: [[34, -100], [38, -96]], fly: [[28, -100], [32, -96]], approach: [[24, -105], [24, -105]], spin: [[24, -105], [24, -105]], thrusters: [[24, -135], [24, -135]],
+                        debris: [[24, -135], [24, -135]], crank: [[-6, -90], [0, -90]], unplug: [[-12, -75], [-12, -90]], photo: [[-12, -75], [-12, -90]],
+                        probe: [[24, -135], [24, -135]], fuel: [[24, -135], [24, -135]], patch: [[-6, -90], [0, -90]], rivets: [[-6, -90], [0, -90]], dish: [[-6, -90], [0, -90]], panel: [[-6, -90], [0, -90]], plugs: [[-6, -75], [0, -75]], wipe: [[-6, -90], [0, -90]], antenna: [[-6, -90], [0, -90]],
+                        wake: [[-12, -75], [-12, -90]], choose: [[-6, -105], [-12, -105]], tow: [[-12, -135], [-12, -135]], ret: [[28, -100], [32, -96]], retHome: [[28, -100], [32, -96]], stow: [[24, -105], [24, -105]],
+                        booster: [[-6, -90], [-6, -105]], fire: [[-12, -75], [-12, -90]] },
+               cutIn: 0.5, settle: 0.5, fill: 0.9, passes: 12, near: 6 },
+        // (the floors: px across as the camera draws each part where he acts on it)
+        floors: { satellite: 60, astronaut: 40, jetpack: 28, lid: 28, plug: 26, picture: 120, booster: 30 },
       },
     },
     // (v236, Q-41 m) air traffic near the shuttle side-slips and climbs out of its way: within `clear` (game m) of him,

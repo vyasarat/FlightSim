@@ -10,6 +10,58 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v242 (2026-12-12): the tumbling satellite, rescued -- the shuttle's fourth act
+
+A fourth card on the mission screen (the jetpack astronaut on a glowing tether reaching a gold satellite inside a circle
+of arrows; the four cards sit two by two on the iPad both ways up, and a relaunch brings back the card he chose). The act
+is twenty-three things he does himself, on the same kit as the other three, with the same picture strip and the same help
+when he stalls. It runs about 1 min 45 s for a competent finger. The parent asked for about 2 minutes, and the act gets
+there by more to do, never by slower steps or waits.
+
+The steps, in order:
+- He taps the jetpack and its two buckles, and its arms fold round the astronaut.
+- He pulls the astronaut through three glowing hoops on a dotted path, and on to a gold satellite tumbling beside the
+  ship.
+- He goes round it with his finger the way it spins: any speed, anywhere round it, lifted and put down again. The
+  tumble slows until it stops square. This is the act's one new control, the circle.
+- He taps its three puffing thrusters shut.
+- He carries a loose part into a net bag.
+- He pulls the probe into its cone, and the jaws shut.
+- He holds while a hose fills its fuel gauge.
+- He taps four latches, and the lid opens.
+- He puts a red ball, a blue cube and a yellow drum into their sockets, each on a cable from the jetpack.
+- He pulls a bent antenna straight.
+- He wipes the dust off both wings.
+- He carries a patch over a hole and taps four rivets into it.
+- He turns its dish to face home.
+- He winds a crank round, the circle again, and its lamp lights.
+- He holds while its lamps light one by one, until its wings flare and its beacon flashes: it is awake. This is the hero.
+- He taps the three cables free; they reel home.
+- He taps it once for a photo, and it flashes.
+
+Then he picks one of two big pictures:
+- HOME: he tows it over the bay, and the astronaut steps out to its side. The satellite fades see-through for a moment
+  (the station panel's way, v240) as the astronaut flies home through a hoop. Then he pulls the satellite down into the
+  cradle, its wings drawing in and the rim going green.
+- BOOST: he carries a booster to its cone. The astronaut flies home, and he holds while the flame grows until it climbs
+  away to a star.
+
+Every step is framed so that nothing of the act covers more than 12% of his orbiter or of the satellite, as drawn
+(read by pixels). The astronaut is always on a glowing tether to its post and is never solid. Nothing is carried into them, and the house
+puts them straight back in the bay from any step. Nothing in the act bangs, his drag never turns the ship, the camera
+never moves under his finger, no hold or pull runs over about 5 s, and no wait runs over 4 s.
+
+The telescope's payoff (the parent's): its sharp galaxy now grows a third bigger and stays about 4 s. That hold is his,
+exempt from the 4 s wait cap by name and no wider. Then comes a gallery, the act's eleventh step: one
+big target, the picture itself. Each tap on it shows the next one of four, drawn the same way with no text:
+1. Pillars of gas.
+2. A deep field of galaxies.
+3. Jupiter with its red spot.
+4. Saturn in its rings.
+
+Nothing moves on until he taps. The help pulses the picture, and only at its top rung shows one picture every 4.5 s.
+After Saturn the act ends as before.
+
 ## v241 (2026-12-12): the space telescope, fixed on a spacewalk -- the shuttle's third act
 
 A third card on the mission screen (a drawn telescope with its blue wings over the open bay; the three cards sit in one

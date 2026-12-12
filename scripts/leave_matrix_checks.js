@@ -159,6 +159,9 @@ const MODES = [
   // (v241) its third mission, the telescope: the astronaut riding the arm to the door; the first picture sharpening
   { id: "shuttleTelWalk", kind: "shuttle", card: "shuttle",     say: "the space shuttle's telescope act (v241): step 5, the astronaut on the arm's foot plate part way to the door" },
   { id: "shuttleTelPic",  kind: "shuttle", card: "shuttle",     say: "the space shuttle's telescope act (v241): its payoff, the lid open and the first picture sharpening" },
+  // (v242) its fourth mission, the rescue: a plug carried on its cable to its socket; the boost ending, climbing on its flame
+  { id: "shuttleResPlug", kind: "shuttle", card: "shuttle",     say: "the space shuttle's rescue act (v242): step 6, a plug on its cable part way to its socket, the astronaut docked" },
+  { id: "shuttleResFire", kind: "shuttle", card: "shuttle",     say: "the space shuttle's rescue act (v242): its boost ending, the satellite climbing away on its flame" },
   // (v235) the way home: the burn tail-first, re-entry glowing, the glide among its rings, the roll-out with its chute
   { id: "shuttleBurn",  kind: "shuttle",   card: "shuttle",     say: "the space shuttle on the way home, tail-first, its engines firing (v235)" },
   { id: "shuttleReentry", kind: "shuttle", card: "shuttle",     say: "the space shuttle re-entering, its belly glowing, the roar up (v235)" },
@@ -196,6 +199,8 @@ const NO_OWN_TONE = {
   shuttleDockMod: "in orbit, the engines cut: the dock's sounds are one-shots (the clunk, the chime) and none holds a tone (shuttlemission.js)",
   shuttleTelWalk: "in orbit, the engines cut: the telescope's sounds are one-shots (the clunks, the click, the chime) and none holds a tone (shuttlemission.js)",
   shuttleTelPic: "in orbit, the engines cut: the telescope's sounds are one-shots (the whoosh, the chime) and none holds a tone (shuttlemission.js)",
+  shuttleResPlug: "in orbit, the engines cut: the rescue's sounds are one-shots (the click, the beep, the clunk, the pops) and none holds a tone (shuttlemission.js)",
+  shuttleResFire: "in orbit, the engines cut: the rescue's sounds are one-shots (the whoosh, the chime) and none holds a tone (shuttlemission.js)",
 };
 // contract rows with no matrix row, and why (none today: the check below turns a new contract row red)
 const LEFT_OUT = {};
@@ -301,6 +306,8 @@ const KNOWN = {
   "shuttleDockMod/bang:mid/model/his model hidden": REASSEMBLY_FRAME,      // (v240 r3: as the dock's other rows)
   "shuttleTelWalk/bang:mid/model/his model hidden": REASSEMBLY_FRAME,      // (v241: the orbit's own blink, the telescope on)
   "shuttleTelPic/bang:mid/model/his model hidden": REASSEMBLY_FRAME,       // (v241: the orbit's own blink, the telescope on)
+  "shuttleResPlug/bang:mid/model/his model hidden": REASSEMBLY_FRAME,      // (v242: the orbit's own blink, the rescue on)
+  "shuttleResFire/bang:mid/model/his model hidden": REASSEMBLY_FRAME,      // (v242: the orbit's own blink, the rescue on)
   "shuttleBurn/bang:mid/model/his model hidden": REASSEMBLY_FRAME,    // (v235 the way home: the same blink)
   "shuttleReentry/bang:mid/model/his model hidden": REASSEMBLY_FRAME, // (v235 the way home: the same blink)
   "shuttleGlide/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235 the way home: the same blink)
@@ -339,13 +346,15 @@ const NA_PIN = {
     "shuttleDockMod/eject", "shuttleDockMod/globe", "shuttleDockMod/own", "shuttleDockMod/race",
     "shuttleTelWalk/eject", "shuttleTelWalk/globe", "shuttleTelWalk/own", "shuttleTelWalk/race",
     "shuttleTelPic/eject", "shuttleTelPic/globe", "shuttleTelPic/own", "shuttleTelPic/race",
+    "shuttleResPlug/eject", "shuttleResPlug/globe", "shuttleResPlug/own", "shuttleResPlug/race",
+    "shuttleResFire/eject", "shuttleResFire/globe", "shuttleResFire/own", "shuttleResFire/race",
     "shuttleBurn/eject", "shuttleBurn/globe", "shuttleBurn/own", "shuttleBurn/race", "shuttleGlide/eject", "shuttleGlide/globe", "shuttleGlide/own", "shuttleGlide/race",
     "shuttleReentry/eject", "shuttleReentry/globe", "shuttleReentry/own", "shuttleReentry/race", "shuttleRoll/eject", "shuttleRoll/globe", "shuttleRoll/own", "shuttleRoll/race", "shuttlePad/eject", "shuttlePad/globe", "shuttlePad/own", "shuttlePad/race",
     "sled/bang", "sled/eject", "sled/globe", "sled/own", "sled/race", "track/globe", "track/own", "track/race",
     "yacht/globe", "yacht/own", "yacht/race"],
   landscape: [
     "astro/eject", "crane/eject", "dad/eject", "dad/picker", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
-    "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleSat01Doors/eject", "shuttleSat02Choose/eject", "shuttleSat03Reach/eject", "shuttleSat04Capture/eject", "shuttleSat05Lift/eject", "shuttleSat06Antennas/eject", "shuttleSat07Wings/eject", "shuttleSat08Release/eject", "shuttleSat09Back/eject", "shuttleSat10Count/eject", "shuttleSatLit/eject", "shuttleDockAim/eject", "shuttleDockJoin/eject", "shuttleDockLit/eject", "shuttleDockMod/eject", "shuttleTelWalk/eject", "shuttleTelPic/eject"],
+    "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleSat01Doors/eject", "shuttleSat02Choose/eject", "shuttleSat03Reach/eject", "shuttleSat04Capture/eject", "shuttleSat05Lift/eject", "shuttleSat06Antennas/eject", "shuttleSat07Wings/eject", "shuttleSat08Release/eject", "shuttleSat09Back/eject", "shuttleSat10Count/eject", "shuttleSatLit/eject", "shuttleDockAim/eject", "shuttleDockJoin/eject", "shuttleDockLit/eject", "shuttleDockMod/eject", "shuttleTelWalk/eject", "shuttleTelPic/eject", "shuttleResPlug/eject", "shuttleResFire/eject"],
 };
 
 // ===========================================================================
@@ -827,7 +836,7 @@ async function install(cfg) {
     // (v235) the space shuttle: held through the count to its main engines; then off the pad; then to orbit
     // (v237, A7) pinned: every shuttle row flies the satellite's mission as on v236, the dock rows the dock's; (v238)
     // chosen through the card's own step (shmChoose), replacing the pin on the pool's memory
-    shuttlePad(key) { L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ closeScreens(); step(10); shmChoose(key === "dock" || key === "telescope" ? key : "satellite");   /* (v241: and the telescope) */ L.api.setThrottle(true); for (let i = 0; i < 60 * 3 && !sh.mains; i++) L.update(1 / 60); step(5); },
+    shuttlePad(key) { L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ closeScreens(); step(10); shmChoose(key === "dock" || key === "telescope" || key === "rescue" ? key : "satellite");   /* (v241: and the telescope; v242: the rescue) */ L.api.setThrottle(true); for (let i = 0; i < 60 * 3 && !sh.mains; i++) L.update(1 / 60); step(5); },
     shuttleClimb(key) { SETUP.shuttlePad(key); for (let i = 0; i < 60 * 5 && sh.phase !== "climb"; i++) L.update(1 / 60); L.api.setThrottle(false); step(60 * 6); },
     // (v239, A1 restaged) the satellite's doors open only under his hold: held (the game's own stick, a finger down) until
     // they are open, then lifted; every other flight's open by the clock as before
@@ -851,6 +860,9 @@ async function install(cfg) {
     shuttleDockMod() { SETUP.shuttleOrbit("dock"); step(10); shmDockStage(10); step(60); },
     // (v241) the telescope: step 5, the astronaut on the plate carried part way to the door; its payoff, the picture sharpening
     shuttleTelWalk() { SETUP.shuttleOrbit("telescope"); step(10); shmTelStage(5); step(30); const m = sh.m; m.carU = 0.45; shmTelRoute(m.carU, m.tip); step(2); },
+    // (v242) the rescue: step 6, plug 0 carried half way to its socket; the boost ending, the flame held through and climbing
+    shuttleResPlug() { SETUP.shuttleOrbit("rescue"); step(10); shmResStage(SHI.plugs + 1); step(30); const m = sh.m; m.plP[0].lerp(shmResPlugSockApp(0, new THREE.Vector3()), 0.5); step(2); },
+    shuttleResFire() { SETUP.shuttleOrbit("rescue"); step(10); shmResStage(SHR_STEPS.length, "boost"); step(30); sh.m.fire = 1; for (let i = 0; i < 60 * 4 && !(sh.m.climbT > 0.8); i++) L.update(1 / 60); },
     shuttleTelPic() { SETUP.shuttleOrbit("telescope"); step(10); shmTelStage(10); step(30); sh.m.rel = 1; for (let i = 0; i < 60 * 4 && !(sh.m.picT > 0.5); i++) L.update(1 / 60); },
     shuttleRoll() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 300 && !(sh.phase === "rollout" && sh.chuteT > 0.5); i++) L.update(1 / 60); },
   };
@@ -958,6 +970,9 @@ async function install(cfg) {
     // (v241) the astronaut on the arm and its tether drawn; the picture up
     shuttleTelWalk: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "telescope" && sh.m.step === "carry" && sh.m.carU > 0.3 && shownObj(shm.built.telescope.tel) && shownObj(shm.built.telescope.astro) && shownObj(shm.built.telescope.tether) && B("skipBtn"),
     shuttleTelPic: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "telescope" && sh.m.picT > 0.5 && shownObj(shm.built.telescope.pic) && B("skipBtn"),
+    // (v242) the rescue: the astronaut, its tether and a plug's cable drawn; the flame up as it climbs
+    shuttleResPlug: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "rescue" && sh.m.step === "plugs" && shownObj(shm.built.rescue.sat) && shownObj(shm.built.rescue.astro) && shownObj(shm.built.rescue.tether) && shownObj(shm.built.rescue.cables[0]) && B("skipBtn"),
+    shuttleResFire: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "rescue" && sh.m.climbT > 0.5 && shownObj(shm.built.rescue.flame) && B("skipBtn"),
     shuttleRoll: () => sh.phase === "rollout" && sh.chuteT > 0,
   };
 
@@ -1122,7 +1137,7 @@ async function install(cfg) {
       if (!menuOpen()) { closeScreens(); el.screenVehicle.classList.remove("hiddenS"); }
       tap(document.querySelector(`.vehCard[data-v="${row.card}"]`));
       // (v238) the shuttle: its mission's card -- the dock rows the dock's -- after the tap rule's frames
-      if (onScreen("screenMission")) { step(TUNE.shuttle.mission.picker.freshFrames + 1); press(document.querySelector(`#screenMission .missionCard[data-m="${/^shuttleDock/.test(mode) ? "dock" : /^shuttleTel/.test(mode) ? "telescope" : "satellite"}"]`)); }
+      if (onScreen("screenMission")) { step(TUNE.shuttle.mission.picker.freshFrames + 1); press(document.querySelector(`#screenMission .missionCard[data-m="${/^shuttleDock/.test(mode) ? "dock" : /^shuttleTel/.test(mode) ? "telescope" : /^shuttleRes/.test(mode) ? "rescue" : "satellite"}"]`)); }
       if (onScreen("screenDir")) press(document.querySelector('.dirCard[data-d="0"]'));
       if (onScreen("screenDest")) press(document.querySelector(`.destCard[data-dest="${row.dest || "moon"}"]`));
       step(10);
@@ -1383,7 +1398,9 @@ function missionLeaveInPage(row) {
     if (exceptKey === "dock" && !document.getElementById("mkStrip").classList.contains("mkHidden") && document.getElementById("mkStrip").querySelectorAll(".mkIcon").length !== 12) out.push("kit.mkStrip (not the dock's twelve)");
     // (v241, EDITED: and the telescope's -- its strip, layer and cues a leftover only when no kit act is the one flown; its things when it is not)
     if (exceptKey !== "telescope" && B.telescope) { for (const [n, o] of B.telescope.things) if (shown(o)) out.push("telescope." + n); }
-    if (exceptKey !== "satellite" && exceptKey !== "dock" && exceptKey !== "telescope") for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && !e.classList.contains("mkHidden")) out.push("kit." + id); }
+    // (v242, EDITED: and the rescue's, the same way)
+    if (exceptKey !== "rescue" && B.rescue) { for (const [n, o] of B.rescue.things) if (shown(o)) out.push("rescue." + n); }
+    if (exceptKey !== "satellite" && exceptKey !== "dock" && exceptKey !== "telescope" && exceptKey !== "rescue") for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && !e.classList.contains("mkHidden")) out.push("kit." + id); }
     if (exceptKey !== "dock" && B.dock) { for (const n of ["station", "lockRing", "box", "sweep", "module", "sparks", "flash", "spill"]) if (B.dock[n] && shown(B.dock[n])) out.push("dock." + n); (B.dock.bags || []).forEach((b, i) => { if (shown(b)) out.push("dock.bag" + i); }); }   // (v240, EDITED: the act's things)
     return out;
   };
@@ -1738,6 +1755,8 @@ const FRESH_ROWS = {
   shuttleDockMod: "new in v240 r3: the act's step 10 (the station faded), first on the page",
   shuttleTelWalk: "new in v241: the telescope act, its astronaut and tether first shown on the page",
   shuttleTelPic: "new in v241: the telescope act's picture (two canvas textures) first shown on the page",
+  shuttleResPlug: "new in v242: the rescue act, its satellite, astronaut and plugs first shown on the page",
+  shuttleResFire: "new in v242: the rescue act's booster and flame first shown on the page",
 };
 
 // every failing key: "<mode>/<exit><pt>/<kind>/<what>" (readings), "<mode>/<exit>/ran/<what>" (integrity)
@@ -1847,7 +1866,7 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
 
   // ---- 0f. (v238) the shuttle's mission screen, every way out of it, a fresh page each (Q-42 a); nothing added to KNOWN
   {
-    const rows = ["mistake", "switch", "flight:satellite", "flight:dock", "flight:telescope"], res = [];   // (v241, EDITED: the telescope's card too)
+    const rows = ["mistake", "switch", "flight:satellite", "flight:dock", "flight:telescope", "flight:rescue"], res = [];   // (v241, EDITED: the telescope's card too; v242: the rescue's)
     for (const row of rows) {
       const { page, ctx } = await newPage(PORTRAIT[0], PORTRAIT[1]);
       const audio = (await page.evaluate(install, CFG)).audio;
@@ -1870,8 +1889,8 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
       clean(by.switch) && by.switch.proof.flew && /^satellite:lift$/.test(by.switch.proof.first) && by.switch.proof.opened && by.switch.proof.midPieces.length === 0 && by.switch.proof.started && by.switch.proof.flew2 && by.switch.proof.second === "dock",
       JSON.stringify({ proof: by.switch && by.switch.proof, mid: by.switch && left(by.switch.mid), after: by.switch && left(by.switch.after), pieces: by.switch && by.switch.pieces }));
     check("leave the mission screen (v238): a flight from each card -- to orbit, its own mission under way, and nothing of the other mission drawn, nothing left sounding, counting or shown",
-      ["satellite", "dock", "telescope"].every(k => { const r = by["flight:" + k]; return clean(r) && r.proof.opened && r.proof.started && r.proof.flew && r.proof.m === k; }),
-      JSON.stringify(["satellite", "dock", "telescope"].map(k => { const r = by["flight:" + k] || {}; return { k, proof: r.proof, after: r.after && left(r.after), pieces: r.pieces, threw: r.threw }; })));
+      ["satellite", "dock", "telescope", "rescue"].every(k => { const r = by["flight:" + k]; return clean(r) && r.proof.opened && r.proof.started && r.proof.flew && r.proof.m === k; }),
+      JSON.stringify(["satellite", "dock", "telescope", "rescue"].map(k => { const r = by["flight:" + k] || {}; return { k, proof: r.proof, after: r.after && left(r.after), pieces: r.pieces, threw: r.threw }; })));
   }
 
   // ---- 0d. (v222, Q-18) off a body, the body is gone: rk.onBody, and the bed is the new place's; on it, he stays
