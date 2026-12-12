@@ -7,6 +7,8 @@
 // with the picture blurry and sharp; the ghost on a drag along, a tap, a hold and a drag to; and the house pressed mid-act.
 // Each frame's CLAIM is asserted as facts read off the page (renders-facts.txt); a frame whose claim fails is named FAIL
 // there and the run exits 1.
+// v242: the eleventh step, the gallery -- the sharp galaxy held and grown, then each of the four pictures he taps to
+// (pillars of gas, a deep field, Jupiter, Saturn) and the ghost on the picture.
 //   node scripts/shuttle_tele_renders.js [outDir] [--only=<substring>]
 const path = require("path"), fs = require("fs");
 const { launch, openGame, serve } = require("./art_rig.js");
@@ -15,8 +17,8 @@ const { teSetup } = require("./shuttle_tele_checks.js");
 const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v241", "renders"));
 const ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
 const SCREENS = [["ipad-landscape", 1024, 768], ["ipad-portrait", 820, 1180]];   // (he plays on the iPad)
-const STEPS = ["star", "capture", "lower", "astronaut", "carry", "bolts", "camera", "wing", "gyros", "release"];
-const WANTCUE = { star: "along", capture: "sight", lower: "along", astronaut: "along", carry: "along", bolts: "tap", camera: "along", wing: "hold", gyros: "to", release: "hold" };
+const STEPS = ["star", "capture", "lower", "astronaut", "carry", "bolts", "camera", "wing", "gyros", "release", "gallery"];
+const WANTCUE = { star: "along", capture: "sight", lower: "along", astronaut: "along", carry: "along", bolts: "tap", camera: "along", wing: "hold", gyros: "to", release: "hold", gallery: "tap" };
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -50,14 +52,14 @@ const WANTCUE = { star: "along", capture: "sight", lower: "along", astronaut: "a
       const H = window.__satH, A = window.__teH, m = sh.m, k = m && m.k, r = shmRectPx(false), ts = k && !k.fin ? H.targets() : [];
       const hit = mkHitR(), B = shm.built.telescope;
       const inside = (t) => t.x - hit >= r.x0 - 20 && t.x + hit <= r.x1 + 20 && t.y - hit >= r.y0 - 20 && t.y + hit <= r.y1 + 20;
-      return { key: A.key(), i: k ? (k.fin ? 10 : k.i) : -1, phase: k && k.phase, strip: H.stripState(),
+      return { key: A.key(), i: k ? (k.fin ? SHT_STEPS.length : k.i) : -1, phase: k && k.phase, strip: H.stripState(),
                targets: ts.filter(t => !t.off).map(t => ({ x: Math.round(t.x), y: Math.round(t.y), inside: inside(t) })), house: el.skipBtn.dataset.target, calm: el.skipBtn.hasAttribute("data-calm"),
                aft: shmAftView(), chase: !!state.viewChase, camW: +shm.camW.toFixed(2), lvl: k ? k.lvl : 0, ghost: mk.ghostOn, cue: mk.cue ? mk.cue.kind : null,
                sight: mk.sightOn && mk.sight ? { green: document.getElementById("mkSight").classList.contains("green") } : null,
                sem: A.sem(), touching: !!state.touching, hidden: shdHid.size, step: m && m.step,
-               drawn: B.things.filter(([, o]) => o.visible).map(([n]) => n), picSharp: +B.picSharpMat.opacity.toFixed(2), lid: m.lidT };
+               drawn: B.things.filter(([, o]) => o.visible).map(([n]) => n), picSharp: +B.picSharpMat.opacity.toFixed(2), lid: m.lidT, gal: m.gal, picScale: +B.pic.scale.x.toFixed(3), picMap: B.gallery ? B.gallery.indexOf(B.picSharpMat.map) : -2 };
     });
-    for (let n = 1; n <= 10; n++) {
+    for (let n = 1; n <= STEPS.length; n++) {
       const key = STEPS[n - 1], name = `${orient}-${view}-${String(n).padStart(2, "0")}-${key}`;
       if (!want(name)) continue;
       await stage(n);
@@ -90,6 +92,12 @@ const WANTCUE = { star: "along", capture: "sight", lower: "along", astronaut: "a
       ["10-rising", 10, "window.__partial(() => m.rel >= 0.5);", "the telescope rising out of the bay under his hold", (f) => f.sem.rel >= 0.5 && f.sem.rel < 1],
       ["10-picture-blurry", 10, "window.__partial(() => m.k.phase === 'pay'); H.up(); H.until(() => m.picT >= 0.15, 6);", "the lid open, the first picture up, still blurry", (f) => f.drawn.includes("picture") && f.picSharp < 0.3],
       ["10-picture-sharp", 10, "window.__partial(() => m.k.phase === 'pay'); H.up(); H.until(() => m.picT >= K.release.sharpT, 8); H.tick(5);", "the picture sharp: a nebula and a galaxy", (f) => f.drawn.includes("picture") && f.picSharp >= 0.99],
+      ["10-picture-held", 10, "window.__partial(() => m.k.phase === 'pay'); H.up(); H.until(() => m.holdT >= K.release.hold - 0.05, 12);", "the picture sharp, grown and held (the parent's 4 s)", (f) => f.drawn.includes("picture") && f.picSharp >= 0.99 && f.picMap === -1],
+      ["11-gallery-1-pillars", 11, "H.tap1 = () => { const t = H.targets()[0]; H.down(t.x, t.y); H.tick(2); H.up(); H.tick(30); }; H.tap1();", "one tap on the picture: pillars of gas", (f) => f.gal === 1 && f.picMap === 0],
+      ["11-gallery-2-deepfield", 11, "H.tap1 = () => { const t = H.targets()[0]; H.down(t.x, t.y); H.tick(2); H.up(); H.tick(30); }; H.tap1(); H.tap1();", "two taps: a deep field of galaxies", (f) => f.gal === 2 && f.picMap === 1],
+      ["11-gallery-3-jupiter", 11, "H.tap1 = () => { const t = H.targets()[0]; H.down(t.x, t.y); H.tick(2); H.up(); H.tick(30); }; H.tap1(); H.tap1(); H.tap1();", "three taps: Jupiter and its red spot", (f) => f.gal === 3 && f.picMap === 2],
+      ["11-gallery-4-saturn", 11, "H.tap1 = () => { const t = H.targets()[0]; H.down(t.x, t.y); H.tick(2); H.up(); H.tick(20); }; H.tap1(); H.tap1(); H.tap1(); H.tap1();", "four taps: Saturn in its rings, the act's chime", (f) => f.gal === 4 && f.picMap === 3],
+      ["11-ghost-tap", 11, "m.k.idle = TUNE.shuttle.mission.kit.ladder.t3 + 0.2; H.tick(30);", "the ghost hand on the picture", (f) => f.lvl === 3 && f.ghost],
       ["01-ghost-along", 1, "m.k.idle = TUNE.shuttle.mission.kit.ladder.t3 + 0.2; H.tick(40);", "the ghost hand along the star's path", (f) => f.lvl === 3 && f.ghost],
       ["06-ghost-tap", 6, "m.k.idle = TUNE.shuttle.mission.kit.ladder.t3 + 0.2; H.tick(30);", "the ghost hand on a bolt", (f) => f.lvl === 3 && f.ghost],
       ["08-ghost-hold", 8, "m.k.idle = TUNE.shuttle.mission.kit.ladder.t3 + 0.2; H.tick(30);", "the ghost hand holding on the old wing", (f) => f.lvl === 3 && f.ghost],

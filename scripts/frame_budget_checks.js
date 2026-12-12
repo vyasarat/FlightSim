@@ -110,7 +110,7 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       reset();
     }
     // (v235) the space shuttle: on its pad mid-count with the steam out, just after the boosters let go, in orbit over its Earth
-    const shImported = [], orbitReached = []; let shOwn = null, shmOwn = null, shdOwn = null, shtOwn = null;
+    const shImported = [], orbitReached = []; let shOwn = null, shmOwn = null, shdOwn = null, shtOwn = null, shrOwn = null;
     // (v237, A7) pinned; (v238) chosen through the card's own step (shmChoose): the next orbit flies `key`
     const pinMission = (key) => { shmChoose(key); };
     {
@@ -236,6 +236,27 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       shmTelStage(10); sh.m.k.rows[9].end(sh.m); sh.m.k.phase = "pay"; sh.m.k.payT = 0; sh.m.lidT = TUNE.shuttle.mission.tele.release.lidT; sh.m.picT = 1; for (let i = 0; i < 20; i++) { S.touching = false; L.update(1 / 60); }
       out["shuttle:telescope"] = share(null);
       shtOwn.pic = telOwn();
+      // (v242) the rescue, as the telescope: with the plugs out (the satellite and all on it, the astronaut, its tether, the
+      // jetpack and probe, the three plugs on their cables, the bay's things -- the most of its things drawn at once) and at
+      // its boost payoff (the flame roaring as it climbs); what of each frame is its own
+      reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport()); L.api.skipScreens(); settle(10);
+      pinMission("rescue");
+      L.api.setThrottle(true);
+      for (let i = 0; i < 12 * 140 && sh.phase !== "orbit"; i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
+      L.api.setThrottle(false);
+      const resOwn = () => {
+        const info = L.renderer.info, was = info.autoReset, draw = () => { info.autoReset = false; info.reset(); L.renderer.render(L.scene, L.camera); const o = [info.render.calls, info.render.triangles]; info.autoReset = was; return o; };
+        const T = shm.built.rescue, things = T.things.map(([, o]) => o), vis = things.map(o => o.visible);
+        const withIt = draw();
+        things.forEach(o => { o.visible = false; }); const bare = draw(); things.forEach((o, i) => { o.visible = vis[i]; });
+        return { calls: withIt[0] - bare[0], tris: withIt[1] - bare[1], of: withIt, step: sh.m && sh.m.key === "rescue" && sh.m.step, drawn: T.things.filter(([, o]) => o.visible).map(([n]) => n) };
+      };
+      for (let i = 0; i < 60 * 20 && !(sh.doors >= 1); i++) { S.touching = false; L.update(1 / 60); }
+      shmResStage(SHI.plugs + 1); for (let i = 0; i < 30; i++) { S.touching = false; L.update(1 / 60); }
+      shrOwn = { plugs: resOwn() };
+      shmResStage(SHR_STEPS.length, "boost"); sh.m.k.rows[SHI.finish].end(sh.m); sh.m.k.phase = "pay"; sh.m.k.payT = 0; sh.m.climbT = 0.6; for (let i = 0; i < 20; i++) { S.touching = false; L.update(1 / 60); }
+      out["shuttle:rescue"] = share(null);
+      shrOwn.fire = resOwn();
       reset(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0); settle(5);
     }
     // what the venues hold, whole
@@ -270,7 +291,7 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       }
       count();                                   // (and the game's own camera puts its masks back)
     }
-    return { out, held, solid, chunk: R && R.cullStats || null, shImported, shOwn, shmOwn, shdOwn, shtOwn, orbitReached };
+    return { out, held, solid, chunk: R && R.cullStats || null, shImported, shOwn, shmOwn, shdOwn, shtOwn, shrOwn, orbitReached };
   }, chase);
   await page.close();
   res.landed = landed;
@@ -312,6 +333,10 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
   console.log(`INFO  the telescope's own share: ${JSON.stringify([res.shtOwn, seat.shtOwn])}`);
   check("frame budget (v241): the shuttle's telescope -- with the gyros out (the telescope and its parts, the bay's things, the astronaut and its tether, the old camera in the rack) and at its payoff (the picture sharpening) -- its own things add at most the satellite's own cap (58 draw calls, 8k triangles), both screens, and they are drawn",
     [res, seat].every(r => r.shtOwn && r.shtOwn.gyros.step === "gyros" && r.shtOwn.gyros.drawn.includes("telescope") && r.shtOwn.pic.drawn.includes("picture") && [r.shtOwn.gyros, r.shtOwn.pic].every(q => q.calls > 0 && q.calls <= 58 && q.tris <= 8000)), JSON.stringify([res.shtOwn, seat.shtOwn]));
+  // (v242) the rescue: its own things held under the satellite's own cap (58 calls, 8k triangles) -- no new cap
+  console.log(`INFO  the rescue's own share: ${JSON.stringify([res.shrOwn, seat.shrOwn])}`);
+  check("frame budget (v242): the shuttle's rescue -- with the plugs out (the satellite and all on it, the astronaut, its tether, the jetpack and probe, the plugs on their cables, the bay's things) and at its boost payoff (the flame as it climbs) -- its own things add at most the satellite's own cap (58 draw calls, 8k triangles), both screens, and they are drawn",
+    [res, seat].every(r => r.shrOwn && r.shrOwn.plugs.step === "plugs" && r.shrOwn.plugs.drawn.includes("satellite") && r.shrOwn.plugs.drawn.includes("astronaut") && r.shrOwn.plugs.drawn.includes("plug0") && r.shrOwn.fire.drawn.includes("flame") && [r.shrOwn.plugs, r.shrOwn.fire].every(q => q.calls > 0 && q.calls <= 58 && q.tris <= 8000)), JSON.stringify([res.shrOwn, seat.shrOwn]));
   if (process.env.MEASURE) { check("frame budget measured", true); return; }
   const O = res.out;
   // 1. from where he is not at a venue, the venues cost (next to) nothing: on v178 they added
@@ -343,6 +368,8 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
     "shuttle:dock": [675, 510000],
     // (v241) the telescope's payoff: held to the dock's budget (no new cap)
     "shuttle:telescope": [675, 510000],
+    // (v242) the rescue's boost payoff: held to the dock's budget (no new cap)
+    "shuttle:rescue": [675, 510000],
     "shuttle:reentry": [880, 500000], "shuttle:glide": [950, 705000], "shuttle:chute:ca": [740, 460000], "shuttle:chute:ny": [495, 450000], "shuttle:chute:ldn": [335, 546000],
   };
   const over = Object.entries(BUDGET).filter(([k, [c, t]]) => !O[k] || O[k].calls > c || O[k].tris > t)
