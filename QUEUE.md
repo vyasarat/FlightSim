@@ -19,15 +19,10 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    - [ ] **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
      parent places them (ask then).
 
-## The parent's simplification (2026-12-11), part 2
+## After his requests (only when nothing from him is waiting; the parent, 2026-12-12)
 
-2. [ ] **Checks that earned their keep.** Count the checks that ever caught a real bug (git
-   history, CHANGELOG). Propose cutting the ones that only pin pixel positions or duplicate
-   another, with the minutes saved. **Show the parent before deleting.**
-3. [ ] **Unplayed features.** List features with no playtest mention and no ask since they
-   shipped, and what each costs per release to keep testing. Delete nothing.
-4. [ ] **REVIEW.md's structural fixes**, as pure refactors (same check names, stream SAME): one
-   owner for leaving a mode, one frame loop, one turn rule.
+- **REVIEW.md's structural fixes**, as pure refactors (the same check names pass, the stream is
+  SAME): one owner for leaving a mode, then one frame loop, then one turn rule.
 
 ## Waiting on the parent
 
@@ -47,7 +42,6 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 ## Polish (from reviews; small; take one when passing that file)
 
 - Satellite act:
-  - The 3-2-1 keeps one place and size from the 3 to the 1, and needs a dark outline.
   - The flame should be bigger.
   - The capture knob's guard against a carried-in finger needs a deadzone.
   - The drum's strip picture at step 7.

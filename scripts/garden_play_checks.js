@@ -1,5 +1,6 @@
 const path=require('path');
-module.exports=async function gardenPlayChecks({newPage,check,shots,airport=0,viewports=[[1024,768],[768,1024],[844,390],[390,844]]}) {
+// (2026-12-12, the parent: he plays on the iPad) the phone screens cut; the iPad both ways stays
+module.exports=async function gardenPlayChecks({newPage,check,shots,airport=0,viewports=[[1024,768],[768,1024]]}) {
   for(const [width,height] of viewports){
     const {page,errors=[]}=await newPage(width,height);
     await page.reload();await page.waitForFunction(()=>window.__lp);

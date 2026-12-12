@@ -222,7 +222,8 @@ module.exports = async function toyworldChecks({ newPage, check, shots }) {
   }
   await page.close();
   // Contextual controls, including real touch cancellation, at phone and iPad sizes.
-  for (const [w, h] of [[844, 390], [390, 844], [1024, 768], [768, 1024]]) {
+  // (2026-12-12, the parent: he plays on the iPad) the phone screens of this four-screen loop cut; the iPad both ways stays
+  for (const [w, h] of [[1024, 768], [768, 1024]]) {
     const { page } = await newPage(w, h);
     const layout = await page.evaluate(() => {
       const L = window.__lp, st = L.state, world = L.toyWorld, out = [];

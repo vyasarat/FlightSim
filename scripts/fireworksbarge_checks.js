@@ -25,6 +25,8 @@
 // Renders are scripts/fireworksbarge_renders.js, and are LOOKED at.
 // ---------------------------------------------------------------------------
 
+const { fastSkip } = require("./harness_tiers.js");
+
 module.exports = async function fireworksBargeChecks({ newPage, check }) {
   const { page } = await newPage(1024, 768);
 
@@ -799,87 +801,90 @@ module.exports = async function fireworksBargeChecks({ newPage, check }) {
       }); loud();
       return Object.assign(r, { flipped: !!F.done, armD: F.armD });
     };`;
-  const standRuns = {};
-  // (v230, Q-33 f) the runs share pages: each sets up its own vehicle and place (resetAll, setVehicle) and judges
-  // deltas from its own start, as h's do -- the three cars and the unstaged run on one page, the prop, the fighter
-  // and the helicopter on another: 2 pages, not 7
-  const standPage = async (list) => {     // [key, body, perPiece]: body run once a piece (or once), its runs as out[...]
-    const r = await numIn(`${STAND}
-      const runs = [${list.map(([k, body, per]) => `[${JSON.stringify(k)}, () => { const out = {}; ${per ? `for (const piece of ["barge", "truck", "sled", "pad"]) { ${body} }` : body} return out; }]`).join(", ")}];
-      for (const [key, run] of runs) {
-        try { for (const [k, v] of Object.entries(run())) out[key + " " + k] = v; }
-        catch (e) { out[key + " (page)"] = { err: String(e && e.stack || e).slice(0, 400) }; }
+  // (2026-12-12) m and o read one sweep: every vehicle at its top step at each count, coming at it and going away
+  if (!fastSkip("fireworksbarge_checks", "m + o. a count he comes at, or goes away from at once, is never cut (every vehicle at its top step, each count)", "the staged sweep of seven vehicles x four counts x both ways; a-l and n keep each count's stand-down rules per change")) {
+    const standRuns = {};
+    // (v230, Q-33 f) the runs share pages: each sets up its own vehicle and place (resetAll, setVehicle) and judges
+    // deltas from its own start, as h's do -- the three cars and the unstaged run on one page, the prop, the fighter
+    // and the helicopter on another: 2 pages, not 7
+    const standPage = async (list) => {     // [key, body, perPiece]: body run once a piece (or once), its runs as out[...]
+      const r = await numIn(`${STAND}
+        const runs = [${list.map(([k, body, per]) => `[${JSON.stringify(k)}, () => { const out = {}; ${per ? `for (const piece of ["barge", "truck", "sled", "pad"]) { ${body} }` : body} return out; }]`).join(", ")}];
+        for (const [key, run] of runs) {
+          try { for (const [k, v] of Object.entries(run())) out[key + " " + k] = v; }
+          catch (e) { out[key + " (page)"] = { err: String(e && e.stack || e).slice(0, 400) }; }
+        }
+        L.api.clearStick();`);
+      if (r.err) standRuns["(page)"] = { err: r.err };
+      for (const [k, v] of Object.entries(r)) if (k !== "err") standRuns[k] = v;
+    };
+    // (v229) each vehicle runs m's coming-at runs and then o's going-away ones (below): the same staging
+    const carBody = (veh) => `L.api.setVehicle("${veh}"); L.api.spawnAt(0, 0); step(10);
+        for (const flip of [false, true]) {
+          const tag = flip ? " away" : "";
+          for (const dir of [1, -1]) out[piece + (dir > 0 ? " +s" : " -s") + tag] = carRun(piece, dir, { flip });
+          ${veh === "corvette" ? `for (const dir of [1, -1]) out[piece + (dir > 0 ? " +s" : " -s") + " booster" + tag] = carRun(piece, dir, { boost: true, flip });` : ""}
+        }`;
+    await standPage([
+      ...["car", "cybertruck", "corvette"].map(veh => [veh, carBody(veh), true]),
+      // the unstaged path (v228's finding): the bottom step through the pad's count, then the booster
+      ["corvette", `L.api.setVehicle("corvette"); L.api.spawnAt(0, 0); step(10);
+        out["truck -s slow, then the booster (unstaged)"] = carRun("truck", -1, { loud: true, slow: true, late: true });`, false],
+    ]);
+    await standPage([
+      ...["prop", "fighter"].map(key => [key, `out[piece] = planeRun(piece, "${key}"); out[piece + " away"] = planeRun(piece, "${key}", true);`, true]),
+      ["helicopter", `out[piece] = heliRun(piece); out[piece + " away"] = heliRun(piece, true);`, true],
+    ]);
+    // (v229, Q-32 a) and what each run WAS: at the vehicle's top step (the slow run at its bottom one), the booster lit
+    // and over BOOST_FLOOR where it is held (the Corvette's 128 m/s, over the top step's 85), and the unstaged run met
+    // the pad's count on the way -- or the one guard on v228's mtDrawn fix passes on a drive that never tested it
+    const BOOST_FLOOR = 120;
+    const judgeRun = (k, r, bad, what) => {
+      if (r.err) { bad.push(`${k}: ${r.err}`); return; }
+      if (r.away !== 0) bad.push(`${k}: ${r.away} stand-downs for being out of sight (countAway) -- a count he was ${what}, cut`);
+      if (r.counts < 1 || r.pay < 1) { bad.push(`${k}: no whole count and payoff (${r.counts} counts, ${r.pay} payoffs, ${r.vmax} m/s, step ${r.step})`); return; }
+      if (r.standDowns !== 0 || r.counts !== 1) bad.push(`${k}: ${r.counts} counts with ${r.standDowns} stand-downs before its one payoff (police: ${r.pol})`);
+      const re = / pad\b/.test(k) ? /^5\^x(5[89]|6[01]) 4\^x(59|60|61) 3\^x(59|60|61) 2\^x(59|60|61) 1\^x(59|60|61)$/ : /^3\^x(5[89]|6[01]) 2\^x(59|60|61) 1\^x(59|60|61)$/;
+      if (!re.test(r.digits)) bad.push(`${k}: its count not a second a digit up in the sky (${r.digits})`);
+      if (r.bang) bad.push(`${k}: a bang`);
+      if (/booster/.test(k) && !(r.boost && r.cv && r.vmax >= BOOST_FLOOR)) bad.push(`${k}: the booster not lit (lit ${r.boost}, on ${r.cv}, ${r.vmax} m/s, the floor ${BOOST_FLOOR})`);
+      if (/slow/.test(k) ? r.step !== 0 : r.step !== r.top) bad.push(`${k}: at step ${r.step}, not ${/slow/.test(k) ? "the bottom" : "the top (" + r.top + ")"}`);
+      if (/unstaged/.test(k) && !/launchSite/.test(r.owners || "")) bad.push(`${k}: the launch pad's count not met on the way (${r.owners})`);
+      if (/ away$/.test(k) && !r.flipped) bad.push(`${k}: never turned away (no count to turn from)`);
+    };
+    // (v229) a car run whose count arms AT its drawn edge (under EDGE_M inside it): the monster truck's, since v228's
+    // mtDrawn, at the booster's 128 m/s on the -s carriageway -- turned round there it is out of sight in a frame, so o
+    // cannot judge it whole. It is unreachable by touch (no car turns on the motorway: it only ever arms coming at it,
+    // which m judges whole); o prints it, and judges only that it is THAT run (EDGE_KEY) and that it stood down with no
+    // bang. Anything else armed at its edge -- another car, piece or carriageway, a plane, the helicopter -- is red.
+    const EDGE_M = 30;
+    // (v230, Q-33 a) and that is the ONE run let off: any other run (another car, piece or way) armed at its edge is red
+    const EDGE_KEY = "corvette truck -s booster away";
+    const standBad = [], awayBad2 = [], edge = {};
+    for (const [k, r] of Object.entries(standRuns)) {
+      if (!/ away$/.test(k)) { judgeRun(k, r, standBad, "coming at"); continue; }
+      if (!r.err && r.armD > r.drawn - EDGE_M) {
+        edge[k] = { armD: r.armD, maxD: r.maxD, drawn: r.drawn, vmax: r.vmax, away: r.away, counts: r.counts, pay: r.pay, digits: r.digits };
+        if (k !== EDGE_KEY || r.bang || !(r.away >= 1)) awayBad2.push(`${k}: armed at its drawn edge (${r.armD} of ${r.drawn} m) and not the one stated run's (${EDGE_KEY}) clean stand-down`);
+        continue;
       }
-      L.api.clearStick();`);
-    if (r.err) standRuns["(page)"] = { err: r.err };
-    for (const [k, v] of Object.entries(r)) if (k !== "err") standRuns[k] = v;
-  };
-  // (v229) each vehicle runs m's coming-at runs and then o's going-away ones (below): the same staging
-  const carBody = (veh) => `L.api.setVehicle("${veh}"); L.api.spawnAt(0, 0); step(10);
-      for (const flip of [false, true]) {
-        const tag = flip ? " away" : "";
-        for (const dir of [1, -1]) out[piece + (dir > 0 ? " +s" : " -s") + tag] = carRun(piece, dir, { flip });
-        ${veh === "corvette" ? `for (const dir of [1, -1]) out[piece + (dir > 0 ? " +s" : " -s") + " booster" + tag] = carRun(piece, dir, { boost: true, flip });` : ""}
-      }`;
-  await standPage([
-    ...["car", "cybertruck", "corvette"].map(veh => [veh, carBody(veh), true]),
-    // the unstaged path (v228's finding): the bottom step through the pad's count, then the booster
-    ["corvette", `L.api.setVehicle("corvette"); L.api.spawnAt(0, 0); step(10);
-      out["truck -s slow, then the booster (unstaged)"] = carRun("truck", -1, { loud: true, slow: true, late: true });`, false],
-  ]);
-  await standPage([
-    ...["prop", "fighter"].map(key => [key, `out[piece] = planeRun(piece, "${key}"); out[piece + " away"] = planeRun(piece, "${key}", true);`, true]),
-    ["helicopter", `out[piece] = heliRun(piece); out[piece + " away"] = heliRun(piece, true);`, true],
-  ]);
-  // (v229, Q-32 a) and what each run WAS: at the vehicle's top step (the slow run at its bottom one), the booster lit
-  // and over BOOST_FLOOR where it is held (the Corvette's 128 m/s, over the top step's 85), and the unstaged run met
-  // the pad's count on the way -- or the one guard on v228's mtDrawn fix passes on a drive that never tested it
-  const BOOST_FLOOR = 120;
-  const judgeRun = (k, r, bad, what) => {
-    if (r.err) { bad.push(`${k}: ${r.err}`); return; }
-    if (r.away !== 0) bad.push(`${k}: ${r.away} stand-downs for being out of sight (countAway) -- a count he was ${what}, cut`);
-    if (r.counts < 1 || r.pay < 1) { bad.push(`${k}: no whole count and payoff (${r.counts} counts, ${r.pay} payoffs, ${r.vmax} m/s, step ${r.step})`); return; }
-    if (r.standDowns !== 0 || r.counts !== 1) bad.push(`${k}: ${r.counts} counts with ${r.standDowns} stand-downs before its one payoff (police: ${r.pol})`);
-    const re = / pad\b/.test(k) ? /^5\^x(5[89]|6[01]) 4\^x(59|60|61) 3\^x(59|60|61) 2\^x(59|60|61) 1\^x(59|60|61)$/ : /^3\^x(5[89]|6[01]) 2\^x(59|60|61) 1\^x(59|60|61)$/;
-    if (!re.test(r.digits)) bad.push(`${k}: its count not a second a digit up in the sky (${r.digits})`);
-    if (r.bang) bad.push(`${k}: a bang`);
-    if (/booster/.test(k) && !(r.boost && r.cv && r.vmax >= BOOST_FLOOR)) bad.push(`${k}: the booster not lit (lit ${r.boost}, on ${r.cv}, ${r.vmax} m/s, the floor ${BOOST_FLOOR})`);
-    if (/slow/.test(k) ? r.step !== 0 : r.step !== r.top) bad.push(`${k}: at step ${r.step}, not ${/slow/.test(k) ? "the bottom" : "the top (" + r.top + ")"}`);
-    if (/unstaged/.test(k) && !/launchSite/.test(r.owners || "")) bad.push(`${k}: the launch pad's count not met on the way (${r.owners})`);
-    if (/ away$/.test(k) && !r.flipped) bad.push(`${k}: never turned away (no count to turn from)`);
-  };
-  // (v229) a car run whose count arms AT its drawn edge (under EDGE_M inside it): the monster truck's, since v228's
-  // mtDrawn, at the booster's 128 m/s on the -s carriageway -- turned round there it is out of sight in a frame, so o
-  // cannot judge it whole. It is unreachable by touch (no car turns on the motorway: it only ever arms coming at it,
-  // which m judges whole); o prints it, and judges only that it is THAT run (EDGE_KEY) and that it stood down with no
-  // bang. Anything else armed at its edge -- another car, piece or carriageway, a plane, the helicopter -- is red.
-  const EDGE_M = 30;
-  // (v230, Q-33 a) and that is the ONE run let off: any other run (another car, piece or way) armed at its edge is red
-  const EDGE_KEY = "corvette truck -s booster away";
-  const standBad = [], awayBad2 = [], edge = {};
-  for (const [k, r] of Object.entries(standRuns)) {
-    if (!/ away$/.test(k)) { judgeRun(k, r, standBad, "coming at"); continue; }
-    if (!r.err && r.armD > r.drawn - EDGE_M) {
-      edge[k] = { armD: r.armD, maxD: r.maxD, drawn: r.drawn, vmax: r.vmax, away: r.away, counts: r.counts, pay: r.pay, digits: r.digits };
-      if (k !== EDGE_KEY || r.bang || !(r.away >= 1)) awayBad2.push(`${k}: armed at its drawn edge (${r.armD} of ${r.drawn} m) and not the one stated run's (${EDGE_KEY}) clean stand-down`);
-      continue;
+      judgeRun(k, r, awayBad2, "going away from");
     }
-    judgeRun(k, r, awayBad2, "going away from");
-  }
-  const pick = (re) => Object.fromEntries(Object.entries(standRuns).filter(([k]) => re.test(k)).map(([k, r]) => [k, r.err ? { err: r.err } : { bang: r.bang, vmax: r.vmax, step: r.step, top: r.top, boost: r.boost, owners: r.owners, armD: r.armD, maxD: r.maxD, drawn: r.drawn, away: r.away, digits: r.digits }]));
-  check("numeral (v228, Q-31 b): a count he is coming at is never cut -- the barge, the truck, the sled and (v229) the launch pad, each by the SUV, the Cybertruck and the Corvette at the top step both ways on the motorway (a held finger, by touch), the Corvette also with its booster held, the prop, the fighter and the helicopter at their top steps flown at it, the others kept from arming (staged): one whole count and its payoff, no stand-down, countAway 0; and by touch, unstaged, the bottom step through the launch pad's count and then the booster southbound at the truck, the same -- (v229, Q-32 a) each run judged at its top step (the slow run its bottom), the booster lit and over 120 m/s where held, the pad's count met on the unstaged run",
-    standBad.length === 0, JSON.stringify({ bad: standBad, runs: pick(/^(?!.* away$)/) }));
-  // o. (v229, Q-32 f) ... and a count he GOES AWAY from at once is never cut either: each of m's runs again, turned
-  // round on the frame its count arms (STAGED, the worst case: nothing he drives or flies turns round in a frame, and
-  // the cars cannot turn on the motorway at all -- the turn puts him on the other carriageway): the same top speed
-  // (the Corvette's booster too) straight away from it for the whole count, and the count still runs whole and goes
-  // off, countAway 0. How far he got (maxD) against its drawn distance is printed: the margin a later drawFog, arm
-  // range or top speed may not eat.
-  {
-    const margins = {};
-    for (const [k, r] of Object.entries(standRuns)) if (/ away$/.test(k) && !r.err && !edge[k]) { const pc = k.split(" ")[1]; margins[pc] = Math.min(margins[pc] === undefined ? 1e9 : margins[pc], r.drawn - r.maxD); }
-    check(`numeral (v229, Q-32 f): a count he goes AWAY from at once is never cut -- each of the coming-at runs (the barge, the truck, the sled and the launch pad; the three cars both ways and the Corvette's booster, the prop, the fighter and the helicopter, all at their top steps) turned round on the frame it arms (STAGED, the worst case) and away at the same speed: one whole count and its payoff, no stand-down, countAway 0, each piece's least margin to its drawn distance over 0 (printed); the one count armed at its drawn edge, where no car can turn (the truck, the Corvette's booster, -s), printed and judged only to stand down clean -- any other run armed at its edge is red`,
-      awayBad2.length === 0 && Object.keys(margins).length === 4 && Object.values(margins).every(m => m > 0) && Object.keys(edge).length <= 1, JSON.stringify({ bad: awayBad2, margins, edge, runs: pick(/ away$/) }));
+    const pick = (re) => Object.fromEntries(Object.entries(standRuns).filter(([k]) => re.test(k)).map(([k, r]) => [k, r.err ? { err: r.err } : { bang: r.bang, vmax: r.vmax, step: r.step, top: r.top, boost: r.boost, owners: r.owners, armD: r.armD, maxD: r.maxD, drawn: r.drawn, away: r.away, digits: r.digits }]));
+    check("numeral (v228, Q-31 b): a count he is coming at is never cut -- the barge, the truck, the sled and (v229) the launch pad, each by the SUV, the Cybertruck and the Corvette at the top step both ways on the motorway (a held finger, by touch), the Corvette also with its booster held, the prop, the fighter and the helicopter at their top steps flown at it, the others kept from arming (staged): one whole count and its payoff, no stand-down, countAway 0; and by touch, unstaged, the bottom step through the launch pad's count and then the booster southbound at the truck, the same -- (v229, Q-32 a) each run judged at its top step (the slow run its bottom), the booster lit and over 120 m/s where held, the pad's count met on the unstaged run",
+      standBad.length === 0, JSON.stringify({ bad: standBad, runs: pick(/^(?!.* away$)/) }));
+    // o. (v229, Q-32 f) ... and a count he GOES AWAY from at once is never cut either: each of m's runs again, turned
+    // round on the frame its count arms (STAGED, the worst case: nothing he drives or flies turns round in a frame, and
+    // the cars cannot turn on the motorway at all -- the turn puts him on the other carriageway): the same top speed
+    // (the Corvette's booster too) straight away from it for the whole count, and the count still runs whole and goes
+    // off, countAway 0. How far he got (maxD) against its drawn distance is printed: the margin a later drawFog, arm
+    // range or top speed may not eat.
+    {
+      const margins = {};
+      for (const [k, r] of Object.entries(standRuns)) if (/ away$/.test(k) && !r.err && !edge[k]) { const pc = k.split(" ")[1]; margins[pc] = Math.min(margins[pc] === undefined ? 1e9 : margins[pc], r.drawn - r.maxD); }
+      check(`numeral (v229, Q-32 f): a count he goes AWAY from at once is never cut -- each of the coming-at runs (the barge, the truck, the sled and the launch pad; the three cars both ways and the Corvette's booster, the prop, the fighter and the helicopter, all at their top steps) turned round on the frame it arms (STAGED, the worst case) and away at the same speed: one whole count and its payoff, no stand-down, countAway 0, each piece's least margin to its drawn distance over 0 (printed); the one count armed at its drawn edge, where no car can turn (the truck, the Corvette's booster, -s), printed and judged only to stand down clean -- any other run armed at its edge is red`,
+        awayBad2.length === 0 && Object.keys(margins).length === 4 && Object.values(margins).every(m => m > 0) && Object.keys(edge).length <= 1, JSON.stringify({ bad: awayBad2, margins, edge, runs: pick(/ away$/) }));
+    }
   }
   // n. (v228, Q-31 d) a missile still in FLIGHT toward the block when the go arrow takes him away (demoInSight's
   // other case): the prop between the barge and the block, nose at the block, its missile from its button; the go

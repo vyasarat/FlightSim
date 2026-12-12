@@ -1,4 +1,5 @@
 "use strict";
+const { fastSkip } = require("./harness_tiers.js");   // (2026-12-12) the fast tier: groups gate.js --run leaves to the nightly run
 // THE SPACE SHUTTLE (v235, stage 1 part A), flown the way he flies it: a card, the
 // throttle held through 3-2-1, then nothing -- or a noisy finger -- all the way to
 // orbit. What it must do every time: count on the one numeral and stand down when he
@@ -761,6 +762,7 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
   await page.evaluate(shbInstall);
   const T = await page.evaluate(() => ({ RL: TUNE.runwayLength, RWW: TUNE.runwayWidth, SH: TUNE.shuttle, ap: AIRPORTS.map(a => a.cz) }));
 
+  if (!fastSkip("shuttle_home_checks", "Part A's fixes (steam, canopies, strip, streaks, veil, dial)", 'four whole launches judged for their look -- pictures, no stuck, text or bang')) {
   // ---- Part A's fixes (v235 part B): the steam out sideways, both canopies in the ordinary chase view, no progress strip,
   // no streaks in space, nothing of the ground through the fading Earth, an honest dial in space
   const fixRows = [];
@@ -818,6 +820,7 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.dispatchEvent(new Event("resize")));
 
+  }
   // ---- l. the runway he gets: the airport nearest a point `ahead` in front of him, the threshold his heading arrives at
   const table = await page.evaluate(() => {
     const H = Math.PI, cases = [
@@ -903,6 +906,7 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
     flights.every(r => r.jumpMax <= 0 && r.moved && r.moved.spaceF >= 0.97 && r.moved.earthOpaque && r.camUpMin > 0.05),
     JSON.stringify(flights.map(r => ({ say: r.say, jump: r.jumpMax, at: r.jumpAt, seen: r.jumpsSeen, hidden: r.jumpsHidden, moved: r.moved, camUp: r.camUpMin }))));
 
+  if (!fastSkip("shuttle_home_checks", 'n: a second full flight straight after', 'the first flights above land at every airport per change; a second in a row is a repeat')) {
   // ---- n. a SECOND full flight straight after: launch to landing
   const second = await page.evaluate(() => {
     const L = window.__lp;
@@ -918,12 +922,15 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
   check("shuttle n: a second full flight straight after -- from the pad to orbit and home again -- lands the same way", second.orbit === "orbit" && landedOk(second),
     JSON.stringify({ orbit: second.orbit, td: second.td, rings: [second.ringsAtTd, second.nRings], bangs: second.bangs, pad: second.pad }));
 
+  }
+  if (!fastSkip("shuttle_home_checks", 'p: a full bank held away and the assist bringing it back', "the assist's reach, not a hard limit; the dives below keep the bang and the alarm per change")) {
   // ---- p. the stick is his: a full bank held away really leaves the path; let go, it comes back
   await page.evaluate(() => window.__shb.toOrbit({}));
   const away = await page.evaluate(() => window.__shb.run({ dt: 1 / 60, hand: "bankAway", holdT: 9, backT: 30, side: 1 }));
   check("shuttle p: his stick is his -- a full bank held 9 s takes it far off the path (> 300 m), and let go the assist brings it back (< 60 m inside 30 s, from the path's very top, the worst place) and it still lands",
     away.awayLat > 300 && away.backLat < 60 && away.td && onRwy(away.td), JSON.stringify({ awayLat: away.awayLat, backLat: away.backLat, td: away.td, bangs: away.bangs }));
 
+  }
   // ---- p. a full nose-down held into the ground off the runway: a bang, then at the last ring, on the path's heading, speed and height; then hands-off lands
   const dives = [];
   for (const after of [0, 4]) {
@@ -936,6 +943,7 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
       r.retries[0].ring === Math.max(0, r.bangs[0].passed) && (i === 0 ? r.bangs[0].last === -1 : r.bangs[0].last >= 3) && r.bangs[0].alarmLead >= 0.5 && r.td && onRwy(r.td) && r.pad && r.pad.parked),
     JSON.stringify(dives.map(r => ({ bangs: r.bangs, retries: r.retries, td: r.td }))));
 
+  if (!fastSkip("shuttle_home_checks", 'q: a drag held at an extreme, bang after bang', 'the dives above keep one announced bang and the retry per change; the held extremes are nightly')) {
   // ---- q. held nose-up all the way, and nose-down (let go after the bang): it lands, or at worst one bang and a retry that lands
   await page.evaluate(() => window.__shb.toOrbit({}));
   const up = await page.evaluate(() => window.__shb.run({ dt: 1 / 60, hand: "noseUp", release: 2 }));
@@ -947,6 +955,7 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
     [up, down].every(r => r.bangs.length >= 1 && r.bangs.every(b => b.alarmLead >= 0.5) && r.retries.length === r.bangs.length && r.retries.every(q => q.at < 1) && r.td && onField(r.td) && r.pad && r.pad.parked) && up.bangs.length === 2,
     JSON.stringify([up, down].map(r => ({ bangs: r.bangs, retries: r.retries, td: r.td, t: r.t }))));
 
+  }
   // ---- s. the buttons, phase by phase, in portrait and landscape; no clash, nothing over a control; and the house is gone after the press
   const PIN = ["camBtn", "menuBtn", "viewBtn"];
   const btnRows = [];
@@ -983,6 +992,7 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
   check("shuttle s: zero text on the way home -- every text node in every phase from the house to the pad is a numeral, portrait and landscape",
     btnRows.every(r => !r.text && Object.keys(r.by).length >= 8), JSON.stringify(btnRows.map(r => ({ vp: r.vp, text: r.text, phases: Object.keys(r.by) }))));
 
+  if (!fastSkip("shuttle_home_checks", 's: the cameras in the glide and on final', 'framing of the orbiter and the next ring -- pictures')) {
   // ---- the cameras: in the glide the chase shows the orbiter AND the next ring ahead, clear of every button; from the seat the next
   // ring, and on final the runway over the nose -- portrait and landscape
   const camRows = [];
@@ -1029,6 +1039,7 @@ async function shuttleHomeChecks({ newPage, check, beat }) {
   check("shuttle s: in the glide the chase camera shows the whole orbiter, clear of every button, and the next ring ahead; the seat shows the next ring, and on final the runway over the nose -- portrait and landscape",
     camRows.every(r => r.chase.length >= 3 && r.chase.every(c => c.orbiter && c.under === 0 && c.ring !== false) && r.seat.length >= 3 && r.seat.every(c => c.ring !== false) && r.runway && r.runway.threshold),
     JSON.stringify(camRows));
+  }
   check("shuttle (way home): no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
   await page.close();
 }
@@ -1138,6 +1149,7 @@ async function shuttleRound2Checks({ newPage, check, beat }) {
     forced[0].phase === "pad" && forced[0].toPad < 30 && forced[0].parked && forced.slice(1).every(r => r.at === r.ph && !r.exploding && r.phase === "glide" && r.fromTop < 15 && r.dHead < 1 && r.dV < 2 && r.landed === 1),
     JSON.stringify(forced));
 
+  if (!fastSkip("shuttle_round2_checks", 'L7: his drag in re-entry, a noisy hand on three seeds', 'a noisy flight -- the parent: noisy runs are nightly')) {
   // ---- L7. his drag through re-entry (the sway) and the hand-over, a noisy in-page hand on three seeds: the sway stays
   // inside its bound and is gone by the hand-over, no bang, nothing he can see jumps; let go after, it lands
   const sway = [];
@@ -1164,6 +1176,8 @@ async function shuttleRound2Checks({ newPage, check, beat }) {
     sway.every(r => r.swMax > 20 && r.swMax <= T.SH.home.sway.off + 1 && r.atHand !== null && r.atHand < 5 && r.bangs === 0 && r.jump <= 0 && r.td && onField(r.td) && r.pad),
     JSON.stringify(sway));
 
+  }
+  if (!fastSkip("shuttle_round2_checks", 'L7: home from a yawed orbit and from off the axis', "shuttle_home's hands-off flights land at every airport from both sides per change")) {
   // ---- L7. HOME from an orbit he has yawed with his drag, and from off the runway's axis: the runway is the real
   // shPickRunway's for where he is and the way he faces at the press, and hands-off it lands, nothing seen jumping
   const homes = [];
@@ -1186,6 +1200,8 @@ async function shuttleRound2Checks({ newPage, check, beat }) {
     homes.every(r => r.got[0] === r.want[0] && r.got[1] === r.want[1] && r.td && onField(r.td) && r.bangs === 0 && r.jump <= 0 && r.pad) && homes.filter(r => r.say.includes("yawed")).every(r => r.yawed >= 20),
     JSON.stringify(homes));
 
+  }
+  if (!fastSkip("shuttle_round2_checks", "R7, R8: the hoops and the fire rig's smoke out of the picture on the way home", 'pictures')) {
   // ---- R7, R8. the fire rig's smoke and the toy world's hoops are out of his picture on the way home at California, and
   // back the moment he is out of it (the plane at the same airport)
   const sky = await page.evaluate(() => {
@@ -1204,6 +1220,7 @@ async function shuttleRound2Checks({ newPage, check, beat }) {
   check("shuttle R7, R8: on the way home to California the toy world's hoops over its runway and the LIT fire rig's black smoke are out of the picture; out of the shuttle (the plane there), both are back, the rig still lit",
     sky.near >= 3 && sky.hoopsShown === 0 && sky.firelit > 0 && sky.smokeWant > 0 && sky.smokeShown === 0 &&
     sky.after.hoopsShown === sky.after.inRange && sky.after.inRange >= 3 && sky.after.firelit > 0 && sky.after.smokeShown > 0, JSON.stringify(sky));
+  }
   check("shuttle (round 2): no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
   await page.close();
 }
@@ -1305,6 +1322,7 @@ async function shuttleRound3Checks({ newPage, check, beat }) {
     return out;
   }, o);
 
+  if (!fastSkip("shuttle_round2_checks", 'B1c: a real touchdown at every edge of every field (24)', "a bang sweep like the field's and the apron's (nightly); B1 edge and B1a below keep the field's announced bangs per change")) {
   // ---- B1c. real touchdowns at every edge of every field: both sides, both ends, both directions, heading headTol outward
   const edges = [];
   for (const idx of [0, 1, 2]) for (const dz of [-1, 1]) for (const lat of SHL.field[idx].lat) for (const end of ["near", "far"])
@@ -1313,6 +1331,7 @@ async function shuttleRound3Checks({ newPage, check, beat }) {
   check(`shuttle B1c: a real touchdown at every edge of every airfield -- ${edges.length}: three airports, both sides (London's ${SHL.field[2].lat[0]} too), both ends, both directions, heading headTol outward -- counts, rolls out to a stop with no bang and no alarm, never more than 20 m outside the field nor past stopBy (${SHL.stopBy} m) beyond the far end`,
     edges.length === 24 && edges.every(r => r.td && onField(r.td) && !r.bang && r.stop && r.alarmFrames === 0 && r.maxOut <= 20 && r.maxAlong <= SHL.stopBy), JSON.stringify(edges));
 
+  }
   // ---- B1. the field's edge in a flare: drifting out of it (a bank held away), the alarm sounds at least 0.5 s before
   // any bang -- it asks where he will come down, not where he is
   const drift = [];

@@ -317,48 +317,8 @@ const harnessMain = async () => {
   // for MEASURING (the shard count, C3), weakening by definition (harness_shards.js SWITCHES): never a shipping run
   const ONLY = process.env.HARNESS_ONLY ? new Set(process.env.HARNESS_ONLY.split(",").map(x => x.trim()).filter(Boolean)) : null;
   if ((SHARD === 0 || SHARDS === 1) && (!ONLY || ONLY.has("inline"))) {
-  // ---------- T0 phone landscape: nothing overlaps ----------
-  {
-    const { page } = await newPage(844, 390);
-    await page.evaluate(() => { window.__lp.noRender = true; window.__lp.api.teleportAirborne(3000, 200, 150, 0); window.__lp.update(1 / 60); });
-    const phone = await page.evaluate(() => {
-      const ids = ["viewBtn", "skipBtn", "fastBtn", "slowBtn", "missileBtn", "gearBtn", "throttleBtn", "vehBtn", "camBtn", "dash", "brow", "progressStrip"];
-      const rects = [];
-      for (const id of ids) {
-        const e = document.getElementById(id);
-        if (!e || e.classList.contains("hidden")) continue;
-        const r = e.getBoundingClientRect();
-        if (r.width === 0) continue;
-        rects.push({ id, l: r.left, r: r.right, t: r.top, b: r.bottom });
-      }
-      const overlaps = [];
-      for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
-        const a = rects[i], b = rects[j];
-        if (a.l < b.r - 2 && b.l < a.r - 2 && a.t < b.b - 2 && b.t < a.b - 2) overlaps.push(a.id + "/" + b.id);
-      }
-      const btn = document.getElementById("fastBtn").getBoundingClientRect();
-      // dash and brow deliberately bleed past the edges; every button must be fully on screen
-      const inside = rects.filter(r => r.id !== "dash" && r.id !== "brow").every(r => r.l >= -3 && r.r <= window.innerWidth + 3 && r.t >= -3 && r.b <= window.innerHeight + 3);
-      return { overlaps, btnW: Math.round(btn.width), inside, n: rects.length };
-    });
-    check("phone landscape (844x390): controls neither overlap nor leave the screen, buttons >= 56px",
-      phone.overlaps.length === 0 && phone.inside && phone.btnW >= 56, JSON.stringify(phone));
-    const phoneRocket = await page.evaluate(() => {
-      const L = window.__lp, st = L.state;
-      L.api.setVehicle("rocket"); L.api.placeOnRunway();
-      L.api.setThrottle(true);
-      for (let i = 0; i < 60 * 30 && !L.rocketCanDrop(); i++) L.update(1 / 60);
-      L.api.setThrottle(false); L.update(1 / 60);
-      const ids = ["viewBtn", "skipBtn", "stageBtn", "satBtn", "chuteBtn", "roverBtn", "hatchBtn", "missileBtn", "gearBtn", "throttleBtn", "camBtn", "droneBtn", "dash", "brow", "progressStrip"];
-      const rects = [];
-      for (const id of ids) { const e = document.getElementById(id); if (!e || e.classList.contains("hidden")) continue; const r = e.getBoundingClientRect(); if (r.width) rects.push({ id, l: r.left, r: r.right, t: r.top, b: r.bottom }); }
-      const overlaps = [];
-      for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) { const a = rects[i], b = rects[j]; if (a.l < b.r - 2 && b.l < a.r - 2 && a.t < b.b - 2 && b.t < a.b - 2) overlaps.push(a.id + "/" + b.id); }
-      return { overlaps, stageShown: rects.some(r => r.id === "stageBtn"), n: rects.length };
-    });
-    check("phone landscape (844x390): rocket with the stage button up -- nothing overlaps", phoneRocket.stageShown && phoneRocket.overlaps.length === 0, JSON.stringify(phoneRocket));
-    await page.close();
-  }
+  // (2026-12-12, the parent: he plays on the iPad) T0, the phone landscape's two layout checks (844x390), cut: slot_checks
+  // and T1/T2 below measure the same controls on the iPad both ways
 
   // ---------- T1/T2 overlay layout ----------
   for (const [w, h, label] of [[1180, 820, "landscape"], [820, 1180, "portrait"]]) {
@@ -6208,11 +6168,11 @@ const harnessMain = async () => {
     ["./workshop_checks", { newPage, check, shots: SHOTS }],
     ["./workshop_play_checks", { newPage, check, shots: SHOTS }],
     ["./garden_play_checks", { newPage, check, shots: SHOTS }],
-    ["./workshop_play_checks", { newPage, check, shots: SHOTS, airport: 1, viewports: [[1024,768],[390,844]] }],
-    ["./garden_play_checks", { newPage, check, shots: SHOTS, airport: 1, viewports: [[1024,768],[390,844]] }],
+    ["./workshop_play_checks", { newPage, check, shots: SHOTS, airport: 1, viewports: [[1024,768]] }],
+    ["./garden_play_checks", { newPage, check, shots: SHOTS, airport: 1, viewports: [[1024,768]] }],
     ["./robot_checks", { newPage, check, shots: SHOTS }],
     ["./robot_play_checks", { newPage, check, shots: SHOTS }],
-    ["./robot_play_checks", { newPage, check, shots: SHOTS, airport: 1, viewports: [[1024,768],[390,844]] }],
+    ["./robot_play_checks", { newPage, check, shots: SHOTS, airport: 1, viewports: [[1024,768]] }],
     ["./workshop_offline_check", { newPage, check, shots: SHOTS }],
     ["./boat_checks", { newPage, check, shots: SHOTS }],
     ["./yacht_checks", { newPage, check, shots: SHOTS }],
@@ -6267,7 +6227,7 @@ const harnessMain = async () => {
     ["./events_perf_checks", { newPage, check }],   // v177: lifted out of T-EV (it times frames)
     ["./engine_sound_checks", { newPage, check, shots: SHOTS }],
     ["./lights_police_checks", { newPage, check, shots: SHOTS, viewports: [[1024,768],[768,1024]] }],
-    ["./car_feel_checks", { newPage, check, shots: SHOTS, viewports: [[1024,768],[390,844]] }],
+    ["./car_feel_checks", { newPage, check, shots: SHOTS, viewports: [[1024,768],[820,1180]] }],   // (2026-12-12) portrait moved off the 390x844 phone to the iPad's 820x1180
     ["./cleanup_checks", { newPage, check, shots: SHOTS, viewports: [[1024,768],[820,1180]] }],
     ["./hardening_checks", { newPage, check, shots: SHOTS, viewports: [[1024,768],[820,1180]] }],
     ["./london_checks", { newPage, check }],          // v197: London across the sea -- the world, the landmarks, the globe, NY untouched

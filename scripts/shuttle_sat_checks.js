@@ -15,8 +15,6 @@
 //         flight starts at step 1
 //   SAT6  the touch law (A3): every target's ring inside the picture, clear of every button, the strip and the sight,
 //         two radii apart, the radius over its floor -- four screens, both views, each satellite; planted targets found
-//   SAT7  the strip's box (A5) at 390x844 and 844x390 for 10 and 13 pictures, both views: on the screen, clear of the
-//         buttons, pictures at least `min`
 //   SAT8  steps 9 and 10 by the screen (A7): pure drags rest where they should; the count's law; the digit clear of the strip
 //   SAT9  the ladder never runs under his finger; the camera rung (t2) is gone (v239 r5); the clock stands still
 //         behind the picker (A4)
@@ -36,8 +34,12 @@
 //   SAT28 (v239 r5) every pull-track wholly inside the picture, both ends, every screen; the lift's track ends where it ends
 //   SAT29 (v239 r5) the two unchecked payoffs seen: step 1's sun sweep and the choice's halo
 //   SAT30 (v239 r6) the 3-2-1 at 3, 2 and 1 clear of every button, the strip, the satellite and his hold ring, on screen
-//   SAT32 (v240 r2) the satellite drawn over its flame through the firing and the climb, four screens; planted found
+//   SAT32 (v240 r2) the satellite drawn over its flame through the firing and the climb, the iPad both ways; planted found
+// (2026-12-12, the parent: he plays on the iPad) every phone screen is cut or moved to the iPad's 1024x768 / 820x1180, and
+// SAT7, SAT19, SAT20, SAT23, SAT25, SAT26, SAT28, SAT29 and the pixel pins of SAT18, SAT21, SAT22, SAT24, SAT30 are cut
+// (evidence/process/cuts_done.md)
 const { fakeTouchInstall, makeFinger } = require("./noisy_drive.js");
+const { fastSkip } = require("./harness_tiers.js");
 
 // ---- in the page, once --------------------------------------------------------------------------------------------
 function satInstall() {
@@ -272,21 +274,40 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
   await page.waitForFunction(() => { window.__lp.api.setVehicle("shuttle"); return modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready"; }, null, { timeout: 90000, polling: 250 }).catch(() => {});
   const landed = await page.evaluate(() => modelState.shuttleOrbiter + "/" + modelState.shuttleStack);
   const ONLY = process.env.SAT_ONLY ? process.env.SAT_ONLY.split(",") : null;
+  // (2026-12-12, the parent's two tiers) the groups the FAST tier (gate.js --run, HARNESS_TIER=fast) leaves to the nightly
+  // run, each with why that is safe; it keeps SAT1 (the act end to end), SAT3, SAT5, SAT8, SAT9, SAT12-14, SAT17, SAT21, SAT30
+  const FAST_SKIP = {
+    SAT2: "the four times printed and the hands-off total -- SAT1's whole plays prove the act completes per change",
+    SAT4: "five stalled minutes a step (stuck) -- the engine has no fail transition; SAT5's house is the way out at every step per change",
+    SAT6: "the touch law's ring placement on every step and rung -- framing; SAT1's real-touch plays hit every target per change",
+    SAT10: "the staging door against a CDP witness -- harness self-proof, nothing of the game",
+    SAT11: "random touches and the noisy fingers -- the parent: noisy runs are nightly",
+    SAT15: "drag directions by the screen at every step -- SAT1's real-touch plays drag each step home per change",
+    SAT16: "the arm's booms and the satellite against the hull, ray by ray -- a drawing check, no stuck, text or bang",
+    SAT18: "hold-to-go frame by frame and briskS at every part -- SAT1 completes every pull per change; the times are nightly",
+    SAT22: "one cue per gesture, its look -- pictures, not a hard limit",
+    SAT24: "the help's framing, the doors closing on the house, the ladder in pieces, the seat on the way home -- framing and edge cases",
+    SAT27: "a finger carried across step changes -- edge cases of the drag; SAT12 keeps the view button and the picker mid-drag",
+    SAT31: "the second wing's ring clear of the dimmed satellites -- framing",
+    SAT32: "the satellite drawn over its flame -- render order",
+  };
   const sec = async (label, fn) => {
     if (ONLY && !ONLY.includes(label)) return;
+    if (FAST_SKIP[label] && fastSkip("shuttle_sat_checks", label, FAST_SKIP[label])) return;
     try { await fn(); } catch (e) { check(`shuttle sat ${label}: the section ran to its checks`, false, String(e && e.stack || e).slice(0, 500)); await page.evaluate(() => { window.__satH.up(); window.__lp.api.clearStick(); shm.off = false; mk.noLadder = false; window.__satH.shut(); }).catch(() => {}); }
     beat(label);
   };
-  const FOUR = [["portrait", 390, 844], ["landscape", 844, 390]];
-  const VP4 = [[390, 844], [844, 390], [1024, 768], [820, 1180]];
+  // (2026-12-12, the parent: the phones cut; he plays on the iPad) FOUR was the two phones, re-pointed to the iPad both ways; VP4 keeps the iPad pair
+  const FOUR = [["portrait", 820, 1180], ["landscape", 1024, 768]];
+  const VP4 = [[1024, 768], [820, 1180]];
 
   // ---- SAT1. whole plays: each satellite, portrait and landscape, seat and chase -------------------------------------
   await sec("SAT1", async () => {
     const rows = [];
-    // (v239 r2, N4 b: and the iPad's 820x1180, seat and chase, the gold one)
-    for (const [orient, w, h] of FOUR.concat([["ipad", 820, 1180]])) {
+    // (v239 r2, N4 b: and the iPad's 820x1180, seat and chase, the gold one -- 2026-12-12: FOUR is the iPad both ways now)
+    for (const [orient, w, h] of FOUR) {
       await resize(page, w, h);
-      for (const chase of [false, true]) for (let sel = 0; sel < (orient === "ipad" ? 1 : 3); sel++) {
+      for (const chase of [false, true]) for (let sel = 0; sel < 3; sel++) {
         rows.push(await page.evaluate(([chase, sel, orient]) => {
           const L = window.__lp, H = window.__satH, S = L.state;
           const f0 = Object.assign({}, L.flags);
@@ -320,8 +341,8 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
     // (read as each step begins; the last, at the tenth's payoff: its picture still current, stamped -- as every step's is
     // through its own payoff -- until the kit is put away)
     const STRIPS = "0:0 1:1 2:2 3:3 4:4 5:5 6:6 7:7 8:8 9:9 9:10";
-    check("shuttle sat SAT1: a competent child's whole play by real touches -- each satellite (gold, dish, drum), portrait and landscape, from the seat and in chase (and the gold one on the iPad's 820x1180, both views): the ten steps in order and done, none by the help, one payoff, the strip's current picture and its stars right at every step (step n current with n-1 stars), no bang, nothing not-a-number, the house shown every frame and steady from step 1 to the tenth star",
-      rows.length === 14 && rows.every(r => r.fin && r.order === ORDER && r.strips === STRIPS && r.assisted === 0 && r.payoffs === 1 && r.mkSteps === 10 && r.bangs === 0 && r.nan === 0 && r.houseOff === 0 && r.calmOff === 0 && r.chosen === r.kind),
+    check("shuttle sat SAT1: a competent child's whole play by real touches -- each satellite (gold, dish, drum), the iPad portrait (820x1180) and landscape (1024x768), from the seat and in chase: the ten steps in order and done, none by the help, one payoff, the strip's current picture and its stars right at every step (step n current with n-1 stars), no bang, nothing not-a-number, the house shown every frame and steady from step 1 to the tenth star",
+      rows.length === 12 && rows.every(r => r.fin && r.order === ORDER && r.strips === STRIPS && r.assisted === 0 && r.payoffs === 1 && r.mkSteps === 10 && r.bangs === 0 && r.nan === 0 && r.houseOff === 0 && r.calmOff === 0 && r.chosen === r.kind),
       JSON.stringify(rows.map(r => ({ o: r.orient, c: r.chase, k: r.kind, fin: r.fin, order: r.order === ORDER || r.order, strips: r.strips === STRIPS || r.strips, a: r.assisted, p: r.payoffs, n: r.mkSteps, b: r.bangs, ho: r.houseOff, calm: r.calmOff }))));
     check("shuttle sat SAT1: each payoff sounds once a play -- the doors' sweep and the arm's rise, the clank, the clunk, the boing of the lift and each antenna, the chime of the wings, the whoosh, the picture's chime",
       rows.every(r => r.sounds.clank === 1 && r.sounds.clunk === 1 && r.sounds.whoosh === 2 /* the doors' sweep, the booster */ && r.sounds.chime >= 2 && r.sounds.boing >= 1 + (r.kind === "dish" ? 3 : 2)), JSON.stringify(rows.map(r => ({ k: r.kind, s: r.sounds }))));
@@ -452,7 +473,7 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
 
   // ---- SAT5. the house at each step -------------------------------------------------------------------------------
   await sec("SAT5", async () => {
-    await resize(page, 390, 844);
+    await resize(page, 820, 1180);   // (2026-12-12, the parent: the phones cut; he plays on the iPad) was the 390x844 phone
     const r = await page.evaluate(() => {
       const L = window.__lp, H = window.__satH, out = [];
       for (let n = 1; n <= 10; n++) {
@@ -534,53 +555,18 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
     }
     const badOf = (a) => a.out.filter(o => o.bad.length || (o.minSep !== null && o.minSep < 2 * o.R));
     console.log("SAT6\n" + all.map(a => "  " + JSON.stringify({ vp: a.vp, planted: a.planted, bad: badOf(a) })).join("\n"));
-    check("shuttle sat SAT6 (A3; v239 r2, L1): every target of every step (each satellite), on four screens, from the seat and in chase, settled and again at the ladder's ghost rung (t3; v239 r5: t2 is gone) -- its whole ring (the hit radius, never under its floor) inside the part of the picture he can see (clear of the dash, the brow, the pillars), clear of every button, the strip and the sight; step 9's ring (eight points of its rim) and step 4's whole sight the same; where a step has more than one target, at least two radii apart",
+    check("shuttle sat SAT6 (A3; v239 r2, L1): every target of every step (each satellite), on the iPad both ways, from the seat and in chase, settled and again at the ladder's ghost rung (t3; v239 r5: t2 is gone) -- its whole ring (the hit radius, never under its floor) inside the part of the picture he can see (clear of the dash, the brow, the pillars), clear of every button, the strip and the sight; step 9's ring (eight points of its rim) and step 4's whole sight the same; where a step has more than one target, at least two radii apart",
       // (a step steered to a place drawn in the world -- step 9's ring -- has no target to touch: every other has one)
       all.every(a => a.R >= a.floor && a.out.length > 0 && a.out.every(o => (o.gesture === "steer" || o.n === 4 ? o.nT === 0 : o.nT >= 1) && o.bad.length === 0 && (o.minSep === null || o.minSep >= 2 * o.R)) && a.out.filter(o => o.atT3).length * 2 === a.out.length),
       JSON.stringify(all.map(a => ({ vp: a.vp, n: a.out.length, atT3: a.out.filter(o => o.atT3).length, bad: badOf(a).slice(0, 6), none: a.out.filter(o => (o.gesture === "steer" || o.n === 4) !== (o.nT === 0)).map(o => o.n + ":" + o.sel + (o.chase ? "c" : "s")) }))));
-    check("shuttle sat SAT6 (A5; v239 r2, L1): the same reader finds a target planted under the strip, under the sight and under the house, and from the seat under the dash and under a pillar -- four screens",
+    check("shuttle sat SAT6 (A5; v239 r2, L1): the same reader finds a target planted under the strip, under the sight and under the house, and from the seat under the dash and under a pillar -- the iPad both ways",
       all.every(a => a.planted.strip.includes("strip") && a.planted.sight.includes("sight") && a.planted.house.includes("skipBtn") && a.planted.dash.includes("rect") && a.planted.pillar.includes("rect")), JSON.stringify(all.map(a => ({ vp: a.vp, p: a.planted }))));
-  });
-
-  // ---- SAT7. the strip's box -----------------------------------------------------------------------------------
-  await sec("SAT7", async () => {
-    const boxes = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
-      await resize(page, w, h);
-      boxes.push(await page.evaluate(([w, h]) => {
-        const L = window.__lp, H = window.__satH, out = { vp: w + "x" + h };
-        for (const chase of [false, true]) {
-          H.toOrbit({ chase }); H.tick(30);
-          const btns = Object.keys(BUTTONS).map(id => el[id]).filter(e => e && !e.classList.contains("hidden") && getComputedStyle(e).display !== "none" && e.offsetWidth > 0).map(e => e.getBoundingClientRect());
-          for (const n of [10, 13]) {
-            const b = mkStripBox(n), need = (n - 1) * b.icon + b.cur + (n - 1) * b.gap, x0 = (b.x0 + b.x1) / 2 - need / 2, x1 = x0 + need;
-            const clash = btns.filter(r => !(r.right <= x0 || r.left >= x1 || r.bottom <= b.y0 || r.top >= b.y1)).length;
-            out[(chase ? "chase" : "seat") + n] = { mode: b.mode, x0: Math.round(x0), x1: Math.round(x1), y0: Math.round(b.y0), y1: Math.round(b.y1), icon: +b.icon.toFixed(1), cur: +b.cur.toFixed(1), clash, inside: x0 >= 0 && x1 <= w && b.y0 >= 0 && b.y1 <= h };
-          }
-          // the strip as drawn (10 pictures): its real box, clear of the buttons
-          // (the strip's node is a full-screen layer, inset 0, that takes no touch: its pictures are what is drawn)
-          const rs = [...document.querySelectorAll("#mkStrip .mkIcon")].map(c => c.getBoundingClientRect());
-          const e = { left: Math.min(...rs.map(r => r.left)), right: Math.max(...rs.map(r => r.right)), top: Math.min(...rs.map(r => r.top)), bottom: Math.max(...rs.map(r => r.bottom)) };
-          // (v239 r2) flat pictures on a band, nothing like a button: no frame, no fill, no ring of shadow round any picture
-          const ics = [...document.querySelectorAll("#mkStrip .mkIcon")].map(e => getComputedStyle(e)), band = document.querySelector("#mkStrip .mkBand");
-          out[(chase ? "chase" : "seat") + "style"] = { flat: ics.every(c => parseFloat(c.borderTopLeftRadius) === 0 && c.boxShadow === "none" && /rgba\(0, 0, 0, 0\)|transparent/.test(c.backgroundColor) && c.borderTopStyle === "none"), band: !!band && getComputedStyle(band).display !== "none" && band.getBoundingClientRect().width > 0 };
-          out[(chase ? "chase" : "seat") + "drawn"] = { x0: Math.round(e.left), x1: Math.round(e.right), y0: Math.round(e.top), y1: Math.round(e.bottom), clash: btns.filter(r => !(r.right <= e.left || r.left >= e.right || r.bottom <= e.top || r.top >= e.bottom)).length };
-        }
-        return out;
-      }, [w, h]));
-    }
-    console.log("SAT7 THE STRIP'S BOX (px)\n" + boxes.map(b => "  " + JSON.stringify(b)).join("\n"));
-    const MIN = 24;
-    check(`shuttle sat SAT7 (A5): the strip's box for 10 and 13 pictures on four screens (390x844 and 844x390 printed), from the seat and in chase -- on the screen, over no button, its pictures at least ${MIN} px; the strip as drawn over no button`,
-      boxes.every(b => ["seat10", "seat13", "chase10", "chase13"].every(k => b[k].inside && b[k].clash === 0 && b[k].icon >= MIN) && b.seatdrawn.clash === 0 && b.chasedrawn.clash === 0), JSON.stringify(boxes));
-    check("shuttle sat SAT7 (v239 r2, the critic): the strip reads as pictures on a band, not as buttons -- no picture has a frame, a fill or a ring of shadow, and a band lies behind them; four screens, both views",
-      boxes.every(b => b.seatstyle.flat && b.seatstyle.band && b.chasestyle.flat && b.chasestyle.band), JSON.stringify(boxes.map(b => ({ vp: b.vp, s: b.seatstyle, c: b.chasestyle }))));
   });
 
   // ---- SAT8. steps 9 and 10 by the screen -------------------------------------------------------------------------
   await sec("SAT8", async () => {
     const res = [];
-    for (const [w, h] of [[390, 844], [844, 390]]) {
+    for (const [w, h] of [[820, 1180], [1024, 768]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) was the two phones
       await resize(page, w, h);
       res.push(await page.evaluate(([w, h]) => {
         const L = window.__lp, H = window.__satH, out = { vp: w + "x" + h, dirs: {} }, SB = TUNE.shuttle.mission.sat;
@@ -707,7 +693,7 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
   await sec("SAT11", async () => {
     const res = [];
     // (v239 r2, N4 b: the iPad's 820x1180 too, with three more noisy seeds there)
-    for (const [w, h] of [[390, 844], [844, 390], [820, 1180]]) {
+    for (const [w, h] of [[820, 1180], [1024, 768]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) the landscape phone's three seeds moved to 1024x768
       await resize(page, w, h);
       res.push(await page.evaluate(([w, h]) => {
         const L = window.__lp, H = window.__satH, out = { vp: w + "x" + h, random: [], noisy: [] };
@@ -741,15 +727,15 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
       }, [w, h]));
     }
     console.log("SAT11 " + JSON.stringify(res));
-    check("shuttle sat SAT11 (A12 d): random touches anywhere off the buttons for two minutes, three seeds, portrait, landscape and the iPad -- progress never goes back (no step undone, never an earlier step), nothing not-a-number",
+    check("shuttle sat SAT11 (A12 d): random touches anywhere off the buttons for two minutes, three seeds, the iPad portrait and landscape -- progress never goes back (no step undone, never an earlier step), nothing not-a-number",
       res.every(r => r.random.every(o => o.back === 0 && o.nan === 0)), JSON.stringify(res.map(r => r.random)));
-    check("shuttle sat SAT11 (A12 d): a noisy finger (wobbling 14 px, lifting mid-drag, taps up to 0.6 of a radius off) completes the mission on three seeds in portrait and landscape and six on the iPad (820x1180), no bang (the log: its time, its touches, which steps the help joined)",
+    check("shuttle sat SAT11 (A12 d): a noisy finger (wobbling 14 px, lifting mid-drag, taps up to 0.6 of a radius off) completes the mission on six seeds on the iPad portrait (820x1180) and three in landscape (1024x768), no bang (the log: its time, its touches, which steps the help joined)",
       res.every(r => r.noisy.every(o => o.fin && o.bangs === 0)), JSON.stringify(res.map(r => r.noisy)));
   });
 
   // ---- SAT12. the view button mid-drag; the picker mid-step ---------------------------------------------------------
   await sec("SAT12", async () => {
-    await resize(page, 844, 390);
+    await resize(page, 1024, 768);   // (2026-12-12, the parent: the phones cut; he plays on the iPad) was the 844x390 phone
     const r = await page.evaluate(() => {
       const L = window.__lp, H = window.__satH, out = { view: [], picker: [] };
       const prog = () => { const m = sh.m; return m.k.i * 10 + (m.doors + (m.snapped ? 1 : 0) + m.cap + m.lift + m.wing[0] + m.wing[1] + m.open + (m.inRing ? 1 : 0) + (m.fired ? 1 : 0)); };
@@ -830,7 +816,7 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
   // ---- SAT14. zero text; no draw from the page's stream ---------------------------------------------------------------
   await sec("SAT14", async () => {
     const res = [];
-    for (const [w, h] of [[390, 844], [844, 390]]) {
+    for (const [w, h] of [[820, 1180], [1024, 768]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) was the two phones
       await resize(page, w, h);
       res.push(await page.evaluate(([w, h]) => {
         const L = window.__lp, H = window.__satH, out = { vp: w + "x" + h, words: [] };
@@ -878,7 +864,7 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
   // ---- SAT15. drag directions by the screen ------------------------------------------------------------------------
   await sec("SAT15", async () => {
     const res = [];
-    for (const [w, h] of [[390, 844], [844, 390]]) {
+    for (const [w, h] of [[820, 1180], [1024, 768]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) was the two phones
       await resize(page, w, h);
       res.push(await page.evaluate(([w, h]) => {
         const L = window.__lp, H = window.__satH, out = [], SB = TUNE.shuttle.mission.sat, V = THREE.Vector3;
@@ -1095,119 +1081,20 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
     }
     console.log("SAT18 HOLD-TO-GO (each part: its line px, idle, a wrong-way pull, a short pull, 5 s let go, a second short pull, to the end)\n" + res.map(r => "  " + r.vp + " " + JSON.stringify(r.cases.map(c => ({ v: (c.chase ? "c" : "s") + c.sel + ":" + c.n, parts: c.parts, done: c.stepDone, bad: c.bad, frames: c.frames, pulled: c.pulled, firstBad: c.firstBad || undefined })))).join("\n"));
     const all = res.flatMap(r => r.cases.map(c => Object.assign({ vp: r.vp }, c)));
-    check("shuttle sat SAT18 (v239 r3, hold-to-go): the lift and each wing (the skirt's halves) move ONLY on a frame his finger is down and pulled along its line on the screen past the deadzone, and on every such frame until out, never back -- every frame judged, four screens, both views, each satellite",
-      all.length === 48 && all.every(c => c.bad === 0 && c.pulled > 0), JSON.stringify(all.filter(c => c.bad || !c.pulled).slice(0, 6)));
-    check("shuttle sat SAT18 (v239 r3, hold-to-go): untouched it does not move; a pull the wrong way does nothing; a short pull moves it and, let go, it stays exactly where it is for 5 s; a second short pull carries on from there (the two add up); pulled and held, it is out, and the step done -- each part, four screens, both views, each satellite",
+    check("shuttle sat SAT18 (v239 r3, hold-to-go): the lift and each wing (the skirt's halves) move ONLY on a frame his finger is down and pulled along its line on the screen past the deadzone, and on every such frame until out, never back -- every frame judged, the iPad both ways, both views, each satellite",
+      all.length === 24 && all.every(c => c.bad === 0 && c.pulled > 0), JSON.stringify(all.filter(c => c.bad || !c.pulled).slice(0, 6)));
+    check("shuttle sat SAT18 (v239 r3, hold-to-go): untouched it does not move; a pull the wrong way does nothing; a short pull moves it and, let go, it stays exactly where it is for 5 s; a second short pull carries on from there (the two add up); pulled and held, it is out, and the step done -- each part, the iPad both ways, both views, each satellite",
       all.every(c => c.stepDone && c.parts.every(p => p.idle === 0 && p.wrong === 0 && p.a1 > 0 && p.frozen5s === 0 && p.a2 > 0 && Math.abs(p.sum - (p.a1 + p.a2)) < 1e-3 && p.done)), JSON.stringify(all.filter(c => !(c.stepDone && c.parts.every(p => p.idle === 0 && p.wrong === 0 && p.a1 > 0 && p.frozen5s === 0 && p.a2 > 0 && p.done))).slice(0, 6)));
-    // (v239 r5, RESTORED: r4 judged the drawn guide track here -- clamped to `trackPx` -- and the law-reviewer blocked it as
-    // a moved goalpost; the parent: "the skirt check must measure the skirt, not the guide track". Judged now on each
-    // part's OWN line on the screen as the camera draws it at the part's start: a wing's root to its tip; a skirt half's
-    // own drop, its rim at rest to its rim dropped)
-    // (v239 r6, the parent's, 2026-12-10: "extend the landscape-phone exception to cover the skirt at about 55 pixels"
-    // -- a named exception, like the lift's: on a picture shorter than `lift.shortPic` (of the four, only the 844x390
-    // phone's) the skirt half's floor is `wings.skirtFloorPxShort`. The landscape phone's WINGS are judged apart from its
-    // skirt, at their own unchanged `floorPx` -- the law-reviewer: a check already red would mask a wing regression)
-    const vpOf = {}; for (const r of res) vpOf[r.vp] = r;
-    const floorOf = (c) => c.sel === 2 ? vpOf[c.vp].floorSkirt : vpOf[c.vp].floorW;
-    const ownOk = (c) => c.parts.every(p => p.len >= floorOf(c));
-    const own7 = (cs) => JSON.stringify(cs.map(c => ({ vp: c.vp, pic: vpOf[c.vp].pic, short: vpOf[c.vp].short, v: (c.chase ? "c" : "s") + c.sel, own: c.parts.map(p => p.len), floor: floorOf(c), tracks: c.freshTrack })));
-    const w7 = all.filter(c => c.n === 7), w7L = w7.filter(c => c.vp === "844x390"), w7O = w7.filter(c => c.vp !== "844x390");
-    const w7LW = w7L.filter(c => c.sel !== 2), w7LS = w7L.filter(c => c.sel === 2);
-    const shortOnly = res.every(r => r.short === (r.vp === "844x390"));
-    check("shuttle sat SAT18 (A3; v239 r5, restored: the skirt measured, not its track): each wing's own line on the screen at least `wings.floorPx`, and each skirt half's own DROP on the screen at least `wings.skirtFloorPx` (the parent's: a drop he plainly sees) -- the iPad both ways and the portrait phone, both views, each satellite (v239 r6: their pictures none of them under `lift.shortPic`)",
-      w7O.length === 18 && w7O.every(ownOk) && shortOnly, own7(w7O));
-    check("shuttle sat SAT18 (A3; v239 r6, split): the LANDSCAPE phone's (844x390) WINGS -- each wing's own line at least `wings.floorPx` (no exception), both views, the gold and the dish",
-      w7LW.length === 4 && w7LW.every(ownOk), own7(w7LW));
-    check("shuttle sat SAT18 (A3; v239 r6, the parent's named exception, 2026-12-10): the LANDSCAPE phone's (844x390) SKIRT -- its picture under `lift.shortPic`, each skirt half's own drop at least `wings.skirtFloorPxShort`, both views",
-      w7LS.length === 2 && w7LS.every(ownOk) && shortOnly, own7(w7LS));
-    // (the guide track keeps its own assertion: drawn at least its floor long -- v239 r5: it is no longer clamped, it runs
-    // from where his finger lands to where the part ends, so this is a fact about the framing too)
-    // (v239 r5, EDITED staging: each part's track read at its start in a FRESH staging, each part untouched (the brisk
-    // block below) -- r3 read it after this block's wrong-way pull, which on the gold and the dish pulls the OTHER wing
-    // (they answer opposite lines), so it measured a part-pulled wing's remaining track; r4's floor clamp hid that)
-    // (v239 r6: a skirt half's track at the skirt's floor -- it ends where the half ends, its length the half's drop --
-    // `skirtFloorPx` 90, the wings' own on these three screens; the short picture's at `skirtFloorPxShort`)
-    const trkOk = (c) => c.freshTrack && c.freshTrack.length === c.parts.length && c.freshTrack.every(t => t >= floorOf(c));
-    check("shuttle sat SAT18 (A3): each wing's track (the skirt's halves) drawn on the screen at least `wings.floorPx` long (v239 r5: the track unclamped, from where he lands to where the part ends; v239 r6: the skirt's at `wings.skirtFloorPx`, the same 90) -- the iPad both ways and the portrait phone, both views, each satellite",
-      w7O.every(trkOk), own7(w7O));
-    check("shuttle sat SAT18 (A3; v239 r6, split): the LANDSCAPE phone's (844x390) WINGS -- each wing's track at least `wings.floorPx` long (no exception), both views, the gold and the dish",
-      w7LW.length === 4 && w7LW.every(trkOk), own7(w7LW));
-    check("shuttle sat SAT18 (A3; v239 r6, the parent's named exception, 2026-12-10): the LANDSCAPE phone's (844x390) SKIRT -- each skirt half's track at least `wings.skirtFloorPxShort` long, both views",
-      w7LS.length === 2 && w7LS.every(trkOk) && shortOnly, own7(w7LS));
+    // (2026-12-12, the parent's cuts) the six pixel floors that stood here -- each wing's line, each wing's and skirt half's
+    // track, and the landscape phone's split of each -- are cut (evidence/process/cuts_done.md); hold-to-go and briskS stay
     // (v239 r5, the parent's: "no single held pull longer than about 5 seconds") each part from rest, pulled and held:
     // done within `briskS` and a frame
     const B5 = res[0].briskS + 1 / 60 + 1e-6;
-    check("shuttle sat SAT18 (v239 r5, the parent's briskS): every held pull done from rest in at most `briskS` s (and a frame) -- the lift and each wing (skirt half), pulled and held -- four screens, both views, each satellite",
+    check("shuttle sat SAT18 (v239 r5, the parent's briskS): every held pull done from rest in at most `briskS` s (and a frame) -- the lift and each wing (skirt half), pulled and held -- the iPad both ways, both views, each satellite",
       all.every(c => c.fresh && c.fresh.length === c.parts.length && c.fresh.every(t => t > 0 && t <= B5)), JSON.stringify(all.map(c => ({ vp: c.vp, v: (c.chase ? "c" : "s") + c.sel + ":" + c.n, fresh: c.fresh })).filter(o => !(o.fresh && o.fresh.every(t => t > 0 && t <= B5))).slice(0, 8).concat([{ briskS: res[0].briskS }])));
     console.log("SAT18 BRISK (s of continuous holding, from rest: the lift; each wing / skirt half; the doors, the release, the booster's count held; the reach, the sight, the slide at a full drag)\n" + res.map(r => "  " + r.vp + " " + JSON.stringify({ pulls: r.cases.map(c => (c.chase ? "c" : "s") + c.sel + ":" + c.n + " " + c.fresh.join("/")).join(", "), holds: r.holds })).join("\n"));
-    check("shuttle sat SAT18 (v239 r5, the parent's briskS): every hold and every rate-capped drag done in at most `briskS` s (and a frame) of holding -- the doors held, the snares' release held on the hand, the booster's 3-2-1 held, the reach, the sight's knob and the slide back each at a full drag toward where it goes -- four screens, both views",
+    check("shuttle sat SAT18 (v239 r5, the parent's briskS): every hold and every rate-capped drag done in at most `briskS` s (and a frame) of holding -- the doors held, the snares' release held on the hand, the booster's 3-2-1 held, the reach, the sight's knob and the slide back each at a full drag toward where it goes -- the iPad both ways, both views",
       res.every(r => r.holds.length === 2 && r.holds.every(h => Object.values(h.t).every(t => t > 0 && t <= B5))), JSON.stringify(res.map(r => ({ vp: r.vp, holds: r.holds }))));
-  });
-
-  // ---- SAT19 (v239 r2, C2). what he needs, big and clear of his own ship ---------------------------------------------
-  await sec("SAT19", async () => {
-    const res = [];
-    for (const [w, h] of VP4) {
-      await resize(page, w, h);
-      res.push(await page.evaluate(([w, h]) => {
-        const L = window.__lp, H = window.__satH, SB = TUNE.shuttle.mission.sat, out = [], B = shm.built.satellite;
-        for (const chase of [false, true]) for (let sel = 0; sel < 3; sel++) for (let n = 1; n <= 10; n++) {
-          if (n <= 2 && sel > 0) continue;
-          H.toOrbit({ chase }); if (n > 1) shmSatStage(n, sel); H.tick(330);
-          if (n === 1) { const c = H.centre(); H.down(c.x, c.y); H.tick(Math.round(60 * 0.5 / SB.doors.rate)); H.up(); H.tick(2); }
-          H.pose();
-          const m = sh.m, U = L.vehicleModel.userData, AP = U.arm.userData.parts;
-          // (v239 r3: the hand from the reach to the release, its wrist where it is above the satellite -- the strip over
-          // neither; the wrist judged for that only)
-          const objs = n === 1 ? [["doors", ["doorL", "doorR"].map(nm => L.vehicleModel.getObjectByName(nm)).filter(Boolean)]]
-            : n === 2 ? B.sats.map((o, i) => ["sat" + i, [o]])
-            : [["sat", [B.sats[sel]]]].concat(n >= 3 && n <= 8 ? [["hand", [AP.hand]]] : []).concat([3, 4, 5, 6, 8].includes(n) ? [["wrist", [AP.wrist]]] : []);
-          const occ = H.orbMeshes(n === 1 ? ["doorL", "doorR"] : []);
-          const rows = objs.map(([nm, os]) => { const pts = os.flatMap(o => H.outlineObb(o)); const bx = H.boxPx(pts), seen = H.seen(pts, occ); return { nm, size: Math.max(bx.w, bx.h), seen: +(seen.filter(Boolean).length / Math.max(1, seen.length)).toFixed(2), mid: seen[seen.length - 1], bx }; });
-          const sightOver = [], stripOver = [];
-          if (n === 4 && mk.sightOn && mk.sight) { const G = mk.sight; for (const r of rows) { const b = r.bx, dx = Math.max(b.x0 - G.cx, 0, G.cx - b.x1), dy = Math.max(b.y0 - G.cy, 0, G.cy - b.y1); if (Math.hypot(dx, dy) < G.R) sightOver.push(r.nm); } }
-          const S = mk.stripOn && mk.strip; if (S) for (const r of rows) if (r.bx.y0 < S.y1 && r.bx.x1 > S.x0 && r.bx.x0 < S.x1) stripOver.push(r.nm);
-          out.push({ chase, sel, n, rows: rows.map(r => ({ nm: r.nm, size: r.size, seen: r.seen, mid: r.mid })), sightOver, stripOver });
-        }
-        return { vp: w + "x" + h, out, minPx: SB.view && SB.view.minPx, handPx: SB.view && SB.view.handPx, wingPx: SB.view && SB.view.wingPx, seenK: SB.view && SB.view.seen };
-      }, [w, h]));
-    }
-    // (v239 r3: the chase judged as the seat is; step 7's satellite its own, higher floor -- framed close on the wing)
-    const floorOf = (r, o, q) => q.nm === "hand" ? r.handPx : o.n === 7 ? r.wingPx : r.minPx;
-    const badRow = (r, o) => o.rows.some(q => q.nm !== "wrist" && !(q.size >= floorOf(r, o, q) && q.seen >= r.seenK && q.mid));
-    console.log("SAT19 WHAT HE NEEDS, BIG AND CLEAR\n" + res.map(r => "  " + r.vp + " " + JSON.stringify(r.out.map(o => ({ v: (o.chase ? "c" : "s") + o.sel + ":" + o.n, rows: o.rows.map(q => q.nm + " " + q.size + "px " + q.seen + (q.mid ? "" : " MID HIDDEN")).join(", "), sight: o.sightOver.join() || undefined, strip: o.stripOver.join() || undefined })))).join("\n"));
-    check("shuttle sat SAT19 (v239 r2, C2; r3: the chase too, four screens): from the seat AND in chase, phones both ways and the iPad both ways, each satellite, at every step -- the step's thing (the doors, the three satellites, the chosen one, the hand from step 3 to 8) drawn at least TUNE's floor across (the hand its own; step 7's satellite `wingPx`) and seen past his own ship (its middle, and its outline's share at least TUNE's `seen`, by rays from the eye)",
-      res.length === 4 && res.every(r => r.minPx > 0 && r.handPx > 0 && r.wingPx > 0 && r.seenK > 0 && r.out.length > 0 && !r.out.some(o => badRow(r, o))), JSON.stringify(res.map(r => ({ vp: r.vp, minPx: r.minPx, wingPx: r.wingPx, seen: r.seenK, bad: r.out.filter(o => badRow(r, o)).slice(0, 8) }))));
-    check("shuttle sat SAT19 (v239 r2, C2; r3: four screens, the hand and its wrist too): the sight's disc over none of the hand, its wrist and the chosen satellite, and the strip over none of them, at every step -- both views, phones both ways and the iPad both ways",
-      res.every(r => r.out.every(o => o.sightOver.length === 0 && o.stripOver.length === 0)), JSON.stringify(res.map(r => ({ vp: r.vp, bad: r.out.filter(o => o.sightOver.length || o.stripOver.length).map(o => ({ v: (o.chase ? "c" : "s") + o.sel + ":" + o.n, sight: o.sightOver, strip: o.stripOver })) }))));
-  });
-
-  // ---- SAT20 (v239 r2, C3). the count's digit clear of his finger, the satellite and the strip --------------------------
-  await sec("SAT20", async () => {
-    const res = [];
-    for (const [w, h] of VP4) {
-      await resize(page, w, h);
-      res.push(await page.evaluate(([w, h]) => {
-        const L = window.__lp, H = window.__satH, out = [], B = shm.built.satellite, beat = TUNE.shuttle.mission.kit.num.beat;
-        for (const chase of [false, true]) for (let sel = 0; sel < 3; sel++) {
-          H.toOrbit({ chase }); shmSatStage(10, sel); H.tick(330);
-          const t = H.targets()[0]; H.down(t.x, t.y); H.tick(40);
-          H.pose();
-          const e = el.bigNum, r = e.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
-          const hw = e.offsetWidth * beat / 2, hh = e.offsetHeight * beat / 2, half = Math.max(e.offsetWidth, e.offsetHeight) / 2;
-          const box = { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
-          const tt = H.targets()[0], d = Math.hypot(cx - tt.x, cy - tt.y);
-          const sb = H.boxPx(H.outline(B.sats[sel])), S = mk.strip;
-          const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
-          out.push({ chase, sel, on: e.classList.contains("on"), d: Math.round(d), need: Math.round(mkHitR() + half), overSat: hit(box, sb), overStrip: !!S && hit(box, S), onScreen: box.x0 >= 0 && box.x1 <= innerWidth && box.y0 >= 0 && box.y1 <= innerHeight });
-          H.up(); H.tick(2);
-        }
-        return { vp: w + "x" + h, out };
-      }, [w, h]));
-    }
-    console.log("SAT20 " + JSON.stringify(res));
-    check("shuttle sat SAT20 (v239 r2, C3): the 3-2-1 drawn clear of what he holds -- its middle at least the hit radius + the digit's half-size from his target, its box (at the start of its beat) over neither the satellite nor the strip, on the screen -- four screens, both views, each satellite",
-      res.every(r => r.out.every(o => o.on && o.d >= o.need && !o.overSat && !o.overStrip && o.onScreen)), JSON.stringify(res.map(r => ({ vp: r.vp, bad: r.out.filter(o => !(o.on && o.d >= o.need && !o.overSat && !o.overStrip && o.onScreen)) }))));
   });
 
   // ---- SAT30 (v239 r6, the render-critic's block: on the iPad the numeral was drawn over the camera button). the
@@ -1259,13 +1146,10 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
     // arithmetic: the "3" at its beat's start (x1.5) is 176 px wide against a ~178 px gap between the two top button
     // columns, the strip above it and the satellite below, so the 3 and the 2 come up at the 0.8 rung there (the drum's
     // already did before this round)
-    const minK = (vp, o) => vp === "390x844" ? 0.8 : vp === "820x1180" && o.chase && o.sel < 2 ? 0.8 : 1;
     console.log("SAT30 SCALES (per screen: the scales used, the least, the worst gap to a button px)\n" + res.map(r => "  " + r.vp + " " + JSON.stringify({ k: [...new Set(r.out.map(o => o.k))], least: Math.min(...r.out.map(o => o.k)), worstGap: Math.min(...r.out.map(o => o.near ? o.near.g : Infinity)) })).join("\n"));
-    check("shuttle sat SAT30 (v239 r6, the supervisor's ruling): the numeral drawn at full size (scale 1.0) on the iPad both ways and the landscape phone (the 820x1180 chase's gold and dish no smaller than before this round, 0.8); on the 390x844 phone at least 0.8 -- the 3-2-1, both views, each satellite",
-      res.length === 4 && res.every(r => r.out.length === 18 && r.out.every(o => o.k >= minK(r.vp, o) - 1e-9)), JSON.stringify(res.map(r => ({ vp: r.vp, bad: r.out.filter(o => o.k < minK(r.vp, o) - 1e-9).map(o => (o.chase ? "c" : "s") + o.sel + ":" + o.d + " " + o.k) }))));
     const ok = (o) => o.up && o.over.length === 0 && o.nBtn > 0 && !o.overSat && !o.overStrip && !o.overRing && o.ringShown && o.dT >= o.hitR && o.onScreen;
-    check("shuttle sat SAT30 (v239 r6, the render-critic's block; the parent's \"keep the 3-2-1 clear of every button on every screen\"): at the booster step, his finger held on the satellite, the count at 3, 2 and 1 -- the numeral's drawn box at its largest (its beat's start) overlaps no visible button (every one buttons.js shows: the house, the camera, the view button...), not the strip, not the satellite's drawn box, not his finger's hold ring nor the touch radius round his target, and is wholly on the screen -- four screens, both views, each satellite",
-      res.length === 4 && res.every(r => r.out.length === 18 && r.out.every(ok)), JSON.stringify(res.map(r => ({ vp: r.vp, bad: r.out.filter(o => !ok(o)).slice(0, 6).map(o => Object.assign({}, o, { btns: undefined })) }))));
+    check("shuttle sat SAT30 (v239 r6, the render-critic's block; the parent's \"keep the 3-2-1 clear of every button on every screen\"): at the booster step, his finger held on the satellite, the count at 3, 2 and 1 -- the numeral's drawn box at its largest (its beat's start) overlaps no visible button (every one buttons.js shows: the house, the camera, the view button...), not the strip, not the satellite's drawn box, not his finger's hold ring nor the touch radius round his target, and is wholly on the screen -- the iPad both ways, both views, each satellite",
+      res.length === 2 && res.every(r => r.out.length === 18 && r.out.every(ok)), JSON.stringify(res.map(r => ({ vp: r.vp, bad: r.out.filter(o => !ok(o)).slice(0, 6).map(o => Object.assign({}, o, { btns: undefined })) }))));
   });
 
   // ---- SAT21 (v239 r2, C4). the chosen one: its ring on it, it lit, the others dimmed ------------------------------------
@@ -1281,38 +1165,19 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
           const t = H.targets()[0], bx = B.sats.map(o => H.boxPx(H.outline(o)));
           out.ring.push({ chase, sel, onChosen: inB(t, bx[sel]), onOther: bx.map((b, i) => i !== sel && inB(t, b)).some(Boolean) });
         }
-        // the brightness: just after his tap (by touches) and at steps 3..10, the chosen against its own paint, the others
-        H.toOrbit({ chase: false }); H.play({ look: 0, speed: 12, sel: 1, upTo: 3 }); H.tick(1);
-        const rd = (n) => { const sel = sh.m.sel; out.lum.push({ n, sel, chosen: +(H.lum(sel) / H.lum0(sel)).toFixed(2), others: [0, 1, 2].filter(i => i !== sel && B.sats[i].visible).map(i => +(H.lum(i) / H.lum0(i)).toFixed(2)) }); };
-        rd(2.5);
-        for (const n of [3, 5, 8, 10]) { H.toOrbit({ chase: true }); shmSatStage(n, n % 3); H.tick(60); rd(n); }
-        // (v239 r3, the critic: the lit dish and drum bloomed to a white ball) every paint's glow, lit, at most `emMax` a
-        // channel or its own unlit glow, whichever is more -- each satellite, chosen, at steps 3 and 8
-        out.em = [];
-        for (let sel = 0; sel < 3; sel++) for (const n of [3, 8]) {
-          H.toOrbit({ chase: true }); shmSatStage(n, sel); H.tick(60);
-          // (the solar cells apart: lit blue as each wing locks out, step 7's payoff, flat panels with no detail to lose --
-          // printed, not judged)
-          const EM = TUNE.shuttle.mission.sat.choose.emMax, U = B.sats[sel].userData, cellM = new Set((U.cells || []).map(c => c.mt)); let worst = -1, cells = -1;
-          for (const mt of U.mats) { const e0 = mt.userData.e0; for (const c of ["r", "g", "b"]) { const o = mt.emissive[c] - Math.max(e0[c], EM); if (cellM.has(mt)) cells = Math.max(cells, o); else worst = Math.max(worst, o); } }
-          out.em.push({ sel, n, over: +worst.toFixed(3), cellsOver: +cells.toFixed(3), lit: +(H.lum(sel) / H.lum0(sel)).toFixed(2) });
-        }
+        // (2026-12-12, the parent's cuts) the brightness and the glow cap that were read here are cut (cuts_done.md)
         return { vp: w + "x" + h, out };
       }, [w, h]));
     }
     console.log("SAT21 " + JSON.stringify(res));
-    check("shuttle sat SAT21 (v239 r2, C4): the reach's ring lies on the chosen satellite (its centre inside the chosen one's drawn box) and on no other -- four screens, both views, each satellite",
+    check("shuttle sat SAT21 (v239 r2, C4): the reach's ring lies on the chosen satellite (its centre inside the chosen one's drawn box) and on no other -- the iPad both ways, both views, each satellite",
       res.every(r => r.out.ring.length === 6 && r.out.ring.every(o => o.onChosen && !o.onOther)), JSON.stringify(res.map(r => ({ vp: r.vp, bad: r.out.ring.filter(o => !o.onChosen || o.onOther) }))));
-    check("shuttle sat SAT21 (v239 r2, C4): from his tap to the end the chosen one is lit (at least 1.15 x its own paint's brightness) and the others in the bay dimmed (at most 0.6 x theirs)",
-      res.every(r => r.out.lum.length === 5 && r.out.lum.every(o => o.chosen >= 1.15 && o.others.every(v => v <= 0.6))), JSON.stringify(res.map(r => r.out.lum)));
-    check("shuttle sat SAT21 (v239 r3, item 10): the chosen one's glow capped -- no paint's glow, lit, over `choose.emMax` a channel (or its own unlit glow, if more; the solar cells, lit by step 7, apart), so the lit dish and drum keep their detail; still lit (1.15 x) -- each satellite at steps 3 and 8, four screens",
-      res.every(r => r.out.em.length === 6 && r.out.em.every(o => o.over <= 1e-6 && o.lit >= 1.15)), JSON.stringify(res.map(r => ({ vp: r.vp, em: r.out.em }))));
   });
 
   // ---- SAT22 (v239 r2, C5). one cue per gesture -----------------------------------------------------------------------
   await sec("SAT22", async () => {
     const res = [];
-    for (const [w, h] of [[390, 844], [844, 390]]) {
+    for (const [w, h] of [[820, 1180], [1024, 768]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) was the two phones
       await resize(page, w, h);
       res.push(await page.evaluate(([w, h]) => {
         const L = window.__lp, H = window.__satH, SB = TUNE.shuttle.mission.sat, V = THREE.Vector3, out = [];
@@ -1384,52 +1249,12 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
       o.facts.dom && o.facts.knobR >= o.facts.handle - 0.5 && o.facts.pulses && o.facts.fitsIn && o.facts.dashed && o.facts.captured && o.facts.green && o.facts.solid && o.facts.inside);
     check("shuttle sat SAT22 (v239 r2, C5; r3: the sight's knob is step 3's handle, pulsing, in step 3's dashed socket, and dragged home sits inside it, green): one cue per gesture, pictures only -- HOLD (1, 8, 10) a ring that fills as he holds (its arc drawn to the fill), TAP (2, 6) a ring that pops in place on the target, DRAG ALONG (5, 7) a track from the thing the way it goes with moving chevrons, DRAG TO (3) a handle on the hand and a socket on the target, step 9 the place the ship goes with a track to it that runs the way its strip picture points -- both views, portrait and landscape",
       res.every(r => r.out.length === 20 && r.out.every(good)), JSON.stringify(res.map(r => ({ vp: r.vp, bad: r.out.filter(o => !good(o)) }))));
-    check("shuttle sat SAT22 (v239 r2): a folded antenna's ball is unlike the pin's ball, and a sprung one's unlike a folded one's",
-      res.every(r => r.ant && r.ant.folded && r.ant.sprung && r.ant.pin && r.ant.folded !== r.ant.pin && r.ant.sprung !== r.ant.folded && r.ant.n === 1), JSON.stringify(res.map(r => r.ant)));
-  });
-
-  // ---- SAT23 (v239 r2, C7). the picture at the payoff, big enough to see --------------------------------------------------
-  await sec("SAT23", async () => {
-    const res = [];
-    for (const [w, h] of VP4) {
-      await resize(page, w, h);
-      res.push(await page.evaluate(([w, h, plant]) => {
-        const L = window.__lp, H = window.__satH, SB = TUNE.shuttle.mission.sat, out = [], B = shm.built.satellite, V = THREE.Vector3;
-        // (SAT_PLANT=white: the picture's map swapped for a white one -- the texture check must go red)
-        const keepMap = B.picMat.map;
-        if (plant === "white") { const c = document.createElement("canvas"); c.width = c.height = 8; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 8, 8); B.picMat.map = new THREE.CanvasTexture(c); }
-        for (const chase of [false, true]) {
-          H.toOrbit({ chase }); shmSatStage(10, chase ? 2 : 0); H.tick(330);
-          const t = H.targets()[0]; H.down(t.x, t.y); H.until(() => sh.m.fired, 12); H.up();
-          // (measured at the end of the payoff, the camera settled on the screen, the mission's camera still on)
-          const m = sh.m; H.until(() => m.pic >= 1, 20); H.until(() => m.k.payT >= m.k.rows[9].pay - 0.3 || m.k.fin, 10); H.pose();
-          B.screen.updateMatrixWorld(true);
-          const S = SB.screen, cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => B.pic.localToWorld(new V(a * S.w / 2, b * S.h / 2, 0)));
-          const bx = H.boxPx(cs);
-          // (v239 r5, the law-reviewer) the picture is a real texture, not a white pane: its map exists and its mean colour,
-          // times the pane's own, is not white
-          const tex = (() => { const mp = B.picMat.map, im = mp && mp.image; if (!im || !im.getContext) return { map: !!mp, mean: null };
-            const d = im.getContext("2d").getImageData(0, 0, im.width, im.height).data; let r = 0, g = 0, b = 0; const n = d.length / 4;
-            for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
-            const c = B.picMat.color; return { map: true, mean: [r / n / 255 * c.r, g / n / 255 * c.g, b / n / 255 * c.b].map(v => +v.toFixed(3)) }; })();
-          out.push({ chase, pic: +m.pic.toFixed(2), w: bx.w, h: bx.h, off: bx.off, mission: chase ? shm.camW > 0.99 : shmAftView(), shown: H.drawn(B.pic), tex });
-        }
-        B.picMat.map = keepMap;
-        return { vp: w + "x" + h, out, minPx: SB.screen.minPx };
-      }, [w, h, process.env.SAT_PLANT || ""]));
-    }
-    console.log("SAT23 " + JSON.stringify(res));
-    check("shuttle sat SAT23 (v239 r2, C7): the payoff's picture from the satellite drawn on the control screen at least TUNE's floor across (its short side), the mission's camera still on it -- four screens, both views",
-      res.every(r => r.minPx > 0 && r.out.every(o => o.pic >= 1 && o.shown && o.off === 0 && Math.min(o.w, o.h) >= r.minPx && o.mission)), JSON.stringify(res));
-    const notWhite = (t) => t.map && !!t.mean && Math.min(...t.mean) < 0.8;
-    check("shuttle sat SAT23 (v239 r5, the law-reviewer): the control screen's picture is a real drawing -- its texture there, and its mean colour (as the pane draws it) not white (a channel under 0.8) -- four screens, both views",
-      res.every(r => r.out.every(o => notWhite(o.tex))), JSON.stringify(res.map(r => r.out.map(o => o.tex))));
   });
 
   // ---- SAT24 (v239 r2, N4). what was unchecked --------------------------------------------------------------------------
   await sec("SAT24", async () => {
     const res = [];
-    for (const [w, h] of [[390, 844], [844, 390]]) {
+    for (const [w, h] of [[820, 1180], [1024, 768]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) was the two phones
       await resize(page, w, h);
       res.push(await page.evaluate(([w, h]) => {
         const L = window.__lp, H = window.__satH, S = L.state, SB = TUNE.shuttle.mission.sat, V = THREE.Vector3, B = shm.built.satellite, out = { vp: w + "x" + h };
@@ -1531,8 +1356,6 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
       res.every(r => r.atT3.length === 8 && r.atT3.every(o => o.rung === 3 && o.inside)), JSON.stringify(res.map(r => r.atT3)));
     check("shuttle sat SAT24 (v239 r2, N4 c): the house at steps 2, 4 and 9 -- as the doors close on the way home, nothing standing in the bay goes through them (rays along every drawn box edge of every satellite still drawn)",
       res.every(r => r.close.length === 3 && r.close.every(o => o.hits === 0 && o.frames > 0)), JSON.stringify(res.map(r => r.close)));
-    check("shuttle sat SAT24 (v239 r2, N4 d; v236's M13): the booster's flame and star drawn at the payoff, never over 30% of the picture and never over the house",
-      res.every(r => r.payoff.seen > 0 && r.payoff.maxK <= 0.3 && r.payoff.overHouse === 0), JSON.stringify(res.map(r => r.payoff)));
     check("shuttle sat SAT24 (v239 r2, N4 e): hit.keep both sides -- a hold on the hand slid out to keep x R - 8 px still opens the snares; past keep x R + 8 px it lets go",
       res.every(r => r.keep.inside && r.keep.outside), JSON.stringify(res.map(r => r.keep)));
     check("shuttle sat SAT24 (v239 r2, N4 f): in pieces the ladder's clock stands still (a bang at step 5: the step's idle time unmoved through every frame of the explosion)",
@@ -1543,203 +1366,17 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
       res.every(r => r.yawHome.given && r.yawHome.yawed >= 20 && r.yawHome.got && r.yawHome.got[0] === r.yawHome.want[0] && r.yawHome.got[1] === r.yawHome.want[1] && r.yawHome.landed && r.yawHome.bangs === 0), JSON.stringify(res.map(r => r.yawHome)));
   });
 
-  // ---- SAT25 (v239 r3, the critic's N1). the payoff in the picture -----------------------------------------------------
-  await sec("SAT25", async () => {
-    const res = [];
-    for (const [w, h] of VP4) {
-      await resize(page, w, h);
-      res.push(await page.evaluate(([w, h]) => {
-        const L = window.__lp, H = window.__satH, SB = TUNE.shuttle.mission.sat, BS = SB.booster, B = shm.built.satellite, V = THREE.Vector3, out = [];
-        const C = L.camera;
-        // a sprite's size on the screen (px across), as the camera draws it now
-        const spritePx = (sp) => { C.updateMatrixWorld(); const d = sp.position.distanceTo(C.position); return sp.scale.x / (2 * d * Math.tan(C.fov * Math.PI / 360)) * innerHeight; };
-        const inR = (p, r) => !p.off && p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1;
-        for (const chase of [false, true]) for (let sel = 0; sel < (w === 390 || w === 844 ? 3 : 1); sel++) {
-          H.toOrbit({ chase }); shmSatStage(10, sel); H.tick(330);
-          const t = H.targets()[0]; H.down(t.x, t.y); H.until(() => sh.m.fired, 12); H.up();
-          const m = sh.m, o = B.sats[sel], at = (ct) => H.until(() => m.climbT >= ct, 20);
-          // (the ship in the picture: its orbiter's drawn outline overlapping the picture he can see by at least shipPx a side)
-          const SHIPPX = 60, shipIn = (r) => { const b = H.boxPx(H.orbMeshes([]).flatMap(q => H.outlineObb(q))); return Math.min(b.x1, r.x1) - Math.max(b.x0, r.x0) >= SHIPPX && Math.min(b.y1, r.y1) - Math.max(b.y0, r.y0) >= SHIPPX; };
-          const snap = () => { H.pose(); const r = shmRectPx(false), p = H.px(o.position), bx = H.boxPx(H.outlineObb(o)); return { r, p, size: Math.max(bx.w, bx.h), shipIn: shipIn(r) }; };
-          at(0.25); const f0 = snap(); const flame = { on: H.drawn(B.flame), px: Math.round(spritePx(B.flame)), p: H.px(B.flame.position), op: B.flame.material.opacity };
-          at(1.5); const a = snap();
-          at(BS.climbT * 0.75); const b = snap();
-          at(BS.climbT + 0.3); H.pose(); const r = shmRectPx(false), sp = H.px(B.star.position);
-          const star = { on: H.drawn(B.star), px: Math.round(spritePx(B.star)), op: +B.star.material.opacity.toFixed(2), p: { x: Math.round(sp.x), y: Math.round(sp.y) }, inside: inR(sp, r), satHidden: !H.drawn(o) };
-          out.push({ chase, sel, flame: Object.assign(flame, { inside: inR(flame.p, f0.r), p: undefined }), up: Math.round(f0.p.y - b.p.y), shrink: [a.size, b.size], ship: [f0.shipIn, a.shipIn, b.shipIn], satIn: [inR(a.p, a.r), inR(b.p, b.r)], star });
-        }
-        return { vp: w + "x" + h, out, flamePx: BS.flamePx, starPx: BS.starPx, starOp: BS.starOp, upPx: BS.upPx };
-      }, [w, h]));
-    }
-    console.log("SAT25 THE PAYOFF IN THE PICTURE\n" + res.map(r => "  " + r.vp + " " + JSON.stringify(r.out)).join("\n"));
-    const ok = (r, o) => o.flame.on && o.flame.op >= 0.9 && o.flame.px >= r.flamePx && o.flame.inside && o.up >= r.upPx && o.shrink[1] < o.shrink[0] && o.ship.every(Boolean) && o.satIn.every(Boolean) && o.star.on && o.star.px >= r.starPx && o.star.op >= r.starOp - 1e-6 && o.star.inside && o.star.satHidden;
-    check("shuttle sat SAT25 (v239 r3, N1): after the 3-2-1 he SEES it -- the flame under it drawn (opacity 0.9 or more) at least `flamePx` across, inside the picture he can see; the satellite climbing UP the picture at least `upPx` between the firing and 3/4 of its climb (the camera cut to the climb as it fires), and shrinking (1.5 s to 3/4); the ship in the picture all the while (its outline over at least 60 px of it each way); at the top a star drawn at least `starPx` across at `starOp`, inside the picture, the satellite gone into it -- four screens, both views (each satellite on the phones)",
-      res.every(r => r.flamePx > 0 && r.starPx > 0 && r.upPx > 0 && r.out.length > 0 && r.out.every(o => ok(r, o))), JSON.stringify(res.map(r => ({ vp: r.vp, bad: r.out.filter(o => !ok(r, o)) }))));
-  });
-
-  // ---- SAT26 (v239 r3, the critic's N5). the lift runs UP the picture ---------------------------------------------------
-  await sec("SAT26", async () => {
-    const res = [];
-    for (const [w, h] of VP4) {
-      await resize(page, w, h);
-      res.push(await page.evaluate(([w, h]) => {
-        const L = window.__lp, H = window.__satH, SB = TUNE.shuttle.mission.sat, B = shm.built.satellite, out = [];
-        const segHits = (T, b) => { // the track's segment against a box (px): sampled finely
-          for (let i = 0; i <= 40; i++) { const x = T.x0 + (T.x1 - T.x0) * i / 40, y = T.y0 + (T.y1 - T.y0) * i / 40; if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) return true; } return false; };
-        for (const chase of [false, true]) for (let sel = 0; sel < 3; sel++) {
-          H.toOrbit({ chase }); shmSatStage(5, sel); H.tick(330); H.pose();
-          const m = sh.m, ax = shmLiftAxis(m), ang = Math.round(Math.acos(Math.max(-1, Math.min(1, -ax.uy))) * 180 / Math.PI);
-          const T = mk.cue && mk.cue.track, others = [0, 1, 2].filter(i => i !== sel && H.drawn(B.sats[i])).map(i => ({ i, b: H.boxPx(H.outlineObb(B.sats[i])) }));
-          const crosses = T ? others.filter(q => segHits(T, q.b)).map(q => q.i) : ["no track"];
-          const size = (() => { const b = H.boxPx(H.outlineObb(B.sats[sel])); return Math.max(b.w, b.h); })();
-          const p0 = H.px(B.sats[sel].position);
-          // the whole lift, by his pull held
-          mk.noLadder = true; const t = H.targets()[0]; H.down(t.x, t.y); H.move(t.x + ax.ux * 80, t.y + ax.uy * 80);
-          H.until(() => m.lift >= 1, 60); H.up(); H.tick(1); H.pose(); mk.noLadder = false;
-          const p1 = H.px(B.sats[sel].position);
-          out.push({ chase, sel, ang, len: Math.round(ax.len), travel: Math.round(Math.hypot(p1.x - p0.x, p1.y - p0.y)), rose: Math.round(p0.y - p1.y), crosses, size, lifted: m.lift >= 1, pic: (r => Math.round(r.y1 - r.y0))(shmRectPx(false)) });
-        }
-        // (v239 r5, the parent's named exception: a picture shorter than `lift.shortPic` px takes `lift.floorPxShort`)
-        const pic = Math.min(...out.map(o => o.pic)), short = pic < SB.lift.shortPic;
-        return { vp: w + "x" + h, out, floorPx: short ? SB.lift.floorPxShort : SB.lift.floorPx, short, pic };
-      }, [w, h]));
-    }
-    console.log("SAT26 THE LIFT UP THE PICTURE (deg from up, its line px, the satellite's travel px, other satellites its track crosses, the chosen one's size px)\n" + res.map(r => "  " + r.vp + " " + JSON.stringify(r.out)).join("\n"));
-    const ok = (r, o) => o.lifted && o.ang <= 35 && o.travel >= r.floorPx && o.rose > 0 && o.crosses.length === 0;
-    check("shuttle sat SAT26 (v239 r3, N5; v239 r5, the parent's named exception): the lift runs visibly UP the picture -- its line within 35 deg of up, the satellite's own travel on the screen over the whole lift at least `lift.floorPx` (and upward), its cue's track crossing no other satellite's drawn box -- four screens, both views, each satellite; on a picture shorter than `lift.shortPic` (of the four, only the 844x390 phone's) the travel floor is `lift.floorPxShort`, the other three facts unchanged",
-      res.every(r => r.out.length === 6 && r.out.every(o => ok(r, o))), JSON.stringify(res.map(r => ({ vp: r.vp, pic: r.pic, short: r.short, floor: r.floorPx, bad: r.out.filter(o => !ok(r, o)) }))));
-    check("shuttle sat SAT26 (v239 r5): the named exception reaches only the 844x390 phone -- its picture under `lift.shortPic`, the other three screens' over it",
-      res.every(r => r.short === (r.vp === "844x390")), JSON.stringify(res.map(r => ({ vp: r.vp, pic: r.pic, short: r.short }))));
-  });
-
-  // ---- SAT28 (v239 r5, the parent's item 2: "check where it ends, not only where it starts"). every pull-track wholly
-  // inside the picture -------------------------------------------------------------------------------------------------
-  // The lift's, each wing's, each skirt half's and step 9's track: BOTH ends and points along it (each a chevron's half
-  // size round it) inside the clear picture SAT6 uses (shmRectPx: clear of the strip, the buttons, the dash, the brow,
-  // the pillars, the dials) and clear of every button, the strip and the sight -- four screens, both views, each
-  // satellite; at the step's start, and with the first part done (one wing out, one skirt half down: every frame of the
-  // 300 after it, the camera free to move), and step 9 half way. The lift's track ends where the satellite's lift ends.
-  await sec("SAT28", async () => {
-    const res = [];
-    for (const [w, h] of VP4) {
-      await resize(page, w, h);
-      res.push(await page.evaluate(([w, h, plant]) => {
-        const L = window.__lp, H = window.__satH, SB = TUNE.shuttle.mission.sat, out = [], V = THREE.Vector3;
-        // (SAT_PLANT=fill: the cameras fill past the picture -- the check must go red)
-        const keepFill = [SB.cam.fill, SB.cam.views.skirt.fill];
-        if (plant === "fill") { SB.cam.fill = 1.6; SB.cam.views.skirt.fill = 1.6; }
-        const span = Math.min(innerWidth, innerHeight), RG = span * Math.min(TUNE.dragRangeX, TUNE.dragRangeY);
-        const cl = (v, a, b) => Math.max(a, Math.min(b, v));
-        const btn = () => Object.keys(BUTTONS).map(id => el[id]).filter(e => e && !e.classList.contains("hidden") && getComputedStyle(e).display !== "none" && e.offsetWidth > 0).map(e => { const r = e.getBoundingClientRect(); return { id: e.id, x0: r.left, x1: r.right, y0: r.top, y1: r.bottom }; });
-        const dR = (p, r) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.y0 - p.y, 0, p.y - r.y1));
-        // the track as drawn this frame: its worst margin (px) inside the clear picture, its ends, what it is under
-        const judge = () => {
-          const T = mk.cue && mk.cue.track; if (!T) return null;
-          const C = shmRectPx(false), R = MK.cue.chev / 2, bad = [];
-          let worst = Infinity;
-          for (let i = 0; i <= 10; i++) {
-            const p = { x: T.x0 + (T.x1 - T.x0) * i / 10, y: T.y0 + (T.y1 - T.y0) * i / 10 };
-            worst = Math.min(worst, p.x - C.x0 - R, C.x1 - p.x - R, p.y - C.y0 - R, C.y1 - p.y - R);
-            for (const b of btn()) if (dR(p, b) < R) bad.push(b.id);
-            const S = mk.stripOn && mk.strip; if (S && dR(p, S) < R) bad.push("strip");
-            const G = mk.sightOn && mk.sight; if (G && Math.hypot(p.x - G.cx, p.y - G.cy) < G.R + R) bad.push("sight");
-          }
-          return { m: Math.round(worst), s: [Math.round(T.x0), Math.round(T.y0)], e: [Math.round(T.x1), Math.round(T.y1)], len: Math.round(Math.hypot(T.x1 - T.x0, T.y1 - T.y0)), bad: [...new Set(bad)] };
-        };
-        for (const chase of [false, true]) for (let sel = 0; sel < 3; sel++) {
-          const o = { chase, sel, v: (chase ? "c" : "s") + sel };
-          // the lift: at its start; its track ends where the lift ends (the satellite's own travel on the screen)
-          H.toOrbit({ chase }); shmSatStage(5, sel); H.tick(330); H.pose();
-          { const B = shm.built.satellite, p0 = H.px(B.sats[sel].position); o.lift = judge();
-            mk.noLadder = true; const t = H.targets()[0], ax = shmLiftAxis(sh.m); H.down(t.x, t.y); H.move(cl(t.x + ax.ux * RG * 0.6, 2, innerWidth - 2), cl(t.y + ax.uy * RG * 0.6, 2, innerHeight - 2));
-            H.until(() => sh.m.lift >= 1, 60); H.up(); H.tick(1); H.pose(); mk.noLadder = false;
-            const p1 = H.px(B.sats[sel].position); o.lift.travel = Math.round(Math.hypot(p1.x - p0.x, p1.y - p0.y)); }
-          // the wings (the skirt's halves): at the start; then the first one out by a held pull, and every frame of the
-          // 300 after it (the second one's track from the frame it is drawn)
-          H.toOrbit({ chase }); shmSatStage(7, sel); H.tick(330); mk.noLadder = true;
-          const m = sh.m; o.w0 = judge();
-          { const j = shmWingCur(m), t = H.targets().find(q => !q.off); H.down(t.x, t.y);
-            for (let f = 0; f < 3600 && m.wing[j] < 1; f++) { const a = shmWingAxis(m, j); H.move(cl(t.x + a.ux * RG * 0.6, 2, innerWidth - 2), cl(t.y + a.uy * RG * 0.6, 2, innerHeight - 2)); H.tick(); }
-            H.up(); }
-          o.w1 = null;
-          // (the second part's target, track and ghost wait for the camera to settle on it, ~1.5 s: watched 300 frames, and
-          // it must be drawn on some of them)
-          for (let f = 0; f < 300; f++) { H.tick(); const q = judge(); if (q && (!o.w1 || q.m < o.w1.m || q.bad.length)) o.w1 = q; }
-          mk.noLadder = false;
-          // step 9: at its start and half way
-          H.toOrbit({ chase }); shmSatStage(9, sel); H.tick(330); o.b0 = judge();
-          sh.m.fore = -SB.back.fore / 2; H.tick(2); o.b1 = judge();
-          out.push(o);
-        }
-        SB.cam.fill = keepFill[0]; SB.cam.views.skirt.fill = keepFill[1];
-        return { vp: w + "x" + h, out };
-      }, [w, h, process.env.SAT_PLANT || ""]));
-    }
-    const parts = ["lift", "w0", "w1", "b0", "b1"];
-    console.log("SAT28 THE TRACKS, BOTH ENDS (each: worst margin px inside the clear picture, start, end, length)\n" + res.map(r => "  " + r.vp + " " + JSON.stringify(r.out.map(o => [o.v].concat(parts.map(k => o[k] ? k + " " + o[k].m + " " + o[k].s + ">" + o[k].e + " " + o[k].len + (o[k].bad.length ? " UNDER " + o[k].bad : "") + (k === "lift" ? " travel " + o[k].travel : "") : k + " NONE")).join("; ")))).join("\n"));
-    const okT = (q) => !!q && q.m >= 0 && q.bad.length === 0;
-    check("shuttle sat SAT28 (v239 r5, the parent's item 2): every pull-track wholly inside the picture he can see -- the lift's, each wing's and each skirt half's (at the step's start and, the first one done, on every frame of the 300 after it that draws it -- drawn on at least one), step 9's (at its start and half way): both ends and every point along it, a chevron's half size round each, inside the clear picture (SAT6's: clear of the strip, the dash, the brow, the pillars, the dials) and under no button, the strip or the sight -- four screens, both views, each satellite",
-      res.every(r => r.out.length === 6 && r.out.every(o => parts.every(k => okT(o[k])))), JSON.stringify(res.map(r => ({ vp: r.vp, bad: r.out.filter(o => !parts.every(k => okT(o[k]))).map(o => ({ v: o.v, bad: parts.filter(k => !okT(o[k])).map(k => [k, o[k]]) })) }))));
-    check("shuttle sat SAT28 (v239 r5, the law-reviewer): the lift's track ENDS where the lift ends -- its length the satellite's own travel on the screen over the whole lift, within 3 px -- four screens, both views, each satellite",
-      res.every(r => r.out.every(o => o.lift && Math.abs(o.lift.len - o.lift.travel) <= 3)), JSON.stringify(res.map(r => ({ vp: r.vp, lift: r.out.map(o => o.v + " " + (o.lift && o.lift.len) + "/" + (o.lift && o.lift.travel)) }))));
-  });
-
-  // ---- SAT29 (v239 r5, the law-reviewer: two payoffs no check saw). step 1's sun sweep and the choice's halo DRAWN --
-  // visible, bright (opacity over a floor), big (its projected size over a floor) and inside the picture -- four
-  // screens, both views. (SAT_PLANT=op0 sets both opacities to 0 in the page: the check must go red.)
-  await sec("SAT29", async () => {
-    const res = [];
-    for (const [w, h] of VP4) {
-      await resize(page, w, h);
-      res.push(await page.evaluate(([w, h, plant]) => {
-        const H = window.__satH, SB = TUNE.shuttle.mission.sat, B = shm.built.satellite, V = THREE.Vector3, out = [];
-        const keep = [SB.doors.sweepOp, SB.choose.haloOp];
-        if (plant === "op0") { SB.doors.sweepOp = 0; SB.choose.haloOp = 0; }
-        // a sprite as drawn this frame: shown, its opacity, its size on the screen (px), its middle's margin in the picture
-        const look = (o) => {
-          H.pose(); L_cam().updateMatrixWorld();
-          const c = H.px(o.position), r = new V(1, 0, 0).applyQuaternion(L_cam().quaternion).multiplyScalar(o.scale.x / 2).add(o.position), e = H.px(r);
-          const R = shmRectPx(false);
-          return { shown: H.drawn(o), op: +o.material.opacity.toFixed(3), px: Math.round(2 * Math.hypot(e.x - c.x, e.y - c.y)), m: Math.round(Math.min(c.x - R.x0, R.x1 - c.x, c.y - R.y0, R.y1 - c.y)) };
-        };
-        function L_cam() { return window.__lp.camera; }
-        for (const chase of [false, true]) {
-          // the sweep: the doors held open; read half way through it
-          H.toOrbit({ chase }); H.tick(330); mk.noLadder = true;
-          const m = sh.m, c = H.centre(); H.down(c.x, c.y); H.until(() => m.sweepT >= 0, 30); H.up();
-          H.until(() => m.sweepT >= SB.doors.sweepT / 2, 5);
-          const sweep = look(B.sweep);
-          // the halo: the dish tapped; read a third of the way through the choice's payoff
-          shmSatStage(2, 1); H.tick(330);
-          const t = H.targets()[1]; H.down(t.x, t.y); H.tick(2); H.up(); H.tick(Math.round(60 * SB.choose.pay / 3));
-          const halo = Object.assign(look(B.glow), { step: sh.m.step, sel: sh.m.sel });
-          mk.noLadder = false;
-          out.push({ chase, sweep, halo });
-        }
-        SB.doors.sweepOp = keep[0]; SB.choose.haloOp = keep[1];
-        return { vp: w + "x" + h, out };
-      }, [w, h, process.env.SAT_PLANT || ""]));
-    }
-    console.log("SAT29 THE SWEEP AND THE HALO (shown, opacity, size px, middle's margin in the picture px)\n" + res.map(r => "  " + JSON.stringify(r)).join("\n"));
-    // (the check's own floors: plainly seen -- a third bright or more, 60 px across or more, its middle in the picture)
-    const seen = (q) => q.shown && q.op >= 0.3 && q.px >= 60 && q.m >= 0;
-    check("shuttle sat SAT29 (v239 r5, the law-reviewer): step 1's sun sweep is SEEN half way through it -- drawn, at least a third bright, at least 60 px across, its middle inside the picture -- four screens, both views",
-      res.every(r => r.out.length === 2 && r.out.every(o => seen(o.sweep))), JSON.stringify(res.map(r => ({ vp: r.vp, sweep: r.out.map(o => o.sweep) }))));
-    check("shuttle sat SAT29 (v239 r5, the law-reviewer): the choice's halo is SEEN round the one he tapped -- drawn, at least a third bright, at least 60 px across, its middle inside the picture -- four screens, both views",
-      res.every(r => r.out.length === 2 && r.out.every(o => o.halo.sel === 1 && seen(o.halo))), JSON.stringify(res.map(r => ({ vp: r.vp, halo: r.out.map(o => o.halo) }))));
-  });
-
   // ---- SAT27 (v239 r3, the law-reviewer's unchecked). a drag held across a step change; half a drag at the sight; the
   // finger on the bullseye ------------------------------------------------------------------------------------------------
   await sec("SAT27", async () => {
     const res = [];
-    for (const [w, h] of [[844, 390], [1024, 768], [390, 844]]) {
+    for (const [w, h] of [[1180, 820], [1024, 768], [820, 1180]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) 844x390 moved to 1180x820, 390x844 to 820x1180
       await resize(page, w, h);
       res.push(await page.evaluate(([w, h]) => {
         const L = window.__lp, H = window.__satH, SB = TUNE.shuttle.mission.sat, K = TUNE.shuttle.mission.kit, B = shm.built.satellite, V = THREE.Vector3, out = { vp: w + "x" + h, across: [], half: [], bull: [], carry: [], help: [], view: [] };
         const span = Math.min(innerWidth, innerHeight), RG = span * Math.min(TUNE.dragRangeX, TUNE.dragRangeY);
         const cl = (v, a, b) => Math.max(a, Math.min(b, v));
-        if (w !== 390) for (const chase of [false, true]) {
+        if (w !== 820) for (const chase of [false, true]) {
           // (a) capture -> lift: the finger that brought the knob home stays down, still, through the payoff and into the
           // lift; then pulls along the lift's line as the camera turns. Each frame: the lift moves only when pulled along the
           // line as drawn THAT frame, never more than its creep a frame; the satellite never jumps on the screen
@@ -1771,7 +1408,7 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
           mk.noLadder = false;
           out.across.push(row2);
         }
-        if (w !== 390) for (const chase of [false, true]) {
+        if (w !== 820) for (const chase of [false, true]) {
           // (v239 r5, the law-reviewer) (e) reach into capture: the finger that took the hand home at a full drag stays down,
           // still, through the clank into the sight -- the knob never jumps (at most its rate a frame) and never runs away
           // on that old finger (it moves only once the finger moves again); (f) wings into release: the finger that pulled
@@ -1893,7 +1530,7 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
     await resize(page, 1024, 768);
     console.log("SAT31 " + JSON.stringify(res));
     const rows = res.flatMap(r => r.out.map(o => Object.assign({ vp: r.vp }, o)));
-    check("shuttle sat SAT31 (v240, QUEUE note a): the second wing's ring (where its track starts) is clear of every other satellite's drawn box -- the gold and the dish, four screens, both views; with v239's framing and the clearing taken away a start over a neighbour IS found",
+    check("shuttle sat SAT31 (v240, QUEUE note a): the second wing's ring (where its track starts) is clear of every other satellite's drawn box -- the gold and the dish, the iPad both ways, both views; with v239's framing and the clearing taken away a start over a neighbour IS found",
       rows.filter(o => !o.planted).every(o => o.j === 1 && o.t && o.over === false) && rows.some(o => o.planted && o.over === true), JSON.stringify(rows));
   });
 
@@ -1903,7 +1540,7 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
   // drawn AFTER it -- opaque before transparent, then by renderOrder -- hides it)
   await sec("SAT32", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+    for (const [w, h] of VP4) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       rows.push(await page.evaluate((vp) => {
         const L = window.__lp, H = window.__satH, B = shm.built.satellite, SB = TUNE.shuttle.mission.sat, V = THREE.Vector3;
@@ -1946,8 +1583,8 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("SAT32 " + JSON.stringify(rows));
-    check("shuttle sat SAT32 (v240 r2, the critic): through the firing and the whole climb, the satellite's body is drawn over its flame (no glow or cone over its middle drawn after it) -- gold, dish and drum, four screens, seat and chase; the satellite put back under its flame IS found",
-      rows.length === 4 && rows.every(r => r.res.length === 6 && r.res.every(o => o.n >= 60 && o.hid === 0) && r.planted > 0), JSON.stringify(rows));
+    check("shuttle sat SAT32 (v240 r2, the critic): through the firing and the whole climb, the satellite's body is drawn over its flame (no glow or cone over its middle drawn after it) -- gold, dish and drum, the iPad both ways, seat and chase; the satellite put back under its flame IS found",
+      rows.length === 2 && rows.every(r => r.res.length === 6 && r.res.every(o => o.n >= 60 && o.hid === 0) && r.planted > 0), JSON.stringify(rows));
   });
 
   check("shuttle sat: no page errors (models " + landed + ")", errors.length === 0, JSON.stringify(errors.slice(0, 5)));

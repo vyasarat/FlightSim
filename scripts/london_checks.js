@@ -291,7 +291,8 @@ module.exports = async function londonChecks({ newPage, check, perf }) {
   // (on a short landscape screen it first sat on the helicopter's up button, and a finger meant
   // for "up" sent him to London)
   const overlaps = [];
-  for (const [w, h] of [[1024, 768], [844, 390], [390, 844], [1180, 820]]) {
+  // (2026-12-12, the parent: he plays on the iPad) the phone screens cut; the iPad both ways stays
+  for (const [w, h] of [[1024, 768], [1180, 820], [820, 1180]]) {
     const { page: p2 } = await newPage(w, h);
     overlaps.push(...await p2.evaluate(([w, h]) => {
       const L = window.__lp, out = [];
@@ -314,7 +315,7 @@ module.exports = async function londonChecks({ newPage, check, perf }) {
     }, [w, h]));
     await p2.close();
   }
-  check("london start: the globe is on the screen and on no other button -- every plane, the helicopter and the cars, landscape and portrait, phone and iPad", overlaps.length === 0, JSON.stringify(overlaps));
+  check("london start: the globe is on the screen and on no other button -- every plane, the helicopter and the cars, landscape and portrait, on the iPad", overlaps.length === 0, JSON.stringify(overlaps));
 
   // ---- the London airport: off for New York, and in, hands-off -------------------------------
   const fly = await page.evaluate(() => {

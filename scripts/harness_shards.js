@@ -148,6 +148,7 @@ async function orchestrate(file, shards) {
 // touches instead of the in-page ones, more modules kept on SwiftShader, pacing to the clock).
 const SWITCHES = {
   HARNESS_ONLY: { weak: true, why: "a subset of the modules" },
+  HARNESS_TIER: { weak: v => v === "fast", why: "=fast: the fast tier (gate.js --run's), which leaves slow groups to the nightly" },
   HARNESS_GL_FORCE: { weak: true, why: "puts the pixel and timing modules on the GPU" },
   HARNESS_CHROME_EXTRA: { weak: true, why: "unproved Chrome flags" },
   SHM_ONLY: { weak: true, why: "runs a subset of shuttle_mission_checks' sections" },

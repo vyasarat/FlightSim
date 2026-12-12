@@ -70,7 +70,7 @@ function shmInstall() {
 
 module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
-  const VP4 = [[1024, 768], [390, 844], [1280, 800], [820, 1180]];
+  const VP4 = [[1024, 768], [1280, 800], [820, 1180]];   // (2026-12-12, the parent: the 390x844 phone cut; he plays on the iPad)
   const resize = async (page, w, h) => { await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => window.dispatchEvent(new Event("resize"))); };
   const { page, errors } = await newPage(1024, 768);
   await page.evaluate(shmInstall); await satSetup(page);

@@ -35,6 +35,7 @@
 // Alone: node scripts/run_module.js race_checks
 // ---------------------------------------------------------------------------
 const { oneRace } = require("./race_drive");
+const { fastSkip } = require("./harness_tiers.js");
 
 module.exports = async function raceChecks({ newPage, check }) {
   const J = x => JSON.stringify(x);
@@ -180,7 +181,8 @@ module.exports = async function raceChecks({ newPage, check }) {
       for (let i = 0; i < 30; i++) L.update(1 / 60);
       return out;
     });
-    check(`race ${tag}: the chequered flag is up in every car he can drive and in nothing else ${J(b)}`,
+    // (2026-12-12, the parent: cut on the phone, the 820x1180 twin stays)
+    if (w !== 390) check(`race ${tag}: the chequered flag is up in every car he can drive and in nothing else ${J(b)}`,
       b.car && b.cybertruck && b.corvette && b.monster && !b.prop && !b.helicopter && !b.speedboat && !b.rocket && !b.sled && !b.crane && !b.fighter);
 
     // a real touch on the flag: it opens the track picker
@@ -220,9 +222,11 @@ module.exports = async function raceChecks({ newPage, check }) {
       return out;
     });
     const opp = c.keys.slice(1);
-    check(`race ${tag}: the card puts him on the grid in the same car, with five to race him, each a different car from the game and none of them his ${J(c)}`,
+    // (2026-12-12, the parent: cut on the phone, the 820x1180 twin stays)
+    if (w !== 390) check(`race ${tag}: the card puts him on the grid in the same car, with five to race him, each a different car from the game and none of them his ${J(c)}`,
       c.on && c.kind === "race" && c.key === "car" && c.keys[0] === "car" && opp.length === 5 && new Set(opp).size === 5 && !opp.includes("car"));
-    check(`race ${tag}: the start -- the gantry's three lamps come on red one at a time with 3-2-1, then all green, and nobody moves before it ${J({ reds: c.reds, nums: c.nums, movedEarly: c.movedEarly, green: c.green, rolling: c.rolling })}`,
+    // (2026-12-12, the parent: cut on the phone, the 820x1180 twin stays)
+    if (w !== 390) check(`race ${tag}: the start -- the gantry's three lamps come on red one at a time with 3-2-1, then all green, and nobody moves before it ${J({ reds: c.reds, nums: c.nums, movedEarly: c.movedEarly, green: c.green, rolling: c.rolling })}`,
       J(c.reds) === J([0, 1, 2, 3, 0]) && J(c.nums.slice().sort()) === J(["1", "2", "3"]) && !c.movedEarly && c.go === "race" && c.green && c.rolling === 6);
 
     // ---- h. buttons and text, mid-race
@@ -486,11 +490,13 @@ module.exports = async function raceChecks({ newPage, check }) {
     check(`race ${tag}: a pad he aims at pushes him past his speed (${f.maxV} m/s against ${f.base}) ${J(f)}`, f.pads === 1 && f.maxV > f.base * 1.15);
 
     // ---- j. a noisy race in every car
-    const noisy = {};
-    for (const v of ["car", "cybertruck", "corvette", "monster"]) noisy[v] = await oneRace(page, v, 77, {});
-    const nz = Object.values(noisy);
-    check(`race ${tag}: a noisy finger in every car finishes on the podium screen, no bang, never stuck ${J(Object.fromEntries(Object.entries(noisy).map(([k, r]) => [k, { place: r.place, gap: r.gap, bangs: r.bangs, stuck: r.stuck, shoves: r.shoves, pads: r.pads }])))}`,
-      nz.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.nan === 0));
+    if (!fastSkip("race_checks", `j. a noisy finger in every car (${tag})`, "a noisy drive: the parent's rule, nightly; the shove, barrier and pad checks above guard bang and stuck per change")) {
+      const noisy = {};
+      for (const v of ["car", "cybertruck", "corvette", "monster"]) noisy[v] = await oneRace(page, v, 77, {});
+      const nz = Object.values(noisy);
+      check(`race ${tag}: a noisy finger in every car finishes on the podium screen, no bang, never stuck ${J(Object.fromEntries(Object.entries(noisy).map(([k, r]) => [k, { place: r.place, gap: r.gap, bangs: r.bangs, stuck: r.stuck, shoves: r.shoves, pads: r.pads }])))}`,
+        nz.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.nan === 0));
+    }
     await page.evaluate(() => { const L = window.__lp; L.raceReset(); L.api.setVehicle("car"); L.api.spawnAt(0, 0); L.api.skipScreens(); });
 
     // ---- k. (v188) A FINGER IN A RACE IS NEVER EATEN: in a race, from both seats, portrait and landscape, a
@@ -653,7 +659,8 @@ module.exports = async function raceChecks({ newPage, check }) {
       // driving the world: no cabin surface but the wheel and the screen is seen standing over the dash line (its point
       // more than 6 cm over the shelf's top, and under the roof furniture -- the header, the mirrors)
       const sc = {};
-      for (const [vw, vh] of [[1180, 820], [820, 1180], [844, 390], [390, 844]]) {
+      // (2026-12-12, the parent: he plays on the iPad) the phone screens of this four-screen scan cut; the iPad both ways stays
+      for (const [vw, vh] of [[1180, 820], [820, 1180]]) {
         await page.setViewportSize({ width: vw, height: vh });
         sc[`${vw}x${vh}`] = await page.evaluate(() => {
           const L = window.__lp, S = L.state, K = L.CAR.cabin, T3 = window.THREE, out = [];
@@ -691,7 +698,7 @@ module.exports = async function raceChecks({ newPage, check }) {
       await page.evaluate(() => window.dispatchEvent(new Event("resize")));
       const rows = Object.entries(sc).flatMap(([v, rs]) => rs.map(r => ({ v, ...r })));
       check(`race (v232): from the driving seat nothing of the cabin is drawn standing over the dash line -- every 20 px, SUV, Cybertruck and Corvette, in a race and in the world, ${Object.keys(sc).join(", ")}: ${rows.filter(r => r.standing).map(r => `${r.v} ${r.veh}${r.inRace ? " race" : ""} ${r.standing}`).join(", ") || "none"} of ${rows.reduce((a, r) => a + r.rays, 0)} cabin points`,
-        rows.length === 24 && rows.every(r => r.cabin && r.rays > 100 && r.standing === 0 && r.aspect === r.win && (r.inRace ? r.racing && r.phase === "race" : !r.racing)),
+        rows.length === 12 && rows.every(r => r.cabin && r.rays > 100 && r.standing === 0 && r.aspect === r.win && (r.inRace ? r.racing && r.phase === "race" : !r.racing)),
         J(rows.filter(r => r.standing || !r.cabin || r.rays <= 100 || r.aspect !== r.win || (r.inRace ? !r.racing || r.phase !== "race" : r.racing))));
     }
     // ---- (Q-38 d) RACING MAKES NO SCRATCH: over seconds of racing on two tracks (the snow's tunnel, London's bends),

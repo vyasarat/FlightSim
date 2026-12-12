@@ -2,7 +2,8 @@
 // assertions/projecting visible objects, never moved or used to invoke actions.
 const path = require('path');
 module.exports = async function heliPlayChecks({ newPage, check, shots }) {
-  for (const [width, height] of [[1024,768],[768,1024],[844,390],[390,844]]) {
+  // (2026-12-12, the parent: he plays on the iPad) the phone screens cut; the iPad both ways stays
+  for (const [width, height] of [[1024,768],[768,1024]]) {
     const { page } = await newPage(width, height);
     await page.reload({ timeout: 120000 }); await page.waitForFunction(() => window.__lp, null, { timeout: 120000 });
     const cdp = await page.context().newCDPSession(page);

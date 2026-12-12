@@ -1,7 +1,8 @@
 // Real touchscreen events: each action ends before the next begins.
 const path = require('path');
 module.exports = async function heliControlChecks({ newPage, check, shots }) {
-  for (const [width, height] of [[844, 390], [390, 844], [1024, 768], [768, 1024]]) {
+  // (2026-12-12, the parent: he plays on the iPad) the phone screens 844x390 and 390x844 cut; the iPad both ways stays
+  for (const [width, height] of [[1024, 768], [768, 1024]]) {
     const { page } = await newPage(width, height);
     const cdp = await page.context().newCDPSession(page);
     const step = seconds => page.evaluate(s => { for (let i = 0; i < s * 60; i++) window.__lp.update(1 / 60); }, seconds);

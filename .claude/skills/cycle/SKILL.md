@@ -29,7 +29,9 @@ measures it; no phone viewports.
 - Bump `CACHE_NAME`, write the `CHANGELOG.md` paragraph, work on `cockpit-3d`.
 - No commit, no deploy.
 - Between fixes it runs only the touched modules, and on the final tree `node scripts/gate.js`
-  then `node scripts/gate.js --run`.
+  then `node scripts/gate.js --run`: the FAST tier (`scripts/harness_tiers.js`), parallel, under
+  20 min for any change. Noisy runs, bang sweeps, slow groups and unplayed features' modules are
+  the nightly's (the FULL tier).
 - Renders: iPad only, both views, and it looks at them itself.
 
 Its report: what he sees now, the red-then-green check, every existing check it edited, and
@@ -55,12 +57,13 @@ or it breaks a kid rule. Fix a blocker and re-check only that. Every other findi
 
 ## 4. Ship
 
-Gate green and the mapped modules green, then:
+Gate green and `gate.js --run` (the fast tier) green, then:
 
 - push `cockpit-3d`
 - `git checkout main && git merge --no-ff cockpit-3d && git push`
 - `ssh root@138.197.80.104 'cd /root/flightsim && bash deploy/deploy.sh'`
 
-The full harness and the race sweep run nightly on `main` (`scripts/nightly.sh`). Report to the
+The full harness (FULL tier: every check) and the race sweep run nightly on `main`
+(`scripts/nightly.sh`); that run is the full judge. Report to the
 parent in five lines: what he will see, what was decided without him, what was queued, the
 prediction, and what to watch him do.
