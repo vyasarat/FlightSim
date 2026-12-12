@@ -62,6 +62,22 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   - The dock checks and renders still run the phone viewports: drop them on the next touch.
   - DA34's "later" bang read is on the same frame.
   - The satellite's held 3-2-1 (`mk.numHold`, the outline) is unchecked.
+- Telescope act (v241 review):
+  - Show the sharp picture longer and bigger: it holds about 0.6 s at a fifth of the width.
+  - Step 7's camera is a small black lump; the new camera's "in" is one green dot; no cue while
+    the old one floats.
+  - Step 8's telescope is cut off on the right.
+  - The bay door draws as a black saw-tooth mass.
+  - The arm's wrist overlaps the door at the gyros.
+  - The gyro slots are grey wedges, not shaped holes.
+  - The strip covers the telescope's top in steps 4-9.
+  - Portrait 09-way-back has the astronaut half off the edge.
+  - The star-to-telescope reveal is tiny.
+  - A finger still down from step 7 starts the wing in step 7's framing.
+  - TE checks: the solid-list test can't fail if `solidsAll` is missing, and the astronaut is
+    checked against the telescope body only.
+  - Never rendered: a wrong gyro drop, the end, coming back from the house mid-act, and the
+    idle ghost at steps 2-5, 7 and 10.
 - The heavy rocket's and the shuttle's picker cards look alike.
 - Mission cards wrap 2+1 at 768x1024 once there are three.
 - The dimmed HUD buttons ghost through the card scrim.
