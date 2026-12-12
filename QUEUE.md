@@ -114,6 +114,23 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   - The first picture is left in space after the act.
   - The 23-icon strip touches the edge in portrait; the hoop icon could read as "0".
   - SHT_GAL and size*1.6 belong in TUNE.
+- Jetpack ride (v243 review):
+  - Variety: sparkles (9) and slalom (13) look alike, and so do hoops (3) and swoop (17), lights
+    (10) and cities (14), wave (4) and pilot (6). The tail (11) is a bare path.
+  - Competent play is 98 s against the parent's ~2 min.
+  - The sunrise band has hard rectangle ends.
+  - The tools are about 15 px.
+  - The buoys read as faint glows.
+  - The bell is small, with the astronaut on it.
+  - A finger down while the camera eases flies him out of frame until he lifts (as in the rescue's
+    tow).
+  - A held finger carried into a tap or hold step gets no cue until it lifts.
+  - A tool dropped under a top button can't be picked up again.
+  - ride.cam.cutIn is dead (it reads the telescope's), and there are bare numbers in the pose.
+- Every act: the open payload door renders pure black over large areas.
+- The rescue's cover check `hidPx` (RS15, JR15) draws front faces only, so a thin door seen from
+  behind hides nothing to it. JR20 draws both faces; bring RS15 in line.
+- A lit city on step 14 glows white, not gold.
 - The heavy rocket's and the shuttle's picker cards look alike.
 - Mission cards wrap 2+1 at 768x1024 once there are three.
 - The dimmed HUD buttons ghost through the card scrim.

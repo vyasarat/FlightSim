@@ -1,4 +1,5 @@
 "use strict";
+const { fastSkip } = require("./harness_tiers.js");
 // ---------------------------------------------------------------------------
 // THE THREE RULES, ASKED OF EVERY EVENT THERE IS.
 //
@@ -62,13 +63,14 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
     // is "chosen" -- never drawn; its members still the satellite and the dock, still forcible, still events
     // (v241, EDITED: the telescope joins the pool -- eighteen events, its members the satellite, the dock, the telescope)
     // (v242, EDITED: the rescue joins the pool -- nineteen events, its members the satellite, the dock, the telescope, the rescue)
+    // (v243, EDITED: the jetpack ride joins the pool -- twenty events, its members the satellite, the dock, the telescope, the rescue, the ride)
     check("events: one registry, three policies -- the space programme draws ONE per launch and never the same one twice, the harbour has every one of its eight standing and on its own clock, the coast its giant robot (v218) standing on its rebuild clock, the space shuttle's missions (v238) CHOSEN on their cards and never drawn (evpDraw refuses the pool), every event in all four can be forced through the same door, and the police borrow the draw for their colour scheme without borrowing the rules",
       r.pools.space && r.pools.space.policy === "once" &&
       r.pools.sea && r.pools.sea.policy === "standing" &&
       r.pools.coast && r.pools.coast.policy === "standing" && JSON.stringify(r.pools.coast.keys) === '["titan"]' &&
       r.spaceMatches && r.pools.sea.keys.length === 8 &&
-      r.pools.shuttleMission && r.pools.shuttleMission.policy === "chosen" && JSON.stringify(r.pools.shuttleMission.keys) === '["satellite","dock","telescope","rescue"]' && r.chosenDraw === null &&
-      r.eventPools.length === 4 && r.events === 19 && r.forcible === 19 &&
+      r.pools.shuttleMission && r.pools.shuttleMission.policy === "chosen" && JSON.stringify(r.pools.shuttleMission.keys) === '["satellite","dock","telescope","rescue","jetride"]' && r.chosenDraw === null &&
+      r.eventPools.length === 4 && r.events === 20 && r.forcible === 20 &&
       r.livery.length === 1 && r.livery[0] === "once", JSON.stringify(r));
     await page.close();
   }
@@ -104,7 +106,11 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
   // ---- 3. THE THREE RULES, forced, one member at a time
   {
     const { page } = await newPage(1024, 768);
-    const bad = await page.evaluate(async () => {
+    // (v243, the FAST tier: the shuttle's acts flown hands-off to their payoffs are the satellite and the newest, as
+    // shuttle_mission_checks' M10 sweep; the nightly flies all five. Each of the others runs its own module per change)
+    const ACTS = ["satellite", "dock", "telescope", "rescue", "jetride"];
+    const FLY = fastSkip("event_pool_checks", "the dock, the telescope and the rescue flown hands-off", "each act's own module runs per change; the satellite and the newest act fly here") ? ["satellite", ACTS[ACTS.length - 1]] : null;
+    const bad = await page.evaluate(async (FLY) => {
       const L = window.__lp, st = L.state;
       L.noRender = true; L.api.skipScreens();
       const out = [];
@@ -213,6 +219,7 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
       const tapEl = (e) => { for (const t of ["pointerdown", "pointerup"]) e && e.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 5, clientX: 0, clientY: 0 })); };
       const liveNear = () => { let n = 0; L.forEachSolid(b => { if (!L.isSolidHidden(b) && Math.hypot(b.x - st.x, b.z - st.z) < 400) n++; }); return n; };
       for (const m of L.evpEventPools().shuttleMission.members) {
+        if (FLY && !FLY.includes(m.key)) continue;
         L.api.setVehicle("prop"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.api.clearStick();
         L.openPickerAnywhere(); for (let i = 0; i < 2; i++) L.update(1 / 60);
         tapEl(document.querySelector('.vehCard[data-v="shuttle"]'));
@@ -233,7 +240,8 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         // (v240, EDITED: the dock rebuilt as a twelve-step act: its bound its own exact sum, shmDockHandsOff, and a second)
         // (v241, EDITED: a third act, the telescope -- its bound its own exact sum, shmTelHandsOff, and a second)
         // (v242, EDITED: a fourth act, the rescue -- its bound its own exact sum for the help's pick, shmResHandsOff, and a second)
-        const handsOffT = m.key === "satellite" ? shmSatHandsOff(SHM_SAT_KINDS[TUNE.shuttle.mission.sat.choose.pick]) + 1 : m.key === "telescope" ? shmTelHandsOff() + 1 : m.key === "rescue" ? shmResHandsOff(TUNE.shuttle.mission.rescue.choose.pick) + 1 : shmDockHandsOff() + 1;
+        // (v243, EDITED: a fifth act, the jetpack ride -- its bound its own exact sum, shmJetHandsOff, and a second)
+        const handsOffT = m.key === "satellite" ? shmSatHandsOff(SHM_SAT_KINDS[TUNE.shuttle.mission.sat.choose.pick]) + 1 : m.key === "telescope" ? shmTelHandsOff() + 1 : m.key === "rescue" ? shmResHandsOff(TUNE.shuttle.mission.rescue.choose.pick) + 1 : m.key === "jetride" ? shmJetHandsOff() + 1 : shmDockHandsOff() + 1;
         for (let i = 0; i < 60 * handsOffT && (L.flags.shmPayoffs || 0) === p0; i++) { L.update(1 / 60); if (i % 15 === 0) liveMax = Math.max(liveMax, liveNear()); }
         if (liveMax > live0) out.push(`shuttleMission/${m.key}: BLOCKS -- live solids round him ${live0} -> ${liveMax}`);
         // (round 2) the read can see: one solid planted 50 m from him is counted, and gone again when taken out
@@ -247,9 +255,10 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         missionsSeen++;
       }
       return { out, coastSeen, missionsSeen, liveSeen };
-    });
-    check("events: every one of the nineteen (v241: the telescope too; v242: the rescue), made to happen on its own (the shuttle's satellite and, v237, its dock, each begun through its card -- v238 -- and flown from orbit to its payoff, the live solids round him never rising) -- the sixteen make nothing solid (read from a counter that is not there: Q-24, queued); the giant robot is the stated exception (the parent asked for it in the pool AND solid, 2026-11-13; the wording proposed to him): solid while it stands, and every live solid of it in deep sea, outside the road and runway corridors and clear of the ships' water; not one of the sixteen takes a flag backwards, removes a control he had, or costs him a card in the picker",
-      bad.out.length === 0 && !!bad.coastSeen && bad.missionsSeen === 4 && bad.liveSeen.length === 4 && bad.liveSeen.every(l => l.withPlant === l.liveMax + 1 && l.after === l.liveMax), JSON.stringify({ bad: bad.out.slice(0, 8), coast: bad.coastSeen, missions: bad.missionsSeen, live: bad.liveSeen }));
+    }, FLY);
+    const NM = FLY ? FLY.length : ACTS.length;
+    check("events: every one of the twenty (v241: the telescope too; v242: the rescue; v243: the jetpack ride), made to happen on its own (the shuttle's satellite and, v237, its dock, each begun through its card -- v238 -- and flown from orbit to its payoff, the live solids round him never rising) -- the sixteen make nothing solid (read from a counter that is not there: Q-24, queued); the giant robot is the stated exception (the parent asked for it in the pool AND solid, 2026-11-13; the wording proposed to him): solid while it stands, and every live solid of it in deep sea, outside the road and runway corridors and clear of the ships' water; not one of the sixteen takes a flag backwards, removes a control he had, or costs him a card in the picker",
+      bad.out.length === 0 && !!bad.coastSeen && bad.missionsSeen === NM && bad.liveSeen.length === NM && bad.liveSeen.every(l => l.withPlant === l.liveMax + 1 && l.after === l.liveMax), JSON.stringify({ bad: bad.out.slice(0, 8), coast: bad.coastSeen, missions: bad.missionsSeen, live: bad.liveSeen }));
     await page.close();
   }
 

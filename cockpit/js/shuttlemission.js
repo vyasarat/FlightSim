@@ -177,7 +177,7 @@ const shmCamV = new THREE.Vector3();
 // (v240 r3, the law-reviewer: a finger already down as orbit begins -- carried in from the flight, not his act's -- does not
 // hold the cut back)
 // (v241) and the telescope's, the same way; (v242) and the rescue's
-function shmCamCut() { const m = sh.m; return !!(m && (m.key === "dock" || m.key === "telescope" || m.key === "rescue") && !m.skipped && m.step !== "home" && m.k && m.k.i === 0 && m.T < (m.key === "dock" ? SHD.cam.cutIn : m.key === "rescue" ? SHM.rescue.cam.cutIn : SHT.cam.cutIn) && (!state.touching || m.carried)); }
+function shmCamCut() { const m = sh.m; return !!(m && (m.key === "dock" || m.key === "telescope" || m.key === "rescue" || m.key === "jetride") && !m.skipped && m.step !== "home" && m.k && m.k.i === 0 && m.T < (m.key === "dock" ? SHD.cam.cutIn : m.key === "rescue" ? SHM.rescue.cam.cutIn : SHT.cam.cutIn) && (!state.touching || m.carried)); }
 function shmCamChase(nose, v, what) {
   const M = shmMission();
   if (!M || shm.camW <= 0 || !M.chase) return;
@@ -2728,7 +2728,7 @@ function shmDockPose(m, g, seat) {
       if (fl) { const u = ft / F.flashT; P.flashes[i].scale.setScalar(F.patchW[0] * 2.2 * (0.6 + 0.6 * u)); P.flashes[i].material.opacity = 1 - u; }
     }
   }
-  shmDockWorld((!!m && !pieces && sh.phase === "orbit" && m.step !== "home" && !m.fin && (shmAftView() || (!!state.viewChase && shm.camW > 0))) || shmTelWorld() || shmResWorld());   // (v241: the telescope's act asks the same; v242 the rescue's)
+  shmDockWorld((!!m && !pieces && sh.phase === "orbit" && m.step !== "home" && !m.fin && (shmAftView() || (!!state.viewChase && shm.camW > 0))) || shmTelWorld() || shmResWorld() || shmJetWorld());   // (v241: the telescope's act asks the same; v242 the rescue's; v243 the ride's)
   const st = B.station;
   st.visible = !!m && !pieces && !m.gone;
   const live = st.visible && m.step !== "home" && !m.fin;
@@ -5256,6 +5256,900 @@ shmRegister("rescue", {
   // its card: the jetpack astronaut on a glowing tether reaching a gold satellite, its blue wings, the circle's arrows
   // round it
   card: '<svg viewBox="0 0 220 160"><path d="M8 156 L56 128 L164 128 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 122 L48 116 L56 128 Z M212 156 L218 122 L172 116 L164 128 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M92 126 Q70 96 66 78" fill="none" stroke="#5ff1ff" stroke-width="3"/><path d="M150 18 A44 44 0 1 1 112 34" fill="none" stroke="#5ff1ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 9"/><path d="M104 26 L113 35 L101 40" fill="none" stroke="#5ff1ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><g transform="rotate(-18 150 62)"><rect x="96" y="54" width="36" height="16" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="2.5"/><rect x="168" y="54" width="36" height="16" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="2.5"/><rect x="132" y="44" width="36" height="36" fill="#d4a72c" stroke="#7a5a08" stroke-width="3"/><circle cx="150" cy="62" r="5" fill="#ffe27a"/></g><rect x="44" y="58" width="22" height="34" rx="5" fill="#e8ecf0" stroke="#23282f" stroke-width="3"/><circle cx="76" cy="52" r="11" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="73" y="47" width="10" height="8" rx="3" fill="#d4a72c"/><rect x="66" y="62" width="20" height="28" rx="6" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><path d="M86 72 L122 68" stroke="#ffd23e" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="64" r="3" fill="#5ff1ff"/></svg>',
+});
+
+// ===========================================================================================================
+// THE JETPACK RIDE (v243): the fifth ACT -- "a free jetpack ride round the shuttle" (QUEUE, his request after the rescue),
+// at the parent's length of 2026-12-12: about two minutes competent, made of MORE TO DO, never of slower steps or waits.
+// A playful tour on the mission kit, nineteen brisk steps, no held pull over about 5 s, no passive wait over 4 s. The
+// astronaut (living) flies on a long slack tether from the bay's post the whole way: never solid, in no solid list, never
+// inside his orbiter, and home in the bay at the end. Nothing here moves his ship or turns it, and the camera never moves
+// under his finger (each step framed once as it begins, eased only while no finger is down). Every target he taps has its
+// own ring round its WHOLE picture (TUNE ride.<step>.r: the kit's per-target radius, v243), never over it.
+//   1 clip      a tap on the tether's hook on its post in the bay: it clicks shut, yellow to green
+//   2 go        a tap on the astronaut: the jetpack's lamps light and they rise out of the bay
+//   3 hoops     three pulls ALONG the dotted path, hoop of light to hoop of light, forward over the bay to the cabin
+//   4 wave      a tap on the little camera pod floating by the cabin: the astronaut waves, its lamp blinks green
+//   5 window    a pull along the cabin's window: the space dust wiped off, it shines
+//   6 pilot     a tap on the clean window: the pilot pops up at the glass and waves back
+//   7 tools     three drags TO, one tool at a time: a wrench, a hammer and a torch into the open toolbox in the bay
+//   8 loop      THE CIRCLE (v242's control, no new one): his finger round the astronaut the way the arrows go -- they
+//               loop the loop, head over heels once round
+//   9 sparkles  a pull along the long dotted path out over the wing: five sparkles pop as they pass
+//  10 lights    three taps on the three dim lights along the wing: each blinks on green
+//  11 tail      a pull along the path up to the tail's fin
+//  12 bell      three taps on the gold bell hung on the fin: ding, ding, ding
+//  13 slalom    a pull along the zigzag off the fin, past three glowing buoys, out to look at the Earth
+//  14 earth     three taps on three dim cities down on the Earth: each lights up gold
+//  15 stars     a pull along the dotted line through five stars: a little rocket drawn in the stars, glowing
+//  16 comet     a tap on the comet over them: it zooms away, its tail stretching
+//  17 swoop     two pulls along the last swoop, through a hoop and home over the bay
+//  18 land      a hold on the astronaut: they settle on their spot in the bay (its ring green), the jetpack goes quiet
+//  19 sunrise   a tap on the glint at the Earth's edge -- THE HERO: the sun rises over the Earth, a gold band spreading
+//               along its edge, a chord
+// ===========================================================================================================
+const SHJ = SHM.ride, SHJA = SHT.astro;
+let shmJetSeed = 243243;
+function shmJetRnd() { shmJetSeed = (shmJetSeed * 1664525 + 1013904223) >>> 0; return shmJetSeed / 4294967296; }
+function shmJetSeeded(fn) { const R = Math.random; Math.random = shmJetRnd; try { return fn(); } finally { Math.random = R; } }
+const SHJ_STEPS = ["clip", "go", "hoops", "wave", "window", "pilot", "tools", "loop", "sparkles", "lights", "tail", "bell", "slalom", "earth", "stars", "comet", "swoop", "land", "sunrise"];
+// each step's index (0-based), by its key
+const SHJI = {}; SHJ_STEPS.forEach((k, i) => { SHJI[k] = i; });
+const SHJN = SHJ_STEPS.length;
+const shjA = new THREE.Vector3(), shjB = new THREE.Vector3(), shjC = new THREE.Vector3(), shjD = new THREE.Vector3(), shjE = new THREE.Vector3(), shjF = new THREE.Vector3();
+const shjQ = new THREE.Quaternion(), shjQ2 = new THREE.Quaternion();
+const shjX = new THREE.Vector3(1, 0, 0), shjY = new THREE.Vector3(0, 1, 0), shjZ = new THREE.Vector3(0, 0, 1);
+// the places (raw, his orbiter's frame): home (feet), the rise's top, the tether's hook, the window's, the tools', the
+// Earth's look-out
+const shjHome = new THREE.Vector3().fromArray(SHJ.astro.home);
+const shjHover = shjHome.clone().add(new THREE.Vector3(0, SHJ.go.rise, 0));
+const shjHook = new THREE.Vector3().fromArray(SHJ.post.at).add(new THREE.Vector3(0, SHJ.post.h, 0));
+const shjWinAt = new THREE.Vector3().fromArray(SHJ.window.astro), shjToolsAt = new THREE.Vector3().fromArray(SHJ.tools.astro), shjEarthAt = new THREE.Vector3().fromArray(SHJ.earth.astro);
+const shjLandFrom = shjHome.clone().add(new THREE.Vector3(0, SHJ.land.lift, 0));
+// THE PATHS: smooth curves through their points, by length (the hoops', the sparkles', the tail's and the swoop's carry
+// the astronaut's feet; the stars' is the line drawn through them)
+const SHJ_PATHS = ["hoops", "sparkles", "tail", "slalom", "stars", "swoop"];
+const SHJ_CURVES = {}; for (const k of SHJ_PATHS) SHJ_CURVES[k] = new THREE.CatmullRomCurve3(SHJ[k].pts.map(p => new THREE.Vector3().fromArray(p)), false, "centripetal");
+function shmJetCurveAt(key, u, out) { return SHJ_CURVES[key].getPointAt(clamp(u, 0, 1), out); }
+const shjHoopsEnd = shmJetCurveAt("hoops", 1, new THREE.Vector3()), shjFin = shmJetCurveAt("tail", 1, new THREE.Vector3());
+// each star's place along the line (the share of its length where the curve passes it)
+let shjStarU = null;
+function shmJetStarU() {
+  if (shjStarU) return shjStarU;
+  const C = SHJ_CURVES.stars, P = SHJ.stars.pts, q = new THREE.Vector3(), w = new THREE.Vector3();
+  shjStarU = P.map((p, i) => { if (i === 0) return 0; if (i === P.length - 1) return 1; q.fromArray(p); let best = 0, bd = Infinity; for (let j = 0; j <= 400; j++) { const d = C.getPointAt(j / 400, w).distanceTo(q); if (d < bd) { bd = d; best = j / 400; } } return best; });
+  return shjStarU;
+}
+// the pod (its middle, bobbing), the window's frame (its middle, its across-way, its up-way), the bell, the toolbox
+function shmJetPodAt(m, out) { return out.fromArray(SHJ.wave.pod).add(shjE.set(0, SHJ.wave.bob * Math.sin((m ? m.t : 0) * 1.7), 0)); }
+const shjWinMid = new THREE.Vector3().fromArray(SHJ.window.at);
+const shjWinQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -SHJ.window.tilt * DEG);
+function shmJetWinL(u, out) { return out.set((u - 0.5) * SHJ.window.w, 0, 0).applyQuaternion(shjWinQ).add(shjWinMid); }
+const shjBell = new THREE.Vector3().fromArray(SHJ.bell.at), shjBox = new THREE.Vector3().fromArray(SHJ.tools.box);
+const shjSparkEnd = shmJetCurveAt("sparkles", 1, new THREE.Vector3()), shjComet = new THREE.Vector3().fromArray(SHJ.comet.at), shjCometDir = new THREE.Vector3().fromArray(SHJ.comet.dir).normalize();
+// the comet's head (raw): where it waits, and over the payoff where it zooms to
+function shmJetCometAt(m, out) { const u = m && m.cometT >= 0 ? smoothstep(0, 1, clamp(m.cometT / SHJ.comet.pay, 0, 1)) : 0; return out.copy(shjComet).addScaledVector(shjCometDir, SHJ.comet.fly * u * u); }
+// the pilot at the window's glass: its middle, `out` m out from the glass along its face
+const shjWinN = new THREE.Vector3(0, 1, 0).applyQuaternion(shjWinQ), shjPilot = shjWinMid.clone().addScaledVector(shjWinN, SHJ.pilot.out + SHJ.pilot.head);
+// a tool's resting place (raw), and where it is drawn: bobbing there until he first takes it (then where he left it)
+function shmJetToolHome(m, i, out) { return out.fromArray(SHJ.tools.homes[i]); }
+function shmJetToolDrawn(m, i, out) { out.copy(m.tlP[i]); if (!m.tlMoved[i] && !m.tlIn[i] && !m.tlSnap[i]) out.y += SHJ.tools.bob * Math.sin(m.t * 1.3 + i * 2.1); return out; }
+function shmJetSlot(i, out) { return out.fromArray(SHJ.tools.slots[i]).add(shjBox); }
+function shmJetSockApp(out) { return out.copy(shjBox).add(shjE.set(0, SHJ.tools.boxSize[1] / 2 + SHJ.tools.size * 0.8, 0)); }
+function shmJetToolNext(m) { for (let i = 0; i < 3; i++) if (!m.tlIn[i] && !m.tlSnap[i]) return i; return -1; }
+
+// ---- the start --------------------------------------------------------------------------------------------------
+function shmJetStart(m) {
+  m.carried = !!state.touching;
+  const P = {}; for (const k of SHJ_PATHS) P[k] = { u: 0, snapT: -1, from: 0, to: 0 };
+  Object.assign(m, {
+    step: "clip", t: 0, camQ: sh.Q.clone(), frameP: null,
+    clip: false, clipT: -1, lit: false, P, hoopT: [-1, -1, -1, -1], waved: false, waveT: -1, wipe: 0, shineT: -1,
+    tlP: [0, 1, 2].map(i => shmJetToolHome(null, i, new THREE.Vector3())), tlIn: [false, false, false], tlSnap: [null, null, null], tlHeld: -1, tlMoved: [false, false, false],
+    loop: 0, loopT: -1, spinLast: null, spGot: [false, false, false, false, false], spT: [-1, -1, -1, -1, -1],
+    rung: 0, swingT: -1, city: [false, false, false], cityT: [-1, -1, -1], cityW: null, starLit: [false, false, false, false, false], starT: -1,
+    land: 0, landT: -1, sun: false, sunT: -1, sunBase: null, glintW: null,
+    pilot: false, pilotT: -1, lit2: [false, false, false], lit2T: [-1, -1, -1], gateT: [-1, -1, -1], comet: false, cometT: -1,
+    astP: shjHome.clone(), loopA: 0, atHome: false,
+    fin: false, finT: 0, given: false, dragHeld: false, gone: false, away: false,
+    sounds: { click: 0, whoosh: 0, ring: 0, wave: 0, shine: 0, pop: 0, chime: 0, sparkle: 0, ding: 0, light: 0, star: 0, beep: 0, land: 0, chord: 0, pilot: 0, lamp: 0, gate: 0, comet: 0 },
+    cP: null, cL: null, tP: new THREE.Vector3(), tL: new THREE.Vector3(), camKey: "", cSnap: true, camOff: 0,
+    ts: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
+  });
+  m.k = mkNew(shmJetRows);
+  flags.shmStep = "clip";
+}
+
+// ---- the steps (the kit's rows) ---------------------------------------------------------------------------------
+// (v243 review) a small astronaut for the strip's pictures -- with it a ring is a hoop he flies through, never an O
+const shjAstroSvg = (x, y, k) => '<g transform="translate(' + x + ' ' + y + ') scale(' + k + ')"><rect x="-5.5" y="-1" width="3.5" height="8" rx="1" fill="#9aa2ad"/><rect x="-3" y="0" width="6" height="9" rx="2" fill="#f2f4f7" stroke="#23282f" stroke-width="0.8"/><circle cx="0" cy="-3" r="4" fill="#f2f4f7" stroke="#23282f" stroke-width="0.8"/><rect x="-2.4" y="-4.6" width="4.8" height="3" rx="1.4" fill="#d4a72c"/><path d="M-2 9 L-3 13 M2 9 L3 13" stroke="#f2f4f7" stroke-width="2" stroke-linecap="round"/></g>';
+const SHJ_ICON = {
+  clip: '<svg viewBox="0 0 40 40"><rect x="5" y="22" width="6" height="16" fill="#ffd23e" stroke="#7a5a08" stroke-width="1.4"/><circle cx="8" cy="18" r="6" fill="none" stroke="#36c46a" stroke-width="3.4"/><path d="M13 16 Q24 4 36 14" fill="none" stroke="#f2f4f7" stroke-width="3" stroke-linecap="round"/><circle cx="35" cy="17" r="3.4" fill="#f2f4f7" stroke="#23282f" stroke-width="1.2"/></svg>',
+  go: '<svg viewBox="0 0 40 40"><path d="M4 38 L10 28 H30 L36 38 Z" fill="#23282f"/><circle cx="20" cy="9" r="5" fill="#f2f4f7" stroke="#23282f" stroke-width="1.4"/><rect x="15" y="14" width="10" height="11" rx="3" fill="#f2f4f7" stroke="#23282f" stroke-width="1.4"/><rect x="25" y="14" width="5" height="10" rx="1.5" fill="#e8ecf0" stroke="#23282f" stroke-width="1.2"/><path d="M26 25 L27.5 32 L29 25 Z" fill="#ffa040"/><path d="M20 26 V36" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round"/><path d="M16.5 30 L20 26 L23.5 30" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  hoops: '<svg viewBox="0 0 40 40"><circle cx="31" cy="10" r="5" fill="none" stroke="#5ff1ff" stroke-width="2.4" opacity="0.6"/><circle cx="25" cy="16" r="8.5" fill="none" stroke="#5ff1ff" stroke-width="3" opacity="0.8"/><circle cx="17" cy="23" r="13" fill="#1b2a44" fill-opacity="0.5" stroke="#5ff1ff" stroke-width="4.2"/>' + shjAstroSvg(17, 22, 1.0) + '<path d="M5.5 29 A13 13 0 0 0 28.5 29" fill="none" stroke="#5ff1ff" stroke-width="4.2" stroke-linecap="round"/></svg>',
+  wave: '<svg viewBox="0 0 40 40"><rect x="22" y="12" width="14" height="11" rx="2" fill="#f2f4f7" stroke="#23282f" stroke-width="1.4"/><circle cx="26" cy="17.5" r="3.2" fill="#1b2a44"/><circle cx="33" cy="15" r="1.8" fill="#36ff6a"/><circle cx="9" cy="22" r="4.5" fill="#f2f4f7" stroke="#23282f" stroke-width="1.3"/><rect x="5" y="27" width="8" height="10" rx="2.5" fill="#f2f4f7" stroke="#23282f" stroke-width="1.3"/><path d="M12 28 L17 19" stroke="#f2f4f7" stroke-width="3.2" stroke-linecap="round"/><path d="M14 10 Q17 7 20 10 M13 6 Q17 2 21 6" fill="none" stroke="#5ff1ff" stroke-width="2" stroke-linecap="round"/></svg>',
+  window: '<svg viewBox="0 0 40 40"><path d="M4 30 L10 14 H30 L36 30 Z" fill="#1b2a44" stroke="#f2f4f7" stroke-width="2"/><path d="M20 14 V30" stroke="#f2f4f7" stroke-width="2"/><path d="M22 14 H30 L36 30 H22 Z" fill="#8a7a5a" opacity="0.9"/><path d="M4 36 H20" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round"/><path d="M16 32.5 L20.5 36 L16 39.5" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 9 L10 5 M14 9 L16 5" stroke="#fff4d0" stroke-width="2" stroke-linecap="round"/></svg>',
+  pilot: '<svg viewBox="0 0 40 40"><path d="M2 34 L8 12 H32 L38 34 Z" fill="#1b2a44" stroke="#f2f4f7" stroke-width="2"/><circle cx="20" cy="24" r="8" fill="#f2f4f7" stroke="#23282f" stroke-width="1.4"/><rect x="14.5" y="20" width="11" height="6" rx="3" fill="#d4a72c"/><path d="M30 26 L34 16" stroke="#f2f4f7" stroke-width="3.4" stroke-linecap="round"/><path d="M33 9 Q36 6 39 9 M31 5 Q35 1 39 5" fill="none" stroke="#5ff1ff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  lights: '<svg viewBox="0 0 40 40"><path d="M2 30 L30 8 L38 12 L14 34 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="27" r="3.6" fill="#36ff6a"/><circle cx="21" cy="20" r="3.6" fill="#36ff6a"/><circle cx="30" cy="13" r="3.6" fill="#7a2a22" stroke="#5ff1ff" stroke-width="1.6"/></svg>',
+  slalom: '<svg viewBox="0 0 40 40"><path d="M2 26 Q8 14 14 26 Q20 38 26 26 Q30 18 34 24" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1 4.5"/><g fill="#5ff1ff" stroke="#23282f" stroke-width="0.8"><path d="M8 30 L11 21 L14 30 Z"/><path d="M20 21 L23 12 L26 21 Z"/><circle cx="11" cy="19.5" r="2.2"/><circle cx="23" cy="10.5" r="2.2"/></g>' + shjAstroSvg(33, 15, 0.75) + '</svg>',
+  comet: '<svg viewBox="0 0 40 40"><path d="M4 36 L26 12" stroke="#8fd8ff" stroke-width="6" stroke-linecap="round" opacity="0.6"/><path d="M10 34 L28 14" stroke="#8fd8ff" stroke-width="2.4" stroke-linecap="round"/><circle cx="29" cy="11" r="6" fill="#fff4d0"/><path d="M33 24 L37 28 M35 20 L39 21" stroke="#5ff1ff" stroke-width="2" stroke-linecap="round"/></svg>',
+  tools: '<svg viewBox="0 0 40 40"><rect x="18" y="27" width="20" height="11" fill="#e0483e" stroke="#7a1a12" stroke-width="1.4"/><path d="M18 27 H38" stroke="#5ff1ff" stroke-width="2"/><path d="M4 6 L14 16" stroke="#ffd23e" stroke-width="3.4" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="3.6" fill="none" stroke="#ffd23e" stroke-width="2.4"/><path d="M16 18 L24 25" stroke="#5ff1ff" stroke-width="2.8" stroke-linecap="round"/><path d="M19.5 25.5 L24.5 25.5 L24 20.5" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  loop: '<svg viewBox="0 0 40 40"><path d="M20 4 A16 16 0 1 1 6.1 12" fill="none" stroke="#5ff1ff" stroke-width="3.2" stroke-linecap="round"/><path d="M2.5 6.5 L6.4 12.4 L12.5 9.6" fill="none" stroke="#5ff1ff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><g transform="rotate(150 20 21)"><circle cx="20" cy="15" r="4" fill="#f2f4f7" stroke="#23282f" stroke-width="1.2"/><rect x="16.5" y="19" width="7" height="9" rx="2.5" fill="#f2f4f7" stroke="#23282f" stroke-width="1.2"/></g></svg>',
+  sparkles: '<svg viewBox="0 0 40 40"><path d="M3 34 Q14 20 22 26 T38 10" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1 5"/><g fill="#fff4d0"><path d="M10 22 L11.4 25.6 L15 27 L11.4 28.4 L10 32 L8.6 28.4 L5 27 L8.6 25.6 Z"/><path d="M24 18 L25.2 21 L28 22 L25.2 23 L24 26 L22.8 23 L20 22 L22.8 21 Z"/><path d="M34 4 L35.2 7 L38 8 L35.2 9 L34 12 L32.8 9 L30 8 L32.8 7 Z"/></g></svg>',
+  tail: '<svg viewBox="0 0 40 40"><path d="M10 38 L24 38 L34 6 L26 6 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="1.6" stroke-linejoin="round"/><path d="M2 30 Q10 18 22 14" fill="none" stroke="#5ff1ff" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="1 5"/><path d="M17.5 11.5 L22.5 14 L19.5 18.5" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bell: '<svg viewBox="0 0 40 40"><path d="M20 4 V9" stroke="#9aa2ad" stroke-width="3"/><path d="M11 28 Q11 10 20 9 Q29 10 29 28 Z" fill="#ffd23e" stroke="#7a5a08" stroke-width="1.6" stroke-linejoin="round"/><rect x="8" y="27" width="24" height="4" rx="2" fill="#ffd23e" stroke="#7a5a08" stroke-width="1.4"/><circle cx="20" cy="33" r="3" fill="#7a5a08"/><path d="M4 14 Q2 20 4 26 M36 14 Q38 20 36 26" fill="none" stroke="#5ff1ff" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  earth: '<svg viewBox="0 0 40 40"><circle cx="20" cy="40" r="26" fill="#2b6fd0"/><path d="M2 30 Q10 24 16 28 Q22 32 30 26 Q34 23 38 26 V40 H2 Z" fill="#4c9a3a"/><circle cx="12" cy="30" r="3" fill="#ffd23e"/><circle cx="24" cy="32" r="2.4" fill="#8a5a20"/><circle cx="32" cy="28" r="2.4" fill="#8a5a20"/><path d="M12 22 V12 M9 15 L12 12 L15 15" fill="none" stroke="#5ff1ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  stars: '<svg viewBox="0 0 40 40"><path d="M20 3 Q28 12 27 26 L33 34 L25 32 L15 32 L7 34 L13 26 Q12 12 20 3 Z" fill="#5ff1ff" fill-opacity="0.28" stroke="#5ff1ff" stroke-width="1.8" stroke-dasharray="2 2.5" stroke-linejoin="round"/><circle cx="20" cy="15" r="3.6" fill="#1b2a44" stroke="#5ff1ff" stroke-width="1.4"/><g fill="#fff4d0"><circle cx="20" cy="3.5" r="2.6"/><circle cx="7" cy="34" r="2.6"/><circle cx="33" cy="34" r="2.6"/><circle cx="13" cy="26" r="2.2"/><circle cx="27" cy="26" r="2.2"/></g></svg>',
+  swoop: '<svg viewBox="0 0 40 40"><path d="M2 38 L9 29 H31 L38 38 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="1.6" stroke-linejoin="round"/><rect x="14" y="31" width="12" height="6" fill="#23282f"/><path d="M38 2 Q39 20 22 28" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1 5"/><circle cx="22" cy="14" r="11" fill="#1b2a44" fill-opacity="0.5" stroke="#5ff1ff" stroke-width="3.8"/>' + shjAstroSvg(22, 13, 0.9) + '<path d="M12.5 19.5 A11 11 0 0 0 31.5 19.5" fill="none" stroke="#5ff1ff" stroke-width="3.8" stroke-linecap="round"/></svg>',
+  land: '<svg viewBox="0 0 40 40"><ellipse cx="20" cy="34" rx="12" ry="3.5" fill="none" stroke="#36c46a" stroke-width="3"/><circle cx="20" cy="9" r="4.5" fill="#f2f4f7" stroke="#23282f" stroke-width="1.3"/><rect x="16" y="14" width="8" height="10" rx="2.5" fill="#f2f4f7" stroke="#23282f" stroke-width="1.3"/><path d="M17.5 24 V31 M22.5 24 V31" stroke="#f2f4f7" stroke-width="3" stroke-linecap="round"/><path d="M33 10 V22 M29.5 18.5 L33 22 L36.5 18.5" fill="none" stroke="#5ff1ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  sunrise: '<svg viewBox="0 0 40 40"><rect x="0" y="0" width="40" height="40" fill="#0b1024"/><circle cx="20" cy="66" r="44" fill="#2b6fd0"/><path d="M0 26 Q20 18 40 26" fill="none" stroke="#ffb24a" stroke-width="3"/><circle cx="20" cy="17" r="7" fill="#fff1c0"/><g stroke="#ffd23e" stroke-width="2.2" stroke-linecap="round"><path d="M20 4 V7 M9 9 L11 11 M31 9 L29 11 M5 17 H8 M32 17 H35"/></g></svg>',
+};
+function shmJetTs(m) { for (const t of m.ts) { t.off = true; t.green = false; t.r = 0; } return m.ts; }
+// a target at world point `w`, its ring round a thing of raw radius `rr` as drawn there (0: the kit's own radius)
+function shmJetTsAt(m, i, w, rr) {
+  const t = m.ts[i]; shmPx(w, t); t.green = false;
+  t.r = rr > 0 && !t.off ? (rr * shScale() / shmPxSize(w, 1) + MK.ring.width + MK.ring.edge) / (1 - MK.pulse.strong) : 0;
+  if (m.camOff > SHJ.cam.settle || shmJetDoors(m) < 1) t.off = true;   // (nothing to touch until the doors are open)
+  return t;
+}
+// a thing on a path (at `u` of it) goes see-through as the astronaut comes close: never over them as they pass it
+function shmJetNear(m, key, u) { const N = SHJ.near; shmJetCurveAt(key, u, shjF); return N.see + (1 - N.see) * smoothstep(N.r0, N.r1, shjF.distanceTo(m.astP)); }
+// the astronaut's chest (world) wherever they are
+function shmJetChestW(m, out) { return shmShipW(shjF.copy(m.astP).add(shjE.set(0, SHJA.chest, 0)), out); }
+// a path's points on the screen from where it is now to the end of its current leg (the cue, the ghost, the pull's way)
+function shmJetLegs(key) { return SHJ[key].legs || [1]; }
+function shmJetLegEnd(m, key) { const p = m.P[key]; if (p.snapT >= 0) return p.to; for (const r of shmJetLegs(key)) if (p.u < r - 1e-6) return r; return 1; }
+function shmJetLegStart(m, key) { const p = m.P[key]; let a = 0; for (const r of shmJetLegs(key)) if (p.u >= r - 1e-6) a = r; return a; }
+function shmJetPathW(key, u, out) { shmJetCurveAt(key, u, shjA); if (key !== "stars") shjA.y += SHJA.chest; return shmShipW(shjA, out); }
+function shmJetPathPts(m, key) { const C = SHJ[key], n = C.samples, out = shdWpts, p = m.P[key], e = shmJetLegEnd(m, key); let c = 0; for (let i = 0; i <= n; i++) shmJetPathW(key, p.u + (e - p.u) * i / n, out[c++]); return out.slice(0, c); }
+// (a pull's way as drawn -- the cue, the ghost -- is off, as its targets are, until the step's camera has come and the
+// doors are open; the pull itself (`raw`) works wherever his finger drags, so a finger down early still pulls)
+function shmJetAxisOn(m, ax) { if (m.camOff > SHJ.cam.settle || shmJetDoors(m) < 1) ax.off = true; return ax; }
+function shmJetPathAxisRaw(m, key) { return shmDockPolyAxis(shmDockPolyPx(shmJetPathPts(m, key))); }
+function shmJetPathAxis(m, key) { return shmJetAxisOn(m, shmJetPathAxisRaw(m, key)); }
+// a pull along a path: `creep` of the whole way a second while his finger pulls along it; past `snapU` of the leg it
+// glides on to the leg's end by itself (`onLeg` there)
+function shmJetPull(m, g, dt, key, onLeg) {
+  const C = SHJ[key], p = m.P[key];
+  if (p.snapT >= 0) { p.snapT += dt; p.u = p.from + (p.to - p.from) * smoothstep(0, 1, clamp(p.snapT / C.snapT, 0, 1)); if (p.snapT >= C.snapT) { p.u = p.to; p.snapT = -1; if (onLeg) onLeg(p.to); } return false; }
+  if (p.u >= 1 - 1e-9) return false;
+  if (mkCarried(m.k, g)) return false;
+  const a = shmJetLegStart(m, key), b = shmJetLegEnd(m, key);
+  if (mkAlongStick(g, shmJetPathAxisRaw(m, key)) <= 0) return false;
+  p.u = Math.min(b, p.u + C.creep * dt);
+  if (p.u >= a + (b - a) * C.snapU) { p.snapT = 0; p.from = p.u; p.to = b; }
+  return true;
+}
+// ... the help: the whole way in its own time, leg by leg
+function shmJetPullAssist(m, dt, key, onLeg) {
+  const C = SHJ[key], p = m.P[key];
+  if (p.snapT >= 0) return;
+  const e = shmJetLegEnd(m, key);
+  p.u = Math.min(e, p.u + dt / C.assist);
+  if (p.u >= e - 1e-9) { p.u = e; if (onLeg) onLeg(e); }
+}
+function shmJetPathRow(key, icon, extra) {
+  const C = SHJ[key];
+  const row = {
+    key, icon, gesture: "drag", pay: C.pay,
+    enter(m) { m.P[key].snapT = -1; mkCarryBegin(m.k); },
+    frame(m, g, dt) { return shmJetPull(m, g, dt, key, (e) => shmJetLeg(m, key, e)); },
+    assist(m, dt) { shmJetPullAssist(m, dt, key, (e) => shmJetLeg(m, key, e)); },
+    done(m) { return m.P[key].u >= 1 - 1e-9 && m.P[key].snapT < 0; },
+    end(m) { const p = m.P[key]; p.u = 1; p.snapT = -1; for (const r of shmJetLegs(key)) shmJetLeg(m, key, r, true); },
+    targets(m) { const ts = shmJetTs(m); shmJetTsAt(m, 0, shmJetPathW(key, m.P[key].u, shjB), 0); return ts; },
+    ghost(m) { if (m.ts[0].off) return null; return shmDockPolyGhost(shmDockPolyPx(shmJetPathPts(m, key)), (shmJetLegEnd(m, key) - m.P[key].u) / C.creep); },
+    cue(m) { if (m.ts[0].off) return null; return shmDockPolyCue(shmDockPolyPx(shmJetPathPts(m, key)), m.P[key].u < 1 && m.P[key].snapT < 0); },
+    assistTime() { return C.assist; },
+  };
+  return Object.assign(row, extra || {});
+}
+// a leg's end reached: the hoops' (and the swoop's first) hoop brightens with a ring note; the stars' and the sparkles'
+// own are lit by the way itself (shmJetFrame)
+function shmJetLeg(m, key, e, quiet) {
+  if (key === "hoops") { const j = SHJ.hoops.legs.indexOf(e); if (j >= 0 && m.hoopT[j] < 0) { m.hoopT[j] = quiet ? SHJ.hoops.pay : 0; if (!quiet) { m.sounds.ring++; ringNote(j); } } }
+  else if (key === "swoop" && e < 1) { if (m.hoopT[3] < 0) { m.hoopT[3] = quiet ? SHJ.hoops.pay : 0; if (!quiet) { m.sounds.ring++; ringNote(3); } } }
+}
+// (a tap row's help: one more of its targets every `T` s at the help's top rung)
+function shmJetAssistTap(m, dt, T, fn) { if (m.aLastF !== frameCount - 1) m.aT = 0; m.aLastF = frameCount; m.aT += dt; if (m.aT >= T) { m.aT = 0; fn(); } }
+function shmJetTapGhost(m) { const t = m.ts.find(t => !t.off); return t ? { kind: "tap", x: t.x, y: t.y } : null; }
+// THE CIRCLE round the astronaut (the loop): the chest on the screen, the track's radius there (px), always clockwise
+// as drawn (the arrows' way)
+const shjSpinC = { x: 0, y: 0, r: 0, sense: 1, off: true };
+function shmJetSpinC(m) {
+  const C = shjSpinC, w = shmJetChestW(m, shjC);
+  shmPx(w, C); if (C.off) return C;
+  C.r = SHJ.loop.ringR * shScale() / shmPxSize(w, 1); C.sense = 1;
+  return C;
+}
+function shmJetSpinPts() {
+  const C = shjSpinC, n = SHJ.loop.samples, out = [];
+  if (C.off) return null;
+  for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + C.sense * SHJ.loop.arc * 2 * Math.PI * i / n; out.push({ x: C.x + C.r * Math.cos(a), y: C.y + C.r * Math.sin(a) }); }
+  return out;
+}
+// his finger's turn round the chest this frame, the arrows' way (rad; 0 under the floor or too near the middle)
+function shmJetCircle(m, g, dt) {
+  const c = shmJetSpinC(m), L = SHJ.loop;
+  if (c.off || !g.touch || g.down) { m.spinLast = null; return 0; }
+  const dx = g.now.x - c.x, dy = g.now.y - c.y;
+  if (Math.hypot(dx, dy) < L.minR) { m.spinLast = null; return 0; }
+  const a = Math.atan2(dy, dx);
+  if (m.spinLast === null) { m.spinLast = a; return 0; }
+  let d = a - m.spinLast; m.spinLast = a;
+  while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  const w = d * c.sense;
+  return w / Math.max(dt, 1e-6) >= L.minW ? w : 0;
+}
+// a drag TO (a tool): carried with the finger in the plane facing him, at its own depth (raw, his orbiter's frame)
+const shjCamR = new THREE.Vector3(), shjCamU = new THREE.Vector3();
+function shmJetCarry(m, p, g) {
+  camera.updateMatrixWorld();
+  shjCamR.setFromMatrixColumn(camera.matrixWorld, 0); shjCamU.setFromMatrixColumn(camera.matrixWorld, 1);
+  const w = shmShipW(p, shjA), mpp = shmPxSize(w, 1) / shScale();
+  shjB.copy(shjCamR).multiplyScalar(g.dx * mpp).addScaledVector(shjCamU, -g.dy * mpp);
+  shjQ.copy(sh.Q).invert(); shjB.applyQuaternion(shjQ);
+  p.add(shjB);
+  // (never carried into the astronaut: held off `keep` m from their chest)
+  const ch = shjC.copy(m.astP).add(shjE.set(0, SHJA.chest, 0)), d = p.distanceTo(ch), keep = SHJ.tools.size * 1.4;
+  if (d < keep) p.sub(ch).multiplyScalar(keep / Math.max(d, 1e-3)).add(ch);
+}
+const shjPx = { x: 0, y: 0 }, shjPx2 = { x: 0, y: 0 };
+function shmJetSnapNear(a, b, k) { shmPx(shmShipW(a, shjA), shjPx); shmPx(shmShipW(b, shjB), shjPx2); return !shjPx.off && !shjPx2.off && Math.hypot(shjPx.x - shjPx2.x, shjPx.y - shjPx2.y) <= k * mkHitR(); }
+function shmJetToolSnap(m, i) { if (m.tlIn[i] || m.tlSnap[i]) return; m.tlSnap[i] = { from: m.tlP[i].clone(), t: 0 }; if (m.tlHeld === i) m.tlHeld = -1; }
+function shmJetToolsFrame(m, g, dt) {
+  const T = SHJ.tools;
+  for (let i = 0; i < 3; i++) {
+    const S = m.tlSnap[i]; if (!S) continue;
+    S.t += dt; mkSnapAt(S.from, shmJetSlot(i, shjA), S.t, T.snapT, m.tlP[i]);
+    if (S.t >= T.snapT) { shmJetSlot(i, m.tlP[i]); m.tlIn[i] = true; m.tlSnap[i] = null; m.sounds.pop++; deepPop(); ringNote(2 + i); }
+  }
+  if (mkCarried(m.k, g)) return false;
+  if (g.down) { m.tlHeld = -1; const ts = shmJetRows[SHJI.tools].targets(m), j = mkNearest(ts, g.land.x, g.land.y); if (j === 0) m.tlHeld = shmJetToolNext(m); }
+  const i = m.tlHeld;
+  if (i < 0) return false;
+  if (g.up || !g.touch) {
+    m.tlHeld = -1;
+    if (shmJetSnapNear(m.tlP[i], shmJetSockApp(shjD), T.snapK)) shmJetToolSnap(m, i);
+    return false;
+  }
+  if (!g.dx && !g.dy) return true;
+  m.tlMoved[i] = true; shmJetCarry(m, m.tlP[i], g);
+  return true;
+}
+// the window's wipe: from the dust's front (where it is wiped to) to the window's far side
+const shjAx = { x0: 0, y0: 0, x1: 0, y1: 0, len: 0, ux: 0, uy: 0, off: true }, shjWa = new THREE.Vector3(), shjWb = new THREE.Vector3();
+function shmJetWinAxisRaw(m) { return shmTelAxisW(shmShipW(shmJetWinL(m.wipe, shjC), shjWa), shmShipW(shmJetWinL(1, shjD), shjWb), shjAx); }
+function shmJetWinAxis(m) { return shmJetAxisOn(m, shmJetWinAxisRaw(m)); }
+// the cities: where the Earth step's camera (as framed) sees the Earth at `ndc` of its picture -- kept from his middle
+function shmJetCities(m) {
+  const B = sh.built; if (!B || !B.earth || !m.cP) return null;
+  const E = SH.earth, C = B.earth.position, out = [], pos = shjC.copy(sh.P).add(m.tP), fwd = shjD.copy(m.tL).sub(m.tP).normalize();
+  const up = shjE.set(0, 1, 0).applyQuaternion(m.camQ), rt = shjF.crossVectors(fwd, up).normalize(); up.crossVectors(rt, fwd).normalize();
+  const tv = Math.tan(camera.fov * DEG / 2), th = tv * camera.aspect, K = SHJ.earth, s = shScale();
+  // (a sight from the framed camera: where it meets the Earth (game m along it), or -1 if it misses it or passes the
+  // orbiter's hull or the astronaut on the way -- tested in his frame against the raw boxes)
+  const inv = shjQ.copy(sh.Q).invert(), o0 = shmShipW(shjB.set(0, 0, 0), new THREE.Vector3()), p = pos.clone().sub(o0).applyQuaternion(inv).multiplyScalar(1 / s);
+  const ab = K.astroBox, ax = SHJ.earth.astro, boxes = K.hull.concat([[[ax[0] + ab[0][0], ax[1] + ab[0][1], ax[2] + ab[0][2]], [ax[0] + ab[1][0], ax[1] + ab[1][1], ax[2] + ab[1][2]]]]);
+  let pad = K.pad;
+  const sight = (nx, ny, hull) => {
+    const dir = shjA.copy(fwd).addScaledVector(rt, nx * th).addScaledVector(up, ny * tv).normalize();
+    const oc = shjB.copy(pos).sub(C), b = oc.dot(dir), c = oc.lengthSq() - E.r * E.r, disc = b * b - c;
+    if (disc < 0) return null;
+    const t = -b - Math.sqrt(disc), d = dir.clone().applyQuaternion(inv), tr = t / s;
+    if (hull) for (const [lo, hi] of boxes) {
+      let t0 = 0, t1 = tr, ok = true;
+      for (const k of ["x", "y", "z"]) {
+        if (Math.abs(d[k]) < 1e-9) { if (p[k] < lo["xyz".indexOf(k)] - pad || p[k] > hi["xyz".indexOf(k)] + pad) { ok = false; break; } continue; }
+        let a0 = (lo["xyz".indexOf(k)] - pad - p[k]) / d[k], a1 = (hi["xyz".indexOf(k)] + pad - p[k]) / d[k]; if (a0 > a1) { const q = a0; a0 = a1; a1 = q; }
+        t0 = Math.max(t0, a0); t1 = Math.min(t1, a1); if (t0 > t1) { ok = false; break; }
+      }
+      if (ok) return null;   // (it passes this box)
+    }
+    return dir.clone().multiplyScalar(t * 0.995).add(pos).sub(sh.P);
+  };
+  // the candidates inside the picture, the nearest clear one to each city's own spot, apart from the others
+  const R = shmResRect(), cand = [];
+  for (let nx = R.x0; nx <= R.x1 + 1e-9; nx += K.step) for (let ny = R.y0; ny <= R.y1 + 1e-9; ny += K.step) cand.push([nx, ny]);
+  const px = (q) => [(q[0] + 1) / 2 * innerWidth, (1 - q[1]) / 2 * innerHeight];
+  // (the clearance steps down -- `pad`, half, none -- until all three find a clear sight; failing that, their own spots)
+  for (const pk of [1, 0.5, 0]) {
+    pad = K.pad * pk; const chosen = [];
+    for (const want of K.ndc) {
+      const order = cand.slice().sort((a, b) => Math.hypot(a[0] - want[0], (a[1] - want[1]) / camera.aspect) - Math.hypot(b[0] - want[0], (b[1] - want[1]) / camera.aspect));
+      for (const q of order) {
+        const qp = px(q); if (chosen.some(c => Math.hypot(c.px[0] - qp[0], c.px[1] - qp[1]) < K.gap)) continue;
+        const w = sight(q[0], q[1], true); if (w) { chosen.push({ w, px: qp }); break; }
+      }
+    }
+    if (chosen.length === K.ndc.length) return chosen.map(c => c.w);
+  }
+  for (const want of K.ndc) { const w = sight(want[0], want[1], false); if (!w) return null; out.push(w); }
+  return out;
+}
+// THE SUNRISE: from where the step's camera is (framed), the way along its look turned level (and `az` round), down to
+// the Earth's edge from there (`delta`); the sun `dist` off at `el` deg above that edge
+function shmJetSunBase(m) {
+  const B = sh.built; if (!B || !B.earth || !m.cP) return null;
+  const E = SH.earth, pos = shjC.copy(sh.P).add(m.tP), fwd = shjD.copy(m.tL).sub(m.tP);
+  fwd.y = 0; if (fwd.lengthSq() < 1e-9) fwd.set(0, 0, -1); fwd.normalize().applyAxisAngle(shjY, SHJ.sunrise.az * DEG);
+  const H = Math.max(1, pos.distanceTo(B.earth.position) - E.r), delta = Math.acos(E.r / (E.r + H));
+  return { cam: m.tP.clone(), dir: fwd.clone(), delta };
+}
+function shmJetSunW(m, el, dist, out) { const S = m.sunBase; const a = el * DEG - S.delta; return out.copy(S.dir).multiplyScalar(Math.cos(a)).add(shjE.set(0, Math.sin(a), 0)).normalize().multiplyScalar(dist).add(sh.P).add(S.cam); }
+
+const shmJetRows = [
+  { key: "clip", icon: SHJ_ICON.clip, gesture: "tap", pay: SHJ.clip.pay,
+    frame(m, g) { const ts = shmJetRows[SHJI.clip].targets(m), i = mkTap(m.k, g, ts); if (i < 0) return false; m.clip = true; return true; },
+    assist(m, dt) { shmJetAssistTap(m, dt, SHJ.clip.assist, () => { m.clip = true; }); },
+    done(m) { return m.clip; },
+    end(m) { m.clip = true; m.clipT = SHJ.clip.pay; },
+    onDone(m) { m.clipT = 0; m.sounds.click++; ringNote(3); },
+    targets(m) { const ts = shmJetTs(m); shmJetTsAt(m, 0, shmShipW(shjHook, shjB), SHJ.clip.r); return ts; },
+    ghost: shmJetTapGhost, cue: mkCueTap,
+    assistTime() { return SHJ.clip.assist; } },
+  { key: "go", icon: SHJ_ICON.go, gesture: "tap", pay: SHJ.go.pay,
+    frame(m, g) { const ts = shmJetRows[SHJI.go].targets(m), i = mkTap(m.k, g, ts); if (i < 0) return false; m.lit = true; return true; },
+    assist(m, dt) { shmJetAssistTap(m, dt, SHJ.go.assist, () => { m.lit = true; }); },
+    done(m) { return m.lit; },
+    end(m) { m.lit = true; },
+    onDone(m) { m.sounds.whoosh++; whoosh(); },
+    targets(m) { const ts = shmJetTs(m); shmJetTsAt(m, 0, shmJetChestW(m, shjB), SHJ.go.r); return ts; },
+    ghost: shmJetTapGhost, cue: mkCueTap,
+    assistTime() { return SHJ.go.assist; } },
+  shmJetPathRow("hoops", SHJ_ICON.hoops),
+  { key: "wave", icon: SHJ_ICON.wave, gesture: "tap", pay: SHJ.wave.pay,
+    frame(m, g) { const ts = shmJetRows[SHJI.wave].targets(m), i = mkTap(m.k, g, ts); if (i < 0) return false; m.waved = true; return true; },
+    assist(m, dt) { shmJetAssistTap(m, dt, SHJ.wave.assist, () => { m.waved = true; }); },
+    done(m) { return m.waved; },
+    end(m) { m.waved = true; m.waveT = SHJ.wave.pay; },
+    onDone(m) { m.waveT = 0; m.sounds.wave++; satBeep(); },
+    targets(m) { const ts = shmJetTs(m); shmJetTsAt(m, 0, shmShipW(shmJetPodAt(m, shjA), shjB), SHJ.wave.r); return ts; },
+    ghost: shmJetTapGhost, cue: mkCueTap,
+    assistTime() { return SHJ.wave.assist; } },
+  { key: "window", icon: SHJ_ICON.window, gesture: "drag", pay: SHJ.window.pay,
+    enter(m) { mkCarryBegin(m.k); },
+    frame(m, g, dt) { if (m.wipe >= 1) return false; if (mkCarried(m.k, g)) return false; if (mkAlongStick(g, shmJetWinAxisRaw(m)) <= 0) return false; m.wipe = Math.min(1, m.wipe + SHJ.window.creep * dt); if (m.wipe > 1 - 1e-6) m.wipe = 1; return true; },
+    assist(m, dt) { m.wipe = Math.min(1, m.wipe + dt / SHJ.window.assist); if (m.wipe > 1 - 1e-6) m.wipe = 1; },
+    done(m) { return m.wipe >= 1; },
+    end(m) { m.wipe = 1; m.shineT = SHJ.window.pay; },
+    onDone(m) { m.shineT = 0; m.sounds.shine++; chime(); },
+    targets(m) { const ts = shmJetTs(m); if (m.wipe < 1) shmJetTsAt(m, 0, shmShipW(shmJetWinL(m.wipe, shjA), shjB), 0); return ts; },
+    ghost(m) { if (m.ts[0].off) return null; return shmTelPullGhost(shmJetWinAxis(m), 1 - m.wipe, SHJ.window.creep); },
+    cue(m, ts) { const t = ts && ts[0]; if (!t || t.off) return null; const ax = shmJetWinAxis(m); return ax.off ? null : mkCueAlong(t, ax, ax.len, m.wipe < 1); },
+    assistTime() { return SHJ.window.assist; } },
+  { key: "pilot", icon: SHJ_ICON.pilot, gesture: "tap", pay: SHJ.pilot.pay,
+    frame(m, g) { const ts = shmJetRows[SHJI.pilot].targets(m), i = mkTap(m.k, g, ts); if (i < 0) return false; m.pilot = true; return true; },
+    assist(m, dt) { shmJetAssistTap(m, dt, SHJ.pilot.assist, () => { m.pilot = true; }); },
+    done(m) { return m.pilot; },
+    end(m) { m.pilot = true; m.pilotT = SHJ.pilot.pay; },
+    onDone(m) { m.pilotT = 0; m.sounds.pilot++; satBeep(); },
+    targets(m) { const ts = shmJetTs(m); shmJetTsAt(m, 0, shmShipW(shjWinMid, shjB), SHJ.pilot.r); return ts; },
+    ghost: shmJetTapGhost, cue: mkCueTap,
+    assistTime() { return SHJ.pilot.assist; } },
+  { key: "tools", icon: SHJ_ICON.tools, gesture: "drag", pay: SHJ.tools.pay,
+    enter(m) { m.tlHeld = -1; mkCarryBegin(m.k); },
+    frame: shmJetToolsFrame,
+    assist(m, dt) {
+      const i = shmJetToolNext(m); if (i < 0) return;
+      if (m.aLastF !== frameCount - 1 || m.aTl !== i) { m.aFrom = m.tlP[i].clone(); m.aT = 0; m.aTl = i; }
+      m.aLastF = frameCount; m.aT += dt;
+      m.tlMoved[i] = true; m.tlP[i].copy(m.aFrom).lerp(shmJetSockApp(shjA), smoothstep(0, 1, clamp(m.aT / SHJ.tools.assist, 0, 1)));
+      if (m.aT >= SHJ.tools.assist) shmJetToolSnap(m, i);
+    },
+    done(m) { return m.tlIn[0] && m.tlIn[1] && m.tlIn[2]; },
+    end(m) { for (let i = 0; i < 3; i++) { shmJetSlot(i, m.tlP[i]); m.tlIn[i] = true; m.tlSnap[i] = null; } m.tlHeld = -1; },
+    onDone(m) { m.sounds.chime++; chime(); },
+    // (one tool at a time: the one he has, or the next -- each with its own cue)
+    targets(m) { const ts = shmJetTs(m), i = m.tlHeld >= 0 ? m.tlHeld : shmJetToolNext(m); if (i >= 0 && !m.tlSnap[i]) shmJetTsAt(m, 0, shmShipW(shmJetToolDrawn(m, i, shjA), shjB), 0); return ts; },
+    ghost(m) {
+      const i = shmJetToolNext(m); if (i < 0 || m.ts[0].off) return null;
+      shmPx(shmShipW(shmJetToolDrawn(m, i, shjTa), shjA), shjPx); shmPx(shmShipW(shmJetSockApp(shjB), shjC), shjPx2);
+      return shjPx.off || shjPx2.off ? null : { kind: "drag", x: shjPx.x, y: shjPx.y, tx: shjPx2.x, ty: shjPx2.y };
+    },
+    cue(m) {
+      const i = m.tlHeld >= 0 ? m.tlHeld : shmJetToolNext(m); if (i < 0 || m.tlSnap[i]) return null;
+      shmPx(shmShipW(shmJetToolDrawn(m, i, shjTa), shjA), shjPx); shmPx(shmShipW(shmJetSockApp(shjB), shjC), shjPx2);
+      return shjPx.off || shjPx2.off ? null : { kind: "to", handle: { x: shjPx.x, y: shjPx.y }, socket: { x: shjPx2.x, y: shjPx2.y }, ring: true };
+    },
+    assistTime() { return 3 * SHJ.tools.assist + SHJ.tools.snapT; } },
+  { key: "loop", icon: SHJ_ICON.loop, gesture: "drag", pay: SHJ.loop.pay,
+    enter(m) { m.spinLast = null; },
+    frame(m, g, dt) { const w = shmJetCircle(m, g, dt); if (!(w > 0)) return false; m.loop = Math.min(1, m.loop + w / (SHJ.loop.turns * 2 * Math.PI)); if (m.loop > 1 - 1e-6) m.loop = 1; return true; },
+    assist(m, dt) { m.loop = Math.min(1, m.loop + dt / SHJ.loop.assist); },
+    done(m) { return m.loop >= 1; },
+    end(m) { m.loop = 1; m.loopT = SHJ.loop.pay; },
+    onDone(m) { m.loopT = 0; m.sounds.chime++; chime(); ringNote(5); },
+    targets(m) { const ts = shmJetTs(m); shmJetTsAt(m, 0, shmJetChestW(m, shjB), 0); return ts; },
+    ghost(m) { if (m.ts[0].off) return null; shmJetSpinC(m); const pp = shmJetSpinPts(); return pp ? { kind: "pull", x: pp[0].x, y: pp[0].y, tx: pp[pp.length - 1].x, ty: pp[pp.length - 1].y, dur: SHJ.loop.arc * 2 * Math.PI / SHJ.loop.ghostW, path: pp } : null; },
+    cue(m) { if (m.ts[0].off) return null; shmJetSpinC(m); const pp = shmJetSpinPts(); return pp ? { kind: "along", run: m.loop < 1, track: { x0: pp[0].x, y0: pp[0].y, x1: pp[pp.length - 1].x, y1: pp[pp.length - 1].y, pts: pp } } : null; },
+    assistTime() { return SHJ.loop.assist; } },
+  shmJetPathRow("sparkles", SHJ_ICON.sparkles),
+  { key: "lights", icon: SHJ_ICON.lights, gesture: "tap", pay: SHJ.lights.pay,
+    frame(m, g) { const ts = shmJetRows[SHJI.lights].targets(m), i = mkTap(m.k, g, ts); if (i < 0) return false; shmJetLamp(m, i); return true; },
+    assist(m, dt) { shmJetAssistTap(m, dt, SHJ.lights.assist, () => { const i = m.lit2.indexOf(false); if (i >= 0) shmJetLamp(m, i); }); },
+    done(m) { return m.lit2.every(Boolean); },
+    end(m) { m.lit2 = [true, true, true]; m.lit2T = [SHJ.lights.pay, SHJ.lights.pay, SHJ.lights.pay]; },
+    onDone(m) { m.sounds.chime++; chime(); },
+    targets(m) { const ts = shmJetTs(m); for (let i = 0; i < 3; i++) if (!m.lit2[i]) shmJetTsAt(m, i, shmShipW(shjE.fromArray(SHJ.lights.at[i]), shjB), SHJ.lights.size); return ts; },
+    ghost: shmJetTapGhost, cue: mkCueTap,
+    assistTime() { return 3 * SHJ.lights.assist; } },
+  shmJetPathRow("tail", SHJ_ICON.tail, { onDone(m) { m.sounds.beep++; satBeep(); } }),
+  { key: "bell", icon: SHJ_ICON.bell, gesture: "tap", pay: SHJ.bell.pay,
+    frame(m, g) { const ts = shmJetRows[SHJI.bell].targets(m), i = mkTap(m.k, g, ts); if (i < 0) return false; shmJetDing(m); return true; },
+    assist(m, dt) { shmJetAssistTap(m, dt, SHJ.bell.assist, () => shmJetDing(m)); },
+    done(m) { return m.rung >= 3; },
+    end(m) { m.rung = 3; m.swingT = SHJ.bell.swingT; },
+    onDone(m) { m.sounds.chime++; chime(); },
+    targets(m) { const ts = shmJetTs(m); if (m.rung < 3) shmJetTsAt(m, 0, shmShipW(shjBell, shjB), SHJ.bell.hitR); return ts; },
+    ghost: shmJetTapGhost, cue: mkCueTap,
+    assistTime() { return 3 * SHJ.bell.assist; } },
+  shmJetPathRow("slalom", SHJ_ICON.slalom),
+  { key: "earth", icon: SHJ_ICON.earth, gesture: "tap", pay: SHJ.earth.pay,
+    frame(m, g) { const ts = shmJetRows[SHJI.earth].targets(m), i = mkTap(m.k, g, ts); if (i < 0) return false; shmJetLight(m, i); return true; },
+    assist(m, dt) { shmJetAssistTap(m, dt, SHJ.earth.assist, () => { const i = m.city.indexOf(false); if (i >= 0) shmJetLight(m, i); }); },
+    done(m) { return m.city.every(Boolean); },
+    end(m) { m.city = [true, true, true]; m.cityT = [SHJ.earth.pay, SHJ.earth.pay, SHJ.earth.pay]; },
+    onDone(m) { m.sounds.chime++; chime(); },
+    targets(m) { const ts = shmJetTs(m); if (m.cityW) for (let i = 0; i < 3; i++) if (!m.city[i]) shmJetTsAt(m, i, shjB.copy(sh.P).add(m.cityW[i]), 0); return ts; },
+    ghost: shmJetTapGhost, cue: mkCueTap,
+    assistTime() { return 3 * SHJ.earth.assist; } },
+  shmJetPathRow("stars", SHJ_ICON.stars, { onDone(m) { m.starT = 0; m.sounds.chime++; chime(); } }),
+  { key: "comet", icon: SHJ_ICON.comet, gesture: "tap", pay: SHJ.comet.pay,
+    frame(m, g) { const ts = shmJetRows[SHJI.comet].targets(m), i = mkTap(m.k, g, ts); if (i < 0) return false; m.comet = true; return true; },
+    assist(m, dt) { shmJetAssistTap(m, dt, SHJ.comet.assist, () => { m.comet = true; }); },
+    done(m) { return m.comet; },
+    end(m) { m.comet = true; m.cometT = SHJ.comet.pay; },
+    onDone(m) { m.cometT = 0; m.sounds.comet++; whoosh(); },
+    targets(m) { const ts = shmJetTs(m); shmJetTsAt(m, 0, shmShipW(shmJetCometAt(m, shjA), shjB), 0); return ts; },
+    ghost: shmJetTapGhost, cue: mkCueTap,
+    assistTime() { return SHJ.comet.assist; } },
+  shmJetPathRow("swoop", SHJ_ICON.swoop),
+  { key: "land", icon: SHJ_ICON.land, gesture: "hold", pay: SHJ.land.pay,
+    frame(m, g, dt) { if (!g.touch) return false; const ts = shmJetRows[SHJI.land].targets(m); if (mkHold(m.k, g, ts) < 0) return false; m.land = Math.min(1, m.land + SHJ.land.rate * dt); if (m.land > 1 - 1e-6) m.land = 1; return true; },
+    assist(m, dt) { m.land = Math.min(1, m.land + dt / SHJ.land.assist); },
+    done(m) { return m.land >= 1; },
+    end(m) { m.land = 1; m.landT = SHJ.land.pay; m.atHome = true; },
+    onDone(m) { m.landT = 0; m.atHome = true; m.sounds.land++; thunk(); },
+    targets(m) { const ts = shmJetTs(m); shmJetTsAt(m, 0, shmJetChestW(m, shjB), SHJ.land.r); return ts; },
+    ghost(m) { const t = m.ts[0]; return t.off ? null : { kind: "hold", x: t.x, y: t.y }; },
+    cue(m, ts) { const c = mkCueHold(ts, m.land); if (c) c.r = ts[0].r; return c; },
+    assistTime() { return SHJ.land.assist; } },
+  { key: "sunrise", icon: SHJ_ICON.sunrise, gesture: "tap", pay: SHJ.sunrise.pay,
+    frame(m, g) { const ts = shmJetRows[SHJI.sunrise].targets(m), i = mkTap(m.k, g, ts); if (i < 0) return false; m.sun = true; return true; },
+    assist(m, dt) { shmJetAssistTap(m, dt, SHJ.sunrise.assist, () => { m.sun = true; }); },
+    done(m) { return m.sun; },
+    end(m) { m.sun = true; },
+    onDone(m) { m.sunT = 0; m.sounds.chord++; chime(); ringNote(5); ringNote(7); },
+    targets(m) { const ts = shmJetTs(m); if (m.sunBase) shmJetTsAt(m, 0, shmJetSunW(m, SHJ.sunrise.glintEl, SHJ.sunrise.dist, shjB), 0); return ts; },
+    ghost: shmJetTapGhost, cue: mkCueTap,
+    assistTime() { return SHJ.sunrise.assist; } },
+];
+function shmJetDing(m) { if (m.rung >= 3) return; m.rung++; m.swingT = 0; m.sounds.ding++; ringNote(3 + m.rung); }
+function shmJetLamp(m, i) { if (m.lit2[i]) return; m.lit2[i] = true; m.lit2T[i] = 0; m.sounds.lamp++; ringNote(3 + i); }
+function shmJetLight(m, i) { if (m.city[i]) return; m.city[i] = true; m.cityT[i] = 0; m.sounds.light++; ringNote(2 + i); }
+// the exact hands-off time of the whole act (the kit's sum)
+function shmJetHandsOff() { return mkHandsOff(shmJetRows); }
+
+// ---- every frame ------------------------------------------------------------------------------------------------
+function shmJetFrame(m, dt) {
+  m.t += dt;
+  if (m.carried && !state.touching) m.carried = false;
+  if (shmCamCut()) shm.camW = 1;
+  if (m.step !== "home") {
+    const was = m.k.i + "/" + m.k.phase;
+    mkFrame(m, m.k, dt);
+    m.step = m.k.fin ? "done" : SHJ_STEPS[m.k.i];
+    if (was !== m.k.i + "/" + m.k.phase) flags.shmStep = m.step;
+    if (m.k.fin && !m.fin) {
+      m.fin = true; m.finT = 0; m.given = true; m.dragHeld = !!state.touching;
+      m.frameP = sh.P.clone();
+      flags.shmPayoffs = (flags.shmPayoffs || 0) + 1;
+    }
+  }
+  if (m.fin) m.finT += dt;
+  if (m.dragHeld && !state.touching) m.dragHeld = false;
+  // what moves by itself: the clip's flash, the hoops', the wave, the shine, the loop's end, the sparkles and the
+  // stars lit as the way passes them, the bell's swing, the cities, the landing ring, the sun
+  const R = SHJ, up = (k, T) => { if (m[k] >= 0 && m[k] < T) m[k] = Math.min(T, m[k] + dt); };
+  up("clipT", R.clip.pay); up("waveT", R.wave.pay); up("shineT", R.window.pay); up("pilotT", R.pilot.pay); up("cometT", R.comet.pay);
+  for (let j = 0; j < 3; j++) if (m.lit2T[j] >= 0 && m.lit2T[j] < R.lights.pay) m.lit2T[j] = Math.min(R.lights.pay, m.lit2T[j] + dt);
+  const sl = m.P.slalom.u;
+  for (let j = 0; j < 3; j++) { if (m.gateT[j] < 0 && sl >= R.slalom.at[j] - 1e-9) { m.gateT[j] = 0; if (m.step === "slalom") { m.sounds.gate++; ringNote(2 + j); } } if (m.gateT[j] >= 0 && m.gateT[j] < R.slalom.pay) m.gateT[j] = Math.min(R.slalom.pay, m.gateT[j] + dt); } up("loopT", R.loop.pay); up("swingT", R.bell.swingT); up("starT", R.stars.pay); up("landT", R.land.pay);
+  if (m.sunT >= 0) m.sunT += dt;
+  for (let j = 0; j < 4; j++) if (m.hoopT[j] >= 0 && m.hoopT[j] < R.hoops.pay) m.hoopT[j] = Math.min(R.hoops.pay, m.hoopT[j] + dt);
+  for (let j = 0; j < 3; j++) if (m.cityT[j] >= 0 && m.cityT[j] < R.earth.pay) m.cityT[j] = Math.min(R.earth.pay, m.cityT[j] + dt);
+  const sp = m.P.sparkles.u;
+  for (let j = 0; j < 5; j++) { if (!m.spGot[j] && sp >= R.sparkles.at[j] - 1e-9) { m.spGot[j] = true; m.spT[j] = 0; if (m.step === "sparkles") { m.sounds.sparkle++; ringNote(1 + j); } } if (m.spT[j] >= 0 && m.spT[j] < R.sparkles.pay) m.spT[j] = Math.min(R.sparkles.pay, m.spT[j] + dt); }
+  const su = shmJetStarU(), st = m.P.stars.u;
+  for (let j = 0; j < su.length; j++) if (!m.starLit[j] && st >= su[j] - 1e-6 && (j > 0 || m.k.i >= SHJI.stars)) { m.starLit[j] = true; if (m.step === "stars") { m.sounds.star++; ringNote(2 + j); } }
+  shmJetBody(m);
+  if (sh.w && (sh.phase === "reentry" || sh.phase === "glide" || sh.phase === "final" || sh.phase === "rollout" || sh.phase === "stopped")) m.gone = true;
+  shmJetCamFrame(m, dt);
+  shmJetDraw(m);
+}
+// where the astronaut is (feet, raw) and how they are turned (the loop), from the act's state; the tools floating
+function shmJetBody(m) {
+  const i = m.k.fin ? SHJN : m.k.i, pay = m.k.phase === "pay", home = m.step === "home";
+  const pk = (T) => pay ? smoothstep(0, 1, clamp(m.k.payT / T, 0, 1)) : 0;
+  // (a glide in a step's payoff: over its last `share` of the payoff)
+  const glide = (a, b, T, share) => m.astP.copy(a).lerp(b, pay ? smoothstep(0, 1, clamp((m.k.payT - T * (1 - share)) / (T * share), 0, 1)) : 0);
+  if (home || m.atHome || i > SHJI.land) m.astP.copy(shjHome);
+  else if (i === SHJI.clip) m.astP.copy(shjHome);
+  else if (i === SHJI.go) m.astP.copy(shjHome).lerp(shjHover, pk(SHJ.go.pay));
+  else if (i === SHJI.hoops) shmJetCurveAt("hoops", m.P.hoops.u, m.astP);
+  else if (i === SHJI.wave) glide(shjHoopsEnd, shjWinAt, SHJ.wave.pay, 1 - SHJ.wave.waveT / SHJ.wave.pay);
+  else if (i === SHJI.window) m.astP.copy(shjWinAt);
+  else if (i === SHJI.pilot) glide(shjWinAt, shjToolsAt, SHJ.pilot.pay, 1 - SHJ.pilot.popT * 2 / SHJ.pilot.pay);
+  else if (i === SHJI.tools || i === SHJI.loop) m.astP.copy(shjToolsAt);
+  else if (i === SHJI.sparkles) shmJetCurveAt("sparkles", m.P.sparkles.u, m.astP);
+  else if (i === SHJI.lights) m.astP.copy(shjSparkEnd);
+  else if (i === SHJI.tail) shmJetCurveAt("tail", m.P.tail.u, m.astP);
+  else if (i === SHJI.bell) m.astP.copy(shjFin);
+  else if (i === SHJI.slalom) shmJetCurveAt("slalom", m.P.slalom.u, m.astP);
+  else if (i === SHJI.earth || i === SHJI.stars || i === SHJI.comet) m.astP.copy(shjEarthAt);
+  else if (i === SHJI.swoop) shmJetCurveAt("swoop", m.P.swoop.u, m.astP);
+  else if (i === SHJI.land) m.astP.copy(shjLandFrom).lerp(shjHome, smoothstep(0, 1, m.land));
+  // the loop: head over heels about their chest, once round by the end of its payoff
+  m.loopA = i === SHJI.loop && !home ? 2 * Math.PI * (pay ? m.loop + (1 - m.loop) * pk(SHJ.loop.pay) : m.loop * 0.8) : 0;
+  if (i === SHJI.loop && pay && m.k.payT >= SHJ.loop.pay - 1e-6) m.loopA = 0;
+  // the tools not yet his float by; one carried, in the box, or flying to it is where it is
+  for (let j = 0; j < 3; j++) if (!m.tlMoved[j] && !m.tlIn[j] && !m.tlSnap[j] && m.tlHeld !== j) shmJetToolHome(m, j, m.tlP[j]);
+}
+// the kit's displays for this frame (none in pieces, after the house or the end)
+function shmJetDraw(m) {
+  if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  mkDraw(m, m.k, state.gameT || 0);
+  mkSightShow(false);
+}
+// the harness's staging door: this flight's ride put at step n (1-based) -- never called by the game
+function shmJetStage(n) {
+  const m = sh.m;
+  if (!m || m.key !== "jetride") return false;
+  if (!shmKitStage("jetride", n, SHJ_STEPS)) return false;
+  shmJetBody(sh.m);
+  return true;
+}
+// THE HOUSE, at any step: the kit gone that frame; the astronaut put straight back home in the bay (never left outside);
+// what floats out there left where it is (taken away once out of his picture)
+function shmJetSkip(m) {
+  mkHide();
+  m.frameP = sh.P.clone();
+  m.astP.copy(shjHome); m.atHome = true; m.loopA = 0; m.tlHeld = -1;
+  for (const k of SHJ_PATHS) m.P[k].snapT = -1;
+  m.step = "home"; m.skipT0 = m.t;
+  m.dragHeld = false;
+}
+function shmJetDragMine(m) { return (!m.skipped && !m.given) || m.dragHeld; }
+function shmJetCamW(m) { return !m.skipped && m.step !== "home" && !m.fin ? (state.touching ? shm.camW : 1) : 0; }
+function shmJetAft(m) { return !m.skipped && m.step !== "home" && !m.fin; }
+function shmJetHouseCalm(m) { return !m.given && m.step !== "home"; }
+function shmJetCamHeld(m) { return !m.skipped && m.step !== "home" && !m.fin && !!state.touching; }
+function shmJetDoors(m) { return Math.max(smoothstep(TUNE.shuttle.doorsAfter, TUNE.shuttle.doorsAfter + TUNE.shuttle.doorsT, sh.ot), smoothstep(0, SHJ.doorsT, m.T)); }
+// (Q-44 j, the dock's) the world below not drawn under the act's camera in orbit
+function shmJetWorld() { const m = sh.m; return !!(m && m.key === "jetride" && !state.exploding && sh.phase === "orbit" && m.step !== "home" && !m.fin && (shmAftView() || (!!state.viewChase && shm.camW > 0))); }
+
+// ---- THE CAMERAS (the rescue's, A1): a step's framing measured ONCE as it begins, over everything it will move ---------
+function shmJetCamPts(m, key) {
+  shdCamN = 0;
+  // (his orbiter's frame: the act's frame is it, as the act began -- his look is held through the act)
+  const ball = (c, r) => shmDockCamBall(m, c, r), ch = SHJA.chest;
+  const astro = (feet, r) => ball(shjC.copy(feet).add(shjE.set(0, ch, 0)), r || 1.3);
+  const path = (k, r) => { for (let i = 0; i <= 8; i++) astro(shmJetCurveAt(k, i / 8, shjD), r || 1.2); };
+  if (key === "clip") { astro(shjHome, 1.6); ball(shjHook, 0.9); }
+  else if (key === "go") { astro(shjHome, 1.4); astro(shjHover, 1.4); }
+  else if (key === "hoops") { path("hoops", 1.2); for (const r of SHJ.hoops.legs) astro(shmJetCurveAt("hoops", r, shjD), SHJ.hoops.hoopR + 0.3); }
+  else if (key === "wave") { astro(shjHoopsEnd, 1.3); ball(shmJetPodAt(null, shjD), SHJ.wave.size + 0.4); astro(shjWinAt, 1.2); }
+  else if (key === "window") { astro(shjWinAt, 1.2); for (const u of [0, 1]) ball(shmJetWinL(u, shjD), 0.6); astro(shjToolsAt, 1.0); }
+  else if (key === "pilot") { astro(shjWinAt, 1.2); ball(shjPilot, SHJ.pilot.r); astro(shjToolsAt, 1.0); }
+  else if (key === "lights") { astro(shjSparkEnd, 1.2); for (const p of SHJ.lights.at) ball(shjD.fromArray(p), 0.7); }
+  else if (key === "slalom") { path("slalom", 1.2); }
+  else if (key === "comet") { astro(shjEarthAt, 1.4); ball(shjComet, 1.6); }
+  else if (key === "tools") { astro(shjToolsAt, 1.2); for (let i = 0; i < 3; i++) ball(shmJetToolHome(null, i, shjD), SHJ.tools.size + SHJ.tools.bob); ball(shjBox, 1.0); }
+  else if (key === "loop") astro(shjToolsAt, SHJ.loop.ringR + 0.4);
+  else if (key === "sparkles") path("sparkles", 1.3);
+  else if (key === "tail") { path("tail", 1.2); ball(shjBell, 0.8); }
+  else if (key === "bell") { astro(shjFin, 1.2); ball(shjBell, 0.9); astro(shjEarthAt, 1.0); }
+  else if (key === "earth") { astro(shjEarthAt, 1.6); }
+  else if (key === "stars") { astro(shjEarthAt, 1.4); for (const p of SHJ.stars.pts) ball(shjD.fromArray(p), 1.6); }
+  else if (key === "swoop") { path("swoop", 1.2); astro(shmJetCurveAt("swoop", SHJ.swoop.legs[0], shjD), SHJ.hoops.hoopR + 0.3); }
+  else if (key === "land") { astro(shjLandFrom, 1.6); astro(shjHome, 1.6); }
+  else if (key === "sunrise") { astro(shjHome, SHJ.sunrise.frameR); }
+  return shdCamPts.slice(0, shdCamN);
+}
+const shjRectN = { x0: 0, x1: 0, y0: 0, y1: 0 };
+const shjFwd = new THREE.Vector3(), shjUp = new THREE.Vector3(), shjPos = new THREE.Vector3(), shjLook = new THREE.Vector3(), shjCamL0 = new THREE.Vector3();
+function shmJetCamFrame(m, dt) {
+  const chase = !!state.viewChase;
+  if (m.step === "home" || m.fin) { m.cSnap = true; return; }
+  const rp = shmRectPx(true), key = SHJ_STEPS[m.k.i], ckey = key + "/" + (chase ? 1 : 0) + "/" + innerWidth + "x" + innerHeight + "/" + Math.round(rp.x0) + "," + Math.round(rp.y0) + "," + Math.round(rp.x1) + "," + Math.round(rp.y1);
+  if (ckey !== m.camKey) {
+    m.camKey = ckey;
+    if (shmCamCut()) m.cSnap = true;
+    const V = SHJ.cam.views[key][chase ? 0 : 1], q = m.camQ;
+    shjUp.set(0, 1, 0).applyQuaternion(q);
+    const e = V[0] * DEG, az = V[1] * DEG;
+    shjFwd.set(-Math.sin(az) * Math.cos(e), -Math.sin(e), -Math.cos(az) * Math.cos(e)).applyQuaternion(q);
+    const r = shmResRect(); shjRectN.x0 = r.x0; shjRectN.x1 = r.x1; shjRectN.y0 = r.y0; shjRectN.y1 = r.y1;
+    // (the sunrise: his orbiter in the lower part of the picture, the Earth's edge and the sky over it)
+    if (key === "sunrise") shjRectN.y1 = shjRectN.y0 + (shjRectN.y1 - shjRectN.y0) * SHJ.sunrise.fitTop;
+    let pts = shmJetCamPts(m, key);
+    // (the Earth: the astronaut in the picture, the camera looking down past them `ahead` m on to the Earth)
+    if (key === "earth") { const a = shjA.copy(shjEarthAt).add(shjE.set(0, SHJA.chest, 0)); shmActW(a, shjB, m); shjB.addScaledVector(shjFwd, SHJ.earth.ahead * shScale()); for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) shmDockCamAdd(m, shjC.copy(a).add(shjD.set(x, y, z).multiplyScalar(1.2))); pts = shdCamPts.slice(0, shdCamN); }
+    shmDockFit(shjFwd, shjUp, pts, shjRectN, shjPos, shjLook, SHJ.cam.passes, SHJ.cam.fill, SHJ.cam.near * shScale());
+    const o = m.frameP || sh.P;
+    m.tP.copy(shjPos).sub(o); m.tL.copy(shjLook).sub(o);
+    if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
+    // (what the step's camera decides: where the cities lie on the Earth, where the sun will rise)
+    if (key === "earth") m.cityW = shmJetCities(m) || m.cityW;
+    if (key === "sunrise") m.sunBase = shmJetSunBase(m) || m.sunBase;
+  }
+  if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+}
+function shmJetChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
+function shmJetSeat(m, dt) {
+  if (!m.cP) shmJetCamFrame(m, dt);
+  camera.position.copy(sh.P).add(m.cP);
+  camera.up.set(0, 1, 0).applyQuaternion(m.camQ);
+  camera.lookAt(shjCamL0.copy(sh.P).add(m.cL));
+}
+
+// ---- built once, on the act's own stream ---------------------------------------------------------------------------
+function shmJetBandTex() {
+  const c = document.createElement("canvas"); c.width = 16; c.height = 128;
+  const g = c.getContext("2d"); if (!g) return null;
+  const gr = g.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, "rgba(255,178,74,0)"); gr.addColorStop(0.42, "rgba(255,200,110,0.55)"); gr.addColorStop(0.5, "rgba(255,240,200,1)"); gr.addColorStop(0.58, "rgba(255,200,110,0.55)"); gr.addColorStop(1, "rgba(255,178,74,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 16, 128);
+  return new THREE.CanvasTexture(c);
+}
+function shmJetEnsure() {
+  return shmJetSeeded(() => {
+    const B = {}, place = shdPlace, J = SHJ.jet, KJ = J.colors;
+    // THE ASTRONAUT (the telescope's figure) in a group turned head over heels for the loop; the jetpack on their back
+    // (its lamps and its flame), and a waving arm
+    B.astro = new THREE.Group(); B.astro.name = "shmJetAstronaut"; B.astro.visible = false; scene.add(B.astro);
+    B.body = new THREE.Mesh(shmResAstroGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: SHJA.glow })); B.body.name = "shmJetBody"; B.astro.add(B.body);
+    B.jet = new THREE.Mesh(shmDockMerge([[place(new THREE.BoxGeometry(J.w, J.h, J.d), 0, J.y, -0.45 - J.d / 2), KJ.pack], [place(new THREE.BoxGeometry(J.w * 1.1, 0.1, J.d * 1.1), 0, J.y + J.h / 2, -0.45 - J.d / 2), KJ.rail]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2e34 }));
+    B.jet.name = "shmJetJetpack"; B.astro.add(B.jet);
+    B.lampMat = new THREE.MeshBasicMaterial({ color: J.lampOff, fog: false });
+    B.astro.add(new THREE.Mesh(shmDockMerge([-1, 1].map(sx => [place(new THREE.SphereGeometry(0.08, 8, 6), sx * J.w * 0.3, J.y + J.h / 2 - 0.12, -0.45 - J.d - 0.02), 0xffffff])), B.lampMat));
+    B.flameMat = new THREE.MeshBasicMaterial({ color: KJ.flame, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    B.flame = new THREE.Mesh(place(new THREE.ConeGeometry(0.16, 1, 10, 1, true), 0, -0.5, 0, Math.PI), B.flameMat); B.flame.name = "shmJetFlame";
+    B.flame.position.set(0, J.y - J.h / 2, -0.45 - J.d / 2); B.astro.add(B.flame);
+    B.arm = new THREE.Group(); B.arm.name = "shmJetArm"; B.arm.position.set(-0.32, SHJA.h * 0.74, 0.02); B.astro.add(B.arm);
+    B.arm.add(new THREE.Mesh(shmDockMerge([[place(new THREE.CylinderGeometry(0.1, 0.11, 0.62, 8), 0, 0.31, 0), SHJA.colors.suit], [place(new THREE.SphereGeometry(0.13, 8, 6), 0, 0.66, 0), SHJA.colors.suit]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: SHJA.glow })));
+    B.arm.visible = false;
+    // THE TETHER (a slack line of pieces from the hook to the waist) and its post, the hook (yellow, green once clipped)
+    const T = SHJ.tether, sg = place(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), 0, 0.5, 0), tm = new THREE.MeshBasicMaterial({ color: T.color, fog: false });
+    B.tether = new THREE.Group(); B.tether.name = "shmJetTether"; B.tether.visible = false; scene.add(B.tether);
+    B.segs = []; for (let j = 0; j < T.segs; j++) { const o = new THREE.Mesh(sg, tm); B.tether.add(o); B.segs.push(o); }
+    const PO = SHJ.post;
+    B.post = new THREE.Mesh(place(new THREE.CylinderGeometry(0.12, 0.16, PO.h, 8), 0, PO.h / 2, 0), new THREE.MeshLambertMaterial({ color: PO.colors.post, emissive: 0x2a2006 })); B.post.name = "shmJetPost"; B.post.visible = false; scene.add(B.post);
+    B.hookMat = new THREE.MeshLambertMaterial({ color: PO.colors.off, emissive: 0x2a2006 });
+    B.hook = new THREE.Mesh(new THREE.TorusGeometry(PO.hook, 0.05, 6, 16), B.hookMat); B.hook.name = "shmJetHook"; B.hook.visible = false; scene.add(B.hook);
+    // THE HOOPS (three on the way out, one on the swoop home)
+    const hg = new THREE.TorusGeometry(SHJ.hoops.hoopR, 0.07, 8, 32);
+    B.hoops = [0, 1, 2, 3].map(k => { const o = new THREE.Mesh(hg, new THREE.MeshBasicMaterial({ color: SHJ.hoops.color, fog: false, transparent: true })); o.name = "shmJetHoop" + k; o.visible = false; scene.add(o); return o; });
+    // THE CAMERA POD (a little white box with a lens, a lamp and two small blue wings)
+    const W = SHJ.wave, KW = W.colors, ps = W.size;
+    B.pod = new THREE.Group(); B.pod.name = "shmJetPod"; B.pod.visible = false; scene.add(B.pod);
+    B.pod.add(new THREE.Mesh(shmDockMerge([[new THREE.BoxGeometry(ps, ps * 0.75, ps * 0.8), KW.body], [place(new THREE.CylinderGeometry(ps * 0.24, ps * 0.28, ps * 0.3, 12), 0, 0, ps * 0.5, Math.PI / 2), KW.lens], [place(new THREE.BoxGeometry(ps * 0.7, 0.04, ps * 0.5), ps * 0.85, 0, 0), KW.wing], [place(new THREE.BoxGeometry(ps * 0.7, 0.04, ps * 0.5), -ps * 0.85, 0, 0), KW.wing]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2e34 })));
+    B.podLamp = new THREE.MeshBasicMaterial({ color: KW.lamp, fog: false });
+    const pl = new THREE.Mesh(new THREE.SphereGeometry(ps * 0.13, 8, 6), B.podLamp); pl.position.set(ps * 0.3, ps * 0.42, ps * 0.2); B.pod.add(pl);
+    // THE WINDOW'S DUST (a slab on the window from the wiped front to its far side) and its shine
+    const WI = SHJ.window;
+    B.win = new THREE.Group(); B.win.name = "shmJetWindow"; B.win.visible = false; scene.add(B.win);
+    B.dust = new THREE.Mesh(place(new THREE.BoxGeometry(1, 0.05, WI.d), 0.5, 0, 0), new THREE.MeshLambertMaterial({ color: WI.dust, transparent: true, opacity: WI.dustOp, emissive: 0x1a160e })); B.dust.name = "shmJetDust"; B.win.add(B.dust);
+    B.shine = glowSprite(WI.shine, 1, 0); B.shine.name = "shmJetShine"; B.shine.visible = false; scene.add(B.shine);
+    // THE TOOLS (a wrench, a hammer, a torch) and THE TOOLBOX (open, a cyan rim)
+    const TL = SHJ.tools, KT = TL.colors, z = TL.size;
+    const tools = [
+      [[place(new THREE.BoxGeometry(z * 0.16, z * 0.9, z * 0.1), 0, -z * 0.05, 0), KT.wrench], [place(new THREE.TorusGeometry(z * 0.17, z * 0.06, 6, 12), 0, z * 0.48, 0), KT.wrench]],
+      [[place(new THREE.CylinderGeometry(z * 0.06, z * 0.06, z * 0.85, 8), 0, -z * 0.05, 0), KT.handle], [place(new THREE.BoxGeometry(z * 0.55, z * 0.22, z * 0.22), 0, z * 0.4, 0), KT.hammer]],
+      [[place(new THREE.CylinderGeometry(z * 0.13, z * 0.13, z * 0.7, 10), 0, -z * 0.1, 0), KT.torch], [place(new THREE.CylinderGeometry(z * 0.2, z * 0.13, z * 0.2, 10), 0, z * 0.33, 0), KT.lamp]],
+    ];
+    B.tools = tools.map((p, k) => { const o = new THREE.Mesh(shmDockMerge(p), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2e34 })); o.name = "shmJetTool" + k; o.visible = false; scene.add(o); return o; });
+    const bs = TL.boxSize;
+    B.box = new THREE.Mesh(shmDockMerge([[place(new THREE.BoxGeometry(bs[0], 0.08, bs[2]), 0, -bs[1] / 2, 0), KT.box], [place(new THREE.BoxGeometry(bs[0], bs[1], 0.08), 0, 0, -bs[2] / 2), KT.box], [place(new THREE.BoxGeometry(bs[0], bs[1], 0.08), 0, 0, bs[2] / 2), KT.box],
+      [place(new THREE.BoxGeometry(0.08, bs[1], bs[2]), -bs[0] / 2, 0, 0), KT.box], [place(new THREE.BoxGeometry(0.08, bs[1], bs[2]), bs[0] / 2, 0, 0), KT.box], [place(new THREE.BoxGeometry(bs[0] + 0.1, 0.06, 0.1), 0, bs[1] / 2, -bs[2] / 2), KT.rim], [place(new THREE.BoxGeometry(bs[0] + 0.1, 0.06, 0.1), 0, bs[1] / 2, bs[2] / 2), KT.rim]]),
+      new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1010 }));
+    B.box.name = "shmJetToolbox"; B.box.visible = false; scene.add(B.box);
+    // THE SPARKLES, THE STARS (their line's pieces), THE CITIES, THE SUN, its band and the glint
+    B.sparks = [0, 1, 2, 3, 4].map(k => { const o = glowSprite(SHJ.sparkles.color, 1, 1); o.name = "shmJetSparkle" + k; o.visible = false; o.renderOrder = 4; scene.add(o); return o; });
+    B.stars = SHJ.stars.pts.map((_, k) => { const o = glowSprite(SHJ.stars.color, 1, 1); o.name = "shmJetStar" + k; o.visible = false; o.renderOrder = 4; scene.add(o); return o; });
+    const lm = new THREE.MeshBasicMaterial({ color: SHJ.stars.lineColor, fog: false });
+    B.lines = []; for (let k = 0; k < SHJ.stars.lines; k++) { const o = new THREE.Mesh(sg, lm); o.name = "shmJetLine" + k; o.visible = false; scene.add(o); B.lines.push(o); }
+    B.cities = [0, 1, 2].map(k => { const o = glowSprite(SHJ.earth.colors.dim, 1, 1); o.name = "shmJetCity" + k; o.visible = false; o.renderOrder = 4; scene.add(o); return o; });
+    B.sun = glowSprite(SHJ.sunrise.colors.sun, 1, 1); B.sun.name = "shmJetSun"; B.sun.visible = false; scene.add(B.sun);
+    B.glint = glowSprite(SHJ.sunrise.colors.glint, 1, 1); B.glint.name = "shmJetGlint"; B.glint.visible = false; B.glint.renderOrder = 4; scene.add(B.glint);
+    const bt = shmJetBandTex();
+    B.bandMat = new THREE.MeshBasicMaterial({ map: bt, color: bt ? 0xffffff : SHJ.sunrise.colors.band, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    B.band = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), B.bandMat); B.band.name = "shmJetBand"; B.band.visible = false; scene.add(B.band);
+    // THE BELL on the fin (a bracket, the bell swinging under it, its clapper) and THE LANDING RING on the bay floor
+    const BE = SHJ.bell, KB = BE.colors;
+    B.bell = new THREE.Group(); B.bell.name = "shmJetBell"; B.bell.visible = false; scene.add(B.bell);
+    B.bell.add(new THREE.Mesh(place(new THREE.BoxGeometry(0.5, 0.08, 0.12), -0.22, BE.h * 0.55, 0), new THREE.MeshLambertMaterial({ color: KB.bracket })));
+    B.bellSwing = new THREE.Group(); B.bellSwing.position.y = BE.h * 0.5; B.bell.add(B.bellSwing);
+    B.bellSwing.add(new THREE.Mesh(shmDockMerge([[place(new THREE.CylinderGeometry(BE.r * 0.35, BE.r, BE.h, 14, 1, false), 0, -BE.h / 2, 0), KB.bell], [place(new THREE.TorusGeometry(BE.r, 0.04, 6, 16), 0, -BE.h, 0, Math.PI / 2), KB.bell], [place(new THREE.SphereGeometry(BE.r * 0.28, 8, 6), 0, -BE.h - 0.08, 0), KB.clapper]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3a2c06 })));
+    const LA = SHJ.land;
+    B.ringMat = new THREE.MeshBasicMaterial({ color: LA.colors.off, fog: false });
+    B.spot = new THREE.Mesh(place(new THREE.TorusGeometry(LA.ringR, 0.06, 6, 24), 0, 0.03, 0, Math.PI / 2), B.ringMat); B.spot.name = "shmJetSpot"; B.spot.visible = false; scene.add(B.spot);
+    // THE PILOT at the window (a helmet, its gold visor, a waving glove), THE WING LIGHTS, THE SLALOM'S BUOYS, THE COMET
+    const PI = SHJ.pilot, KP = PI.colors, hd = PI.head;
+    B.pilot = new THREE.Group(); B.pilot.name = "shmJetPilot"; B.pilot.visible = false; scene.add(B.pilot);
+    B.pilot.add(new THREE.Mesh(shmDockMerge([[new THREE.SphereGeometry(hd, 14, 10), KP.helmet], [place(new THREE.SphereGeometry(hd * 0.78, 12, 8, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.35), 0, 0, hd * 0.28), KP.visor]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3a3c40 })));
+    B.glove = new THREE.Group(); B.glove.position.set(hd * 1.1, -hd * 0.4, 0); B.pilot.add(B.glove);
+    B.glove.add(new THREE.Mesh(shmDockMerge([[place(new THREE.CylinderGeometry(hd * 0.2, hd * 0.22, hd * 1.2, 8), 0, hd * 0.6, 0), KP.glove], [place(new THREE.SphereGeometry(hd * 0.3, 8, 6), 0, hd * 1.25, 0), KP.glove]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3a3c40 })));
+    const LI = SHJ.lights;
+    B.lamps = LI.at.map((_, k) => { const o = new THREE.Mesh(new THREE.SphereGeometry(LI.size, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: LI.colors.off, fog: false })); o.name = "shmJetLamp" + k; o.visible = false; scene.add(o); return o; });
+    B.lampGlow = LI.at.map((_, k) => { const o = glowSprite(LI.colors.on, 1, 1); o.name = "shmJetLampGlow" + k; o.visible = false; o.renderOrder = 4; scene.add(o); return o; });
+    B.gates = SHJ.slalom.at.map((_, k) => { const o = glowSprite(SHJ.slalom.color, 1, 1); o.name = "shmJetBuoy" + k; o.visible = false; o.renderOrder = 4; scene.add(o); return o; });
+    const CO = SHJ.comet;
+    B.comet = glowSprite(CO.colors.head, 1, 1); B.comet.name = "shmJetComet"; B.comet.visible = false; B.comet.renderOrder = 4; scene.add(B.comet);
+    B.cometTail = new THREE.Mesh(place(new THREE.ConeGeometry(0.5, 1, 10, 1, true), 0, 0.5, 0), new THREE.MeshBasicMaterial({ color: CO.colors.tail, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    B.cometTail.name = "shmJetCometTail"; B.cometTail.visible = false; scene.add(B.cometTail);
+    B.col = { tmp: new THREE.Color(), dim: new THREE.Color(SHJ.earth.colors.dim), lit: new THREE.Color(SHJ.earth.colors.lit), lampOff: new THREE.Color(J.lampOff), lampOn: new THREE.Color(J.lampOn) };
+    // what of it the leave matrix asks after (name, thing)
+    B.things = [["astronaut", B.astro], ["tether", B.tether], ["post", B.post], ["hook", B.hook], ...B.hoops.map((o, k) => ["hoop" + k, o]), ["pod", B.pod], ["window", B.win], ["shine", B.shine],
+                ...B.tools.map((o, k) => ["tool" + k, o]), ["toolbox", B.box], ...B.sparks.map((o, k) => ["sparkle" + k, o]), ...B.stars.map((o, k) => ["star" + k, o]), ...B.lines.map((o, k) => ["line" + k, o]),
+                ...B.cities.map((o, k) => ["city" + k, o]), ["sun", B.sun], ["glint", B.glint], ["band", B.band], ["bell", B.bell], ["spot", B.spot],
+                ["pilot", B.pilot], ...B.lamps.map((o, k) => ["lamp" + k, o]), ...B.lampGlow.map((o, k) => ["lampGlow" + k, o]), ...B.gates.map((o, k) => ["buoy" + k, o]), ["comet", B.comet], ["cometTail", B.cometTail]];
+    return B;
+  });
+}
+// every frame, in pieces too
+const shjYawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), shjTa = new THREE.Vector3(), shjTb = new THREE.Vector3(), shjTc = new THREE.Vector3();
+// (its own scratch: the callers hold their points in the pose's shjT* vectors)
+const shjLn = new THREE.Vector3();
+function shmJetLine(o, a, b, r) { const L = a.distanceTo(b); shjLn.copy(b).sub(a); o.position.copy(a); o.quaternion.setFromUnitVectors(shmUp, L > 1e-9 ? shjLn.multiplyScalar(1 / L) : shmUp); o.scale.set(r, Math.max(1e-3, L), r); }
+function shmJetPose(m, g, seat) {
+  const B = shm.built && shm.built.jetride;
+  if (!B) return;
+  const pieces = !!state.exploding, s = shScale(), t = state.gameT || 0;
+  if (pieces && m) mkHide();
+  const live = !!m && !pieces && !m.gone, i = m && m.k ? (m.k.fin ? SHJN : m.k.i) : -1, inPay = !!m && !!m.k && m.k.phase === "pay", home = !!m && m.step === "home";
+  const bay = live && !seat && sh.doors > SHM.doorHide;
+  // (the house: what floats out there is taken away once out of his picture)
+  if (live && !m.away && m.skipped && m.t - (m.skipT0 || 0) > SHJ.vanish.after) {
+    camera.updateMatrixWorld();
+    const q = shmShipW(shmJetPodAt(m, shjTa), shjTb).project(camera), N = SHJ.vanish.ndc;
+    if (q.z >= 1 || Math.abs(q.x) > N || Math.abs(q.y) > N) m.away = true;
+  }
+  const out = live && !m.away && !home && !m.fin;
+  // THE ASTRONAUT (with him in the bay or out on the tether; never in pieces; never without the tether)
+  B.astro.visible = B.tether.visible = B.post.visible = B.hook.visible = bay;
+  if (bay) {
+    shmShipW(m.astP, B.astro.position); B.astro.scale.setScalar(s);
+    B.astro.quaternion.copy(sh.Q).multiply(shjYawQ);
+    if (m.loopA) { B.astro.quaternion.multiply(shjQ.setFromAxisAngle(shjX, m.loopA)); shjTc.set(0, SHJA.chest, 0).applyQuaternion(B.astro.quaternion).multiplyScalar(s); shmShipW(shjTa.copy(m.astP).add(shjE.set(0, SHJA.chest, 0)), shjTb); B.astro.position.copy(shjTb).sub(shjTc); }
+    const on = m.lit && !m.atHome && !home;
+    B.lampMat.color.copy(on ? B.col.lampOn : B.col.lampOff);
+    B.flame.visible = on; if (on) B.flame.scale.set(1, SHJ.jet.flame[0] + (SHJ.jet.flame[1] - SHJ.jet.flame[0]) * (0.5 + 0.5 * Math.sin(t * SHJ.jet.flameRate)), 1);
+    // (the wave: the arm up and swinging over the first part of the wave's payoff)
+    const wv = i === SHJI.wave && inPay && m.waveT >= 0 && m.waveT < SHJ.wave.waveT;
+    B.arm.visible = wv; if (wv) B.arm.rotation.z = -2.4 + 0.5 * Math.sin(m.waveT * SHJ.wave.rate);
+    // the tether: from the hook, bowed up, to the waist
+    shmShipW(shjHook, shjTa); B.astro.updateMatrixWorld(true); shjTb.set(0, SHJA.waist, 0).applyMatrix4(B.astro.matrixWorld);
+    const L = shjTa.distanceTo(shjTb), n = B.segs.length; shjTc.copy(shjTa).add(shjTb).multiplyScalar(0.5).add(shjE.set(0, 1, 0).applyQuaternion(sh.Q).multiplyScalar(L * SHJ.tether.sag * 2));
+    let prev = shjD.copy(shjTa);
+    for (let j = 0; j < n; j++) { const u = (j + 1) / n, k = 1 - u; const p = shjF.copy(shjTa).multiplyScalar(k * k).addScaledVector(shjTc, 2 * k * u).addScaledVector(shjTb, u * u); shmJetLine(B.segs[j], prev, p, SHJ.tether.r * s); prev = shjC.copy(p); }
+    B.post.scale.setScalar(s); shmShipW(shjE.fromArray(SHJ.post.at), B.post.position); B.post.quaternion.copy(sh.Q);
+    B.hook.scale.setScalar(s); shmShipW(shjHook, B.hook.position); B.hook.quaternion.copy(sh.Q);
+    B.hookMat.color.setHex(m.clip ? SHJ.post.colors.on : SHJ.post.colors.off);
+  }
+  // THE HOOPS: the hoops' step's three and the swoop's one, each waiting until it is passed (collected: gone at once)
+  for (let j = 0; j < 4; j++) {
+    const o = B.hoops[j], key = j < 3 ? "hoops" : "swoop", u = j < 3 ? SHJ.hoops.legs[j] : SHJ.swoop.legs[0];
+    const hp = bay && out && (j < 3 ? i >= SHJI.hoops && i <= SHJI.wave : i === SHJI.swoop);
+    o.visible = hp;
+    if (!hp) continue;
+    shmJetPathW(key, u, o.position);
+    shjTb.copy(shmJetCurveAt(key, Math.min(1, u + 0.02), shjTa)).sub(shmJetCurveAt(key, Math.max(0, u - 0.02), shjC)).normalize();
+    o.quaternion.copy(sh.Q).multiply(shjQ.setFromUnitVectors(shjZ, shjTb));
+    // (passed: collected, gone at once with its ring -- seen side-on a ring is a line through whoever is inside it)
+    if (m.hoopT[j] >= 0) { o.visible = false; continue; }
+    o.scale.setScalar(s); o.material.opacity = 0.85 * shmJetNear(m, key, u);
+  }
+  // THE POD (the whole act, bobbing), its lamp green once waved at
+  B.pod.visible = live && !m.away && !m.fin;
+  if (B.pod.visible) { B.pod.scale.setScalar(s); shmShipW(shmJetPodAt(m, shjTa), B.pod.position); B.pod.quaternion.copy(sh.Q).multiply(shjQ.setFromAxisAngle(shjY, 0.6 + 0.2 * Math.sin(m.t * 0.7))); B.podLamp.color.setHex(m.waved && Math.sin(t * 9) > -0.3 ? SHJ.wave.colors.lampOn : SHJ.wave.colors.lamp); }
+  // THE WINDOW's dust (till wiped) and its shine
+  B.win.visible = bay && out && m.wipe < 1;
+  if (B.win.visible) { B.win.scale.setScalar(s); shmShipW(shmJetWinL(0, shjTa), B.win.position); B.win.quaternion.copy(sh.Q).multiply(shjWinQ); B.dust.position.x = SHJ.window.w * m.wipe; B.dust.scale.x = Math.max(1e-3, SHJ.window.w * (1 - m.wipe)); }
+  const sn = bay && m.shineT >= 0 && m.shineT < SHJ.window.pay;
+  B.shine.visible = sn;
+  if (sn) { const u = m.shineT / SHJ.window.pay, w = shmShipW(shjWinMid, shjTa); B.shine.position.copy(w); B.shine.scale.setScalar(shmPxSize(w, SHJ.window.shinePx * (0.6 + 0.6 * Math.sin(Math.PI * u)))); B.shine.material.opacity = 1 - u; }
+  // THE TOOLS (floating; carried; flying to the box; in it) and THE TOOLBOX (with him in the bay)
+  B.box.visible = bay;
+  if (bay) { B.box.scale.setScalar(s); shmShipW(shjBox, B.box.position); B.box.quaternion.copy(sh.Q); }
+  for (let j = 0; j < 3; j++) {
+    const o = B.tools[j], on = live && (m.tlIn[j] ? bay : !home && !m.away && !m.fin);
+    o.visible = on;
+    if (on) { o.scale.setScalar(s * (m.tlHeld >= 0 && m.tlHeld !== j ? 0.85 : 1)); shmShipW(shmJetToolDrawn(m, j, shjTa), o.position); o.quaternion.copy(sh.Q).multiply(shjQ.setFromAxisAngle(shjZ, m.tlIn[j] ? Math.PI / 2 : 0.5 * Math.sin(m.t * 0.9 + j))); }
+  }
+  // THE SPARKLES (their step: waiting along the way, each popping as it is passed)
+  for (let j = 0; j < 5; j++) {
+    const o = B.sparks[j], on = bay && out && i === SHJI.sparkles && (!m.spGot[j] || m.spT[j] < SHJ.sparkles.pay);
+    o.visible = on;
+    if (on) { const w = shmShipW(shmJetCurveAt("sparkles", SHJ.sparkles.at[j], shjTb).add(shjE.set(0, SHJ.sparkles.over, 0)), shjTa); o.position.copy(w); const pop = m.spGot[j] ? m.spT[j] / SHJ.sparkles.pay : 0; o.scale.setScalar(shmPxSize(w, SHJ.sparkles.size * (1 + 0.15 * Math.sin(t * 6 + j)) * (1 + SHJ.sparkles.popGrow * pop))); o.material.opacity = 1 - pop; }
+  }
+  // THE BELL (on the fin, the whole act: swinging after each ding)
+  B.bell.visible = bay;
+  if (bay) { B.bell.scale.setScalar(s); shmShipW(shjBell, B.bell.position); B.bell.quaternion.copy(sh.Q); B.bellSwing.rotation.z = m.swingT >= 0 && m.swingT < SHJ.bell.swingT ? SHJ.bell.swing * DEG * Math.sin(m.swingT / SHJ.bell.swingT * Math.PI * 3) * (1 - m.swingT / SHJ.bell.swingT) : 0; }
+  // THE CITIES (from his look down at the Earth to the end): dim, then lit gold
+  for (let j = 0; j < 3; j++) {
+    const o = B.cities[j], on = live && !home && !m.away && !!m.cityW && i >= SHJI.earth && i <= SHJI.stars;
+    o.visible = on;
+    if (on) { const w = shjTa.copy(sh.P).add(m.cityW[j]); o.position.copy(w); const L = m.city[j], u = L ? clamp(m.cityT[j] / SHJ.earth.pay, 0, 1) : 0; o.scale.setScalar(shmPxSize(w, (L ? SHJ.earth.lit : SHJ.earth.size) * (1 + (L ? 0.5 * Math.sin(Math.PI * u) : 0.12 * Math.sin(t * 5 + j))))); o.material.color.copy(L ? B.col.lit : B.col.dim); }
+  }
+  // THE STARS (their step and its payoff) and the line drawn through them up to where it is
+  const sOn = bay && out && i === SHJI.stars;
+  for (let j = 0; j < B.stars.length; j++) {
+    const o = B.stars[j]; o.visible = sOn;
+    if (sOn) { const w = shmShipW(shjTa.fromArray(SHJ.stars.pts[j]), shjTb); o.position.copy(w); const glow = m.starT >= 0 ? 1 + 0.4 * Math.sin(Math.PI * m.starT / SHJ.stars.pay) : 1; o.scale.setScalar(shmPxSize(w, (m.starLit[j] ? SHJ.stars.lit : SHJ.stars.size) * glow)); o.material.opacity = m.starLit[j] ? 1 : 0.55; }
+  }
+  { const n = B.lines.length, u1 = sOn ? m.P.stars.u : 0;
+    for (let j = 0; j < n; j++) { const a = j / n * u1, b = (j + 1) / n * u1, o = B.lines[j]; o.visible = sOn && u1 > 1e-3; if (o.visible) shmJetLine(o, shmJetPathW("stars", a, shjTa), shmJetPathW("stars", b, shjTb).clone(), SHJ.stars.line * s); } }
+  // THE PILOT (from his tap to the end, at the window's glass; popping up, then waving)
+  B.pilot.visible = bay && m.pilot && m.pilotT >= 0;
+  if (B.pilot.visible) {
+    const P = SHJ.pilot, u = smoothstep(0, 1, clamp(m.pilotT / P.popT, 0, 1));
+    B.pilot.scale.setScalar(s * Math.max(1e-3, u)); shmShipW(shjPilot, B.pilot.position); B.pilot.quaternion.copy(sh.Q).multiply(shjWinQ).multiply(shjQ.setFromAxisAngle(shjX, -Math.PI / 2));
+    B.glove.rotation.z = -0.4 + 0.5 * Math.sin(t * P.rate);
+  }
+  // THE WING LIGHTS (from their step to the end: dim, then lit green, a glow blinking)
+  for (let j = 0; j < 3; j++) {
+    const o = B.lamps[j], gl = B.lampGlow[j], on = bay && i >= SHJI.lights;
+    o.visible = on; gl.visible = on && m.lit2[j];
+    if (!on) continue;
+    o.scale.setScalar(s); shmShipW(shjE.fromArray(SHJ.lights.at[j]), o.position); o.quaternion.copy(sh.Q); o.material.color.setHex(m.lit2[j] ? SHJ.lights.colors.on : SHJ.lights.colors.off);
+    if (gl.visible) { gl.position.copy(o.position); const u = clamp(m.lit2T[j] / SHJ.lights.pay, 0, 1); gl.scale.setScalar(shmPxSize(o.position, SHJ.lights.glow * (0.8 + 0.4 * Math.abs(Math.sin(t * 4 + j)) + 0.8 * (1 - u)))); }
+  }
+  // THE SLALOM'S BUOYS (its step: glowing, swelling as they are passed)
+  for (let j = 0; j < 3; j++) {
+    const o = B.gates[j], on = bay && out && i === SHJI.slalom;
+    o.visible = on;
+    if (on) { const w = shmJetPathW("slalom", SHJ.slalom.at[j], shjTa); o.position.copy(w); const p = m.gateT[j] >= 0 ? clamp(m.gateT[j] / SHJ.slalom.pay, 0, 1) : 0; o.scale.setScalar(shmPxSize(w, SHJ.slalom.size * (1 + 0.15 * Math.sin(t * 5 + j)) * (1 + 0.8 * Math.sin(Math.PI * p)))); o.material.opacity = (m.gateT[j] >= 0 ? 0.55 : 1) * shmJetNear(m, "slalom", SHJ.slalom.at[j]); }
+  }
+  // THE COMET (its step and its payoff: waiting over him, then zooming away, its tail stretching)
+  const cOn = live && !home && !m.away && i === SHJI.comet && !(m.cometT >= SHJ.comet.pay);
+  B.comet.visible = B.cometTail.visible = cOn;
+  if (cOn) {
+    const C = SHJ.comet, w = shmShipW(shmJetCometAt(m, shjTa), shjTb), u = m.cometT >= 0 ? clamp(m.cometT / C.pay, 0, 1) : 0;
+    B.comet.position.copy(w); B.comet.scale.setScalar(shmPxSize(w, C.size * (1 + 0.12 * Math.sin(t * 6)))); B.comet.material.opacity = 1 - u * u;
+    const L = (C.tail[0] + (C.tail[1] - C.tail[0]) * u) * s; B.cometTail.position.copy(w); B.cometTail.quaternion.setFromUnitVectors(shmUp, shjTc.copy(shjCometDir).applyQuaternion(sh.Q).negate()); B.cometTail.scale.set(s * 0.6, L, s * 0.6); B.cometTail.material.opacity = 0.55 * (1 - u * u);
+  }
+  // THE LANDING RING (with him in the bay): green once down
+  B.spot.visible = bay;
+  if (bay) { B.spot.scale.setScalar(s); shmShipW(shjHome, B.spot.position); B.spot.quaternion.copy(sh.Q); B.ringMat.color.setHex(m.atHome && i >= SHJI.land ? SHJ.land.colors.on : SHJ.land.colors.off); }
+  // THE SUNRISE: the glint on the Earth's edge (its step), the sun rising and the band spreading (its payoff, and on)
+  const SU = SHJ.sunrise, sb = live && !home && !!m.sunBase && i >= SHJI.sunrise;
+  B.glint.visible = sb && !m.sun;
+  if (B.glint.visible) { const w = shmJetSunW(m, SU.glintEl, SU.dist, shjTa); B.glint.position.copy(w); B.glint.scale.setScalar(shmPxSize(w, SU.glint * (1 + 0.25 * Math.sin(t * 5)))); }
+  const rs = sb && m.sun && m.sunT >= 0;
+  B.sun.visible = B.band.visible = rs;
+  if (rs) {
+    const u = clamp(m.sunT / SU.pay, 0, 1), el = SU.from + (SU.rise - SU.from) * smoothstep(0, 1, u), w = shmJetSunW(m, el, SU.dist, shjTa);
+    B.sun.position.copy(w); B.sun.scale.setScalar(shmPxSize(w, SU.sun * (0.7 + 0.3 * u)));
+    shmJetSunW(m, 0, SU.dist * 0.97, shjTb); B.band.position.copy(shjTb); B.band.quaternion.copy(camera.quaternion);
+    B.band.scale.set(SU.band[0] * (0.3 + 0.7 * smoothstep(0, 1, u)), SU.band[1], 1); B.bandMat.opacity = 0.85 * smoothstep(0, 0.5, u);
+  }
+}
+function shmJetReset() {
+  const B = shm.built && shm.built.jetride;
+  mkHide();
+  if (!B) return;
+  for (const [, o] of B.things) o.visible = false;
+}
+shmRegister("jetride", {
+  start: shmJetStart, frame: shmJetFrame, skip: shmJetSkip, reset: shmJetReset, pose: shmJetPose, cam: shmJetCamW,
+  aft: shmJetAft, dragMine: shmJetDragMine, ensure: shmJetEnsure, chase: shmJetChase, seat: shmJetSeat,
+  houseCalm: shmJetHouseCalm, camHeld: shmJetCamHeld, doors: shmJetDoors,
+  // its card: the jetpack astronaut flying a dotted loop through two hoops of light over his orbiter's open bay, a star
+  card: '<svg viewBox="0 0 220 160"><rect x="0" y="0" width="220" height="160" fill="#0b1024"/><path d="M10 156 L60 126 L160 126 L210 156 Z" fill="#1f2328"/><path d="M10 156 L4 122 L52 114 L60 126 Z M210 156 L216 122 L168 114 L160 126 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M40 120 Q30 60 90 50 Q150 40 150 80 Q150 108 120 100" fill="none" stroke="#5ff1ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><ellipse cx="56" cy="74" rx="9" ry="18" fill="none" stroke="#5ff1ff" stroke-width="5"/><ellipse cx="146" cy="62" rx="9" ry="18" fill="none" stroke="#5ff1ff" stroke-width="5"/><g transform="translate(104 64) rotate(-20)"><rect x="8" y="-10" width="12" height="20" rx="3" fill="#e8ecf0" stroke="#23282f" stroke-width="2"/><path d="M11 10 L14 22 L17 10 Z" fill="#ffa040"/><circle cx="0" cy="-16" r="9" fill="#f2f4f7" stroke="#23282f" stroke-width="2.4"/><rect x="-5" y="-20" width="10" height="6" rx="3" fill="#d4a72c"/><rect x="-8" y="-7" width="16" height="20" rx="5" fill="#f2f4f7" stroke="#23282f" stroke-width="2.4"/><path d="M-8 -2 L-20 -14" stroke="#f2f4f7" stroke-width="6" stroke-linecap="round"/></g><path d="M188 22 L191 31 L200 34 L191 37 L188 46 L185 37 L176 34 L185 31 Z" fill="#fff4d0"/><circle cx="30" cy="30" r="2.5" fill="#fff4d0"/><circle cx="196" cy="96" r="2.5" fill="#fff4d0"/></svg>',
 });
 
 // THE POOL (v238): the policy "chosen" (eventpool.js) -- never drawn, he picks the mission on its card. Its members are

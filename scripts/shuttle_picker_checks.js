@@ -31,7 +31,7 @@
 // v237's plane direction screen and rocket destination screen, outerHTML (shown), sha-256's first 16 hex
 // (evidence/v238/dirdom-v237.txt, read on v237 = de8d53f)
 const V237_DIR = "fb715a42d0fa4f73", V237_DEST = "56f06eecbe96fcdb";
-const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock" || k === "telescope" || k === "rescue";   // (v241: the telescope; v242: the rescue)
+const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock" || k === "telescope" || k === "rescue" || k === "jetride";   // (v241: the telescope; v242: the rescue; v243: the jetpack ride)
 
 function spInstall() {
   const L = window.__lp;
@@ -485,14 +485,16 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     await resize(page, 1024, 768);
     await page.evaluate(() => { window.__lp.api.skipScreens(); const e = document.getElementById("screenMission"); if (e) e.classList.add("hiddenS"); });
     console.log("PICKER LAYOUT\n" + out.map(r => "  " + JSON.stringify(r)).join("\n"));
-    check("shuttle picker SP6 (A6; round 2: no tile): every mission card WHOLLY on the screen, no scroll, no two overlapping, the rows even (no two differing by more than one card) and centred -- at 820x1180, 1024x768 and 1280x800, both ways up, with four, five and six cards",
-      out.length === 18 && out.every(r => r.inside && r.overlap === 0 && r.scroll <= 0 && r.scrollW <= 0 && Math.max(...r.rowN) - Math.min(...r.rowN) <= 1 && r.centred) && JSON.stringify([...new Set(out.map(r => r.n))].sort()) === "[4,5,6]", JSON.stringify(out));
+    check("shuttle picker SP6 (A6; round 2: no tile): every mission card WHOLLY on the screen, no scroll, no two overlapping, the rows even (no two differing by more than one card) and centred -- at 820x1180, 1024x768 and 1280x800, both ways up, with five, six and seven cards",
+      out.length === 18 && out.every(r => r.inside && r.overlap === 0 && r.scroll <= 0 && r.scrollW <= 0 && Math.max(...r.rowN) - Math.min(...r.rowN) <= 1 && r.centred) && JSON.stringify([...new Set(out.map(r => r.n))].sort()) === "[5,6,7]", JSON.stringify(out));
     // (v241, EDITED: a third card, the telescope -- the registered count is three, planted four and five; the counts
     // above moved from [2,3,4]) and the three laid out evenly: one row of three on every iPad screen, both ways up
     // (v242, EDITED: a fourth card, the rescue -- the registered count is four, planted five and six, the counts above
     // moved from [3,4,5]; the four laid out as the four always were: two rows of two, centred)
-    check("shuttle picker SP6 (v242): the four mission cards (the satellite, the dock, the telescope, the rescue) in TWO rows of two, centred, on every iPad viewport both ways up",
-      out.filter(r => r.n === 4).length === 6 && out.filter(r => r.n === 4).every(r => r.rowN.length === 2 && r.rowN.every(k => k === 2) && r.centred && r.inside), JSON.stringify(out.filter(r => r.n === 4).map(r => [r.vp, r.rowN, r.minW, r.centred])));
+    // (v243, EDITED: a fifth card, the jetpack ride -- the registered count is five, planted six and seven, the counts
+    // above moved from [4,5,6]; the five laid out as five always were (index.html): three over two, centred)
+    check("shuttle picker SP6 (v243): the five mission cards (the satellite, the dock, the telescope, the rescue, the jetpack ride) in TWO rows, three over two, centred, on every iPad viewport both ways up",
+      out.filter(r => r.n === 5).length === 6 && out.filter(r => r.n === 5).every(r => r.rowN.length === 2 && r.rowN.slice().sort().join() === "2,3" && r.centred && r.inside), JSON.stringify(out.filter(r => r.n === 5).map(r => [r.vp, r.rowN, r.minW, r.centred])));
     // (2026-12-12, the parent's cuts) "the mission cards as big as the direction cards, to the pixel" is cut (cuts_done.md)
     check("shuttle picker SP6: with the mission screen up, btnSlotClashes() and btnObstructions() are empty on every viewport",
       out.every(r => r.clashes === 0 && r.obs === 0), JSON.stringify(out.map(r => [r.vp, r.n, r.clashes, r.obs])));
@@ -603,6 +605,13 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
           shmResStage(SHR_STEPS.length, "boost"); for (let i = 0; i < 30; i++) L.update(1 / 60);
           L.api.setTouch(0, -0.2);
           for (let i = 0; i < 60 * 12 && !sh.m.given; i++) L.update(1 / 60); L.api.clearStick(); for (let i = 0; i < 60; i++) L.update(1 / 60);
+        } else if (c.startsWith("after") && key === "jetride" && sh.m && sh.m.key === "jetride") {
+          // (v243, EDITED: the jetpack ride, a fifth act on the kit -- its payoff reached by its own staging door,
+          // shmJetStage, at its last step: one tap on the glint at the Earth's edge, put down on its target and lifted)
+          shmJetStage(shmJetRows.length); for (let i = 0; i < 60; i++) L.update(1 / 60);
+          const t = shmJetRows[shmJetRows.length - 1].targets(sh.m)[0]; L.state.startX = t.x; L.state.startY = t.y; L.api.setTouch(t.x / innerWidth * 2 - 1, 1 - t.y / innerHeight * 2);
+          for (let i = 0; i < 3; i++) L.update(1 / 60); L.api.clearStick();
+          for (let i = 0; i < 60 * 6 && !sh.m.given; i++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60);
         } else if (c.startsWith("after")) { const p0 = L.flags.shmPayoffs || 0; for (let i = 0; i < 60 * 90 && (L.flags.shmPayoffs || 0) === p0; i++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60); }
         if (c.startsWith("mid-mission")) { for (let i = 0; i < 60 * 4; i++) { L.api.setStick(-1, 0); L.update(1 / 60); } L.api.clearStick(); }
         if (c.includes("yaw")) { const s = c.includes("+") ? -1 : 1; for (let i = 0; i < 60 * 4; i++) { L.api.setStick(s, 0); L.update(1 / 60); } L.api.clearStick(); }

@@ -32,21 +32,33 @@ const NIGHTLY_ONLY = {
 
 // Modules that run a FAST TIER: what that tier keeps (each skipped group is named, with why, at its fastSkip() call).
 const FAST_SPLIT = {
+  event_pool_checks: "every event made to happen on its own and the three rules asked of each; of the shuttle's acts flown hands-off, the satellite and the newest (the nightly all five)",
   shuttle_sat_checks: "the act end to end (SAT1: a competent whole play per satellite, the iPad both ways, seat and chase), each gesture's law, the house at every step, the picker and the view button mid-step, his drag never turning the ship, zero text, the 3-2-1 clear of every button, the reach's ring on the chosen one",
   shuttle_dock_checks: "the act end to end (DA1: a competent whole play, the iPad both ways, seat and chase), its times and passive cap, each gesture, the house at every step, the ship's path untouched, the camera never moving under his finger, the backflip, the cross, the bags, the streams, the view button, no text, the card, briskS by touches",
   shuttle_tele_checks: "the act end to end (TE1: a competent whole play, the iPad both ways, seat and chase), its times, passive cap and briskS, each step by his gesture and nothing without it, the house at every step, the astronaut tethered and never hit, no text, the streams, the camera never moving under his finger, the card and the relaunch, briskS by touches, the touch law",
   shuttle_rescue_checks: "the act end to end (RS1: whole plays, both endings, the iPad both ways, seat and chase), its times, passive cap and briskS, each step by his gesture and nothing without it, the house at every step, the astronaut tethered and never hit, no text, the streams, the camera never moving under his finger, the card and the relaunch, briskS by touches, the touch law, nothing covering his orbiter or the satellite, the circle, the choice",
+  shuttle_ride_checks: "the act end to end (JR1: whole plays, the iPad both ways, seat and chase), its times, passive cap and briskS, each step by his gesture and nothing without it, the house at every step, the astronaut tethered and never hit, no text, the streams, the camera never moving under his finger, the card and the relaunch, briskS by touches, the touch law, the tap's area and its ring, every target's own cue, nothing covering the orbiter or the astronaut, the astronaut in the picture (JR6 and JR15/16: two of the four screen-and-view plays; the nightly all four), the loop, the sunrise",
+  shuttle_mission_checks: "every mission check; M10's never-blocks sweep flies the satellite (by real touches) and the newest act -- the other acts flown hands-off to their payoffs nightly (v243)",
   shuttle_home_checks: "the runway table and the ring paths, hands-off home to the pad at every airport both sides, a dive into the ground (one bang, the alarm first, back at the last ring), the buttons and zero text on the way home",
   shuttle_round2_checks: "the crash alarm as the landing test (L1), a bang forced in orbit and on the way home, the files late or never, the field's edge in a flare and a wall on it never unannounced",
   leave_matrix_checks: "every check but the switch matrix's 678-second sweep of every mode x every way out (its other rows: bodies, the menu, the house, sounds and numerals left behind)",
   solidity_checks: "the matrix of every vehicle into every kind of solid and the rest, without the space shuttle's 6-minute row",
   fireworksbarge_checks: "the barge, its count, the numeral source checks, without the slowest staged count sweeps",
   titan_checks: "every titan check but its noisy finger (DODGEABLE BY THE NOISY FINGER, 13 minutes)",
-  race_track_checks: "every track's checks but its noisy-hand races",
+  race_track_checks: "each track's own features (its site, shortcut, tunnel, lake, snow, splash, sky road, the road never hidden by his car) on every track; the questions asked of every track alike (a lap, surfaces, jumps, the pitch, slip, the podium, a whole race, the barrier, the spray, the fireworks) on one or two that stand for the rest (v243) -- the sweep over every track, and the noisy-hand races, nightly",
   race_checks: "every race check but the noisy finger in every car",
   race_event_checks: "every event's checks but the whole noisy-hand races",
   race_item_checks: "every power-up check but the noisy hand's whole races",
   track_checks: "every toy-track check but the noisy finger's five minutes and its exit",
+};
+
+// (v243) the fast tier's own minutes per module, measured under the six workers' load (gate.js --run's logs), so the dearest
+// start first; a module not here is costed by harness_shards.js COST (its FULL-tier minutes), then its DEFAULT. (v242's
+// run took 25.3 min because the rescue and the telescope, not in COST, were costed 1.0 and started last.)
+const FAST_COST = {
+  shuttle_rescue_checks: 9.4, shuttle_ride_checks: 8.0, shuttle_mission_checks: 7.0, titan_checks: 8.6, shuttle_home_checks: 6.3, event_pool_checks: 5.0,
+  frame_budget_checks: 5.5, race_track_checks: 5.5, shuttle_dock_checks: 5.0, race_checks: 4.7, shuttle_tele_checks: 4.5, shuttle_round2_checks: 4.2,
+  fireworksbarge_checks: 4.1, track_checks: 3.4, shuttle_sat_checks: 3.3, shuttle_picker_checks: 2.6, shuttle_checks: 2.5, cleanup_checks: 2.5,
 };
 
 const tier = (env = process.env) => (env.HARNESS_TIER === "fast" ? "fast" : "full");
@@ -59,4 +71,4 @@ function fastSkip(mod, label, why) {
   return true;
 }
 
-module.exports = { NIGHTLY_ONLY, FAST_SPLIT, tier, fastSkip, UNPLAYED };
+module.exports = { NIGHTLY_ONLY, FAST_SPLIT, FAST_COST, tier, fastSkip, UNPLAYED };

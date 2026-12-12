@@ -84,10 +84,12 @@ function mkGesture(k) {
 }
 // the nearest target within its radius of (x, y), or -1
 function mkHitR() { return Math.max(MK.hit.floor, MK.hit.r); }
+// (v243, the v242 lesson "a tap's area is the whole picture, not a 48 px middle") a target's own radius: the kit's, or
+// wider when the act says its thing is drawn wider (`t.r` px) -- its ring is drawn round it at that radius too
+function mkTR(t) { return Math.max(mkHitR(), (t && t.r) || 0); }
 function mkNearest(ts, x, y) {
   let best = -1, bd = Infinity;
-  const r = mkHitR();
-  for (let i = 0; i < ts.length; i++) { const t = ts[i]; if (!t || t.off) continue; const d = Math.hypot(t.x - x, t.y - y); if (d <= r && d < bd) { bd = d; best = i; } }
+  for (let i = 0; i < ts.length; i++) { const t = ts[i]; if (!t || t.off) continue; const d = Math.hypot(t.x - x, t.y - y); if (d <= mkTR(t) && d / mkTR(t) < bd) { bd = d / mkTR(t); best = i; } }
   return best;
 }
 // a TAP: landed on a target (the nearest), lifted inside the same one's radius; the index, on the lift's frame
@@ -96,7 +98,7 @@ function mkTap(k, g, ts) {
   if (!g.up) return -1;
   const i = k.tapIdx; k.tapIdx = -1;
   if (i < 0 || !ts[i]) return -1;
-  return Math.hypot(ts[i].x - k.now.x, ts[i].y - k.now.y) <= mkHitR() ? i : -1;
+  return Math.hypot(ts[i].x - k.now.x, ts[i].y - k.now.y) <= mkTR(ts[i]) ? i : -1;
 }
 // a HOLD: the finger down inside a target now -- or kept on the one it was inside, while it stays down and within
 // `hit.keep` of its radius (the camera eases to each step's framing, and a ring can slide out from under a finger
@@ -106,7 +108,7 @@ function mkHold(k, g, ts) {
   const i = mkNearest(ts, k.now.x, k.now.y);
   if (i >= 0) { k.holdIdx = i; return i; }
   const j = k.holdIdx, t = j >= 0 ? ts[j] : null;
-  if (t && !t.off && Math.hypot(t.x - k.now.x, t.y - k.now.y) <= mkHitR() * MK.hit.keep) return j;
+  if (t && !t.off && Math.hypot(t.x - k.now.x, t.y - k.now.y) <= mkTR(t) * MK.hit.keep) return j;
   k.holdIdx = -1; return -1;
 }
 
@@ -276,7 +278,7 @@ function mkRingsDraw(k, ts, t) {
     R.g.style.display = on ? "" : "none";
     if (!on) continue;
     R.g.setAttribute("transform", `translate(${tg.x.toFixed(1)} ${tg.y.toFixed(1)})`);
-    const rr = (r - MK.ring.width / 2) * s;
+    const rr = (Math.max(r, tg.r || 0) - MK.ring.width / 2) * s;
     R.e.setAttribute("r", rr.toFixed(1)); R.l.setAttribute("r", rr.toFixed(1));
     R.l.setAttribute("stroke", tg.green ? "#36c46a" : "#f2f4f7");
   }
@@ -444,7 +446,7 @@ function mkCuesDraw(k, c, ts, t) {
   const amp = k && k.lvl >= 1 ? P.strong : P.base, s = 1 + amp * Math.sin(t * P.rate);
   // hold: the ring fills as he holds
   if (mkCueShow(C, "mkCueHold", C.hold, kind === "hold" && isFinite(c.x) && isFinite(c.y))) {
-    const H = C.hold, r = R * s, circ = 2 * Math.PI * r, f = clamp(c.fill || 0, 0, 1);
+    const H = C.hold, r = Math.max(R, (c.r || 0) - MK.ring.width / 2) * s, circ = 2 * Math.PI * r, f = clamp(c.fill || 0, 0, 1);
     H.g.setAttribute("transform", `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})`);
     for (const e of [H.base, H.edge, H.fill]) e.setAttribute("r", r.toFixed(1));
     H.fill.setAttribute("stroke-dasharray", `${(f * circ).toFixed(1)} ${circ.toFixed(1)}`);
@@ -456,7 +458,7 @@ function mkCuesDraw(k, c, ts, t) {
       const e = C.tap.pops[i], tg = ts[i], on = !!tg && !tg.off;
       e.style.display = on ? "" : "none"; if (!on) continue;
       e.setAttribute("cx", tg.x.toFixed(1)); e.setAttribute("cy", tg.y.toFixed(1));
-      e.setAttribute("r", (R * (1 + (Q.pop - 1) * u)).toFixed(1)); e.style.opacity = (1 - u).toFixed(2);
+      e.setAttribute("r", (Math.max(R, (tg.r || 0) - MK.ring.width / 2) * (1 + (Q.pop - 1) * u)).toFixed(1)); e.style.opacity = (1 - u).toFixed(2);
     }
   }
   // along, dest: the track with its chevrons

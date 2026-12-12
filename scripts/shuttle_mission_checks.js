@@ -8,6 +8,7 @@
 // satellite (M1, MT, M2/A3/M21/M22, M3/M4/A5, R2, R4, M5, M6, M12/M13, M17, the hand when the ship turns) went with it;
 // each one's replacement is named in shuttle_sat_checks.js's header and the v239 report's inventory.
 const { satSetup } = require("./shuttle_sat_checks.js");
+const { fastSkip } = require("./harness_tiers.js");   // (v243) the fast tier leaves M10's hands-off sweep of every act to the nightly
 
 // ---- in the page, once --------------------------------------------------------------------------------------------
 function shmInstall() {
@@ -54,8 +55,9 @@ function shmInstall() {
       const p0 = L.flags.shmPayoffs || 0;
       if (sh.m && sh.m.key === "satellite") window.__satH.play({ look: 0.5, speed: 10, sel: 0 });
       // (v240, EDITED: the dock rebuilt as an act -- hands-off it runs to its end on the help, its exact sum shmDockHandsOff)
-      // (v241, EDITED: and the telescope, its own exact sum shmTelHandsOff; v242, EDITED: and the rescue, shmResHandsOff)
-      else H.until(() => (L.flags.shmPayoffs || 0) > p0, maxT || (sh.m && sh.m.key === "dock" ? shmDockHandsOff() + 5 : sh.m && sh.m.key === "telescope" ? shmTelHandsOff() + 5 : sh.m && sh.m.key === "rescue" ? shmResHandsOff(TUNE.shuttle.mission.rescue.choose.pick) + 5 : 70));
+      // (v241, EDITED: and the telescope, its own exact sum shmTelHandsOff; v242, EDITED: and the rescue, shmResHandsOff;
+      // v243, EDITED: and the jetpack ride, shmJetHandsOff)
+      else H.until(() => (L.flags.shmPayoffs || 0) > p0, maxT || (sh.m && sh.m.key === "dock" ? shmDockHandsOff() + 5 : sh.m && sh.m.key === "telescope" ? shmTelHandsOff() + 5 : sh.m && sh.m.key === "rescue" ? shmResHandsOff(TUNE.shuttle.mission.rescue.choose.pick) + 5 : sh.m && sh.m.key === "jetride" ? shmJetHandsOff() + 5 : 70));
       return (L.flags.shmPayoffs || 0) - p0;
     },
     // what of the mission is drawn: any of its world things, the arm
@@ -223,7 +225,7 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
     check("shuttle mission M9 (a) (v238, EDITED: the card is the mission): through the card's own path, the satellite's card twice running flies the satellite twice, then the dock's card twice the dock twice, then the satellite -- each card's choice stored (lp.mission), never drawn",
       m9.one.length === 5 && m9.one.every(r => r.ok && r.got === r.key) && m9.remembered === "satellite", JSON.stringify(m9.one));
     check("shuttle mission M9 (b): a mission registered (a harness stub with its picture) gets its own card and its card flies it; removed, the registry, the cards and the pool are as before",
-      m9.stubOk && m9.stubCards.join() === "satellite,dock,telescope,rescue,stub" && m9.stub === "stub" && m9.restored.missions.join() === "satellite,dock,telescope,rescue" && m9.restored.cards.join() === "satellite,dock,telescope,rescue" && m9.restored.pool.join() === "satellite,dock,telescope,rescue", JSON.stringify(m9))   // (v241, EDITED: the telescope registered -- the expected lists gain it; v242, EDITED: and the rescue);
+      m9.stubOk && m9.stubCards.join() === "satellite,dock,telescope,rescue,jetride,stub" && m9.stub === "stub" && m9.restored.missions.join() === "satellite,dock,telescope,rescue,jetride" && m9.restored.cards.join() === "satellite,dock,telescope,rescue,jetride" && m9.restored.pool.join() === "satellite,dock,telescope,rescue,jetride", JSON.stringify(m9))   // (v241, EDITED: the telescope registered -- the expected lists gain it; v242, EDITED: and the rescue; v243, EDITED: and the jetpack ride);
     check("shuttle mission M9 (c): a bang on the climb begins nothing (no mission begun, its stream unmoved); after a mission skipped by the house, the next flight from the pad -- spawned as his card spawns him (round 2), no picker shown -- is his last card's again",
       m9.climbBang.begins === 0 && !m9.climbBang.seedMoved && m9.skipThenNext.key === "dock", JSON.stringify({ climb: m9.climbBang, skip: m9.skipThenNext }));
     beat("M9");
@@ -298,14 +300,20 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
     // (v238, EDITED: A7) the three rules asked of EVERY registered mission, each begun through its card: never blocks
     // (the live solids round him never rise), never takes away (no flag goes backwards, no control he had goes).
     // (v239, EDITED: the satellite played to its payoff by real touches, H.complete)
-    const m10all = await page.evaluate(() => {
+    // (v243, the fast tier) each act flown hands-off to its payoff is minutes of simulated help per act (four acts of
+    // fifteen to twenty-three steps): the fast tier flies the satellite (by real touches) and the newest act, and leaves the
+    // others' to the nightly -- each act's own module asks its things never solid and the house at every step per change
+    const sweepAll = !fastSkip("shuttle_mission_checks", "M10 every act but the satellite and the newest flown hands-off to its payoff", "each act's own module (DA, TE, RS, JR) checks its things in no solid list, no flag backwards and the house per change");
+    const m10all = await page.evaluate((sweepAll) => {
       const L = window.__lp, H = window.__shmH, S = L.state, out = [];
       const live = () => { let n = 0; L.forEachSolid(b => { if (!L.isSolidHidden(b) && Math.hypot(b.x - S.x, b.z - S.z) < 400) n++; }); return n; };
       // the COUNTS only: a flag that reads a state (which hoop, which start, which runway, a time, which step) is not a tally
       const NOT_COUNTS = new Set(["shmSpot", "shmDockStart", "shuttleRunway", "shuttleArriveDz", "shuttleRetryAt", "shuttleMainsAt", "shmStep", "shmChosen"]);
       const flagsNow = () => { const f = {}; for (const k in L.flags) if (typeof L.flags[k] === "number" && !NOT_COUNTS.has(k)) f[k] = L.flags[k]; return f; };
       const btns = () => Object.keys(BUTTONS).filter(id => el[id] && !el[id].classList.contains("hidden") && getComputedStyle(el[id]).display !== "none");
-      for (const key of Object.keys(SHM_MISSIONS)) {
+      const keys = Object.keys(SHM_MISSIONS);
+      for (const key of keys) {
+        if (!sweepAll && key !== "satellite" && key !== keys[keys.length - 1]) continue;
         const ok = H.card(key); const r = H.toOrbit({ chase: true, noSpawn: true, draw: true });
         const n0 = live(), f0 = flagsNow(), b0 = btns(); let nMax = n0, back = new Set(), f = 0;
         const realUpdate = L.update;
@@ -316,7 +324,7 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
         out.push({ key, ok, got: r.key, n0, nMax, payoff, back: [...back], gone: b0.filter(id => !b1.includes(id)) });
       }
       return out;
-    });
+    }, sweepAll);
     check("shuttle mission M10 (v238: every registered mission, each begun through its card): never blocks -- no live solid round him rises from orbit to the payoff; never takes away -- no flag goes backwards and no control he had goes",
       m10all.length >= 2 && m10all.every(r => r.ok && r.got === r.key && r.payoff === 1 && r.nMax === r.n0 && r.back.length === 0 && r.gone.length === 0), JSON.stringify(m10all));
     const m10 = await page.evaluate(() => {
