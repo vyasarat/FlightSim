@@ -54,5 +54,6 @@ Only the iPad matters (1024x768 and 820x1180). Ignore phone frames.
 
 A frame **blocks only** for (the parent, 2026-12-11): visible text; his vehicle hidden or lost;
 a crash (a black, blank or frozen frame); a bang with no warning; a state he visibly cannot get
-out of. Everything else is a note: list notes briefly; they become queued polish and the
+out of; a thing he must touch, or where it must go, off screen or under a button, the picture
+strip or the dials (the parent, 2026-12-12). Everything else is a note: list notes briefly; they become queued polish and the
 release ships. A frame you cannot read is a note asking for it again, not a pass.

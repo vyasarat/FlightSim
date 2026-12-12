@@ -75,8 +75,8 @@ const MODULES = {
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks"],
-  "missionkit.js": ["shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
-  "shuttlemission.js": ["shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
+  "missionkit.js": ["shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_big_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
+  "shuttlemission.js": ["shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_big_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
   "eventpool.js": ["event_pool_checks", "shuttle_picker_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
   "vehicles.js": ["vehicle_contract_checks", "state_semantics_checks", "solidity_checks", "cybertruck_checks", "corvette_checks", "leave_matrix_checks"],
   "state.js": ["state_semantics_checks", "vehicle_contract_checks", "audit_hud_checks", "audit_cars_checks", "leave_matrix_checks"], "setpieces.js": ["audit_hud_checks"],
@@ -161,7 +161,7 @@ const TUNE_MODULES = {
   fireworksBarge: { add: ["monster_checks", "monstertruck_checks"] },
   titan: { add: ["leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"] },
   heavy: {},
-  shuttle: { add: ["shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks"] },   // (v236) TUNE.shuttle.mission and .traffic
+  shuttle: { add: ["shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_big_checks"] },   // (v236) TUNE.shuttle.mission and .traffic
   sledRide: {},
   crane: {},
   monster: { add: ["corner_cam_checks"] },

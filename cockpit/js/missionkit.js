@@ -33,7 +33,7 @@
 // (mkBands, asked by shuttlemission.js shmRect): nothing he must touch is ever drawn under them.
 // ---------------------------------------------------------------------------
 const MK = TUNE.shuttle.mission.kit;
-const mk = { noLadder: false, nodes: null, stripKey: "", strip: null, sight: null, sightOn: false, stripOn: false, layerOn: false, ghostOn: false, numPlaced: false, cue: null, numAvoid: null, numK: 1, numFont: 0 };
+const mk = { noLadder: false, nodes: null, stripKey: "", strip: null, sight: null, sightOn: false, stripOn: false, layerOn: false, ghostOn: false, numPlaced: false, cue: null, numAvoid: null, numK: 1, numFont: 0, keep: false };
 const MK_SVGNS = "http://www.w3.org/2000/svg";
 // the only transitions the engine has (a check reads them): a step's frame, its payoff, the next step, the end
 const mkTransitions = ["do->do", "do->pay", "pay->pay", "pay->do(next)", "pay->fin"];
@@ -162,8 +162,9 @@ function mkStageTo(m, k, n) {
 // ---- the displays ---------------------------------------------------------------------------------------------
 function mkShown(e) { if (!e || e.classList.contains("hidden")) return false; const cs = getComputedStyle(e); return cs.display !== "none" && cs.visibility !== "hidden" && e.offsetWidth > 0; }
 // the strip's box (px) for n pictures on this screen: between the top buttons if they leave room, else over them
-function mkStripBox(n) {
-  const W = innerWidth, H = innerHeight, S = MK.strip;
+// (v244: `Sx` the strip's sizes for a run that gives its own -- the big flight's bigger act pictures; else the kit's)
+function mkStripBox(n, Sx) {
+  const W = innerWidth, H = innerHeight, S = Sx || MK.strip;
   let lr = 0, rl = W, rowTop = Infinity, rowBot = 0;
   for (const id in BUTTONS) {
     const e = el[id];
@@ -212,12 +213,12 @@ function mkStripShow(k, m) {
   if (!mk.stripOn) { N.strip.classList.remove("mkHidden"); mk.stripOn = true; mk.stripKey = ""; }
   // laid out when the screen, the view or the buttons change; its state every frame it changes
   let btns = ""; for (const id in BUTTONS) if (el[id] && !el[id].classList.contains("hidden")) btns += id[0] + id.length;
-  const lay = innerWidth + "x" + innerHeight + (state.viewChase ? "c" : "s") + btns + "/" + k.rows.length;
+  const lay = innerWidth + "x" + innerHeight + (state.viewChase ? "c" : "s") + btns + "/" + k.rows.length + (k.strip ? "/B" : "");
   const st = k.i + "/" + k.done.map(d => d ? 1 : 0).join("") + (k.fin ? "f" : "");
   if (mk.stripKey === lay + "|" + st) return;
   const relay = !mk.stripKey.startsWith(lay + "|");
   mk.stripKey = lay + "|" + st;
-  if (relay) mk.strip = mkStripBox(k.rows.length);
+  if (relay) mk.strip = mkStripBox(k.rows.length, k.strip);
   const B = mk.strip, kids = N.strip.querySelectorAll(".mkIcon"), n = kids.length;
   const total = (n - 1) * B.icon + B.cur + (n - 1) * B.gap;
   let x = (B.x0 + B.x1) / 2 - total / 2;
@@ -382,8 +383,12 @@ function mkNumPlace() {
   }
   mk.numPlaced = true;
 }
-// nothing of the kit left drawn
-function mkHide() {
+// nothing of the kit left drawn. (v244) While the big flight's own run holds the kit (`mk.keep`: its legs and its final,
+// between acts), an act that is over -- whose frame hides the kit every frame -- leaves it up; the big flight's own hide
+// (`force`) and every way out (the house, a reset, in pieces: shuttlemission.js shmBigOff) clear the hold first
+function mkHide(force) {
+  if (mk.keep && !force) return;
+  mk.keep = false;
   const N = mkNodes();
   if (N.strip && mk.stripOn) { N.strip.classList.add("mkHidden"); }
   if (N.layer && mk.layerOn) N.layer.classList.add("mkHidden");

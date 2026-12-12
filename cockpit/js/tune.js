@@ -2458,6 +2458,52 @@ const TUNE = {
         // (the floors: px tall as the camera draws the astronaut at every step)
         floors: { astronaut: 36 },
       },
+      // v244: THE BIG FLIGHT (shuttlemission.js, its BIG FLIGHT section) -- the parent's "3 or 4 different acts chained with
+      // a short steering leg between them, plus a big flight card choosing acts he did not do last time". `acts` a flight
+      // (three: about five minutes for a competent finger -- each act is a minute and a half to two; four would be seven);
+      // `order` the rotation's cycle (a flight is the next `acts` of it from where the last one stopped: two of every three
+      // new, and every act comes round); `first` flown first whenever it is in a flight (its own hold opens the bay doors,
+      // so it begins as orbit begins, the doors shut). Game metres, seconds, px.
+      big: {
+        acts: 3, order: ["satellite", "dock", "telescope", "rescue", "jetride"], first: "satellite",
+        // THE LEG: a rail laid as it begins -- from his ship along its nose, `len` m on and `side` x that to one side (each
+        // leg the other side), an S of a bend he steers through (`ctrl`: how far each end runs straight), arriving along the
+        // orbit's own way (the ship's look home); a hoop of light round the next act's picture `tail` m before its end. He flies it
+        // with the orbit's own drag (drag up = nose up): his nose on the way ahead (the rail `ahead` m on) -- the cosine
+        // between them past `cone` -- is speed. His finger down: up to `vMax` m/s; lifted, after `steerAfter` s the ship
+        // turns itself to the way (`steerRate`, its nose levelled at `pitchRate`, deg/s) and coasts at `coast` of it; never
+        // slower than `min` of it, so nothing he does stops it. `ease` s: the speed's own easing. Through the hoop: the
+        // ARRIVAL (`arriveT`, the ship coasting to rest, its speed easing over `stop` s; its nose levelled), the hoop
+        // bursting out to `burst` x over `burstT`, the ship's look easing home at `steerRate`); then the next act begins. `progress`: the alignment that counts as his
+        // flying it (the help's clock)
+        leg: { len: 600, ctrl: 0.4, side: 0.3, tail: 70, ahead: 110, cone: [0.8, 0.97], vMax: 48, coast: 0.62, min: 0.22, ease: 0.6,
+               steerAfter: 0.4, steerRate: 38, pitchRate: 30, arriveT: 1.3, stop: 0.5, burst: 2.6, burstT: 0.5, progress: 0.5,
+               // the hoop (`r` m, its tube `tube` m), pulsing by `pulse` (`strong` once the help's first rung is up), `rate` rad/s
+               hoop: { r: 44, tube: 2.4, color: 0x5ff1ff, pulse: 0.05, strong: 0.14, rate: 4 },
+               // the next act's picture in the hoop: `k` x the hoop's radius across (never under `minPx` px), gone see-through
+               // as his ship comes within `near` [gone, whole] m so it never covers him
+               pic: { k: 1.3, minPx: 96, near: [110, 230] },
+               // the glowing way: `n` dots `gap` m apart on the rail ahead of him (none nearer than `from` m), `r` m
+               dots: { n: 16, gap: 30, r: 1.5, from: 100, color: 0x5ff1ff },
+               // the drawn track (the kit's along cue) from `from` m ahead of him to the hoop, `n` points
+               track: { from: 80, n: 14 } },
+        // THE FINAL PAYOFF (the hero, after the last act's own): a big gold star `starPx` px in the sky over him with the
+        // flight's act pictures (`picPx` px) round it `ringPx` px out, `dist` m off; placed in the top of the picture he can
+        // see (`gap` px under its top), in at most its top `share` (his ship below it), smaller only where that does not fit. One tap on the star (its ring `coverK` x its
+        // size: round the whole star) -- or, from the help's last rung, `assist` s more -- then: a wind-up (`windT`), each
+        // picture popping into a star every `popEvery` s, the lines joining them over `lineT`, a chord and a flash
+        // (`flash` x its size over `flashT`), the whole payoff `pay` s; the constellation stays in his sky
+        final: { starPx: 100, picPx: 64, ringPx: 120, share: 0.44, dist: 600, gap: 12, coverK: 0.68, assist: 1.5, windT: 0.6, popEvery: 0.4, lineT: 0.8,
+                 flash: 3, flashT: 0.9, pay: 3.6, lightK: 0.7, linePx: 6, twinkle: 0.12,
+                 colors: { star: 0xffd23e, halo: 0xffe9a0, line: 0x5ff1ff, lights: [0xfff4d0, 0x8fd8ff, 0xffb0e0, 0xb6ff9a] } },
+        // the flight's strip: the acts as big pictures (and the final star), the current one lit -- the kit's strip, bigger
+        strip: { icon: 50, cur: 64, gap: 10, min: 30, pad: 4, glow: "#5ff1ff", topRow: 0.34 },
+        // (the v244 review) what an act left in the world, as a leg (or the final) begins: shrunk away over `clearT` s, then
+        // gone (its own reset) -- never between the camera and his ship, never on him; `waitMax` s more at most while
+        // the dock's drawn slide eases home first, so his model never jumps
+        clearT: 0.9, waitMax: 2,
+        passiveCapS: 4,
+      },
     },
     // (v236, Q-41 m) air traffic near the shuttle side-slips and climbs out of its way: within `clear` (game m) of him,
     // `slip` and `climb` m/s, the corridor's own move (traffic.js). A glider cannot go round.

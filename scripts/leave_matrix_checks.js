@@ -613,7 +613,9 @@ async function install(cfg) {
     if (typeof shm !== "undefined" && shm.built && shm.built.satellite && !(k === "shuttle" && sh.m)) {
       const MB = shm.built.satellite, left = MB.things.filter(([, o]) => shownObj(o)).map(([n]) => n);
       for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && !e.classList.contains("mkHidden") && getComputedStyle(e).display !== "none") left.push("the kit's #" + id); }
-      if (typeof mk !== "undefined" && (mk.sightOn || mk.stripOn || mk.layerOn || mk.ghostOn)) left.push("the kit's flags on");
+      if (typeof mk !== "undefined" && (mk.sightOn || mk.stripOn || mk.layerOn || mk.ghostOn || mk.keep)) left.push("the kit's flags on");   // (v244, EDITED: and the big flight's hold on the kit)
+      // (v244) the big flight's things: the hoop, its picture, the dots, the star and its constellation
+      if (typeof shb !== "undefined" && shb.built) for (const [n, o] of shb.built.things) if (shownObj(o)) left.push("the big flight's " + n);
       // (B-6, round 3) and what the mission hides or calms put back: the Moon and Mars drawn, the house pulsing again
       if (typeof BODIES !== "undefined") for (const bd of BODIES) if (!bd.dock && bd.mesh && !bd.mesh.visible) left.push("the body " + (bd.name || "?") + " hidden");
       if (el.skipBtn && el.skipBtn.hasAttribute("data-calm")) left.push("the house kept calm");
@@ -1418,6 +1420,8 @@ function missionLeaveInPage(row) {
     // (v243, EDITED: and the ride's, the same way)
     if (exceptKey !== "jetride" && B.jetride) { for (const [n, o] of B.jetride.things) if (shown(o)) out.push("jetride." + n); }
     if (exceptKey !== "satellite" && exceptKey !== "dock" && exceptKey !== "telescope" && exceptKey !== "rescue" && exceptKey !== "jetride") for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && !e.classList.contains("mkHidden")) out.push("kit." + id); }
+    // (v244, EDITED: and the big flight's things, unless a big flight is the one flown)
+    if (exceptKey !== "big" && typeof shb !== "undefined" && shb.built) { for (const [n, o] of shb.built.things) if (shown(o)) out.push("big." + n); }
     if (exceptKey !== "dock" && B.dock) { for (const n of ["station", "lockRing", "box", "sweep", "module", "sparks", "flash", "spill"]) if (B.dock[n] && shown(B.dock[n])) out.push("dock." + n); (B.dock.bags || []).forEach((b, i) => { if (shown(b)) out.push("dock.bag" + i); }); }   // (v240, EDITED: the act's things)
     return out;
   };
@@ -1458,8 +1462,10 @@ function missionLeaveInPage(row) {
     out.proof.opened = toMission(); out.proof.started = card(key); out.proof.flew = fly();
     for (let i = 0; i < 60 * 6; i++) L.update(1 / 60);
     out.proof.m = sh.m ? sh.m.key : null;
+    // (v244) the big flight's card: its first act under way through its own entry, the flight on
+    if (key === "big") out.proof.big = typeof shb !== "undefined" && shb.on && !!sh.m && sh.m.key === shb.acts[0];
     out.after = LM.measure(true);
-    out.pieces = pieces(key);
+    out.pieces = key === "big" ? pieces(sh.m ? sh.m.key : null).filter(p => !p.startsWith("big.")) : pieces(key);
   }
   return out;
 }
@@ -1885,7 +1891,7 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
 
   // ---- 0f. (v238) the shuttle's mission screen, every way out of it, a fresh page each (Q-42 a); nothing added to KNOWN
   {
-    const rows = ["mistake", "switch", "flight:satellite", "flight:dock", "flight:telescope", "flight:rescue", "flight:jetride"], res = [];   // (v241, EDITED: the telescope's card too; v242: the rescue's; v243: the ride's)
+    const rows = ["mistake", "switch", "flight:satellite", "flight:dock", "flight:telescope", "flight:rescue", "flight:jetride", "flight:big"], res = [];   // (v241, EDITED: the telescope's card too; v242: the rescue's; v243: the ride's; v244: the big flight's)
     for (const row of rows) {
       const { page, ctx } = await newPage(PORTRAIT[0], PORTRAIT[1]);
       const audio = (await page.evaluate(install, CFG)).audio;
@@ -1910,6 +1916,11 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
     check("leave the mission screen (v238): a flight from each card -- to orbit, its own mission under way, and nothing of the other mission drawn, nothing left sounding, counting or shown",
       ["satellite", "dock", "telescope", "rescue", "jetride"].every(k => { const r = by["flight:" + k]; return clean(r) && r.proof.opened && r.proof.started && r.proof.flew && r.proof.m === k; }),
       JSON.stringify(["satellite", "dock", "telescope", "rescue", "jetride"].map(k => { const r = by["flight:" + k] || {}; return { k, proof: r.proof, after: r.after && left(r.after), pieces: r.pieces, threw: r.threw }; })));
+    // (v244) and the big flight's card: to orbit, its first act under way through its own entry, nothing of any other act
+    // drawn, nothing left sounding, counting or shown
+    check("leave the mission screen (v244): a flight from the big flight's card -- to orbit, the flight on and its first act under way, nothing of the other acts drawn, nothing left sounding, counting or shown",
+      (() => { const r = by["flight:big"]; return clean(r) && r.proof.opened && r.proof.started && r.proof.flew && r.proof.big; })(),
+      JSON.stringify((() => { const r = by["flight:big"] || {}; return { proof: r.proof, after: r.after && left(r.after), pieces: r.pieces, threw: r.threw }; })()));
   }
 
   // ---- 0d. (v222, Q-18) off a body, the body is gone: rk.onBody, and the bed is the new place's; on it, he stays

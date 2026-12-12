@@ -5,11 +5,28 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## His requests
 
+00. **FIRST, before anything else ships: everything he must touch is on screen and clear**
+    (playtest 2026-12-12, on the iPad).
+    - The bugs:
+      - In some steps the thing to drag sits in the top right, off the edge or under the strip
+        or the buttons.
+      - One was covered by the fly-home button.
+    - Fix the cause, in the kit: each step's camera frames every target and its destination fully
+      on screen, with a margin, clear of every button, the picture strip and the dials. Where it
+      can't, move the object or the button.
+    - One check walks every step of every act and the big flight:
+      - on iPad portrait and landscape, chase and seat;
+      - at each step's start and all through the drag.
+    - Run the check on the live acts, list what it catches, fix it all, and ship it as its own
+      release today. v244 waits behind it.
+0. **Mission Control's voice: the satellite act first** (playtest 2026-12-12; starts after v244
+   ships). He follows the steps without knowing what or why. Full brief and script in `VOICE.md`.
+   - Record only the script the parent approved, with one voice.
+   - Ship it, then STOP. The parent watches him play before the other acts and the big flight.
+
 1. **The shuttle's acts** (from "longer?", 2026-12-07; the parent's plan 2026-12-09). Each act is
    brisk: about 2 minutes, about ten steps, no held pull over about 5 s. One release each, in this
    order:
-   - [ ] **Free jetpack ride** round the shuttle. The parent (2026-12-12): about 2 minutes competent
-     like the rescue, reached by more to do, never by slower steps or waits.
    - [ ] **The big flight.** 3 or 4 different acts chained with a short steering leg between
      them, plus a "big flight" card choosing acts he did not do last time.
    - [ ] **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
@@ -127,6 +144,18 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   - A held finger carried into a tap or hold step gets no cue until it lifts.
   - A tool dropped under a top button can't be picked up again.
   - ride.cam.cutIn is dead (it reads the telescope's), and there are bare numbers in the pose.
+- Big flight (v244 review):
+  - A still finger on a leg turns off the self-steer, so the ship crawls at the 22% floor.
+  - From the seat, the hoop's burst on arrival is out of view.
+  - The hoop runs into the strip in landscape chase.
+  - The strip's telescope picture reads as another satellite.
+  - The green ring left under the astronaut competes with the final star.
+  - The final star is drawn over the last act's easing camera, and is checked only after the
+    jetride.
+  - The ghost hand's trail is level while the rail climbs.
+  - The way home from where a flight ends is unchecked.
+  - The rescue's acts strip is clipped at the right in portrait.
+- Process: v244's `gate --run` took 20.5 min. Trim the rescue's fast tier (13.8 min).
 - Every act: the open payload door renders pure black over large areas.
 - The rescue's cover check `hidPx` (RS15, JR15) draws front faces only, so a thin door seen from
   behind hides nothing to it. JR20 draws both faces; bring RS15 in line.

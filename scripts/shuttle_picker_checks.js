@@ -31,7 +31,7 @@
 // v237's plane direction screen and rocket destination screen, outerHTML (shown), sha-256's first 16 hex
 // (evidence/v238/dirdom-v237.txt, read on v237 = de8d53f)
 const V237_DIR = "fb715a42d0fa4f73", V237_DEST = "56f06eecbe96fcdb";
-const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock" || k === "telescope" || k === "rescue" || k === "jetride";   // (v241: the telescope; v242: the rescue; v243: the jetpack ride)
+const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock" || k === "telescope" || k === "rescue" || k === "jetride" || k === "big";   // (v241: the telescope; v242: the rescue; v243: the jetpack ride; v244, EDITED: the big flight's card)
 
 function spInstall() {
   const L = window.__lp;
@@ -151,12 +151,13 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
       return { reg, keys, pics, planted, after: H.keys(), screens: H.screens() };
     });
     console.log("PICKER CARDS\n  " + JSON.stringify({ opened, r }));
-    check("shuttle picker SP1: the shuttle's card, touched, opens the MISSION screen (not the direction screen) -- one card per registered mission, in the registry's order (" + JSON.stringify(r.reg) + "), and nothing else up",
-      opened.screens.join() === "screenMission" && opened.key === "shuttle" && r.reg.length >= 2 && JSON.stringify(r.keys) === JSON.stringify(r.reg), JSON.stringify({ opened, keys: r.keys, reg: r.reg }));
+    // (v244, EDITED: the big flight's card follows the acts' -- it strings acts together and is no mission of its own)
+    check("shuttle picker SP1: the shuttle's card, touched, opens the MISSION screen (not the direction screen) -- one card per registered mission, in the registry's order (" + JSON.stringify(r.reg) + "), then the big flight's card, and nothing else up",
+      opened.screens.join() === "screenMission" && opened.key === "shuttle" && r.reg.length >= 2 && JSON.stringify(r.keys) === JSON.stringify(r.reg.concat(["big"])), JSON.stringify({ opened, keys: r.keys, reg: r.reg }));
     check("shuttle picker SP1: every card is a PICTURE -- an inline svg of at least three drawn shapes, painted (at least 200 of 3072 pixels), no <text>/<title>/<desc>, no label attribute -- and the pictures differ from each other (at least 8% of their pixels)",
       r.pics.ok, JSON.stringify(r.pics));
     check("shuttle picker SP1: a mission registered with NO picture is found -- the builder called again gives it a card, and the picture facts fail on it; unplanted, the cards are the registry again",
-      r.planted.keys.includes("spNoPic") && !r.planted.pics.ok && JSON.stringify(r.after) === JSON.stringify(r.reg), JSON.stringify({ planted: r.planted.keys, ok: r.planted.pics.ok, after: r.after }));
+      r.planted.keys.includes("spNoPic") && !r.planted.pics.ok && JSON.stringify(r.after) === JSON.stringify(r.reg.concat(["big"])), JSON.stringify({ planted: r.planted.keys, ok: r.planted.pics.ok, after: r.after }));
     beat("SP1");
   });
 
@@ -457,7 +458,9 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     const VPS = [[820, 1180], [1180, 820], [1024, 768], [768, 1024], [1280, 800], [800, 1280]];   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
     const PIC = '<svg viewBox="0 0 220 160"><circle cx="60" cy="60" r="40" fill="#ffd23e"/><rect x="120" y="70" width="70" height="50" fill="#2b4fb0"/><path d="M20 150 L200 140" stroke="#57a344" stroke-width="8"/></svg>';
     const out = [];
-    for (const n of [0, 1, 2]) {
+    // (v244, EDITED: the big flight's card makes six -- planted one more makes seven, the most the screen lays out
+    // (index.html); the planted eight of the old [0, 1, 2] is gone with it)
+    for (const n of [0, 1]) {
       await page.evaluate(([n, PIC]) => { const H = window.__spH; H.unplant(["spPlantA", "spPlantB"]); if (n >= 1) H.plant("spPlantA", PIC); if (n >= 2) H.plant("spPlantB", PIC.replace("#ffd23e", "#e0483e")); }, [n, PIC]);
       for (const [w, h] of VPS) {
         await resize(page, w, h);
@@ -485,16 +488,17 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     await resize(page, 1024, 768);
     await page.evaluate(() => { window.__lp.api.skipScreens(); const e = document.getElementById("screenMission"); if (e) e.classList.add("hiddenS"); });
     console.log("PICKER LAYOUT\n" + out.map(r => "  " + JSON.stringify(r)).join("\n"));
-    check("shuttle picker SP6 (A6; round 2: no tile): every mission card WHOLLY on the screen, no scroll, no two overlapping, the rows even (no two differing by more than one card) and centred -- at 820x1180, 1024x768 and 1280x800, both ways up, with five, six and seven cards",
-      out.length === 18 && out.every(r => r.inside && r.overlap === 0 && r.scroll <= 0 && r.scrollW <= 0 && Math.max(...r.rowN) - Math.min(...r.rowN) <= 1 && r.centred) && JSON.stringify([...new Set(out.map(r => r.n))].sort()) === "[5,6,7]", JSON.stringify(out));
+    check("shuttle picker SP6 (A6; round 2: no tile): every mission card WHOLLY on the screen, no scroll, no two overlapping, the rows even (no two differing by more than one card) and centred -- at 820x1180, 1024x768 and 1280x800, both ways up, with six and seven cards",
+      out.length === 12 && out.every(r => r.inside && r.overlap === 0 && r.scroll <= 0 && r.scrollW <= 0 && Math.max(...r.rowN) - Math.min(...r.rowN) <= 1 && r.centred) && JSON.stringify([...new Set(out.map(r => r.n))].sort()) === "[6,7]", JSON.stringify(out));
     // (v241, EDITED: a third card, the telescope -- the registered count is three, planted four and five; the counts
     // above moved from [2,3,4]) and the three laid out evenly: one row of three on every iPad screen, both ways up
     // (v242, EDITED: a fourth card, the rescue -- the registered count is four, planted five and six, the counts above
     // moved from [3,4,5]; the four laid out as the four always were: two rows of two, centred)
     // (v243, EDITED: a fifth card, the jetpack ride -- the registered count is five, planted six and seven, the counts
     // above moved from [4,5,6]; the five laid out as five always were (index.html): three over two, centred)
-    check("shuttle picker SP6 (v243): the five mission cards (the satellite, the dock, the telescope, the rescue, the jetpack ride) in TWO rows, three over two, centred, on every iPad viewport both ways up",
-      out.filter(r => r.n === 5).length === 6 && out.filter(r => r.n === 5).every(r => r.rowN.length === 2 && r.rowN.slice().sort().join() === "2,3" && r.centred && r.inside), JSON.stringify(out.filter(r => r.n === 5).map(r => [r.vp, r.rowN, r.minW, r.centred])));
+    // (v244, EDITED: the big flight's card, a sixth -- the six laid out as six always were (index.html): three over three)
+    check("shuttle picker SP6 (v244): the six mission cards (the five acts and the big flight) in TWO rows, three over three, centred, on every iPad viewport both ways up",
+      out.filter(r => r.n === 6).length === 6 && out.filter(r => r.n === 6).every(r => r.rowN.length === 2 && r.rowN.join() === "3,3" && r.centred && r.inside), JSON.stringify(out.filter(r => r.n === 6).map(r => [r.vp, r.rowN, r.minW, r.centred])));
     // (2026-12-12, the parent's cuts) "the mission cards as big as the direction cards, to the pixel" is cut (cuts_done.md)
     check("shuttle picker SP6: with the mission screen up, btnSlotClashes() and btnObstructions() are empty on every viewport",
       out.every(r => r.clashes === 0 && r.obs === 0), JSON.stringify(out.map(r => [r.vp, r.n, r.clashes, r.obs])));

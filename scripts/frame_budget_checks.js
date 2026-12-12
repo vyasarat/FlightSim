@@ -110,7 +110,7 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       reset();
     }
     // (v235) the space shuttle: on its pad mid-count with the steam out, just after the boosters let go, in orbit over its Earth
-    const shImported = [], orbitReached = []; let shOwn = null, shmOwn = null, shdOwn = null, shtOwn = null, shrOwn = null, shjOwn = null;
+    const shImported = [], orbitReached = []; let shOwn = null, shmOwn = null, shdOwn = null, shtOwn = null, shrOwn = null, shjOwn = null, shbOwn = null;
     // (v237, A7) pinned; (v238) chosen through the card's own step (shmChoose): the next orbit flies `key`
     const pinMission = (key) => { shmChoose(key); };
     {
@@ -277,6 +277,31 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       shmJetStage(SHJ_STEPS.length); for (let i = 0; i < 30; i++) { S.touching = false; L.update(1 / 60); } sh.m.k.rows[SHJI.sunrise].end(sh.m); sh.m.k.rows[SHJI.sunrise].onDone(sh.m); sh.m.k.phase = "pay"; sh.m.k.payT = 0; for (let i = 0; i < 90; i++) { S.touching = false; L.update(1 / 60); }
       out["shuttle:jetride"] = share(null);
       shjOwn.sun = jetOwn();
+      // (v244) the big flight's own things: on a leg (the hoop, the next act's picture, the dots) and at the final's
+      // chord (the star, its halo, the pictures popped into lights, the lines) -- the flight's first act (the telescope)
+      // on behind, its leg and final begun by the harness (its own checks fly them by touches)
+      reset(); L.api.setView(chase); L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport()); L.api.skipScreens(); settle(10);
+      try { localStorage.setItem("lp.bigNext", "2"); } catch (e) {}
+      pinMission("big");
+      L.api.setThrottle(true);
+      for (let i = 0; i < 12 * 140 && sh.phase !== "orbit"; i++) { if (sh.phase !== "pad" && sh.phase !== "count") L.api.setThrottle(false); L.update(1 / 12); }
+      L.api.setThrottle(false);
+      const bigOwn = () => {
+        const info = L.renderer.info, was = info.autoReset, draw = () => { info.autoReset = false; info.reset(); L.renderer.render(L.scene, L.camera); const o = [info.render.calls, info.render.triangles]; info.autoReset = was; return o; };
+        const T = shb.built, things = T.things.map(([, o]) => o), vis = things.map(o => o.visible);
+        const withIt = draw();
+        things.forEach(o => { o.visible = false; }); const bare = draw(); things.forEach((o, i) => { o.visible = vis[i]; });
+        return { calls: withIt[0] - bare[0], tris: withIt[1] - bare[1], of: withIt, ph: shb.ph, drawn: T.things.filter(([, o]) => o.visible && (!o.isInstancedMesh || o.count > 0)).map(([n]) => n) };
+      };
+      if (shb.on) {
+        for (let i = 0; i < 60 * 3; i++) { S.touching = false; L.update(1 / 60); }
+        shb.k.done[0] = true; shb.k.i = 1; shmBigLegBegin(); mk.keep = true; for (let i = 0; i < 60 * 2; i++) { S.touching = false; L.update(1 / 60); }
+        shbOwn = { leg: bigOwn() };
+        shb.k.i = shb.acts.length; shmBigFinalBegin(); for (let i = 0; i < 30; i++) { S.touching = false; L.update(1 / 60); }
+        shmBigTap(); const F = TUNE.shuttle.mission.big.final; for (let i = 0; i < 60 * (F.windT + 3 * F.popEvery + F.lineT + 0.2); i++) { S.touching = false; L.update(1 / 60); }
+        shbOwn.chord = bigOwn();
+      }
+      try { localStorage.removeItem("lp.bigNext"); } catch (e) {}
       reset(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0); settle(5);
     }
     // what the venues hold, whole
@@ -311,7 +336,7 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       }
       count();                                   // (and the game's own camera puts its masks back)
     }
-    return { out, held, solid, chunk: R && R.cullStats || null, shImported, shOwn, shmOwn, shdOwn, shtOwn, shrOwn, shjOwn, orbitReached };
+    return { out, held, solid, chunk: R && R.cullStats || null, shImported, shOwn, shmOwn, shdOwn, shtOwn, shrOwn, shjOwn, shbOwn, orbitReached };
   }, chase);
   await page.close();
   res.landed = landed;
@@ -361,6 +386,10 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
   console.log(`INFO  the ride's own share: ${JSON.stringify([res.shjOwn, seat.shjOwn])}`);
   check("frame budget (v243): the shuttle's jetpack ride -- at its stars (the astronaut out on its tether, the line through the stars, the cities below, the bay's things) and at its sunrise payoff (the sun and its band) -- its own things add at most the satellite's own cap (58 draw calls, 8k triangles), both screens, and they are drawn",
     [res, seat].every(r => r.shjOwn && r.shjOwn.stars.step === "stars" && r.shjOwn.stars.drawn.includes("astronaut") && r.shjOwn.stars.drawn.includes("tether") && r.shjOwn.stars.drawn.includes("star0") && r.shjOwn.sun.drawn.includes("sun") && [r.shjOwn.stars, r.shjOwn.sun].every(q => q.calls > 0 && q.calls <= 58 && q.tris <= 8000)), JSON.stringify([res.shjOwn, seat.shjOwn]));
+  // (v244) the big flight: its own things held under the satellite's own cap (58 calls, 8k triangles) -- no new cap
+  console.log(`INFO  the big flight's own share: ${JSON.stringify([res.shbOwn, seat.shbOwn])}`);
+  check("frame budget (v244): the shuttle's big flight -- on a leg (the hoop, the next act's picture, the glowing dots) and at the final's chord (the star, its halo, the lights, the lines) -- its own things add at most the satellite's own cap (58 draw calls, 8k triangles), both screens, and they are drawn",
+    [res, seat].every(r => r.shbOwn && r.shbOwn.leg.ph === "leg" && r.shbOwn.leg.drawn.includes("hoop") && r.shbOwn.leg.drawn.includes("dots") && r.shbOwn.chord.ph === "hero" && r.shbOwn.chord.drawn.includes("star") && r.shbOwn.chord.drawn.includes("line0") && [r.shbOwn.leg, r.shbOwn.chord].every(q => q.calls > 0 && q.calls <= 58 && q.tris <= 8000)), JSON.stringify([res.shbOwn, seat.shbOwn]));
   if (process.env.MEASURE) { check("frame budget measured", true); return; }
   const O = res.out;
   // 1. from where he is not at a venue, the venues cost (next to) nothing: on v178 they added

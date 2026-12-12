@@ -6204,6 +6204,7 @@ const harnessMain = async () => {
     ["./shuttle_tele_checks", { newPage, check }],    // v241: its third mission, the telescope on a spacewalk (TE1-TE14)
     ["./shuttle_rescue_checks", { newPage, check }],  // v242: its fourth mission, rescue the tumbling satellite (RS1-RS17)
     ["./shuttle_ride_checks", { newPage, check }],  // v243: its fifth mission, the free jetpack ride (JR1-JR19)
+    ["./shuttle_big_checks", { newPage, check, beat }],  // v244: the big flight -- three acts strung with steering legs, one final payoff (BG1-BG11)
     ["./shuttle_sat_checks", { newPage, check, beat }], // v239: the satellite rebuilt long -- the kit, the ten steps, the ladder, the house, the touch law, the sight
     ["./shuttle_picker_checks", { newPage, check }],  // v238: the shuttle's mission screen -- a card per mission, the tap rule, the relaunch; A1-A8
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view

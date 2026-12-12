@@ -10,6 +10,41 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v244 (2026-12-12): the big flight -- three acts in one flight
+
+A sixth card on the mission screen, last: three round windows with act pictures on one dotted way, his orbiter flying
+it. The six cards sit three over three on the iPad both ways up. Picked, one orbit strings three of the five acts
+together, about four and a half minutes for a competent finger. Each act is played exactly as on its own card, through
+its own start and its own end, and its own payoff plays. Between two acts there is a short steering leg. After the
+last act comes one big final payoff for the whole flight.
+
+- **Which acts.** Each flight takes the next three of a fixed cycle (satellite, dock, telescope, rescue, jetpack ride)
+  from where the last flight stopped. Two of every three acts are new each time, and every act comes round. The place
+  in the cycle is kept on the iPad (`lp.bigNext`) and moves one on for each act he finishes. The satellite flies first
+  whenever it is in a flight, because its own hold opens the bay doors.
+- **The leg** (12 s with a finger, 19.5 s hands-off). He flies with the orbit's own drag: drag up = nose up, drag right
+  turns right. An S-shaped glowing way leads to a hoop of light holding the next act's picture, with dots along it and
+  the kit's chevron track. His nose on the way is speed. With his finger lifted the ship turns itself to the way and
+  coasts in slower. Nothing he does stops it or fails it: held still, dragged the wrong way or nose up, he still
+  arrives (42 s at the slowest). Through the hoop it chimes and bursts, the ship coasts to rest, and the next act
+  begins. The help works on the legs too: the hoop pulses harder, then the ghost hand drags the way.
+- **The strip** between acts shows the flight's own pictures: its three acts and a star. The act he is flying to is
+  lit and the ones done are stamped. Each act shows its own strip while it plays.
+- **The final** (the one hero). A big gold star appears in the top of his picture with the flight's three act pictures
+  round it. He taps the star; the help taps it with him if he waits. Each picture pops into a coloured star, lines join
+  them into a constellation, and a chord and a flash follow, 3.6 s in all. The constellation stays in his sky.
+- **The house and relaunch.** The house works at every moment and leaves nothing behind. A relaunch with the card
+  chosen flies a fresh big flight from where the cycle stands; no act resumes half way.
+
+Times (1024x768, chase): a whole competent flight 268 s (satellite 85 s, dock 84 s, telescope 68 s, two legs of 12 s).
+The worst passive wait the flight adds is 3.6 s (the hero). The arrival into the next act's first target takes 1.3 s.
+There is no hold. The random stream is SAME. No new file and no change to `shuttle.js`, `main.js` or `index.html`.
+
+- `missionkit.js`: `mk.keep` holds the kit up between acts, because an act that is over hides it every frame. The
+  flight's own hide and every way out clear the hold. The strip takes its own sizes (`mkStripBox(n, S)`).
+- New module `shuttle_big_checks` (BG1-BG11) and `scripts/shuttle_big_renders.js`. The picker, mission, leave-matrix
+  and frame-budget checks now count the sixth card, the flight's row and its draw share.
+
 ## v243 (2026-12-12): the free jetpack ride -- the shuttle's fifth act
 
 A fifth card on the mission screen: the astronaut on a jetpack, tethered, looping over the bay toward a rising sun. The

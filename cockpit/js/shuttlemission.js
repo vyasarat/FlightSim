@@ -53,7 +53,8 @@ function shmRegister(key, spec) { SHM_MISSIONS[key] = spec; return spec; }
 function shmMission() { return sh.m ? SHM_MISSIONS[sh.m.key] : null; }
 
 // (v238) his choice: valid only while a mission of that name is registered
-function shmValid(key) { return typeof key === "string" && Object.prototype.hasOwnProperty.call(SHM_MISSIONS, key); }
+// (v244) and the big flight's card ("big"), which strings acts together and is no mission of its own
+function shmValid(key) { return typeof key === "string" && (key === SHB_KEY || Object.prototype.hasOwnProperty.call(SHM_MISSIONS, key)); }
 function shmDefault() { return Object.keys(SHM_MISSIONS)[0] || null; }
 // the card's own step (input.js): STORE, then CHOOSE -- the card spawns after (A1)
 function shmChoose(key) {
@@ -94,6 +95,8 @@ function shmCards() {
     scr.appendChild(b);
     n++;
   }
+  // (v244) the big flight's card, after the acts': several act pictures together on one dotted way
+  { const b = document.createElement("button"); b.className = "card missionCard"; b.dataset.m = SHB_KEY; b.innerHTML = SHB_CARD; b.classList.toggle("sel", shm.chosen === SHB_KEY); scr.appendChild(b); n++; }
   scr.dataset.n = String(n);   // (index.html: three cards lay out in one row, four two to a row, five three to a row)
   return n;
 }
@@ -102,7 +105,12 @@ function shmBegin() {
   if (shm.off || !shActive() || sh.m) return;
   const key = shm.forced || (shmValid(shm.chosen) ? shm.chosen : shmDefault());
   shm.forced = null;
+  if (key === SHB_KEY) { shmBigBegin(); return; }   // (v244) the big flight: its first act begins now, as a card's would
   if (!key || !SHM_MISSIONS[key]) return;
+  shmStartAct(key);
+}
+// an act begun through its own entry (its spec's start), on its card or (v244) in the big flight
+function shmStartAct(key) {
   sh.m = { key, step: "", t: 0, T: 0, skipped: false };
   SHM_MISSIONS[key].start(sh.m);
   flags.shmBegins = (flags.shmBegins || 0) + 1;
@@ -115,8 +123,10 @@ function shmForce(key) {
   shm.forced = key;
 }
 function shmFrame(dt) {
+  const M0 = shmMission();
+  if (M0) { sh.m.T += dt; M0.frame(sh.m, dt); }
+  shmBigFrame(dt);   // (v244) the big flight between its acts (it may begin the next act: asked again below)
   const M = shmMission();
-  if (M) { sh.m.T += dt; M.frame(sh.m, dt); }
   // the chase camera's weight toward the mission's framing, eased both ways (no mission: none)
   const want = M && !sh.m.skipped ? M.cam(sh.m) : 0;
   shm.camW = clamp(shm.camW + Math.sign(want - shm.camW) * dt / SHM.cam.blend, 0, 1);
@@ -125,12 +135,22 @@ function shmFrame(dt) {
 // (v239, A1) the doors: a mission's own hook (the satellite's: his hold opens them), or null -- the orbit's clock, as
 // every flight's were before (the dock's and a mission-off flight's, frame-identical)
 function shmDoors() { const M = shmMission(); return M && M.doors && !sh.m.skipped ? M.doors(sh.m) : null; }
-function shmDragMine() { const M = shmMission(); return !!(M && M.dragMine(sh.m)); }
+function shmDragMine() { const M = shmMission(); return !!(M && M.dragMine(sh.m)) || shmBigDragMine(); }
 // (v240, A1) the act's camera never moves under his finger: the chase camera's easing held while it says so
-function shmCamHeld() { const M = shmMission(); return !!(M && M.camHeld && !sh.m.skipped && M.camHeld(sh.m)); }
+function shmCamHeld() { const M = shmMission(); return !!(M && M.camHeld && !sh.m.skipped && M.camHeld(sh.m)) || shmBigCamHeld(); }
 // the house steady (shown, not pulsing) while the mission asks for his eyes elsewhere (shuttle.js sets data-calm)
-function shmHouseCalm() { const M = shmMission(); return !!(M && !sh.m.skipped && M.houseCalm && M.houseCalm(sh.m)); }
+function shmHouseCalm() { const M = shmMission(); return !!(M && !sh.m.skipped && M.houseCalm && M.houseCalm(sh.m)) || shmBigHouseCalm(); }
 function shmSkip() {
+  const big = shb.on;
+  shmBigOff();   // (v244) the big flight's own things gone that frame
+  // (the v244 review) in a big flight the house takes everything of every act away at once -- the act on, the one just
+  // over, all of it: nothing left floating or standing on his ship on the way home
+  if (big) {
+    if (sh.m && SHM_MISSIONS[sh.m.key] && !sh.m.skipped) { SHM_MISSIONS[sh.m.key].skip(sh.m); sh.m.skipped = true; flags.shmSkips = (flags.shmSkips || 0) + 1; }
+    for (const k in SHM_MISSIONS) SHM_MISSIONS[k].reset();
+    sh.m = null;
+    return;
+  }
   const M = shmMission();
   if (!M || sh.m.skipped) return;
   M.skip(sh.m);
@@ -138,6 +158,7 @@ function shmSkip() {
   flags.shmSkips = (flags.shmSkips || 0) + 1;
 }
 function shmReset() {
+  shmBigOff();   // (v244) first: its hold on the kit cleared, so every act's own reset hides the kit
   for (const k in SHM_MISSIONS) SHM_MISSIONS[k].reset();
   sh.m = null;
   shm.camW = 0;
@@ -157,6 +178,7 @@ function shmBuildModel(root, s) {
 // called by shPoseModel every frame, in pieces too (all of a mission's world things are hidden with him)
 function shmPose(g, seat) {
   for (const k in SHM_MISSIONS) SHM_MISSIONS[k].pose(sh.m && sh.m.key === k ? sh.m : null, g, seat);
+  shmBigPose();   // (v244) the big flight's things: none in pieces
   shmBodies(shmAftView() || (!!state.viewChase && shm.camW > 0));   // (the mission camera he is looking through)
 }
 // (A-6, v236 round 2) the Moon and Mars, out past the fog, are a dark navy disc on the stars: the mission's cameras turn
@@ -6151,6 +6173,536 @@ shmRegister("jetride", {
   // its card: the jetpack astronaut flying a dotted loop through two hoops of light over his orbiter's open bay, a star
   card: '<svg viewBox="0 0 220 160"><rect x="0" y="0" width="220" height="160" fill="#0b1024"/><path d="M10 156 L60 126 L160 126 L210 156 Z" fill="#1f2328"/><path d="M10 156 L4 122 L52 114 L60 126 Z M210 156 L216 122 L168 114 L160 126 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M40 120 Q30 60 90 50 Q150 40 150 80 Q150 108 120 100" fill="none" stroke="#5ff1ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><ellipse cx="56" cy="74" rx="9" ry="18" fill="none" stroke="#5ff1ff" stroke-width="5"/><ellipse cx="146" cy="62" rx="9" ry="18" fill="none" stroke="#5ff1ff" stroke-width="5"/><g transform="translate(104 64) rotate(-20)"><rect x="8" y="-10" width="12" height="20" rx="3" fill="#e8ecf0" stroke="#23282f" stroke-width="2"/><path d="M11 10 L14 22 L17 10 Z" fill="#ffa040"/><circle cx="0" cy="-16" r="9" fill="#f2f4f7" stroke="#23282f" stroke-width="2.4"/><rect x="-5" y="-20" width="10" height="6" rx="3" fill="#d4a72c"/><rect x="-8" y="-7" width="16" height="20" rx="5" fill="#f2f4f7" stroke="#23282f" stroke-width="2.4"/><path d="M-8 -2 L-20 -14" stroke="#f2f4f7" stroke-width="6" stroke-linecap="round"/></g><path d="M188 22 L191 31 L200 34 L191 37 L188 46 L185 37 L176 34 L185 31 Z" fill="#fff4d0"/><circle cx="30" cy="30" r="2.5" fill="#fff4d0"/><circle cx="196" cy="96" r="2.5" fill="#fff4d0"/></svg>',
 });
+
+// ===========================================================================================================
+// THE BIG FLIGHT (v244): the parent's "3 or 4 different acts chained with a short steering leg between them, plus a 'big
+// flight' card choosing acts he did not do last time" (QUEUE 1). A CARD, not a mission: no act is forked. Each act begins
+// through its own entry (shmStartAct: its spec's start, as its own card's flight begins it), plays exactly as on its own
+// card, its own payoff and all, and is over when its kit is (m.k.fin, m.fin). The flight's own run (shb) goes on between:
+//   THE PICK    `acts` (TUNE big: three, about five minutes competent) of the rotation's cycle (`order`), from where the last
+//               flight stopped (lp.bigNext, moved one on as each act is DONE: a relaunch keeps it). Two of every three new
+//               each flight, and every act comes round. The satellite flies first whenever it is one of them: its own hold
+//               opens the bay doors, so it begins as orbit begins, the doors shut, exactly as on its card.
+//   THE LEG     (between acts; the act just over is still sh.m -- its leftovers drawn as after its own card's end, his drag
+//               the ship's again) a rail laid as the act ends: from his ship along its nose, an S over to one side and in
+//               along the orbit's own way (his look home at its end), `len` m; a hoop of light round the next act's picture near its end, glowing dots along it and the kit's own track cue
+//               (chevrons) to the hoop. He flies it with the orbit's own drag (drag up = nose up): his nose on the way ahead
+//               is speed; his finger down, faster; lifted, the ship turns itself to the way and coasts slower; never slower
+//               than `min`, so nothing he does stops it and nothing fails. Here his drag IS the flight control (the parent's
+//               brief): the chase camera follows his ship as it always does in orbit, his ship in the middle of it. The
+//               help's clock runs from his last flying of it (t1: the hoop pulses harder).
+//   ARRIVAL     through the hoop: a chime, the hoop bursts outward, the ship coasts to rest and levels its nose; the act just
+//               over is reset (its spec's reset: nothing of it left drawn) and the next one begins (its spec's start).
+//   THE FINAL   after the last act's own payoff: a big gold star in the top of his picture with the flight's act pictures
+//               round it; one tap (its ring round the whole star; the help's last rung taps it with him). The pictures pop
+//               into stars, lines join them, a chord and a flash: the flight's one hero. The constellation stays in his sky.
+// Between acts the STRIP is the kit's own, bigger (TUNE big.strip): the flight's acts as pictures and the final star, the
+// current one lit, each done one stamped (each act's own strip is up while it plays). The kit is held up between acts
+// (mk.keep: an act that is over hides the kit every frame) and let go by every way out (shmBigOff: the house, a reset, in
+// pieces). His drag never turns the ship during an act (each act's own law); in the arrival and the final the ship's look
+// is held (shmBigDragMine) and in the final the camera holds still under his finger. The house works everywhere, as ever
+// (shmSkip), and leaves nothing. A relaunch with the card chosen flies a FRESH big flight from where the rotation stands
+// (no act restores mid-way either). Built once, on its own stream (shmBigRnd): the page's stream never moves.
+// ===========================================================================================================
+const SHB = SHM.big, SHB_KEY = "big", SHBL = SHB.leg, SHBF = SHB.final;
+let shmBigSeed = 244244;
+function shmBigRnd() { shmBigSeed = (shmBigSeed * 1664525 + 1013904223) >>> 0; return shmBigSeed / 4294967296; }
+function shmBigSeeded(fn) { const R = Math.random; Math.random = shmBigRnd; try { return fn(); } finally { Math.random = R; } }
+const shb = { on: false, acts: [], j: 0, ph: "", k: null, T: 0, p0: 0, doneN: 0, leg: null, fin: null, built: null, sounds: null, texN: 0, clr: null, old: null };
+const shbA = new THREE.Vector3(), shbB = new THREE.Vector3(), shbC = new THREE.Vector3(), shbD = new THREE.Vector3(), shbE = new THREE.Vector3(), shbF = new THREE.Vector3();
+const shbZ = new THREE.Vector3(0, 0, 1), shbY = new THREE.Vector3(0, 1, 0), shbM = new THREE.Matrix4(), shbQI = new THREE.Quaternion(), shbS = new THREE.Vector3(), shbPx = { x: 0, y: 0 };
+
+// ---- the pictures (no text): each act's (the strip, the hoop's picture), the final star's, the card ---------------------
+const SHB_ICON = {
+  satellite: SHM_ICON.wings,
+  dock: '<svg viewBox="0 0 40 40"><path d="M2 7 L11 9 V16 L2 18 Z M2 22 L11 24 V31 L2 33 Z M38 7 L29 9 V16 L38 18 Z M38 22 L29 24 V31 L38 33 Z" fill="#d4a72c" stroke="#8a6a12" stroke-width="1.2"/><path d="M11 20 H29" stroke="#9aa2ad" stroke-width="3"/><rect x="13" y="13" width="14" height="13" rx="5" fill="#cfd6df" stroke="#23282f" stroke-width="1.6"/><circle cx="17" cy="19.5" r="1.7" fill="#ffd23e"/><circle cx="23" cy="19.5" r="1.7" fill="#ffd23e"/><rect x="17" y="26" width="6" height="5" fill="#9aa2ad" stroke="#23282f" stroke-width="1.2"/><ellipse cx="20" cy="34" rx="6.5" ry="2.4" fill="none" stroke="#ff7a1a" stroke-width="2.6"/></svg>',
+  telescope: '<svg viewBox="0 0 40 40"><g transform="rotate(-35 20 21)"><rect x="1" y="14" width="9" height="13" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="1.2"/><rect x="30" y="14" width="9" height="13" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="1.2"/><rect x="12" y="7" width="16" height="27" rx="2" fill="#c9ced6" stroke="#23282f" stroke-width="1.6"/><rect x="12" y="24" width="16" height="5" fill="#d4a72c"/><ellipse cx="20" cy="7" rx="8" ry="2.8" fill="#1b2a44" stroke="#23282f" stroke-width="1.2"/></g><path d="M33 2 L34.4 5.6 L38 7 L34.4 8.4 L33 12 L31.6 8.4 L28 7 L31.6 5.6 Z" fill="#fff4d0"/></svg>',
+  rescue: '<svg viewBox="0 0 40 40"><path d="M20 4 A16 16 0 0 1 36 20" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round"/><path d="M20 36 A16 16 0 0 1 4 20" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round"/><path d="M32 17 L36 21.5 L39.5 16.5" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 23 L4 18.5 L0.5 23.5" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><g transform="rotate(20 20 20)"><rect x="5" y="17" width="9" height="6" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="1"/><rect x="26" y="17" width="9" height="6" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="1"/><rect x="14" y="14" width="12" height="12" rx="1.5" fill="#d4a72c" stroke="#8a6a12" stroke-width="1.6"/></g></svg>',
+  jetride: '<svg viewBox="0 0 40 40"><path d="M5 35 Q1 14 19 7 Q36 2 35 20" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1 5"/><path d="M13 30 L15.5 39 L18 30 Z" fill="#ffa040"/>' + shjAstroSvg(22, 20, 1.5) + '</svg>',
+  final: '<svg viewBox="0 0 40 40"><path d="M6 31 L20 5 L34 31 Z" fill="none" stroke="#5ff1ff" stroke-width="1.8" stroke-dasharray="3 2.5" stroke-linejoin="round"/><circle cx="6" cy="31" r="3.4" fill="#fff4d0"/><circle cx="20" cy="5" r="3.4" fill="#8fd8ff"/><circle cx="34" cy="31" r="3.4" fill="#ffb0e0"/><path d="M20 11 L22.8 18 L30.2 18.6 L24.6 23.3 L26.3 30.6 L20 26.7 L13.7 30.6 L15.4 23.3 L9.8 18.6 L17.2 18 Z" fill="#ffd23e" stroke="#7a5a08" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+};
+// an icon drawn inside another picture at (x, y), s across
+function shmBigNest(svg, x, y, s) { return svg.replace("<svg ", '<svg x="' + x + '" y="' + y + '" width="' + s + '" height="' + s + '" '); }
+// the card: three act pictures (the satellite, the station, the astronaut) in round windows along one dotted way, his
+// orbiter flying it, stars
+const SHB_CARD = '<svg viewBox="0 0 220 160"><rect x="0" y="0" width="220" height="160" fill="#0b1024"/>' +
+  '<path d="M40 114 Q62 44 110 56 Q160 70 182 42" fill="none" stroke="#5ff1ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/>' +
+  [[40, 114, "satellite"], [110, 58, "dock"], [182, 42, "jetride"]].map(([x, y, k]) => '<circle cx="' + x + '" cy="' + y + '" r="31" fill="#1b2a44" stroke="#5ff1ff" stroke-width="4"/>' + shmBigNest(SHB_ICON[k], x - 25, y - 25, 50)).join("") +
+  '<g transform="translate(150 118) rotate(55)"><path d="M0 -17 L5 -5 L13 9 L4 9 L0 13 L-4 9 L-13 9 L-5 -5 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="2" stroke-linejoin="round"/><path d="M-3 13 L0 22 L3 13 Z" fill="#ffa040"/></g>' +
+  '<path d="M204 100 L206.4 106.6 L213 109 L206.4 111.4 L204 118 L201.6 111.4 L195 109 L201.6 106.6 Z" fill="#ffd23e"/><circle cx="84" cy="18" r="2.5" fill="#fff4d0"/><circle cx="20" cy="40" r="2" fill="#fff4d0"/><circle cx="112" cy="140" r="2" fill="#fff4d0"/><circle cx="208" cy="148" r="2.5" fill="#fff4d0"/></svg>';
+// a picture drawn on a round dark window with a cyan rim (the hoop's picture, the final's pictures); the svg drawn when
+// it has loaded (an image: the texture is updated then)
+function shmBigIconTex(svg) {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const tex = new THREE.CanvasTexture(c), g = c.getContext("2d");
+  if (!g) return tex;
+  g.fillStyle = "#1b2a44"; g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 14; g.strokeStyle = "#5ff1ff"; g.stroke();
+  const img = new Image();
+  img.onload = () => { g.drawImage(img, 40, 40, 176, 176); tex.needsUpdate = true; shb.texN++; };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" '));
+  return tex;
+}
+// the final's gold star (its five points to 0.45 of the texture's width from its middle: TUNE big.final.coverK rings it)
+function shmBigStarTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const tex = new THREE.CanvasTexture(c), g = c.getContext("2d");
+  if (!g) return tex;
+  g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 46 : 115; g[i ? "lineTo" : "moveTo"](128 + r * Math.cos(a), 132 + r * Math.sin(a)); }
+  g.closePath(); g.fillStyle = "#ffd23e"; g.fill(); g.lineWidth = 9; g.lineJoin = "round"; g.strokeStyle = "#7a5a08"; g.stroke();
+  g.beginPath(); g.arc(128, 132, 22, 0, Math.PI * 2); g.fillStyle = "#fff4d0"; g.fill();
+  tex.needsUpdate = true;
+  return tex;
+}
+function shmBigEnsure() {
+  if (shb.built) return shb.built;
+  shb.built = shmBigSeeded(() => {
+    const B = {}, L = SHBL, F = SHBF, add = (o, n) => { o.name = n; o.visible = false; scene.add(o); return o; };
+    B.hoop = add(new THREE.Mesh(new THREE.TorusGeometry(L.hoop.r, L.hoop.tube, 10, 56), new THREE.MeshBasicMaterial({ color: L.hoop.color, fog: false, transparent: true, depthWrite: false })), "shmBigHoop");
+    B.hoop.renderOrder = 3;
+    B.tex = {}; for (const k of Object.keys(SHB_ICON)) B.tex[k] = shmBigIconTex(SHB_ICON[k]);
+    B.pic = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: B.tex.satellite, transparent: true, depthWrite: false, fog: false })), "shmBigPic");
+    B.dots = add(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: L.dots.color, fog: false }), L.dots.n), "shmBigDots");
+    B.dots.frustumCulled = false; B.dots.count = 0;
+    // (the final's constellation is drawn over all else -- in the top of his picture, clear of his ship; the act's own
+    // camera may still be easing back to the chase when it shows, and his orbiter must never hide it)
+    B.star = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: shmBigStarTex(), transparent: true, depthWrite: false, depthTest: false, fog: false })), "shmBigStar");
+    B.star.renderOrder = 5;
+    B.halo = add(glowSprite(F.colors.halo, 1, 0.6), "shmBigHalo");
+    B.pics = [0, 1, 2, 3].map(i => add(new THREE.Sprite(new THREE.SpriteMaterial({ map: B.tex.satellite, transparent: true, depthWrite: false, depthTest: false, fog: false })), "shmBigPicture" + i));
+    B.lights = [0, 1, 2, 3].map(i => add(glowSprite(F.colors.lights[i], 1, 1), "shmBigLight" + i));
+    const lg = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
+    B.lines = [0, 1, 2, 3].map(i => add(new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: F.colors.line, fog: false, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false })), "shmBigLine" + i));
+    B.halo.material.depthTest = false; B.halo.renderOrder = 4;
+    for (const o of B.lines) o.renderOrder = 4;
+    for (const o of B.pics) o.renderOrder = 6;
+    for (const o of B.lights) { o.material.depthTest = false; o.renderOrder = 5; }
+    B.things = [["hoop", B.hoop], ["pic", B.pic], ["dots", B.dots], ["star", B.star], ["halo", B.halo], ...B.pics.map((o, i) => ["picture" + i, o]), ...B.lights.map((o, i) => ["light" + i, o]), ...B.lines.map((o, i) => ["line" + i, o])];
+    return B;
+  });
+  return shb.built;
+}
+
+// ---- the rotation (lp.bigNext: where the cycle stands) -----------------------------------------------------------------
+function shmBigOrder() { return SHB.order.filter(k => Object.prototype.hasOwnProperty.call(SHM_MISSIONS, k)); }
+function shmBigPtr() {
+  const n = shmBigOrder().length; let p = NaN;
+  try { p = parseInt(localStorage.getItem("lp.bigNext"), 10); } catch (err) {}
+  return Number.isInteger(p) && p >= 0 && p < n ? p : 0;
+}
+function shmBigStore(p) { const n = shmBigOrder().length; if (!n) return; try { localStorage.setItem("lp.bigNext", String(((p % n) + n) % n)); } catch (err) {} }
+// the next `acts` of the cycle from `p`; the satellite first if it is one of them. (the v244 review) Never begun with
+// the act the last flight began with (`last`; unasked, as stored: lp.bigFirst) -- left early, the pointer moves on by
+// acts done only, and the satellite first again and again would follow: that act gives way to the next of the cycle
+function shmBigLastFirst() { try { return localStorage.getItem("lp.bigFirst"); } catch (err) { return null; } }
+function shmBigPick(p, last) {
+  if (last === undefined) last = shmBigLastFirst();
+  const O = shmBigOrder(), n = O.length, a = [], m = Math.min(SHB.acts, n);
+  for (let i = 0; i < m; i++) a.push(O[(p + i) % n]);
+  const order = () => { const f = a.indexOf(SHB.first); if (f > 0) { a.splice(f, 1); a.unshift(SHB.first); } };
+  order();
+  if (last && a[0] === last && n > m) { a.shift(); a.push(O[(p + m) % n]); order(); }
+  return a;
+}
+
+// ---- the flight's own strip rows: one per act (its leg's row: the way TO it), and the final star ----------------------
+function shmBigActRow(key) {
+  return { key: "act:" + key, icon: SHB_ICON[key], gesture: "steer", pay: SHBL.arriveT,
+    targets() { return null; }, cue() { return shmBigLegCue(); }, ghost() { return shmBigLegGhost(); }, assistTime() { return 0; } };
+}
+function shmBigFinalRow() {
+  return { key: "final", icon: SHB_ICON.final, gesture: "tap", pay: SHBF.pay,
+    targets() { return shmBigFinalTs(); }, cue: mkCueTap,
+    ghost() { const t = shb.fin && shb.fin.ts[0]; return t && !t.off ? { kind: "tap", x: t.x, y: t.y } : null; }, assistTime() { return SHBF.assist; } };
+}
+
+// ---- begun on the card's flight (shmBegin), as orbit begins ---------------------------------------------------------
+function shmBigBegin() {
+  const p = shmBigPtr(), acts = shmBigPick(p);
+  if (!acts.length) return;
+  shmBigEnsure();
+  Object.assign(shb, { on: true, acts, j: 0, ph: "act", T: 0, p0: p, doneN: 0, leg: null, fin: null, clr: null, old: null, sounds: { chime: 0, pop: 0, chord: 0, tap: 0 } });
+  try { localStorage.setItem("lp.bigFirst", acts[0]); } catch (err) {}
+  shb.k = mkNew(acts.map(shmBigActRow).concat([shmBigFinalRow()]));
+  shb.k.strip = SHB.strip;
+  flags.shmBigBegins = (flags.shmBigBegins || 0) + 1;
+  flags.shmBigLast = acts.join(",");
+  shmStartAct(acts[0]);
+}
+// every frame of his orbit while a big flight is on (shmFrame, after the act's own frame)
+function shmBigFrame(dt) {
+  if (!shb.on || !shActive() || sh.phase !== "orbit" || state.exploding) return;
+  shb.T += dt;
+  if (shb.clr) shmBigClearFrame(dt);
+  const m = sh.m;
+  if (shb.ph === "act" && m && !m.skipped && m.key === shb.acts[shb.j] && m.fin && m.k && m.k.fin) shmBigActDone();
+  if (shb.ph === "leg") shmBigLegFrame(dt);
+  else if (shb.ph === "arrive") shmBigArriveFrame(dt);
+  else if (shb.ph === "final" || shb.ph === "hero") shmBigFinalFrame(dt);
+  shmBigDraw();
+}
+// an act over (its own payoff played): counted on the rotation; on to the leg to the next, or the final
+function shmBigActDone() {
+  const k = shb.k;
+  shb.doneN++; shmBigStore(shb.p0 + shb.doneN);
+  k.done[shb.j] = true; k.phase = "do"; k.payT = 0; k.idle = 0; k.lvl = 0; k.tapIdx = -1;
+  flags.shmBigActsDone = (flags.shmBigActsDone || 0) + 1;
+  if (shb.j + 1 < shb.acts.length) { k.i = shb.j + 1; shmBigLegBegin(); }
+  else { k.i = shb.acts.length; shmBigFinalBegin(); }
+  mk.keep = true;
+  shmBigClearBegin(sh.m);
+}
+
+// ---- (the v244 review) WHAT THE ACT LEFT, out of his way: every thing it built that is drawn in the world as its end
+// hands over (the station and all on it, the telescope and its picture, the satellites, ...), his own model's parts
+// apart, shrunk away over `clearT` -- then the act is let go (its own reset; sh.m none: its pose shows nothing more).
+// The leg's rail runs out along his nose, so a thing left ahead of him would pass between the camera and his ship
+function shmBigLeftovers(key) {
+  const B = shm.built && shm.built[key], seen = new Set();
+  if (!B) return [];
+  const take = (v, d) => {
+    if (!v || d > 3) return;
+    if (v.isObject3D) { seen.add(v); return; }
+    if (Array.isArray(v)) { for (const x of v) take(x, d + 1); return; }
+    if (typeof v === "object" && v.constructor === Object) for (const k in v) take(v[k], d + 1);
+  };
+  for (const k in B) take(B[k], 0);
+  const top = [];
+  for (const o of seen) {
+    if (!o.parent) continue;
+    let under = false;
+    for (let q = o.parent; q; q = q.parent) if (seen.has(q) || q === vehicleModel) { under = true; break; }
+    if (!under && o !== vehicleModel) top.push(o);
+  }
+  return top;
+}
+function shmBigClearBegin(m) {
+  if (!m || !SHM_MISSIONS[m.key]) return;
+  // (the astronaut and its tether are never shrunk: a living thing is only ever taken away whole, with the rest at the end)
+  const B = shm.built && shm.built[m.key], keep = new Set([B && B.astro, B && B.tether].filter(Boolean));
+  const all = shmBigLeftovers(m.key);
+  shb.clr = { m, t: 0, objs: all.filter(o => !keep.has(o)).map(o => [o, o.scale.clone()]), whole: all.filter(o => keep.has(o)) };
+}
+function shmBigClearFrame(dt) {
+  const c = shb.clr;
+  c.t += dt;
+  if (c.t < SHB.clearT) return;
+  // (the dock's drawn slide of his model eased home first: let go of it sooner and his model would jump)
+  const off = sh.m === c.m && (shmDrawOff(shbE.set(0, 0, 0)).length() > 0.05 * shScale() || (c.m.dq && Math.abs(c.m.dq.w) < 0.9999));
+  if (off && c.t < SHB.clearT + SHB.waitMax) return;
+  shmBigClearEnd(true);
+}
+// put back as they were (their sizes), then -- `letGo` -- the act let go: its reset, and no act on until the next begins
+function shmBigClearEnd(letGo) {
+  const c = shb.clr;
+  if (!c) return;
+  for (const [o, s0] of c.objs) o.scale.copy(s0);
+  shb.clr = null;
+  if (!letGo) return;
+  if (SHM_MISSIONS[c.m.key]) SHM_MISSIONS[c.m.key].reset();
+  if (sh.m === c.m) { shb.old = c.m; sh.m = null; }
+}
+// (shmBigPose, after the acts' own poses) each still drawn, at its size shrinking to nothing
+function shmBigClearPose() {
+  const c = shb.clr;
+  if (!c) return;
+  const u = clamp(c.t / SHB.clearT, 0, 1), k = Math.max(1e-3, (1 - u) * (1 - u));
+  for (const [o, s0] of c.objs) if (o.visible) o.scale.copy(s0).multiplyScalar(k);
+  // (shrunk away: hidden from here, while the dock's drawn slide may still be easing his model home before the act is let go)
+  if (u >= 1) { for (const [o] of c.objs) o.visible = false; for (const o of c.whole) o.visible = false; }
+}
+
+// ---- THE LEG ------------------------------------------------------------------------------------------------------------
+function shmBigLegBegin() {
+  const L = SHBL, P0 = sh.P, n = shb.j;
+  shbA.set(0, 0, -1).applyQuaternion(sh.Q);
+  // (an S: out along his nose, over to one side, in along the orbit's own way -- the ship's look home at its end)
+  const h0 = Math.atan2(-shbA.x, -shbA.z), hb = h0 - sh.look.yaw * DEG, sd = n % 2 ? -1 : 1;
+  const dir = (h, k, o) => o.set(-Math.sin(h) * k, 0, -Math.cos(h) * k);
+  const A = dir(hb, L.len, shbC).add(P0); A.x += Math.cos(hb) * L.len * L.side * sd; A.z -= Math.sin(hb) * L.len * L.side * sd;
+  const C1 = dir(h0, L.len * L.ctrl, shbB).add(P0), C2 = dir(hb, -L.len * L.ctrl, shbD).add(A);
+  const N = 72, pts = [], cum = [0];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, v = 1 - u, a = v * v * v, b = 3 * u * v * v, c = 3 * u * u * v, d = u * u * u;
+    pts.push(new THREE.Vector3(P0.x * a + C1.x * b + C2.x * c + A.x * d, 0, P0.z * a + C1.z * b + C2.z * c + A.z * d));
+    if (i) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  }
+  const g = shb.leg = { pts, cum, S: cum[N], s: 0, v: 0, lift: 0, align: 0, hb, at: -1, next: shb.acts[shb.j + 1], hoopP: new THREE.Vector3(), hoopN: new THREE.Vector3(), T: 0 };
+  g.sHoop = g.S - L.tail;
+  shmBigRail(g, g.sHoop, g.hoopP); shmBigTangent(g, g.sHoop, g.hoopN);
+  shb.ph = "leg";
+  const B = shb.built; B.pic.material.map = B.tex[g.next]; B.pic.material.needsUpdate = true;
+  flags.shmBigLegs = (flags.shmBigLegs || 0) + 1;
+}
+// the rail's point `s` m along it (y 0), and its way there
+function shmBigRail(g, s, out) {
+  s = clamp(s, 0, g.S);
+  let lo = 0, hi = g.cum.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (g.cum[mid] <= s) lo = mid; else hi = mid; }
+  const l = g.cum[hi] - g.cum[lo];
+  return out.copy(g.pts[lo]).lerp(g.pts[hi], l > 1e-9 ? (s - g.cum[lo]) / l : 0);
+}
+function shmBigTangent(g, s, out) { shmBigRail(g, Math.max(0, s - 2), shbF); shmBigRail(g, Math.min(g.S, s + 2), out); return out.sub(shbF).normalize(); }
+// the way ahead from his ship (level, unit): to the rail `ahead` m on
+function shmBigWay(g, out) {
+  shmBigRail(g, g.s + SHBL.ahead, out); out.x -= sh.P.x; out.z -= sh.P.z; out.y = 0;
+  if (out.lengthSq() < 1) shmBigTangent(g, g.S, out);
+  return out.normalize();
+}
+function shmBigLegFrame(dt) {
+  const L = SHBL, g = shb.leg, k = shb.k, touch = !!state.touching;
+  g.T += dt;
+  g.lift = touch ? 0 : g.lift + dt;
+  const way = shmBigWay(g, shbD), nose = shbA.set(0, 0, -1).applyQuaternion(sh.Q);
+  const align = g.align = smoothstep(L.cone[0], L.cone[1], nose.dot(way));
+  // lifted: the ship turns itself to the way and levels (its look held from the orbit's settle: shmBigDragMine)
+  if (!touch && g.lift >= L.steerAfter) {
+    const goal = clamp(wrapPi(Math.atan2(-way.x, -way.z) - g.hb) / DEG, -SH.look.yaw, SH.look.yaw);
+    sh.look.yaw += clamp(goal - sh.look.yaw, -L.steerRate * dt, L.steerRate * dt);
+    sh.look.pitch += clamp(-sh.look.pitch, -L.pitchRate * dt, L.pitchRate * dt);
+  }
+  const vt = L.vMax * lerp(L.min, touch ? 1 : L.coast, align);
+  g.v += (vt - g.v) * (1 - Math.exp(-dt / L.ease));
+  g.s = Math.min(g.S, g.s + g.v * dt);
+  shmBigRail(g, g.s, shbC); sh.P.x = shbC.x; sh.P.z = shbC.z;
+  // the help's clock: from his last flying of it (his finger down, his nose on the way)
+  const prog = touch && align >= L.progress;
+  k.stepT[k.i] += dt;
+  if (prog) { k.idle = 0; k.progressed[k.i]++; } else if (!mk.noLadder) k.idle += dt;
+  const LL = MK.ladder; k.lvl = mk.noLadder ? 0 : k.idle >= LL.t4 ? 4 : k.idle >= LL.t3 ? 3 : k.idle >= LL.t1 ? 1 : 0;
+  if (g.s >= g.sHoop) shmBigArrive();
+}
+function shmBigArrive() {
+  const g = shb.leg, k = shb.k;
+  g.at = 0; shb.ph = "arrive"; k.phase = "pay"; k.payT = 0; k.lvl = 0; k.idle = 0;
+  shb.sounds.chime++; chime();
+  flags.shmBigArrivals = (flags.shmBigArrivals || 0) + 1;
+}
+function shmBigArriveFrame(dt) {
+  const L = SHBL, g = shb.leg;
+  g.at += dt; shb.k.payT = g.at;
+  g.v *= Math.exp(-dt / L.stop);
+  g.s = Math.min(g.S, g.s + g.v * dt);
+  shmBigRail(g, g.s, shbC); sh.P.x = shbC.x; sh.P.z = shbC.z;
+  sh.look.pitch += clamp(-sh.look.pitch, -L.pitchRate * dt, L.pitchRate * dt);
+  sh.look.yaw += clamp(-sh.look.yaw, -L.steerRate * dt, L.steerRate * dt);
+  if (g.at >= L.arriveT) shmBigNextAct();
+}
+// the act just over reset through its own reset (nothing of it left drawn), the next begun through its own start
+function shmBigNextAct() {
+  if (shb.clr) shmBigClearEnd(true);
+  const old = sh.m || shb.old; shb.old = null;
+  mk.keep = false; mkHide();
+  shmBigHide();
+  if (old && SHM_MISSIONS[old.key]) SHM_MISSIONS[old.key].reset();
+  sh.m = null;
+  shb.j++; shb.leg = null; shb.ph = "act"; shb.k.phase = "do"; shb.k.payT = 0;
+  shmStartAct(shb.acts[shb.j]);
+}
+// the leg's cue (the kit's own along-track): the rail on the screen from `track.from` m ahead of him to the hoop; the hoop
+// off the picture, from the picture's middle toward it
+function shmBigLegCue() {
+  const g = shb.leg; if (!g || shb.ph !== "leg") return null;
+  const T = SHBL.track, pts = [], s0 = Math.min(g.sHoop, g.s + T.from), W = innerWidth, H = innerHeight;
+  let on = 0;
+  for (let i = 0; i <= T.n; i++) {
+    shmBigRail(g, s0 + (g.sHoop - s0) * i / T.n, shbE); shbE.y = sh.P.y;
+    shmPx(shbE, shbPx); if (shbPx.off) break;
+    pts.push({ x: shbPx.x, y: shbPx.y });
+    if (shbPx.x >= 0 && shbPx.x <= W && shbPx.y >= 0 && shbPx.y <= H) on++;
+  }
+  if (pts.length >= 2 && on >= 2) return { kind: "along", run: true, track: { x0: pts[0].x, y0: pts[0].y, x1: pts[pts.length - 1].x, y1: pts[pts.length - 1].y, pts } };
+  const d = shmBigOffDir(g), cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.42;
+  return { kind: "along", run: true, track: { x0: cx + d.x * R * 0.25, y0: cy + d.y * R * 0.25, x1: cx + d.x * R, y1: cy + d.y * R } };
+}
+// the way on the screen from its middle to the hoop (mirrored behind the camera), unit
+function shmBigOffDir(g) {
+  shbE.copy(g.hoopP); shbE.y = sh.P.y;
+  shbF.copy(shbE).project(camera);
+  let x = shbF.x, y = -shbF.y; if (shbF.z > 1) { x = -x; y = -y; }
+  const l = Math.hypot(x, y) || 1;
+  return { x: x / l, y: y / l };
+}
+// the ghost (t3): a drag from the picture's middle the way that turns him to the hoop
+function shmBigLegGhost() {
+  const g = shb.leg; if (!g || shb.ph !== "leg") return null;
+  const d = shmBigOffDir(g), cx = innerWidth / 2, cy = innerHeight / 2, sx = d.x >= 0 ? 1 : -1;
+  return { kind: "drag", x: cx, y: cy, tx: cx + sx * Math.min(innerWidth, innerHeight) * 0.2, ty: cy };
+}
+
+// ---- THE FINAL ----------------------------------------------------------------------------------------------------------
+function shmBigFinalBegin() {
+  shb.fin = { anchor: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), k: 1, heroT: -1, ts: [{ x: 0, y: 0, r: 0, off: true, green: false }], aT: 0, aLastF: -9, sz: null, popped: [false, false, false, false], chord: false, P: [0, 1, 2, 3].map(() => new THREE.Vector3()) };
+  shb.ph = "final";
+  shmBigPlace(shb.fin);
+  flags.shmBigFinals = (flags.shmBigFinals || 0) + 1;
+}
+// its place: centred across the picture he can see (clear of the buttons and the strip), its top `gap` px under that
+// picture's top, `dist` m out along the camera's ray there -- placed again each frame until the hero is over (it stays
+// put on the screen while the act's camera eases back), then fixed in his sky
+function shmBigPlace(f) {
+  const F = SHBF, r = shmRectPx(false), n = shb.acts.length;
+  // (its extents round the star: the pictures at their angles, the first straight up)
+  let top = F.starPx / 2, bot = F.starPx / 2, side = F.starPx / 2;
+  for (let j = 0; j < n; j++) { const a = Math.PI / 2 + j * 2 * Math.PI / n; top = Math.max(top, Math.sin(a) * F.ringPx + F.picPx / 2); bot = Math.max(bot, -Math.sin(a) * F.ringPx + F.picPx / 2); side = Math.max(side, Math.abs(Math.cos(a)) * F.ringPx + F.picPx / 2); }
+  f.k = clamp(Math.min(((r.y1 - r.y0) * F.share - F.gap) / (top + bot), ((r.x1 - r.x0) / 2 - F.gap) / side), 0.5, 1);
+  // (the pictures' ring never nearer than the star's tap ring at its largest pulse and a picture's half -- the tap ring
+  // keeps the kit's floor however small the rest is drawn)
+  const K = MK, tr = Math.max(mkHitR(), F.coverK * F.starPx * f.k);
+  f.ringPx = Math.max(F.ringPx * f.k, (tr + K.ring.width / 2) * (1 + K.pulse.strong) + F.picPx * f.k / 2 + F.gap / 2);
+  const cx = (r.x0 + r.x1) / 2, cy = r.y0 + F.gap + Math.max(top * f.k, f.ringPx + F.picPx * f.k / 2);
+  camera.updateMatrixWorld();
+  shbA.set(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+  f.anchor.copy(camera.position).addScaledVector(shbA, F.dist);
+  f.r.set(1, 0, 0).applyQuaternion(camera.quaternion); f.u.set(0, 1, 0).applyQuaternion(camera.quaternion);
+}
+// the sizes (game m) its parts are drawn at: px at the anchor now, fixed once the hero is over
+function shmBigSizes(f) {
+  if (f.sz) return f.sz;
+  const F = SHBF, px = (p) => shmPxSize(f.anchor, p * f.k);
+  return { star: px(F.starPx), ring: shmPxSize(f.anchor, f.ringPx), pic: px(F.picPx), line: px(F.linePx) };
+}
+function shmBigFinalTs() {
+  const f = shb.fin, t = f ? f.ts[0] : null;
+  if (!t) return null;
+  if (shb.ph !== "final") { t.off = true; return f.ts; }
+  shmPx(f.anchor, t); t.r = SHBF.coverK * SHBF.starPx * f.k; t.green = false;
+  return f.ts;
+}
+function shmBigFinalFrame(dt) {
+  const F = SHBF, f = shb.fin, k = shb.k, g = mkGesture(k);
+  if (shb.ph === "final") {
+    shmBigPlace(f);
+    k.stepT[k.i] += dt;
+    const i = mkTap(k, g, shmBigFinalTs());
+    if (i >= 0) { k.progressed[k.i]++; shmBigTap(); return; }
+    if (!mk.noLadder) k.idle += dt;
+    const LL = MK.ladder; k.lvl = mk.noLadder ? 0 : k.idle >= LL.t4 ? 4 : k.idle >= LL.t3 ? 3 : k.idle >= LL.t1 ? 1 : 0;
+    // (t4: the help taps it WITH him -- nothing on a frame his finger is down)
+    if (k.lvl >= 4 && !g.touch) {
+      if (f.aLastF !== frameCount - 1) f.aT = 0;
+      f.aLastF = frameCount; f.aT += dt; k.assisted[k.i] += dt;
+      if (f.aT >= F.assist) shmBigTap();
+    }
+    return;
+  }
+  // THE HERO: the pictures pop into stars one by one, the lines join them, a chord and a flash -- still placed in his
+  // picture each frame (the act's camera easing back to the chase meanwhile: the hero never plays off his screen)
+  shmBigPlace(f);
+  f.heroT += dt; k.payT = f.heroT;
+  const n = shb.acts.length;
+  for (let j = 0; j < n; j++) if (!f.popped[j] && f.heroT >= F.windT + j * F.popEvery) { f.popped[j] = true; shb.sounds.pop++; ringNote(2 + j); }
+  if (!f.chord && f.heroT >= F.windT + n * F.popEvery + F.lineT) { f.chord = true; shb.sounds.chord++; chime(); ringNote(6); flags.shmBigChords = (flags.shmBigChords || 0) + 1; }
+  if (f.heroT >= F.pay) {
+    k.done[k.i] = true; k.fin = true; k.phase = "pay";
+    shb.ph = "done"; f.sz = shmBigSizes(f);   // (fixed in his sky from here: he flies on past it)
+    mk.keep = false; mkHide();
+    flags.shmBigFins = (flags.shmBigFins || 0) + 1;
+  }
+}
+function shmBigTap() {
+  const f = shb.fin, k = shb.k;
+  f.heroT = 0;
+  shb.ph = "hero"; k.phase = "pay"; k.payT = 0; k.idle = 0; k.lvl = 0;
+  shb.sounds.tap++; ringNote(1);   // (a note: the noise of a whoosh draws on the page's stream)
+  flags.shmBigTaps = (flags.shmBigTaps || 0) + 1;
+}
+
+// ---- the kit's displays between acts ------------------------------------------------------------------------------------
+function shmBigDraw() {
+  if (!shb.on || state.exploding) return;
+  if (shb.ph === "leg" || shb.ph === "arrive" || shb.ph === "final" || shb.ph === "hero") { mk.keep = true; mkDraw(shb, shb.k, state.gameT || 0); mkSightShow(false); }
+}
+// ---- the world things, every frame (shmPose): none in pieces, none off the flight -------------------------------------
+function shmBigHide() { const B = shb.built; if (!B) return; for (const [, o] of B.things) o.visible = false; B.dots.count = 0; }
+function shmBigPose() {
+  const B = shb.built;
+  if (!B) return;
+  const on = shb.on && shActive() && sh.phase === "orbit" && !state.exploding;
+  if (!on) {
+    if (state.exploding && mk.keep) { mk.keep = false; mkHide(); }
+    if (B.hoop.visible || B.pic.visible || B.dots.visible || B.star.visible || B.halo.visible || B.lights[0].visible || B.pics[0].visible) shmBigHide();
+    return;
+  }
+  const t = state.gameT || 0, leg = shb.ph === "leg" || shb.ph === "arrive", fin = shb.ph === "final" || shb.ph === "hero" || shb.ph === "done";
+  shmBigClearPose();
+  if (leg) shmBigPoseLeg(B, t); else { B.hoop.visible = B.pic.visible = B.dots.visible = false; B.dots.count = 0; }
+  if (fin) shmBigPoseFinal(B, t); else { B.star.visible = B.halo.visible = false; for (const o of B.pics.concat(B.lights, B.lines)) o.visible = false; }
+}
+function shmBigPoseLeg(B, t) {
+  const L = SHBL, g = shb.leg, arr = shb.ph === "arrive";
+  g.hoopP.y = sh.P.y;
+  // the hoop, facing the way through it; pulsing (harder from the help's first rung); bursting out as he passes
+  let sc = 1 + (shb.k.lvl >= 1 ? L.hoop.strong : L.hoop.pulse) * Math.sin(t * L.hoop.rate), op = 1;
+  if (arr) { const u = clamp(g.at / L.burstT, 0, 1); sc = 1 + (L.burst - 1) * u; op = 1 - u; }
+  B.hoop.visible = op > 0.01;
+  B.hoop.position.copy(g.hoopP); B.hoop.quaternion.setFromUnitVectors(shbZ, g.hoopN); B.hoop.scale.setScalar(sc); B.hoop.material.opacity = op;
+  // the next act's picture in it: see-through as his ship nears (it never covers him), gone through the arrival
+  const d = Math.hypot(g.hoopP.x - sh.P.x, g.hoopP.z - sh.P.z), see = arr ? 0 : smoothstep(L.pic.near[0], L.pic.near[1], d);
+  B.pic.visible = see > 0.01;
+  if (B.pic.visible) { B.pic.position.copy(g.hoopP); B.pic.scale.setScalar(Math.max(L.hoop.r * L.pic.k, shmPxSize(g.hoopP, L.pic.minPx))); B.pic.material.opacity = see; }
+  // the glowing way: dots on the rail ahead of him to the hoop
+  let c = 0;
+  if (!arr) for (let i = 0; i < L.dots.n; i++) {
+    const s = Math.ceil((g.s + L.dots.from) / L.dots.gap) * L.dots.gap + i * L.dots.gap;
+    if (s > g.sHoop) break;
+    shmBigRail(g, s, shbE); shbE.y = sh.P.y;
+    B.dots.setMatrixAt(c++, shbM.compose(shbE, shbQI, shbS.setScalar(L.dots.r)));
+  }
+  B.dots.count = c; B.dots.visible = c > 0; if (c) B.dots.instanceMatrix.needsUpdate = true;
+}
+function shmBigPoseFinal(B, t) {
+  const F = SHBF, f = shb.fin; if (!f) return;
+  const sz = shmBigSizes(f), n = shb.acts.length, h = f.heroT, hero = shb.ph !== "final", done = shb.ph === "done";
+  // the star and its halo: pulsing before his tap; swelling in the wind-up; the flash at the chord; steady after
+  const chordAt = F.windT + n * F.popEvery + F.lineT;
+  let ss = 1 + 0.06 * Math.sin(t * 4), hs = 1.8, hop = 0.6;
+  if (hero) { ss = 1 + 0.3 * smoothstep(0, F.windT, h) - 0.3 * smoothstep(chordAt, chordAt + 0.4, h); const fu = clamp((h - chordAt) / F.flashT, 0, 1); hs = 1.8 + (h >= chordAt ? F.flash * fu : 0.8 * smoothstep(0, F.windT, h)); hop = h >= chordAt ? 0.6 + 0.4 * (1 - fu) : 0.6; }
+  if (done) { ss = 1; hs = 1.8; hop = 0.6; }
+  B.star.visible = true; B.star.position.copy(f.anchor); B.star.scale.setScalar(sz.star * ss);
+  B.halo.visible = true; B.halo.position.copy(f.anchor); B.halo.scale.setScalar(sz.star * hs); B.halo.material.opacity = hop;
+  for (let j = 0; j < 4; j++) {
+    const pic = B.pics[j], lt = B.lights[j], ln = B.lines[j];
+    if (j >= n) { pic.visible = lt.visible = ln.visible = false; continue; }
+    const a = Math.PI / 2 + j * 2 * Math.PI / n, P = f.P[j].copy(f.anchor).addScaledVector(f.r, Math.cos(a) * sz.ring).addScaledVector(f.u, Math.sin(a) * sz.ring);
+    const pu = hero ? clamp((h - F.windT - j * F.popEvery) / 0.3, 0, 1) : 0, popped = done || pu >= 1;
+    pic.visible = !done && pu < 1;
+    if (pic.visible) { if (pic.material.map !== B.tex[shb.acts[j]]) { pic.material.map = B.tex[shb.acts[j]]; pic.material.needsUpdate = true; } pic.position.copy(P); pic.scale.setScalar(sz.pic * (1 - pu)); pic.material.opacity = 1 - pu; }
+    lt.visible = hero && (popped || pu > 0);
+    if (lt.visible) { lt.position.copy(P); lt.scale.setScalar(sz.star * F.lightK * (done ? 1 + F.twinkle * Math.sin(t * 3 + j * 2.1) : smoothstep(0, 1, pu) * (1 + 0.4 * Math.sin(Math.PI * pu)))); }
+  }
+  // the lines joining them, drawn round from star to star
+  const lw = hero ? (done ? 1 : clamp((h - F.windT - n * F.popEvery) / F.lineT, 0, 1)) : 0;
+  for (let j = 0; j < Math.min(n, 4); j++) {
+    const ln = B.lines[j], a = f.P[j], b = f.P[(j + 1) % n];
+    ln.visible = lw > 0 && n > 1;
+    if (!ln.visible) continue;
+    shbE.copy(b).sub(a); const L = shbE.length() * lw;
+    shbE.normalize();
+    ln.position.copy(a).addScaledVector(shbE, L / 2); ln.quaternion.setFromUnitVectors(shbY, shbE); ln.scale.set(sz.line / 2, Math.max(1e-3, L), sz.line / 2);
+  }
+}
+
+// ---- its laws asked by the framework ---------------------------------------------------------------------------------
+// the ship's look held while the flight has it: a leg with his finger up (the ship turns itself to the way), the arrival,
+// the final (its tap and its hero). A leg with his finger down: his drag is the flight control
+function shmBigDragMine() {
+  if (!shb.on) return false;
+  if (shb.ph === "leg") return !state.touching;
+  return shb.ph === "arrive" || shb.ph === "final" || shb.ph === "hero";
+}
+// the camera never moves under his finger in the final (a leg is flying: the chase camera follows him there)
+function shmBigCamHeld() { return shb.on && (shb.ph === "final" || shb.ph === "hero") && !!state.touching; }
+function shmBigHouseCalm() { return shb.on && (shb.ph === "leg" || shb.ph === "arrive" || shb.ph === "final" || shb.ph === "hero"); }
+// every way out (the house, a reset): its hold on the kit cleared, its things gone that frame, the flight over
+function shmBigOff() {
+  shmBigClearEnd(false);   // (the sizes put back; the house and the resets hide it all)
+  if (mk.keep) { mk.keep = false; mkHide(); }
+  shmBigHide();
+  if (shb.on) flags.shmBigOffs = (flags.shmBigOffs || 0) + 1;
+  shb.on = false; shb.ph = ""; shb.leg = null; shb.fin = null; shb.old = null;
+}
 
 // THE POOL (v238): the policy "chosen" (eventpool.js) -- never drawn, he picks the mission on its card. Its members are
 // events in the pool's sense, and the three rules are asked of each, begun through its card (event_pool_checks, M10).

@@ -51,6 +51,7 @@ A finding blocks only if it is:
 - visible text
 - a bang with no warning
 - his vehicle hidden
+- a thing he must touch (or its destination) hidden or unreachable
 
 or it breaks a kid rule. Fix a blocker and re-check only that. Every other finding goes into
 `QUEUE.md` under Polish, in one line.
