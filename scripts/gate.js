@@ -718,13 +718,14 @@ if (fs.existsSync(path.join(ROOT, "scripts", "stream_compare.js"))) {
   const setsNL = (code) => /\bmk\s*\.\s*noLadder\s*=(?!=)/.test(code);
   if (!calls("x; shmSatStage(3, 0);", "shmSatStage") || calls("function shmSatStage(n, sel) {", "shmSatStage") || !setsNL("mk.noLadder = true;") || setsNL("if (mk.noLadder) y();") || setsNL("const mk = { noLadder: false };"))
     fail("harness-only", "gate.js 10d's staging reader is broken: it must see a call of shmSatStage / mkStageTo and `mk.noLadder = true`, and not their definitions, the declaration or a reading");
-  // (the one allowed call: shmSatStage's own body calls mkStageTo)
-  const allowed = new Set(["cockpit/js/shuttlemission.js:mkStageTo"]);
+  // (the allowed calls: each act's own staging door calls mkStageTo once -- shmSatStage's body, and (v240) the dock's
+  // shmDockStage's: two in shuttlemission.js, and nothing calls either door)
+  const allowed = new Map([["cockpit/js/shuttlemission.js:mkStageTo", 2]]);
   for (const f of fs.readdirSync(path.join(ROOT, "cockpit", "js")).filter(f => f.endsWith(".js")).map(f => "cockpit/js/" + f)) {
     const lines = fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").map(l => l.replace(/\/\/.*$/, ""));
-    for (const fn of ["shmSatStage", "mkStageTo"]) {
+    for (const fn of ["shmSatStage", "shmDockStage", "mkStageTo"]) {
       const at = lines.map((l, i) => calls(l, fn) ? i + 1 : 0).filter(Boolean);
-      const ok = allowed.has(f + ":" + fn) ? 1 : 0;
+      const ok = allowed.get(f + ":" + fn) || 0;
       if (at.length > ok) fail("harness-only", `${f}:${at.join(",")} calls ${fn} -- the harness's staging door, never the game's`);
     }
     lines.forEach((ln, i) => { if (setsNL(ln)) fail("harness-only", `${f}:${i + 1} sets mk.noLadder -- the harness's switch (the ladder off), never the game's`); });

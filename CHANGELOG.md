@@ -10,6 +10,29 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v240 (2026-12-10): the station, docked and unloaded -- the shuttle's second act, rebuilt long
+
+The station card now flies a whole act, twelve things he does himself with the same row of little pictures across the
+top as the satellite's (the one he is on big and glowing, each done gets a gold star), and his finger never turns the
+shuttle -- the ship is only drawn moving, and the camera never moves while his finger is down. He drags the shuttle on to
+a dotted path and the station comes to him from a dot; holds for the radar (a sweep closes on the station, a bright ring
+snaps round it); drags the ship into a glowing box under it (it goes green and bobs); the shuttle rolls belly-up by
+itself and stops at each of three tile patches until he taps it (a camera flash, the tiles fill in white); pulls along a
+curved track and the ship goes round to the front only while he pulls; then one big docking view: the station's cross in
+a round sight, his cross beside it -- he drags his on to theirs and, held there, the ship creeps in and clunks on (it
+pauses if he slides off, never a bang); he holds and twelve hooks close one by one; drags round the hatch's wheel along a
+curved track and it swings open with light spilling out; taps the brass bell -- a DING, the camera stands back and every
+window on the station lights up one after another; drags the arm's hand and the big cargo module goes across along a
+clear way round the station to its berth (it never goes through it); drags three bags (square, round, triangle, in
+the station's colours) to their shapes on a rack -- they lie in a row on a wide screen and a column on a tall one, so they
+are never too close to tell apart on a phone; and holds to undock: the ship backs off and flies one loop round the whole
+station by itself, with a souvenir flash. No held pull or hold is longer than about five seconds. Help only when he
+stalls: a pulse, then a ghost hand (on the hatch it goes round the curve), then with him after a minute. Measured: the
+fastest play 71 s, a competent child 89 s (a second and a half's look at each step), a slow one who waits for the ghost
+each time 366 s, and hands-off the help finishes it in 804 s; no step was merged. Nothing living anywhere near it; the
+world below is not drawn under the act's camera. Retired with v237's dock: its hoop, its slide and its rise to the port,
+and the old renders' MISSION=dock (the new ones are scripts/shuttle_dock_renders.js).
+
 ## v239 (2026-12-08): the satellite mission, rebuilt long
 
 The satellite mission is now ten things he does himself, one after another, with a row of little pictures across the

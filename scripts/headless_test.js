@@ -1378,7 +1378,7 @@ const harnessMain = async () => {
       L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens();
       for (let i = 0; i < 20; i++) L.update(1 / 60);
       walk("pad");
-      shmChoose("satellite");   // (v237, A7) pinned: the satellite's mission (the dock's text: shuttle_dock_checks DT); (v238) chosen through the card's own step
+      shmChoose("satellite");   // (v237, A7) pinned: the satellite's mission (the dock's text: shuttle_dock_checks DA17); (v238) chosen through the card's own step
       L.api.setThrottle(true);
       for (let i = 0; i < 90; i++) L.update(1 / 60);
       walk("count");
@@ -6240,7 +6240,7 @@ const harnessMain = async () => {
     ["./shuttle_field_checks", { newPage, check }],  // (SPEED) the airfield sweep (B1b)
     ["./shuttle_apron_checks", { newPage, check }],  // (SPEED) the apron trucks (F2)
     ["./shuttle_mission_checks", { newPage, check }], // v236: the shuttle's first mission -- the arm, the satellite, the spot, the let-go; the framework; Q-41 (m)
-    ["./shuttle_dock_checks", { newPage, check }],    // v237: its second mission -- the dock: the slide, the hoop, the join, the station lit; A1-A9, Q-43 (b)
+    ["./shuttle_dock_checks", { newPage, check }],    // v237: its second mission, the dock; v240: rebuilt as the twelve-step act (DA1-DA23, the DK checks kept or re-pointed)
     ["./shuttle_sat_checks", { newPage, check, beat }], // v239: the satellite rebuilt long -- the kit, the ten steps, the ladder, the house, the touch law, the sight
     ["./shuttle_picker_checks", { newPage, check }],  // v238: the shuttle's mission screen -- a card per mission, the tap rule, the relaunch; A1-A8
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view

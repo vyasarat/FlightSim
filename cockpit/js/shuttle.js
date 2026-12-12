@@ -1467,6 +1467,7 @@ function shPoseModel(g, dt) {
   g.position.set(sh.P.x, sh.P.y, sh.P.z);
   shmDrawOff(g.position);   // (v237) the dock's slide: a DRAWN offset of the model only -- sh.P, sh.V and the cameras never see it
   g.quaternion.copy(sh.Q);
+  shmDrawRot(g.quaternion);   // (v240, A2) the dock's drawn turn of the model (the backflip, the loop): never sh.Q's
   const stack = U.stack;
   U.orb.visible = !seat;
   stack.visible = !sh.tankGone && !seat;
@@ -1545,11 +1546,13 @@ function shCamera(dt) {
       const fit = Math.max(1, C.orbitFit / (Math.tan(camera.fov * DEG / 2) * camera.aspect) / C.orbit[0]);
       shV2.copy(nose).multiplyScalar(-C.orbit[0] * fit); shV2.y = C.orbit[1] * fit;
       shmCamChase(nose, shV2, "off");   // (v236) eased toward the mission's framing while one is on
-      sh.camOff.lerp(shV2, k);
+      // (v240, A1) the act's camera never moves under his finger: held where it is while it says so
+      const held = shmCamHeld() && !first;
+      sh.camOff.lerp(shV2, shmCamCut() ? 1 : held ? 0 : k);   // (v240 r2: the dock's first framing cut to)
       camera.position.copy(sh.P).add(sh.camOff);
       shV3.copy(nose).multiplyScalar(C.orbitLook[0] * fit); shV3.y += C.orbitLook[1] * fit;
       shmCamChase(nose, shV3, "look");
-      if (first || !sh.lookOff) sh.lookOff = shV3.clone(); else sh.lookOff.lerp(shV3, k);
+      if (first || !sh.lookOff) sh.lookOff = shV3.clone(); else sh.lookOff.lerp(shV3, shmCamCut() ? 1 : held ? 0 : k);
       shV4.copy(sh.P).add(sh.lookOff);
       // (round 2) the tank going: from the side, the two of them in frame with clear sky growing between
       const tk = shTankHold();

@@ -201,14 +201,18 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
       const dockOwn = () => {
         const info = L.renderer.info, was = info.autoReset, draw = () => { info.autoReset = false; info.reset(); L.renderer.render(L.scene, L.camera); const o = [info.render.calls, info.render.triangles]; info.autoReset = was; return o; };
         const D = shm.built.dock, col = L.vehicleModel.userData.collar;
-        const things = [col, D.station, D.hoopEdge, D.hoopRing, D.sparks], vis = things.map(o => o.visible);
+        // (v240, EDITED: the act's things -- v237's hoop gone)
+        const things = [col, D.station, D.lockRing, D.lockEdge, D.box, D.sweep, D.dish, D.module, D.sparks, D.flash, D.spill, ...D.bags].filter(Boolean), vis = things.map(o => o.visible);
         const withIt = draw();
         things.forEach(o => { o.visible = false; }); const bare = draw(); things.forEach((o, i) => { o.visible = vis[i]; });
-        return { calls: withIt[0] - bare[0], tris: withIt[1] - bare[1], of: withIt, step: sh.m && sh.m.key === "dock" && sh.m.step, station: D.station.visible, hoop: D.hoopRing.visible, sparks: D.sparks.visible, collar: !!col && col.visible };
+        return { calls: withIt[0] - bare[0], tris: withIt[1] - bare[1], of: withIt, step: sh.m && sh.m.key === "dock" && sh.m.step, station: D.station.visible, module: D.module.visible, bags: D.bags.some(b => b.visible), sparks: D.sparks.visible, collar: !!col && col.visible };
       };
-      for (let i = 0; i < 60 * 60 && !(sh.m && sh.m.step === "aim" && sh.m.t >= 0.5); i++) { S.touching = false; L.update(1 / 60); }
+      // (v240, EDITED: the act staged by its door) at the contact's sparks (step 6's payoff), and with the module on the
+      // arm and the bags out (step 11, the most of its things drawn at once)
+      for (let i = 0; i < 60 * 20 && !(sh.doors >= 1); i++) { S.touching = false; L.update(1 / 60); }   // (the bay open: the collar up)
+      shmDockStage(6); sh.m.k.rows[5].end(sh.m); for (let i = 0; i < 20; i++) { S.touching = false; L.update(1 / 60); }
       shdOwn = { aim: dockOwn() };
-      for (let i = 0; i < 60 * 60 && !(sh.m && sh.m.step === "lit" && sh.m.sparkT >= 0.3); i++) { S.touching = false; L.update(1 / 60); }
+      shmDockStage(11); for (let i = 0; i < 30; i++) { S.touching = false; L.update(1 / 60); }
       out["shuttle:dock"] = share(null);
       shdOwn.lit = dockOwn();
       reset(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0); settle(5);
@@ -275,9 +279,14 @@ module.exports = async function frameBudgetChecks({ newPage, check }) {
   // (v237) the dock: its own things (the station: two calls, its hull and its lights; the collar: two; the hoop: two;
   // the joint's sparks: one) -- at most 7 calls and 6k triangles, in the aim and at the payoff, both screens, and drawn
   console.log(`INFO  the dock's own share: ${JSON.stringify([res.shdOwn, seat.shdOwn])} (the satellite's at its payoff: ${JSON.stringify([res.shmOwn && res.shmOwn.calls, seat.shmOwn && seat.shmOwn.calls])} calls)`);
-  check("frame budget: the shuttle's dock (v237) -- in the aim (the station, the collar, the hoop) and at its payoff (docked, the joint's sparks, the station lit) its own things add at most 7 draw calls and 6k triangles, both screens -- and they ARE drawn in those frames",
-    [res, seat].every(r => r.shdOwn && r.shdOwn.aim.step === "aim" && r.shdOwn.aim.station && r.shdOwn.aim.hoop && r.shdOwn.aim.collar && r.shdOwn.lit.step === "lit" && r.shdOwn.lit.station && r.shdOwn.lit.sparks &&
-      [r.shdOwn.aim, r.shdOwn.lit].every(q => q.calls > 0 && q.calls <= 7 && q.tris <= 6000)), JSON.stringify([res.shdOwn, seat.shdOwn]));
+  check("frame budget: the shuttle's dock (v237; v240, EDITED: the act) -- at the contact's sparks (the station, the collar, the sparks) at most 12 draw calls, at the bags (the station, the module, the bags and their shapes) at most 19 and never more than the satellite's own at its payoff, and 6k triangles, both screens -- and they ARE drawn in those frames",
+    // (v240, EDITED: the act staged at the contact's sparks (step 6's payoff) and at the bags (the module berthed, the bags
+    // out), the bay open (the collar up). v237's 7 calls RAISED, measured: 12 at the sparks (the station's hull, lights,
+    // door, wheel and bell; the collar's tube and ring; the module in the bay; the sparks...), 19 at the bags (and the
+    // three shapes on the rack and the three bags -- each carried, lit and dimmed alone); never more than the satellite's
+    // own at its payoff (54); 6k triangles both, unchanged)
+    [res, seat].every(r => r.shdOwn && r.shdOwn.aim.step === "cross" && r.shdOwn.aim.station && r.shdOwn.aim.sparks && r.shdOwn.aim.collar && r.shdOwn.lit.step === "bags" && r.shdOwn.lit.station && r.shdOwn.lit.module && r.shdOwn.lit.bags &&
+      r.shdOwn.aim.calls > 0 && r.shdOwn.aim.calls <= 12 && r.shdOwn.lit.calls > 0 && r.shdOwn.lit.calls <= 19 && (!r.shmOwn || r.shdOwn.lit.calls <= r.shmOwn.calls) && [r.shdOwn.aim, r.shdOwn.lit].every(q => q.tris <= 6000)), JSON.stringify([res.shdOwn, seat.shdOwn]));
   if (process.env.MEASURE) { check("frame budget measured", true); return; }
   const O = res.out;
   // 1. from where he is not at a venue, the venues cost (next to) nothing: on v178 they added

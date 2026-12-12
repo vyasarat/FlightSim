@@ -36,6 +36,7 @@
 //   SAT28 (v239 r5) every pull-track wholly inside the picture, both ends, every screen; the lift's track ends where it ends
 //   SAT29 (v239 r5) the two unchecked payoffs seen: step 1's sun sweep and the choice's halo
 //   SAT30 (v239 r6) the 3-2-1 at 3, 2 and 1 clear of every button, the strip, the satellite and his hold ring, on screen
+//   SAT32 (v240 r2) the satellite drawn over its flame through the firing and the climb, four screens; planted found
 const { fakeTouchInstall, makeFinger } = require("./noisy_drive.js");
 
 // ---- in the page, once --------------------------------------------------------------------------------------------
@@ -209,6 +210,9 @@ function satInstall() {
       shPoseModel(L.vehicleModel, 0); L.vehicleModel.updateWorldMatrix(true, true);
       const U = L.vehicleModel.userData; if (U.arm) U.arm.updateWorldMatrix(true, true);
       for (const o of shm.built.satellite.sats) o.updateMatrixWorld(true);
+      // (v240 r3) and the station's act, as the frame draws it: without this every ray at the station met its LAST drawn
+      // pose -- DA31 passed alone on a stale station and failed after a check that renders
+      const D = shm.built.dock; if (D) for (const o of [D.station, D.module, ...(D.bags || []), ...(D.slots || [])]) if (o) o.updateWorldMatrix(true, true);
       L.camera.updateMatrixWorld();
     },
     drawn(o) { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; },
@@ -1859,6 +1863,91 @@ module.exports = async function shuttleSatChecks({ newPage, check, beat }) {
       view.length === 4 && view.every(a => a.to !== a.chase && a.kept === 0 && a.had > 0.3 && a.tgtIn && a.trkIn && a.done), JSON.stringify(view));
     check("shuttle sat SAT27 (v239 r3, the critic): the slide begun with his finger ON the bullseye works as well as one begun anywhere else -- the same drag brings the ship into the ring, in the same time (within 2 frames) -- both views, three screens",
       res.every(r => r.bull.length === 2 && r.bull.every(b => b.rows.middle.inRing && b.rows.bullseye.inRing && Math.abs(b.rows.middle.t - b.rows.bullseye.t) <= 2 / 60 + 1e-6)), JSON.stringify(res.map(r => ({ vp: r.vp, bull: r.bull }))));
+  });
+
+  // ---- SAT31 (v240, QUEUE note a). the second wing's ring and track start clear of the dimmed neighbours ---------------
+  await sec("SAT31", async () => {
+    const res = [];
+    for (const [w, h] of VP4) {
+      await resize(page, w, h);
+      res.push(await page.evaluate(([w, h]) => {
+        const H = window.__satH, B = shm.built.satellite, W = TUNE.shuttle.mission.sat.wings, out = [];
+        // (each other satellite's drawn box on the screen, from its mesh; the ring's middle inside it by half a radius)
+        const boxes = (sel) => B.sats.map((o, i) => i === sel || !H.drawn(o) ? null : H.boxPx(H.outlineObb(o))).filter(Boolean);
+        const over = (t, bx, pad) => bx.some(b => t.x >= b.x0 - pad && t.x <= b.x0 + b.w + pad && t.y >= b.y0 - pad && t.y <= b.y0 + b.h + pad);
+        const keep = W.clearMax, VW = TUNE.shuttle.mission.sat.cam.views.wings, keepE = VW.elev.slice();
+        for (const planted of [false, true]) for (const chase of [false, true]) for (const sel of [0, 1]) {
+          // (planted: v239's framing -- the wings seen 60 deg down on a tall screen -- with the clearing taken away, the start
+          // back at `ringAt` whatever is under it)
+          if (planted) { W.clearMax = W.ringAt; VW.elev = [60, 45]; }
+          try {
+            H.toOrbit({ chase }); shmSatStage(7, sel); H.tick(330); mk.noLadder = true;
+            const m = sh.m, row = m.k.rows[m.k.i]; m.wing[0] = 1; m.wingLit[0] = 1; H.tick(120);
+            const ts = row.targets(m).filter(t => !t.off), t = ts[0];
+            out.push({ planted, chase, sel, j: shmWingCur(m), t: t ? { x: Math.round(t.x), y: Math.round(t.y) } : null, over: t ? over(t, boxes(sel), mkHitR() / 2 - 2) : null });
+          } finally { W.clearMax = keep; VW.elev = keepE.slice(); mk.noLadder = false; }
+        }
+        return { vp: w + "x" + h, out };
+      }, [w, h]));
+    }
+    await resize(page, 1024, 768);
+    console.log("SAT31 " + JSON.stringify(res));
+    const rows = res.flatMap(r => r.out.map(o => Object.assign({ vp: r.vp }, o)));
+    check("shuttle sat SAT31 (v240, QUEUE note a): the second wing's ring (where its track starts) is clear of every other satellite's drawn box -- the gold and the dish, four screens, both views; with v239's framing and the clearing taken away a start over a neighbour IS found",
+      rows.filter(o => !o.planted).every(o => o.j === 1 && o.t && o.over === false) && rows.some(o => o.planted && o.over === true), JSON.stringify(rows));
+  });
+
+
+  // ---- SAT32 (v240 r2, the critic). the satellite drawn over its flame through the firing and the climb -------------------
+  // (judged by the renderer's own order: a flame part over the satellite's middle, nearer the eye (or not depth-tested), and
+  // drawn AFTER it -- opaque before transparent, then by renderOrder -- hides it)
+  await sec("SAT32", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      rows.push(await page.evaluate((vp) => {
+        const L = window.__lp, H = window.__satH, B = shm.built.satellite, SB = TUNE.shuttle.mission.sat, V = THREE.Vector3;
+        const key = (o) => [o.material && o.material.transparent ? 1 : 0, o.renderOrder || 0];
+        const after = (a, b) => { const x = key(a), y = key(b); return x[0] !== y[0] ? x[0] > y[0] : x[1] > y[1]; };
+        const eye = () => L.camera.getWorldPosition(new V());
+        const run = (plant) => { const res = [];
+          for (const sel of [0, 1, 2]) for (const chase of [false, true]) {
+            H.toOrbit({ chase }); shmSatStage(10, sel); H.tick(30); H.until(() => H.targets().some(t => !t.off), 10);
+            const t = H.targets().find(q => !q.off); if (!t) { res.push({ sel, chase, n: 0, hid: 0, none: true }); continue; }
+            H.down(t.x, t.y); H.until(() => sh.m.fired, 12); H.up();
+            let n = 0, hid = 0, first = null;
+            for (let f = 0; f < 60 * 8 && sh.m.climbT < SB.booster.climbT; f++) {
+              H.tick(1); H.pose(); if (plant) plant(); if (!(sh.m.climbT >= 0)) continue;   // (the plant after the pose: the pose sets the order each frame)
+              const S = B.sats[sel]; if (!S.visible) continue;
+              const sm = []; S.traverse(o => { if (o.isMesh && H.drawn(o)) sm.push(o); }); if (!sm.length) continue;
+              const c = new V(); new THREE.Box3().setFromObject(S).getCenter(c); const q = H.px(c); if (q.off) continue; n++;
+              const dS = c.distanceTo(eye());
+              let over = null;
+              for (const o of [B.flame, ...B.flameCone.children]) {
+                if (!o.visible || (o.parent && o.parent !== L.scene && o.parent.visible === false)) continue;
+                const oc = o.getWorldPosition(new V()); let cover = false;
+                if (o.isSprite) { const p = H.px(oc), e = H.px(oc.clone().add(new V().setFromMatrixColumn(L.camera.matrixWorld, 0).multiplyScalar(o.scale.x * 0.35))); cover = !p.off && Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(e.x - p.x, e.y - p.y); }
+                else { const b = H.boxPx(H.outlineObb(o)); cover = q.x >= b.x0 && q.x <= b.x1 && q.y >= b.y0 && q.y <= b.y1; new THREE.Box3().setFromObject(o).getCenter(oc); }
+                if (!cover) continue;
+                const nearer = o.material.depthTest === false || oc.distanceTo(eye()) < dS;
+                if (nearer && sm.some(x => after(o, x))) { over = o.isSprite ? "glow" : "cone"; break; }
+              }
+              if (over) { hid++; if (!first) first = { f, over, climbT: +sh.m.climbT.toFixed(2) }; }
+            }
+            res.push({ sel, chase, n, hid, first });
+          }
+          return res; };
+        const res = run(null);
+        // planted: the satellite put back among the opaque (drawn BEFORE its flame, as it was) -- found
+        const plant = () => { for (const g of B.sats) g.traverse(o => { if (o.isMesh) { o.renderOrder = 0; o.material.transparent = false; } }); };
+        const pl = run(plant); H.toOrbit({ chase: true });
+        return { vp, res, planted: pl.reduce((a, r) => a + r.hid, 0) };
+      }, w + "x" + h));
+    }
+    await resize(page, 1024, 768);
+    console.log("SAT32 " + JSON.stringify(rows));
+    check("shuttle sat SAT32 (v240 r2, the critic): through the firing and the whole climb, the satellite's body is drawn over its flame (no glow or cone over its middle drawn after it) -- gold, dish and drum, four screens, seat and chase; the satellite put back under its flame IS found",
+      rows.length === 4 && rows.every(r => r.res.length === 6 && r.res.every(o => o.n >= 60 && o.hid === 0) && r.planted > 0), JSON.stringify(rows));
   });
 
   check("shuttle sat: no page errors (models " + landed + ")", errors.length === 0, JSON.stringify(errors.slice(0, 5)));

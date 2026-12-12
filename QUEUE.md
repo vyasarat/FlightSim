@@ -8,7 +8,6 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 1. **The shuttle's acts** (from "longer?", 2026-12-07; the parent's plan 2026-12-09). Each act is
    brisk: about 2 minutes, about ten steps, no held pull over about 5 s. One release each, in this
    order:
-   - [ ] **Dock and unload at the station.** v240, built and in review.
    - [ ] **Fix the telescope on a spacewalk.** Steer to the star; capture it; the astronaut onto
      the foot plate; bolts out; swap the camera; the old wing drifts away, the new one unrolls;
      gyros into sockets; release; its first picture sharpens.
@@ -57,7 +56,18 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - Dock act:
   - The park step can finish before its camera arrives.
   - The approach marker's bright core.
-  - Any v240 review notes.
+  - In step 4, after the first tile, the next patch has no clear ring until the help shows it.
+  - A bag dragged off the edge waits for the help (up to a minute).
+  - The station sits behind the strip in steps 3-7, and behind the restart button in portrait
+    step 4.
+  - The radar cone tints the shuttle green.
+  - The faded panel in step 10 is a big ghostly slab.
+  - Step 12's pair is small in frame.
+  - Never rendered: drifting away in steps 1 and 3, a bag in the wrong slot, what follows the
+    flash.
+  - The dock checks and renders still run the phone viewports: drop them on the next touch.
+  - DA34's "later" bang read is on the same frame.
+  - The satellite's held 3-2-1 (`mk.numHold`, the outline) is unchecked.
 - The heavy rocket's and the shuttle's picker cards look alike.
 - Mission cards wrap 2+1 at 768x1024 once there are three.
 - The dimmed HUD buttons ghost through the card scrim.

@@ -228,7 +228,8 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         let liveMax = live0;
         // (v239, EDITED: the satellite rebuilt long) hands-off the help completes it in its own exact time (shmSatHandsOff:
         // each step's t4, its help, its payoff) -- the bound is that sum and a second; the dock's 60 s as before
-        const handsOffT = m.key === "satellite" ? shmSatHandsOff(SHM_SAT_KINDS[TUNE.shuttle.mission.sat.choose.pick]) + 1 : 60;
+        // (v240, EDITED: the dock rebuilt as a twelve-step act: its bound its own exact sum, shmDockHandsOff, and a second)
+        const handsOffT = m.key === "satellite" ? shmSatHandsOff(SHM_SAT_KINDS[TUNE.shuttle.mission.sat.choose.pick]) + 1 : shmDockHandsOff() + 1;
         for (let i = 0; i < 60 * handsOffT && (L.flags.shmPayoffs || 0) === p0; i++) { L.update(1 / 60); if (i % 15 === 0) liveMax = Math.max(liveMax, liveNear()); }
         if (liveMax > live0) out.push(`shuttleMission/${m.key}: BLOCKS -- live solids round him ${live0} -> ${liveMax}`);
         // (round 2) the read can see: one solid planted 50 m from him is counted, and gone again when taken out
