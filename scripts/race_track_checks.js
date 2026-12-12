@@ -89,6 +89,14 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
   const carsFor = (id, off) => full ? ALL : [ALL[(order.indexOf(id) + off) % ALL.length]];
   const tag = (id, off) => full ? "" : ` (sample: the ${carsFor(id, off)[0]} here; every car on every track: race_sweep.js)`;
   check(`race tracks: there is a track after the oval (${ids.join(", ")})`, ids.length >= 1);
+  // (v243, the parent's two tiers) THE FAST TIER'S SAMPLE: each group that asks the same thing of every track runs per
+  // change on one or two that stand for the rest (`REP`: the oval and the snowy peaks -- slippery, jumps, a tunnel -- and,
+  // for the shortcut's spent steer and the jumps, the dunes; the spray on the beach's sand and splash; the fireworks on
+  // the oval, portrait and from his seat); the rest of the sweep runs in the nightly's full tier. Each track's OWN
+  // feature (its site, shortcut, tunnel, lake, snow, splash, sky road, its car never hiding the road) runs on it per change.
+  const REP = { b: ["oval", "snow"], c: ["snow"], d: ["snow", "dunes"], i: ["snow", "dunes"], n: ["snow"], g: ["snow"], h: ["snow"], k: ["oval", "snow"], t: ["beach"] };
+  const WHY = "the same question asked of every track: its representatives run per change, the whole sweep nightly";
+  const keep = (g, label, id) => !(REP[g] && !REP[g].includes(id) && fastSkip("race_track_checks", `${g}. ${label} (${id})`, WHY));
 
   // a lap of it alone, finger down at his step, in every car: (v173) about two minutes (the parent:
   // "each lap takes about 2 minutes, not 1"), 90 to 150 s -- the first includes the standing start
@@ -161,9 +169,10 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
     await siteCheck(id);
 
     // ---- b. (v173) a lap takes about two minutes -- he asked for longer tracks -- every car, finger down
-    await lapCheck(id);
+    if (keep("b", "a lap alone at his step", id)) await lapCheck(id);
 
     // ---- c. surfaces: the same speed on each, for every car and for them
+    if (keep("c", "every surface the same speed for every car", id)) {
     const cs = await page.evaluate((id) => {
       const L = window.__lp, S = L.state, RC = L.RC, out = {};
       L.noRender = true; L.api.skipScreens();
@@ -200,10 +209,11 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
     for (const veh in c) for (const k in c[veh]) { const r = c[veh][k]; if (r.on !== k || Math.abs(r.him - r.want) > 0.3 || Math.abs(r.them - r.want) > 0.6) cBad.push(veh + ":" + k); }
     check(`race ${id}: every surface sets the same speed for every car and for them -- ${Object.entries(c.car).map(([k, r]) => `${k} ${r.want} m/s`).join(", ")} (his, in the four cars, ${Object.keys(c.car).map(k => ["car", "cybertruck", "corvette", "monster"].map(v => c[v][k].him).join("/")).join("; ")}; an opponent's ${Object.keys(c.car).map(k => c.car[k].them).join("/")})`,
       cBad.length === 0 && Object.keys(c.car).length >= (cs.street ? 1 : 2), J({ cBad, c }));   // (v200: a street circuit is all asphalt)
+    }
 
     // ---- d. jumps: the same for every car; never under or off the deck; a jump at the top step
     const hasJumps = await page.evaluate((id) => !!window.__lp.race.venues[id].track.jumps, id);
-    if (hasJumps) {
+    if (hasJumps && keep("d", "every dune a jump, the same for every car", id)) {
       const d = await page.evaluate((id) => {
         const L = window.__lp, S = L.state, RC = L.RC, out = {};
         L.noRender = true; L.api.skipScreens();
@@ -308,7 +318,7 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
 
     // ---- i. the spent steer, and the pitch stays in the race (v174: the pitch on any track with a
     // jump; the spent steer where there is a shortcut)
-    if (hasSc || hasJumps) {
+    if ((hasSc || hasJumps) && keep("i", "the spent steer and the pitch off a jump", id)) {
       const sp = await page.evaluate(([id, hasSc]) => {
         const L = window.__lp, S = L.state, RC = L.RC, out = {};
         L.noRender = true; L.api.skipScreens();
@@ -383,7 +393,7 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
     // metre on its iciest), never more than the surface's slideMax, never into a bank (no thump,
     // no glide), and is back on his line (within 0.3 m) 150 m past every bend; the same swing in
     // every car. On a track with nothing slippery he never swings at all.
-    {
+    if (keep("n", "hands-off a whole lap: slippery or not", id)) {
       const n = await page.evaluate((id) => {
         const L = window.__lp, S = L.state, RC = L.RC, out = {};
         L.noRender = true; L.api.skipScreens();
@@ -913,6 +923,7 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
     }
 
     // ---- g. he lost: the shot fits his car and the steps, on this track's podium
+    if (keep("g", "the podium shot when he loses", id)) {
     const g = await page.evaluate((id) => {
       const L = window.__lp, S = L.state, out = {};
       L.noRender = false; L.api.skipScreens();
@@ -939,6 +950,8 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
     // ---- h. nothing made in play, nothing drawn from the random stream, BY THE RACE: its
     // update and its camera, counted (a three.js object draws four for its id, so a new
     // one shows up too) -- the world around it keeps its own draws -- and the oval beside
+    }
+    if (keep("h", "a whole race: nothing new in play", id)) {
     const h = await page.evaluate((id) => {
       const L = window.__lp, S = L.state, out = {};
       L.noRender = true; L.api.skipScreens(); L.rce.quiet = false;   // (the race in play: its events too)
@@ -958,6 +971,7 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
       return out;
     }, id);
     check(`race ${id}: nothing new in play -- a whole race on it, the race's own update and camera make no three.js object and draw ${h[id].draws} times from Math.random (the oval's: ${h.oval.draws})`, h[id].laps >= h[id].trackLaps && h[id].draws === 0 && h.oval.draws === 0, J(h));
+    }
   }
 
   // ---- k. (v171) THE BARRIER, ON EVERY TRACK (the oval too): one whole lap alone, in every car,
@@ -967,6 +981,7 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
   // straight): the inside is shorter, and riding it is no free win. Let go of it for a second
   // and back into it, and that is a fresh hit: one more thump.
   for (const id of ["oval"].concat(ids)) {
+    if (!keep("k", "held into the barrier a whole lap, and no pad under it", id)) continue;
     // (the barrier is no way to a pad: no car riding either barrier has its middle in any pad's catch)
     const pg = await page.evaluate((id) => {
       const L = window.__lp, RC = L.RC, V = L.race.venues[id], catchW = (V.track.def.padW || RC.padW) / 2 + RC.footW * 0.3, out = [];
@@ -1076,6 +1091,7 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
   // rolling after him: none of those born in a race), and over the splash white: its body (the quarter of
   // its pixels it changes most) bright and colourless.
   for (const id of ["oval"].concat(ids)) {
+    if (!keep("t", "the spray reads as spray", id)) continue;
     const t = await page.evaluate((id) => {
       const L = window.__lp, S = L.state, T3 = window.THREE, RC = L.RC, out = { surf: {} };
       // (each surface that throws spray, at its longest section on this track, if that is 60 m or more)
@@ -1163,13 +1179,15 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
       u.onBtn === 0 && u.onHud === 0 && u.onTrophy === 0 && u.onCar === 0 && u.leftAfter === 0 && u.leftAgain === 0;
     check(`race ${tag}: the podium's fireworks read as fireworks -- ${u.bursts} bursts (${u.held || 0} held, no clear sky for them) from the race's own soft points (${u.worldBorn} of the world's lit, faceted spheres born over the podium); their body bright (${u.lum}) and coloured (${u.sat}) over ${u.frames} frames; ${u.onBtn} of their pixels on a button, ${u.onHud} on the HUD, ${u.onTrophy} on the trophy, ${u.onCar} on his car; ${u.leftAgain} left racing again, ${u.leftAfter} after EXIT`, ok, J(u));
   };
-  for (const id of ["oval", ids[ids.length - 1]]) fwJudge(`${id} 820x1180`, await page.evaluate(rtcFireworksU, [id, true]));
+  // (v243, the fast tier: the oval portrait, and from his seat landscape; the other three of the sweep nightly)
+  const fwKeep = (tag) => !(tag !== "oval 820x1180" && tag !== "oval 1180x820 (seat)" && fastSkip("race_track_checks", `u. the podium's fireworks (${tag})`, WHY));
+  for (const id of ["oval", ids[ids.length - 1]]) if (fwKeep(`${id} 820x1180`)) fwJudge(`${id} 820x1180`, await page.evaluate(rtcFireworksU, [id, true]));
   {
     const L2 = await newPage(1180, 820);
     try {
       await L2.page.waitForFunction(() => window.__lp && window.__lp.race && window.__lp.race.built, null, { timeout: 120000 });
       // (and the oval from his seat: the podium's shot is the podium's whichever view he had)
-      for (const [id, chase] of [["oval", true], [ids[0], true], ["oval", false]]) fwJudge(`${id} 1180x820${chase ? "" : " (seat)"}`, await L2.page.evaluate(rtcFireworksU, [id, chase]));
+      for (const [id, chase] of [["oval", true], [ids[0], true], ["oval", false]]) if (fwKeep(`${id} 1180x820${chase ? "" : " (seat)"}`)) fwJudge(`${id} 1180x820${chase ? "" : " (seat)"}`, await L2.page.evaluate(rtcFireworksU, [id, chase]));
     } finally { await L2.ctx.close(); }
   }
   // ---- v. (v186) THE BANG IS WHEN THE SKY OPENS -- ONE NUMBER: each burst's whistle goes up, and `pop` s later its

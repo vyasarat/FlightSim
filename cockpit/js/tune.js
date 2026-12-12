@@ -2353,6 +2353,111 @@ const TUNE = {
         // (the floors: px across as the camera draws each part where he acts on it)
         floors: { satellite: 60, astronaut: 40, jetpack: 28, lid: 28, plug: 26, picture: 120, booster: 30 },
       },
+      // v243: THE JETPACK RIDE (shuttlemission.js), the fifth act -- a free ride round the shuttle on the jetpack, a
+      // playful tour of nineteen brisk steps. Raw metres in the orbiter's frame (x starboard, y up, z toward the tail),
+      // the astronaut's FEET unless named; px in CSS pixels; times in seconds.
+      ride: {
+        // (the parent's, as the other acts') no passive interval longer than `passiveCapS`; no hold or held pull over `briskS`
+        passiveCapS: 4, briskS: 5,
+        // the bay doors: this act's own, open over `doorsT` from its start (as the rescue's;
+        // nothing to touch until they are)
+        doorsT: 1.0,
+        // THE ASTRONAUT (living: tethered always, never solid, never in a solid list, never inside his orbiter, never left
+        // outside): the telescope's own figure (tele.astro), at `home` in the bay, facing forward
+        astro: { home: [1.0, 1.8, 5.6] },
+        // the tether's post in the bay (its foot, `h` m tall; the hook on its top `hook` m across) and the tether: a slack
+        // line of `segs` pieces from the hook to the astronaut's waist, its middle bowed up `sag` of its length
+        post: { at: [1.9, 2.0, 6.8], h: 1.1, hook: 0.2, colors: { post: 0xffd23e, off: 0xffd23e, on: 0x36c46a } },
+        tether: { segs: 10, sag: 0.12, r: 0.06, color: 0xf2f4f7 },
+        // the jetpack (a chair on the astronaut's back, its two lamps, its little flame under it once lit)
+        jet: { w: 0.62, h: 0.85, d: 0.3, y: 0.85, flame: [0.35, 0.6], flameRate: 23, lampOff: 0x3a3f46, lampOn: 0x5ff1ff,
+               colors: { pack: 0xe8ecf0, rail: 0x9aa2ad, flame: 0xffa040 } },
+        // the target rings never on the thing he taps: a tap's ring is drawn round its WHOLE picture -- at least the kit's
+        // hit radius, and wide enough for the thing's own radius (`r`, raw m) as drawn, its line and the pulse's shrink
+        // ---- THE NINETEEN STEPS ----
+        // 1 THE CLIP (a tap on the tether's hook): it clicks shut, yellow to green
+        clip: { r: 0.45, assist: 1.5, pay: 1.0 },
+        // 2 GO (a tap on the astronaut): the jetpack's lamps light and they rise `rise` m out of the bay over the payoff
+        go: { r: 1.75, rise: 2.8, assist: 1.5, pay: 1.2 },
+        // 3 THE HOOPS (three pulls along the dotted path, hoop to glowing hoop, forward over the bay to the cabin): the
+        // path through `pts` (a smooth curve; its first point the rise's top), a hoop (`hoopR` m) at each of `legs`. Each
+        // leg: `creep` of the WHOLE way a second while he pulls; past `snapU` of the leg they glide on over `snapT`. A hoop
+        // passed is collected: gone at once, with its ring
+        hoops: { pts: [[1.0, 4.6, 5.6], [4.2, 7.6, 1.5], [3.6, 8.4, -4.5], [2.6, 7.6, -9.8]], legs: [0.34, 0.67, 1], hoopR: 0.95, creep: 0.26, snapU: 0.86, snapT: 0.4, assist: 5, pay: 1.0, samples: 20, color: 0x5ff1ff },
+        // 4 WAVE (a tap on the camera pod floating by the cabin, `size` m): the astronaut waves (`waveT` s, `rate` rad/s), the
+        // pod's lamp blinks green; then (the rest of the payoff) they glide to the window
+        wave: { pod: [-2.4, 8.4, -11.0], size: 0.7, r: 1.5, bob: 0.12, assist: 1.5, pay: 1.8, waveT: 1.0, rate: 11, colors: { body: 0xf2f4f7, lens: 0x1b2a44, lamp: 0xe0483e, lampOn: 0x36ff6a, wing: 0x2b4fb0 } },
+        // 5 THE WINDOW (a pull along it, `w` x `d` m, its middle `at`, tilted `tilt` deg back): its space dust wiped
+        // `creep` of the way a second. Payoff: it shines (`shinePx` across); then they glide to the tools
+        window: { at: [0, 5.35, -13.6], w: 2.6, d: 0.6, tilt: 38, creep: 0.5, assist: 3, pay: 1.2, astro: [0.4, 6.9, -11.8], dust: 0x8a7a5a, dustOp: 0.9, shine: 0x5ff1ff, shinePx: 160 },
+        // 6 THE PILOT (a tap on the clean window, its tap area `r` m round its middle): the pilot pops up at the glass (a
+        // helmet, its visor, a glove; `head` m) and waves back (`rate` rad/s); then (the rest of the payoff) the astronaut
+        // glides to the tools. (Living: nothing can happen to the pilot -- in no solid list, never touched)
+        pilot: { r: 1.4, head: 0.34, out: 0.18, rate: 9, popT: 0.35, assist: 1.5, pay: 1.8, colors: { helmet: 0xf2f4f7, visor: 0xd4a72c, glove: 0xf2f4f7 } },
+        // 7 THE TOOLS (three drags TO, one tool at a time): a wrench, a hammer and a torch (`size` m) floating at `homes`,
+        // bobbing `bob` m; each dragged to the open toolbox in the bay (`box`, its middle; `boxSize`) and let go within
+        // `snapK` of a touch radius goes in over `snapT`, into its own slot (`slots`, from the box's middle)
+        tools: { astro: [0.4, 7.6, -6.5], homes: [[-2.4, 8.4, -4.0], [3.0, 9.2, -3.4], [-0.6, 10.4, -2.0]], size: 0.6, bob: 0.1, box: [-1.0, 2.6, -3.0], boxSize: [1.6, 0.8, 1.0],
+                 slots: [[-0.5, 0.35, 0], [0, 0.35, 0], [0.5, 0.35, 0]], snapK: 1.1, snapT: 0.35, assist: 1.8, pay: 1.2,
+                 colors: { wrench: 0xffd23e, hammer: 0xe0483e, handle: 0x7a5a08, torch: 0x2f6fd0, lamp: 0xfff4d0, box: 0xe0483e, rim: 0x5ff1ff } },
+        // 8 THE LOOP (THE CIRCLE, v242's control): his finger round the astronaut the way the arrows go -- past `minR` px
+        // and at least `minW` rad/s -- `turns` turns loop them head over heels once round. The track `ringR` m out
+        loop: { turns: 1.25, minR: 30, minW: 0.6, ringR: 2.4, assist: 4, pay: 1.2, ghostW: 4.2, arc: 0.85, samples: 28 },
+        // 9 THE SPARKLES (a pull along the long path out over the starboard wing): five sparkles (`size` px) at `at` of
+        // the way, `over` m over his path (never on him), each popping (`popGrow` bigger, fading) as they pass
+        sparkles: { pts: [[0.4, 7.6, -6.5], [5.0, 7.2, -1.5], [8.4, 5.4, 3.5], [7.2, 5.6, 8.0], [9.6, 5.0, 11.0]], at: [0.18, 0.36, 0.56, 0.76, 0.94], legs: [1], size: 46, over: 3.0, popGrow: 0.5, creep: 0.27, snapU: 0.9, snapT: 0.4, assist: 5, pay: 1.0, samples: 24, color: 0xfff4d0 },
+        // 10 THE WING LIGHTS (three taps on the three dim lights along the starboard wing, `at`, `size` m): each blinks
+        // on green (its glow `glow` px). Each sits on the wing's top skin (measured 1.73, 1.55, 1.27 m there)
+        lights: { at: [[5.6, 1.76, 3.4], [8.2, 1.58, 7.4], [10.8, 1.30, 11.0]], size: 0.3, glow: 44, assist: 1.2, pay: 1.2, colors: { off: 0x7a2a22, on: 0x36ff6a } },
+        // 11 THE TAIL (a pull along the path up to the fin)
+        tail: { pts: [[9.6, 5.0, 11.0], [7.6, 8.4, 13.4], [4.2, 10.6, 14.6], [2.2, 10.8, 14.8]], legs: [1], creep: 0.32, snapU: 0.88, snapT: 0.4, assist: 4, pay: 1.0, samples: 16 },
+        // 12 THE BELL (three taps on the gold bell hung on the fin's side, `at`, `r` x `h` m): ding, ding, ding, it swings
+        // `swing` deg back over `swingT`
+        bell: { at: [0.55, 10.6, 15.0], r: 0.34, h: 0.5, hitR: 0.88, swing: 30, swingT: 0.7, assist: 1.2, pay: 1.0, colors: { bell: 0xffd23e, clapper: 0x7a5a08, bracket: 0x9aa2ad } },
+        // 13 THE SLALOM (a pull along the zigzag down off the fin and out over the wing, past three glowing buoys at `at`
+        // of the way, `size` px, each ringing as they pass) to the look-out over the Earth
+        slalom: { pts: [[2.2, 10.8, 14.8], [5.4, 10.6, 12.2], [3.4, 9.8, 9.2], [6.6, 9.4, 6.4], [6.0, 9.0, 3.5]], at: [0.27, 0.52, 0.76], size: 40, legs: [1], creep: 0.29, snapU: 0.9, snapT: 0.4, assist: 5, pay: 1.0, samples: 24, color: 0x5ff1ff },
+        // 14 THE EARTH (three taps on three dim cities down on it): each lights up gold (`size` px dim, `lit` px lit).
+        // They lie where the step's camera sees the Earth, each as near `ndc` of its picture as a CLEAR sight allows: a
+        // candidate every `step` (ndc) inside the picture whose ray reaches the Earth past none of `hull` (raw boxes,
+        // generous: the fuselage, the wings, the fin, the open doors) nor the astronaut (`astroBox` round its feet), at
+        // least `gap` px from the others; each box padded `pad` m (the targets show once the camera is within cam.settle of
+        // its framing, so a sight must stay clear from a little off it too)
+        earth: { astro: [6.0, 9.0, 3.5], ndc: [[-0.45, -0.25], [0.05, -0.36], [0.45, -0.2]], step: 0.06, gap: 150, pad: 0.8,
+                 hull: [[[-2.8, -1.6, -19.5], [2.8, 5.0, 14.5]], [[-12.5, -0.8, 1.5], [12.5, 2.0, 14.5]], [[-0.7, 4.4, 12.0], [0.7, 12.0, 19.0]],
+                        [[1.8, 3.0, -10.0], [6.4, 9.8, 9.5]], [[-6.4, 3.0, -10.0], [-1.8, 9.8, 9.5]], [[-3.0, -1.0, 14.0], [3.0, 5.0, 20.5]]],
+                 astroBox: [[-1.0, -0.4, -1.0], [1.0, 2.4, 1.0]], size: 34, lit: 70, assist: 1.2, pay: 1.4, ahead: 14, colors: { dim: 0x8a5a20, lit: 0xffd23e } },
+        // 15 THE STARS (a pull along the dotted line through five stars, `pts`, high over him): a little rocket drawn in
+        // the stars, each lit as the line reaches it (`size` px, `lit` px), the line `line` m thick in `lines` pieces. Payoff: it glows
+        stars: { pts: [[1.5, 16.95, -4.5], [4.5, 20.7, -3.0], [7.5, 16.95, -1.5], [6.3, 13.95, -1.95], [2.7, 13.95, -4.05]], legs: [1], size: 26, lit: 48, line: 0.22, lines: 12, creep: 0.3, snapU: 0.9, snapT: 0.4, assist: 4, pay: 1.6, samples: 30, color: 0xfff4d0, lineColor: 0x5ff1ff },
+        // 16 THE COMET (a tap on the comet over him, `at`, its head `size` px, its tail `tail` px): it zooms away over the
+        // payoff (`fly` raw m along `dir`), its tail stretching
+        comet: { at: [10.5, 12.5, 1.5], dir: [1, 0.3, -0.6], fly: 40, size: 46, tail: [0.9, 3.2], assist: 1.5, pay: 1.6, colors: { head: 0xfff4d0, tail: 0x8fd8ff } },
+        // 17 THE SWOOP (two pulls along the last swoop home, through a hoop at the first leg's end, to `lift` m over his spot)
+        swoop: { pts: [[6.0, 9.0, 3.5], [4.8, 9.0, 8.5], [2.0, 5.6, 8.2], [1.0, 2.3, 5.6]], legs: [0.5, 1], creep: 0.3, snapU: 0.88, snapT: 0.4, assist: 5, pay: 1.0, samples: 16 },
+        // 18 LAND (a hold on the astronaut): they settle the last `lift` m on to their spot (a ring on the bay floor,
+        // green once down); the jetpack goes quiet
+        land: { lift: 0.5, rate: 0.45, r: 1.75, assist: 4, pay: 1.2, ringR: 0.7, colors: { off: 0xffd23e, on: 0x36c46a } },
+        // 19 SUNRISE (a tap on the glint at the Earth's edge, `glintEl` deg over it) -- THE HERO: the sun rises from `from` to `rise` deg over the edge over the
+        // payoff (`pay`, under the passive cap), a gold band spreading along the edge. The step's camera frames his
+        // bay (a ball `frameR` m round the astronaut's spot, so he is big) in the lower `fitTop` of the picture, looking `elev` deg down, so the Earth's edge runs across above it;
+        // the sun `dist` game m off (beyond the edge: the Earth hides it until it rises), drawn `sun` px, the band
+        // `band` [w, h] game m, the glint `glint` px
+        sunrise: { assist: 1.5, pay: 3.8, from: -3.0, rise: 7, frameR: 4.5, glintEl: 0.6, dist: 4200, sun: 150, glint: 40, band: [5200, 700], fitTop: 0.5, az: 0, colors: { sun: 0xfff1c0, band: 0xffb24a, glint: 0xfff4d0 } },
+        // a hoop or a buoy on his path goes see-through (`see` of its brightness) within `r0` m of the astronaut, back by `r1`
+        near: { see: 0.3, r0: 1.6, r1: 3.0 },
+        // the house: what is out there (the pod, the tools not yet in the box) taken away once out of his picture
+        vanish: { after: 0.1, ndc: 1.6 },
+        // THE CAMERAS (the rescue's): each step framed ONCE as it begins, from its own direction (deg: `elev` above, `az` to
+        // starboard; [chase, seat]), eased only while no finger is down; a step's targets drawn once its camera is within
+        // `settle` (raw m) of its framing; cut to over the first `cutIn` s
+        cam: { views: { clip: [[34, -100], [38, -96]], go: [[30, -100], [34, -96]], hoops: [[30, -110], [34, -106]], wave: [[26, -120], [30, -116]], window: [[40, -150], [44, -150]], pilot: [[34, -150], [38, -150]], lights: [[48, 120], [52, 116]], slalom: [[30, -120], [34, -116]], comet: [[8, -120], [10, -116]],
+                        tools: [[36, -120], [40, -116]], loop: [[20, -100], [24, -96]], sparkles: [[36, 120], [38, 120]], tail: [[22, -140], [26, -140]], bell: [[12, 100], [16, 96]],
+                        earth: [[62, -120], [64, -116]], stars: [[8, -150], [10, -150]], swoop: [[30, -120], [34, -116]], land: [[34, -100], [38, -96]], sunrise: [[28, -100], [30, -96]] },
+               cutIn: 0.5, settle: 0.5, fill: 0.9, passes: 12, near: 6 },
+        // (the floors: px tall as the camera draws the astronaut at every step)
+        floors: { astronaut: 36 },
+      },
     },
     // (v236, Q-41 m) air traffic near the shuttle side-slips and climbs out of its way: within `clear` (game m) of him,
     // `slip` and `climb` m/s, the corridor's own move (traffic.js). A glider cannot go round.

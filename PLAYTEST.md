@@ -33,3 +33,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   again.
 - v242: he circles the satellite to stop it without the ghost, picks the boost to watch it go to
   the star, and taps the telescope's gallery through to Saturn twice.
+- v243: he picks the jetpack ride again straight after it ends, laughs at the pilot waving back
+  and the loop, and says "the sun!" at the sunrise.

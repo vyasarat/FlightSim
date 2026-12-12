@@ -10,6 +10,54 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v243 (2026-12-12): the free jetpack ride -- the shuttle's fifth act
+
+A fifth card on the mission screen: the astronaut on a jetpack, tethered, looping over the bay toward a rising sun. The
+five cards sit three over two on the iPad both ways up. The act is nineteen things he does himself on the same kit as
+the other four, with the same picture strip and the same help when he stalls. It is a free ride round his orbiter on a
+tether that never comes off, ending home in the bay, then the sunrise. It runs about 1 min 38 s for a competent finger.
+No step is slower and nothing waits longer: the length is all things to do. No new control: the loop reuses v242's
+circle.
+
+The steps, in order:
+- He taps the tether's hook (yellow to green), then the astronaut: the jetpack lights and they rise out of the bay.
+- He pulls them through three glowing hoops forward over the bay. Each hoop, once passed, is collected and gone.
+- He taps the camera pod floating by the cabin, and the astronaut waves at it.
+- He wipes the space dust off the cabin's window, then taps the clean glass: the pilot pops up and waves back.
+- He carries a wrench, a hammer and a torch, one at a time, into the open toolbox in the bay.
+- He goes round the astronaut the way the arrows go, and they loop head over heels.
+- He pulls them out along the wing past five sparkles that pop above them, then taps three wing lights green.
+- He pulls them up to the fin and rings its gold bell three times.
+- He pulls them down a zigzag past three glowing buoys to look out at the Earth, and taps three cities gold.
+- He joins five stars into a little rocket that glows, and taps a comet that zooms away.
+- He pulls them home through the last hoop, then holds while they settle on their spot (its ring goes green).
+- He taps the glint on the Earth's edge: THE SUNRISE. The sun comes up from behind the Earth over 3.8 s, a gold band
+  spreading along the edge, the astronaut home in the bay below it.
+
+Times (1024x768, chase): fastest 94 s, competent 98 s, slow 527 s (waiting for the ghost each step), hands-off 1231 s
+(the help finishes every step). The worst passive wait is 3.8 s (the sunrise) and the worst held pull 3.3 s.
+
+Laws:
+- The astronaut is tethered on every frame, in no solid list, never inside the hull, and ends home. The house works at
+  every step and mid-gesture.
+- Every tap's ring is drawn round the whole thing he taps, and its tap area covers it.
+- Nothing he could touch is shown until the step's camera has come and the bay doors are open. A pull's dotted way is
+  drawn only then too, though a finger down early still pulls.
+- Things on his path (hoops, buoys) go see-through as he passes. Nothing covers him or his orbiter by more than 12%, and
+  he is at least 36 px tall at every step.
+- What he works on is there to see, read off the pixels (JR20). Each wing lamp sits on the wing's skin, visible
+  unlit and lit. Each city lies on the Earth along a sight clear of the orbiter and the astronaut, as a target and lit.
+  The star line runs from star to star, and the tether's pieces stay on its bow.
+- The act draws on its own stream: the random stream is SAME.
+
+Kit and harness:
+- The kit's rings and tap areas take a target's own radius (`mkTR`).
+- `race_track_checks` has a fast tier of one or two representative tracks per group; the rest go to the nightly. A
+  TUNE.race `gate --run` fell from 10.6 to 5.0 min.
+- `shuttle_mission_checks`' sweep flies the satellite and the newest act in the fast tier.
+- `harness_tiers.js` gains `FAST_COST`, so the slow modules start first.
+- New module `shuttle_ride_checks` (JR1-JR20) and `scripts/shuttle_ride_renders.js`.
+
 ## v242 (2026-12-12): the tumbling satellite, rescued -- the shuttle's fourth act
 
 A fourth card on the mission screen (the jetpack astronaut on a glowing tether reaching a gold satellite inside a circle
