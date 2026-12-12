@@ -54,7 +54,8 @@ function shmInstall() {
       const p0 = L.flags.shmPayoffs || 0;
       if (sh.m && sh.m.key === "satellite") window.__satH.play({ look: 0.5, speed: 10, sel: 0 });
       // (v240, EDITED: the dock rebuilt as an act -- hands-off it runs to its end on the help, its exact sum shmDockHandsOff)
-      else H.until(() => (L.flags.shmPayoffs || 0) > p0, maxT || (sh.m && sh.m.key === "dock" ? shmDockHandsOff() + 5 : 70));
+      // (v241, EDITED: and the telescope, its own exact sum shmTelHandsOff)
+      else H.until(() => (L.flags.shmPayoffs || 0) > p0, maxT || (sh.m && sh.m.key === "dock" ? shmDockHandsOff() + 5 : sh.m && sh.m.key === "telescope" ? shmTelHandsOff() + 5 : 70));
       return (L.flags.shmPayoffs || 0) - p0;
     },
     // what of the mission is drawn: any of its world things, the arm
@@ -222,7 +223,7 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
     check("shuttle mission M9 (a) (v238, EDITED: the card is the mission): through the card's own path, the satellite's card twice running flies the satellite twice, then the dock's card twice the dock twice, then the satellite -- each card's choice stored (lp.mission), never drawn",
       m9.one.length === 5 && m9.one.every(r => r.ok && r.got === r.key) && m9.remembered === "satellite", JSON.stringify(m9.one));
     check("shuttle mission M9 (b): a mission registered (a harness stub with its picture) gets its own card and its card flies it; removed, the registry, the cards and the pool are as before",
-      m9.stubOk && m9.stubCards.join() === "satellite,dock,stub" && m9.stub === "stub" && m9.restored.missions.join() === "satellite,dock" && m9.restored.cards.join() === "satellite,dock" && m9.restored.pool.join() === "satellite,dock", JSON.stringify(m9));
+      m9.stubOk && m9.stubCards.join() === "satellite,dock,telescope,stub" && m9.stub === "stub" && m9.restored.missions.join() === "satellite,dock,telescope" && m9.restored.cards.join() === "satellite,dock,telescope" && m9.restored.pool.join() === "satellite,dock,telescope", JSON.stringify(m9))   // (v241, EDITED: the telescope registered -- the expected lists gain it);
     check("shuttle mission M9 (c): a bang on the climb begins nothing (no mission begun, its stream unmoved); after a mission skipped by the house, the next flight from the pad -- spawned as his card spawns him (round 2), no picker shown -- is his last card's again",
       m9.climbBang.begins === 0 && !m9.climbBang.seedMoved && m9.skipThenNext.key === "dock", JSON.stringify({ climb: m9.climbBang, skip: m9.skipThenNext }));
     beat("M9");

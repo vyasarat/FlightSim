@@ -967,6 +967,16 @@
     padding-left: max(calc(16px + env(safe-area-inset-left)), calc(50% - clamp(180px, 30vmin, 270px) - clamp(16px, 3vmin, 34px) / 2 - 2px));
     padding-right: max(calc(16px + env(safe-area-inset-right)), calc(50% - clamp(180px, 30vmin, 270px) - clamp(16px, 3vmin, 34px) / 2 - 2px));
   }
+  /* v241: three cards (the satellite, the dock, the telescope): one row of three on every iPad screen, both ways up --
+     each card no wider than a third of the row (at 768 wide, 30vmin made three a hair too wide and they wrapped 2 + 1);
+     five: three to a row (3 + 2), never four over one */
+  #screenMission[data-n="3"] .missionCard, #screenMission[data-n="5"] .missionCard {
+    width: min(clamp(180px, 30vmin, 270px), calc((100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right) - 2 * clamp(16px, 3vmin, 34px)) / 3 - 1px));
+  }
+  #screenMission[data-n="5"] {
+    padding-left: max(calc(16px + env(safe-area-inset-left)), calc(50% - 1.5 * min(clamp(180px, 30vmin, 270px), calc((100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right) - 2 * clamp(16px, 3vmin, 34px)) / 3 - 1px)) - clamp(16px, 3vmin, 34px) - 2px));
+    padding-right: max(calc(16px + env(safe-area-inset-right)), calc(50% - 1.5 * min(clamp(180px, 30vmin, 270px), calc((100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right) - 2 * clamp(16px, 3vmin, 34px)) / 3 - 1px)) - clamp(16px, 3vmin, 34px) - 2px));
+  }
   #screenMission.notReady .missionCard { opacity: .35; filter: saturate(.3); }
   #screenMission.notReady .missionCard:active { transform: none; }
   #photo.patch .frame { border-radius: 50%; padding: 16px; background: #1b2a44; border: 6px solid #d4a72c; transform: rotate(0deg); }

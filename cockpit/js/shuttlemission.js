@@ -28,6 +28,8 @@
 //
 // THE SATELLITE (mission a): rebuilt long in v239 -- ten steps on the mission kit (missionkit.js), written out at its
 // own section below. THE DOCK (mission b): rebuilt in v240 as twelve brisk steps on the kit, written out at its own section below.
+// THE TELESCOPE (mission c, v241): fix the space telescope on a spacewalk, ten brisk steps on the kit, its own section
+// below; the only one with someone living in it (the astronaut: tethered, never solid, never left outside).
 // THE CAMERAS fit what he needs into the part of the screen he can see (between the dash and the brow, inside the
 // pillars, clear of the buttons and -- v239 -- of the kit's strip and sight), each looking along a line fixed in the
 // ship's frame as its mission began: a ship he turned before never swings the shot.
@@ -89,7 +91,7 @@ function shmCards() {
     scr.appendChild(b);
     n++;
   }
-  scr.dataset.n = String(n);   // (index.html: four cards lay out two to a row)
+  scr.dataset.n = String(n);   // (index.html: three cards lay out in one row, four two to a row, five three to a row)
   return n;
 }
 
@@ -171,7 +173,8 @@ const shmCamV = new THREE.Vector3();
 // camera cut to over its first `cutIn` s (no finger down, nothing he is doing moves) -- shuttle.js asks
 // (v240 r3, the law-reviewer: a finger already down as orbit begins -- carried in from the flight, not his act's -- does not
 // hold the cut back)
-function shmCamCut() { const m = sh.m; return !!(m && m.key === "dock" && !m.skipped && m.step !== "home" && m.k && m.k.i === 0 && m.T < SHD.cam.cutIn && (!state.touching || m.carried)); }
+// (v241) and the telescope's, the same way
+function shmCamCut() { const m = sh.m; return !!(m && (m.key === "dock" || m.key === "telescope") && !m.skipped && m.step !== "home" && m.k && m.k.i === 0 && m.T < (m.key === "dock" ? SHD.cam.cutIn : SHT.cam.cutIn) && (!state.touching || m.carried)); }
 function shmCamChase(nose, v, what) {
   const M = shmMission();
   if (!M || shm.camW <= 0 || !M.chase) return;
@@ -1405,7 +1408,7 @@ function shmSatPose(m, g, seat) {
     arm.visible = !seat && !pieces;
     // (v240) or the dock's: its arm carries the module (an act with `arm` poses it from its own tip)
     const am = m || (sh.m && sh.m.arm && sh.m.tip ? sh.m : null);
-    if (arm.visible) shmSatPoseArm(arm, am ? am.tip : shmStow, am ? am.fingers : 0, am && !m ? shmDockPole(am) : null);
+    if (arm.visible) shmSatPoseArm(arm, am ? am.tip : shmStow, am ? am.fingers : 0, am && !m ? (am.key === "telescope" ? shmTelPole(am) : shmDockPole(am)) : null);   // (v241: the telescope's its own)
   }
   const t = state.gameT || 0;
   for (let i = 0; i < 3; i++) {
@@ -2292,11 +2295,14 @@ function shmDockSightPlace(m) {
   mkSightShow(true, mk.sight, "dock");
 }
 // the harness's staging door: this flight's dock put at step n (1-based) -- never called by the game
-function shmDockStage(n) {
+function shmDockStage(n) { return shmKitStage("dock", n, SHD_STEPS); }
+// (v241) the kit acts' one way into the kit's staging (the dock's and the telescope's doors): this flight's act `key` put at
+// step n -- reached only through those two doors, which the game never calls
+function shmKitStage(key, n, steps) {
   const m = sh.m;
-  if (!m || m.key !== "dock" || m.step === "home") return false;
+  if (!m || m.key !== key || m.step === "home") return false;
   mkStageTo(m, m.k, n);
-  m.step = SHD_STEPS[m.k.i]; flags.shmStep = m.step;
+  m.step = steps[m.k.i]; flags.shmStep = m.step;
   return true;
 }
 // THE HOUSE, at any step: the kit gone that frame; his ship's pose eased out; the arm home; what the arm held left where
@@ -2719,7 +2725,7 @@ function shmDockPose(m, g, seat) {
       if (fl) { const u = ft / F.flashT; P.flashes[i].scale.setScalar(F.patchW[0] * 2.2 * (0.6 + 0.6 * u)); P.flashes[i].material.opacity = 1 - u; }
     }
   }
-  shmDockWorld(!!m && !pieces && sh.phase === "orbit" && m.step !== "home" && !m.fin && (shmAftView() || (!!state.viewChase && shm.camW > 0)));
+  shmDockWorld((!!m && !pieces && sh.phase === "orbit" && m.step !== "home" && !m.fin && (shmAftView() || (!!state.viewChase && shm.camW > 0))) || shmTelWorld());   // (v241: the telescope's act asks the same)
   const st = B.station;
   st.visible = !!m && !pieces && !m.gone;
   const live = st.visible && m.step !== "home" && !m.fin;
@@ -2898,6 +2904,976 @@ shmRegister("dock", {
   aft: shmDockAft, dragMine: shmDockDragMine, ensure: shmDockEnsure, model: shmDockModel, chase: shmDockChase, seat: shmDockSeat,
   houseCalm: shmDockHouseCalm, camHeld: shmDockCamHeld,
   card: '<svg viewBox="0 0 220 160"><path d="M8 156 L56 118 L164 118 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 112 L48 106 L56 118 Z M212 156 L218 112 L172 106 L164 118 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><rect x="100" y="96" width="20" height="26" fill="#9aa2ad" stroke="#23282f" stroke-width="3"/><ellipse cx="110" cy="96" rx="17" ry="6" fill="none" stroke="#ff7a1a" stroke-width="5"/><g transform="rotate(-12 110 46)"><path d="M12 22 L50 30 L50 44 L12 36 Z M12 54 L50 50 L50 64 L12 68 Z M208 22 L170 30 L170 44 L208 36 Z M208 54 L170 50 L170 64 L208 68 Z" fill="#d4a72c" stroke="#8a6a12" stroke-width="2"/><path d="M50 47 H170" stroke="#9aa2ad" stroke-width="6"/><rect x="62" y="34" width="96" height="26" rx="12" fill="#cfd6df" stroke="#23282f" stroke-width="3"/><circle cx="76" cy="47" r="4" fill="#ffd23e"/><circle cx="92" cy="47" r="4" fill="#ffd23e"/><circle cx="108" cy="47" r="4" fill="#ffd23e"/><circle cx="124" cy="47" r="4" fill="#ffd23e"/><circle cx="140" cy="47" r="4" fill="#ffd23e"/><rect x="101" y="60" width="18" height="12" fill="#9aa2ad" stroke="#23282f" stroke-width="3"/><circle cx="110" cy="76" r="4" fill="#36c46a"/></g></svg>',
+});
+
+// ===========================================================================================================
+// THE TELESCOPE (v241): the third ACT, "fix the space telescope on a spacewalk" -- his request ("longer?"), ten brisk
+// steps on the mission kit (missionkit.js), at the other acts' size (the parent's 2026-12-09: about two minutes, no held
+// pull over about 5 s, no passive wait over 4 s).
+//   1 star      a drag ALONG the dotted path from his nose: the bright star far ahead comes along it only while his
+//               finger pulls, and grows into the telescope, stopping over the bay. Payoff: it glints; the arm reaches out
+//               to its pin by itself.
+//   2 capture   the SIGHT (the satellite's): his drag carries the knob into the socket; it latches green and the hand's
+//               snares close on the pin.
+//   3 lower     a pull DOWN its way on the screen: the arm lowers it on to the turntable only while he pulls. Payoff: the
+//               clamps latch (a clunk, the rim green), the hand lets go and swings to the foot plate's place.
+//   4 astronaut a pull along the short way from the astronaut to the foot plate: they step up on to it only while he pulls
+//               (along that line and nowhere else). Payoff: their boots click in.
+//   5 carry     a pull along the arm's route: the arm carries the astronaut to the glowing door; near it, it snaps in.
+//   6 bolts     a tap on each of three bolts: each spins out. Payoff: the door slides open.
+//   7 camera    a pull ALONG its track: the old camera slides out and floats to the rack in the bay by itself; then a pull
+//               along the same track the other way slides the new one in. Payoff: its lamp lights green.
+//   8 wing      a hold anywhere: the bent old wing works loose and drifts away; then a pull ALONG the new wing unrolls it.
+//               Payoff: its cells light.
+//   9 gyros     three drags TO their shapes (a red ball, a blue cube, a yellow drum): a finger on one carries it; near its
+//               own shape it goes in. Payoff: the door shuts, the arm carries the astronaut back and they step home.
+//  10 release   a hold anywhere: the clamps open and the telescope rises out of the bay while he holds. Payoff: its lid
+//               swings open and its first picture -- a nebula and a galaxy, drawn here -- comes up blurry and sharpens.
+// THE ASTRONAUT is living: tethered by a glowing line every frame it is drawn, never solid (it is in no solid list),
+// never shattered (in pieces it is not drawn), nothing ever thrown at it, never left outside: the house puts it straight
+// back at its place in the bay. Nothing in the act bangs. His ship is never moved (no drawn offset, no drawn turn).
+// THE CAMERA is the dock's (A1): each step framed once as it begins, eased only while no finger is down. His drag never
+// turns the ship from step 1 to the end (shmDragMine); the house stays shown and steady and takes him home from any step.
+// Everything is built on its own random stream (shmTelRnd): the page's, rnd(), shRnd and the other acts' see none.
+// ===========================================================================================================
+const SHT = SHM.tele, SHTS = SHT.scope;
+let shmTelSeed = 241241;
+function shmTelRnd() { shmTelSeed = (shmTelSeed * 1664525 + 1013904223) >>> 0; return shmTelSeed / 4294967296; }
+function shmTelSeeded(fn) { const R = Math.random; Math.random = shmTelRnd; try { return fn(); } finally { Math.random = R; } }
+const SHT_STEPS = ["star", "capture", "lower", "astronaut", "carry", "bolts", "camera", "wing", "gyros", "release"];
+const shtA = new THREE.Vector3(), shtB = new THREE.Vector3(), shtC = new THREE.Vector3(), shtD = new THREE.Vector3(), shtE = new THREE.Vector3();
+const shtQ = new THREE.Quaternion(), shtQ2 = new THREE.Quaternion();
+const shtX = new THREE.Vector3(1, 0, 0), shtZ = new THREE.Vector3(0, 0, 1);
+// the telescope's places (its base, raw in the act's frame): seated on the turntable, hovering over it
+const shtSeat = new THREE.Vector3().fromArray(SHTS.at);
+const shtHover = new THREE.Vector3().fromArray(SHTS.at).add(new THREE.Vector3(0, SHTS.hover, 0));
+const shtPinL = new THREE.Vector3().fromArray(SHTS.pin);
+const shtEqF = SHTS.eqR * Math.cos(Math.PI / 8);            // the equipment section's flat faces, from the axis
+const shtDoorL = new THREE.Vector3(shtEqF, SHTS.door.y, 0);  // the door's middle on its face (local)
+const shtMidL = new THREE.Vector3(0, SHTS.len / 2, 0);
+const shtHome = new THREE.Vector3().fromArray(SHT.astro.home), shtPlate = new THREE.Vector3().fromArray(SHT.arm.plate);
+const shtPostTop = new THREE.Vector3().fromArray(SHT.bay.post).add(new THREE.Vector3(0, SHT.bay.postH, 0));
+const shtRack = new THREE.Vector3().fromArray(SHT.bay.rack).add(new THREE.Vector3(0, SHT.bay.rackSize[1] / 2 + SHT.camera.size / 2, 0));
+const shtNose = new THREE.Vector3(0, 4.5, -19);
+
+// its turn about its own axis (local -> the act's frame), and back
+const shtYawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), SHTS.yaw * Math.PI / 180), shtYawQi = shtYawQ.clone().invert();
+// a telescope-local point for a base (raw); in the act's frame (raw) / the world, where the telescope is now
+function shmTelAt(base, local, out) { return out.copy(local).applyQuaternion(shtYawQ).add(base); }
+function shmTelL(m, local, out) { return shmTelAt(m.base, local, out); }
+function shmTelW(m, local, out) { return shmActW(shmTelL(m, local, out), out, m); }
+// the pin (raw) for a base; the hand's place off it before the capture
+function shmTelPinAt(base, out) { return shmTelAt(base, shtPinL, out); }
+function shmTelPre(out) { return shmTelAt(shtHover, shtE.copy(shtPinL).add(shtD.set(-SHTS.pre, 0, 0)), out); }
+// the hand at the plate, the plate's top (where his boots go), the hand at the door (the telescope seated)
+function shmTelPlateTip(out) { return out.copy(shtPlate); }
+function shmTelPlateFeet(tip, out) { return out.copy(tip).add(shtE.set(0, SHT.arm.plateUp, 0)); }
+function shmTelDoorTip(out) { return shmTelAt(shtSeat, shtE.copy(shtDoorL).add(shtD.fromArray(SHT.carry.at)), out); }
+// the star's way in: a quadratic from far out (u 0) to the hover place (u 1)
+const shtP0 = new THREE.Vector3(), shtPc = new THREE.Vector3();
+function shmTelApproach(u, out) {
+  const S = SHT.star;
+  shtP0.copy(shtHover).add(shtE.fromArray(S.far)); shtPc.copy(shtHover).add(shtE.fromArray(S.bow));
+  const k = 1 - u;
+  return out.copy(shtP0).multiplyScalar(k * k).addScaledVector(shtPc, 2 * k * u).addScaledVector(shtHover, u * u);
+}
+// the arm's route from the plate to the door (raw): a quadratic bowed out over the sill
+const shtR0 = new THREE.Vector3(), shtR1 = new THREE.Vector3(), shtRc = new THREE.Vector3(), shtRa = new THREE.Vector3(), shtRb = new THREE.Vector3();
+function shmTelRoute(u, out) {
+  shmTelPlateTip(shtR0); shmTelDoorTip(shtR1);
+  shtRc.copy(shtR0).add(shtR1).multiplyScalar(0.5).add(shtE.fromArray(SHT.carry.bow));
+  const k = clamp(u, 0, 1), j = 1 - k;
+  return out.copy(shtR0).multiplyScalar(j * j).addScaledVector(shtRc, 2 * k * j).addScaledVector(shtR1, k * k);
+}
+let shtRouteLen = 0;
+function shmTelRouteLen() { if (shtRouteLen) return shtRouteLen; let L = 0; shmTelRoute(0, shtRa); for (let i = 1; i <= 32; i++) { shmTelRoute(i / 32, shtRb); L += shtRa.distanceTo(shtRb); shtRa.copy(shtRb); } return (shtRouteLen = L); }
+// the bolts, the cameras, the gyros and their shapes (telescope-local)
+function shmTelBoltL(i, out) { const b = SHT.bolts.at[i]; return out.copy(shtDoorL).add(shtE.set(SHTS.door.gap + SHT.bolts.len / 2, b[1], b[0])); }
+function shmTelCamInL(out) { const C = SHT.camera; return out.copy(shtDoorL).add(shtE.set(0.05 - C.size / 2, C.y, 0)); }
+function shmTelCamOutL(out) { return shmTelCamInL(out).add(shtE.set(SHT.camera.track, 0, 0)); }
+function shmTelGyHome(i, out) { return out.copy(shtDoorL).add(shtE.fromArray(SHT.gyros.homes[i])); }
+function shmTelSockL(i, out) { return out.copy(shtDoorL).add(shtE.fromArray(SHT.gyros.sockets[i])).add(shtE.set(0.02, 0, 0)); }
+function shmTelGyIn(i, out) { return shmTelSockL(i, out).add(shtE.set(-SHT.gyros.size * 0.75, 0, 0)); }
+// the wings' roots (telescope-local): the old one's at +z, the new one's in the same place
+function shmTelWingRoot(out) { return out.set(0, SHTS.wingY, SHTS.r + SHTS.mast); }
+
+// ---- the start --------------------------------------------------------------------------------------------------
+function shmTelStart(m) {
+  m.carried = !!state.touching;   // (a finger already down as the act begins: carried in, not the act's)
+  Object.assign(m, {
+    step: "star", t: 0, arm: true, camQ: sh.Q.clone(), frameP: null, base: new THREE.Vector3(),
+    app: 0, glintT: -1,
+    tip: shmStow.clone(), fingers: 0, armFrom: null, armTo: null, armT: 0, armDur: 1, stowed: true, held: false,
+    mark: [0, 0], captured: false, cap: 0, capFrom: null,
+    low: 0, latchT: -1,
+    astU: 0, astFrom: 0, astSnapT: -1, onPlate: false, astP: shtHome.clone(), clickT: -1,
+    carU: 0, carSnapT: -1, carSnapFrom: 0, atDoor: false,
+    bolt: [false, false, false], boltT: [-1, -1, -1], openT: -1, shutT: -1,
+    camPh: 0, camOut: 0, camIn: 0, stowT: -1, lampT: -1,
+    wOld: 0, wNew: 0, driftT: -1, owP: null, owV: null, litT: -1,
+    gyP: [0, 1, 2].map(() => new THREE.Vector3()), gyIn: [false, false, false], gySnap: [null, null, null], gyHeld: -1, gyMoved: false, gyT: -1,
+    backT: -1,
+    rel: 0, lidT: -1, picT: -1, chimed: false, skipRise: null, away: false,
+    fin: false, finT: 0, given: false, dragHeld: false, gone: false,
+    sounds: { chime: 0, clank: 0, clunk: 0, click: 0, whoosh: 0, boing: 0, pop: 0, beep: 0, ting: 0 },
+    cP: null, cL: null, tP: new THREE.Vector3(), tL: new THREE.Vector3(), camKey: "", cSnap: true, camOff: 0,
+    ts: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
+  });
+  for (let i = 0; i < 3; i++) shmTelGyHome(i, m.gyP[i]);
+  shmTelApproach(0, m.base);
+  m.k = mkNew(shmTelRows);
+  flags.shmStep = "star";
+}
+
+// ---- the steps (the kit's rows) ---------------------------------------------------------------------------------
+const SHT_ICON = {
+  star: '<svg viewBox="0 0 40 40"><path d="M5 37 Q9 22 23 17" fill="none" stroke="#5ff1ff" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 6"/><path d="M30 2 L32.8 10.2 L40 13 L32.8 15.8 L30 24 L27.2 15.8 L20 13 L27.2 10.2 Z" fill="#fff4d0" stroke="#d4a72c" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+  capture: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#1b2a44" stroke="#f2f4f7" stroke-width="2.5"/><circle cx="20" cy="20" r="7" fill="none" stroke="#36c46a" stroke-width="3"/><path d="M20 6 V11 M20 29 V34 M6 20 H11 M29 20 H34" stroke="#f2f4f7" stroke-width="2"/><circle cx="20" cy="20" r="2.5" fill="#ffd23e"/></svg>',
+  lower: '<svg viewBox="0 0 40 40"><rect x="13" y="2" width="14" height="19" rx="2" fill="#dfe3e8" stroke="#23282f" stroke-width="1.6"/><rect x="13" y="13" width="14" height="3" fill="#d4a72c"/><path d="M20 30 L26.5 23.5 H22.5 V21 H17.5 V23.5 H13.5 Z" fill="#5ff1ff" stroke="#23282f" stroke-width="1" stroke-linejoin="round"/><ellipse cx="20" cy="35" rx="15" ry="3.6" fill="#6a727d" stroke="#ffd23e" stroke-width="2.4"/></svg>',
+  astronaut: '<svg viewBox="0 0 40 40"><circle cx="12" cy="10" r="6" fill="#f2f4f7" stroke="#23282f" stroke-width="1.5"/><rect x="9" y="8" width="7" height="4" rx="2" fill="#d4a72c"/><rect x="7" y="16" width="10" height="12" rx="3" fill="#f2f4f7" stroke="#23282f" stroke-width="1.5"/><path d="M9.5 28 V35 M14.5 28 V35" stroke="#f2f4f7" stroke-width="3.5" stroke-linecap="round"/><path d="M21 22 H30" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round"/><path d="M27 17.5 L31.5 22 L27 26.5" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="24" y="33" width="14" height="4.5" rx="1.5" fill="#ffd23e" stroke="#7a5a08" stroke-width="1.2"/></svg>',
+  carry: '<svg viewBox="0 0 40 40"><path d="M3 37 L9 22 L21 25" fill="none" stroke="#f2f4f7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="22" r="2.6" fill="#ffd23e"/><circle cx="23" cy="13" r="4" fill="#f2f4f7" stroke="#23282f" stroke-width="1.2"/><rect x="20" y="16.5" width="6" height="7" rx="2" fill="#f2f4f7" stroke="#23282f" stroke-width="1.2"/><rect x="18" y="24" width="10" height="2.6" rx="1" fill="#ffd23e"/><rect x="30" y="8" width="8" height="15" rx="1.5" fill="#e8ecf0" stroke="#5ff1ff" stroke-width="2.6"/></svg>',
+  bolts: '<svg viewBox="0 0 40 40"><rect x="4" y="6" width="22" height="30" rx="2" fill="#e8ecf0" stroke="#23282f" stroke-width="1.6"/><g fill="#ffd23e" stroke="#7a5a08" stroke-width="1.2"><path d="M9 9 L13 9 L15 12.5 L13 16 L9 16 L7 12.5 Z"/><path d="M9 26 L13 26 L15 29.5 L13 33 L9 33 L7 29.5 Z"/><path d="M28 8 L32 8 L34 11.5 L32 15 L28 15 L26 11.5 Z"/></g><path d="M30 19 A6 6 0 1 1 24 24" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round"/><path d="M21.5 21 L24 24.5 L27.5 22.5" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  camera: '<svg viewBox="0 0 40 40"><rect x="2" y="9" width="10" height="22" rx="1.5" fill="#23282f" stroke="#e8ecf0" stroke-width="2"/><rect x="15" y="13" width="14" height="14" rx="2" fill="#f2f4f7" stroke="#23282f" stroke-width="1.6"/><rect x="15" y="17.5" width="14" height="3.5" fill="#2f6fd0"/><circle cx="25.5" cy="24" r="1.9" fill="#36ff6a"/><path d="M31 20 H38" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round"/><path d="M34.5 16 L38.5 20 L34.5 24" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  wing: '<svg viewBox="0 0 40 40"><rect x="2" y="15" width="6" height="12" rx="1.5" fill="#dfe3e8" stroke="#23282f" stroke-width="1.4"/><rect x="10" y="17" width="26" height="8" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="1.6"/><path d="M16 17 V25 M22 17 V25 M28 17 V25" stroke="#5ff1ff" stroke-width="1.2"/><path d="M14 9 L25 7 L33 2" fill="none" stroke="#5e6878" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/><path d="M14 33 H30" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round"/><path d="M26.5 29.5 L30.5 33 L26.5 36.5" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  gyros: '<svg viewBox="0 0 40 40"><circle cx="8" cy="12" r="5.5" fill="#e0483e" stroke="#23282f" stroke-width="1.4"/><rect x="15" y="6.5" width="10" height="10" rx="1.5" fill="#2f6fd0" stroke="#23282f" stroke-width="1.4"/><rect x="29" y="6" width="8.5" height="11" rx="3.5" fill="#ffd23e" stroke="#23282f" stroke-width="1.4"/><rect x="2" y="24" width="36" height="13" rx="2" fill="#23282f"/><circle cx="9" cy="30.5" r="4" fill="none" stroke="#e0483e" stroke-width="2.4"/><rect x="16.5" y="26.5" width="7.5" height="7.5" fill="none" stroke="#2f6fd0" stroke-width="2.4"/><rect x="29.5" y="26" width="7" height="9" rx="3" fill="none" stroke="#ffd23e" stroke-width="2.4"/></svg>',
+  release: '<svg viewBox="0 0 40 40"><rect x="13" y="11" width="12" height="22" rx="2" fill="#dfe3e8" stroke="#23282f" stroke-width="1.6"/><rect x="13" y="24" width="12" height="3" fill="#d4a72c"/><path d="M13 11 L6 4" stroke="#c9ced6" stroke-width="3.4" stroke-linecap="round"/><rect x="4" y="17" width="8" height="5" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="1.2"/><rect x="26" y="17" width="8" height="5" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="1.2"/><path d="M33 2 L34.6 6.4 L39 8 L34.6 9.6 L33 14 L31.4 9.6 L27 8 L31.4 6.4 Z" fill="#ff7ad9"/><path d="M19 37 V34" stroke="#5ff1ff" stroke-width="2.4" stroke-linecap="round"/></svg>',
+};
+function shmTelTs(m) { for (const t of m.ts) { t.off = true; t.green = false; } return m.ts; }
+// (as the dock's: a step's targets wait for its camera -- it eases only while no finger is down)
+function shmTelTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (m.camOff > SHT.cam.settle) t.off = true; return t; }
+// a straight way on the screen between two world points, as a kit axis
+function shmTelAxisW(wa, wb, out) {
+  shmPx(wa, shmPxA); shmPx(wb, shmPxB);
+  const dx = shmPxB.x - shmPxA.x, dy = shmPxB.y - shmPxA.y, L = Math.hypot(dx, dy);
+  out.x0 = shmPxA.x; out.y0 = shmPxA.y; out.x1 = shmPxB.x; out.y1 = shmPxB.y; out.len = L; out.ux = L > 1e-6 ? dx / L : 0; out.uy = L > 1e-6 ? dy / L : 0;
+  out.off = shmPxA.off || shmPxB.off || !(L > 1e-6);
+  return out;
+}
+const shtAx = { x0: 0, y0: 0, x1: 0, y1: 0, len: 0, ux: 0, uy: 0, off: true };
+const shtWa = new THREE.Vector3(), shtWb = new THREE.Vector3();
+// 1: the dotted path: from his nose to the hover place, then out along the telescope's way to where it is now
+function shmTelPathPts(m) {
+  const n = SHT.star.samples, out = shdWpts;
+  let c = 0;
+  shmActW(shtNose, out[c++], m);
+  for (let i = 0; i <= n; i++) { const v = 1 - (1 - m.app) * i / n; shmActW(shmTelApproach(v, shtA), out[c++], m); }
+  return out.slice(0, c);
+}
+// 3: the whole way down (the telescope's middle, hovering to seated)
+function shmTelLowerAxis(m) { return shmTelAxisW(shmActW(shtWa.copy(shtHover).add(shtMidL), shtWa, m), shmActW(shtWb.copy(shtSeat).add(shtMidL), shtWb, m), shtAx); }
+// 4: the astronaut's way on to the plate (their chest, at home to on the plate)
+function shmTelWalkAxis(m) {
+  const ch = SHT.astro.chest;
+  return shmTelAxisW(shmShipW(shtWa.copy(shtHome).add(shtE.set(0, ch, 0)), shtWa), shmShipW(shmTelPlateFeet(shmTelPlateTip(shtWb), shtWb).add(shtE.set(0, ch, 0)), shtWb), shtAx);
+}
+// 7: the camera's track (out, then in)
+function shmTelCamAxis(m) {
+  const a = m.camPh === 0 ? shmTelCamInL(shtC) : shmTelCamOutL(shtC), b = m.camPh === 0 ? shmTelCamOutL(shtD) : shmTelCamInL(shtD);
+  return shmTelAxisW(shmTelW(m, a, shtWa), shmTelW(m, b, shtWb), shtAx);
+}
+// 8: the new wing, root to tip
+function shmTelWingAxis(m) { shmTelWingRoot(shtC); shtD.copy(shtC).add(shtE.set(0, 0, SHTS.wingLen)); return shmTelAxisW(shmTelW(m, shtC, shtWa), shmTelW(m, shtD, shtWb), shtAx); }
+// the route on the screen from where the hand is to the door (the ghost's path and the cue's)
+function shmTelRoutePts(m) { const out = shdWpts; let c = 0; for (let i = 0; i <= 16; i++) shmShipW(shmTelRoute(m.carU + (1 - m.carU) * i / 16, shtA).add(shtE.set(0, SHT.arm.plateUp + SHT.astro.chest, 0)), out[c++]); return out.slice(0, c); }
+const shtPx = { x: 0, y: 0 }, shtPx2 = { x: 0, y: 0 };
+// a pull along a straight way: the ghost and the cue from the target, the rest of the way
+function shmTelPullGhost(ax, left, rate) { return ax.off ? null : { kind: "pull", x: ax.x0 + ax.ux * ax.len * (1 - left), y: ax.y0 + ax.uy * ax.len * (1 - left), tx: ax.x1, ty: ax.y1, dur: left / rate }; }
+
+const shmTelRows = [
+  { key: "star", icon: SHT_ICON.star, gesture: "drag", pay: SHT.star.pay,
+    frame(m, g, dt) {
+      const ax = shmDockPolyAxis(shmDockPolyPx(shmTelPathPts(m)));
+      if (mkAlongStick(g, ax) <= 0) return false;
+      m.app = Math.min(1, m.app + SHT.star.creep * dt);
+      return true;
+    },
+    assist(m, dt) { m.app = Math.min(1, m.app + dt / SHT.star.assist); },
+    done(m) { return m.app >= 1; },
+    end(m) { m.app = 1; m.base.copy(shtHover); shmTelPre(m.tip); m.armFrom = null; m.stowed = false; m.glintT = SHT.star.glint; },
+    onDone(m) { m.glintT = 0; m.sounds.chime++; chime(); shmArmTo(m, shmTelPre(shtC), SHT.star.pay); },
+    targets(m) { const ts = shmTelTs(m); shmTelTsAt(m, 0, shmActW(shtNose, shtA, m)); return ts; },
+    ghost(m) { return shmDockPolyGhost(shmDockPolyPx(shmTelPathPts(m)), (1 - m.app) / SHT.star.creep); },
+    cue(m) { return shmDockPolyCue(shmDockPolyPx(shmTelPathPts(m)), m.app < 1); },
+    assistTime() { return SHT.star.assist; } },
+  { key: "capture", icon: SHT_ICON.capture, gesture: "drag", pay: SHT.capture.pay,
+    enter(m) { if (m.armFrom) { m.tip.copy(m.armTo); m.armFrom = null; } const C = SHT.capture; m.mark[0] = C.start[0]; m.mark[1] = C.start[1]; m.captured = false; m.cap = 0; mkCarryBegin(m.k); },
+    frame(m, g, dt) {
+      if (m.captured) { shmTelCapClose(m, dt); return false; }
+      if (mkCarried(m.k, g)) return false;
+      if (!g.cmd) return false;
+      const C = SHT.capture;
+      m.mark[0] += g.bank * C.rate * dt; m.mark[1] += g.pitch * C.rate * dt;
+      const r = Math.hypot(m.mark[0], m.mark[1]); if (r > 1) { m.mark[0] /= r; m.mark[1] /= r; }
+      if (Math.hypot(m.mark[0], m.mark[1]) < shmCapIn()) shmTelCaptured(m);
+      return true;
+    },
+    assist(m, dt) {
+      if (m.captured) return;   // (the close finishes in the step's own frame)
+      const u = mkAssistU(m, SHT.capture.assist, dt);
+      if (!m.aFrom) m.aFrom = new THREE.Vector3(m.mark[0], m.mark[1], 0);
+      const k = 1 - smoothstep(0, 1, u); m.mark[0] = m.aFrom.x * k; m.mark[1] = m.aFrom.y * k;
+      if (u >= 1) shmTelCaptured(m);
+    },
+    done(m) { return m.captured && m.cap >= 1; },
+    end(m) { m.mark[0] = m.mark[1] = 0; m.captured = true; m.cap = 1; m.held = true; m.fingers = 0; m.base.copy(shtHover); shmTelPinAt(m.base, m.tip); m.armFrom = null; m.stowed = false; },
+    onDone(m) { m.sounds.clunk++; thunk(); },
+    targets(m) { return shmTelTs(m); },
+    ghost(m) { const S = mk.sight; if (!S) return null; return { kind: "drag", x: S.cx + m.mark[0] * S.R, y: S.cy - m.mark[1] * S.R, tx: S.cx, ty: S.cy }; },
+    cue() { return { kind: "sight" }; },
+    assistTime() { return SHT.capture.assist + SHT.capture.closeT; } },
+  { key: "lower", icon: SHT_ICON.lower, gesture: "drag", pay: SHT.lower.pay,
+    enter(m) { m.low = 0; },
+    // (hold-to-go: it goes down `creep` of the way a second on a frame his finger is down and pulled along its way on
+    // the screen past the deadzone -- and on no other frame)
+    frame(m, g, dt) { if (mkAlongStick(g, shmTelLowerAxis(m)) <= 0) return false; m.low = Math.min(1, m.low + SHT.lower.creep * dt); return true; },
+    assist(m, dt) { m.low = Math.min(1, m.low + dt / SHT.lower.assist); },
+    done(m) { return m.low >= 1; },
+    end(m) { m.low = 1; m.base.copy(shtSeat); m.held = false; shmTelPlateTip(m.tip); m.armFrom = null; m.latchT = SHT.lower.latchT; },
+    onDone(m) { m.latchT = 0; m.held = false; m.sounds.clunk++; thunk(); shmArmTo(m, shmTelPlateTip(shtC), SHT.lower.pay); },
+    targets(m) { const ts = shmTelTs(m); shmTelTsAt(m, 0, shmTelW(m, shtMidL, shtA)); return ts; },
+    ghost(m) { const t = m.ts[0]; if (t.off) return null; return shmTelPullGhost(shmTelLowerAxis(m), 1 - m.low, SHT.lower.creep); },
+    cue(m, ts) { const t = ts && ts[0]; if (!t || t.off) return null; const ax = shmTelLowerAxis(m); return ax.off ? null : mkCueAlong(t, ax, ax.len * (1 - m.low), m.low < 1); },
+    assistTime() { return SHT.lower.assist; } },
+  { key: "astronaut", icon: SHT_ICON.astronaut, gesture: "drag", pay: SHT.walk.pay,
+    enter(m) { if (m.armFrom) { m.tip.copy(m.armTo); m.armFrom = null; } m.astU = 0; m.astSnapT = -1; m.onPlate = false; },
+    frame(m, g, dt) {
+      if (m.astSnapT >= 0) { shmTelWalkSnap(m, dt); return false; }
+      if (mkAlongStick(g, shmTelWalkAxis(m)) <= 0) return false;
+      m.astU = Math.min(1, m.astU + SHT.walk.creep * dt);
+      if (m.astU >= SHT.walk.snapU) { m.astSnapT = 0; m.astFrom = m.astU; }
+      return true;
+    },
+    assist(m, dt) { if (m.astSnapT >= 0) return; m.astU = Math.min(1, m.astU + dt / SHT.walk.assist); if (m.astU >= 1) m.onPlate = true; },
+    done(m) { return m.onPlate; },
+    end(m) { m.astU = 1; m.onPlate = true; m.astSnapT = -1; m.clickT = SHT.walk.pay; },
+    onDone(m) { m.clickT = 0; m.sounds.click++; ringNote(3); },
+    targets(m) { const ts = shmTelTs(m); shmTelTsAt(m, 0, shmShipW(shtA.copy(m.astP).add(shtE.set(0, SHT.astro.chest, 0)), shtB)); return ts; },
+    ghost(m) { const t = m.ts[0]; if (t.off) return null; return shmTelPullGhost(shmTelWalkAxis(m), 1 - m.astU, SHT.walk.creep); },
+    cue(m, ts) { const t = ts && ts[0]; if (!t || t.off) return null; const ax = shmTelWalkAxis(m); return ax.off ? null : mkCueAlong(t, ax, ax.len * (1 - m.astU), m.astSnapT < 0 && m.astU < 1); },
+    assistTime() { return SHT.walk.assist; } },
+  { key: "carry", icon: SHT_ICON.carry, gesture: "drag", pay: SHT.carry.pay,
+    enter(m) { if (m.armFrom) { m.tip.copy(m.armTo); m.armFrom = null; } m.carU = 0; m.carSnapT = -1; m.atDoor = false; mkCarryBegin(m.k); },
+    frame: shmTelCarryFrame,
+    assist(m, dt) {
+      if (m.carSnapT >= 0 || m.atDoor) return;
+      const u = mkAssistU(m, SHT.carry.assist, dt);
+      if (!m.aFrom) { m.aFrom = m.tip.clone(); m.aFromU = m.carU; }
+      m.carU = m.aFromU + (1 - m.aFromU) * smoothstep(0, 1, u); shmTelRoute(m.carU, m.tip);
+      if (u >= 1) { m.carU = 1; shmTelDoorTip(m.tip); m.atDoor = true; }
+    },
+    done(m) { return m.atDoor; },
+    end(m) { m.carU = 1; shmTelDoorTip(m.tip); m.atDoor = true; m.carSnapT = -1; m.onPlate = true; m.astU = 1; },
+    onDone(m) { m.sounds.clank++; thunk(); },
+    targets(m) { const ts = shmTelTs(m); shmTelTsAt(m, 0, shmTelW(m, shtDoorL, shtA)); return ts; },
+    ghost(m) { const t = m.ts[0]; if (t.off) return null; const pp = shmDockPolyPx(shmTelRoutePts(m)); return pp ? shmDockPolyGhost(pp, (1 - m.carU) * shmTelRouteLen() / SHT.carry.rate) : null; },
+    cue(m) { return shmDockPolyCue(shmDockPolyPx(shmTelRoutePts(m)), !m.atDoor && m.carSnapT < 0); },
+    assistTime() { return SHT.carry.assist; } },
+  { key: "bolts", icon: SHT_ICON.bolts, gesture: "tap", pay: SHT.bolts.pay,
+    frame(m, g) { const ts = shmTelRows[5].targets(m), i = mkTap(m.k, g, ts); if (i < 0 || m.bolt[i]) return false; shmTelBoltOut(m, i); return true; },
+    assist(m, dt) { const i = m.bolt.indexOf(false); if (i < 0) return; if (m.aLastF !== frameCount - 1 || m.aBolt !== i) { m.aT = 0; m.aBolt = i; } m.aLastF = frameCount; m.aT += dt; if (m.aT >= SHT.bolts.assist) shmTelBoltOut(m, i); },
+    done(m) { return m.bolt[0] && m.bolt[1] && m.bolt[2]; },
+    end(m) { const B = SHT.bolts; m.bolt = [true, true, true]; m.boltT = [B.spinT, B.spinT, B.spinT]; m.openT = SHTS.door.openT; },
+    onDone(m) { m.openT = 0; m.sounds.whoosh++; whoosh(); },
+    targets(m) { const ts = shmTelTs(m); for (let i = 0; i < 3; i++) if (!m.bolt[i]) shmTelTsAt(m, i, shmTelW(m, shmTelBoltL(i, shtB), shtA)); return ts; },
+    ghost(m) { const i = m.bolt.indexOf(false); if (i < 0) return null; const t = m.ts[i]; return t.off ? null : { kind: "tap", x: t.x, y: t.y }; },
+    cue: mkCueTap,
+    assistTime() { return 3 * SHT.bolts.assist; } },
+  { key: "camera", icon: SHT_ICON.camera, gesture: "drag", pay: SHT.camera.pay,
+    enter(m) { m.camPh = 0; m.camOut = 0; m.camIn = 0; m.stowT = -1; },
+    frame(m, g, dt) {
+      const C = SHT.camera;
+      if (m.camPh === 1) { m.stowT = Math.min(C.stowT, m.stowT + dt); if (m.stowT >= C.stowT) m.camPh = 2; return false; }
+      if (mkAlongStick(g, shmTelCamAxis(m)) <= 0) return false;
+      if (m.camPh === 0) { m.camOut = Math.min(1, m.camOut + C.creep * dt); if (m.camOut >= 1) shmTelCamFree(m); }
+      else m.camIn = Math.min(1, m.camIn + C.creep * dt);
+      return true;
+    },
+    assist(m, dt) {
+      const C = SHT.camera;
+      if (m.camPh === 0) { m.camOut = Math.min(1, m.camOut + dt / C.assist); if (m.camOut >= 1) shmTelCamFree(m); }
+      else if (m.camPh === 2) m.camIn = Math.min(1, m.camIn + dt / C.assist);
+    },
+    done(m) { return m.camPh === 2 && m.camIn >= 1; },
+    end(m) { const C = SHT.camera; m.camOut = 1; m.camPh = 2; m.stowT = C.stowT; m.camIn = 1; m.lampT = C.lampT; },
+    onDone(m) { m.lampT = 0; m.sounds.clunk++; thunk(); },
+    targets(m) { const ts = shmTelTs(m); if (m.camPh !== 1) shmTelTsAt(m, 0, shmTelW(m, shmTelCamFront(m, shtB), shtA)); return ts; },
+    ghost(m) { const t = m.ts[0]; if (t.off || m.camPh === 1) return null; return shmTelPullGhost(shmTelCamAxis(m), 1 - (m.camPh === 0 ? m.camOut : m.camIn), SHT.camera.creep); },
+    cue(m, ts) { const t = ts && ts[0]; if (!t || t.off || m.camPh === 1) return null; const ax = shmTelCamAxis(m), u = m.camPh === 0 ? m.camOut : m.camIn; return ax.off ? null : mkCueAlong(t, ax, ax.len * (1 - u), u < 1); },
+    assistTime() { return 2 * SHT.camera.assist + SHT.camera.stowT; } },
+  { key: "wing", icon: SHT_ICON.wing, gesture: "hold", pay: SHT.wing.pay,
+    // (a hold anywhere off the buttons works the old wing loose; then his pull along the new one unrolls it)
+    frame(m, g, dt) {
+      if (m.wOld < 1) { if (!g.touch) return false; m.wOld = Math.min(1, m.wOld + SHT.wing.hold * dt); if (m.wOld >= 1) shmTelWingFree(m); return true; }
+      if (mkAlongStick(g, shmTelWingAxis(m)) <= 0) return false;
+      m.wNew = Math.min(1, m.wNew + SHT.wing.creep * dt);
+      return true;
+    },
+    assist(m, dt) {
+      if (m.wOld < 1) { m.wOld = Math.min(1, m.wOld + dt / SHT.wing.assist); if (m.wOld >= 1) shmTelWingFree(m); }
+      else m.wNew = Math.min(1, m.wNew + dt / SHT.wing.assist);
+    },
+    done(m) { return m.wNew >= 1; },
+    end(m) { m.wOld = 1; m.wNew = 1; m.driftT = SHT.wing.driftT; m.litT = SHT.wing.litT; if (!m.owP) { m.owP = shmTelL(m, shmTelWingRoot(shtB), new THREE.Vector3()); } },
+    onDone(m) { m.litT = 0; m.sounds.ting++; ringNote(4); },
+    targets(m) {
+      const ts = shmTelTs(m);
+      if (m.wOld < 1) shmTelTsAt(m, 0, shmTelW(m, shmTelWingRoot(shtB).add(shtE.set(0, 0, SHTS.wingLen * 0.5)), shtA));
+      else shmTelTsAt(m, 0, shmTelW(m, shmTelWingRoot(shtB).add(shtE.set(0, 0, SHTS.wingLen * m.wNew)), shtA));
+      return ts;
+    },
+    ghost(m) { const t = m.ts[0]; if (t.off) return null; if (m.wOld < 1) return { kind: "hold", x: t.x, y: t.y }; return shmTelPullGhost(shmTelWingAxis(m), 1 - m.wNew, SHT.wing.creep); },
+    cue(m, ts) { const t = ts && ts[0]; if (!t || t.off) return null; if (m.wOld < 1) return mkCueHold(ts, m.wOld); const ax = shmTelWingAxis(m); return ax.off ? null : mkCueAlong(t, ax, ax.len * (1 - m.wNew), m.wNew < 1); },
+    assistTime() { return 2 * SHT.wing.assist; } },
+  { key: "gyros", icon: SHT_ICON.gyros, gesture: "drag", pay: SHT.gyros.pay,
+    enter(m) { m.gyHeld = -1; m.gyT = 0; mkCarryBegin(m.k); },
+    frame: shmTelGyrosFrame,
+    assist(m, dt) {
+      const i = shmTelGyNext(m); if (i < 0) return;
+      if (m.aLastF !== frameCount - 1 || m.aGy !== i) { m.aFrom = m.gyP[i].clone(); m.aT = 0; m.aGy = i; }
+      m.aLastF = frameCount; m.aT += dt;
+      m.gyP[i].copy(m.aFrom).lerp(shmTelSockL(i, shtA).add(shtE.set(SHT.gyros.size * 0.6, 0, 0)), smoothstep(0, 1, clamp(m.aT / SHT.gyros.assist, 0, 1)));
+      if (m.aT >= SHT.gyros.assist) shmTelGySnap(m, i);
+    },
+    done(m) { return m.gyIn[0] && m.gyIn[1] && m.gyIn[2]; },
+    end(m) {
+      for (let i = 0; i < 3; i++) { shmTelGyIn(i, m.gyP[i]); m.gyIn[i] = true; m.gySnap[i] = null; }
+      m.gyHeld = -1; m.shutT = SHTS.door.shutT; m.backT = -1; m.carU = 0; shmTelPlateTip(m.tip); m.armFrom = null; m.onPlate = false; m.astU = 0; m.atDoor = false;
+    },
+    onDone(m) { m.shutT = 0; m.backT = 0; m.sounds.chime++; chime(); },
+    targets(m) { const ts = shmTelTs(m); for (let i = 0; i < 3; i++) if (!m.gyIn[i] && !m.gySnap[i]) shmTelTsAt(m, i, shmTelW(m, m.gyP[i], shtA)); return ts; },
+    ghost(m) {
+      const i = shmTelGyNext(m); if (i < 0) return null;
+      shmPx(shmTelW(m, m.gyP[i], shtA), shtPx); shmPx(shmTelW(m, shmTelSockL(i, shtB), shtC), shtPx2);
+      return shtPx.off || shtPx2.off ? null : { kind: "drag", x: shtPx.x, y: shtPx.y, tx: shtPx2.x, ty: shtPx2.y };
+    },
+    // (the one he carries -- or the next -- and ITS shape: a ring round it, a socket on its shape)
+    cue(m) {
+      const i = m.gyHeld >= 0 ? m.gyHeld : shmTelGyNext(m); if (i < 0) return null;
+      shmPx(shmTelW(m, m.gyP[i], shtA), shtPx); shmPx(shmTelW(m, shmTelSockL(i, shtB), shtC), shtPx2);
+      return shtPx.off || shtPx2.off ? null : { kind: "to", handle: { x: shtPx.x, y: shtPx.y }, socket: { x: shtPx2.x, y: shtPx2.y }, ring: true };
+    },
+    assistTime() { return 3 * SHT.gyros.assist + SHT.gyros.snapT; } },
+  { key: "release", icon: SHT_ICON.release, gesture: "hold", pay: SHT.release.pay,
+    enter(m) { if (m.armFrom) { m.tip.copy(m.armTo); m.armFrom = null; } m.backT = -1; m.onPlate = false; m.astU = 0; m.rel = 0; if (!m.stowed) shmArmTo(m, shmStow, SHT.release.stowT); },
+    frame(m, g, dt) { if (!g.touch) return false; m.rel = Math.min(1, m.rel + SHT.release.rate * dt); return true; },
+    assist(m, dt) { m.rel = Math.min(1, m.rel + dt / SHT.release.assist); },
+    done(m) { return m.rel >= 1; },
+    end(m) { m.rel = 1; m.lidT = SHT.release.lidT; m.picT = SHT.release.sharpT; m.chimed = true; m.tip.copy(shmStow); m.armFrom = null; m.stowed = true; },
+    onDone(m) { m.lidT = 0; m.sounds.whoosh++; whoosh(); },
+    targets(m) { const ts = shmTelTs(m); shmTelTsAt(m, 0, shmTelW(m, shtMidL, shtA)); return ts; },
+    ghost(m) { const t = m.ts[0]; return t.off ? null : { kind: "hold", x: t.x, y: t.y }; },
+    cue(m, ts) { return mkCueHold(ts, m.rel); },
+    assistTime() { return SHT.release.assist; } },
+];
+// the exact hands-off time of the whole act (the kit's sum)
+function shmTelHandsOff() { return mkHandsOff(shmTelRows); }
+
+// ---- the steps' own parts ---------------------------------------------------------------------------------------
+// 2: latched; the snares close and the knob is drawn home over `closeT`
+function shmTelCaptured(m) { if (m.captured) return; m.captured = true; m.cap = 0; m.held = true; m.capFrom = [m.mark[0], m.mark[1]]; flags.shmGrips = (flags.shmGrips || 0) + 1; }
+function shmTelCapClose(m, dt) {
+  m.cap = Math.min(1, m.cap + dt / SHT.capture.closeT);
+  const k = 1 - smoothstep(0, 1, m.cap), f = m.capFrom || [0, 0]; m.mark[0] = f[0] * k; m.mark[1] = f[1] * k;
+}
+// 4: past snapU the step finishes by itself (a lifted finger too)
+function shmTelWalkSnap(m, dt) {
+  m.astSnapT += dt;
+  m.astU = m.astFrom + (1 - m.astFrom) * smoothstep(0, 1, clamp(m.astSnapT / SHT.walk.snapT, 0, 1));
+  if (m.astSnapT >= SHT.walk.snapT) { m.astU = 1; m.onPlate = true; m.astSnapT = -1; }
+}
+// 5: his drag moves the hand along the route the way he pulls along it on the screen (forward or back)
+function shmTelCarryFrame(m, g, dt) {
+  const P = SHT.carry;
+  if (m.carSnapT >= 0) {
+    m.carSnapT += dt;
+    m.carU = m.carSnapFrom + (1 - m.carSnapFrom) * smoothstep(0, 1, clamp(m.carSnapT / P.snapT, 0, 1)); shmTelRoute(m.carU, m.tip);
+    if (m.carSnapT >= P.snapT) { m.carU = 1; shmTelDoorTip(m.tip); m.atDoor = true; m.carSnapT = -1; }
+    return false;
+  }
+  if (m.atDoor) return false;
+  if (mkCarried(m.k, g)) return false;
+  if (!g.cmd) return false;
+  const dir = shmTelCarryDir(m);
+  if (!dir) return false;
+  const a = g.bank * dir.x - g.pitch * dir.y;
+  if (Math.abs(a) < MK.deadzone) return false;
+  m.carU = clamp(m.carU + a * P.rate * dt / shmTelRouteLen(), 0, 1);
+  shmTelRoute(m.carU, m.tip);
+  const e = shmTelDoorTip(shtA);
+  let snap = m.tip.distanceTo(e) < P.snapR;
+  if (!snap) { shmPx(shmShipW(m.tip, shtB), shtPx); shmPx(shmShipW(e, shtB), shtPx2); snap = !shtPx.off && !shtPx2.off && Math.hypot(shtPx.x - shtPx2.x, shtPx.y - shtPx2.y) < P.snapK * mkHitR(); }
+  if (snap) { m.carSnapT = 0; m.carSnapFrom = m.carU; }
+  return true;
+}
+// (the way his drag must go, on the screen: from the hand toward a point well ahead on the route -- the door itself when
+// that is drawn too close; v241's first cut looked 3 % ahead, and from the seat the route's start runs straight away from
+// the camera, so the two points fell on one pixel and no drag moved it)
+const shtDir = { x: 0, y: 0 };
+function shmTelCarryDir(m) {
+  shmPx(shmShipW(shmTelRoute(m.carU, shtA), shtB), shtPx);
+  if (shtPx.off) return null;
+  for (const ahead of [0.3, 1]) {
+    shmPx(shmShipW(shmTelRoute(Math.min(1, m.carU + ahead), shtA), shtB), shtPx2);
+    if (shtPx2.off) continue;
+    const dx = shtPx2.x - shtPx.x, dy = shtPx2.y - shtPx.y, d = Math.hypot(dx, dy);
+    if (d >= SHT.carry.dirPx) { shtDir.x = dx / d; shtDir.y = dy / d; return shtDir; }
+  }
+  return null;
+}
+// 6: a bolt spins out
+function shmTelBoltOut(m, i) { if (m.bolt[i]) return; m.bolt[i] = true; m.boltT[i] = 0; m.sounds.boing++; ringNote(1 + i); flags.shmTelBolts = (flags.shmTelBolts || 0) + 1; }
+// 7: the old camera, all the way out: it floats to the rack by itself; the new one is at the track's end
+function shmTelCamFree(m) { m.camPh = 1; m.stowT = 0; m.sounds.beep++; satBeep(); }
+// the front of the camera he pulls (local)
+function shmTelCamFront(m, out) {
+  const C = SHT.camera;
+  if (m.camPh === 0) return shmTelCamInL(out).add(shtE.set(C.track * m.camOut + C.size / 2, 0, 0));
+  return shmTelCamOutL(out).add(shtE.set(-C.track * m.camIn + C.size / 2, 0, 0));
+}
+// 8: the old wing loose: it drifts away from where it is (the act's frame)
+function shmTelWingFree(m) { if (m.driftT >= 0) return; m.driftT = 0; m.owP = shmTelL(m, shmTelWingRoot(shtB), new THREE.Vector3()); m.owV = shmTelWingAway(new THREE.Vector3()); m.sounds.whoosh++; whoosh(); }
+// (v241 review) the old wing's drift, in the act's frame: away from the lens of the wing step's camera (the view he has),
+// and up the tube -- never toward him, and up and away from the astronaut at the bay's far side
+function shmTelWingAway(out) {
+  const V = SHT.cam.views.wing[state.viewChase ? 0 : 1], e = V[0] * DEG, az = V[1] * DEG, W = SHT.wing;
+  return out.set(-Math.sin(az) * Math.cos(e) * W.away, -Math.sin(e) * W.away + W.up, -Math.cos(az) * Math.cos(e) * W.away);
+}
+// 9: the gyros
+function shmTelGyNext(m) { for (let i = 0; i < 3; i++) if (!m.gyIn[i] && !m.gySnap[i]) return i; return -1; }
+function shmTelGySnap(m, i) { if (m.gyIn[i] || m.gySnap[i]) return; m.gySnap[i] = { from: m.gyP[i].clone(), t: 0 }; if (m.gyHeld === i) m.gyHeld = -1; }
+const shtCamR = new THREE.Vector3(), shtCamU = new THREE.Vector3();
+function shmTelGyrosFrame(m, g, dt) {
+  for (let i = 0; i < 3; i++) {   // (each snap finishing by itself, a pop)
+    const S = m.gySnap[i]; if (!S) continue;
+    S.t += dt; mkSnapAt(S.from, shmTelGyIn(i, shtA), S.t, SHT.gyros.snapT, m.gyP[i]);
+    if (S.t >= SHT.gyros.snapT) { shmTelGyIn(i, m.gyP[i]); m.gyIn[i] = true; m.gySnap[i] = null; m.sounds.pop++; deepPop(); flags.shmTelGyros = (flags.shmTelGyros || 0) + 1; }
+  }
+  if (mkCarried(m.k, g)) return false;
+  if (g.down) { m.gyHeld = -1; const ts = shmTelRows[8].targets(m), i = mkNearest(ts, g.land.x, g.land.y); if (i >= 0) { m.gyHeld = i; m.gyMoved = true; } }
+  const i = m.gyHeld;
+  if (i < 0) return false;
+  if (g.up || !g.touch) {
+    // let go: within its own shape's snap radius it goes in; anywhere else it stays where it was let go
+    m.gyHeld = -1;
+    shmPx(shmTelW(m, m.gyP[i], shtA), shtPx); shmPx(shmTelW(m, shmTelSockL(i, shtB), shtC), shtPx2);
+    if (!shtPx.off && !shtPx2.off && Math.hypot(shtPx.x - shtPx2.x, shtPx.y - shtPx2.y) <= SHT.gyros.snapK * mkHitR()) shmTelGySnap(m, i);
+    return false;
+  }
+  if (!g.dx && !g.dy) return true;
+  // carried with the finger: in its plane facing him (the camera's right and up), at its own depth
+  camera.updateMatrixWorld();
+  shtCamR.setFromMatrixColumn(camera.matrixWorld, 0); shtCamU.setFromMatrixColumn(camera.matrixWorld, 1);
+  const w = shmTelW(m, m.gyP[i], shtA), mpp = shmPxSize(w, 1) / shScale();
+  shtB.copy(shtCamR).multiplyScalar(g.dx * mpp).addScaledVector(shtCamU, -g.dy * mpp);
+  shtQ.copy(m.camQ).invert(); shtB.applyQuaternion(shtQ).applyQuaternion(shtYawQi);
+  m.gyP[i].add(shtB);
+  return true;
+}
+// (the arm) its elbow swung UP (and a touch to port) while it is out of its stow, blended in by how far the hand is from
+// home -- the arm then comes down to the plate and the door from above, never across the door's face (v241 r: the
+// first cut's port elbow ran the lower boom over the door and the gyros)
+const shtPoleV = new THREE.Vector3(), shtPoleS = new THREE.Vector3();
+function shmTelPole(m) {
+  const w = clamp(m.tip.distanceTo(shmStow) / SHT.arm.poleD, 0, 1);
+  return shtPoleV.copy(shmPole).lerp(shtPoleS.fromArray(SHT.arm.pole).normalize(), w).normalize();
+}
+
+// ---- every frame ------------------------------------------------------------------------------------------------
+function shmTelFrame(m, dt) {
+  m.t += dt;
+  if (m.carried && !state.touching) m.carried = false;
+  if (shmCamCut()) shm.camW = 1;
+  if (m.step !== "home") {
+    const was = m.k.i + "/" + m.k.phase;
+    if (!m.k.fin && m.k.rows[m.k.i].key === "capture" && m.k.phase === "do") shmSightPlace(m);
+    mkFrame(m, m.k, dt);
+    m.step = m.k.fin ? "done" : SHT_STEPS[m.k.i];
+    if (was !== m.k.i + "/" + m.k.phase) flags.shmStep = m.step;
+    if (m.k.fin && !m.fin) {
+      // the act over: the telescope and its picture left where they are, in space; the astronaut rides home in the bay
+      m.fin = true; m.finT = 0; m.given = true; m.dragHeld = !!state.touching;
+      m.frameP = sh.P.clone();
+      flags.shmPayoffs = (flags.shmPayoffs || 0) + 1;
+    }
+  }
+  if (m.fin) m.finT += dt;
+  if (m.dragHeld && !state.touching) m.dragHeld = false;
+  // what moves by itself: the glint, the latch, the click, the bolts, the door, the camera's lamp, the old wing's drift,
+  // the new wing's cells, the gyros' pop-in, the way back, the lid and the picture
+  const S = SHT;
+  if (m.glintT >= 0 && m.glintT < S.star.glint) m.glintT += dt;
+  if (m.latchT >= 0 && m.latchT < S.lower.latchT) m.latchT = Math.min(S.lower.latchT, m.latchT + dt);
+  if (m.clickT >= 0) m.clickT += dt;
+  for (let i = 0; i < 3; i++) if (m.boltT[i] >= 0 && m.boltT[i] < S.bolts.spinT) m.boltT[i] = Math.min(S.bolts.spinT, m.boltT[i] + dt);
+  if (m.openT >= 0 && m.openT < SHTS.door.openT) m.openT = Math.min(SHTS.door.openT, m.openT + dt);
+  if (m.shutT >= 0 && m.shutT < SHTS.door.shutT) m.shutT = Math.min(SHTS.door.shutT, m.shutT + dt);
+  if (m.lampT >= 0 && m.lampT < S.camera.lampT) m.lampT = Math.min(S.camera.lampT, m.lampT + dt);
+  if (m.driftT >= 0 && m.driftT < S.wing.driftT) m.driftT = Math.min(S.wing.driftT, m.driftT + dt);
+  if (m.litT >= 0 && m.litT < S.wing.litT) m.litT = Math.min(S.wing.litT, m.litT + dt);
+  if (m.gyT >= 0) m.gyT += dt;
+  if (m.lidT >= 0 && m.lidT < S.release.lidT) m.lidT = Math.min(S.release.lidT, m.lidT + dt);
+  if (m.lidT >= S.release.lidT && m.picT < 0) m.picT = 0;
+  if (m.picT >= 0 && m.picT < S.release.sharpT) { m.picT = Math.min(S.release.sharpT, m.picT + dt); if (m.picT >= S.release.sharpT && !m.chimed) { m.chimed = true; m.sounds.chime++; chime(); } }
+  shmArmFrame(m, dt);
+  shmTelBody(m, dt);
+  if (sh.w && (sh.phase === "reentry" || sh.phase === "glide" || sh.phase === "final" || sh.phase === "rollout" || sh.phase === "stopped")) m.gone = true;
+  shmTelCamFrame(m, dt);
+  shmTelDraw(m);
+}
+// where the telescope, the hand and the astronaut are, from the act's state
+function shmTelBody(m, dt) {
+  const i = m.k.fin ? 10 : m.k.i, home = m.step === "home";
+  if (m.skipRise) {
+    const R = m.skipRise; R.t += dt;
+    m.base.copy(R.from).addScaledVector(shmUp, SHT.skipRise * smoothstep(0, 1, clamp(R.t / SHT.skipT, 0, 1)));
+  } else if (!home) {
+    if (i === 0) shmTelApproach(m.app, m.base);
+    else if (i === 1) m.base.copy(shtHover);
+    else if (i === 2) m.base.copy(shtHover).lerp(shtSeat, smoothstep(0, 1, m.low));
+    else if (i >= 9) m.base.copy(shtSeat).addScaledVector(shmUp, SHTS.rise * smoothstep(0, 1, m.rel));
+    else m.base.copy(shtSeat);
+  }
+  // the way back (step 9's payoff): the arm carries the astronaut back along the route, then they step home
+  if (m.backT >= 0 && !home) {
+    const G = SHT.gyros; m.backT += dt;
+    if (m.backT < G.backT) { m.carU = 1 - smoothstep(0, 1, m.backT / G.backT); shmTelRoute(m.carU, m.tip); m.onPlate = true; m.astU = 1; m.atDoor = false; }
+    else { m.carU = 0; shmTelPlateTip(m.tip); m.onPlate = false; m.astU = 1 - smoothstep(0, 1, clamp((m.backT - G.backT) / G.homeT, 0, 1)); if (m.backT >= G.backT + G.homeT) { m.astU = 0; m.backT = -1; } }
+  }
+  // the hand: on the pin while it holds the telescope (or off it by the knob before the capture)
+  if (!m.armFrom && !home) {
+    if (i === 1) {
+      const C = SHT.capture, e = m.captured ? smoothstep(0, 1, m.cap) : 0;
+      shmTelAt(m.base, shtE.copy(shtPinL).add(shtD.set(-SHTS.pre * (1 - e), -m.mark[1] * C.nudge, -m.mark[0] * C.nudge)), m.tip);
+    } else if (i === 2 && m.held) shmTelPinAt(m.base, m.tip);
+  }
+  // the fingers: open reaching, shut holding the pin or the plate
+  const out = !m.stowed || m.armFrom;
+  m.fingers = !out ? 0 : m.held ? 0 : i === 1 ? 1 - (m.captured ? m.cap : 0) : (m.onPlate || i === 3 || i === 4) && !m.armFrom ? 0 : 1;
+  // the astronaut: on the plate (the hand's end), or along their short way between home and the plate
+  if (m.onPlate) shmTelPlateFeet(m.tip, m.astP);
+  else {
+    const u = clamp(m.astU, 0, 1);
+    shmTelPlateFeet(shmTelPlateTip(shtA), shtB);
+    m.astP.copy(shtHome).lerp(shtB, u).addScaledVector(shmUp, SHT.walk.hop * Math.sin(Math.PI * u));
+  }
+}
+// the kit's displays for this frame (none in pieces, after the house or the end)
+function shmTelDraw(m) {
+  if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  mkDraw(m, m.k, state.gameT || 0);
+  const capt = m.k.rows[m.k.i].key === "capture" && m.k.phase === "do" && !m.k.fin;
+  mkSightShow(capt, capt ? mk.sight : null);
+  if (capt && mk.sight) mkSightDraw(m.mark[0], m.mark[1], shmCapGeo().s, m.captured, m.cap, m.captured ? 0 : (m.k.lvl >= 1 ? MK.pulse.strong : MK.pulse.base) * (0.5 + 0.5 * Math.sin((state.gameT || 0) * MK.pulse.rate)), shmCapGeo().k * mk.sight.R);
+}
+// the harness's staging door: this flight's telescope put at step n (1-based) -- never called by the game
+function shmTelStage(n) {
+  if (!shmKitStage("telescope", n, SHT_STEPS)) return false;
+  shmTelBody(sh.m, 0);
+  return true;
+}
+// THE HOUSE, at any step: the kit gone that frame; the arm home; the astronaut put straight back at its place in the bay
+// (never left outside); the telescope -- with all that is on it -- floats up out of the bay and is left in space (taken
+// away once out of his picture); the old camera, if it was on its way to the rack, in the rack
+function shmTelSkip(m) {
+  mkHide();
+  m.frameP = sh.P.clone();
+  if (!m.stowed || m.armFrom) shmArmTo(m, shmStow, SHMA.skipStowT);
+  m.held = false; m.onPlate = false; m.astU = 0; m.astSnapT = -1; m.backT = -1; m.carSnapT = -1; m.astP.copy(shtHome);
+  m.gyHeld = -1;
+  if (m.camPh === 1) { m.stowT = SHT.camera.stowT; m.camPh = 2; }
+  if (m.k && m.k.i >= 1) m.skipRise = { from: m.base.clone(), t: 0 };
+  m.step = "home"; m.skipT0 = m.t;
+  m.dragHeld = false;
+}
+function shmTelDragMine(m) { return (!m.skipped && !m.given) || m.dragHeld; }
+// (A1) the chase's weight toward the act's framing: held where it is while a finger is down
+function shmTelCamW(m) { return !m.skipped && m.step !== "home" && !m.fin ? (state.touching ? shm.camW : 1) : 0; }
+function shmTelAft(m) { return !m.skipped && m.step !== "home" && !m.fin; }
+function shmTelHouseCalm(m) { return !m.given && m.step !== "home"; }
+function shmTelCamHeld(m) { return !m.skipped && m.step !== "home" && !m.fin && !!state.touching; }
+// (Q-44 j, the dock's) the world below not drawn under the act's camera in orbit
+function shmTelWorld() { const m = sh.m; return !!(m && m.key === "telescope" && !state.exploding && sh.phase === "orbit" && m.step !== "home" && !m.fin && (shmAftView() || (!!state.viewChase && shm.camW > 0))); }
+
+// ---- THE CAMERAS (the dock's, A1): a step's framing measured ONCE as it begins, over everything the step will move ----
+// the picture's middle (raw, the act's frame): beside the risen telescope, to the chase camera's right
+function shmTelPicAt(base, out) {
+  const P = SHT.release.pic, az = SHT.cam.views.release[0][1] * DEG;
+  return out.copy(base).add(shtMidL).add(shtE.set(Math.cos(az), 0, -Math.sin(az)).multiplyScalar(SHTS.eqR + P.side + P.w / 2)).add(shtD.set(0, P.up, 0));
+}
+const shtRisen = new THREE.Vector3().copy(shtSeat).add(new THREE.Vector3(0, SHTS.rise, 0));
+function shmTelCamPts(m, key) {
+  shdCamN = 0;
+  const L = SHTS.len, ball = (c, r) => shmDockCamBall(m, c, r), ch = SHT.astro.chest + SHT.arm.plateUp;
+  const telBall = (base, r) => { ball(shtC.copy(base).add(shtE.set(0, 0.2, 0)), r); ball(shtC.copy(base).add(shtE.set(0, L - 0.2, 0)), r); };
+  if (key === "star") {
+    for (const p of SHD_SHIP) shmDockCamAdd(m, shtA.fromArray(p));
+    const u0 = SHT.cam.appFrom;
+    for (let i = 0; i <= 8; i++) shmDockCamAdd(m, shmTelApproach(u0 + (1 - u0) * i / 8, shtC));
+    telBall(shtHover, SHTS.eqR);
+  } else if (key === "capture") {
+    telBall(shtHover, SHTS.eqR); ball(shmTelPre(shtD), 1.4);
+  } else if (key === "lower") {
+    telBall(shtHover, SHTS.eqR); telBall(shtSeat, SHTS.eqR); ball(shtD.copy(shtSeat).add(shtE.set(0, -0.2, 0)), SHT.bay.tableR);
+  } else if (key === "astronaut") {
+    ball(shtD.copy(shtHome).add(shtE.set(0, ch, 0)), 1.3); ball(shmTelPlateFeet(shmTelPlateTip(shtD), shtD).add(shtE.set(0, ch, 0)), 1.3); ball(shtPostTop, 0.6);
+  } else if (key === "carry") {
+    for (let i = 0; i <= 6; i++) ball(shmTelRoute(i / 6, shtD).add(shtE.set(0, ch, 0)), 1.3);
+    ball(shmTelAt(shtSeat, shtDoorL, shtD), SHTS.door.h * 0.6);
+  } else if (key === "bolts") {
+    ball(shmTelAt(shtSeat, shtDoorL, shtD), SHTS.door.h * 0.7); ball(shmTelDoorTip(shtD).add(shtE.set(0, ch, 0)), 1.1);
+  } else if (key === "camera") {
+    ball(shmTelAt(shtSeat, shtDoorL, shtD), SHTS.door.h * 0.6); ball(shmTelAt(shtSeat, shmTelCamOutL(shtC).add(shtE.set(SHT.camera.size / 2, 0, 0)), shtD), SHT.camera.size * 0.9);
+  } else if (key === "wing") {
+    ball(shmTelAt(shtSeat, shmTelWingRoot(shtC), shtD), SHTS.wingW * 0.7); ball(shmTelAt(shtSeat, shmTelWingRoot(shtC).add(shtE.set(0, 0, SHTS.wingLen)), shtD), SHTS.wingW * 0.8);
+  } else if (key === "gyros") {
+    ball(shmTelAt(shtSeat, shtDoorL, shtD), SHTS.door.h * 0.55);
+    for (let i = 0; i < 3; i++) ball(shmTelAt(shtSeat, shmTelGyHome(i, shtC), shtD), SHT.gyros.size * 0.8);
+  } else if (key === "release") {
+    telBall(shtSeat, SHTS.eqR); telBall(shtRisen, SHTS.eqR);
+    const P = SHT.release.pic, c = shmTelPicAt(shtRisen, new THREE.Vector3());
+    ball(c, Math.hypot(P.w, P.h) / 2 + P.frame);
+  }
+  return shdCamPts.slice(0, shdCamN);
+}
+// the picture's rect for a step's framing (ndc): the sight's place taken out at the capture; a ring a touch radius inside
+const shtRectN = { x0: 0, x1: 0, y0: 0, y1: 0 };
+function shmTelRect(key) {
+  const r = shmRectPx(true), W = innerWidth, H = innerHeight, o = { x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1 };
+  if (key === "capture") { const p = mkSightPlace(r, SHS.capture.size, SHS.capture.sizePx), pad = MK.strip.pad; if (p.edge === "right") o.x1 = Math.min(o.x1, p.cx - p.R - 2 * pad); else o.y1 = Math.min(o.y1, p.cy - p.R - 2 * pad); }
+  else { const i = mkHitR(); o.x0 += i; o.x1 -= i; o.y0 += i; o.y1 -= i; }
+  if (o.x1 - o.x0 < 40) { const c = (o.x0 + o.x1) / 2; o.x0 = c - 20; o.x1 = c + 20; }
+  if (o.y1 - o.y0 < 40) { const c = (o.y0 + o.y1) / 2; o.y0 = c - 20; o.y1 = c + 20; }
+  shtRectN.x0 = o.x0 / W * 2 - 1; shtRectN.x1 = o.x1 / W * 2 - 1; shtRectN.y0 = 1 - o.y1 / H * 2; shtRectN.y1 = 1 - o.y0 / H * 2;
+  return shtRectN;
+}
+const shtFwd = new THREE.Vector3(), shtUp = new THREE.Vector3(), shtPos = new THREE.Vector3(), shtLook = new THREE.Vector3(), shtCamL0 = new THREE.Vector3();
+function shmTelCamFrame(m, dt) {
+  const chase = !!state.viewChase;
+  if (m.step === "home" || m.fin) { m.cSnap = true; return; }
+  const rp = shmRectPx(true), key = SHT_STEPS[m.k.i], ckey = key + "/" + (chase ? 1 : 0) + "/" + innerWidth + "x" + innerHeight + "/" + Math.round(rp.x0) + "," + Math.round(rp.y0) + "," + Math.round(rp.x1) + "," + Math.round(rp.y1);
+  if (ckey !== m.camKey) {
+    m.camKey = ckey;
+    if (shmCamCut()) m.cSnap = true;
+    const V = SHT.cam.views[key][chase ? 0 : 1], q = m.camQ;
+    shtUp.set(0, 1, 0).applyQuaternion(q);
+    const e = V[0] * DEG, az = V[1] * DEG;
+    shtFwd.set(-Math.sin(az) * Math.cos(e), -Math.sin(e), -Math.cos(az) * Math.cos(e)).applyQuaternion(q);
+    const pts = shmTelCamPts(m, key);
+    shmDockFit(shtFwd, shtUp, pts, shmTelRect(key), shtPos, shtLook, SHT.cam.passes, SHT.cam.fill, SHT.cam.near * shScale());
+    const o = m.frameP || sh.P;
+    m.tP.copy(shtPos).sub(o); m.tL.copy(shtLook).sub(o);
+    if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
+  }
+  if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
+  // (A1) never under his finger: eased only while no finger is down
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+}
+function shmTelChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
+function shmTelSeat(m, dt) {
+  if (!m.cP) shmTelCamFrame(m, dt);
+  camera.position.copy(sh.P).add(m.cP);
+  camera.up.set(0, 1, 0).applyQuaternion(m.camQ);
+  camera.lookAt(shtCamL0.copy(sh.P).add(m.cL));
+}
+
+// ---- built once, on the act's own stream ---------------------------------------------------------------------------
+// its first picture: a nebula round a spiral galaxy and its stars, drawn here (no text); and the same, blurred (drawn
+// down to a few pixels and back up, smoothed -- no canvas filter)
+function shmTelPictures() {
+  const W = 320, H = 220, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  if (!x) return null;
+  let s = 41241; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };   // (its own: no stream)
+  const bg = x.createRadialGradient(W * 0.55, H * 0.5, 10, W * 0.5, H * 0.5, W * 0.7); bg.addColorStop(0, "#1a1440"); bg.addColorStop(1, "#04050c");
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  x.globalCompositeOperation = "lighter";
+  const blob = (cx, cy, rr, col) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rr, 0, Math.PI * 2); x.fill(); };
+  // the nebula: pink, orange, cyan and violet clouds
+  for (const [cx, cy, rr, col] of [[70, 70, 70, "rgba(255,70,160,0.55)"], [110, 140, 80, "rgba(255,150,60,0.45)"], [60, 160, 55, "rgba(120,90,255,0.5)"], [140, 60, 50, "rgba(60,210,255,0.4)"], [95, 105, 40, "rgba(255,230,180,0.5)"]]) blob(cx, cy, rr, col);
+  // the galaxy: a bright middle and two arms of dots
+  blob(232, 104, 46, "rgba(255,240,200,0.9)"); blob(232, 104, 16, "rgba(255,255,255,1)");
+  for (let arm = 0; arm < 2; arm++) for (let k = 0; k < 90; k++) {
+    const t = k / 90, a = arm * Math.PI + t * 4.2, rad = 8 + t * 62, px = 232 + Math.cos(a) * rad * 1.15, py = 104 + Math.sin(a) * rad * 0.62;
+    x.fillStyle = `rgba(${150 + 100 * (1 - t) | 0},${200 + 40 * (1 - t) | 0},255,${0.85 - 0.5 * t})`; x.beginPath(); x.arc(px, py, 3.2 - 1.8 * t, 0, Math.PI * 2); x.fill();
+  }
+  // the stars, a few with crosses
+  for (let k = 0; k < 70; k++) { x.fillStyle = "rgba(255,250,235," + (0.5 + 0.5 * r()).toFixed(2) + ")"; x.fillRect(r() * W, r() * H, 1.6, 1.6); }
+  x.strokeStyle = "rgba(255,255,255,0.9)"; x.lineWidth = 1.6;
+  for (const [px, py, L] of [[28, 26, 9], [292, 30, 8], [170, 190, 10], [300, 186, 7]]) { x.beginPath(); x.moveTo(px - L, py); x.lineTo(px + L, py); x.moveTo(px, py - L); x.lineTo(px, py + L); x.stroke(); blob(px, py, L * 0.8, "rgba(255,255,255,0.8)"); }
+  x.globalCompositeOperation = "source-over";
+  // blurred: down to 20 x 14 and back up, smoothed, twice
+  const b = document.createElement("canvas"); b.width = W; b.height = H;
+  const sm = document.createElement("canvas"); sm.width = 20; sm.height = 14;
+  const md = document.createElement("canvas"); md.width = 40; md.height = 28;
+  const xs = sm.getContext("2d"), xm = md.getContext("2d"), xb = b.getContext("2d");
+  if (!xs || !xm || !xb) return null;
+  for (const q of [xs, xm, xb]) { q.imageSmoothingEnabled = true; }
+  xs.drawImage(c, 0, 0, 20, 14); xm.drawImage(sm, 0, 0, 40, 28); xb.drawImage(md, 0, 0, W, H);
+  return { sharp: new THREE.CanvasTexture(c), blur: new THREE.CanvasTexture(b) };
+}
+function shmTelEnsure() {
+  return shmTelSeeded(() => {
+    const K = SHTS.colors, B = {}, place = shdPlace, L = SHTS.len;
+    // THE TELESCOPE (one merged mesh): the base ring, the octagonal equipment section (its flat faces at +-x), the gold
+    // band, the tube, the grapple pin on the -x face, the dark panel behind the door with the gyros' three shapes, the
+    // camera port, the masts and the fixed wing (-z)
+    const E0 = SHTS.eqY[0], E1 = SHTS.eqY[1], parts = [];
+    parts.push(["base", place(new THREE.CylinderGeometry(SHTS.eqR * 0.9, SHTS.eqR * 0.9, E0, 16), 0, E0 / 2, 0), K.base]);
+    parts.push(["eq", place(new THREE.CylinderGeometry(SHTS.eqR, SHTS.eqR, E1 - E0, 8, 1, false, Math.PI / 8), 0, (E0 + E1) / 2, 0), K.eq]);
+    parts.push(["band", place(new THREE.CylinderGeometry(SHTS.r * 1.05, SHTS.eqR * 0.95, SHTS.band, 16), 0, E1 + SHTS.band / 2, 0), K.band]);
+    parts.push(["tube", place(new THREE.CylinderGeometry(SHTS.r, SHTS.r, L - E1 - SHTS.band, 18), 0, (E1 + SHTS.band + L) / 2, 0), K.tube]);
+    parts.push(["rim", place(new THREE.TorusGeometry(SHTS.r, 0.09, 6, 24), 0, L, 0, Math.PI / 2), K.band]);
+    parts.push(["pin", place(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 8), shtPinL.x + 0.25, shtPinL.y, 0, 0, 0, Math.PI / 2), K.pin]);
+    parts.push(["pinKnob", place(new THREE.SphereGeometry(0.24, 8, 6), shtPinL.x, shtPinL.y, 0), K.pin]);
+    const D = SHTS.door;
+    parts.push(["panel", place(new THREE.BoxGeometry(0.04, D.h, D.w), shtEqF + 0.02, D.y, 0), K.panel]);
+    const G = SHT.gyros, sr = G.sockR;
+    const sockGeo = [place(new THREE.CircleGeometry(sr, 18), 0, 0, 0, 0, Math.PI / 2), place(new THREE.PlaneGeometry(sr * 1.75, sr * 1.75), 0, 0, 0, 0, Math.PI / 2), place(new THREE.PlaneGeometry(sr * 1.4, sr * 2.1), 0, 0, 0, 0, Math.PI / 2)];
+    for (let i = 0; i < 3; i++) { const p = shmTelSockL(i, new THREE.Vector3()); parts.push(["sock" + i, sockGeo[i].translate(p.x + 0.03, p.y, p.z), G.colors[i]]); }
+    parts.push(["port", place(new THREE.BoxGeometry(0.03, SHT.camera.size * 1.1, SHT.camera.size * 1.1), shtEqF + 0.035, D.y + SHT.camera.y, 0), K.lens]);
+    const WY = SHTS.wingY, M = SHTS.mast;
+    for (const sz of [-1, 1]) parts.push(["mast" + sz, place(new THREE.CylinderGeometry(0.08, 0.08, M + 0.2, 6), 0, WY, sz * (SHTS.r + M / 2), Math.PI / 2), K.mast]);
+    parts.push(["wingFix", place(new THREE.BoxGeometry(0.06, SHTS.wingW, SHTS.wingLen), 0, WY, -(SHTS.r + M + SHTS.wingLen / 2)), K.wing]);
+    for (let j = 1; j < 4; j++) parts.push(["cellFix" + j, place(new THREE.BoxGeometry(0.08, SHTS.wingW, 0.05), 0, WY, -(SHTS.r + M + SHTS.wingLen * j / 4)), K.cell]);
+    const mat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: SHTS.shine, specular: SHTS.spec, emissive: SHTS.glow });
+    const g = shmDockMerge(parts.map(p => [p[1], p[2]])), map = {}; parts.forEach((p, n) => { map[p[0]] = g.userData.ranges[n]; });
+    B.mainGeo = g; B.mainMap = map;
+    B.main = new THREE.Mesh(g, mat); B.main.name = "shmTelMain";
+    B.tel = new THREE.Group(); B.tel.name = "shmTelescope"; B.tel.add(B.main);
+    // the lid (hinged on its -x edge), the door (it slides up), the three bolts on it
+    B.lid = new THREE.Group(); B.lid.name = "shmTelLid"; B.lid.position.set(-SHTS.lidR, L + 0.05, 0);
+    const lidG = shmDockMerge([[place(new THREE.CylinderGeometry(SHTS.lidR, SHTS.lidR, 0.12, 20), SHTS.lidR, 0.06, 0), K.lid], [place(new THREE.CylinderGeometry(SHTS.lidR * 0.9, SHTS.lidR * 0.9, 0.02, 20), SHTS.lidR, -0.005, 0), K.lidIn]]);
+    B.lid.add(new THREE.Mesh(lidG, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x24282e }))); B.tel.add(B.lid);
+    B.doorMat = new THREE.MeshLambertMaterial({ color: K.door, emissive: 0x2a2e34 });
+    B.door = new THREE.Mesh(new THREE.BoxGeometry(0.08, D.h, D.w), B.doorMat); B.door.name = "shmTelDoor"; B.tel.add(B.door);
+    B.doorEdge = new THREE.Mesh(place(new THREE.BoxGeometry(0.02, D.h + 0.14, D.w + 0.14), -0.03, 0, 0), new THREE.MeshBasicMaterial({ color: K.doorGlow, fog: false }));
+    B.doorEdge.name = "shmTelDoorEdge"; B.door.add(B.doorEdge);
+    const BT = SHT.bolts, boltGeo = place(new THREE.CylinderGeometry(BT.r, BT.r, BT.len, 6), 0, 0, 0, 0, 0, Math.PI / 2), boltMat = new THREE.MeshLambertMaterial({ color: K.bolt, emissive: 0x4a3608 });
+    B.bolts = [0, 1, 2].map(i => { const b = new THREE.Mesh(boltGeo, boltMat); b.name = "shmTelBolt" + i; B.tel.add(b); return b; });
+    // the cameras: the old (grey, a dark lens) rides on the telescope until it floats to the rack (then the bay's); the
+    // new (white, a blue band, a lamp)
+    const C = SHT.camera, z = C.size;
+    B.camOld = new THREE.Mesh(shmDockMerge([[new THREE.BoxGeometry(z, z, z), K.camOld], [place(new THREE.CylinderGeometry(z * 0.3, z * 0.3, 0.06, 14), z / 2 + 0.02, 0, 0, 0, 0, Math.PI / 2), K.lens]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x202428 }));
+    B.camOld.name = "shmTelCamOld"; scene.add(B.camOld);
+    B.camNew = new THREE.Mesh(shmDockMerge([[new THREE.BoxGeometry(z, z, z), K.camNew], [new THREE.BoxGeometry(z * 1.02, z * 0.24, z * 1.02), K.camBand], [place(new THREE.CylinderGeometry(z * 0.3, z * 0.3, 0.06, 14), z / 2 + 0.02, 0, 0, 0, 0, Math.PI / 2), K.lens]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x26292e }));
+    B.camNew.name = "shmTelCamNew"; B.tel.add(B.camNew);
+    B.lampMat = new THREE.MeshBasicMaterial({ color: K.lampOff, fog: false });
+    B.lamp = new THREE.Mesh(new THREE.SphereGeometry(z * 0.11, 10, 8), B.lampMat); B.lamp.position.set(z / 2 + 0.04, -z * 0.3, z * 0.3); B.lamp.name = "shmTelLamp"; B.camNew.add(B.lamp);
+    // the wings: the old one (bent, its outer half drooped; its own material, for the fade) and the new one (a roll and
+    // its panel, unrolled by a scale along it)
+    const WL = SHTS.wingLen, WW = SHTS.wingW;
+    B.oldMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: SHT.wing.oldGlow });
+    const half = WL / 2, bend = SHTS.bend * DEG;
+    const outer = new THREE.BoxGeometry(0.06, WW, half); outer.translate(0, 0, half / 2); outer.rotateX(bend); outer.translate(0, 0, half);
+    B.oldWing = new THREE.Mesh(shmDockMerge([[place(new THREE.BoxGeometry(0.06, WW, half), 0, 0, half / 2), K.wingOld], [outer, K.wingOld], [place(new THREE.BoxGeometry(0.08, WW * 1.02, 0.06), 0, 0, half), K.mast]]), B.oldMat);
+    B.oldWing.name = "shmTelOldWing"; scene.add(B.oldWing);
+    B.newWing = new THREE.Group(); B.newWing.name = "shmTelNewWing"; B.tel.add(B.newWing);
+    B.panel = new THREE.Group(); B.newWing.add(B.panel);
+    const pg = shmDockMerge([[place(new THREE.BoxGeometry(0.06, WW, 1), 0, 0, 0.5), K.wing], ...[1, 2, 3].map(j => [place(new THREE.BoxGeometry(0.08, WW, 0.03), 0, 0, j / 4), K.mast])]);
+    B.cellMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0a1020 });
+    B.panel.add(new THREE.Mesh(pg, B.cellMat));
+    B.roll = new THREE.Mesh(place(new THREE.CylinderGeometry(0.22, 0.22, WW * 1.04, 12), 0, 0, 0), new THREE.MeshLambertMaterial({ color: K.wing, emissive: 0x101830 }));
+    B.roll.name = "shmTelRoll"; B.newWing.add(B.roll);
+    // the gyros (a red ball, a blue cube, a yellow drum)
+    const gz = G.size, gyGeo = [new THREE.SphereGeometry(gz * 0.55, 14, 10), new THREE.BoxGeometry(gz * 0.9, gz * 0.9, gz * 0.9), new THREE.CylinderGeometry(gz * 0.42, gz * 0.42, gz, 14)];
+    B.gyros = [0, 1, 2].map(i => { const o = new THREE.Mesh(gyGeo[i], new THREE.MeshLambertMaterial({ color: G.colors[i], emissive: new THREE.Color(G.colors[i]).multiplyScalar(0.25) })); o.name = "shmTelGyro" + i; B.tel.add(o); return o; });
+    B.tel.visible = false; scene.add(B.tel);
+    // the bay's things (one mesh, riding with him): the turntable on its pedestal (its rim recoloured by id), the
+    // astronaut's post, the rack
+    const BY = SHT.bay, KB = BY.colors, top = shtSeat.y, at = shtSeat, pedH = top - BY.tableH - BY.floor, bp = [];
+    bp.push(["ped", place(new THREE.CylinderGeometry(BY.pedR, BY.pedR * 1.2, pedH, 14), at.x, BY.floor + pedH / 2, at.z), KB.table]);
+    bp.push(["table", place(new THREE.CylinderGeometry(BY.tableR, BY.tableR, BY.tableH, 24), at.x, top - BY.tableH / 2, at.z), KB.table]);
+    bp.push(["rim", place(new THREE.TorusGeometry(BY.tableR, 0.12, 6, 28), at.x, top - BY.tableH / 2, at.z, Math.PI / 2), KB.rim]);
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; bp.push(["clamp" + i, place(new THREE.BoxGeometry(0.35, 0.4, 0.35), at.x + Math.cos(a) * (BY.tableR - 0.25), top + 0.15, at.z + Math.sin(a) * (BY.tableR - 0.25)), KB.rim]); }
+    const P = BY.post; bp.push(["post", place(new THREE.CylinderGeometry(0.12, 0.16, BY.postH, 8), P[0], P[1] + BY.postH / 2, P[2]), KB.post]);
+    bp.push(["postTop", place(new THREE.SphereGeometry(0.2, 8, 6), shtPostTop.x, shtPostTop.y, shtPostTop.z), KB.post]);
+    const R = BY.rack, RS = BY.rackSize; bp.push(["rack", place(new THREE.BoxGeometry(RS[0], RS[1], RS[2]), R[0], R[1], R[2]), KB.rack]);
+    const bg = shmDockMerge(bp.map(p => [p[1], p[2]])), bmap = {}; bp.forEach((p, n) => { bmap[p[0]] = bg.userData.ranges[n]; });
+    B.bayGeo = bg; B.bayMap = bmap; B.rimKey = -1;
+    B.bay = new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x1c2026 })); B.bay.name = "shmTelBay"; B.bay.visible = false; scene.add(B.bay);
+    // THE ASTRONAUT (one mesh): boots, legs, the body with its stripe, the backpack, the arms, the helmet and its gold
+    // visor (facing +z), standing on its feet at 0
+    const A = SHT.astro, KA = A.colors, h = A.h, ap = [];
+    for (const sx of [-1, 1]) {
+      ap.push([place(new THREE.BoxGeometry(0.22, 0.14, 0.32), sx * 0.13, 0.07, 0.04), KA.boot]);
+      ap.push([place(new THREE.CylinderGeometry(0.12, 0.13, h * 0.42, 8), sx * 0.13, 0.14 + h * 0.21, 0), KA.suit]);
+      ap.push([place(new THREE.CylinderGeometry(0.1, 0.11, h * 0.36, 8), sx * 0.36, h * 0.6, 0.04, 0, 0, sx * 0.35), KA.suit]);
+      ap.push([place(new THREE.SphereGeometry(0.12, 8, 6), sx * 0.44, h * 0.43, 0.06), KA.suit]);
+    }
+    ap.push([place(new THREE.BoxGeometry(0.56, h * 0.36, 0.38), 0, h * 0.62, 0), KA.suit]);
+    ap.push([place(new THREE.BoxGeometry(0.58, 0.08, 0.4), 0, h * 0.56, 0), KA.stripe]);
+    ap.push([place(new THREE.BoxGeometry(0.5, h * 0.34, 0.24), 0, h * 0.64, -0.3), KA.pack]);
+    ap.push([place(new THREE.SphereGeometry(0.25, 14, 10), 0, h * 0.88, 0), KA.suit]);
+    ap.push([place(new THREE.SphereGeometry(0.2, 12, 8, -Math.PI / 2.6, Math.PI / 1.3, Math.PI / 3.2, Math.PI / 2.6), 0, h * 0.88, 0.07), KA.visor]);
+    B.astro = new THREE.Mesh(shmDockMerge(ap), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: A.glow }));
+    B.astro.name = "shmTelAstronaut"; B.astro.visible = false; scene.add(B.astro);
+    // the tether: a glowing line (a unit cylinder along y, stretched each frame)
+    B.tether = new THREE.Mesh(place(new THREE.CylinderGeometry(A.tether, A.tether, 1, 6, 1, true), 0, 0.5, 0), new THREE.MeshBasicMaterial({ color: KA.tether, fog: false }));
+    B.tether.name = "shmTelTether"; B.tether.visible = false; scene.add(B.tether);
+    // the foot plate on the arm's hand (a yellow disc, its top `plateUp` over the hand's end)
+    const AR = SHT.arm;
+    B.plate = new THREE.Mesh(place(new THREE.CylinderGeometry(AR.plateR, AR.plateR * 0.85, 0.1, 18), 0, AR.plateUp - 0.05, 0), new THREE.MeshLambertMaterial({ color: AR.plateCol, emissive: 0x3a2c06 }));
+    B.plate.name = "shmTelPlate"; B.plate.visible = false; scene.add(B.plate);
+    // the star (step 1), the glint, and the picture (blurred and sharp, in a frame)
+    B.star = glowSprite(0xfff4d0, 1, 0); B.star.name = "shmTelStar"; B.star.visible = false; B.star.renderOrder = 4; scene.add(B.star);
+    const pics = shmTelPictures(), PI = SHT.release.pic;
+    B.pic = new THREE.Group(); B.pic.name = "shmTelPicture";
+    B.picFrame = new THREE.Mesh(new THREE.PlaneGeometry(PI.w + 2 * PI.frame, PI.h + 2 * PI.frame), new THREE.MeshBasicMaterial({ color: TUNE.palette.cyan, fog: false }));
+    B.picBlurMat = new THREE.MeshBasicMaterial({ map: pics ? pics.blur : null, color: pics ? 0xffffff : 0x1a1440, fog: false });
+    B.picSharpMat = new THREE.MeshBasicMaterial({ map: pics ? pics.sharp : null, color: pics ? 0xffffff : 0x1a1440, fog: false, transparent: true, opacity: 0, depthWrite: false });
+    const pb = new THREE.Mesh(new THREE.PlaneGeometry(PI.w, PI.h), B.picBlurMat), ps = new THREE.Mesh(new THREE.PlaneGeometry(PI.w, PI.h), B.picSharpMat);
+    pb.position.z = 0.02; ps.position.z = 0.04; ps.renderOrder = 2; B.pic.add(B.picFrame); B.pic.add(pb); B.pic.add(ps);
+    B.pic.visible = false; scene.add(B.pic);
+    B.col = { tmp: new THREE.Color(), rim: new THREE.Color(KB.rim), rimOn: new THREE.Color(KB.rimOn), lampOff: new THREE.Color(K.lampOff), lampOn: new THREE.Color(K.lampOn), door: new THREE.Color(K.door), glow: new THREE.Color(K.doorGlow), cell: new THREE.Color(K.cell), sock: G.colors.map(c => new THREE.Color(c)) };
+    B.sockKey = "";
+    // what of it the leave matrix asks after (name, thing)
+    B.things = [["telescope", B.tel], ["old camera", B.camOld], ["old wing", B.oldWing], ["bay things", B.bay], ["astronaut", B.astro], ["tether", B.tether], ["foot plate", B.plate], ["star", B.star], ["picture", B.pic]];
+    return B;
+  });
+}
+// every frame, in pieces too: the telescope and all that is on it, the old camera, the old wing, the bay's things, the
+// astronaut and its tether, the star, the picture
+const shtQa = new THREE.Quaternion(), shtYaw = new THREE.Vector3(0, 1, 0), shtTa = new THREE.Vector3(), shtTb = new THREE.Vector3();
+function shmTelPose(m, g, seat) {
+  const B = shm.built && shm.built.telescope;
+  if (!B) return;
+  const pieces = !!state.exploding, s = shScale(), t = state.gameT || 0;
+  if (pieces && m) mkHide();
+  const live = !!m && !pieces && !m.gone, i = m && m.k ? (m.k.fin ? 10 : m.k.i) : -1, inPay = !!m && !!m.k && m.k.phase === "pay";
+  // (the house or the end: what is left in space is taken away once out of his picture)
+  if (live && !m.away && (m.skipped || m.fin) && (m.skipped ? m.t - (m.skipT0 || 0) : m.finT) > SHT.vanish.after) {
+    camera.updateMatrixWorld();
+    const q = shmTelW(m, shtMidL, shtA).project(camera), N = SHT.vanish.ndc;
+    if (q.z >= 1 || Math.abs(q.x) > N || Math.abs(q.y) > N) m.away = true;
+  }
+  const tel = live && !m.away;
+  B.tel.visible = tel;
+  if (tel) {
+    B.tel.scale.setScalar(s); shmActW(m.base, B.tel.position, m); B.tel.quaternion.copy(m.camQ).multiply(shtYawQ);
+    const R = SHT.release, D = SHTS.door;
+    B.lid.rotation.z = m.lidT >= 0 ? SHTS.lidOpen * DEG * smoothstep(0, 1, m.lidT / R.lidT) : 0;
+    // the door: shut, sliding up open, sliding down shut; glowing while it is where the arm is going
+    const op = m.openT >= 0 ? smoothstep(0, 1, m.openT / D.openT) : 0, sh2 = m.shutT >= 0 ? smoothstep(0, 1, m.shutT / D.shutT) : 0;
+    B.door.position.copy(shtDoorL).add(shtE.set(D.gap, (D.h + D.gap) * (op - sh2), 0));
+    const glow = i === 4 && !inPay ? D.glow * (0.6 + 0.4 * Math.sin(t * D.rate)) : 0;
+    B.doorEdge.visible = i === 4 && !inPay;
+    B.doorMat.emissive.setHex(0x2a2e34).lerp(B.col.glow, glow);
+    // the bolts: on the door until tapped; then spinning out, gone at the end of it
+    const BT = SHT.bolts;
+    for (let j = 0; j < 3; j++) {
+      const o = B.bolts[j], u = m.boltT[j] >= 0 ? m.boltT[j] / BT.spinT : 0;
+      o.visible = !m.bolt[j] || u < 1;
+      if (o.visible) { shmTelBoltL(j, o.position).add(shtE.set(BT.out * smoothstep(0, 1, u), 0, 0)); o.rotation.set(u * BT.turns * Math.PI * 2, 0, 0); }
+    }
+    // the new camera: from the track's end, pulled in; its lamp green once in
+    B.camNew.visible = (m.camPh === 2 && (i === 6 || i > 6)) || i > 6;
+    if (B.camNew.visible) { const C = SHT.camera, u = i > 6 ? 1 : m.camIn; shmTelCamOutL(B.camNew.position).add(shtE.set(-C.track * u, 0, 0)); B.lampMat.color.copy(B.col.lampOff).lerp(B.col.lampOn, m.lampT >= 0 ? clamp(m.lampT / C.lampT, 0, 1) : 0); }
+    // the new wing: its roll at the mast once the old one is loose; its panel unrolled along it
+    const W = SHT.wing, nw = m.wOld >= 1 || i > 7;
+    B.newWing.visible = nw;
+    if (nw) {
+      shmTelWingRoot(B.newWing.position);
+      const u = i > 7 ? 1 : m.wNew;
+      B.panel.scale.set(1, 1, Math.max(0.02, u * SHTS.wingLen)); B.roll.position.set(0, 0, u * SHTS.wingLen + 0.15);
+      B.cellMat.emissive.setHex(0x0a1020).lerp(B.col.cell, m.litT >= 0 ? 0.55 * clamp(m.litT / W.litT, 0, 1) : 0);
+    }
+    // the gyros: out from the astronaut's step 9, carried, gone into their shapes
+    for (let j = 0; j < 3; j++) {
+      const o = B.gyros[j], on = i >= 8 && !m.gyIn[j] && i <= 9;
+      o.visible = on;
+      if (on) { o.position.copy(m.gyP[j]); const pop = i === 8 && m.gyT >= 0 ? smoothstep(0, 1, m.gyT / SHT.gyros.popT) : 1; o.scale.setScalar(Math.max(0.05, pop)); const dim = m.gyHeld >= 0 && m.gyHeld !== j ? SHT.gyros.dim : 1; o.material.color.setHex(SHT.gyros.colors[j]).multiplyScalar(dim); }
+    }
+    // the shapes on the panel: filled ones bright, the others dimmed while one is carried
+    const sk = m.gyIn.map(Number).join("") + "/" + m.gyHeld + "/" + (i === 8 && !inPay ? 1 : 0);
+    if (sk !== B.sockKey) { B.sockKey = sk; for (let j = 0; j < 3; j++) { const c = B.col.tmp.copy(B.col.sock[j]).multiplyScalar(m.gyIn[j] ? 1.25 : m.gyHeld >= 0 && m.gyHeld !== j ? SHT.gyros.dim : 1); shmDockSetCol(B.mainGeo, B.mainMap["sock" + j], c); } }
+  }
+  // the old camera: in its port (on the telescope), pulled out, floating to the rack, in the rack (the bay's)
+  const C = SHT.camera, inRack = !!m && (m.camPh >= 1 || i > 6);
+  B.camOld.visible = live && (inRack ? !seat && sh.doors > SHM.doorHide : tel);
+  if (B.camOld.visible) {
+    B.camOld.scale.setScalar(s);
+    if (inRack) {
+      const u = m.camPh === 1 ? smoothstep(0, 1, clamp(m.stowT / C.stowT, 0, 1)) : 1;
+      const a = shmTelAt(shtSeat, shmTelCamOutL(shtA), shtA), lift = 2.2 * Math.sin(Math.PI * u);
+      shmShipW(shtB.copy(a).lerp(shtRack, u).addScaledVector(shmUp, lift), B.camOld.position); B.camOld.quaternion.copy(sh.Q);
+    } else { shmTelW(m, shmTelCamInL(shtB).add(shtE.set(C.track * (i === 6 ? m.camOut : 0), 0, 0)), B.camOld.position); B.camOld.quaternion.copy(m.camQ).multiply(shtYawQ); }
+  }
+  // the old wing: on its mast (wobbling as he works it loose), then drifting away and fading
+  const W = SHT.wing, ow = live && (m.driftT < 0 ? tel : m.driftT < W.driftT);
+  B.oldWing.visible = ow;
+  if (ow) {
+    B.oldWing.scale.setScalar(s);
+    if (m.driftT < 0) {
+      shmTelW(m, shmTelWingRoot(shtB), B.oldWing.position);
+      B.oldWing.quaternion.copy(m.camQ).multiply(shtYawQ).multiply(shtQa.setFromAxisAngle(shtZ, W.wob * DEG * m.wOld * Math.sin(t * 14)));
+      B.oldMat.transparent = false; B.oldMat.opacity = 1;
+    } else {
+      const dt2 = m.driftT, v = m.owV || shmTelWingAway(shtC);
+      shmActW(shtB.copy(m.owP).addScaledVector(v, dt2), B.oldWing.position, m);
+      B.oldWing.scale.setScalar(s * (1 - (1 - W.shrink) * Math.min(1, dt2 / W.driftT)));
+      B.oldWing.quaternion.copy(m.camQ).multiply(shtYawQ).multiply(shtQa.setFromAxisAngle(shtX, W.spin * dt2));
+      const f = clamp((W.driftT - dt2) / W.fadeT, 0, 1); B.oldMat.transparent = f < 1; B.oldMat.opacity = f;
+    }
+  }
+  // the bay's things (with him): the turntable's rim green once the clamps hold, yellow again as they let go
+  const bay = !!m && !pieces && !m.gone && !seat && sh.doors > SHM.doorHide;
+  B.bay.visible = bay;
+  if (bay) {
+    B.bay.scale.setScalar(s); shmShipW(shtA.set(0, 0, 0), B.bay.position); B.bay.quaternion.copy(sh.Q);
+    const on = m.latchT >= 0 && i >= 2 && i <= 9 && !(i === 9 && m.rel > 0.02) && m.step !== "home" ? clamp(m.latchT / SHT.lower.latchT, 0, 1) : 0;
+    const key = Math.round(on * 20);
+    if (key !== B.rimKey) { B.rimKey = key; const c = B.col.tmp.copy(B.col.rim).lerp(B.col.rimOn, on); for (const id of ["rim", "clamp0", "clamp1", "clamp2", "clamp3"]) shmDockSetCol(B.bayGeo, B.bayMap[id], c); }
+  }
+  // THE ASTRONAUT and the tether, with him in the bay or on the arm (never in pieces; never without its tether)
+  const as = bay;
+  B.astro.visible = B.tether.visible = as;
+  if (as) {
+    B.astro.scale.setScalar(s); shmShipW(m.astP, B.astro.position);
+    // (facing the telescope's middle, turned about its own up)
+    const tm = shtTa.copy(m.base).add(shtMidL).sub(m.astP); const yaw = Math.atan2(tm.x, tm.z);
+    B.astro.quaternion.copy(sh.Q).multiply(shtQa.setFromAxisAngle(shtYaw, yaw));
+    const w0 = shmShipW(shtTa.copy(m.astP).add(shtE.set(0, SHT.astro.waist, 0)), shtTa), w1 = shmShipW(shtTb.copy(shtPostTop), shtTb);
+    const L = w0.distanceTo(w1);
+    B.tether.position.copy(w1); B.tether.quaternion.setFromUnitVectors(shmUp, shtA.copy(w0).sub(w1).normalize()); B.tether.scale.set(s, Math.max(1e-3, L), s);
+  }
+  // the foot plate: on the hand from the astronaut's step until it is back home (the way back included)
+  const pl = bay && m.step !== "home" && ((i >= 3 && i <= 8) || m.backT >= 0 || m.onPlate);
+  B.plate.visible = pl;
+  if (pl) { B.plate.scale.setScalar(s); shmShipW(m.tip, B.plate.position); B.plate.quaternion.copy(sh.Q); }
+  // the star (step 1): round the telescope, never under `aimMark` px, pulsing, fading as the telescope grows; its glint
+  const S = SHT.star, st = tel && i === 0;
+  B.star.visible = st;
+  if (st) {
+    const c = shmTelW(m, shtMidL, shtA), eye = camera.getWorldPosition(shtB), d = Math.max(1e-3, eye.distanceTo(c)), tv = Math.tan(camera.fov * DEG / 2);
+    const telPx = SHTS.len * s / (2 * d * tv) * innerHeight;
+    B.star.position.copy(c);
+    if (!inPay) { B.star.scale.setScalar(S.aimMark * (1 + S.aimPulse * Math.sin(m.t * S.aimRate)) / innerHeight * 2 * d * tv); B.star.material.opacity = S.aimOp * (1 - smoothstep(S.aimPx * 0.8, S.aimPx * 1.5, telPx)); }
+    else { const u = clamp(m.glintT / S.glint, 0, 1); B.star.visible = u < 1; B.star.scale.setScalar(S.glintPx * (0.4 + 0.9 * u) / innerHeight * 2 * d * tv); B.star.material.opacity = S.aimOp * (1 - u); }
+  }
+  // the picture: beside the risen telescope, facing him, blurred then sharp
+  const pc = tel && m.picT >= 0;
+  B.pic.visible = pc;
+  if (pc) {
+    const R = SHT.release, pop = smoothstep(0, 1, clamp(m.picT / R.popT, 0, 1));
+    shmActW(shmTelPicAt(m.base, shtB), B.pic.position, m); B.pic.quaternion.copy(camera.quaternion); B.pic.scale.setScalar(s * (0.6 + 0.4 * pop));
+    B.picSharpMat.opacity = smoothstep(0, 1, clamp(m.picT / R.sharpT, 0, 1));
+  }
+}
+function shmTelReset() {
+  const B = shm.built && shm.built.telescope;
+  mkHide();
+  if (!B) return;
+  for (const o of [B.tel, B.camOld, B.oldWing, B.bay, B.astro, B.tether, B.plate, B.star, B.pic]) o.visible = false;
+  B.oldMat.transparent = false; B.oldMat.opacity = 1; B.picSharpMat.opacity = 0;
+  B.rimKey = -1; B.sockKey = "";
+}
+shmRegister("telescope", {
+  start: shmTelStart, frame: shmTelFrame, skip: shmTelSkip, reset: shmTelReset, pose: shmTelPose, cam: shmTelCamW,
+  aft: shmTelAft, dragMine: shmTelDragMine, ensure: shmTelEnsure, chase: shmTelChase, seat: shmTelSeat,
+  houseCalm: shmTelHouseCalm, camHeld: shmTelCamHeld,
+  // its card: the telescope standing over the open bay, its lid open, its two blue wings out, a nebula's glow behind it
+  card: '<svg viewBox="0 0 220 160"><circle cx="176" cy="34" r="30" fill="#ff4fa0" opacity=".35"/><circle cx="160" cy="50" r="22" fill="#5ff1ff" opacity=".3"/><circle cx="186" cy="52" r="14" fill="#ffa040" opacity=".4"/><path d="M178 20 L181 29 L190 32 L181 35 L178 44 L175 35 L166 32 L175 29 Z" fill="#fff4d0"/><path d="M8 156 L56 118 L164 118 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 112 L48 106 L56 118 Z M212 156 L218 112 L172 106 L164 118 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><ellipse cx="110" cy="122" rx="30" ry="7" fill="#6a727d" stroke="#ffd23e" stroke-width="4"/><g transform="rotate(14 110 70)"><rect x="18" y="56" width="52" height="22" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="3"/><rect x="150" y="56" width="52" height="22" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="3"/><path d="M31 56 V78 M44 56 V78 M57 56 V78 M163 56 V78 M176 56 V78 M189 56 V78" stroke="#5ff1ff" stroke-width="2"/><path d="M70 67 H150" stroke="#9aa2ad" stroke-width="5"/><rect x="88" y="58" width="44" height="58" rx="6" fill="#b9c0c9" stroke="#23282f" stroke-width="3"/><rect x="104" y="74" width="16" height="22" rx="2" fill="#23282f" stroke="#5ff1ff" stroke-width="2.5"/><rect x="86" y="50" width="48" height="8" fill="#d4a72c" stroke="#8a6a12" stroke-width="2"/><rect x="92" y="14" width="36" height="38" rx="4" fill="#dfe3e8" stroke="#23282f" stroke-width="3"/><path d="M92 14 L76 0" stroke="#c9ced6" stroke-width="7" stroke-linecap="round"/></g></svg>',
 });
 
 // THE POOL (v238): the policy "chosen" (eventpool.js) -- never drawn, he picks the mission on its card. Its members are

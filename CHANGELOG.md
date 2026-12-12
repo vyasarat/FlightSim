@@ -10,6 +10,22 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v241 (2026-12-12): the space telescope, fixed on a spacewalk -- the shuttle's third act
+
+A third card on the mission screen (a drawn telescope with its blue wings over the open bay; the three cards sit in one
+row on the iPad both ways up, and a relaunch brings back the card he chose). The act is ten things he does himself on the
+same kit as the satellite's and the station's, with the same picture strip and the same help when he stalls: he pulls a
+bright star along its dotted path until it grows into the telescope over his bay; catches its pin through the sight;
+pulls it down onto the turntable (the clamps go green); pulls the astronaut up onto the arm's foot plate; pulls the arm
+along to the glowing door; taps the three bolts out; pulls the old camera out (it floats to the rack in the bay by
+itself) and pushes the new one in (its lamp goes green); holds while the bent old wing works loose and drifts away, then
+pulls the new wing out along its length (its cells light); puts a red ball, a blue cube and a yellow drum into their
+matching shapes (the door shuts and the arm brings the astronaut home); and holds to lift the telescope out of the bay,
+when its lid swings open and its first picture -- a nebula and a spiral galaxy, drawn for the game -- comes up blurry and
+turns sharp. The astronaut is always on a glowing tether to its post, is never solid and never in a bang, and the house
+puts it straight back in the bay from any step. Nothing in the act bangs, his drag never turns the ship, the camera
+never moves under his finger, no hold or pull runs over about 5 s and no wait over 4 s.
+
 ## v240 (2026-12-10): the station, docked and unloaded -- the shuttle's second act, rebuilt long
 
 The station card now flies a whole act, twelve things he does himself with the same row of little pictures across the

@@ -31,7 +31,7 @@
 // v237's plane direction screen and rocket destination screen, outerHTML (shown), sha-256's first 16 hex
 // (evidence/v238/dirdom-v237.txt, read on v237 = de8d53f)
 const V237_DIR = "fb715a42d0fa4f73", V237_DEST = "56f06eecbe96fcdb";
-const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock";
+const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock" || k === "telescope";   // (v241: the telescope)
 
 function spInstall() {
   const L = window.__lp;
@@ -485,8 +485,12 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     await resize(page, 1024, 768);
     await page.evaluate(() => { window.__lp.api.skipScreens(); const e = document.getElementById("screenMission"); if (e) e.classList.add("hiddenS"); });
     console.log("PICKER LAYOUT\n" + out.map(r => "  " + JSON.stringify(r)).join("\n"));
-    check("shuttle picker SP6 (A6; round 2: no tile): every mission card WHOLLY on the screen, no scroll, no two overlapping, the rows even (no two differing by more than one card) and centred -- at 820x1180, 1024x768 and 1280x800, both ways up, with two, three and four cards",
-      out.length === 18 && out.every(r => r.inside && r.overlap === 0 && r.scroll <= 0 && r.scrollW <= 0 && Math.max(...r.rowN) - Math.min(...r.rowN) <= 1 && r.centred) && JSON.stringify([...new Set(out.map(r => r.n))].sort()) === "[2,3,4]", JSON.stringify(out));
+    check("shuttle picker SP6 (A6; round 2: no tile): every mission card WHOLLY on the screen, no scroll, no two overlapping, the rows even (no two differing by more than one card) and centred -- at 820x1180, 1024x768 and 1280x800, both ways up, with three, four and five cards",
+      out.length === 18 && out.every(r => r.inside && r.overlap === 0 && r.scroll <= 0 && r.scrollW <= 0 && Math.max(...r.rowN) - Math.min(...r.rowN) <= 1 && r.centred) && JSON.stringify([...new Set(out.map(r => r.n))].sort()) === "[3,4,5]", JSON.stringify(out));
+    // (v241, EDITED: a third card, the telescope -- the registered count is three, planted four and five; the counts
+    // above moved from [2,3,4]) and the three laid out evenly: one row of three on every iPad screen, both ways up
+    check("shuttle picker SP6 (v241): the three mission cards (the satellite, the dock, the telescope) in ONE row of three, centred, on every iPad viewport both ways up",
+      out.filter(r => r.n === 3).length === 6 && out.filter(r => r.n === 3).every(r => r.rowN.length === 1 && r.rowN[0] === 3 && r.centred && r.inside), JSON.stringify(out.filter(r => r.n === 3).map(r => [r.vp, r.rowN, r.minW, r.centred])));
     // (2026-12-12, the parent's cuts) "the mission cards as big as the direction cards, to the pixel" is cut (cuts_done.md)
     check("shuttle picker SP6: with the mission screen up, btnSlotClashes() and btnObstructions() are empty on every viewport",
       out.every(r => r.clashes === 0 && r.obs === 0), JSON.stringify(out.map(r => [r.vp, r.n, r.clashes, r.obs])));
@@ -578,6 +582,12 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
           for (let i = 0; i < 60 * 8 && !sh.m.given; i++) L.update(1 / 60); L.api.clearStick(); for (let i = 0; i < 60; i++) L.update(1 / 60);
         } else if (c.startsWith("after") && key === "dock" && sh.m && sh.m.key === "dock") {
           shmDockStage(12); for (let i = 0; i < 30; i++) L.update(1 / 60);
+          L.api.setTouch(0, -0.2);
+          for (let i = 0; i < 60 * 12 && !sh.m.given; i++) L.update(1 / 60); L.api.clearStick(); for (let i = 0; i < 60; i++) L.update(1 / 60);
+        } else if (c.startsWith("after") && key === "telescope" && sh.m && sh.m.key === "telescope") {
+          // (v241, EDITED: the telescope, a third act on the kit -- its rows the dock's, its payoff reached by its own
+          // staging door, shmTelStage, and the release held)
+          shmTelStage(10); for (let i = 0; i < 30; i++) L.update(1 / 60);
           L.api.setTouch(0, -0.2);
           for (let i = 0; i < 60 * 12 && !sh.m.given; i++) L.update(1 / 60); L.api.clearStick(); for (let i = 0; i < 60; i++) L.update(1 / 60);
         } else if (c.startsWith("after")) { const p0 = L.flags.shmPayoffs || 0; for (let i = 0; i < 60 * 90 && (L.flags.shmPayoffs || 0) === p0; i++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60); }

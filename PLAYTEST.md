@@ -29,3 +29,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   and the star.
 - v240: he says "it's coming!" as the station grows, puts the bags in their shapes unshown, and
   wants to fly it again.
+- v241: he picks the telescope card, says "a man!" at the astronaut, and asks to see the picture
+  again.

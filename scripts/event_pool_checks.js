@@ -60,13 +60,14 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
     // dock joins it: seventeen events, the pool's two members the satellite and the dock (expected values moved with it)
     // (v238, EDITED to the parent's brief of 2026-12-07: he picks the mission on its card) the shuttle's pool's policy
     // is "chosen" -- never drawn; its members still the satellite and the dock, still forcible, still events
+    // (v241, EDITED: the telescope joins the pool -- eighteen events, its members the satellite, the dock, the telescope)
     check("events: one registry, three policies -- the space programme draws ONE per launch and never the same one twice, the harbour has every one of its eight standing and on its own clock, the coast its giant robot (v218) standing on its rebuild clock, the space shuttle's missions (v238) CHOSEN on their cards and never drawn (evpDraw refuses the pool), every event in all four can be forced through the same door, and the police borrow the draw for their colour scheme without borrowing the rules",
       r.pools.space && r.pools.space.policy === "once" &&
       r.pools.sea && r.pools.sea.policy === "standing" &&
       r.pools.coast && r.pools.coast.policy === "standing" && JSON.stringify(r.pools.coast.keys) === '["titan"]' &&
       r.spaceMatches && r.pools.sea.keys.length === 8 &&
-      r.pools.shuttleMission && r.pools.shuttleMission.policy === "chosen" && JSON.stringify(r.pools.shuttleMission.keys) === '["satellite","dock"]' && r.chosenDraw === null &&
-      r.eventPools.length === 4 && r.events === 17 && r.forcible === 17 &&
+      r.pools.shuttleMission && r.pools.shuttleMission.policy === "chosen" && JSON.stringify(r.pools.shuttleMission.keys) === '["satellite","dock","telescope"]' && r.chosenDraw === null &&
+      r.eventPools.length === 4 && r.events === 18 && r.forcible === 18 &&
       r.livery.length === 1 && r.livery[0] === "once", JSON.stringify(r));
     await page.close();
   }
@@ -229,7 +230,8 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         // (v239, EDITED: the satellite rebuilt long) hands-off the help completes it in its own exact time (shmSatHandsOff:
         // each step's t4, its help, its payoff) -- the bound is that sum and a second; the dock's 60 s as before
         // (v240, EDITED: the dock rebuilt as a twelve-step act: its bound its own exact sum, shmDockHandsOff, and a second)
-        const handsOffT = m.key === "satellite" ? shmSatHandsOff(SHM_SAT_KINDS[TUNE.shuttle.mission.sat.choose.pick]) + 1 : shmDockHandsOff() + 1;
+        // (v241, EDITED: a third act, the telescope -- its bound its own exact sum, shmTelHandsOff, and a second)
+        const handsOffT = m.key === "satellite" ? shmSatHandsOff(SHM_SAT_KINDS[TUNE.shuttle.mission.sat.choose.pick]) + 1 : m.key === "telescope" ? shmTelHandsOff() + 1 : shmDockHandsOff() + 1;
         for (let i = 0; i < 60 * handsOffT && (L.flags.shmPayoffs || 0) === p0; i++) { L.update(1 / 60); if (i % 15 === 0) liveMax = Math.max(liveMax, liveNear()); }
         if (liveMax > live0) out.push(`shuttleMission/${m.key}: BLOCKS -- live solids round him ${live0} -> ${liveMax}`);
         // (round 2) the read can see: one solid planted 50 m from him is counted, and gone again when taken out
@@ -244,8 +246,8 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
       }
       return { out, coastSeen, missionsSeen, liveSeen };
     });
-    check("events: every one of the seventeen, made to happen on its own (the shuttle's satellite and, v237, its dock, each begun through its card -- v238 -- and flown from orbit to its payoff, the live solids round him never rising) -- the sixteen make nothing solid (read from a counter that is not there: Q-24, queued); the giant robot is the stated exception (the parent asked for it in the pool AND solid, 2026-11-13; the wording proposed to him): solid while it stands, and every live solid of it in deep sea, outside the road and runway corridors and clear of the ships' water; not one of the sixteen takes a flag backwards, removes a control he had, or costs him a card in the picker",
-      bad.out.length === 0 && !!bad.coastSeen && bad.missionsSeen === 2 && bad.liveSeen.length === 2 && bad.liveSeen.every(l => l.withPlant === l.liveMax + 1 && l.after === l.liveMax), JSON.stringify({ bad: bad.out.slice(0, 8), coast: bad.coastSeen, missions: bad.missionsSeen, live: bad.liveSeen }));
+    check("events: every one of the eighteen (v241: the telescope too), made to happen on its own (the shuttle's satellite and, v237, its dock, each begun through its card -- v238 -- and flown from orbit to its payoff, the live solids round him never rising) -- the sixteen make nothing solid (read from a counter that is not there: Q-24, queued); the giant robot is the stated exception (the parent asked for it in the pool AND solid, 2026-11-13; the wording proposed to him): solid while it stands, and every live solid of it in deep sea, outside the road and runway corridors and clear of the ships' water; not one of the sixteen takes a flag backwards, removes a control he had, or costs him a card in the picker",
+      bad.out.length === 0 && !!bad.coastSeen && bad.missionsSeen === 3 && bad.liveSeen.length === 3 && bad.liveSeen.every(l => l.withPlant === l.liveMax + 1 && l.after === l.liveMax), JSON.stringify({ bad: bad.out.slice(0, 8), coast: bad.coastSeen, missions: bad.missionsSeen, live: bad.liveSeen }));
     await page.close();
   }
 

@@ -31,6 +31,8 @@ for _ in $(seq 1 36); do
   sleep 300
 done
 
+echo "$$ $(date)" > "$OUT/RUNNING"; trap 'rm -f "$OUT/RUNNING"' EXIT   # daytime runs wait while this exists
+
 cd "$REPO" && git fetch -q origin main || { echo "FAIL $STAMP: git fetch failed" > "$OUT/LATEST"; exit 1; }
 REV=$(git rev-parse origin/main)
 if [[ -d "$WT" ]]; then git -C "$WT" checkout -q --detach "$REV"; else git worktree add -q --detach "$WT" "$REV"; fi
@@ -41,13 +43,26 @@ T1=$(date +%s)
 ( cd "$WT" && node scripts/race_sweep.js > "$LOG/race_sweep.txt" 2>&1 ); R=$?
 T2=$(date +%s)
 
+# (2026-12-12) A run with no failed check that is only INCOMPLETE (a stall, a module that never finished) is a
+# harness problem, not a game one: re-run each unfinished module alone; only a real FAIL there counts.
+if [[ $H -ne 0 ]] && ! grep -q "^FAIL" "$LOG/harness.txt" && grep -q "HARNESS INCOMPLETE" "$LOG/harness.txt"; then
+  RETRY_OK=1
+  for m in $(grep -oE "HARNESS INCOMPLETE: [a-z0-9_]+_checks ran 0 times" "$LOG/harness.txt" | awk '{print $3}' | sort -u); do
+    ( cd "$WT" && node scripts/run_module.js "$m" > "$LOG/retry_$m.txt" 2>&1 ) || RETRY_OK=0
+    grep -qE "^FAIL" "$LOG/retry_$m.txt" && RETRY_OK=0
+    grep -qE "[1-9][0-9]* passed, 0 failed" "$LOG/retry_$m.txt" || RETRY_OK=0
+  done
+  grep -qE "HARNESS INCOMPLETE: [a-z0-9_]+_checks ran 0 times" "$LOG/harness.txt" || RETRY_OK=0
+  [[ $RETRY_OK -eq 1 ]] && H=0 && echo "retried alone and passed: $(grep -oE '[a-z0-9_]+_checks ran 0 times' "$LOG/harness.txt" | awk '{print $1}' | tr '\n' ' ')" > "$LOG/retry_note.txt"
+fi
+
 COUNT=$(grep -E "^[0-9]+/[0-9]+ checks passed" "$LOG/harness.txt" | tail -1)
 FAILS=$(grep -c "^FAIL" "$LOG/harness.txt")
 SUMMARY="rev ${REV:0:7}; harness $(( (T1-T0)/60 )) min, ${COUNT:-no count line}, $FAILS FAIL lines (exit $H); race sweep $(( (T2-T1)/60 )) min (exit $R); logs $LOG"
 
 if [[ $H -eq 0 && $R -eq 0 && $FAILS -eq 0 ]]; then
   echo "$REV" > "$OUT/last-good"
-  echo "PASS $STAMP: $SUMMARY" > "$OUT/LATEST"
+  echo "PASS $STAMP: $SUMMARY$( [[ -f "$LOG/retry_note.txt" ]] && echo "; $(cat "$LOG/retry_note.txt")" )" > "$OUT/LATEST"
   exit 0
 fi
 

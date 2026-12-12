@@ -2115,6 +2115,102 @@ const TUNE = {
         // under him (the toy track, the cities, the ground's things) hidden while the camera is on, given back after
         world: { below: 600 },
       },
+      // v241: THE TELESCOPE (shuttlemission.js), the third act -- fix the space telescope on a spacewalk, ten steps. Raw
+      // metres (the orbiter's frame: x starboard, y up, z toward the tail) unless named; times in seconds.
+      tele: {
+        // (the parent's, as the dock's) no passive interval longer than `passiveCapS`; no hold or held pull over `briskS`
+        passiveCapS: 4, briskS: 5,
+        // THE TELESCOPE, standing up: its base on the turntable's top at `at` (seated), `hover` m over it while the arm
+        // holds it, `rise` m over it once released. Its own frame (local): y up its axis, x and z the ship's. An equipment
+        // section (an octagon, `eqR` to its corners, its faces flat -- the door's on the +x face, the grapple pin `pin` on
+        // the -x face) from `eqY[0]` to `eqY[1]`; a gold band; the tube (`r`) to `len`; the lid (`lidR`) on top, hinged on
+        // its -x edge, swung `lidOpen` deg open. The hand waits `pre` m off the pin (toward -x) for the capture
+        // (v241 r: `yaw` deg about its axis: its local +x -- the door -- turned to face aft, up the open bay toward the
+        // chase camera; the first cut faced it to starboard, where the open bay door hid the work and the astronaut)
+        scope: { at: [0.3, 3.0, -2.5], yaw: -90, hover: 5.5, rise: 6.0, len: 7.0, r: 1.6, eqR: 2.0, eqY: [0.3, 4.6], band: 0.22, pin: [-2.1, 3.9, 0], pre: 1.1, lidR: 1.55, lidOpen: 115,
+                 // the door: on the +x face, its middle `door.y` up, `w` x `h`, sliding up `h` + `gap` to open over `openT`
+                 // (and down again over `shutT`); it glows cyan while it is where the arm is going (`glow`, its pulse `rate`)
+                 door: { y: 2.5, w: 1.4, h: 2.2, gap: 0.1, openT: 1.0, shutT: 0.8, glow: 0.7, rate: 5 },
+                 // the wings: on masts `mast` m out from the tube at `wingY`, `wingLen` long along +-z, `wingW` wide (up the
+                 // axis); the +z one is the bent old one (its outer half drooped `bend` deg)
+                 wingY: 5.4, wingLen: 4.4, wingW: 1.5, mast: 0.5, bend: 32,
+                 colors: { tube: 0xdfe3e8, eq: 0xb9c0c9, band: 0xd4a72c, base: 0x3a4250, lid: 0xc9ced6, lidIn: 0x1b2a44, wing: 0x2b4fb0, wingOld: 0x5e6878, cell: 0x5ff1ff, mast: 0x9aa2ad,
+                           door: 0xe8ecf0, doorGlow: 0x5ff1ff, panel: 0x23282f, bolt: 0xffd23e, pin: 0xffd23e, camOld: 0x7a828c, lens: 0x1b2a44, camNew: 0xf2f4f7, camBand: 0x2f6fd0, lampOff: 0x1d3a26, lampOn: 0x36ff6a },
+                 glow: 0x3a3f46, shine: 60, spec: 0x4a5058 },
+        // the bay's things (ride home with him): the turntable (a disc `r` on a pedestal up to the telescope's base, its rim
+        // warning yellow, green once the clamps latch), the astronaut's post (where the tether is tied), the rack where the
+        // old camera goes
+        bay: { tableR: 2.1, tableH: 0.3, pedR: 1.0, floor: 1.71, post: [1.9, 2.0, 6.8], postH: 1.1, rack: [-1.3, 2.25, 6.2], rackSize: [1.3, 0.4, 1.3],
+               colors: { table: 0x6a727d, rim: 0xffd23e, rimOn: 0x36c46a, post: 0xffd23e, rack: 0x3a4250 } },
+        // THE ASTRONAUT (living: tethered always, never solid, never shattered, never left out): stands at `home` (feet)
+        // in the bay, `h` tall; the tether a glowing line `tether` m thick from the waist (`waist` up) to the post's top
+        astro: { home: [1.0, 1.8, 5.6], h: 1.85, waist: 1.0, chest: 1.25, tether: 0.07, glow: 0x8a9098,   // (`glow`: its suit lit from within, so it reads white in the bay's shadow -- the first cut drew it black there)
+                 colors: { suit: 0xf2f4f7, visor: 0xd4a72c, pack: 0xcfd6df, stripe: 0xe0483e, boot: 0x9aa2ad, tether: 0x5ff1ff } },
+        // the arm's foot plate: the hand's end at `plate` while the astronaut steps on (raw); the plate `plateR` m across;
+        // its elbow bends to `pole` once out (blended in over `poleD` m of the hand from home)
+        arm: { plate: [1.2, 3.3, 4.4], plateR: 0.6, plateUp: 0.12, pole: [-0.3, 1, 0.2], poleD: 3, plateCol: 0xffd23e },   // (`plateCol`: the plate drawn yellow, a toy step)
+        // ---- THE TEN STEPS ----
+        // 1 THE STAR (a drag ALONG the dotted path from his nose): the telescope far out (`far` past its hover place, along
+        // a curve bowed by `bow`), a bright star there; while his finger pulls along the path it comes `creep` of the way a
+        // second, and only then. A star sprite `aimMark` px across (pulsing `aimPulse` at `aimRate`) round it, fading as it
+        // grows past `aimPx`. Payoff: a glint (`glint` s), and the arm reaches out to its pin by itself over the payoff
+        star: { far: [40, 60, -460], bow: [10, 14, -180], creep: 0.25, assist: 5, pay: 2.4, samples: 24, aimPx: 60, aimMark: 84, aimPulse: 0.12, aimRate: 4, aimOp: 0.95, glint: 0.9, glintPx: 160 },
+        // 2 CAPTURE (the satellite's sight, its size and knob): his drag carries the knob `rate` radii a second from
+        // `start`; in the socket it latches and the snares close over `closeT`. The hand stands off the pin by the knob's
+        // offset x `nudge` m until then
+        capture: { start: [0.6, -0.42], rate: 0.5, assist: 3, closeT: 1.0, pay: 1.4, nudge: 0.9 },
+        // 3 LOWER (a pull down its way on the screen): `creep` of the way a second while he pulls. Payoff: the clamps
+        // latch (the rim green over `latchT`), the hand lets go and swings to the foot plate's place over the payoff
+        lower: { creep: 0.3, assist: 4, pay: 2.0, latchT: 0.4 },
+        // 4 THE ASTRONAUT ON TO THE PLATE (a pull along the short way from them to the plate): `creep` of it a second
+        // while he pulls; past `snapU` they finish the step by themselves over `snapT`; a hop `hop` m high on the way.
+        // Payoff: the boots click in
+        walk: { creep: 0.45, snapU: 0.8, snapT: 0.35, hop: 0.45, assist: 4, pay: 1.0 },
+        // 5 CARRY (a pull along the arm's route): the hand goes `rate` m/s along a curve from the plate's place to `at`
+        // from the door's middle (bowed out `bow` m from the straight line's middle); within `snapR` m of the end (or drawn
+        // within `snapK` of a touch radius) it snaps on over `snapT`
+        carry: { at: [0.95, -1.2, -1.8], bow: [0.6, 1.2, 0.6], rate: 3.4, snapR: 1.0, snapK: 0.6, snapT: 0.5, assist: 5, pay: 1.2, dirPx: 8 },   // (`dirPx`: his drag's way read toward a point at least this many px ahead on the route)
+        // 6 THE BOLTS (a tap on each of three): on the door (`at`: z, y from its middle); tapped, one spins out `out` m
+        // over `spinT` and is gone. Payoff: the door slides open
+        bolts: { at: [[0.42, 0.78], [-0.42, 0.78], [0, -0.82]], r: 0.2, len: 0.22, out: 0.6, spinT: 0.6, turns: 3, assist: 1.5, pay: 1.4 },
+        // 7 THE CAMERA (two pulls along its track): the old one (`size` m, its front at `y` from the door's middle) pulled
+        // out `track` m along +x, `creep` of it a second; then it floats to the rack by itself over `stowT`; the new one
+        // pulled in the other way. Payoff: its lamp lights green over `lampT`
+        camera: { size: 0.8, y: -0.5, track: 1.7, creep: 0.55, stowT: 0.8, assist: 3, pay: 1.2, lampT: 0.4 },
+        // 8 THE WING (a hold anywhere, then a pull along the new wing): held, the old wing works loose at `hold` a second
+        // (wobbling up to `wob` deg); loose, it drifts away at `drift` m/s (turning `spin` rad/s) and fades over the last
+        // `fadeT` of `driftT`; the new one unrolls `creep` of its length a second while he pulls along it. Payoff: its
+        // cells light over `litT`
+        wing: { hold: 0.42, wob: 9, creep: 0.36, assist: 4, pay: 1.4, spin: 0.35, litT: 0.5,
+                // (v241 review) the old wing, freed, drifts AWAY from the lens (`away` m/s along the step's camera) and up
+                // the tube (`up` m/s), shrinking to `shrink` of its size, faded over the last `fadeT` of `driftT` s -- gone
+                // before the new wing's pull (1/creep s) ends; lit `oldGlow` so it reads as a grey bent wing
+                away: 2.2, up: 1.6, shrink: 0.45, driftT: 2.0, fadeT: 1.1, oldGlow: 0x3c424b },
+        // 9 THE GYROS (three drags TO their shapes): a red ball, a blue cube, a yellow drum (`size` m), floating in a row
+        // under the open door (`homes`, from the door's middle); their shapes on the panel inside it (`sockets`); a finger
+        // on one carries it; let go within `snapK` of a touch radius of ITS shape it goes in over `snapT` (a pop); anywhere
+        // else it stays. While one is carried the other shapes are `dim`. Payoff: the door shuts, the arm carries the
+        // astronaut back (`backT`) and they step home (`homeT`)
+        gyros: { size: 0.5, homes: [[1.15, -1.75, -0.45], [1.15, -1.75, 0.35], [1.15, -1.75, 1.15]], sockets: [[0, 0.5, -0.42], [0, 0.5, 0], [0, 0.5, 0.42]], sockR: 0.17,
+                 snapK: 1.0, snapT: 0.35, dim: 0.5, assist: 1.6, pay: 3.3, backT: 2.2, homeT: 0.9, popT: 0.3,
+                 colors: [0xe0483e, 0x2f6fd0, 0xffd23e] },
+        // 10 RELEASE (a hold anywhere): the clamps open and the telescope rises `scope.rise` m, `rate` of it a second while
+        // he holds; the arm folds home meanwhile (`stowT`). Payoff: the lid swings open over `lidT`, then its first
+        // picture comes up (`pic`: `w` x `h` m, `side` m beside the tube, `up` m over its middle) blurry and sharpens over
+        // `sharpT`, a chime
+        release: { rate: 0.3, assist: 4, stowT: 2.4, lidT: 0.8, sharpT: 2.2, pay: 3.6, popT: 0.3, pic: { w: 6.6, h: 4.6, side: 1.4, up: 0.5, frame: 0.25 } },
+        // the house: what was held floats up `skipRise` m out of the bay over `skipT` and is left in space; the astronaut is
+        // put straight back at home; once out of his picture it is gone (`vanish`, as the dock's)
+        skipRise: 4, skipT: 1.2, vanish: { after: 0.1, ndc: 1.6 },
+        // THE CAMERAS (the dock's, A1): each step framed ONCE as it begins, from its own direction (deg: `elev` above, `az`
+        // to starboard; [chase, seat]), eased only while no finger is down; `fill`, `passes`, `near` (raw) as the dock's;
+        // a step's targets drawn once its camera is within `settle` (raw m) of its framing; cut to over the first `cutIn` s
+        cam: { views: { star: [[14, 0], [24, 0]], capture: [[22, 36], [30, 30]], lower: [[16, -24], [22, -20]], astronaut: [[55, -30], [60, -26]], carry: [[46, -26], [52, -22]],
+                        bolts: [[28, -14], [32, -12]], camera: [[28, -18], [32, -14]], wing: [[22, 24], [28, 20]], gyros: [[30, -14], [34, -12]], release: [[12, 40], [18, 34]] },
+               cutIn: 0.5, settle: 0.5, fill: 0.9, passes: 12, near: 6, appFrom: 0 },
+        // (the floors: px across as the camera draws each part where he acts on it)
+        floors: { telescope: 44, astronaut: 40, bolt: 22, camera: 34, gyro: 28 },
+      },
     },
     // (v236, Q-41 m) air traffic near the shuttle side-slips and climbs out of its way: within `clear` (game m) of him,
     // `slip` and `climb` m/s, the corridor's own move (traffic.js). A glider cannot go round.
