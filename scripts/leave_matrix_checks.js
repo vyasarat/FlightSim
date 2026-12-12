@@ -93,7 +93,8 @@
 // starts from is the clean start that judged the cell before it.
 // ---------------------------------------------------------------------------
 const fs = require("fs"), path = require("path");
-const EJ = require("./audit_eject.js");   // (v215) an eject is seen to run, not taken on its word
+const EJ = require("./audit_eject.js");
+const { fastSkip } = require("./harness_tiers.js");   // (v215) an eject is seen to run, not taken on its word
 
 const SETTLE = 120;     // frames after an exit before the leftovers are read (2 s)
 const HOLD = 10;        // a tone not written for this many frames is being held, not driven
@@ -1994,91 +1995,94 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
     await ctx.close().catch(() => {});
   }
 
-  // ---- 1. the matrix: every row, both ways up, one page each
-  const out = { cells: [], readings: [], integrity: [] };
-  const only = (process.env.LEAVE_ONLY || "").split(",").filter(Boolean);   // LEAVE_ONLY=heli,race: those rows (iterating; the pins go red)
-  for (const [orient, size] of [["portrait", PORTRAIT], ["landscape", LANDSCAPE]]) {
-    // (SPEED, C4) one page per orientation, not per row: every row begins with a JUDGED clean start (its "fresh"
-    // column: what is left after it is a leftover of that start, whatever came before), so a row does not need a page
-    // of its own -- LEAVE_FRESH=1 gives each row one again (to compare). A row in FRESH_ROWS still takes one: see there.
-    let held = null;
-    for (const m of MODES.filter(q => !only.length || only.includes(q.id))) {
-      if (held && (process.env.LEAVE_FRESH === "1" || FRESH_ROWS[m.id])) { await held.ctx.close().catch(() => {}); held = null; }
-      held = await runRow({ newPage, orient, size, m, out, held });
+  // (2026-12-12) sections 1-4 all read the one matrix run, so the fast tier leaves them together to the nightly
+  if (!fastSkip("leave_matrix_checks", "1-4. the matrix (every mode x every way out, both ways up) and its verdicts", "the ~11-minute sweep; 0-0f above (the probes, the tables, the mission screen, bodies, the menu mid-chase) run per change")) {
+    // ---- 1. the matrix: every row, both ways up, one page each
+    const out = { cells: [], readings: [], integrity: [] };
+    const only = (process.env.LEAVE_ONLY || "").split(",").filter(Boolean);   // LEAVE_ONLY=heli,race: those rows (iterating; the pins go red)
+    for (const [orient, size] of [["portrait", PORTRAIT], ["landscape", LANDSCAPE]]) {
+      // (SPEED, C4) one page per orientation, not per row: every row begins with a JUDGED clean start (its "fresh"
+      // column: what is left after it is a leftover of that start, whatever came before), so a row does not need a page
+      // of its own -- LEAVE_FRESH=1 gives each row one again (to compare). A row in FRESH_ROWS still takes one: see there.
+      let held = null;
+      for (const m of MODES.filter(q => !only.length || only.includes(q.id))) {
+        if (held && (process.env.LEAVE_FRESH === "1" || FRESH_ROWS[m.id])) { await held.ctx.close().catch(() => {}); held = null; }
+        held = await runRow({ newPage, orient, size, m, out, held });
+      }
+      if (held) await held.ctx.close().catch(() => {});
     }
-    if (held) await held.ctx.close().catch(() => {});
-  }
-  for (const orient of ["portrait", "landscape"]) {
-    console.log(`\nLEAVING MATRIX -- ${orient} ${(orient === "portrait" ? PORTRAIT : LANDSCAPE).join("x")}\n` + table(out, orient));
-  }
-  console.log("  T tone  N numeral  B button  M model -- upper case: left over after the exit, at the next clean start or after he carries on; lower: only DURING it (behind the cards, under the canopy, in pieces); . clean; X it did not happen (or the mode was not reached); n/a not offered; - not run");
-  const F = {}, K = {};
-  for (const orient of ["portrait", "landscape"]) { F[orient] = failingKeys(out, orient); K[orient] = knownFor(out, orient); }
-  for (const orient of ["portrait", "landscape"]) for (const [key, d] of F[orient]) console.log(`  ${orient.padEnd(9)} ${(K[orient].has(key) ? "known " : "NEW   ") + key.padEnd(52)} ${d}`);
-
-  // ---- 2. the verdicts: one per exit and leftover; what is left must be KNOWN's exactly
-  const verdict = (exit, kind) => {
-    const NEW = [], fixed = [], held = [];
     for (const orient of ["portrait", "landscape"]) {
-      const inScope = (key) => key.split("/")[1].replace(/:.*/, "") === exit && key.split("/")[2] === kind;
-      for (const [key] of F[orient]) if (inScope(key)) (K[orient].has(key) ? held : NEW).push(orient + " " + key);
-      for (const [key] of K[orient]) if (inScope(key) && !F[orient].has(key)) fixed.push(orient + " " + key);
+      console.log(`\nLEAVING MATRIX -- ${orient} ${(orient === "portrait" ? PORTRAIT : LANDSCAPE).join("x")}\n` + table(out, orient));
     }
-    return { NEW, fixed, held };
-  };
-  const NAME = { tone: "no tone above zero that nothing owns", numeral: "no numeral nothing is counting", button: "no button its own when() does not want", model: "no hidden model: his drawn, nothing he left still drawn" };
-  const WHEN = { picker: "behind the cards, afterwards and at the next start", eject: "under the canopy, afterwards and at the next start", bang: "in pieces (frame by frame to the reassembly), afterwards and at the next start",
-                 relaunch: "on the reloaded page's cards and after he carries on, and at the next start", own: "afterwards, after he carries on, and at the next start", switch: "at the fresh start from the mode" };
-  for (const exit of EXITS) {
-    for (const kind of KINDS) {
-      const v = verdict(exit, kind);
-      check(`leave: ${exit} -- ${NAME[kind]}, ${WHEN[exit] || "afterwards and at the next start"} (${LANDSCAPE_EXITS.includes(exit) ? "both ways up" : "portrait"}; what is left == KNOWN)`,
-        v.NEW.length === 0 && v.fixed.length === 0,
-        { cells: out.cells.filter(c => c.exit === exit && c.status === "ran").length, NEW: v.NEW, "fixed: remove from KNOWN": v.fixed, known: v.held });
-    }
-  }
-  {
-    const v = { NEW: [], fixed: [] };
-    for (const orient of ["portrait", "landscape"]) {
-      for (const [key] of F[orient]) if (key.split("/")[2] === "ran" && !K[orient].has(key)) v.NEW.push(orient + " " + key);
-      for (const [key] of K[orient]) if (key.split("/")[2] === "ran" && !F[orient].has(key)) v.fixed.push(orient + " " + key);
-    }
-    const fresh = [...F.portrait.keys(), ...F.landscape.keys()].filter(k => k.split("/")[1] === "fresh");
-    check("leave: every row REACHED its mode (vehKind and its own state) and every exit the game offers HAPPENED (the eject through audit_eject.js's verdict, the bang exploded and reassembled, the pick changed the vehicle, the race on, the globe moved him, the relaunch restored vehicle, direction and destination and he carried on), every DURING reading was taken, every page's audio ran, nothing threw, and every fresh page started clean (what fails == KNOWN; a throw or dead audio never is)",
-      v.NEW.length === 0 && v.fixed.length === 0 && fresh.length === 0, { NEW: v.NEW, "fixed: remove from KNOWN": v.fixed, freshPage: fresh });
-  }
+    console.log("  T tone  N numeral  B button  M model -- upper case: left over after the exit, at the next clean start or after he carries on; lower: only DURING it (behind the cards, under the canopy, in pieces); . clean; X it did not happen (or the mode was not reached); n/a not offered; - not run");
+    const F = {}, K = {};
+    for (const orient of ["portrait", "landscape"]) { F[orient] = failingKeys(out, orient); K[orient] = knownFor(out, orient); }
+    for (const orient of ["portrait", "landscape"]) for (const [key, d] of F[orient]) console.log(`  ${orient.padEnd(9)} ${(K[orient].has(key) ? "known " : "NEW   ") + key.padEnd(52)} ${d}`);
 
-  // ---- 3. the probes read something BEFORE the exits: else "nothing after" means nothing
-  {
-    const sw = out.cells.filter(c => c.orient === "portrait" && c.exit === "switch" && c.setup && c.setup.before);
-    const b = (c) => c.setup.before;
-    const ownMissing = sw.filter(c => !NO_OWN_TONE[c.mode] && !b(c).tones.includes(OWN_TONE[c.mode])).map(c => `${c.mode} (want ${OWN_TONE[c.mode]}, heard ${b(c).tones.join(" ") || "nothing"})`);
-    const listed = MODES.filter(m => !OWN_TONE[m.id] === !NO_OWN_TONE[m.id]).map(m => m.id);   // exactly one of the two
-    const withTone = sw.filter(c => b(c).tones.includes(OWN_TONE[c.mode])).map(c => c.mode);
-    const withNum = sw.filter(c => b(c).numerals.some(n => n.startsWith("bigNum"))).map(c => c.mode);
-    const noModel = sw.filter(c => !b(c).model).map(c => c.mode);
-    const noBtn = sw.filter(c => !b(c).buttons.length).map(c => c.mode);
-    const wantNum = ["planeDemo", "police", "sled", "crane"];
-    check("leave: the probes read something before he leaves -- every row's OWN voice up (OWN_TONE: the dive, the tyres, the booster, the siren, the rattle, the crowd, the hulls, the roar, the rover, the fans, the engines; NO_OWN_TONE says why where there is none), a numeral up in the four wind-ups, his model drawn and his buttons up in every mode",
-      (only.length || sw.length === MODES.length) && !ownMissing.length && !listed.length &&
-      wantNum.every(m => only.length && !only.includes(m) || withNum.includes(m)) && !noModel.length && !noBtn.length,
-      { ownMissing, notListedOnce: listed, withTone, withNum, noModel, noBtn, heard: Object.fromEntries(sw.map(c => [c.mode, b(c).tones])) });
-  }
+    // ---- 2. the verdicts: one per exit and leftover; what is left must be KNOWN's exactly
+    const verdict = (exit, kind) => {
+      const NEW = [], fixed = [], held = [];
+      for (const orient of ["portrait", "landscape"]) {
+        const inScope = (key) => key.split("/")[1].replace(/:.*/, "") === exit && key.split("/")[2] === kind;
+        for (const [key] of F[orient]) if (inScope(key)) (K[orient].has(key) ? held : NEW).push(orient + " " + key);
+        for (const [key] of K[orient]) if (inScope(key) && !F[orient].has(key)) fixed.push(orient + " " + key);
+      }
+      return { NEW, fixed, held };
+    };
+    const NAME = { tone: "no tone above zero that nothing owns", numeral: "no numeral nothing is counting", button: "no button its own when() does not want", model: "no hidden model: his drawn, nothing he left still drawn" };
+    const WHEN = { picker: "behind the cards, afterwards and at the next start", eject: "under the canopy, afterwards and at the next start", bang: "in pieces (frame by frame to the reassembly), afterwards and at the next start",
+                   relaunch: "on the reloaded page's cards and after he carries on, and at the next start", own: "afterwards, after he carries on, and at the next start", switch: "at the fresh start from the mode" };
+    for (const exit of EXITS) {
+      for (const kind of KINDS) {
+        const v = verdict(exit, kind);
+        check(`leave: ${exit} -- ${NAME[kind]}, ${WHEN[exit] || "afterwards and at the next start"} (${LANDSCAPE_EXITS.includes(exit) ? "both ways up" : "portrait"}; what is left == KNOWN)`,
+          v.NEW.length === 0 && v.fixed.length === 0,
+          { cells: out.cells.filter(c => c.exit === exit && c.status === "ran").length, NEW: v.NEW, "fixed: remove from KNOWN": v.fixed, known: v.held });
+      }
+    }
+    {
+      const v = { NEW: [], fixed: [] };
+      for (const orient of ["portrait", "landscape"]) {
+        for (const [key] of F[orient]) if (key.split("/")[2] === "ran" && !K[orient].has(key)) v.NEW.push(orient + " " + key);
+        for (const [key] of K[orient]) if (key.split("/")[2] === "ran" && !F[orient].has(key)) v.fixed.push(orient + " " + key);
+      }
+      const fresh = [...F.portrait.keys(), ...F.landscape.keys()].filter(k => k.split("/")[1] === "fresh");
+      check("leave: every row REACHED its mode (vehKind and its own state) and every exit the game offers HAPPENED (the eject through audit_eject.js's verdict, the bang exploded and reassembled, the pick changed the vehicle, the race on, the globe moved him, the relaunch restored vehicle, direction and destination and he carried on), every DURING reading was taken, every page's audio ran, nothing threw, and every fresh page started clean (what fails == KNOWN; a throw or dead audio never is)",
+        v.NEW.length === 0 && v.fixed.length === 0 && fresh.length === 0, { NEW: v.NEW, "fixed: remove from KNOWN": v.fixed, freshPage: fresh });
+    }
 
-  // ---- 4. n/a is the game's answer, and the set is pinned
-  {
-    const na = (o) => out.cells.filter(c => c.orient === o && c.status === "na").map(c => `${c.mode}/${c.exit}`).sort();
-    const nP = na("portrait"), nL = na("landscape");
-    const diff = (a, pin) => pin ? { notOfferedNow: a.filter(x => !pin.includes(x)), offeredNow: pin.filter(x => !a.includes(x)) } : { unpinned: a };
-    const dP = diff(nP, NA_PIN.portrait), dL = diff(nL, NA_PIN.landscape);
-    console.log(`  n/a (the game does not offer it there): portrait ${nP.length}, landscape ${nL.length}\n    portrait: ${JSON.stringify(nP)}\n    landscape: ${JSON.stringify(nL)}`);
-    const same = (d) => d.notOfferedNow && !d.notOfferedNow.length && !d.offeredNow.length;
-    check("leave: the exits NOT offered are the game's own answer (each button's when(), eject.js's control, vehSolid()), and the SET of them is pinned (NA_PIN): an exit hidden, or one newly offered, is red",
-      same(dP) && same(dL), { portrait: dP, landscape: dL, counts: [nP.length, nL.length] });
+    // ---- 3. the probes read something BEFORE the exits: else "nothing after" means nothing
+    {
+      const sw = out.cells.filter(c => c.orient === "portrait" && c.exit === "switch" && c.setup && c.setup.before);
+      const b = (c) => c.setup.before;
+      const ownMissing = sw.filter(c => !NO_OWN_TONE[c.mode] && !b(c).tones.includes(OWN_TONE[c.mode])).map(c => `${c.mode} (want ${OWN_TONE[c.mode]}, heard ${b(c).tones.join(" ") || "nothing"})`);
+      const listed = MODES.filter(m => !OWN_TONE[m.id] === !NO_OWN_TONE[m.id]).map(m => m.id);   // exactly one of the two
+      const withTone = sw.filter(c => b(c).tones.includes(OWN_TONE[c.mode])).map(c => c.mode);
+      const withNum = sw.filter(c => b(c).numerals.some(n => n.startsWith("bigNum"))).map(c => c.mode);
+      const noModel = sw.filter(c => !b(c).model).map(c => c.mode);
+      const noBtn = sw.filter(c => !b(c).buttons.length).map(c => c.mode);
+      const wantNum = ["planeDemo", "police", "sled", "crane"];
+      check("leave: the probes read something before he leaves -- every row's OWN voice up (OWN_TONE: the dive, the tyres, the booster, the siren, the rattle, the crowd, the hulls, the roar, the rover, the fans, the engines; NO_OWN_TONE says why where there is none), a numeral up in the four wind-ups, his model drawn and his buttons up in every mode",
+        (only.length || sw.length === MODES.length) && !ownMissing.length && !listed.length &&
+        wantNum.every(m => only.length && !only.includes(m) || withNum.includes(m)) && !noModel.length && !noBtn.length,
+        { ownMissing, notListedOnce: listed, withTone, withNum, noModel, noBtn, heard: Object.fromEntries(sw.map(c => [c.mode, b(c).tones])) });
+    }
+
+    // ---- 4. n/a is the game's answer, and the set is pinned
+    {
+      const na = (o) => out.cells.filter(c => c.orient === o && c.status === "na").map(c => `${c.mode}/${c.exit}`).sort();
+      const nP = na("portrait"), nL = na("landscape");
+      const diff = (a, pin) => pin ? { notOfferedNow: a.filter(x => !pin.includes(x)), offeredNow: pin.filter(x => !a.includes(x)) } : { unpinned: a };
+      const dP = diff(nP, NA_PIN.portrait), dL = diff(nL, NA_PIN.landscape);
+      console.log(`  n/a (the game does not offer it there): portrait ${nP.length}, landscape ${nL.length}\n    portrait: ${JSON.stringify(nP)}\n    landscape: ${JSON.stringify(nL)}`);
+      const same = (d) => d.notOfferedNow && !d.notOfferedNow.length && !d.offeredNow.length;
+      check("leave: the exits NOT offered are the game's own answer (each button's when(), eject.js's control, vehSolid()), and the SET of them is pinned (NA_PIN): an exit hidden, or one newly offered, is red",
+        same(dP) && same(dL), { portrait: dP, landscape: dL, counts: [nP.length, nL.length] });
+    }
+    const ran = out.cells.filter(c => c.status === "ran").length;
+    console.log(`  leave matrix: ${ran} cells run (${out.cells.length} with n/a), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    if (process.env.LEAVE_OUT) fs.writeFileSync(process.env.LEAVE_OUT, JSON.stringify(out, null, 1));
   }
-  const ran = out.cells.filter(c => c.status === "ran").length;
-  console.log(`  leave matrix: ${ran} cells run (${out.cells.length} with n/a), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  if (process.env.LEAVE_OUT) fs.writeFileSync(process.env.LEAVE_OUT, JSON.stringify(out, null, 1));
 };
 module.exports.install = install;
 module.exports.KNOWN = KNOWN;

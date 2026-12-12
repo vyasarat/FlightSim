@@ -279,7 +279,9 @@ module.exports = async function launchSiteChecks({ newPage, check }) {
     others.policeStarts === 0 && others.afterPolice === "count" && others.standDowns === 1 && others.skyClear, others);
 
   // ---- 5d. the numeral up in the sky sits on no control, portrait and phone
-  for (const [w, h] of [[820, 1180], [390, 844], [844, 390]]) {
+  // (2026-12-12, the parent: he plays on the iPad) the phones cut; the landscape case, run only on the 844x390 phone, moved to
+  // the iPad's 1024x768 (the parent's "keep the 3-2-1 clear of every button")
+  for (const [w, h] of [[820, 1180], [1024, 768]]) {
     const { page: pg } = await newPage(w, h);
     const r = await pg.evaluate(() => {
       const L = window.__lp, st = L.state, T = L.TUNE.launchSite;

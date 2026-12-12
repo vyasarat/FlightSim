@@ -857,7 +857,8 @@ module.exports = async function dadChecks({ newPage, check, perf }) {
 
   // the key in HIS portrait picker covers no card, scrolled to the top or the bottom:
   // a tap on a card is always the card
-  for (const [w, h] of [[768, 1024], [390, 844], [1180, 820], [844, 390]]) {
+  // (2026-12-12, the parent: he plays on the iPad) the phone screens of this four-screen loop cut; the iPad both ways stays
+  for (const [w, h] of [[768, 1024], [1180, 820]]) {
     const portrait = h > w;
     const kp = await newPage(w, h);
     const cov = await kp.page.evaluate(() => {

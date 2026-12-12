@@ -1,5 +1,6 @@
 "use strict";
-const { makeFinger } = require("./noisy_drive.js");   // (SPEED, C2) the noisy finger's touches
+const { makeFinger } = require("./noisy_drive.js");
+const { fastSkip } = require("./harness_tiers.js");   // (2026-12-12) the fast tier leaves the noisy finger to the nightly   // (SPEED, C2) the noisy finger's touches
 // ---------------------------------------------------------------------------
 // THE GIANT ROBOT (v218, stage 1), watched the way he will meet it.
 //
@@ -1821,7 +1822,7 @@ async function attackChecks({ newPage, check, skipNoisy }) {
   await page.context().close();
 
   await realRoute({ newPage, check });
-  if (!skipNoisy) await noisyFinger({ newPage, check });
+  if (!skipNoisy && !fastSkip("titan_checks", "DODGEABLE BY THE NOISY FINGER (noisyFinger)", "a noisy flight: the parent's rule, nightly; the real route and the attack checks above guard bang and stuck per change")) await noisyFinger({ newPage, check });
 }
 
 // ---- 19. (v219 round 2) ON HIS REAL ROUTE: from New York's runway, by touch (synthetic pointer events on the game's

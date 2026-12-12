@@ -1,6 +1,7 @@
 // Real altitude controls reproduce the landscape canopy clipping seen in video.
 module.exports=async function ejectFramingChecks({newPage,check,shots}){
- for(const [w,h] of [[844,390],[390,844],[1024,768],[768,1024]]){
+ // (2026-12-12, the parent: he plays on the iPad) the phone screens of this four-screen loop cut; the iPad both ways stays
+ for(const [w,h] of [[1024,768],[768,1024]]){
   const {page}=await newPage(w,h);
   await page.reload();await page.waitForFunction(()=>window.__lp);
   const step=s=>page.evaluate(s=>{__lp.noRender=true;for(let i=0;i<s*60;i++)__lp.update(1/60);},s);

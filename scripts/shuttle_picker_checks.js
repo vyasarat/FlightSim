@@ -163,7 +163,7 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
   // ---- SP2. the tap rule: a double tap on the shuttle's card picks nothing; a fresh press after the frames does
   await sec("SP2", async () => {
     const out = [];
-    for (const [w, h] of [[1024, 768], [390, 844]]) {
+    for (const [w, h] of [[1024, 768], [820, 1180]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) -- portrait moved off the 390x844 phone
       await resize(page, w, h);
       const fresh = await FRESH(page);
       // the same spot twice, and the first mission card's centre, both inside the frames
@@ -198,7 +198,7 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
   // ---- SP3. each card starts its own mission: store, choose, spawn; the origin computed from the pad
   await sec("SP3", async () => {
     const out = [];
-    for (const [w, h] of [[1024, 768], [390, 844]]) {
+    for (const [w, h] of [[1024, 768], [820, 1180]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) -- portrait moved off the 390x844 phone
       await resize(page, w, h);
       const keys = await page.evaluate(() => window.__spH.reg());
       for (const key of keys) {
@@ -298,7 +298,7 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     }
     // (b) A3: an EMPTY store; his first pick ever is the shuttle and a mission (the satellite's sibling: the last card)
     {
-      const p = await newPage(390, 844); await ready(p.page); const t = await touchOf(p.page);
+      const p = await newPage(820, 1180); await ready(p.page); const t = await touchOf(p.page);
       const empty = await p.page.evaluate(() => localStorage.length === 0 || ["lp.vehicle", "lp.dir", "lp.mission"].every(k => localStorage.getItem(k) === null));
       await openMission(p.page, t);
       const last = await p.page.evaluate(() => { const k = window.__spH.reg(); return k[k.length - 1]; });
@@ -310,7 +310,7 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     }
     // (c) the reload made while the mission screen was up: lp.vehicle written, no mission yet
     {
-      const p = await newPage(390, 844); await ready(p.page); const t = await touchOf(p.page);
+      const p = await newPage(820, 1180); await ready(p.page); const t = await touchOf(p.page);
       await openMission(p.page, t);
       const r = await reloadKept(p.page); const t2 = await touchOf(p.page);
       rows.screenUp = Object.assign(r, { on: await carryOn(p.page, t2, true) });
@@ -371,7 +371,7 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
   // ---- SP5. the mission screen is a menu; left as the direction screen is; every path that closes screens closes it
   await sec("SP5", async () => {
     const out = [];
-    for (const [w, h] of [[1024, 768], [390, 844]]) {
+    for (const [w, h] of [[1024, 768], [820, 1180]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) -- portrait moved off the 390x844 phone
       await resize(page, w, h);
       // from the plane on its runway: the shuttle's card -- behind the cards he is applyVehicle'd, not spawned
       await page.evaluate(() => { window.__lp.api.setVehicle("prop"); window.__lp.api.spawnAt(0, 0); window.__lp.api.skipScreens(); });
@@ -452,9 +452,9 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     beat("SP5");
   });
 
-  // ---- SP6. the layout: eight viewports, the registered count and planted three and four; and the slots
+  // ---- SP6. the layout: six iPad viewports (the phones cut 2026-12-12), the registered count and planted three and four; and the slots
   await sec("SP6", async () => {
-    const VPS = [[390, 844], [844, 390], [820, 1180], [1180, 820], [1024, 768], [768, 1024], [1280, 800], [800, 1280]];
+    const VPS = [[820, 1180], [1180, 820], [1024, 768], [768, 1024], [1280, 800], [800, 1280]];   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
     const PIC = '<svg viewBox="0 0 220 160"><circle cx="60" cy="60" r="40" fill="#ffd23e"/><rect x="120" y="70" width="70" height="50" fill="#2b4fb0"/><path d="M20 150 L200 140" stroke="#57a344" stroke-width="8"/></svg>';
     const out = [];
     for (const n of [0, 1, 2]) {
@@ -485,10 +485,9 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     await resize(page, 1024, 768);
     await page.evaluate(() => { window.__lp.api.skipScreens(); const e = document.getElementById("screenMission"); if (e) e.classList.add("hiddenS"); });
     console.log("PICKER LAYOUT\n" + out.map(r => "  " + JSON.stringify(r)).join("\n"));
-    check("shuttle picker SP6 (A6; round 2: no tile): every mission card WHOLLY on the screen, no scroll, no two overlapping, the rows even (no two differing by more than one card) and centred -- at 390x844, 820x1180, 1024x768 and 1280x800, both ways up, with two, three and four cards",
-      out.length === 24 && out.every(r => r.inside && r.overlap === 0 && r.scroll <= 0 && r.scrollW <= 0 && Math.max(...r.rowN) - Math.min(...r.rowN) <= 1 && r.centred) && JSON.stringify([...new Set(out.map(r => r.n))].sort()) === "[2,3,4]", JSON.stringify(out));
-    check("shuttle picker SP6: the mission cards are as big as the direction cards on the same screen (width and height, to the pixel) with the registered missions; with four, never under 85% of them",
-      out.every(r => r.n > 2 ? (r.minW >= r.dir[0] * 0.85 - 1 && r.minH >= r.dir[1] * 0.85 - 1) : (r.minW >= r.dir[0] - 1 && r.minH >= r.dir[1] - 1)), JSON.stringify(out.map(r => [r.vp, r.n, r.minW, r.minH, r.dir])));
+    check("shuttle picker SP6 (A6; round 2: no tile): every mission card WHOLLY on the screen, no scroll, no two overlapping, the rows even (no two differing by more than one card) and centred -- at 820x1180, 1024x768 and 1280x800, both ways up, with two, three and four cards",
+      out.length === 18 && out.every(r => r.inside && r.overlap === 0 && r.scroll <= 0 && r.scrollW <= 0 && Math.max(...r.rowN) - Math.min(...r.rowN) <= 1 && r.centred) && JSON.stringify([...new Set(out.map(r => r.n))].sort()) === "[2,3,4]", JSON.stringify(out));
+    // (2026-12-12, the parent's cuts) "the mission cards as big as the direction cards, to the pixel" is cut (cuts_done.md)
     check("shuttle picker SP6: with the mission screen up, btnSlotClashes() and btnObstructions() are empty on every viewport",
       out.every(r => r.clashes === 0 && r.obs === 0), JSON.stringify(out.map(r => [r.vp, r.n, r.clashes, r.obs])));
     beat("SP6");
@@ -497,7 +496,7 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
   // ---- SP7. no text on the mission screen, both ways up; a planted word is found
   await sec("SP7", async () => {
     const out = [];
-    for (const [w, h] of [[1180, 820], [820, 1180], [390, 844]]) {
+    for (const [w, h] of [[1180, 820], [820, 1180]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       const o = await openMission(page, touch);
       out.push(await page.evaluate(([w, h, o]) => {
@@ -605,7 +604,7 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
       return { ago: frameCount - missionScreenAt, dim: scr.classList.contains("notReady"), op: cs ? +(+cs.opacity).toFixed(2) : null, filter: cs ? cs.filter : null }; });
     // (a) dimmed for exactly the tap rule's frames, full from the frame a press acts -- both ways up
     const states = [];
-    for (const [w, h] of [[1024, 768], [390, 844]]) {
+    for (const [w, h] of [[1024, 768], [820, 1180]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) -- portrait moved off the 390x844 phone
       await resize(page, w, h);
       const fresh = await FRESH(page);
       await openMission(page, touch, false);
@@ -616,7 +615,7 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     // (b) a SLOW double tap on the shuttle's card ("tap ... tap", the second after the cards are full): whatever lies
     // under his finger then -- a mission card, full, picked as any fresh press picks it; or no card, nothing
     const slow = [];
-    for (const [w, h] of [[1024, 768], [390, 844]]) {
+    for (const [w, h] of [[1024, 768], [820, 1180]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) -- portrait moved off the 390x844 phone
       await resize(page, w, h);
       const fresh = await FRESH(page);
       await page.evaluate(() => { window.__spH.toVehicles(); localStorage.removeItem("lp.mission"); shm.chosen = null; });

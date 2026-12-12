@@ -67,6 +67,7 @@
 //      truck: with the ground's own pitch, mon.pitch, and nothing of the race's).
 // ---------------------------------------------------------------------------
 const { oneRace } = require("./race_drive.js");
+const { fastSkip } = require("./harness_tiers.js");
 
 module.exports = async function raceTrackChecks({ newPage, check, full }) {
   const J = o => JSON.stringify(o);
@@ -904,10 +905,12 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
     }
 
     // ---- f. the noisy hand, a race in every car
-    const f = [];
-    for (const veh of carsFor(id, 1)) { const r = await oneRace(page, veh, 7100 + ALL.indexOf(veh), { track: id }); f.push(r); }
-    check(`race ${id}: a race with the noisy hand in every car -- places ${f.map(r => r.veh + " " + r.place).join(", ")}; ${f.reduce((a, r) => a + r.bangs, 0)} bangs, ${f.reduce((a, r) => a + r.stuck, 0)} stuck, every one to the podium${tag(id, 1)}`,
-      f.every(r => r.bangs === 0 && r.stuck === 0 && r.nan === 0 && r.podium), J(f));
+    if (!fastSkip("race_track_checks", `f. a race with the noisy hand in every car (${id})`, "a noisy drive: the parent's rule, nightly; the track's barrier, surface and jump checks guard bang and stuck per change")) {
+      const f = [];
+      for (const veh of carsFor(id, 1)) { const r = await oneRace(page, veh, 7100 + ALL.indexOf(veh), { track: id }); f.push(r); }
+      check(`race ${id}: a race with the noisy hand in every car -- places ${f.map(r => r.veh + " " + r.place).join(", ")}; ${f.reduce((a, r) => a + r.bangs, 0)} bangs, ${f.reduce((a, r) => a + r.stuck, 0)} stuck, every one to the podium${tag(id, 1)}`,
+        f.every(r => r.bangs === 0 && r.stuck === 0 && r.nan === 0 && r.podium), J(f));
+    }
 
     // ---- g. he lost: the shot fits his car and the steps, on this track's podium
     const g = await page.evaluate((id) => {

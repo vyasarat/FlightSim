@@ -18,6 +18,7 @@
 // are scripts/track_renders.js, and are LOOKED at.
 // ---------------------------------------------------------------------------
 const { makeHand, mulberry, makeFinger } = require("./noisy_drive.js");
+const { fastSkip } = require("./harness_tiers.js");
 
 // (v233) his speed arriving at each section of the track on v232 -- before the giant loop was laid --
 // lap by lap, from the deck with a held finger, at every speed step, hands-off (0), held right (R) and
@@ -914,18 +915,20 @@ module.exports = async function trackChecks({ newPage, check }) {
   // (SPEED, C2) the five minutes on the same touches dispatched in the page; the leave run, below, is the WITNESS on
   // real touch events (CDP). Both wait, each frame, until the page has seen every touch sent for it (makeFinger), so
   // they are the same frame for frame whichever way (scripts/finger_prove.js); TRACK_INPUT=cdp|page puts both on one.
-  const noisy = await noisyRun(page, 300, 1, false, undefined, process.env.TRACK_INPUT || "page");
-  console.log("TRACK NOISY LOG (seed 1)\n" + noisy.log.filter(e => !["lift", "overshoot"].includes(e.type)).map(e => "  " + JSON.stringify(e)).join("\n"));
-  check("track: a noisy four-year-old's finger (wobble, lifts, overshoots) for five minutes on the track -- never stuck, every fork the way the hand meant, round and into the net again and again",
-    noisy.summary.stuck === 0 && noisy.summary.wrongWay === 0 && noisy.summary.leftUnasked === 0 && noisy.summary.runs >= 3 && noisy.summary.errors === 0 &&
-    !noisy.summary.inputTimeouts, JSON.stringify(noisy.summary));
-  // and the way off, by the same hand: it decides part-way round a lap
-  const leave = await noisyRun(page, 240, 7, false, 37, process.env.TRACK_INPUT || "cdp");
-  console.log("TRACK NOISY LEAVE LOG (seed 7)\n" + leave.log.filter(e => !["lift", "overshoot"].includes(e.type)).map(e => "  " + JSON.stringify(e)).join("\n"));
-  check("track: the noisy finger can leave -- deciding part-way round a lap, it holds toward the exit lane at the next start deck and is off the track within one lap, the right way",
-    leave.summary.leftWithinOneLap && leave.summary.wrongWay === 0 && leave.summary.stuck === 0 &&
-    // (SPEED, C2) and it is the real-touch witness: flown on real touch events, every touch arrived before its frame
-    leave.summary.input === "cdp" && !leave.summary.inputTimeouts, JSON.stringify(leave.summary));
+  if (!fastSkip("track_checks", "6. the noisy finger: five minutes on the track, and its leave run (the real-touch witness)", "a noisy drive: the parent's rule, nightly; the forks, exit, toy-car and no-text checks guard bang and stuck per change")) {
+    const noisy = await noisyRun(page, 300, 1, false, undefined, process.env.TRACK_INPUT || "page");
+    console.log("TRACK NOISY LOG (seed 1)\n" + noisy.log.filter(e => !["lift", "overshoot"].includes(e.type)).map(e => "  " + JSON.stringify(e)).join("\n"));
+    check("track: a noisy four-year-old's finger (wobble, lifts, overshoots) for five minutes on the track -- never stuck, every fork the way the hand meant, round and into the net again and again",
+      noisy.summary.stuck === 0 && noisy.summary.wrongWay === 0 && noisy.summary.leftUnasked === 0 && noisy.summary.runs >= 3 && noisy.summary.errors === 0 &&
+      !noisy.summary.inputTimeouts, JSON.stringify(noisy.summary));
+    // and the way off, by the same hand: it decides part-way round a lap
+    const leave = await noisyRun(page, 240, 7, false, 37, process.env.TRACK_INPUT || "cdp");
+    console.log("TRACK NOISY LEAVE LOG (seed 7)\n" + leave.log.filter(e => !["lift", "overshoot"].includes(e.type)).map(e => "  " + JSON.stringify(e)).join("\n"));
+    check("track: the noisy finger can leave -- deciding part-way round a lap, it holds toward the exit lane at the next start deck and is off the track within one lap, the right way",
+      leave.summary.leftWithinOneLap && leave.summary.wrongWay === 0 && leave.summary.stuck === 0 &&
+      // (SPEED, C2) and it is the real-touch witness: flown on real touch events, every touch arrived before its frame
+      leave.summary.input === "cdp" && !leave.summary.inputTimeouts, JSON.stringify(leave.summary));
+  }
 
   // ---- 8. no text; props never solid; the exit crosses nothing
   const misc = await page.evaluate(() => {

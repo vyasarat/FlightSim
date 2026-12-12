@@ -1,0 +1,60 @@
+"use strict";
+// THE TWO TIERS (the parent, 2026-12-12: "Per-release testing is the fast subset only. Target: under 20 minutes for any
+// change." and "the three shuttle bang sweeps, the noisy flights and noisy drives, any module over 5 minutes -> the
+// NIGHTLY run"; "Unplayed features: delete nothing. Their tests run nightly only.")
+//
+//   FULL  = `node scripts/headless_test.js` with no HARNESS_TIER: every module, every check. scripts/nightly.sh runs it on
+//           main every night and is the full judge (a failure rolls the day's deploy back).
+//   FAST  = `node scripts/gate.js --run`: the modules the change maps to (gate.js MODULES / TUNE_MODULES / helper-follow),
+//           minus NIGHTLY_ONLY below, each run by run_module.js with HARNESS_TIER=fast, in parallel workers. A module in
+//           FAST_SPLIT (over 5 minutes alone, or holding a noisy flight or drive) reads the switch through fastSkip() and
+//           leaves the groups it names to the nightly run; every other module runs whole.
+//
+// HARNESS_TIER=fast on the full harness is a WEAKENING switch (harness_shards.js SWITCHES): such a run exits 4, never a
+// shipping or nightly verdict. gate.js (rule 22) holds this table to the harness's MODULES and to the fastSkip() calls.
+
+// Modules the fast tier never runs (their whole module is the nightly's). Each: why that is safe.
+const UNPLAYED = "an unplayed feature (evidence/process/unplayed.md: no playtest mention and no ask since it shipped) -- the parent, 2026-12-12: its tests run nightly only";
+const NIGHTLY_ONLY = {
+  // the three shuttle bang sweeps (the parent, 2026-12-12: moved, not deleted)
+  shuttle_apron_checks: "a shuttle bang sweep (F2, the apron trucks out at every airport) -- shuttle_round2's B1 edge and B1a walls guard the field's bangs per change",
+  shuttle_field_checks: "a shuttle bang sweep (B1b, every 1 m of every airfield) -- shuttle_round2's B1 edge and B1a walls guard the field's bangs per change",
+  shuttle_noisy_checks: "the shuttle's noisy flights (check o) -- the parent: noisy flights run nightly; shuttle_home's hands-off flights land at every airport per change",
+  noisy_drive: "the noisy drive (five real minutes of a noisy finger through New York) -- the parent: noisy drives run nightly",
+  // the nine unplayed features' modules
+  workshop_checks: UNPLAYED, workshop_play_checks: UNPLAYED, garden_play_checks: UNPLAYED, robot_checks: UNPLAYED,
+  robot_play_checks: UNPLAYED, toyworld_checks: UNPLAYED, toyfinish_checks: UNPLAYED, workshop_offline_check: UNPLAYED,
+  heli_play_checks: UNPLAYED, aircraft_orientation_checks: UNPLAYED,
+  boat_checks: UNPLAYED, sea_checks: UNPLAYED, yacht_checks: UNPLAYED, lock_checks: UNPLAYED, speed_horn_checks: UNPLAYED,
+  lights_police_checks: UNPLAYED, city_checks: UNPLAYED, corner_cam_checks: UNPLAYED, crane_checks: UNPLAYED,
+  cybertruck_checks: UNPLAYED, corvette_checks: UNPLAYED, payoff_size_checks: UNPLAYED,
+};
+
+// Modules that run a FAST TIER: what that tier keeps (each skipped group is named, with why, at its fastSkip() call).
+const FAST_SPLIT = {
+  shuttle_sat_checks: "the act end to end (SAT1: a competent whole play per satellite, the iPad both ways, seat and chase), each gesture's law, the house at every step, the picker and the view button mid-step, his drag never turning the ship, zero text, the 3-2-1 clear of every button, the reach's ring on the chosen one",
+  shuttle_dock_checks: "the act end to end (DA1: a competent whole play, the iPad both ways, seat and chase), its times and passive cap, each gesture, the house at every step, the ship's path untouched, the camera never moving under his finger, the backflip, the cross, the bags, the streams, the view button, no text, the card, briskS by touches",
+  shuttle_home_checks: "the runway table and the ring paths, hands-off home to the pad at every airport both sides, a dive into the ground (one bang, the alarm first, back at the last ring), the buttons and zero text on the way home",
+  shuttle_round2_checks: "the crash alarm as the landing test (L1), a bang forced in orbit and on the way home, the files late or never, the field's edge in a flare and a wall on it never unannounced",
+  leave_matrix_checks: "every check but the switch matrix's 678-second sweep of every mode x every way out (its other rows: bodies, the menu, the house, sounds and numerals left behind)",
+  solidity_checks: "the matrix of every vehicle into every kind of solid and the rest, without the space shuttle's 6-minute row",
+  fireworksbarge_checks: "the barge, its count, the numeral source checks, without the slowest staged count sweeps",
+  titan_checks: "every titan check but its noisy finger (DODGEABLE BY THE NOISY FINGER, 13 minutes)",
+  race_track_checks: "every track's checks but its noisy-hand races",
+  race_checks: "every race check but the noisy finger in every car",
+  race_event_checks: "every event's checks but the whole noisy-hand races",
+  race_item_checks: "every power-up check but the noisy hand's whole races",
+  track_checks: "every toy-track check but the noisy finger's five minutes and its exit",
+};
+
+const tier = (env = process.env) => (env.HARNESS_TIER === "fast" ? "fast" : "full");
+
+// In the fast tier: print one SKIP line (not a check: the count reads PASS/FAIL lines only) and return true, so the caller
+// leaves the group out; in the full tier, false -- the group runs. `why` says why the nightly is enough for it.
+function fastSkip(mod, label, why) {
+  if (tier() !== "fast") return false;
+  console.log(`SKIP  ${mod}: ${label} -- fast tier; the nightly run judges it (${why})`);
+  return true;
+}
+
+module.exports = { NIGHTLY_ONLY, FAST_SPLIT, tier, fastSkip, UNPLAYED };

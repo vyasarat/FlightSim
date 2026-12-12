@@ -30,6 +30,7 @@
 // Alone: node scripts/run_module.js race_item_checks
 // ---------------------------------------------------------------------------
 const { oneRace } = require("./race_drive");
+const { fastSkip } = require("./harness_tiers.js");
 
 module.exports = async function raceItemChecks({ newPage, check }) {
   const J = x => JSON.stringify(x);
@@ -250,12 +251,14 @@ module.exports = async function raceItemChecks({ newPage, check }) {
     !e.first.giant && strong("last") >= 0.8 && strong("first") <= 0.35 && (e.last.giant || 0) >= 0.15, J(e));
 
   // ---- f. the noisy hand, with random taps on the item button, a whole race on every track
-  const f = [];
-  const vehs = ["car", "cybertruck", "corvette", "monster", "car"];
-  for (let k = 0; k < tracks.length; k++) f.push(await oneRace(page, vehs[k % vehs.length], 4100 + k, { track: tracks[k], taps: true }));
-  const fOk = f.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.items.used > 0 && r.items.rivalsUsed > 0 && r.things.every_ >= 4 && r.things.every_ <= 10.5) &&
-    f.reduce((a, r) => a + r.items.hitHim, 0) > 0;
-  check(`race items: the noisy hand with random taps on the button plays a whole race on every track -- ${f.map(r => `${r.track} (${r.veh}) came ${r.place}, ${r.items.got} boxes, used ${r.items.used}, rivals used ${r.items.rivalsUsed} (${r.items.hitHim} on him), something every ${r.things.every_} s`).join("; ")}; ${f.reduce((a, r) => a + r.bangs, 0)} bangs, the longest stuck ${Math.max(...f.map(r => r.stuckMax))} s`, fOk, J(f));
+  if (!fastSkip("race_item_checks", "f. the noisy hand with random taps, a whole race on every track", "a noisy drive: the parent's rule, nightly; the aimed-not-timed and item checks above guard bang and stuck per change")) {
+    const f = [];
+    const vehs = ["car", "cybertruck", "corvette", "monster", "car"];
+    for (let k = 0; k < tracks.length; k++) f.push(await oneRace(page, vehs[k % vehs.length], 4100 + k, { track: tracks[k], taps: true }));
+    const fOk = f.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.items.used > 0 && r.items.rivalsUsed > 0 && r.things.every_ >= 4 && r.things.every_ <= 10.5) &&
+      f.reduce((a, r) => a + r.items.hitHim, 0) > 0;
+    check(`race items: the noisy hand with random taps on the button plays a whole race on every track -- ${f.map(r => `${r.track} (${r.veh}) came ${r.place}, ${r.items.got} boxes, used ${r.items.used}, rivals used ${r.items.rivalsUsed} (${r.items.hitHim} on him), something every ${r.things.every_} s`).join("; ")}; ${f.reduce((a, r) => a + r.bangs, 0)} bangs, the longest stuck ${Math.max(...f.map(r => r.stuckMax))} s`, fOk, J(f));
+  }
 
   // ---- g. nothing left behind
   const g = await page.evaluate(() => {

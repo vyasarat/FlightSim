@@ -18,6 +18,8 @@ STAMP=$(date +%Y-%m-%d)
 LOG="$OUT/$STAMP"
 SERVER=root@138.197.80.104
 export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+# (2026-12-12) the nightly is the FULL tier: never the fast one gate.js --run uses (harness_tiers.js; gate 22 holds this)
+unset HARNESS_TIER
 export CHROME_HEADLESS_SHELL=/Users/viraj/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell
 export NODE_PATH=/Users/viraj/.npm/_npx/e41f203b7505f1fb/node_modules
 [[ -d "$NODE_PATH/playwright-core" ]] || export NODE_PATH=/Users/viraj/Code/pomares-portal/node_modules

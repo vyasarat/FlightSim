@@ -11,8 +11,11 @@
 //                                        what they do NOT cover goes to stderr as "note: ..." lines
 //   node scripts/gate.js --changed=a,b   dry run: take these repo paths as the change instead of git's (with --modules)
 //   node scripts/gate.js --tune-readers  print the TUNE aliases and which game files read each TUNE_MODULES row
-//   node scripts/gate.js --run           gate, then run those modules (needs
-//                                        CHROME_HEADLESS_SHELL and NODE_PATH, as the harness does)
+//   node scripts/gate.js --run           gate, then run those modules' FAST TIER (harness_tiers.js) in parallel workers
+//                                        (needs CHROME_HEADLESS_SHELL and NODE_PATH, as the harness does); the nightly
+//                                        run (scripts/nightly.sh, the full tier) is the full judge. GATE_RUN_WORKERS=n
+//   node scripts/gate.js --tune=car,x    dry run: take these TUNE blocks as the ones tune.js changed (with --changed
+//                                        naming cockpit/js/tune.js), to measure a TUNE block's selection
 //   node scripts/gate.js --hook          Stop-hook mode: silent when clean or when nothing
 //                                        under cockpit/ or scripts/ changed; exit 2 with the
 //                                        failures on stderr otherwise, which sends the agent
@@ -1074,6 +1077,55 @@ function gateGlProblems(srcs, keep, info) {
   for (const c of GL.selftest()) if (!c.ok) fail("gl", `harness_gl.js glFor: ${c.label} -- broke`);
 }
 
+// ---------- 22. the two tiers hold together (the parent, 2026-12-12) ----------
+// harness_tiers.js says which modules the FAST tier (--run) never runs (NIGHTLY_ONLY) and which run a fast tier of their
+// own (FAST_SPLIT, through fastSkip()). Both must name modules the harness runs (its MODULES), never the same one twice;
+// every fastSkip("<module>", ...) in scripts/ must name a FAST_SPLIT module, and every FAST_SPLIT module must have one --
+// a module that says it splits and never reads the switch would run whole, one that reads it unlisted would skip unseen.
+// (That each module still runs at least one check in the fast tier is --run's own rule, at run time.) And the nightly's
+// harness run is the FULL tier: scripts/nightly.sh unsets HARNESS_TIER and never sets it.
+function gateTierProblems(T, mods, scriptSrcs, nightlySrc) {
+  const out = [];
+  for (const [tbl, name] of [[T.NIGHTLY_ONLY, "NIGHTLY_ONLY"], [T.FAST_SPLIT, "FAST_SPLIT"]])
+    for (const n of Object.keys(tbl)) {
+      if (mods && !mods.has(n)) out.push(`harness_tiers.js ${name} names ${n}, which the harness does not run (not in headless_test.js MODULES) -- a stale or misspelt entry`);
+      if (!String(tbl[n] || "").trim()) out.push(`harness_tiers.js ${name}.${n} says nothing -- write why (NIGHTLY_ONLY) or what its fast tier keeps (FAST_SPLIT)`);
+    }
+  for (const n of Object.keys(T.FAST_SPLIT)) if (T.NIGHTLY_ONLY[n]) out.push(`harness_tiers.js names ${n} in both NIGHTLY_ONLY and FAST_SPLIT -- one or the other`);
+  const called = new Set();
+  for (const [f, src] of Object.entries(scriptSrcs)) {
+    if (f === "harness_tiers.js" || f === "gate.js") continue;
+    for (const m of gateStripComments(src).matchAll(/\bfastSkip\(\s*["'`]([\w.]+)["'`]/g)) {
+      called.add(m[1]);
+      if (!T.FAST_SPLIT[m[1]]) out.push(`scripts/${f} calls fastSkip("${m[1]}", ...), and harness_tiers.js FAST_SPLIT has no ${m[1]} -- the fast tier would skip it unseen; list it with what its fast tier keeps`);
+    }
+  }
+  for (const n of Object.keys(T.FAST_SPLIT)) if (!called.has(n)) out.push(`harness_tiers.js FAST_SPLIT names ${n}, and no script calls fastSkip("${n}", ...) -- it would run whole in the fast tier; wire its slow groups or take it out`);
+  const sh = (nightlySrc || "").split("\n").map(l => l.replace(/#.*$/, "")).join("\n");
+  if (!/^\s*unset\s+HARNESS_TIER\b/m.test(sh)) out.push("scripts/nightly.sh does not `unset HARNESS_TIER` -- the nightly's harness run must be the full tier, whatever the shell it starts from");
+  if (/HARNESS_TIER\s*=/.test(sh)) out.push("scripts/nightly.sh sets HARNESS_TIER -- the nightly's harness run is the FULL tier, never the fast one");
+  return out;
+}
+const TIERS = require("./harness_tiers.js");
+{
+  const srcs = {};
+  for (const f of fs.readdirSync(path.join(ROOT, "scripts"))) if (f.endsWith(".js")) srcs[f] = read("scripts/" + f);
+  let nightly = ""; try { nightly = read("scripts/nightly.sh"); } catch (e) {}
+  for (const p of gateTierProblems(TIERS, HARNESS_MODS_READ, srcs, nightly)) fail("tiers", p);
+  // its own cases: the reader turns red on each mistake it exists for
+  const T0 = { NIGHTLY_ONLY: { a_checks: "why" }, FAST_SPLIT: { b_checks: "keeps" } }, M0 = new Set(["a_checks", "b_checks"]), NS = "unset HARNESS_TIER\nnode scripts/headless_test.js\n";
+  const ok0 = { "b_checks.js": 'if (!fastSkip("b_checks", "x", "y")) {}' };
+  const cases = [
+    ["a whole, clean table passes", gateTierProblems(T0, M0, ok0, NS).length === 0],
+    ["a NIGHTLY_ONLY module the harness does not run is found", gateTierProblems({ ...T0, NIGHTLY_ONLY: { z_checks: "why" } }, M0, ok0, NS).length === 1],
+    ["a fastSkip for an unlisted module is found", gateTierProblems(T0, M0, { ...ok0, "c.js": 'fastSkip("c_checks", "x", "y")' }, NS).length === 1],
+    ["a FAST_SPLIT module that never calls fastSkip is found", gateTierProblems(T0, M0, {}, NS).length === 1],
+    ["a fastSkip only in a comment does not count", gateTierProblems(T0, M0, { "b_checks.js": '// fastSkip("b_checks", "x")' }, NS).length === 1],
+    ["a nightly.sh with no unset, or one that sets the fast tier, is found", gateTierProblems(T0, M0, ok0, "node scripts/headless_test.js\n").length === 1 && gateTierProblems(T0, M0, ok0, NS + "HARNESS_TIER=fast node x\n").length === 1],
+  ];
+  for (const [label, ok] of cases) if (!ok) fail("gate", `gate 22: ${label} -- the tiers' reader went blind`);
+}
+
 // ---------- which modules the change answers to ----------
 const mods = new Set(), fullFiles = [], partNotes = [], TUNE_NOISY = new Set(["city", "car", "highway", "lights"]);
 let tuneNoisy = false;
@@ -1081,7 +1133,9 @@ for (const f of changedList) {
   const m = /^cockpit\/js\/(.+\.js)$/.exec(f);
   if (m && m[1] === "tune.js") {
     // by TUNE block (A3): the base's tune.js is read only here, when it changed
-    const ch = gateTuneChanges(git("show", `${base}:${f}`), fs.existsSync(path.join(ROOT, f)) ? read(f) : null, TUNE_SPLIT);
+    // (--tune=a,b: a dry run that takes those blocks as the change, to measure a block's selection without editing tune.js)
+    const ch = opt("tune") ? { paths: opt("tune").split(",").filter(Boolean).map(k => ({ path: k, top: k.split(".")[0], block: true })), why: null }
+      : gateTuneChanges(git("show", `${base}:${f}`), fs.existsSync(path.join(ROOT, f)) ? read(f) : null, TUNE_SPLIT);
     const sel = gateTuneSelect(ch, TUNE_MODULES, tuneReadersOf, x => MODULES[x], x => PARTIAL[x]);
     sel.mods.forEach(x => mods.add(x));
     // the city's and the motorway's numbers ARE how the drive feels: the noisy finger is due as for their files
@@ -1122,7 +1176,7 @@ for (const f of fails) out.push(`FAIL ${f.rule}: ${f.detail}`);
 for (const w of warns) out.push(`WARN ${w.rule}: ${w.detail}`);
 const next = [];
 if (modList.length) next.push(`modules this change answers to: ${modList.map(n => `node scripts/run_module.js ${n}`).join(" ; ")}`);
-if (noisy) next.push("city or car code changed: node scripts/noisy_drive.js 300 <seed> on more than one seed, and report the log");
+if (noisy) next.push("city or car code changed: the noisy drive (noisy_drive.js) runs nightly, in the full tier -- by hand, node scripts/noisy_drive.js 300 <seed> on more than one seed");
 if (fullFiles.length) next.push(`shared code changed (no module owns it: ${fullFiles.join(", ")}): only the full harness says anything about it`);
 for (const n of partNotes) next.push(n);
 
@@ -1136,16 +1190,60 @@ if (out.length) console.log(out.join("\n"));
 console.log(fails.length ? `\n${fails.length} failed` : `\ngate passed${warns.length ? `, ${warns.length} warning(s)` : ""}`);
 if (next.length) console.log("\nnext:\n- " + next.join("\n- "));
 
-if (flag("run") && !fails.length && modList.length) {
+// ---------- --run: the FAST TIER (the parent, 2026-12-12: "per-release testing is the fast subset only, under 20 minutes")
+// The modules above minus harness_tiers.js NIGHTLY_ONLY, each by run_module.js with HARNESS_TIER=fast (a FAST_SPLIT module
+// leaves its slow groups to the nightly; every other runs whole), dearest first over GATE_RUN_WORKERS workers (default 6),
+// each on its own port; the modules that judge frames alone (harness_shards.js SOLO) run after, alone; the timing parts
+// (PERF_PARTS) are skipped (--perf=skip: judged alone, nightly). A module that ran no check at all is a failure.
+// It prints its tier, its wall time and that the nightly run (the full tier) is the full judge.
+if (flag("run") && !fails.length) {
   if (!process.env.CHROME_HEADLESS_SHELL) { console.error("\n--run needs CHROME_HEADLESS_SHELL and NODE_PATH, as the harness does"); process.exit(1); }
-  let bad = 0;
-  for (const n of modList) {
-    console.log(`\n=== ${n} ===`);
-    const r = spawnSync(process.execPath, [path.join(__dirname, "run_module.js"), n], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
-    const lines = (r.stdout || "").trim().split("\n");
-    console.log(lines.filter(l => l.startsWith("FAIL")).concat(lines.slice(-1)).join("\n"));
-    if (r.status) bad++;
-  }
-  process.exit(bad ? 1 : 0);
-}
-process.exit(fails.length ? 1 : 0);
+  const SH = require("./harness_shards.js");
+  const fastList = modList.filter(n => !TIERS.NIGHTLY_ONLY[n]), nightlyOnly = modList.filter(n => TIERS.NIGHTLY_ONLY[n]);
+  const W = Math.max(1, Math.floor(+(process.env.GATE_RUN_WORKERS || 6)));
+  console.log(`\n--run: the FAST tier -- ${fastList.length} module(s) in ${Math.min(W, fastList.length) || 0} worker(s)${nightlyOnly.length ? `; nightly only (not run here): ${nightlyOnly.join(", ")}` : ""}`);
+  if (!fastList.length) { console.log("--run: nothing in the fast tier answers to this change; the nightly run (scripts/nightly.sh, the full tier) is the full judge"); process.exit(0); }
+  const cost = n => (TIERS.FAST_COST && TIERS.FAST_COST[n]) || SH.COST[n] || SH.DEFAULT;
+  const pool = fastList.filter(n => !SH.SOLO.includes(n)).sort((x, y) => cost(y) - cost(x) || (x < y ? -1 : 1));
+  const solo = fastList.filter(n => SH.SOLO.includes(n));
+  const LOGS = path.join(ROOT, "evidence", "gate-run"); fs.mkdirSync(LOGS, { recursive: true });
+  const { spawn } = require("child_process");
+  const T0 = Date.now(), results = [];
+  const runOne = (n, port) => new Promise(resolve => {
+    const t = Date.now(), log = path.join(LOGS, n + ".txt"), fd = fs.openSync(log, "w");
+    const a = [path.join(__dirname, "run_module.js"), n].concat(SH.PERF_PARTS.includes(n) ? ["--perf=skip"] : []);
+    const kid = spawn(process.execPath, a, { cwd: ROOT, env: { ...process.env, HARNESS_TIER: "fast", PORT: String(port) }, stdio: ["ignore", fd, fd] });
+    kid.on("exit", code => {
+      fs.closeSync(fd);
+      const txt = fs.readFileSync(log, "utf8"), lines = txt.split("\n");
+      const pass = lines.filter(l => /^PASS /.test(l)).length, failed = lines.filter(l => /^FAIL /.test(l)), skips = lines.filter(l => l.startsWith("SKIP  ")).length;
+      const r = { n, code, pass, fail: failed.length, skips, s: (Date.now() - t) / 1000, failed, last: lines.filter(Boolean).slice(-1)[0] || "" };
+      if (pass + failed.length === 0) r.none = true;
+      results.push(r);
+      console.log(`${r.code || r.none ? "FAIL" : "ok  "} ${n}: ${pass} passed, ${failed.length} failed${skips ? `, ${skips} group(s) left to the nightly` : ""} (${(r.s / 60).toFixed(1)} min${r.none ? "; RAN NO CHECK -- a fast tier must run at least one" : ""}) at ${((Date.now() - T0) / 60000).toFixed(1)} min`);
+      for (const l of failed) console.log("    " + l.slice(0, 400));
+      resolve();
+    });
+  });
+  const BASE = 8191;
+  const portFree = port => new Promise(res => { const req = require("http").get(`http://127.0.0.1:${port}/`, r => { r.resume(); res(false); }); req.on("error", () => res(true)); });
+  (async () => {
+    for (let k = 0; k < W; k++) if (!(await portFree(BASE + k))) { console.error(`--run: port ${BASE + k} is already serving something; stop it first.`); process.exit(2); }
+    const queue = pool.slice();
+    await Promise.all(Array.from({ length: Math.min(W, queue.length) }, async (_, k) => { while (queue.length) await runOne(queue.shift(), BASE + k); }));
+    for (const n of solo) await runOne(n, BASE);   // (alone: they judge frames, as the harness's solo phase)
+    // a module whose ONLY failure is its page never loading under the workers' load (page.goto timed out) is the machine,
+    // not the game: it runs once more, alone, and that run is its verdict (said in the output; any other failure stands)
+    for (const r of results.slice()) {
+      if (!(r.fail && r.failed.every(l => /page\.goto: Timeout/.test(l)))) continue;
+      console.log(`--run: ${r.n}'s page never loaded under load (page.goto timed out) -- running it once more, alone`);
+      results.splice(results.indexOf(r), 1); await runOne(r.n, BASE);
+    }
+    const wall = (Date.now() - T0) / 60000, bad = results.filter(r => r.code || r.fail || r.none);
+    const P = results.reduce((a, r) => a + r.pass, 0), F = results.reduce((a, r) => a + r.fail, 0), S = results.reduce((a, r) => a + r.skips, 0);
+    console.log(`\nTIME  ${wall.toFixed(1)} min wall, ${results.length} module(s) in ${Math.min(W, pool.length)} worker(s)${solo.length ? ` then ${solo.length} alone` : ""}; slowest: ${results.slice().sort((x, y) => y.s - x.s).slice(0, 5).map(r => `${r.n} ${(r.s / 60).toFixed(1)}`).join(", ")} (logs evidence/gate-run/)`);
+    console.log(`--run (FAST tier): ${P}/${P + F} checks passed in ${results.length} module(s), ${S} slow group(s) left to the nightly${nightlyOnly.length ? `, ${nightlyOnly.length} module(s) nightly only` : ""}${bad.length ? ` -- ${bad.length} module(s) red: ${bad.map(r => r.n).join(", ")}` : ""}`);
+    console.log("--run is the fast tier only: the nightly run (scripts/nightly.sh: the full harness and the race sweep on main) is the full judge.");
+    process.exit(bad.length ? 1 : 0);
+  })();
+} else process.exit(fails.length ? 1 : 0);

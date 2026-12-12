@@ -2,7 +2,7 @@
 // THE SHUTTLE'S SECOND ACT, REBUILT (v240): DOCK AND UNLOAD AT THE STATION -- twelve steps on the mission kit, replacing
 // v237's dock under the same key and card (this module REWRITTEN: v237's DK rows kept, re-pointed or retired, below).
 // Checked the way he plays it -- by REAL touches on the glass (the satellite's player, shuttle_sat_checks.js satInstall),
-// four screens (the iPad both ways), the seat's window and the chase view, spawned as his card spawns him.
+// the iPad both ways (1024x768, 820x1180; the phones cut 2026-12-12), the seat's window and the chase view, spawned as his card spawns him.
 //   DA1  whole plays by a competent child: the twelve steps in order, one payoff, none by the help, no bang, the house up
 //        and steady, each payoff's sound once
 //   DA2  the four times (fastest, competent, slow, hands-off; hands-off EXACTLY the kit's sum); every passive interval
@@ -45,7 +45,7 @@
 //   DA28 (v240 r2) step 7: no closed hook under the hold ring once the hold has begun, at six and at all twelve
 //   DA30 (v240 r3) the shapes on the rack AS DRAWN (pixels read back); a bag released sits in its silhouette, clear of the hull
 //   DA31 (v240 r3) step 10: the berth's whole ring and the module unoccluded, in the picture
-//   DA32 (v240 r3) the act's camera never inside the station or his ship, any step, four screens; r2's [55,-100] found
+//   DA32 (v240 r3) the act's camera never inside the station or his ship, any step, the iPad both ways; r2's [55,-100] found
 //   DA33 (v240 r3) a finger carried over a step's end: the station in the picture while held, targets within passiveCapS
 //   DA34 (v240 r3, the parent's fade) the station's core, arms and panels whole again after step 10, the house, a bang
 //   DA29 (v240 r2) step 10: the berth's ring over the module's floor, a colour apart from the docking ring's; the ghost
@@ -59,6 +59,7 @@
 // DA18), DK7 (its house at six steps -- DA5), DK9 (the lift outside the hoop -- no hoop), DKT (-- DA17), DK18 (a drag after
 // the join -- DA6/DA7: his drag never turns the ship to the end).
 const { satInstall, satSetup } = require("./shuttle_sat_checks.js");
+const { fastSkip } = require("./harness_tiers.js");
 const { shmInstall } = require("./shuttle_mission_checks.js");
 
 function daInstall() {
@@ -228,16 +229,38 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
   await daSetup(page);
   await page.waitForFunction(() => { window.__lp.api.setVehicle("shuttle"); return modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready"; }, null, { timeout: 90000, polling: 250 }).catch(() => {});
   const ONLY = process.env.DK_ONLY ? process.env.DK_ONLY.split(",") : null;
+  // (2026-12-12, the parent's two tiers) the groups the FAST tier (gate.js --run, HARNESS_TIER=fast) leaves to the nightly
+  // run, each with why that is safe; it keeps DA1 (the act end to end), DA2, DA3, DA5-10, DA12, DA13, DA15-17, DA19, DA20,
+  // DA22, DA23, DK6, DK14, DK15, DA25
+  const FAST_SKIP = {
+    DA4: "five stalled minutes a step (stuck) -- the engine has no fail transition; DA5's house is the way out at every step per change",
+    DA11: "his ship and the module against the station's shapes, vertex by vertex -- a drawing check; DA1's plays dock without a bang per change",
+    DA14: "the noisy finger on six seeds -- the parent: noisy runs are nightly",
+    DA18: "each part's pixel floor and the payoffs unoccluded -- framing",
+    DA21: "the touch law's ring placement on every step -- framing; DA1's real-touch plays hit every target per change",
+    DK17: "the way home after a completed and a skipped act -- shuttle_home's hands-off flights land at every airport per change",
+    DA24: "the seat outside the act's window at every step -- a drawing check",
+    DA26: "step 1's station and path inside the picture -- framing",
+    DA27: "the handle ring round his cross -- a cue's look",
+    DA28: "no closed hook under the hold ring -- a cue's look",
+    DA29: "the berth's ring size and colour -- a cue's look",
+    DA30: "the rack's shapes as drawn, read back from the frame -- pixels",
+    DA31: "step 10's faded station, ray by ray -- the parent's fade, a drawing check",
+    DA32: "the camera never inside the station or the ship -- framing at every step's set framing",
+    DA33: "a finger held over a step's end keeps the station in the picture -- framing",
+    DA34: "the station whole before and after step 10's fade -- a drawing check",
+  };
   const sec = async (label, fn) => {
     if (ONLY && !ONLY.includes(label)) return;
+    if (FAST_SKIP[label] && fastSkip("shuttle_dock_checks", label, FAST_SKIP[label])) return;
     try { await fn(); } catch (e) { check(`shuttle dock ${label}: the section ran to its checks`, false, String(e && e.stack || e).slice(0, 500)); await page.evaluate(() => { window.__satH.up(); window.__lp.api.clearStick(); shm.off = false; mk.noLadder = false; window.__satH.shut(); }).catch(() => {}); }
     beat(label);
   };
-  const VP4 = [[390, 844], [844, 390], [1024, 768], [820, 1180]];
+  const VP4 = [[1024, 768], [820, 1180]];   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
   const ORDER = "approach,lock,park,flip,arc,cross,hooks,hatch,bell,module,bags,undock,done";
   const TK = await page.evaluate(() => JSON.parse(JSON.stringify(TUNE.shuttle.mission.dock)));
 
-  // ---- DA1. whole plays, four screens x both views ------------------------------------------------------------------
+  // ---- DA1. whole plays, the iPad both ways x both views ------------------------------------------------------------------
   await sec("DA1", async () => {
     const rows = [];
     for (const [w, h] of VP4) {
@@ -258,8 +281,8 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     await resize(page, 1024, 768);
     console.log("DA1 PLAYS\n" + rows.map(r => "  " + JSON.stringify(r)).join("\n"));
     const STRIPS = "0:0 1:1 2:2 3:3 4:4 5:5 6:6 7:7 8:8 9:9 10:10 11:11 11:12";
-    check("shuttle dock DA1: a competent child's whole play by real touches -- four screens (390x844, 844x390, 1024x768, 820x1180), from the seat and in chase: the twelve steps in order and done, none by the help, one payoff, the strip's current picture and its stars right at every step, no bang, nothing not-a-number, the house shown every frame and steady to the end",
-      rows.length === 8 && rows.every(r => r.fin && r.order === ORDER && r.strips === STRIPS && r.assisted === 0 && r.payoffs === 1 && r.mkSteps === 12 && r.bangs === 0 && r.nan === 0 && r.houseOff === 0 && r.calmOff === 0),
+    check("shuttle dock DA1: a competent child's whole play by real touches -- the iPad both ways (1024x768, 820x1180), from the seat and in chase: the twelve steps in order and done, none by the help, one payoff, the strip's current picture and its stars right at every step, no bang, nothing not-a-number, the house shown every frame and steady to the end",
+      rows.length === 4 && rows.every(r => r.fin && r.order === ORDER && r.strips === STRIPS && r.assisted === 0 && r.payoffs === 1 && r.mkSteps === 12 && r.bangs === 0 && r.nan === 0 && r.houseOff === 0 && r.calmOff === 0),
       JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, fin: r.fin, order: r.order === ORDER || r.order, strips: r.strips === STRIPS || r.strips, a: r.assisted, p: r.payoffs, n: r.mkSteps, b: r.bangs, ho: r.houseOff, calm: r.calmOff, steps: r.steps }))));
     check("shuttle dock DA1: each payoff sounds once a play -- the lamps' chime, the lock's, the park's note, the three shutters and the photos' chime, the arc's beep, the contact's clunk, the hooks' clicks and clunk, the hatch's whoosh, the bell's ding, the module's clunk, the bags' three pops and chime, the loop's whoosh and the souvenir's shutter",
       rows.every(r => r.sounds.lock === 1 && r.sounds.gong === 1 && r.sounds.pop === 3 && r.sounds.shutter === 4 && r.sounds.clunk === 3 && r.sounds.whoosh === 2 && r.sounds.click === TK.hooks.n && r.sounds.beep === 2 && r.sounds.chime === 3),
@@ -696,7 +719,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
   // ---- DA18 (A10). the floors on each part's own mesh; each payoff seen ----------------------------------------------
   await sec("DA18", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+    for (const [w, h] of VP4) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
         const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, out = { vp, chase, parts: {}, pays: {} };
@@ -743,9 +766,9 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     // bag's floor)
     const partsOk = (r, F) => r.parts.patch.every(p => p >= F.patch) && r.parts.hook >= F.hook && r.parts.cross >= F.cross && r.parts.wheel >= F.wheel && r.parts.module >= F.module && r.parts.bags.every(b => b >= F.bag) && r.parts.slots.every(b => b >= F.bag);
     console.log("DA18 FLOORS\n" + rows.map(r => `  ${r.vp} ${r.chase ? "chase" : "seat "} ${JSON.stringify(r.parts)}`).join("\n"));
-    check("shuttle dock DA18 (A10; v240 r2, every screen): each part he acts on, measured on its own mesh where he acts on it, is over the plan's floor (`floors`: patch 24, cross 34, hook 6, wheel 40, module 44, bag 28) on all four screens, seat and chase -- each tile patch, his cross, each hook, the hatch's wheel, the module, each bag, each shape on the rack",
-      rows.length === 8 && TK.floorsShort === undefined && rows.every(r => partsOk(r, TK.floors)), JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, p: r.parts }))));
-    check("shuttle dock DA18 (A5; v240 r2): the three filled shapes on the rack drawn in the picture he can see, unoccluded, no glow over them -- four screens, seat and chase",
+    check("shuttle dock DA18 (A10; v240 r2, every screen): each part he acts on, measured on its own mesh where he acts on it, is over the plan's floor (`floors`: patch 24, cross 34, hook 6, wheel 40, module 44, bag 28) on all the iPad both ways, seat and chase -- each tile patch, his cross, each hook, the hatch's wheel, the module, each bag, each shape on the rack",
+      rows.length === 4 && TK.floorsShort === undefined && rows.every(r => partsOk(r, TK.floors)), JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, p: r.parts }))));
+    check("shuttle dock DA18 (A5; v240 r2): the three filled shapes on the rack drawn in the picture he can see, unoccluded, no glow over them -- the iPad both ways, seat and chase",
       rows.every(r => r.pays.slots.length === 3 && r.pays.slots.every(o => o.on && o.inRect && o.clear && !o.glow)), JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, s: r.pays.slots }))));
     check("shuttle dock DA18 (A10): each payoff in the clear picture and unoccluded at its frame -- the lock ring, the green box, the open hatch and its light, every window as it lights, the module docked, the whole station through the loop",
       rows.every(r => r.pays.lock.inRect && r.pays.box.inRect && r.pays.spill.inRect && r.pays.spill.clear && r.pays.module.inRect && r.pays.module.clear && r.pays.windows.split("/")[0] === r.pays.windows.split("/")[1] && r.pays.loop.split("/")[0] === r.pays.loop.split("/")[1]), JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, p: r.pays }))));
@@ -754,7 +777,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
   // ---- DA19 (A10). the hatch's curved track inside the picture; the ghost follows the curve ----------------------------
   await sec("DA19", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+    for (const [w, h] of VP4) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
         const A = window.__daH, H = window.__satH;
@@ -770,7 +793,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("DA19 " + JSON.stringify(rows));
-    check("shuttle dock DA19 (A10): the hatch's curved track lies wholly inside the picture he can see (both ends and every point along it, with its chevron's half-width), four screens, seat and chase; it is drawn as a curve (many segments); the ghost hand's pull follows the curve (never more than 12 px off it)",
+    check("shuttle dock DA19 (A10): the hatch's curved track lies wholly inside the picture he can see (both ends and every point along it, with its chevron's half-width), the iPad both ways, seat and chase; it is drawn as a curve (many segments); the ghost hand's pull follows the curve (never more than 12 px off it)",
       rows.every(r => r.n >= 10 && r.out === 0 && r.curved >= 10 && r.ghostOff <= 12), JSON.stringify(rows));
   });
 
@@ -814,7 +837,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     // (the park, step 3, and his cross, step 6, are dragged from anywhere: no ring, no target)
     const badOf = (a) => a.out.filter(o => o.bad.length || (o.minSep !== null && o.minSep < 2 * o.R) || (o.n === 3 || o.n === 6 ? o.nT !== 0 : o.nT < 1));
     console.log("DA21\n" + all.map(a => "  " + JSON.stringify({ vp: a.vp, bad: badOf(a) })).join("\n"));
-    check("shuttle dock DA21: every target of every step the act draws a ring for -- four screens, seat and chase -- its whole ring (the hit radius, over its floor) inside the picture he can see, clear of every button, the strip and the sight; more than one target, at least two radii apart",
+    check("shuttle dock DA21: every target of every step the act draws a ring for -- the iPad both ways, seat and chase -- its whole ring (the hit radius, over its floor) inside the picture he can see, clear of every button, the strip and the sight; more than one target, at least two radii apart",
       all.every(a => a.R >= a.floor && a.out.every(o => (o.n === 3 || o.n === 6 ? o.nT === 0 : o.nT >= 1) && o.bad.length === 0 && (o.minSep === null || o.minSep >= 2 * o.R))), JSON.stringify(all.map(a => ({ vp: a.vp, bad: badOf(a).slice(0, 6) }))));
   });
 
@@ -905,9 +928,9 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("DK14 " + JSON.stringify(rows));
-    check("shuttle dock DK14 (R4, re-pointed to the act): through the seat's mission window, at every one of the twelve steps, every target he touches (its ring's middle half) and the station's port lie above the dash line -- four screens (a dash line at the top of the screen IS seen to catch them: every sample has a target on the screen)",
+    check("shuttle dock DK14 (R4, re-pointed to the act): through the seat's mission window, at every one of the twelve steps, every target he touches (its ring's middle half) and the station's port lie above the dash line -- the iPad both ways (a dash line at the top of the screen IS seen to catch them: every sample has a target on the screen)",
       rows.every(r => r.under.length === 0 && Object.keys(r.steps).length === 12 && r.planted > 0), JSON.stringify(rows.map(r => ({ vp: r.vp, under: r.under, steps: Object.keys(r.steps).length }))));
-    check("shuttle dock DK14 (R4b): once the act is over and its window has shut, the house is shown again and pulsing -- four screens",
+    check("shuttle dock DK14 (R4b): once the act is over and its window has shut, the house is shown again and pulsing -- the iPad both ways",
       rows.every(r => r.house.shown && r.house.target === "house" && !r.house.calm && r.house.anim === "homePulse" && !r.house.win && r.house.camW === 0), JSON.stringify(rows.map(r => r.house)));
   });
 
@@ -1006,7 +1029,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("DA24 " + JSON.stringify(rows));
-    check("shuttle dock DA24 (v240, R1's coverage re-pointed): from the seat outside the act's window -- the house pressed at each of the twelve steps, and after a completed act -- nothing of his own body is drawn over the dash line, four screens (R1's scan, every quarter second); planted, his whole hull drawn in the seat and the eye tipped down over his nose, IS found",
+    check("shuttle dock DA24 (v240, R1's coverage re-pointed): from the seat outside the act's window -- the house pressed at each of the twelve steps, and after a completed act -- nothing of his own body is drawn over the dash line, the iPad both ways (R1's scan, every quarter second); planted, his whole hull drawn in the seat and the eye tipped down over his nose, IS found",
       rows.every(r => r.scanned >= 12 && r.bad.length === 0 && r.afterFin && r.planted > 0), JSON.stringify(rows));
   });
 
@@ -1016,7 +1039,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
   // every mesh with a blending mode, NormalBlending included. Here the frame is rendered and read back.)
   await sec("DA30", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+    for (const [w, h] of VP4) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
         const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, V = THREE.Vector3, out = { vp, chase };
@@ -1050,14 +1073,14 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("DA30 " + JSON.stringify(rows));
-    check("shuttle dock DA30 (v240 r3, A5; the critic): the three shapes on the rack AS DRAWN -- the rendered frame read back at each shape's place shows its own colour over most of its middle (idle, and dimmed but drawn while another bag is carried), each over the bag's floor (28 px; 40 on the iPad); a bag released on its shape sits in its silhouette (its middle inside the shape) and clear of the hull -- four screens, seat and chase",
-      rows.length === 8 && rows.every(r => r.idle.every(s => s.share >= 0.6 && s.px >= (Math.min(...r.vp.split("x").map(Number)) >= 700 ? 40 : TK.floors.bag)   /* (the iPad by its short side: by width >= 820 the landscape phone, 844 wide, was held to the iPad's floor -- a fix of this check after the run) */) && r.carried && r.carried.every(s => s.share >= 0.6) && r.sits.length === 3 && r.sits.every(s => s.in && s.off <= s.r && s.clearHull >= 0)), JSON.stringify(rows));
+    check("shuttle dock DA30 (v240 r3, A5; the critic): the three shapes on the rack AS DRAWN -- the rendered frame read back at each shape's place shows its own colour over most of its middle (idle, and dimmed but drawn while another bag is carried), each over the bag's floor (28 px; 40 on the iPad); a bag released on its shape sits in its silhouette (its middle inside the shape) and clear of the hull -- the iPad both ways, seat and chase",
+      rows.length === 4 && rows.every(r => r.idle.every(s => s.share >= 0.6 && s.px >= (Math.min(...r.vp.split("x").map(Number)) >= 700 ? 40 : TK.floors.bag)   /* (the iPad by its short side: by width >= 820 the landscape phone, 844 wide, was held to the iPad's floor -- a fix of this check after the run) */) && r.carried && r.carried.every(s => s.share >= 0.6) && r.sits.length === 3 && r.sits.every(s => s.in && s.off <= s.r && s.clearHull >= 0)), JSON.stringify(rows));
   });
 
   // ---- DA31 (v240 r3; the critic). step 10: the berth's whole ring and the module unoccluded ------------------------------
   await sec("DA31", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+    for (const [w, h] of VP4) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
         const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, V = THREE.Vector3, out = { vp, chase };
@@ -1090,8 +1113,8 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     await resize(page, 1024, 768);
     console.log("DA31 " + JSON.stringify(rows));
     const frac = (s) => +s.split("/")[0] / +s.split("/")[1], K_FADE_OP = await page.evaluate(() => TUNE.shuttle.mission.dock.wingFade.op);
-    check("shuttle dock DA31 (v240 r3; the critic; the parent's fade): step 10, once the station's core, arms and panels have faded (to `wingFade.op`, and see-through only at or under it) -- the berth's ring unoccluded round its WHOLE circle (rays to 16 points on it, none stopped by anything drawn but the arm and the module) and all of it in the picture, and the module unoccluded -- nothing of the station over any of its box's corners or its middle, and his own bay's sills over at most one of them -- four screens, seat and chase; and with the fade switched off the same rays find the ring hidden on every screen (the plant)",
-      rows.length === 8 && rows.every(r => r.op <= K_FADE_OP + 1e-3 && r.ring === "16/16" && r.ringIn === "16/16" && r.moduleSt === "9/9" && frac(r.module) >= 8 / 9 && frac(r.ringUnfaded) < 1), JSON.stringify(rows));
+    check("shuttle dock DA31 (v240 r3; the critic; the parent's fade): step 10, once the station's core, arms and panels have faded (to `wingFade.op`, and see-through only at or under it) -- the berth's ring unoccluded round its WHOLE circle (rays to 16 points on it, none stopped by anything drawn but the arm and the module) and all of it in the picture, and the module unoccluded -- nothing of the station over any of its box's corners or its middle, and his own bay's sills over at most one of them -- the iPad both ways, seat and chase; and with the fade switched off the same rays find the ring hidden on every screen (the plant)",
+      rows.length === 4 && rows.every(r => r.op <= K_FADE_OP + 1e-3 && r.ring === "16/16" && r.ringIn === "16/16" && r.moduleSt === "9/9" && frac(r.module) >= 8 / 9 && frac(r.ringUnfaded) < 1), JSON.stringify(rows));
   });
 
   // ---- DA34 (v240 r3, the parent's fade). the faded core, arms and panels whole again after step 10, the house and a bang ---
@@ -1127,7 +1150,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
   // ---- DA32 (v240 r3; the gap found in r2). the act's camera never inside the station or his ship, at any step's framing ---
   await sec("DA32", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+    for (const [w, h] of VP4) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       rows.push(await page.evaluate((vp) => {
         const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, V = THREE.Vector3, out = { vp, inside: [], n: 0 };
@@ -1150,14 +1173,14 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("DA32 " + JSON.stringify(rows));
-    check("shuttle dock DA32 (v240 r3): the act's camera is never inside the station or his ship (most rays out of the eye meeting a back face first) at any of the twelve steps' framings, four screens, seat and chase; an eye planted in the station's node IS found (seat and chase, every screen)",
-      rows.length === 4 && rows.every(r => r.n === 24 && r.inside.length === 0 && r.planted === 2), JSON.stringify(rows));
+    check("shuttle dock DA32 (v240 r3): the act's camera is never inside the station or his ship (most rays out of the eye meeting a back face first) at any of the twelve steps' framings, the iPad both ways, seat and chase; an eye planted in the station's node IS found (seat and chase, every screen)",
+      rows.length === 2 && rows.every(r => r.n === 24 && r.inside.length === 0 && r.planted === 2), JSON.stringify(rows));
   });
 
   // ---- DA33 (v240 r3). a finger carried over a step's end: what he sees while it is held, and the targets soon after it lifts
   await sec("DA33", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [1024, 768]]) {
+    for (const [w, h] of [[820, 1180], [1024, 768]]) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad) -- the portrait moved off the 390x844 phone
       await resize(page, w, h);
       rows.push(await page.evaluate((vp) => {
         const L = window.__lp, A = window.__daH, H = window.__satH, K = TUNE.shuttle.mission.dock, out = { vp, runs: [] };
@@ -1211,7 +1234,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
   // ---- DA26 (v240 r2). step 1: the station and the path's far end inside the picture he can see, from the first frame ----
   await sec("DA26", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+    for (const [w, h] of VP4) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       for (const chase of [false, true]) for (const held of [false, true]) rows.push(await page.evaluate(([chase, vp, held]) => {
         const L = window.__lp, A = window.__daH, H = window.__satH, out = { vp, chase, held, n: 0, bad: 0, first: null, small: 0, minPx: 1e9 };
@@ -1236,14 +1259,14 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("DA26 " + JSON.stringify(rows));
-    check("shuttle dock DA26 (v240 r2, the critic): step 1 -- the station (its dot at the start) and the path's far end inside the picture he can see (below the strip, inside the dials and the frame) on every frame from the step's first, 3 s, four screens, seat and chase; (v240 r3) and on every one of those frames something to aim at at least `approach.aimPx` (60 px) -- the station itself or its glowing marker; and all of it again with a finger already down as orbit begins",
-      rows.length === 16 && rows.every(r => r.n >= 100 && r.bad === 0 && r.small === 0), JSON.stringify(rows));
+    check("shuttle dock DA26 (v240 r2, the critic): step 1 -- the station (its dot at the start) and the path's far end inside the picture he can see (below the strip, inside the dials and the frame) on every frame from the step's first, 3 s, the iPad both ways, seat and chase; (v240 r3) and on every one of those frames something to aim at at least `approach.aimPx` (60 px) -- the station itself or its glowing marker; and all of it again with a finger already down as orbit begins",
+      rows.length === 8 && rows.every(r => r.n >= 100 && r.bad === 0 && r.small === 0), JSON.stringify(rows));
   });
 
   // ---- DA27 (v240 r2). step 6: a handle ring on his cross; snapped, his cross on the station's -----------------------------
   await sec("DA27", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+    for (const [w, h] of VP4) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       rows.push(await page.evaluate((vp) => {
         const L = window.__lp, A = window.__daH, H = window.__satH, K = TUNE.shuttle.mission.dock.cross, out = { vp };
@@ -1261,14 +1284,14 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("DA27 " + JSON.stringify(rows));
-    check("shuttle dock DA27 (v240 r2): step 6 -- a handle ring drawn round his yellow cross (centred on it, wider than it), as on every other drag in the act; and snapped, his cross sits on the station's cross within 3 px -- four screens",
-      rows.length === 4 && rows.every(r => r.ring && r.ring.on && r.ring.off <= 2 && r.ring.w > r.ring.crossW && r.snapped && r.d >= 0 && r.d <= 3), JSON.stringify(rows));
+    check("shuttle dock DA27 (v240 r2): step 6 -- a handle ring drawn round his yellow cross (centred on it, wider than it), as on every other drag in the act; and snapped, his cross sits on the station's cross within 3 px -- the iPad both ways",
+      rows.length === 2 && rows.every(r => r.ring && r.ring.on && r.ring.off <= 2 && r.ring.w > r.ring.crossW && r.snapped && r.d >= 0 && r.d <= 3), JSON.stringify(rows));
   });
 
   // ---- DA28 (v240 r2). step 7: the hooks read -- none under the hold ring once the hold has begun -------------------------
   await sec("DA28", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+    for (const [w, h] of VP4) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
         const A = window.__daH, H = window.__satH, K = TUNE.shuttle.mission.dock, out = { vp, chase };
@@ -1286,14 +1309,14 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     }
     await resize(page, 1024, 768);
     console.log("DA28 " + JSON.stringify(rows));
-    check("shuttle dock DA28 (v240 r2, the critic): step 7 -- once the hold has begun, no closed hook under the hold ring (its dark edge included), at six of twelve and at all twelve; four screens, seat and chase",
-      rows.length === 8 && rows.every(r => r.six.n === 0 && r.twelve.n === 0 && (!r.six.ring || r.six.closed >= 6)), JSON.stringify(rows));
+    check("shuttle dock DA28 (v240 r2, the critic): step 7 -- once the hold has begun, no closed hook under the hold ring (its dark edge included), at six of twelve and at all twelve; the iPad both ways, seat and chase",
+      rows.length === 4 && rows.every(r => r.six.n === 0 && r.twelve.n === 0 && (!r.six.ring || r.six.closed >= 6)), JSON.stringify(rows));
   });
 
   // ---- DA29 (v240 r2). step 10: the berth's ring seen; the ghost hand never covers the path --------------------------------
   await sec("DA29", async () => {
     const rows = [];
-    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+    for (const [w, h] of VP4) {   // (2026-12-12, the parent: the phones cut; he plays on the iPad)
       await resize(page, w, h);
       for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
         const H = window.__satH, A = window.__daH, K = TUNE.shuttle.mission.dock, out = { vp, chase };
@@ -1314,8 +1337,8 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
     console.log("DA29 " + JSON.stringify(rows));
     const C = TK.station.colors, apart = (a, b) => { const d = [16, 8, 0].map(s => ((a >> s) & 255) - ((b >> s) & 255)); return Math.hypot(...d) > 120; };
     const palette = Object.values(await page.evaluate(() => TUNE.palette));
-    check("shuttle dock DA29 (v240 r2, the critic): step 10 -- the berth's ring at least the module's floor across (44 px) on four screens, seat and chase, in a palette colour well apart from the docking ring's cyan and green; and the ghost hand never covers the whole path (the path drawn at least twice the hand)",
-      rows.length === 8 && rows.every(r => r.berthPx >= TK.floors.module && r.hand > 0 && r.path >= 2 * r.hand) && palette.includes(C.berth) && apart(C.berth, C.port) && apart(C.berth, C.lock) && apart(C.berth, 0x5ff1ff) && apart(C.berth, 0x36c46a), JSON.stringify({ rows, berth: C.berth.toString(16) }));
+    check("shuttle dock DA29 (v240 r2, the critic): step 10 -- the berth's ring at least the module's floor across (44 px) on the iPad both ways, seat and chase, in a palette colour well apart from the docking ring's cyan and green; and the ghost hand never covers the whole path (the path drawn at least twice the hand)",
+      rows.length === 4 && rows.every(r => r.berthPx >= TK.floors.module && r.hand > 0 && r.path >= 2 * r.hand) && palette.includes(C.berth) && apart(C.berth, C.port) && apart(C.berth, C.lock) && apart(C.berth, 0x5ff1ff) && apart(C.berth, 0x36c46a), JSON.stringify({ rows, berth: C.berth.toString(16) }));
   });
 
   check("shuttle dock: no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));

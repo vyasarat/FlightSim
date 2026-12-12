@@ -25,6 +25,7 @@
 //    or on a bridge (roadCrossings, streets.js).
 // ---------------------------------------------------------------------------
 const fs = require("fs"), path = require("path");
+const { fastSkip } = require("./harness_tiers.js");
 
 const VEHS = ["plane", "heli", "rocket", "car", "boat", "yacht", "rover", "drone"];
 const KINDS = ["building", "wall", "pillar", "tunnel", "portal", "ramp", "rock",
@@ -645,7 +646,7 @@ module.exports = async function solidityChecks({ newPage, check }) {
   // and rolling out; and its crawl is -1, so every cell is a crash. Each: the registry's own count goes up
   // (flags.solidHits "shuttle:<kind>:crash"), it bangs, the alarm sounds at least 0.5 s first, and it comes back on
   // its path; then the box is taken out of the registry.
-  {
+  if (!fastSkip("solidity_checks", "3d. the space shuttle's row (a box of every kind on the glide and rolling out)", "the 6-minute row; shuttle_round2's forced bangs and the field's walls guard the shuttle's bangs per change")) {
     const { page: p5 } = await newPage(1024, 768);
     const row = await p5.evaluate((KINDS) => {
       const L = window.__lp, st = L.state, out = [];

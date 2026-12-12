@@ -60,6 +60,7 @@
 // Alone: node scripts/run_module.js race_event_checks
 // ---------------------------------------------------------------------------
 const { oneRace } = require("./race_drive");
+const { fastSkip } = require("./harness_tiers.js");
 
 module.exports = async function raceEventChecks({ newPage, check }) {
   const J = x => JSON.stringify(x);
@@ -185,10 +186,12 @@ module.exports = async function raceEventChecks({ newPage, check }) {
              sledCounts: b.slC - a.slC, sledRuns: b.slR - a.slR, ls: a.lsPh + ">" + b.lsPh, sl: a.slPh + ">" + b.slPh,
              lsOwed: (a.lsPh === "count" ? 1 : 0) - (b.lsPh === "count" ? 1 : 0), slOwed: (a.slPh === "count" ? 1 : 0) - (b.slPh === "count" ? 1 : 0) };
   })));
-  const d = [];
-  for (const veh of ["car", "cybertruck", "corvette", "monster"]) { d.push(await oneRace(page, veh, 5200 + d.length, { track: "dunes", taps: true })); await countsOf("dunes", veh); }
-  const dOk = d.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.things.every_ >= 4 && r.things.every_ <= 10.5 && (r.things.kinds.train || 0) >= 3 && (r.things.kinds.boulders || 0) >= 3);
-  check(`race events: a whole race on the dunes with the noisy hand and random taps -- ${d.map(r => `${r.veh} came ${r.place}, the train under him ${r.things.kinds.train || 0}x, boulders ${r.things.kinds.boulders || 0}x, something every ${r.things.every_} s`).join("; ")}; ${d.reduce((s, r) => s + r.bangs, 0)} bangs, the longest stuck ${Math.max(...d.map(r => r.stuckMax))} s`, dOk, J(d));
+  if (!fastSkip("race_event_checks", "d. a whole race on the dunes with the noisy hand and random taps, every car", "a noisy drive: the parent's rule, nightly; the track's own event checks guard bang and stuck per change")) {
+    const d = [];
+    for (const veh of ["car", "cybertruck", "corvette", "monster"]) { d.push(await oneRace(page, veh, 5200 + d.length, { track: "dunes", taps: true })); await countsOf("dunes", veh); }
+    const dOk = d.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.things.every_ >= 4 && r.things.every_ <= 10.5 && (r.things.kinds.train || 0) >= 3 && (r.things.kinds.boulders || 0) >= 3);
+    check(`race events: a whole race on the dunes with the noisy hand and random taps -- ${d.map(r => `${r.veh} came ${r.place}, the train under him ${r.things.kinds.train || 0}x, boulders ${r.things.kinds.boulders || 0}x, something every ${r.things.every_} s`).join("; ")}; ${d.reduce((s, r) => s + r.bangs, 0)} bangs, the longest stuck ${Math.max(...d.map(r => r.stuckMax))} s`, dOk, J(d));
+  }
 
   // ---- e. nothing left
   const e = await page.evaluate(() => {
@@ -301,10 +304,12 @@ module.exports = async function raceEventChecks({ newPage, check }) {
     h.ski.air >= h.dune.air * 1.5 && h.ski.peak >= h.dune.peak * 1.5 && h.ski.landed >= 1 && h.bangs === 0, J(h));
 
   // ---- i. a whole race on the snow: the noisy hand and random taps, in every car
-  const i_ = [];
-  for (const veh of ["car", "cybertruck", "corvette", "monster"]) { i_.push(await oneRace(page, veh, 6200 + i_.length, { track: "snow", taps: true })); await countsOf("snow", veh); }
-  const iOk = i_.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.things.every_ >= 4 && r.things.every_ <= 10.5 && (r.things.kinds.snowballs || 0) >= 3 && (r.things.kinds.avalanche || 0) === 1 && (r.things.kinds.jump || 0) >= 3);
-  check(`race events: a whole race on the snow with the noisy hand and random taps -- ${i_.map(r => `${r.veh} came ${r.place}, snowballs ${r.things.kinds.snowballs || 0}x, the avalanche ${r.things.kinds.avalanche || 0}x, jumps ${r.things.kinds.jump || 0}x, something every ${r.things.every_} s`).join("; ")}; ${i_.reduce((s, r) => s + r.bangs, 0)} bangs, the longest stuck ${Math.max(...i_.map(r => r.stuckMax))} s`, iOk, J(i_));
+  if (!fastSkip("race_event_checks", "i. a whole race on the snow with the noisy hand and random taps, every car", "a noisy drive: the parent's rule, nightly; the track's own event checks guard bang and stuck per change")) {
+    const i_ = [];
+    for (const veh of ["car", "cybertruck", "corvette", "monster"]) { i_.push(await oneRace(page, veh, 6200 + i_.length, { track: "snow", taps: true })); await countsOf("snow", veh); }
+    const iOk = i_.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.things.every_ >= 4 && r.things.every_ <= 10.5 && (r.things.kinds.snowballs || 0) >= 3 && (r.things.kinds.avalanche || 0) === 1 && (r.things.kinds.jump || 0) >= 3);
+    check(`race events: a whole race on the snow with the noisy hand and random taps -- ${i_.map(r => `${r.veh} came ${r.place}, snowballs ${r.things.kinds.snowballs || 0}x, the avalanche ${r.things.kinds.avalanche || 0}x, jumps ${r.things.kinds.jump || 0}x, something every ${r.things.every_} s`).join("; ")}; ${i_.reduce((s, r) => s + r.bangs, 0)} bangs, the longest stuck ${Math.max(...i_.map(r => r.stuckMax))} s`, iOk, J(i_));
+  }
 
   // ---- j. the waves: up over the road as he comes, never the inland lane; slowed in one, never stopped
   const jw = await page.evaluate(() => {
@@ -383,10 +388,12 @@ module.exports = async function raceEventChecks({ newPage, check }) {
     k.held.shots >= 4 && k.held.landed >= 4 && k.held.unseen === 0 && k.dodged.unseen === 0 && k.held.warned >= 1.5 && k.dodged.warned >= 1.5 && k.held.spins >= 1 && k.dodged.spins === 0 && k.dodged.shots >= 4 && k.rivalHits >= 1, J(k));
 
   // ---- l. a whole race on the beach: the noisy hand and random taps, in every car
-  const l = [];
-  for (const veh of ["car", "cybertruck", "corvette", "monster"]) l.push(await oneRace(page, veh, 7200 + l.length, { track: "beach", taps: true }));
-  const lOk = l.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.things.every_ >= 4 && r.things.every_ <= 10.5 && (r.things.kinds.wave || 0) >= 6 && (r.things.kinds.cannon || 0) >= 6);
-  check(`race events: a whole race on the beach with the noisy hand and random taps -- ${l.map(r => `${r.veh} came ${r.place}, waves ${r.things.kinds.wave || 0}x, the ship's shots ${r.things.kinds.cannon || 0}x, something every ${r.things.every_} s`).join("; ")}; ${l.reduce((s, r) => s + r.bangs, 0)} bangs, the longest stuck ${Math.max(...l.map(r => r.stuckMax))} s`, lOk, J(l));
+  if (!fastSkip("race_event_checks", "l. a whole race on the beach with the noisy hand and random taps, every car", "a noisy drive: the parent's rule, nightly; the track's own event checks guard bang and stuck per change")) {
+    const l = [];
+    for (const veh of ["car", "cybertruck", "corvette", "monster"]) l.push(await oneRace(page, veh, 7200 + l.length, { track: "beach", taps: true }));
+    const lOk = l.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.things.every_ >= 4 && r.things.every_ <= 10.5 && (r.things.kinds.wave || 0) >= 6 && (r.things.kinds.cannon || 0) >= 6);
+    check(`race events: a whole race on the beach with the noisy hand and random taps -- ${l.map(r => `${r.veh} came ${r.place}, waves ${r.things.kinds.wave || 0}x, the ship's shots ${r.things.kinds.cannon || 0}x, something every ${r.things.every_} s`).join("; ")}; ${l.reduce((s, r) => s + r.bangs, 0)} bangs, the longest stuck ${Math.max(...l.map(r => r.stuckMax))} s`, lOk, J(l));
+  }
 
   // ---- m. nothing left on the beach
   const mb = await page.evaluate(() => {
@@ -471,10 +478,12 @@ module.exports = async function raceEventChecks({ newPage, check }) {
     o.free.gusts >= 1 && o.free.warnS >= 1 && o.free.drift > 3 && o.free.atBarrier > 0.5 && o.free.edgeMax <= o.free.lim + 0.01 && o.free.rivalDrift > 3 && o.held.drift < 2 && o.free.bangs === 0 && o.held.bangs === 0, J(o));
 
   // ---- p. a whole race on the sky road: the noisy hand and random taps, in every car
-  const p_ = [];
-  for (const veh of ["car", "cybertruck", "corvette", "monster"]) { p_.push(await oneRace(page, veh, 8200 + p_.length, { track: "sky", taps: true })); await countsOf("sky", veh); }
-  const pOk = p_.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.things.every_ >= 4 && r.things.every_ <= 10.5 && (r.things.kinds.gust || 0) >= 5) && p_.reduce((a, r) => a + (r.things.kinds.ring || 0), 0) >= 4;
-  check(`race events: a whole race on the sky road with the noisy hand and random taps -- ${p_.map(r => `${r.veh} came ${r.place}, gusts ${r.things.kinds.gust || 0}x, rings ${r.things.kinds.ring || 0}x, something every ${r.things.every_} s`).join("; ")}; ${p_.reduce((s, r) => s + r.bangs, 0)} bangs, the longest stuck ${Math.max(...p_.map(r => r.stuckMax))} s`, pOk, J(p_));
+  if (!fastSkip("race_event_checks", "p. a whole race on the sky road with the noisy hand and random taps, every car", "a noisy drive: the parent's rule, nightly; the track's own event checks guard bang and stuck per change")) {
+    const p_ = [];
+    for (const veh of ["car", "cybertruck", "corvette", "monster"]) { p_.push(await oneRace(page, veh, 8200 + p_.length, { track: "sky", taps: true })); await countsOf("sky", veh); }
+    const pOk = p_.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.things.every_ >= 4 && r.things.every_ <= 10.5 && (r.things.kinds.gust || 0) >= 5) && p_.reduce((a, r) => a + (r.things.kinds.ring || 0), 0) >= 4;
+    check(`race events: a whole race on the sky road with the noisy hand and random taps -- ${p_.map(r => `${r.veh} came ${r.place}, gusts ${r.things.kinds.gust || 0}x, rings ${r.things.kinds.ring || 0}x, something every ${r.things.every_} s`).join("; ")}; ${p_.reduce((s, r) => s + r.bangs, 0)} bangs, the longest stuck ${Math.max(...p_.map(r => r.stuckMax))} s`, pOk, J(p_));
+  }
 
   // ---- (v230, Q-33 c) a count INSIDE a race is never cut: through each of d's, i's and p's whole races (every car,
   // from the race's start to its podium) no set-piece's count stood down -- for being out of its sight (countAway)
@@ -483,6 +492,8 @@ module.exports = async function raceEventChecks({ newPage, check }) {
   // road, the sled on the dunes: at least one each, or the check saw nothing.
   {
     await page.evaluate(() => { if (window.__rcReal) { window.__lp.rcStartRace = window.__rcReal; window.__rcReal = null; } });
+    // (it reads d's, i's and p's noisy races, which the fast tier leaves to the nightly)
+    if (!fastSkip("race_event_checks", "(v230, Q-33 c) a set-piece's count inside a race is never cut", "it judges the noisy-hand races d, i and p, which run nightly")) {
     const bad = [];
     for (const [track, rs] of Object.entries(inRace)) for (const r of rs) {
       if (!r.from) { bad.push(`${track}/${r.veh}: the race's start not seen`); continue; }
@@ -494,6 +505,7 @@ module.exports = async function raceEventChecks({ newPage, check }) {
     const each = { snow: inRace.snow.reduce((a, r) => a + r.lsCounts, 0), sky: inRace.sky.reduce((a, r) => a + r.lsCounts, 0), dunes: sledN };
     check(`race events (v230, Q-33 c): a set-piece's count inside a race is never cut -- through every car's whole race on the snow (the launch pad counted ${each.snow}x), the sky road (${each.sky}x) and the dunes (the rocket sled ${each.dunes}x), no stand-down (countAway, the pad's, the sled's: 0) and every count that started reached its launch or run`,
       bad.length === 0 && each.snow >= 1 && each.sky >= 1 && each.dunes >= 1 && padN >= 2, J({ bad, inRace }));
+    }
   }
 
   // ---- q. nothing left on the sky road
@@ -574,10 +586,12 @@ module.exports = async function raceEventChecks({ newPage, check }) {
     sr.stunt.air >= sr.dune.air * 1.5 && sr.stunt.peak >= sr.dune.peak * 1.5 && sr.stunt.landed >= 1 && sr.stunt.bangs === 0, J(sr));
 
   // ---- t. a whole race on the oval: the noisy hand and random taps, in every car -- round the loop every lap
-  const t_ = [];
-  for (const veh of ["car", "cybertruck", "corvette", "monster"]) t_.push(await oneRace(page, veh, 9200 + t_.length, { track: "oval", taps: true }));
-  const tOk = t_.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.things.every_ >= 4 && r.things.every_ <= 10.5 && (r.things.kinds.loop || 0) === 3 && (r.things.kinds.jump || 0) >= 3);
-  check(`race events: a whole race on the oval with the noisy hand and random taps -- ${t_.map(r => `${r.veh} came ${r.place}, the loop ${r.things.kinds.loop || 0}x, jumps ${r.things.kinds.jump || 0}x, something every ${r.things.every_} s`).join("; ")}; ${t_.reduce((s, r) => s + r.bangs, 0)} bangs, the longest stuck ${Math.max(...t_.map(r => r.stuckMax))} s`, tOk, J(t_));
+  if (!fastSkip("race_event_checks", "t. a whole race on the oval with the noisy hand and random taps, every car", "a noisy drive: the parent's rule, nightly; the track's own event checks guard bang and stuck per change")) {
+    const t_ = [];
+    for (const veh of ["car", "cybertruck", "corvette", "monster"]) t_.push(await oneRace(page, veh, 9200 + t_.length, { track: "oval", taps: true }));
+    const tOk = t_.every(r => r.podium && r.bangs === 0 && r.stuck === 0 && r.stuckMax <= 2 && r.things.every_ >= 4 && r.things.every_ <= 10.5 && (r.things.kinds.loop || 0) === 3 && (r.things.kinds.jump || 0) >= 3);
+    check(`race events: a whole race on the oval with the noisy hand and random taps -- ${t_.map(r => `${r.veh} came ${r.place}, the loop ${r.things.kinds.loop || 0}x, jumps ${r.things.kinds.jump || 0}x, something every ${r.things.every_} s`).join("; ")}; ${t_.reduce((s, r) => s + r.bangs, 0)} bangs, the longest stuck ${Math.max(...t_.map(r => r.stuckMax))} s`, tOk, J(t_));
+  }
 
   // ---- v. (v194) the rocket start: his finger down from the first red lamp to green goes off the line ahead of a
   //         finger that lifted on the way; nothing lost either way

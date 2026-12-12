@@ -29,6 +29,8 @@ const { launch, serve } = require("./art_rig.js");
   // (SPEED) the module's GL: HARNESS_GL (harness_gl.js), the pixel and timing modules kept on SwiftShader
   const gl = require("./harness_gl.js").glFor(name);
   if (gl !== "swiftshader") console.log(`INFO  GL: ${gl} (HARNESS_GL)`);
+  // (2026-12-12) HARNESS_TIER=fast: the module's fast tier (harness_tiers.js), as gate.js --run runs it
+  if (require("./harness_tiers.js").tier() === "fast") console.log("INFO  tier: FAST (HARNESS_TIER=fast) -- the groups it leaves to the nightly print SKIP lines");
   const port = +(process.env.PORT || 8191), srv = serve(root, port), browser = await launch(gl);
   // (SPEED, step A) HARNESS_PROFILE=1: where the wall clock goes (harness_profile.js); nothing the module sees changes
   const PROF = process.env.HARNESS_PROFILE ? require("./harness_profile.js") : null, prof = PROF && PROF.makeProfile();

@@ -41,8 +41,8 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
    `PLAYTEST.md`.
 2. **Build** with one subagent, check first. Every number goes in `TUNE`. Work on `cockpit-3d`.
    Bump `CACHE_NAME` in `cockpit/sw.js` and write the `CHANGELOG.md` paragraph.
-3. **Gate**: `node scripts/gate.js` (one second; it is also the Stop hook), then
-   `node scripts/gate.js --run` (only the modules the changed files map to).
+3. **Gate**: `node scripts/gate.js` (one second; the Stop hook), then `node scripts/gate.js --run`: the
+   mapped modules' FAST tier, parallel, <20 min (`harness_tiers.js`; slow, noisy and unplayed: nightly).
 4. **One review round**: `law-reviewer` on the diff and `render-critic` on renders, together, iPad
    only (1024x768 and 820x1180). A finding **blocks only** if it is a crash or throw, a way to get
    stuck, visible text, a bang with no warning, or something that hides his vehicle. Everything
@@ -65,7 +65,7 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
 ## Running things
 
 - Harness: `CHROME_HEADLESS_SHELL=… NODE_PATH=… node scripts/headless_test.js > file 2>&1`
-  (about 60 min; the paths are in memory). One module: `node scripts/run_module.js <name>`.
+  (the FULL tier, about 60 min, nightly; paths in memory). One module: `node scripts/run_module.js <name>`.
 - Long runs go in the background with output to a file; one browser job at a time.
 - Game code never times off `performance.now()` (the harness stubs rAF). A check that passes
   alone but fails in the full run is a harness bug: something carried over on the page.
