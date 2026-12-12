@@ -1662,7 +1662,9 @@ async function shuttleRound2Pictures({ newPage, check }) {
       // (v239, EDITED: flown on the dock -- the satellite rebuilt long has its window open from the first frame of orbit,
       // so its orbit has no seat frame outside the window to scan; the dock's orbit before its doors does, as v238's did)
       const chosen0 = shm.chosen, stored0 = (() => { try { return localStorage.getItem("lp.mission"); } catch (e) { return null; } })();
-      shmChoose("dock");
+      // (v240, EDITED: the dock rebuilt as an act has its window open from orbit's first frame too -- flown with no mission,
+      // shm.off, the harness's switch, so its orbit has seat frames outside the window to scan; put back after)
+      shmChoose("dock"); shm.off = true;
       let touchedOnce = false, f = 0;
       const dt = 1 / 60;
       for (f = 0; f < 60 * 400; f++) {
@@ -1726,7 +1728,7 @@ async function shuttleRound2Pictures({ newPage, check }) {
         }
       }
       L.api.clearStick();
-      shm.chosen = chosen0; try { if (stored0 === null) localStorage.removeItem("lp.mission"); else localStorage.setItem("lp.mission", stored0); } catch (e) {}   // (the card as it was)
+      shm.off = false; shm.chosen = chosen0; try { if (stored0 === null) localStorage.removeItem("lp.mission"); else localStorage.setItem("lp.mission", stored0); } catch (e) {}   // (the card as it was)
       for (const k of ["outBoost", "canopiesOut", "outTank", "tankApart", "tankWin", "burnSeen", "chuteSeen"]) out[k] = +out[k].toFixed(2);
       out.frames = f;
       return out;
@@ -1736,8 +1738,9 @@ async function shuttleRound2Pictures({ newPage, check }) {
   await page.evaluate(() => window.dispatchEvent(new Event("resize")));
   console.log("SHUTTLE PICTURES (round 2)\n" + rows.map(r => "  " + JSON.stringify(r)).join("\n"));
   const seat = rows.filter(r => !r.chase), chase = rows.filter(r => r.chase);
-  check("shuttle R1 (v239, EDITED: flown on the dock): from the seat none of his own body is drawn over the dash line in any phase, from the pad to the pad -- portrait and landscape (a cabin scan by projection, every quarter second; the mission's window, which looks at his bay on purpose, is left out and counted)",
-    seat.every(r => Object.keys(r.standing).length === 0 && r.missionWin > 0 && ["pad", "count", "climb", "coast", "orbit", "turn", "burn", "reentry", "glide", "final", "rollout", "stopped"].every(ph => r.scanned[ph] > 0)),
+  check("shuttle R1 (v239, EDITED: flown on the dock; v240, EDITED: flown with no mission -- the dock's act opens its window from orbit's first frame too): from the seat none of his own body is drawn over the dash line in any phase, from the pad to the pad -- portrait and landscape (a cabin scan by projection, every quarter second; the mission's window, which looks at his bay on purpose, is left out and counted -- v240: none, flown with no mission)",
+    // (v240, EDITED: flown with no mission there is no mission's window -- none left out, every orbit frame scanned)
+    seat.every(r => Object.keys(r.standing).length === 0 && !(r.missionWin > 0) && ["pad", "count", "climb", "coast", "orbit", "turn", "burn", "reentry", "glide", "final", "rollout", "stopped"].every(ph => r.scanned[ph] > 0)),
     JSON.stringify(seat.map(r => ({ vp: r.vp, standing: r.standing, scanned: r.scanned, missionWin: r.missionWin }))));
   check("shuttle R2: from the seat he sees the launch go UP (the seat looks >= 45 deg up through the first 6 s of the climb); it steps outside for the boosters " +
     "(both canopies in the picture >= 2 s) and the tank, and is back in the seat after -- a new touch ends the tank's beat at once",

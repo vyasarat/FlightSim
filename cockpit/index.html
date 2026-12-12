@@ -694,6 +694,7 @@
     opacity: 0; transition: opacity .18s ease-out;
   }
   #bigNum.on { opacity: .96; }
+  #bigNum.mkNum { -webkit-text-stroke: 5px #10141b; paint-order: stroke fill; }   /* (v240, note f) the mission kit's 3-2-1: a dark outline, read over anything */
   #bigNum.sky { top: 22%; }    /* the point-at set-pieces (launchsite.js, rocketsled.js, ...): up in the sky, off the thing it is counting down */
   #bigNum.race { top: 41%; font-size: clamp(80px, 15vh, 160px); }   /* the race's count: under the lamps (v201: they hang lower now, in the glass), over the car ahead, both ways up */
   #bigNum.beat { animation: numBeat .5s ease-out; }
@@ -1009,6 +1010,8 @@
   #mkCueTo .socket { fill: rgba(95,241,255,.14); stroke: #5ff1ff; stroke-width: 6px; stroke-dasharray: 12 8; }
   #mkCueTo .handle .hb { fill: #f2f4f7; stroke: #23282f; stroke-width: 4px; }
   #mkCueTo .handle .hd { fill: #5ff1ff; stroke: #23282f; stroke-width: 3px; }
+  #mkCueTo .handle.ring .hb { fill: none; stroke: #f2f4f7; stroke-width: 3px; }
+  #mkCueTo .handle.ring .hd { display: none; }
   #mkCueDest .bull { fill: none; stroke: #5ff1ff; stroke-width: 7px; }
   #mkCueDest .bull + .bull { fill: #5ff1ff; stroke: #0f1218; stroke-width: 3px; }
   #mkSight .bg { fill: rgba(10,18,32,.62); stroke: #f2f4f7; stroke-width: 5; }
@@ -1022,8 +1025,20 @@
   #mkSight .mark .hb { fill: #f2f4f7; stroke: #23282f; stroke-width: 4px; }
   #mkSight .mark .hd { fill: #5ff1ff; stroke: #23282f; stroke-width: 3px; }
   #mkSight.green .mark .hd { fill: #36c46a; }
+  /* (v240) the dock's sight: the station's cross (white) in the middle, his cross (yellow, green while it creeps); no knob, no snares */
+  #mkSight .stX, #mkSight .hx { display: none; }
+  #mkSight.dock .stX, #mkSight.dock .hx { display: inline; }
+  #mkSight.dock .snares, #mkSight.dock .mark { display: none; }
+  #mkSight .stX .xE { stroke: #0f1218; stroke-width: 16; stroke-linecap: round; fill: none; }
+  #mkSight .stX .xL { stroke: #f2f4f7; stroke-width: 8; stroke-linecap: round; fill: none; }
+  #mkSight .hx .xE { stroke: #0f1218; stroke-width: 30; stroke-linecap: round; fill: none; }
+  #mkSight .hx .xL { stroke: #ffd23e; stroke-width: 18; stroke-linecap: round; fill: none; }
+  #mkSight.green .hx .xL { stroke: #36c46a; }
+  /* (v240 r2) a handle ring round his cross, as on every other drag in the act */
+  #mkSight .hx .hr { fill: none; stroke: #f2f4f7; stroke-width: 3px; }
   #mkGhost .rip { fill: none; stroke: #f2f4f7; stroke-width: 4; }
   #mkGhost .trail { fill: none; stroke: rgba(242,244,247,.7); stroke-width: 6; stroke-dasharray: 2 12; stroke-linecap: round; }
+  #mkGhost .trail.fill { stroke: rgba(255,210,62,.6); stroke-width: 10; stroke-dasharray: none; }
   #progressStrip .rail {
     position: absolute;
     top: 12px; left: 0; right: 0;
@@ -1238,6 +1253,8 @@
     <circle class="bigEdge" r="30"/><circle class="big" r="30"/>
     <g class="snares"><path d="M0 -44 Q30 -40 40 -14"/><path d="M38 22 Q28 46 0 46"/><path d="M-38 22 Q-46 -6 -26 -36"/></g>
     <g class="mark"><circle class="hb" r="20" vector-effect="non-scaling-stroke"/><circle class="hd" r="8" vector-effect="non-scaling-stroke"/></g>
+    <g class="stX"><path class="xE" d="M0 -34 V34 M-34 0 H34"/><path class="xL" d="M0 -34 V34 M-34 0 H34"/></g>
+    <g class="hx"><circle class="hr" r="74" vector-effect="non-scaling-stroke"/><path class="xE" d="M0 -50 V50 M-50 0 H50"/><path class="xL" d="M0 -50 V50 M-50 0 H50"/></g>
   </g>
   <g id="mkGhost" class="mkHidden"><path class="trail" d="M0 0"/><circle class="rip" r="10"/><g class="hand"><path transform="translate(0 8)" d="M-8 0 Q-8 -8 0 -8 Q8 -8 8 0 L8 34 L26 30 Q36 30 36 40 L36 70 Q36 92 14 92 L-6 92 Q-24 92 -28 74 L-36 46 Q-38 38 -30 36 Q-22 34 -18 44 L-8 56 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="5" stroke-linejoin="round"/></g></g>
 </svg>

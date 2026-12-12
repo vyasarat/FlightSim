@@ -151,9 +151,10 @@ const MODES = [
   { id: "shuttleSat10Count", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the 3-2-1 counting under his finger on the satellite (v239)" },
   { id: "shuttleSatLit", kind: "shuttle", card: "shuttle", say: "the space shuttle's satellite: the booster climbing away, the picture arriving on the control screen (v239)" },
   // (v237) its second mission, the dock: slid under the station (the drawn offset on), rising the last metres, docked and lit
-  { id: "shuttleDockAim",  kind: "shuttle", card: "shuttle",     say: "the space shuttle's dock: slid under the station, the hoop up (v237)" },
-  { id: "shuttleDockJoin", kind: "shuttle", card: "shuttle",     say: "the space shuttle's dock: rising the last metres to the port (v237)" },
-  { id: "shuttleDockLit",  kind: "shuttle", card: "shuttle",     say: "the space shuttle's dock at its payoff: docked, the sparks, the station lighting up (v237)" },
+  { id: "shuttleDockAim",  kind: "shuttle", card: "shuttle",     say: "the space shuttle's dock act (v240, re-pointed): parking, slid part way to the box" },
+  { id: "shuttleDockJoin", kind: "shuttle", card: "shuttle",     say: "the space shuttle's dock act (v240, re-pointed): the crosses snapped, creeping in to the port" },
+  { id: "shuttleDockLit",  kind: "shuttle", card: "shuttle",     say: "the space shuttle's dock act (v240, re-pointed): the bell rung, the station's windows lighting up" },
+  { id: "shuttleDockMod",  kind: "shuttle", card: "shuttle",     say: "the space shuttle's dock act (v240 r3): step 10, the station's core and arms faded see-through over the berth" },
   // (v235) the way home: the burn tail-first, re-entry glowing, the glide among its rings, the roll-out with its chute
   { id: "shuttleBurn",  kind: "shuttle",   card: "shuttle",     say: "the space shuttle on the way home, tail-first, its engines firing (v235)" },
   { id: "shuttleReentry", kind: "shuttle", card: "shuttle",     say: "the space shuttle re-entering, its belly glowing, the roar up (v235)" },
@@ -188,6 +189,7 @@ const NO_OWN_TONE = {
   shuttleDockAim: "in orbit, the engines cut: the dock's sounds are one-shots (the clunk, the chime) and none holds a tone (shuttlemission.js)",
   shuttleDockJoin: "in orbit, the engines cut: the dock's sounds are one-shots (the clunk, the chime) and none holds a tone (shuttlemission.js)",
   shuttleDockLit: "in orbit, the engines cut: the dock's sounds are one-shots (the clunk, the chime) and none holds a tone (shuttlemission.js)",
+  shuttleDockMod: "in orbit, the engines cut: the dock's sounds are one-shots (the clunk, the chime) and none holds a tone (shuttlemission.js)",
 };
 // contract rows with no matrix row, and why (none today: the check below turns a new contract row red)
 const LEFT_OUT = {};
@@ -290,6 +292,7 @@ const KNOWN = {
   "shuttleDockAim/bang:mid/model/his model hidden": REASSEMBLY_FRAME,      // (v237: the orbit's own blink, the dock on)
   "shuttleDockJoin/bang:mid/model/his model hidden": REASSEMBLY_FRAME,     // (v237: the orbit's own blink, the dock on)
   "shuttleDockLit/bang:mid/model/his model hidden": REASSEMBLY_FRAME,      // (v237: the orbit's own blink, the dock on)
+  "shuttleDockMod/bang:mid/model/his model hidden": REASSEMBLY_FRAME,      // (v240 r3: as the dock's other rows)
   "shuttleBurn/bang:mid/model/his model hidden": REASSEMBLY_FRAME,    // (v235 the way home: the same blink)
   "shuttleReentry/bang:mid/model/his model hidden": REASSEMBLY_FRAME, // (v235 the way home: the same blink)
   "shuttleGlide/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235 the way home: the same blink)
@@ -325,13 +328,14 @@ const NA_PIN = {
     "shuttleDockAim/eject", "shuttleDockAim/globe", "shuttleDockAim/own", "shuttleDockAim/race",
     "shuttleDockJoin/eject", "shuttleDockJoin/globe", "shuttleDockJoin/own", "shuttleDockJoin/race",
     "shuttleDockLit/eject", "shuttleDockLit/globe", "shuttleDockLit/own", "shuttleDockLit/race",
+    "shuttleDockMod/eject", "shuttleDockMod/globe", "shuttleDockMod/own", "shuttleDockMod/race",
     "shuttleBurn/eject", "shuttleBurn/globe", "shuttleBurn/own", "shuttleBurn/race", "shuttleGlide/eject", "shuttleGlide/globe", "shuttleGlide/own", "shuttleGlide/race",
     "shuttleReentry/eject", "shuttleReentry/globe", "shuttleReentry/own", "shuttleReentry/race", "shuttleRoll/eject", "shuttleRoll/globe", "shuttleRoll/own", "shuttleRoll/race", "shuttlePad/eject", "shuttlePad/globe", "shuttlePad/own", "shuttlePad/race",
     "sled/bang", "sled/eject", "sled/globe", "sled/own", "sled/race", "track/globe", "track/own", "track/race",
     "yacht/globe", "yacht/own", "yacht/race"],
   landscape: [
     "astro/eject", "crane/eject", "dad/eject", "dad/picker", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
-    "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleSat01Doors/eject", "shuttleSat02Choose/eject", "shuttleSat03Reach/eject", "shuttleSat04Capture/eject", "shuttleSat05Lift/eject", "shuttleSat06Antennas/eject", "shuttleSat07Wings/eject", "shuttleSat08Release/eject", "shuttleSat09Back/eject", "shuttleSat10Count/eject", "shuttleSatLit/eject", "shuttleDockAim/eject", "shuttleDockJoin/eject", "shuttleDockLit/eject"],
+    "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleSat01Doors/eject", "shuttleSat02Choose/eject", "shuttleSat03Reach/eject", "shuttleSat04Capture/eject", "shuttleSat05Lift/eject", "shuttleSat06Antennas/eject", "shuttleSat07Wings/eject", "shuttleSat08Release/eject", "shuttleSat09Back/eject", "shuttleSat10Count/eject", "shuttleSatLit/eject", "shuttleDockAim/eject", "shuttleDockJoin/eject", "shuttleDockLit/eject", "shuttleDockMod/eject"],
 };
 
 // ===========================================================================
@@ -588,9 +592,11 @@ async function install(cfg) {
       // (v237) the dock's: the station, the hoop, the sparks, the collar; the rocket's own station hidden; the drawn offset
       if (shm.built.dock) {
         const D = shm.built.dock;
-        for (const [n, o] of [["station", D.station], ["hoop", D.hoopRing], ["hoop edge", D.hoopEdge], ["joint sparks", D.sparks]]) if (shownObj(o)) left.push(n);
+        for (const [n, o] of [["station", D.station], ["lock ring", D.lockRing], ["park box", D.box], ["sweep", D.sweep], ["module", D.module], ["joint sparks", D.sparks], ["flash", D.flash], ["spill", D.spill], ...D.bags.map((b, i) => ["bag " + i, b])]) if (o && shownObj(o)) left.push(n);   // (v240, EDITED: the act's things)
         if (L.vehicleModel && L.vehicleModel.userData.collar && shownObj(L.vehicleModel.userData.collar)) left.push("collar");
         if (shm.stationHid) left.push("the rocket's station kept hidden");
+        // (v240 r3, the parent's fade) the station's core, arms and panels never left see-through
+        if (D.fade && (D.fade.visible || !D.hull.visible || !D.lights.visible)) left.push("the station's core and arms left faded (" + D.fadeMat.opacity.toFixed(2) + ")");
         // (only while his model is drawn: in pieces it is hidden and not posed, its position a stale one, no offset)
         if (k === "shuttle" && L.vehicleModel && shownObj(L.vehicleModel) && L.vehicleModel.position.distanceTo(sh.P) > 1e-6) left.push("the drawn offset (" + L.vehicleModel.position.distanceTo(sh.P).toFixed(2) + " m off sh.P)");
       }
@@ -826,9 +832,13 @@ async function install(cfg) {
     ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => [["shuttleSat01Doors", "shuttleSat02Choose", "shuttleSat03Reach", "shuttleSat04Capture", "shuttleSat05Lift", "shuttleSat06Antennas", "shuttleSat07Wings", "shuttleSat08Release", "shuttleSat09Back", "shuttleSat10Count", "shuttleSatLit"][n - 1], () => satAt(n)])),
     // (v237) the dock: slid by his drag a second toward the hoop (the drawn offset on); rising (the join, mid-way); docked
     // and lighting up
-    shuttleDockAim() { SETUP.shuttleOrbit("dock"); for (let i = 0; i < 60 * 30 && !(sh.m && sh.m.step === "aim" && sh.m.t > 0.3); i++) L.update(1 / 60); L.api.setStick(0, -1); for (let i = 0; i < 20; i++) L.update(1 / 60); L.api.setStick(1, 0); for (let i = 0; i < 20; i++) L.update(1 / 60); L.api.clearStick(); step(2); },
-    shuttleDockJoin() { SETUP.shuttleOrbit("dock"); for (let i = 0; i < 60 * 60 && !(sh.m && sh.m.step === "join" && sh.m.t >= TUNE.shuttle.mission.dock.joinT * 0.5); i++) L.update(1 / 60); },
-    shuttleDockLit() { SETUP.shuttleOrbit("dock"); for (let i = 0; i < 60 * 60 && !(sh.m && sh.m.step === "lit" && sh.m.t >= 1.0); i++) L.update(1 / 60); },
+    // (v240, EDITED: v237's aim / join / lit are gone -- the act staged by its door: step 3 slid part way, step 6 snapped
+    // and creeping, step 9's bell rung and the windows lighting)
+    shuttleDockAim() { SETUP.shuttleOrbit("dock"); step(10); shmDockStage(3); step(30); sh.m.pFore += (shdBoxO.z - sh.m.pFore) * 0.5; step(2); },
+    shuttleDockJoin() { SETUP.shuttleOrbit("dock"); step(10); shmDockStage(6); step(30); const m = sh.m; m.mark[0] = m.mark[1] = 0; m.snapped = true; m.creep = 0.5; step(2); },
+    shuttleDockLit() { SETUP.shuttleOrbit("dock"); step(10); shmDockStage(9); step(30); sh.m.rung = true; for (let i = 0; i < 60 * 3 && !(sh.m.lit > 0.3); i++) L.update(1 / 60); },
+    // (v240 r3, the parent's fade) step 10, the station's core and arms faded: nothing of it left see-through once he leaves
+    shuttleDockMod() { SETUP.shuttleOrbit("dock"); step(10); shmDockStage(10); step(60); },
     shuttleRoll() { SETUP.shuttleOrbit(); shHome(); for (let i = 0; i < 60 * 300 && !(sh.phase === "rollout" && sh.chuteT > 0.5); i++) L.update(1 / 60); },
   };
   // (v239) the satellite's step n (11: its payoff), from orbit with the doors shut
@@ -927,9 +937,11 @@ async function install(cfg) {
     shuttleSat10Count: () => satOn("booster") && sh.m.counting && numUp(),
     shuttleSatLit: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "satellite" && sh.m.given && sh.m.climbT > 1 && shownObj(shm.built.satellite.star) && B("skipBtn"),
     // (v237, A6) each with the drawn offset ON before he leaves (his model not at sh.P), the station drawn, the real one not
-    shuttleDockAim: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "dock" && sh.m.step === "aim" && L.vehicleModel.position.distanceTo(sh.P) > 1 && shownObj(shm.built.dock.station) && shownObj(shm.built.dock.hoopRing) && !station.visible && B("skipBtn"),
-    shuttleDockJoin: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "dock" && sh.m.step === "join" && sh.m.oy > 0.5 && L.vehicleModel.position.distanceTo(sh.P) > 1 && shownObj(shm.built.dock.station) && !station.visible && B("skipBtn"),
-    shuttleDockLit: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "dock" && sh.m.step === "lit" && sh.m.oy > 6 && L.vehicleModel.position.distanceTo(sh.P) > 1 && shownObj(shm.built.dock.station) && !station.visible && B("skipBtn"),
+    // (v240, EDITED: each with the act's drawn pose ON before he leaves (his model not at sh.P), the station drawn, the real one not)
+    shuttleDockAim: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "dock" && sh.m.step === "park" && L.vehicleModel.position.distanceTo(sh.P) > 1 && shownObj(shm.built.dock.station) && shownObj(shm.built.dock.box) && !station.visible && B("skipBtn"),
+    shuttleDockJoin: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "dock" && sh.m.step === "cross" && sh.m.snapped && sh.m.creep > 0 && L.vehicleModel.position.distanceTo(sh.P) > 1 && shownObj(shm.built.dock.station) && !station.visible && B("skipBtn"),
+    shuttleDockLit: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "dock" && sh.m.step === "bell" && sh.m.lit > 0.3 && L.vehicleModel.position.distanceTo(sh.P) > 1 && shownObj(shm.built.dock.station) && !station.visible && B("skipBtn"),
+    shuttleDockMod: () => sh.phase === "orbit" && !!sh.m && sh.m.key === "dock" && sh.m.step === "module" && shm.built.dock.fade.visible && shm.built.dock.fadeMat.opacity <= TUNE.shuttle.mission.dock.wingFade.op + 1e-3 && L.vehicleModel.position.distanceTo(sh.P) > 1 && shownObj(shm.built.dock.station) && !station.visible && B("skipBtn"),
     shuttleRoll: () => sh.phase === "rollout" && sh.chuteT > 0,
   };
 
@@ -1350,8 +1362,11 @@ function missionLeaveInPage(row) {
   const FRESH = TUNE.shuttle.mission.picker.freshFrames + 1;
   const pieces = (exceptKey) => {
     const B = shm.built || {}, out = [];
-    if (exceptKey !== "satellite" && B.satellite) { for (const [n, o] of B.satellite.things) if (shown(o)) out.push("satellite." + n); for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && !e.classList.contains("mkHidden")) out.push("kit." + id); } }
-    if (exceptKey !== "dock" && B.dock) for (const n of ["station", "hoopRing", "hoopEdge", "sparks"]) if (B.dock[n] && shown(B.dock[n])) out.push("dock." + n);
+    // (v240, EDITED: the kit is the dock's too now -- its strip, layer and cues are a leftover only when neither act is the one flown)
+    if (exceptKey !== "satellite" && B.satellite) { for (const [n, o] of B.satellite.things) if (shown(o)) out.push("satellite." + n); }
+    if (exceptKey === "dock" && !document.getElementById("mkStrip").classList.contains("mkHidden") && document.getElementById("mkStrip").querySelectorAll(".mkIcon").length !== 12) out.push("kit.mkStrip (not the dock's twelve)");
+    if (exceptKey !== "satellite" && exceptKey !== "dock") for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && !e.classList.contains("mkHidden")) out.push("kit." + id); }
+    if (exceptKey !== "dock" && B.dock) { for (const n of ["station", "lockRing", "box", "sweep", "module", "sparks", "flash", "spill"]) if (B.dock[n] && shown(B.dock[n])) out.push("dock." + n); (B.dock.bags || []).forEach((b, i) => { if (shown(b)) out.push("dock.bag" + i); }); }   // (v240, EDITED: the act's things)
     return out;
   };
   const toMission = () => { L.api.clearStick(); L.api.setThrottle(false); press(el.menuBtn); step(2); const v = onScreen("screenVehicle"); tap(document.querySelector('.vehCard[data-v="shuttle"]')); step(FRESH); return v && onScreen("screenMission"); };
@@ -1699,9 +1714,10 @@ const FRESH_ROWS = {
   shuttleSat09Back: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
   shuttleSat10Count: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
   shuttleSatLit: "new in v239: the satellite rebuilt long -- its kit's DOM and its three satellites first shown on the page",
-  shuttleDockAim: "new in v237: the station, the collar and the hoop built on the page's first shuttle",
-  shuttleDockJoin: "new in v237: the drawn offset rising, first on the page",
-  shuttleDockLit: "new in v237: its sparks and lights first shown on the page",
+  shuttleDockAim: "new in v237 (v240: the act): the station, the collar and the park box built on the page's first shuttle",
+  shuttleDockJoin: "new in v237 (v240: the act): the crosses and the drawn pose, first on the page",
+  shuttleDockLit: "new in v237 (v240: the act): the station's lights first shown on the page",
+  shuttleDockMod: "new in v240 r3: the act's step 10 (the station faded), first on the page",
 };
 
 // every failing key: "<mode>/<exit><pt>/<kind>/<what>" (readings), "<mode>/<exit>/ran/<what>" (integrity)

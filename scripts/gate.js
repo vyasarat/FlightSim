@@ -553,7 +553,7 @@ const cacheName = src => ((src || "").match(/const CACHE_NAME = "([^"]*)"/) || [
   for (const b of ["scripts/vehicle_baseline.json", "scripts/visual_baseline.json"])
     if (changed.has(b)) warn("baseline", `${b} changed -- regenerate only for a deliberate behaviour change, and say which in the changelog`);
   const lines = read("CLAUDE.md").split("\n").length;
-  if (lines > 300) warn("rules", `CLAUDE.md is ${lines} lines -- /retro should turn rules into checks and cut them, not add more`);
+  if (lines > 100) warn("rules", `CLAUDE.md is ${lines} lines -- the parent's limit is 100 (2026-12-11): a rule added means one cut`);
 }
 
 // ---------- 6. the generated cities' crowns are solid where they are drawn ----------
@@ -718,13 +718,14 @@ if (fs.existsSync(path.join(ROOT, "scripts", "stream_compare.js"))) {
   const setsNL = (code) => /\bmk\s*\.\s*noLadder\s*=(?!=)/.test(code);
   if (!calls("x; shmSatStage(3, 0);", "shmSatStage") || calls("function shmSatStage(n, sel) {", "shmSatStage") || !setsNL("mk.noLadder = true;") || setsNL("if (mk.noLadder) y();") || setsNL("const mk = { noLadder: false };"))
     fail("harness-only", "gate.js 10d's staging reader is broken: it must see a call of shmSatStage / mkStageTo and `mk.noLadder = true`, and not their definitions, the declaration or a reading");
-  // (the one allowed call: shmSatStage's own body calls mkStageTo)
-  const allowed = new Set(["cockpit/js/shuttlemission.js:mkStageTo"]);
+  // (the allowed calls: each act's own staging door calls mkStageTo once -- shmSatStage's body, and (v240) the dock's
+  // shmDockStage's: two in shuttlemission.js, and nothing calls either door)
+  const allowed = new Map([["cockpit/js/shuttlemission.js:mkStageTo", 2]]);
   for (const f of fs.readdirSync(path.join(ROOT, "cockpit", "js")).filter(f => f.endsWith(".js")).map(f => "cockpit/js/" + f)) {
     const lines = fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").map(l => l.replace(/\/\/.*$/, ""));
-    for (const fn of ["shmSatStage", "mkStageTo"]) {
+    for (const fn of ["shmSatStage", "shmDockStage", "mkStageTo"]) {
       const at = lines.map((l, i) => calls(l, fn) ? i + 1 : 0).filter(Boolean);
-      const ok = allowed.has(f + ":" + fn) ? 1 : 0;
+      const ok = allowed.get(f + ":" + fn) || 0;
       if (at.length > ok) fail("harness-only", `${f}:${at.join(",")} calls ${fn} -- the harness's staging door, never the game's`);
     }
     lines.forEach((ln, i) => { if (setsNL(ln)) fail("harness-only", `${f}:${i + 1} sets mk.noLadder -- the harness's switch (the ladder off), never the game's`); });
@@ -757,7 +758,8 @@ if (fs.existsSync(path.join(ROOT, "scripts", "race_sweep.js"))) {
   if (now !== was) {
     let r = null; try { r = JSON.parse(readAt("evidence/race-sweep.json")); } catch (e) {}
     const v = receiptVerdict(r, now);
-    if (v === "stale") fail("race-sweep", `the race or a car in it changed (race.js, track.js, car.js and the bodies, solids.js, the ground under it -- terrain.js, london.js, streets.js --, TUNE.race/car/solid/models or TUNE.track.ds, its checks or its pin) and has not been swept as it stands -- run node scripts/race_sweep.js (every car on every track and the race pin, about 30 min)`);
+    // (the parent, 2026-12-11: the sweep runs NIGHTLY on main, scripts/nightly.sh -- a stale receipt is a note, not a block)
+    if (v === "stale") warn("race-sweep", `the race or a car in it changed (race.js, track.js, car.js and the bodies, solids.js, the ground under it -- terrain.js, london.js, streets.js --, TUNE.race/car/solid/models or TUNE.track.ds, its checks or its pin) and has not been swept as it stands -- tonight's run sweeps it on main (scripts/nightly.sh); run node scripts/race_sweep.js by hand only to re-pin`);
     else if (v === "recorded") fail("race-sweep", `the race pin was recorded, not yet reproduced: an UPDATE_RACE_PIN=1 run judges nothing -- run node scripts/race_sweep.js (a compare run: 0 flipped, 0 drifted against the pin it wrote)`);
     else if (v === "failed") fail("race-sweep", `the race sweep FAILED on this content (${r.fail} failed) -- evidence/race-sweep.json`);
     else if (v) fail("race-sweep", `the race sweep's receipt shows the pin moved (${r.pin ? r.pin.flips + " flipped, " + r.pin.drifts + " drifted" : "no pin"}) -- evidence/race-sweep.json`);

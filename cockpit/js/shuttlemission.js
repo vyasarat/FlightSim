@@ -27,7 +27,7 @@
 // `shm.off` is a HARNESS-ONLY switch (no code under cockpit/ sets it): a flight with no mission, to compare against.
 //
 // THE SATELLITE (mission a): rebuilt long in v239 -- ten steps on the mission kit (missionkit.js), written out at its
-// own section below. THE DOCK (mission b, v237): as built, on its own code (it does not use the kit yet).
+// own section below. THE DOCK (mission b): rebuilt in v240 as twelve brisk steps on the kit, written out at its own section below.
 // THE CAMERAS fit what he needs into the part of the screen he can see (between the dash and the brow, inside the
 // pillars, clear of the buttons and -- v239 -- of the kit's strip and sight), each looking along a line fixed in the
 // ship's frame as its mission began: a ship he turned before never swings the shot.
@@ -121,6 +121,8 @@ function shmFrame(dt) {
 // every flight's were before (the dock's and a mission-off flight's, frame-identical)
 function shmDoors() { const M = shmMission(); return M && M.doors && !sh.m.skipped ? M.doors(sh.m) : null; }
 function shmDragMine() { const M = shmMission(); return !!(M && M.dragMine(sh.m)); }
+// (v240, A1) the act's camera never moves under his finger: the chase camera's easing held while it says so
+function shmCamHeld() { const M = shmMission(); return !!(M && M.camHeld && !sh.m.skipped && M.camHeld(sh.m)); }
 // the house steady (shown, not pulsing) while the mission asks for his eyes elsewhere (shuttle.js sets data-calm)
 function shmHouseCalm() { const M = shmMission(); return !!(M && !sh.m.skipped && M.houseCalm && M.houseCalm(sh.m)); }
 function shmSkip() {
@@ -165,6 +167,11 @@ function shmAftView() {
 }
 // the orbit's chase camera: its offset (`what` "off") and its look (`what` "look") from him, eased toward the mission's
 const shmCamV = new THREE.Vector3();
+// (v240 r2, the critic: the station began under the strip) the dock's first step framed from its first frame: the act's
+// camera cut to over its first `cutIn` s (no finger down, nothing he is doing moves) -- shuttle.js asks
+// (v240 r3, the law-reviewer: a finger already down as orbit begins -- carried in from the flight, not his act's -- does not
+// hold the cut back)
+function shmCamCut() { const m = sh.m; return !!(m && m.key === "dock" && !m.skipped && m.step !== "home" && m.k && m.k.i === 0 && m.T < SHD.cam.cutIn && (!state.touching || m.carried)); }
 function shmCamChase(nose, v, what) {
   const M = shmMission();
   if (!M || shm.camW <= 0 || !M.chase) return;
@@ -226,8 +233,10 @@ function shmPin(i, out) { return out.copy(shmBayV[i]).addScaledVector(shmUp, SHS
 // raw (orbiter frame) -> world, as he is drawn this frame (or in the frame `q` if given) -- WITHOUT the drawn offset
 function shmWorld(raw, out, q) { return out.copy(raw).multiplyScalar(shScale()).applyQuaternion(q || sh.Q).add(sh.P); }
 // ... and WITH it: what rides in his bay moves with the ship he sees
-const shmOffV = new THREE.Vector3();
-function shmShipW(raw, out) { shmWorld(raw, out); const m = sh.m; if (m && m.key === "satellite" && (m.lat || m.fore)) out.add(shmOffV.set(m.lat, 0, -m.fore).multiplyScalar(shScale()).applyQuaternion(sh.Q)); return out; }
+const shmOffV = new THREE.Vector3(), shmRotV = new THREE.Vector3();
+// (v240, A2) any mission's drawn offset (m.lat across, m.oy up, m.fore ahead): the one offset, the model's and what rides
+// in his bay alike (shmDrawOff)
+function shmShipW(raw, out) { const m = sh.m; if (m && m.dq) shmWorld(shmRotV.copy(raw).sub(shdPiv).applyQuaternion(m.dq).add(shdPiv), out); else shmWorld(raw, out); if (m && (m.lat || m.fore || m.oy)) out.add(shmOffV.set(m.lat || 0, m.oy || 0, -(m.fore || 0)).multiplyScalar(shScale()).applyQuaternion(sh.Q)); return out; }
 // a cubic Bezier from a to d by way of b and c (the arm's paths, so it lifts clear of the bay before it moves along it)
 function shmBez(a, b, c, d, u, out) {
   const k = 1 - u;
@@ -235,14 +244,14 @@ function shmBez(a, b, c, d, u, out) {
 }
 // ---- the arm's pose: analytic two links, elbow always up, from the hand's end (raw) ----------------------------------
 const shmIK = { el: new THREE.Vector3(), wr: new THREE.Vector3(), tip: new THREE.Vector3(), dU: new THREE.Vector3(), dL: new THREE.Vector3(), n: new THREE.Vector3(), err: 0 };
-function shmArmPose(tip) {
+function shmArmPose(tip, poleV) {
   const L1 = SHMA.upper, L2 = SHMA.lower + SHMA.hand;
   const d = shmA.copy(tip).sub(shmShoulder);
   let dist = d.length();
   const dn = shmB.copy(d).divideScalar(Math.max(1e-6, dist));
   dist = clamp(dist, Math.abs(L1 - L2) + 0.05, L1 + L2 - 0.02);
   const a = Math.acos(clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1));
-  const pole = shmPole, perp = shmC.copy(pole).addScaledVector(dn, -pole.dot(dn));
+  const pole = poleV || shmPole, perp = shmC.copy(pole).addScaledVector(dn, -pole.dot(dn));
   if (perp.lengthSq() < 1e-6) perp.set(1, 0, 0).addScaledVector(dn, -dn.x);
   perp.normalize();
   shmIK.dU.copy(dn).multiplyScalar(Math.cos(a)).addScaledVector(perp, Math.sin(a)).normalize();
@@ -336,15 +345,6 @@ function shmArmFrame(m, dt) {
 }
 // the hand's ready place over the bay (raw), at the reach's height
 function shmReady(out) { return out.set(SHS.reach.ready[0], SHS.bay[0][1] + SHS.grip + SHS.reach.up, SHS.reach.ready[1]); }
-// the help, doing a part with him: from where it is when it (re)starts, over its own fixed time
-function shmAssistU(m, dur, dt) {
-  // (a fresh help when the last frame was not one of its own: a step's help that keeps no start point -- the choice --
-  // runs on as well as one that does; a step's start point is dropped with it)
-  if (m.aLastF !== frameCount - 1) { m.aFrom = null; m.aT = 0; }
-  m.aLastF = frameCount;
-  m.aT += dt;
-  return clamp(m.aT / dur, 0, 1);
-}
 // the free satellite's world place (its middle) and turn
 function shmFreeAt(m, out) { return out.copy(sh.P).add(m.free.off); }
 // (v239 r3) the booster's way (the ship's frame as it let go): up and ahead -- away from a camera behind it
@@ -379,23 +379,23 @@ const shmSatRows = [
     // (hold ANYWHERE off the buttons: the ring only says where the doors are)
     targets(m) { const ts = shmTsReset(m); shmTsAt(m, 0, shmShipW(shmA.fromArray(SHS.doors.at), shmB)); return ts; },
     ghost(m) { const t = m.ts[0]; return t.off ? null : { kind: "hold", x: t.x, y: t.y }; },
-    cue(m, ts) { return shmCueHold(ts, m.doors); },
+    cue(m, ts) { return mkCueHold(ts, m.doors); },
     assistTime() { return SHS.doors.assist; } },
   { key: "choose", icon: SHM_ICON.choose, gesture: "tap", pay: SHS.choose.pay,
     targets(m) { const ts = shmTsReset(m); for (let i = 0; i < 3; i++) shmTsAt(m, i, shmShipW(shmBayV[i], shmB)); return ts; },
     frame(m, g) { const i = mkTap(m.k, g, shmSatRows[1].targets(m)); if (i < 0) return false; m.sel = i; return true; },
-    assist(m, dt) { if (shmAssistU(m, SHS.choose.assist, dt) >= 1) m.sel = SHS.choose.pick; },
+    assist(m, dt) { if (mkAssistU(m, SHS.choose.assist, dt) >= 1) m.sel = SHS.choose.pick; },
     done(m) { return m.sel >= 0; }, end(m) { m.sel = m.stageSel; shmReady(m.tip); m.stowed = false; },
     onDone(m) { m.sounds.beep++; satBeep(); shmArmTo(m, shmReady(shmC), SHS.choose.pay); flags.shmChosen = SHM_SAT_KINDS[m.sel]; },
     ghost(m) { const t = m.ts[SHS.choose.pick]; return t.off ? null : { kind: "tap", x: t.x, y: t.y }; },
-    cue: shmCueTap,
+    cue: mkCueTap,
     assistTime() { return SHS.choose.assist; } },
   { key: "reach", icon: SHM_ICON.reach, gesture: "drag", pay: SHS.reach.pay,
     enter(m) { shmReachEnter(m); },
     frame: shmReachFrame,
     assist(m, dt) {
       if (m.snapT >= 0) return;
-      const u = shmAssistU(m, SHS.reach.assist, dt);
+      const u = mkAssistU(m, SHS.reach.assist, dt);
       if (!m.aFrom) m.aFrom = m.tip.clone();
       const pin = shmPin(m.sel, shmA).addScaledVector(shmUp, SHS.reach.up);
       m.tip.copy(m.aFrom).lerp(pin, smoothstep(0, 1, u));
@@ -412,10 +412,10 @@ const shmSatRows = [
   { key: "capture", icon: SHM_ICON.capture, gesture: "drag", pay: SHS.capture.pay,
     // (v239 r5, the law-reviewer: a finger carried in from the reach, still down and still, is not a drag at the sight --
     // the knob waits until that finger moves again or a new one lands; it never runs off on the old one)
-    enter(m) { m.mark[0] = SHS.capture.start[0]; m.mark[1] = SHS.capture.start[1]; m.captured = false; m.cap = 0; m.capOld = !!state.touching; },
+    enter(m) { m.mark[0] = SHS.capture.start[0]; m.mark[1] = SHS.capture.start[1]; m.captured = false; m.cap = 0; mkCarryBegin(m.k); },
     frame(m, g, dt) {
       if (m.captured) { shmCapClose(m, dt); return false; }
-      if (m.capOld) { if (g.touch && !g.dx && !g.dy) return false; m.capOld = false; }
+      if (mkCarried(m.k, g)) return false;   // (v240, QUEUE note d: past the kit's deadzone, not the first 1 px of jitter)
       if (!g.cmd) return false;
       m.mark[0] += g.bank * SHS.capture.rate * dt; m.mark[1] += g.pitch * SHS.capture.rate * dt;
       const r = Math.hypot(m.mark[0], m.mark[1]); if (r > 1) { m.mark[0] /= r; m.mark[1] /= r; }
@@ -424,7 +424,7 @@ const shmSatRows = [
     },
     assist(m, dt) {
       if (m.captured) { shmCapClose(m, dt); return; }
-      const u = shmAssistU(m, SHS.capture.assist, dt);
+      const u = mkAssistU(m, SHS.capture.assist, dt);
       if (!m.aFrom) m.aFrom = new THREE.Vector3(m.mark[0], m.mark[1], 0);
       const k = 1 - smoothstep(0, 1, u); m.mark[0] = m.aFrom.x * k; m.mark[1] = m.aFrom.y * k;
       if (u >= 1) shmCaptured(m);   // (in its own stated time, assistTime: not as the mark crosses the inner ring)
@@ -442,7 +442,7 @@ const shmSatRows = [
     // frame his finger is down and pulled along its line on the screen past the deadzone -- and on no other frame: let go
     // and it stops where it is, pull again and it goes on
     frame(m, g, dt) {
-      if (shmAlongStick(g, shmLiftAxis(m)) <= 0) return false;
+      if (mkAlongStick(g, shmLiftAxis(m)) <= 0) return false;
       const d = Math.min(1 - m.lift, SHS.lift.creep * dt);
       m.lift += d; m.swayV += d * SHS.lift.sway; m.swayZV -= d * SHS.lift.sway * SHS.lift.swayZ;
       return true;
@@ -454,7 +454,7 @@ const shmSatRows = [
     // (v239 r5, the law-reviewer: "keep pulling") the ghost hand shows a HELD pull -- down on it, carried along the rest of
     // its way in the time his own held pull takes, kept down -- never a flick; the cue's track ends where the lift ends
     ghost(m) { const t = m.ts[0]; if (t.off) return null; const ax = shmLiftAxis(m), L = (1 - m.lift) * ax.len; return { kind: "pull", x: t.x, y: t.y, tx: t.x + ax.ux * L, ty: t.y + ax.uy * L, dur: (1 - m.lift) / SHS.lift.creep }; },
-    cue(m, ts) { const t = ts && ts[0]; if (!t || t.off) return null; const ax = shmLiftAxis(m); return shmCueAlong(t, ax, (1 - m.lift) * ax.len, m.lift < 1); },
+    cue(m, ts) { const t = ts && ts[0]; if (!t || t.off) return null; const ax = shmLiftAxis(m); return mkCueAlong(t, ax, (1 - m.lift) * ax.len, m.lift < 1); },
     assistTime() { return SHS.lift.assist; } },
   { key: "antennas", icon: SHM_ICON.antennas, gesture: "tap", pay: SHS.antennas.pay,
     targets(m) {
@@ -474,7 +474,7 @@ const shmSatRows = [
     end(m) { const P = shmSatPartsOf(m); for (let i = 0; i < P.ant.length; i++) { m.ant[i] = true; m.antT[i] = SHS.antennas.springT; } },
     onDone(m) { m.sounds.beep++; satBeep(); },
     ghost(m) { const ts = m.ts; for (const t of ts) if (!t.off) return { kind: "tap", x: t.x, y: t.y }; return null; },
-    cue: shmCueTap,
+    cue: mkCueTap,
     assistTime(kind) { return SHM_SAT_PARTS[SHM_SAT_KINDS.indexOf(kind)].ant.length * SHS.antennas.assist + SHS.antennas.springT; } },
   { key: "wings", icon: SHM_ICON.wings, gesture: "drag", pay: SHS.wings.pay,
     frame: shmWingsFrame,
@@ -500,7 +500,7 @@ const shmSatRows = [
       if (!shmCamSettled(m)) return ts;
       const ax = shmWingAxis(m, j), t = m.ts[j];
       if (P.skirt) { shmSkirtTrack(m, ax); t.x = shmSkT.x0; t.y = shmSkT.y0; t.off = ax.off; t.green = false; return ts; }
-      const u = Math.max(m.wing[j], SHS.wings.ringAt); t.x = ax.x0 + (ax.x1 - ax.x0) * u; t.y = ax.y0 + (ax.y1 - ax.y0) * u; t.off = ax.off; t.green = false;
+      const u = shmWingStartU(m, j, ax); t.x = ax.x0 + (ax.x1 - ax.x0) * u; t.y = ax.y0 + (ax.y1 - ax.y0) * u; t.off = ax.off; t.green = false;
       return ts;
     },
     // (v239 r5: a HELD pull, as the lift's: along the track he follows, in the time his own held pull takes)
@@ -508,7 +508,7 @@ const shmSatRows = [
       const j = shmWingCur(m); if (j < 0 || !shmCamSettled(m)) return null;
       const ax = shmWingAxis(m, j), dur = (1 - m.wing[j]) / SHS.wings.creep;
       if (shmSatPartsOf(m).skirt) { shmSkirtTrack(m, ax); return { kind: "pull", x: shmSkT.x0, y: shmSkT.y0, tx: shmSkT.x1, ty: shmSkT.y1, dur }; }
-      const u = Math.max(m.wing[j], SHS.wings.ringAt);
+      const u = shmWingStartU(m, j, ax);
       return { kind: "pull", x: ax.x0 + (ax.x1 - ax.x0) * u, y: ax.y0 + (ax.y1 - ax.y0) * u, tx: ax.x1, ty: ax.y1, dur };
     },
     cue(m, ts) {
@@ -516,7 +516,7 @@ const shmSatRows = [
       const t = ts && ts[j]; if (!t || t.off) return null;
       const ax = shmWingAxis(m, j);
       if (shmSatPartsOf(m).skirt) { shmSkirtTrack(m, ax); return { kind: "along", run: true, track: { x0: shmSkT.x0, y0: shmSkT.y0, x1: shmSkT.x1, y1: shmSkT.y1 } }; }
-      return shmCueAlong(t, ax, (1 - Math.max(m.wing[j], SHS.wings.ringAt)) * ax.len, m.wing[j] < 1);   // (v239 r5: to the wing's tip, no floor)
+      return mkCueAlong(t, ax, (1 - shmWingStartU(m, j, ax)) * ax.len, m.wing[j] < 1);   // (v239 r5: to the wing's tip, no floor)
     },
     assistTime(kind) { return SHM_SAT_PARTS[SHM_SAT_KINDS.indexOf(kind)].wings.length * SHS.wings.assist; } },
   { key: "release", icon: SHM_ICON.release, gesture: "hold", pay: SHS.release.pay,
@@ -528,13 +528,13 @@ const shmSatRows = [
     onDone(m) { m.sounds.beep++; satBeep(); shmLetGo(m); },
     stageDone: false,
     ghost(m) { const t = m.ts[0]; return t.off ? null : { kind: "hold", x: t.x, y: t.y }; },
-    cue(m, ts) { return shmCueHold(ts, m.open); },
+    cue(m, ts) { return mkCueHold(ts, m.open); },
     assistTime() { return SHS.release.assist; } },
   { key: "back", icon: SHM_ICON.back, gesture: "steer", pay: SHS.back.pay,
     enter(m) { shmArmTo(m, shmStow, SHMA.stowT); m.lat = 0; m.fore = 0; m.inRing = false; },
     frame: shmBackFrame,
     assist(m, dt) {
-      const u = shmAssistU(m, SHS.back.assist, dt);
+      const u = mkAssistU(m, SHS.back.assist, dt);
       if (!m.aFrom) m.aFrom = new THREE.Vector3(m.lat, m.fore, 0);
       const k = smoothstep(0, 1, u); m.lat = m.aFrom.x * (1 - k); m.fore = m.aFrom.y + (-SHS.back.fore - m.aFrom.y) * k;
       if (u >= 1) shmBackIn(m);   // (in its own stated time, assistTime: not as it crosses the ring's inside on the way)
@@ -564,21 +564,12 @@ const shmSatRows = [
     onDone(m) { m.climbT = 0; m.sounds.whoosh++; whoosh(); m.given = true; m.dragHeld = !!state.touching; flags.shmPayoffs = (flags.shmPayoffs || 0) + 1; },
     ghost(m) { const t = m.ts[0]; return t.off ? null : { kind: "hold", x: t.x, y: t.y }; },
     // (the hold's ring fills with the count, 3 to go)
-    cue(m, ts) { return shmCueHold(ts, m.counting ? clamp(1 - m.cnt.t / SHS.booster.count, 0, 1) : 0); },
+    cue(m, ts) { return mkCueHold(ts, m.counting ? clamp(1 - m.cnt.t / SHS.booster.count, 0, 1) : 0); },
     assistTime() { return SHS.booster.count * SHS.booster.beat; } },
 ];
-// the cues (C5): a hold's ring filling on its target, a tap's rings popping, a track from the thing `len` px along its line
 const shmPxC = { x: 0, y: 0 };
-function shmCueHold(ts, fill) { const t = ts && ts[0]; return !t || t.off ? null : { kind: "hold", x: t.x, y: t.y, fill: clamp(fill, 0, 1) }; }
-function shmCueTap(m, ts) { const t = ts && ts.find(q => !q.off); return t ? { kind: "tap", x: t.x, y: t.y } : null; }
-// (`run`: its chevrons run only while the thing can still move)
-function shmCueAlong(t, ax, len, run) { const L = Math.max(len, MK.cue.chev * 2); return { kind: "along", run: run !== false, track: { x0: t.x, y0: t.y, x1: t.x + ax.ux * L, y1: t.y + ax.uy * L } }; }
-// the exact hands-off time of a whole mission (A4): each step's minute of nothing, its help's own time, its payoff
-function shmSatHandsOff(kind) {
-  let T = 0;
-  for (const r of shmSatRows) T += MK.ladder.t4 + r.assistTime(kind) + r.pay;
-  return T;
-}
+// the exact hands-off time of the whole act (A4): the kit's sum over its rows (v240, A13: mkHandsOff)
+function shmSatHandsOff(kind) { return mkHandsOff(shmSatRows, kind); }
 // ---- the steps' own parts ---------------------------------------------------------------------------------------
 // 3: the hand's plane, its box (round the hand's start and the pin, `pad` m), the snap
 function shmReachEnter(m) {
@@ -590,28 +581,14 @@ function shmReachEnter(m) {
   m.snapped = false; m.snapT = -1;
 }
 function shmReachMapping(m) {
-  camera.updateMatrixWorld();
-  const hw = innerWidth / 2, hh = innerHeight / 2;
-  const a = shmShipW(m.tip, shmD).project(camera), ax = a.x * hw, ay = a.y * hh, az = a.z;
-  const bx = shmShipW(shmA.copy(m.tip).add(shmB.set(1, 0, 0)), shmE).project(camera), j0 = bx.x * hw - ax, j2 = bx.y * hh - ay, bz = bx.z;
-  const by = shmShipW(shmA.copy(m.tip).add(shmB.set(0, 0, -1)), shmE).project(camera), j1 = by.x * hw - ax, j3 = by.y * hh - ay;
-  if (az < 1 && bz < 1 && by.z < 1 && Math.abs(j0 * j3 - j1 * j2) > 1e-6) { m.J[0] = j0; m.J[1] = j1; m.J[2] = j2; m.J[3] = j3; }
-}
-// his drag (the stick, by the screen) to a move in a plane whose two axes the screen draws as J (the dock's law)
-function shmSlideBy(J, bank, pitch, rate, dt, out) {
-  const mag = Math.min(1, Math.hypot(bank, pitch)), det = J[0] * J[3] - J[1] * J[2];
-  let wa = (J[3] * bank - J[1] * pitch) / det, wb = (-J[2] * bank + J[0] * pitch) / det;
-  const wn = Math.hypot(wa, wb);
-  if (!(wn > 1e-9)) { out[0] = out[1] = 0; return out; }
-  const k = rate * mag * dt / wn; out[0] = wa * k; out[1] = wb * k;
-  return out;
+  mkMapping(m.J, shmShipW(m.tip, mkMapA), shmShipW(shmA.copy(m.tip).add(shmB.set(1, 0, 0)), mkMapB), shmShipW(shmA.copy(m.tip).add(shmB.set(0, 0, -1)), mkMapC));
 }
 const shmMv = [0, 0];
 function shmReachFrame(m, g, dt) {
   if (m.snapT >= 0) { shmSnapFrame(m, dt); return false; }
   shmReachMapping(m);
   if (!g.cmd) return false;
-  shmSlideBy(m.J, g.bank, g.pitch, SHS.reach.rate, dt, shmMv);
+  mkSlideBy(m.J, g.bank, g.pitch, SHS.reach.rate, dt, shmMv);
   m.tip.x = clamp(m.tip.x + shmMv[0], m.box.x0, m.box.x1); m.tip.z = clamp(m.tip.z - shmMv[1], m.box.z0, m.box.z1);
   const pin = shmPin(m.sel, shmA);
   if (Math.hypot(m.tip.x - pin.x, m.tip.z - pin.z) < SHS.reach.snapR) shmSnapBegin(m);
@@ -621,8 +598,7 @@ function shmReachFrame(m, g, dt) {
 function shmSnapBegin(m) { if (m.snapT >= 0 || m.snapped) return; m.snapFrom = m.tip.clone(); m.snapT = 0; }
 function shmSnapFrame(m, dt) {
   m.snapT += dt;
-  const k = smoothstep(0, 1, clamp(m.snapT / SHS.reach.snapT, 0, 1));
-  m.tip.copy(m.snapFrom).lerp(shmPin(m.sel, shmA), k);
+  mkSnapAt(m.snapFrom, shmPin(m.sel, shmA), m.snapT, SHS.reach.snapT, m.tip);
   if (m.snapT >= SHS.reach.snapT) { m.snapped = true; m.snapT = -1; }
 }
 // 4: green latches once the knob's middle is within rIn - markR / 2 of the socket's; the snares twist shut by themselves
@@ -650,14 +626,6 @@ const shmLa = new THREE.Vector3(), shmLb = new THREE.Vector3();
 function shmLiftAxis(m) {
   // (the screen line of the whole way out: from the satellite in the bay to it held at the top)
   return shmAxis(shmHeldAt(shmPin(m.sel, shmLa), shmLa), shmHeldAt(shmTopV, shmLb), shmAx);
-}
-// (v239 r3, hold-to-go) his pull along a line on the screen: the drag (the stick: his finger from where it landed, by
-// the screen -- right is +bank, UP is +pitch) along the line's way, if his finger is down and that is past the deadzone;
-// else 0. Re-read every frame against the line as the camera draws it this frame (A4: the mapping re-measured)
-function shmAlongStick(g, ax) {
-  if (!g.touch || ax.off || !(ax.len > 1e-6)) return 0;
-  const a = g.bank * ax.ux - g.pitch * ax.uy;
-  return a >= MK.deadzone ? a : 0;
 }
 // a part of the held satellite (raw about its middle) in the world, as it is turned now
 const shmPartQ = new THREE.Quaternion();
@@ -703,7 +671,7 @@ function shmWingsFrame(m, g, dt) {
   for (let j = 0; j < P.wings.length; j++) {
     if (m.wing[j] >= 1) continue;
     if (P.skirt && j !== shmWingCur(m)) continue;
-    const a = shmAlongStick(g, shmWingAxis(m, j));
+    const a = mkAlongStick(g, shmWingAxis(m, j));
     if (a > bestA) { bestA = a; best = j; }
   }
   if (best < 0) return false;
@@ -741,12 +709,8 @@ function shmLetGo(m) {
 }
 // 9: the drawn slide, by the screen (the dock's diamond: left, right, toward the tail; the ring at the tail corner)
 function shmBackMapping(m) {
-  camera.updateMatrixWorld();
-  const hw = innerWidth / 2, hh = innerHeight / 2, y = SHS.bay[0][1];
-  const a = shmShipW(shmA.set(0, y, 0), shmD).project(camera), ax = a.x * hw, ay = a.y * hh, az = a.z;
-  const bx = shmWorld(shmA.set(m.lat + 1, y, -m.fore), shmE).project(camera), j0 = bx.x * hw - ax, j2 = bx.y * hh - ay, bz = bx.z;
-  const by = shmWorld(shmA.set(m.lat, y, -(m.fore + 1)), shmE).project(camera), j1 = by.x * hw - ax, j3 = by.y * hh - ay;
-  if (az < 1 && bz < 1 && by.z < 1 && Math.abs(j0 * j3 - j1 * j2) > 1e-6) { m.J[0] = j0; m.J[1] = j1; m.J[2] = j2; m.J[3] = j3; }
+  const y = SHS.bay[0][1];
+  mkMapping(m.J, shmShipW(shmA.set(0, y, 0), mkMapA), shmWorld(shmA.set(m.lat + 1, y, -m.fore), mkMapB), shmWorld(shmA.set(m.lat, y, -(m.fore + 1)), mkMapC));
 }
 function shmBackDiamond(m) {
   const S = SHS.back;
@@ -767,7 +731,7 @@ function shmBackIn(m) {
 function shmBackFrame(m, g, dt) {
   shmBackMapping(m);
   if (!g.cmd || m.inRing) return false;
-  shmSlideBy(m.J, g.bank, g.pitch, SHS.back.rate, dt, shmMv);
+  mkSlideBy(m.J, g.bank, g.pitch, SHS.back.rate, dt, shmMv);
   m.lat += shmMv[0]; m.fore += shmMv[1];
   shmBackDiamond(m);
   shmBackIn(m);
@@ -934,11 +898,6 @@ function shmSatCamW(m) { return !m.skipped && m.step !== "home" && (!m.fin || m.
 function shmSatAft(m) { return shmSatCamW(m) > 0; }
 // the house is steady (shown, never pulsing) from step 1 until the tenth star
 function shmSatHouseCalm(m) { return !m.given && m.step !== "home"; }
-// the model's drawn offset (step 9), added by shPoseModel
-function shmSatDrawOff(m, v) {
-  if (m.lat === 0 && m.fore === 0) return v;
-  return v.add(shmD.set(m.lat, 0, -m.fore).multiplyScalar(shScale()).applyQuaternion(sh.Q));
-}
 // the doors (A1): this mission's only -- his hold opens them; every other flight's are the orbit's clock
 // (on the house too: where his hold left them, never jumped open by the clock; the way home closes them from there)
 function shmSatDoors(m) { return m.doors; }
@@ -993,50 +952,7 @@ function shmRectIn(inset) {
   return o;
 }
 const shmRectInO = { x0: 0, x1: 0, y0: 0, y1: 0 };
-// a camera looking along `fwd` (its up as near `up0` as it can be) placed so every point lands inside `rect` (ndc)
-const shmFR = new THREE.Vector3(), shmFU = new THREE.Vector3(), shmFD = new THREE.Vector3();
-function shmFit(fwd, up0, pts, rect, pos, look) {
-  const tv = Math.tan(camera.fov * DEG / 2), th = tv * camera.aspect, n = pts.length;
-  shmFR.crossVectors(fwd, up0).normalize(); shmFU.crossVectors(shmFR, fwd).normalize();
-  look.set(0, 0, 0); for (const p of pts) look.add(p); look.multiplyScalar(1 / n);
-  let D = 1; for (const p of pts) D = Math.max(D, p.distanceTo(look));
-  D = D / Math.min(tv, th) * 1.5;
-  const cx = (rect.x0 + rect.x1) / 2, cy = (rect.y0 + rect.y1) / 2, hx = (rect.x1 - rect.x0) / 2, hy = (rect.y1 - rect.y0) / 2;
-  for (let it = 0; it < 8; it++) {
-    pos.copy(look).addScaledVector(fwd, -D);
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    for (const p of pts) {
-      shmFD.subVectors(p, pos);
-      const z = Math.max(1e-3, shmFD.dot(fwd)), x = shmFD.dot(shmFR) / (z * th), y = shmFD.dot(shmFU) / (z * tv);
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-    }
-    look.addScaledVector(shmFR, ((x0 + x1) / 2 - cx) * D * th).addScaledVector(shmFU, ((y0 + y1) / 2 - cy) * D * tv);
-    D *= Math.max((x1 - x0) / 2 / hx, (y1 - y0) / 2 / hy);
-  }
-  pos.copy(look).addScaledVector(fwd, -D);
-}
-// ... and on from there until the points' extremes sit on `fill` of the rect (the dock's passes, its numbers its own)
-// (v239 r3: `near`, if given, the least depth any point may have -- a fill never carries the camera past its nearest
-// thing; points far apart in depth, the climb's, were filled through the near one)
-function shmFitFill(fwd, pts, rect, pos, look, passes, fill, near) {
-  const tv = Math.tan(camera.fov * DEG / 2), th = tv * camera.aspect;
-  const cx = (rect.x0 + rect.x1) / 2, cy = (rect.y0 + rect.y1) / 2, hx = (rect.x1 - rect.x0) / 2, hy = (rect.y1 - rect.y0) / 2;
-  let D = pos.distanceTo(look);
-  for (let it = 0; it < passes; it++) {
-    pos.copy(look).addScaledVector(fwd, -D);
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    for (const p of pts) {
-      shmFD.subVectors(p, pos);
-      const z = Math.max(1e-3, shmFD.dot(fwd)), x = shmFD.dot(shmFR) / (z * th), y = shmFD.dot(shmFU) / (z * tv);
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-    }
-    const zc = shmFD.subVectors(look, pos).dot(fwd);
-    look.addScaledVector(shmFR, ((x0 + x1) / 2 - cx) * zc * th).addScaledVector(shmFU, ((y0 + y1) / 2 - cy) * zc * tv);
-    D *= Math.max((x1 - x0) / 2 / hx, (y1 - y0) / 2 / hy) / fill;
-    if (near > 0) for (const p of pts) D = Math.max(D, near - shmFD.subVectors(p, look).dot(fwd));
-  }
-  pos.copy(look).addScaledVector(fwd, -D);
-}
+const shmFD = new THREE.Vector3();
 // the seat window's eye (raw, the ship's frame): `dist` behind and above `look`, `elev` deg down -- lower on a taller screen
 function shmAspectK() { const A = SHM.aft; return clamp((camera.aspect - A.aspect[0]) / (A.aspect[1] - A.aspect[0]), 0, 1); }
 // (v239) the steps whose things lie ALONG the bay (the doors, the three satellites, the reach, the ring behind) are seen
@@ -1081,6 +997,30 @@ function shmCamBox(i, mid, wings, q) {
   const B = shm.built && shm.built.satellite; if (!B) return;
   const U = B.sats[i].userData, bx = wings === "F" ? U.boxF : wings ? U.boxW : U.box0;
   for (let c = 0; c < 8; c++) { shmFD.set(c & 1 ? bx.max.x : bx.min.x, c & 2 ? bx.max.y : bx.min.y, c & 4 ? bx.max.z : bx.min.z).add(mid); shmWorld(shmFD, shmCamC, q); shmCamPush(shmCamC); }
+}
+// (v240, QUEUE note a) where a wing's ring and track START: `ringAt` along it (or as far as he has pulled it), moved on
+// toward the tip, `wings.clearStep` at a time up to `wings.clearMax`, until the ring's middle is clear of every OTHER
+// satellite's drawn box on the screen by half a touch radius -- the dish's second wing began on the dimmed gold one
+const shmWbox = new THREE.Box3(), shmWc = new THREE.Vector3(), shmWpx = { x: 0, y: 0, off: false }, shmWboxes = [];
+function shmWingOthersPx(m) {
+  const B = shm.built && shm.built.satellite; shmWboxes.length = 0; if (!B) return shmWboxes;
+  for (let i = 0; i < B.sats.length; i++) {
+    const o = B.sats[i]; if (i === m.sel || !o.visible) continue;
+    shmWbox.setFromObject(o); const r = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; let ok = true;
+    for (let c = 0; c < 8; c++) { shmWc.set(c & 1 ? shmWbox.max.x : shmWbox.min.x, c & 2 ? shmWbox.max.y : shmWbox.min.y, c & 4 ? shmWbox.max.z : shmWbox.min.z); shmPx(shmWc, shmWpx); if (shmWpx.off) { ok = false; break; } r.x0 = Math.min(r.x0, shmWpx.x); r.x1 = Math.max(r.x1, shmWpx.x); r.y0 = Math.min(r.y0, shmWpx.y); r.y1 = Math.max(r.y1, shmWpx.y); }
+    if (ok) shmWboxes.push(r);
+  }
+  return shmWboxes;
+}
+function shmWingStartU(m, j, ax) {
+  const W = SHS.wings, u0 = Math.max(m.wing[j], W.ringAt);
+  if (m.wing[j] > W.ringAt || ax.off) return u0;
+  const bx = shmWingOthersPx(m), pad = mkHitR() / 2;
+  for (let u = u0; u <= W.clearMax + 1e-6; u += W.clearStep) {
+    const x = ax.x0 + (ax.x1 - ax.x0) * u, y = ax.y0 + (ax.y1 - ax.y0) * u;
+    if (bx.every(r => x < r.x0 - pad || x > r.x1 + pad || y < r.y0 - pad || y > r.y1 + pad)) return u;
+  }
+  return u0;
 }
 // (v239 r3) a target's ring, as a ball round a raw point the size its touch radius is drawn there by the camera now: the
 // drag-along steps keep their rings whole inside the picture by this, not by shrinking the whole picture by a radius
@@ -1176,7 +1116,9 @@ const shmCamFwd = new THREE.Vector3(), shmCamUp = new THREE.Vector3(), shmCamPos
 const SHM_TAP_STEPS = { antennas: 1, booster: 1, doors: 1 };
 function shmSatCamFrame(m, dt) {
   const chase = !!state.viewChase;
-  if (chase ? shm.camW <= 0 && shmSatCamW(m) <= 0 : !shmAftView()) { m.cSnap = true; return; }
+  // (v240, the smaller list: the mission's camera not on, nothing of it is still coming -- `camOff` left from the last
+  // view kept a cue waiting after a change of view mid-wings)
+  if (chase ? shm.camW <= 0 && shmSatCamW(m) <= 0 : !shmAftView()) { m.cSnap = true; m.camOff = 0; return; }
   if (m.cView !== chase) { m.cView = chase; m.cSnap = true; }
   const q = m.camQ || sh.Q;
   // (v239 r3: the camera CUTS to the climb as the booster fires -- eased, it swung with the satellite and the climb barely
@@ -1195,13 +1137,13 @@ function shmSatCamFrame(m, dt) {
   } else shmCamFwd.fromArray(SHM.aft.look).sub(shmAftEye(shmA)).normalize().applyQuaternion(q);
   const step = m.k.fin ? "booster" : m.k.rows[m.k.i].key;
   const pts = shmSatCamPts(m, q);
-  if (!pts.length) return;
+  if (!pts.length) { m.camOff = 0; return; }
   // (a step whose targets get a ring: the rect `hit` px in, so every ring is inside it whole)
   // (v239 r3: once fired there is nothing left to touch -- the climb gets the whole picture)
   const rect = SHM_TAP_STEPS[step] && !(step === "booster" && m.climbT >= 0) ? shmRectIn(mkHitR()) : shmRect();
-  shmFit(shmCamFwd, shmCamUp, pts, rect, shmCamPos, shmCamLook);
+  mkFit(shmCamFwd, shmCamUp, pts, rect, shmCamPos, shmCamLook);
   // (v239 r5: a view may fill the picture further than the rest -- the skirt's, framed close)
-  shmFitFill(shmCamFwd, pts, rect, shmCamPos, shmCamLook, SHS.cam.passes, (SV && SV.fill) || SHS.cam.fill, SHS.cam.near * shScale());
+  mkFitFill(shmCamFwd, pts, rect, shmCamPos, shmCamLook, SHS.cam.passes, (SV && SV.fill) || SHS.cam.fill, SHS.cam.near * shScale());
   shmCamPos.sub(sh.P); shmCamLook.sub(sh.P);
   if (m.cSnap || !m.cP) { m.cP = shmCamPos.clone(); m.cL = shmCamLook.clone(); m.cSnap = false; }
   else { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(shmCamPos, k); m.cL.lerp(shmCamLook, k); }
@@ -1392,10 +1334,16 @@ function shmSatEnsure() {
   // the sun's sweep across the bay, the booster's flame and its star, the chosen one's glow
   B.sweep = glowSprite(0xfff2c8, 1, 0); B.sweep.visible = false; B.sweep.renderOrder = 3; scene.add(B.sweep);
   B.flame = glowSprite(0xffa040, 1, 0); B.flame.visible = false; B.flame.renderOrder = 4; scene.add(B.flame);
+  // (v240, QUEUE note c) a real flame's shape under the glow: two cones, orange round yellow, their base at the
+  // satellite's end and their tips back along its way (unlit, a unit cone: its base at 0, its tip at -1)
+  { const cone = (r, col, op) => { const g = new THREE.ConeGeometry(r, 1, 14, 1, true); g.rotateX(Math.PI); g.translate(0, -0.5, 0); const mt = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, fog: false }); return new THREE.Mesh(g, mt); };
+    B.flameCone = new THREE.Group(); B.flameCone.name = "shmSatFlameCone"; B.flameCone.add(cone(1, 0xff7a1a, 0.9), cone(0.55, 0xfff07a, 0.95));
+    B.flameCone.children[1].scale.y = 0.75; B.flameCone.children[1].renderOrder = 5; B.flameCone.children[0].renderOrder = 4;
+    B.flameCone.visible = false; scene.add(B.flameCone); }
   B.star = glowSprite(0xfff4d0, 1, 0); B.star.visible = false; B.star.renderOrder = 4; scene.add(B.star);
   B.glow = glowSprite(0xffe9a0, 1, 0); B.glow.visible = false; B.glow.renderOrder = 2; scene.add(B.glow);
   // what of it the leave matrix asks after (name, thing)
-  B.things = [["satellite gold", B.sats[0]], ["satellite dish", B.sats[1]], ["satellite drum", B.sats[2]], ["control screen", B.screen], ["ring", B.ring], ["ring edge", B.ringEdge], ["sun sweep", B.sweep], ["flame", B.flame], ["star", B.star], ["glow", B.glow]];
+  B.things = [["satellite gold", B.sats[0]], ["satellite dish", B.sats[1]], ["satellite drum", B.sats[2]], ["control screen", B.screen], ["ring", B.ring], ["ring edge", B.ringEdge], ["sun sweep", B.sweep], ["flame", B.flame], ["flame cone", B.flameCone], ["star", B.star], ["glow", B.glow]];
   return B;
 }
 // the arm, with every model of him: meshes of the shapes and paints made once
@@ -1418,8 +1366,8 @@ function shmSatModel(root, s) {
   shmSatPoseArm(arm, shmStow, 0);
 }
 function shmPoint(o, from, dir) { o.position.copy(from); o.quaternion.setFromUnitVectors(shmZ, dir); }
-function shmSatPoseArm(arm, tip, fingers) {
-  const p = arm.userData.parts, ik = shmArmPose(tip);
+function shmSatPoseArm(arm, tip, fingers, poleV) {
+  const p = arm.userData.parts, ik = shmArmPose(tip, poleV);
   shmPoint(p.upper, shmShoulder, ik.dU);
   shmPoint(p.bandU, shmD.copy(shmShoulder).addScaledVector(ik.dU, SHMA.upper * SHMA.bandAt[0] - SHMA.band / 2), ik.dU);
   p.elbow.position.copy(ik.el); p.elbow.quaternion.setFromUnitVectors(shmUp, ik.n);
@@ -1455,7 +1403,9 @@ function shmSatPose(m, g, seat) {
   if (pieces && m) mkHide();
   if (arm) {
     arm.visible = !seat && !pieces;
-    if (arm.visible) shmSatPoseArm(arm, m ? m.tip : shmStow, m ? m.fingers : 0);
+    // (v240) or the dock's: its arm carries the module (an act with `arm` poses it from its own tip)
+    const am = m || (sh.m && sh.m.arm && sh.m.tip ? sh.m : null);
+    if (arm.visible) shmSatPoseArm(arm, am ? am.tip : shmStow, am ? am.fingers : 0, am && !m ? shmDockPole(am) : null);
   }
   const t = state.gameT || 0;
   for (let i = 0; i < 3; i++) {
@@ -1518,7 +1468,10 @@ function shmSatPose(m, g, seat) {
   }
   // the booster's flame and the star it becomes
   const fl = !!m && !pieces && !m.gone && m.climbT >= 0 && m.free;
-  B.flame.visible = !!fl && m.climbT < SHS.booster.climbT;
+  B.flame.visible = B.flameCone.visible = !!fl && m.climbT < SHS.booster.climbT;
+  // (v240 r2, the critic: the flame hid the satellite) while it fires the satellite is drawn OVER its flame: among the
+  // transparent, after it (an opacity of 1, so drawn as before)
+  for (let i = 0; i < B.sats.length; i++) { const on = !!fl && i === m.sel && m.climbT < SHS.booster.climbT; B.sats[i].traverse(o => { if (o.isMesh) { o.renderOrder = on ? 6 : 0; o.material.transparent = on; } }); }
   B.star.visible = !!fl;
   if (fl) {
     const o = B.sats[m.sel], u = clamp(m.climbT / SHS.booster.climbT, 0, 1), BS = SHS.booster;
@@ -1527,6 +1480,11 @@ function shmSatPose(m, g, seat) {
     // is inside the picture he can see (so never over the house or the strip, wherever the camera goes next)
     B.flame.position.copy(o.position).addScaledVector(shmA.copy(shmClimbDir).applyQuaternion(m.free.q), -(SHM_SAT_PARTS[m.sel].half + BS.flameBack) * s);
     B.flame.scale.setScalar(Math.max(BS.flame * s, shmPxSize(B.flame.position, BS.flamePx)) * (1 + BS.flicker * (0.5 + 0.5 * Math.sin(t * BS.flickerRate)))); B.flame.material.opacity = BS.flameOp;   // (its flicker only ever over its floor)
+    // (note c) the cone: from the satellite's end, `flameLen` m long (never under `flameLenPx` on the screen), `flameW` of
+    // its length across, flickering with the glow
+    { const dir = shmA.copy(shmClimbDir).applyQuaternion(m.free.q).normalize(), base = shmB.copy(o.position).addScaledVector(dir, -SHM_SAT_PARTS[m.sel].half * s);
+      const L = Math.max(BS.flameLen * s, shmPxSize(base, BS.flameLenPx)) * (1 + BS.flicker * (0.5 + 0.5 * Math.sin(t * BS.flickerRate * 0.7)));
+      B.flameCone.position.copy(base); B.flameCone.quaternion.setFromUnitVectors(shmUp, dir); B.flameCone.scale.set(L * BS.flameW, L, L * BS.flameW); }
     B.star.position.copy(o.position);
     B.star.scale.setScalar(Math.max(BS.star * s * smoothstep(BS.starGrow[0], BS.starGrow[1], u), shmPxSize(B.star.position, BS.starPx) * smoothstep(BS.starIn[0], BS.starIn[1], u)) * (1 + BS.twinkle * (0.5 + 0.5 * Math.sin(t * BS.twinkleRate))));   // (its twinkle over its floor)
     B.star.material.opacity = BS.starOp * smoothstep(BS.starIn[0], BS.starIn[1], u);
@@ -1541,7 +1499,7 @@ function shmSatReset() {
   if (sh.m && sh.m.key === "satellite" && (sh.m.counting || sh.m.aCounting)) { if (countdownClear("shuttleMission")) el.bigNum.classList.remove("sky"); }
   if (!B) return;
   for (const o of B.sats) o.visible = false;
-  B.screen.visible = B.ring.visible = B.ringEdge.visible = B.sweep.visible = B.flame.visible = B.star.visible = B.glow.visible = false;
+  B.screen.visible = B.ring.visible = B.ringEdge.visible = B.sweep.visible = B.flame.visible = B.flameCone.visible = B.star.visible = B.glow.visible = false;
   B.picMat.color.setHex(0x0b0e14);
   if (typeof vehicleModel !== "undefined" && vehicleModel && vehicleModel.userData && vehicleModel.userData.arm) shmSatPoseArm(vehicleModel.userData.arm, shmStow, 0);
 }
@@ -1549,315 +1507,995 @@ function shmSatReset() {
 shmRegister("satellite", {
   start: shmSatStart, frame: shmSatFrame, skip: shmSatSkip, reset: shmSatReset, pose: shmSatPose, cam: shmSatCamW,
   aft: shmSatAft, dragMine: shmSatDragMine, ensure: shmSatEnsure, model: shmSatModel, chase: shmSatChase, seat: shmSatSeat,
-  houseCalm: shmSatHouseCalm, doors: shmSatDoors, drawOff: shmSatDrawOff,
+  houseCalm: shmSatHouseCalm, doors: shmSatDoors,
   // (v238) its card on the mission screen: the gold satellite with its blue panels, tilted, on the white arm's hand over
   // the open bay -- in colour and at an angle, so no part of it reads as a letter
   card: '<svg viewBox="0 0 220 160"><path d="M8 156 L56 118 L164 118 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 112 L48 106 L56 118 Z M212 156 L218 112 L172 106 L164 118 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M44 132 L60 66 L104 84" fill="none" stroke="#f2f4f7" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="66" r="7" fill="#ffd23e"/><circle cx="104" cy="84" r="7" fill="#ffd23e"/><g transform="rotate(-24 146 70)"><rect x="86" y="60" width="40" height="20" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="3"/><rect x="166" y="60" width="40" height="20" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="3"/><path d="M99 60 V80 M112 60 V80 M179 60 V80 M192 60 V80" stroke="#5ff1ff" stroke-width="2"/><rect x="126" y="52" width="40" height="36" rx="6" fill="#d4a72c" stroke="#8a6a12" stroke-width="3"/><path d="M134 52 Q146 30 158 52 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><circle cx="146" cy="70" r="5" fill="#e0483e"/></g></svg>',
 });
 
 // ===========================================================================================================
-// THE DOCK (v237)
+// THE DOCK, REBUILT (v240): the second ACT, "dock and unload at the station" -- twelve steps on the mission kit
+// (missionkit.js), at v239's size (the parent's 2026-12-09: about two minutes, no held pull over about 5 s). It replaces
+// v237's dock under the same key and card: a stored lp.mission "dock" flies this act.
+//   1 approach  a drag ALONG the dotted path: the station, a dot far ahead, comes along the path to him only while his
+//               finger pulls along it (the path never moves); it fills out and the lamps on its tips blink on.
+//   2 lock      a hold anywhere off the buttons: the sweep from the dish on his nose narrows on to the station while he
+//               holds; a lock ring snaps round it, a chime.
+//   3 park      a drag TO the box under the station: his drag slides the ship (a DRAWN offset: sh.P, sh.V and sh.Q never
+//               see it) by the screen; near it, it snaps in; the box goes green and the ship bobs.
+//   4 flip      three taps: the ship rolls belly-up by itself, ONLY while no finger is down, stopping at each tile patch
+//               until it is tapped (a flash on the patch, its tiles fill white); after the third it rolls on to level.
+//   5 arc       a drag ALONG the arc of darts from the box round under the station to the front of its port.
+//   6 cross     one finger: his drag carries his cross (the sight's mark) on to the station's; near it, it snaps on and
+//               stays on while the finger wobbles; held there, the ship creeps up and the ring shrinks; off it, nothing.
+//               Contact: the latches catch (a clunk, sparks), the ship and the station bounce and settle.
+//   7 hooks     a hold anywhere: the ring pulls in and twelve hooks close one by one.
+//   8 hatch     a drag ROUND the curved track: the wheel turns only while his finger moves along it; the hatch swings
+//               open and light spills out.
+//   9 bell      a tap on the bell: a DING and the station's windows light one by one.
+//  10 module    a drag TO the berth: the arm's hand (holding the module from the bell's payoff) moves by the screen;
+//               near the berth it snaps on; docked with a clunk.
+//  11 bags      three drags TO their shapes: a finger on a bag carries it; let go it stays; near its own shape it pops in.
+//  12 undock    a hold anywhere: the hooks open and the ship backs down; then it flies one loop round the station by
+//               itself (its bay to the station) and a flash of the whole station lit. Free flight returns.
+// His drag never turns the ship from step 1 to the end (shmDragMine); the house stays shown and steady and takes him home
+// from any step (the drawn pose eased out, the station left behind); the next flight of this card starts at step 1.
+// THE CAMERA (A1): each step framed ONCE as it begins, over everything the step will move (the whole path, every pause
+// of the roll, the whole arc, the module's whole carry, the whole loop), and eased to that framing only while no finger
+// is down: it never moves under his finger. The bounce, the roll and the loop are the models', never the camera's.
+// Everything is built on its own random stream (shmDockRnd): the page's, rnd(), shRnd and the satellite's see none.
 // ===========================================================================================================
-const SHD = SHM.dock, SHDC = SHD.collar, SHDS = SHD.station, SHDL = SHD.slide, SHDH = SHD.hoop, SHDP = SHD.payoff;
-// its things are built on a stream of their own (three.js draws an id per object): the satellite's draws, and every
-// satellite flight's spots, stay exactly where they were before the dock joined
+const SHD = SHM.dock, SHDC = SHD.collar, SHDS = SHD.station, SHDA = SHD.at;
 let shmDockSeed = 237237;
 function shmDockRnd() { shmDockSeed = (shmDockSeed * 1664525 + 1013904223) >>> 0; return shmDockSeed / 4294967296; }
 function shmDockSeeded(fn) { const R = Math.random; Math.random = shmDockRnd; try { return fn(); } finally { Math.random = R; } }
-const SHD_STEPS = ["wait", "close", "aim", "join", "lit", "done", "home"];
-const shdA = new THREE.Vector3(), shdB = new THREE.Vector3(), shdC = new THREE.Vector3(), shdQ = new THREE.Quaternion();
+const SHD_STEPS = ["approach", "lock", "park", "flip", "arc", "cross", "hooks", "hatch", "bell", "module", "bags", "undock"];
+const shdA = new THREE.Vector3(), shdB = new THREE.Vector3(), shdC = new THREE.Vector3(), shdD = new THREE.Vector3(), shdE = new THREE.Vector3();
+const shdAimV = [0, 1, 2, 3, 4, 5, 6].map(() => new THREE.Vector3());   // (v240 r3: the step-1 marker's own)
+const shdQ = new THREE.Quaternion(), shdQ2 = new THREE.Quaternion(), shdQI = new THREE.Quaternion();
 const shdFoot = new THREE.Vector3().fromArray(SHDC.at);
-// the hoop's corner (lat, fore) for start k, metres
-function shmDockT(k) { const c = SHDL.starts[k]; return [c[0] * SHDL.lat, c[1] * SHDL.fore]; }
-// raw (the ship's frame, no offset): the collar ring's centre up (ext 1) or folded (ext 0), the hoop's centre, the port's
+const shdPiv = new THREE.Vector3().fromArray(SHD.flip.pivot);
+const shdX = new THREE.Vector3(1, 0, 0), shdZ = new THREE.Vector3(0, 0, 1);
+// his ship's drawn offsets (lat, oy, fore) as vectors: the box, the front of the port, docked
+const shdOff = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+const shdBoxO = shdOff(SHDA.box), shdFrontO = shdOff(SHDA.front), shdDockO = shdOff(SHDA.front).add(new THREE.Vector3(0, SHDA.creep, 0));
+// an offset (lat, oy, fore) as a move in the act's frame
+function shdOffAct(o, out) { return out.set(o.x, o.y, -o.z); }
+// THE STATION's local frame: its port's middle at 0, facing down; the node over a short tunnel; the core over the node;
+// the arms along z. Where its port is once he is docked (act raw)
+const SHDK = SHDS.scale, SHDM = SHDS.model;
+const shdNodeY = SHDS.tunnel + SHDS.node / 2, shdCoreY = SHDS.tunnel + SHDS.node + SHDM.coreLen * SHDK / 2;
+const shdPort0 = new THREE.Vector3(0, SHDA.ringTop + shdDockO.y + SHDA.portUp, SHDA.ringZ - shdDockO.z);
+// the hatch on the node's starboard face (local), the bell beside it, the berth on its port face, the rack inside
+const shdHatchL = new THREE.Vector3(SHDS.node / 2, shdNodeY, 0);
+const shdBellL = new THREE.Vector3(SHDS.node / 2 + SHD.bell.r * 0.6, shdNodeY + SHD.bell.at[1], SHD.bell.at[2]);
+const shdBerthL = new THREE.Vector3(-SHDS.node / 2, shdNodeY, 0);
+const shdCoreL = new THREE.Vector3(0, shdCoreY, 0);
+// the collar's ring's top on his ship (raw, the ship's own frame), up
 function shmDockRing(ext, out) { return out.set(shdFoot.x, SHDC.low + (SHDC.top - SHDC.low) * ext, shdFoot.z); }
-function shmDockHoop(k, out) { const T = shmDockT(k); return out.set(shdFoot.x + T[0], SHDC.top, shdFoot.z - T[1]); }
-function shmDockPortY() { return SHDC.ringTube + SHDS.gap + SHDS.portTube; }
-function shmDockPort(k, up, out) { return shmDockHoop(k, out).add(shdC.set(0, shmDockPortY() + up, 0)); }
-// the drawn offset (raw): (lat, oy, -fore)
-function shmDockOffRaw(m, out) { return out.set(m.lat, m.oy, -m.fore); }
-// the model's drawn offset (world), added by shPoseModel: the slide, the rise, the sink back. sh.P never sees it
-function shmDrawOff(v) {
-  const m = sh.m;
-  if (m && m.key === "satellite") return shmSatDrawOff(m, v);   // (v239: step 9's slide, the same law)
-  if (!m || m.key !== "dock" || (m.lat === 0 && m.oy === 0 && m.fore === 0)) return v;
-  return v.add(shmDockOffRaw(m, shdA).multiplyScalar(shScale()).applyQuaternion(sh.Q));
+
+// ---- the act's frame: the ship's frame as the act began, its origin his (frozen where it was when the act ends) -----
+function shmActW(raw, out, m) { m = m || sh.m; return out.copy(raw).multiplyScalar(shScale()).applyQuaternion(m.camQ).add(m.frameP || sh.P); }
+// a point of the station (local) in the act's frame (raw) / the world
+function shmStAct(m, local, out) { return out.copy(local).add(m.sPort); }
+function shmStW(m, local, out) { return shmActW(shmStAct(m, local, out), out, m); }
+// a point of his ship (raw, its own frame) in the act's frame, as drawn (the pose: the turn about the pivot, the offset)
+function shmShipAct(m, raw, out) {
+  out.copy(raw);
+  if (m.dq) out.sub(shdPiv).applyQuaternion(m.dq).add(shdPiv);
+  return out.add(shdOffAct(shdE.set(m.lat || 0, m.oy || 0, m.fore || 0), shdD));
 }
-// the diamond, about the start: the nearest point inside (cut at fore <= 0: corners left, right, toward the tail)
-function shmDockDiamond(m) {
-  let u = m.lat / SHDL.lat, v = m.fore / SHDL.fore;
-  const a = Math.abs(u), b = Math.abs(v);
-  if (a + b > 1) {
-    let pa, pb;
-    if (a - b >= 1) { pa = 1; pb = 0; } else if (b - a >= 1) { pa = 0; pb = 1; } else { const th = (a + b - 1) / 2; pa = a - th; pb = b - th; }
-    u = Math.sign(u) * pa; v = Math.sign(v) * pb;
-  }
-  if (v > 0) { v = 0; u = clamp(u, -1, 1); }
-  m.lat = u * SHDL.lat; m.fore = v * SHDL.fore;
+// (v237's slide, v240's pose) the DRAWN place of his model: sh.P plus the act's offset and the move its turn about the
+// pivot makes (a drawn pose of the model only -- sh.P, sh.V, sh.Q and the cameras never see it)
+function shmDrawOff(v) {
+  const m = sh.m; if (!m) return v;
+  if (m.dq) v.add(shmDrawPiv(m, shdD).multiplyScalar(shScale()).applyQuaternion(sh.Q));
+  if (m.lat || m.fore || m.oy) v.add(shmOffV.set(m.lat || 0, m.oy || 0, -(m.fore || 0)).multiplyScalar(shScale()).applyQuaternion(sh.Q));
+  return v;
+}
+// (v240, A2) the drawn turn of the model about its pivot: shPoseModel multiplies it in after his own (sh.Q)
+function shmDrawRot(q) { const m = sh.m; if (m && m.dq) q.multiply(m.dq); return q; }
+// ... and the move the pivot makes for it (added by shmDrawOff and shmShipW)
+function shmDrawPiv(m, out) { return out.copy(shdPiv).sub(shdE.copy(shdPiv).applyQuaternion(m.dq)); }
+
+// ---- the curves: the approach (the station's way in), the arc (his way round) --------------------------------------
+const shdP0 = new THREE.Vector3(), shdPc = new THREE.Vector3();
+// the approach: a quadratic from far out (u 0) to its place (u 1), coming in along the line from his nose to the port
+function shmDockApproach(u, out) {
+  const A = SHD.approach;
+  shdP0.copy(shdPort0).add(shdA.fromArray(A.far)); shdPc.copy(shdPort0).add(shdA.fromArray(A.bow));
+  const k = 1 - u;
+  return out.copy(shdP0).multiplyScalar(k * k).addScaledVector(shdPc, 2 * k * u).addScaledVector(shdPort0, u * u);
+}
+// his nose (raw), where the dotted path starts
+const shdNose = new THREE.Vector3(0, 4.5, -19);
+// the arc (offsets): a cubic from the box to the front of the port and his cross's start (the start's slide)
+function shmDockArcEnd(m, out) { const S = SHD.cross.starts[m.k0]; return out.copy(shdFrontO).add(shdB.set(S[0] * SHD.cross.slideK, 0, S[1] * SHD.cross.slideK)); }
+function shmDockArc(m, u, out) {
+  const B = SHD.arc.bow, e = shmDockArcEnd(m, shdC), k = 1 - u;
+  const p1 = shdA.copy(shdBoxO).add(shdB.fromArray(B[0])), p2 = shdD.copy(e).add(shdB.fromArray(B[1]));
+  return out.copy(shdBoxO).multiplyScalar(k * k * k).addScaledVector(p1, 3 * k * k * u).addScaledVector(p2, 3 * k * u * u).addScaledVector(e, u * u * u);
+}
+// the loop's middle: the core's (act raw), and his pose round it by angle th (its offset and turn)
+function shmDockLoopPose(m, th, offOut, qOut) {
+  const C = shmStAct(m, shdCoreL, shdC);
+  qOut.setFromAxisAngle(shdX, th);
+  // the pose at the front (no turn): every point p -> p + front. Turned about C by th: p -> R p + (C + R (front - C) - R piv + piv) - piv ... as
+  // an offset: off = C + R (front - C) + piv - R piv - piv... (shmShipAct turns about the pivot then adds the offset)
+  shdOffAct(shdFrontO, shdA);                         // the front, as a move
+  shdB.copy(shdA).sub(C).applyQuaternion(qOut).add(C);   // the front's move turned about C
+  // R (p - piv) + piv + off == R p + R (front_a - C) + C  =>  off = R(front_a - C) + C + R piv - piv - ... with front_a the move
+  shdD.copy(shdPiv).applyQuaternion(qOut);
+  // R p + X where X = R(front_a) - R C + C ; and R(p - piv) + piv + off = R p - R piv + piv + off => off = X + R piv - piv
+  offOut.copy(shdB).add(shdD).sub(shdPiv);
+  return offOut;   // (an act-frame move: x across, y up, z toward the tail)
 }
 
+// ---- the start --------------------------------------------------------------------------------------------------
 function shmDockStart(m) {
-  // one start a flight, on the missions' stream, never the same twice running
-  const n = SHDL.starts.length;
-  let k = Math.floor(shmRnd() * (shm.lastStart >= 0 ? n - 1 : n));
-  if (shm.lastStart >= 0 && k >= shm.lastStart) k++;
-  k = Math.min(n - 1, k); shm.lastStart = k;
+  m.carried = !!state.touching;   // (v240 r3) a finger already down as the act begins: carried in, not the act's
+  // his cross's start: the next of the set each flight (never the same twice running; nothing drawn from any stream)
+  const n = SHD.cross.starts.length;
+  const k0 = shm.lastStart >= 0 ? (shm.lastStart + 1) % n : 0;
+  shm.lastStart = k0;
   Object.assign(m, {
-    step: "wait", t: 0, k, ext: 0, down: 0, lat: 0, fore: 0, oy: 0, inside: false, holdT: 0, settleT: 0, idleT: 0, commanded: false,
-    carry: false, carryAt: null, assistM: 0, popT: -1, wasTouch: !!state.touching, lastF: -9, dragHeld: false, J: [1, 0, 0, 1],
-    releaseBy: null, sounds: { clunk: 0, chime: 0 }, lit: 0, payT: -1, sparkT: -1, sFree: null, gone: false,
-    offFrom: null, offT: 0, offDur: 1, joinFrom: null, foldFrom: -1, foldT: 0, foldDur: 1, undocked: false,
-    camQ: null, cP: null, cL: null, cSnap: true,
+    step: "approach", t: 0, k0, lat: 0, oy: 0, fore: 0, dq: null, arm: true,
+    camQ: sh.Q.clone(), frameP: null, sPort: new THREE.Vector3(), sBob: 0, sBobV: 0,
+    app: 0, tipsT: -1, lock: 0, lockT: -1,
+    pLat: 0, pFore: 0, J: [1, 0, 0, 1], snapFrom: null, snapT: -1, parked: false, bob: 0, bobV: 0,
+    roll: 0, stop: 0, photo: [false, false, false], photoT: [-1, -1, -1], rollOn: false,
+    arc: 0, mark: [0, 0], snapped: false, markFrom: null, markT: -1, snapAt: null, creep: 0, contact: false, bounce: 0, bounceV: 0, sparkT: -1,
+    hooks: 0, hatch: 0, openT: -1, rung: false, bellT: -1, lit: 0, litT: -1,
+    tip: shmStow.clone(), fingers: 0, armFrom: null, armTo: null, armT: 0, armDur: 1, stowed: true, held: false, berthed: false, modSnapFrom: null, modSnapT: -1, modAt: null, mBox: null, mJ: [1, 0, 0, 1],
+    bagP: [0, 1, 2].map(() => new THREE.Vector3()), bagIn: [false, false, false], bagSnap: [null, null, null], bagHeld: -1, bagNext: 0,
+    und: 0, loopT: -1, flashT: -1,
+    fin: false, finT: 0, given: false, dragHeld: false, gone: false, poseFrom: null,
+    sounds: { chime: 0, beep: 0, lock: 0, shutter: 0, clunk: 0, click: 0, whoosh: 0, gong: 0, pop: 0 },
+    cP: null, cL: null, tP: new THREE.Vector3(), tL: new THREE.Vector3(), camKey: "", cSnap: true, camMoves: 0,
+    ts: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
   });
-  flags.shmDockStart = k;
+  m.bagTall = innerHeight > innerWidth; m.bagMoved = false;
+  for (let i = 0; i < 3; i++) shmDockBagHome(m, i, m.bagP[i]);
+  shmDockApproach(0, m.sPort);
+  m.k = mkNew(shmDockRows);
+  flags.shmStep = "approach";
+  flags.shmDockStart = k0;
 }
-function shmDockSetStep(m, s) { m.step = s; m.t = 0; flags.shmStep = s; }
+// (station-local; laid along the screen's long side -- in a row on a wide screen, a column on a tall one -- or on a
+// phone the three were too close together to tell apart)
+function shmDockBagHome(m, i, out) { return out.fromArray((m.bagTall ? SHD.bags.tall : SHD.bags.bags)[i]).add(shdHatchL); }
+// (v240 r2: safe for any `out` -- with shdA, the scratch it once added with, a shape and the bag flying to it went to twice
+// its offset from the station's origin, not the hatch)
+function shmDockSlot(i, out) { return out.fromArray(SHD.bags.slots[i]).add(shdHatchL); }
+// (v240 r3) where a bag rests on its shape: just out in front of it, its own half-size off the face -- never into the hull
+function shmDockSlotBag(i, out) { shmDockSlot(i, out); out.x += SHD.bags.size * SHD.bags.bagK * 0.5 + SHD.bags.rest; return out; }
+
+// ---- the steps (the kit's rows) ---------------------------------------------------------------------------------
+const SHD_ICON = {
+  approach: '<svg viewBox="0 0 40 40"><path d="M6 37 Q8 22 22 14" fill="none" stroke="#5ff1ff" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 6"/><rect x="21" y="8" width="13" height="7" rx="2" fill="#cfd6df" stroke="#23282f" stroke-width="1.5"/><path d="M27.5 3 V20" stroke="#d4a72c" stroke-width="3"/><circle cx="27.5" cy="3" r="2" fill="#ff4a3a"/><circle cx="27.5" cy="21" r="2" fill="#ff4a3a"/></svg>',
+  lock: '<svg viewBox="0 0 40 40"><path d="M8 34 L30 8 L36 18 Z" fill="#7cff5a" opacity=".45"/><path d="M4 36 Q4 28 12 28" fill="none" stroke="#f2f4f7" stroke-width="3"/><circle cx="30" cy="12" r="7.5" fill="none" stroke="#36c46a" stroke-width="3"/><rect x="26" y="9" width="8" height="6" rx="1.5" fill="#cfd6df" stroke="#23282f" stroke-width="1.2"/></svg>',
+  park: '<svg viewBox="0 0 40 40"><rect x="5" y="15" width="30" height="20" rx="2" fill="rgba(54,196,106,.25)" stroke="#36c46a" stroke-width="3"/><path d="M20 18 L24 24 L23 31 H17 L16 24 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="1.3" stroke-linejoin="round"/><rect x="12" y="3" width="16" height="6" rx="2" fill="#cfd6df" stroke="#23282f" stroke-width="1.3"/></svg>',
+  flip: '<svg viewBox="0 0 40 40"><path d="M9 26 Q20 33 31 26" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round"/><path d="M29 21 L32 26 L26.5 27" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 15 H33 L29 21 H11 Z" fill="#23282f" stroke="#f2f4f7" stroke-width="1.6" stroke-linejoin="round"/><rect x="15" y="16" width="10" height="3.5" fill="#f2f4f7"/><path d="M20 2 L22 7 L27 7.5 L23 10.5 L24.5 15 L20 12.5 L15.5 15 L17 10.5 L13 7.5 L18 7 Z" fill="#fff4d0"/></svg>',
+  arc: '<svg viewBox="0 0 40 40"><rect x="22" y="4" width="14" height="7" rx="2" fill="#cfd6df" stroke="#23282f" stroke-width="1.3"/><path d="M8 30 Q16 38 29 30 Q34 24 29 15" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 5.5"/><path d="M25 19 L29 13.5 L33 19" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  cross: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#1b2a44" stroke="#f2f4f7" stroke-width="2.2"/><circle cx="20" cy="20" r="9.5" fill="none" stroke="#5ff1ff" stroke-width="2.4"/><path d="M20 13 V27 M13 20 H27" stroke="#f2f4f7" stroke-width="3.2" stroke-linecap="round"/><path d="M25 9.5 V17.5 M21 13.5 H29" stroke="#ffd23e" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  hooks: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="12" fill="none" stroke="#f2f4f7" stroke-width="4"/><g fill="#36c46a" stroke="#23282f" stroke-width="1"><rect x="18" y="2.5" width="4" height="6" rx="1"/><rect x="18" y="31.5" width="4" height="6" rx="1"/><rect x="2.5" y="18" width="6" height="4" rx="1"/><rect x="31.5" y="18" width="6" height="4" rx="1"/></g><g fill="#ffd23e" stroke="#23282f" stroke-width="1"><rect x="29" y="6" width="4.5" height="4.5" rx="1" transform="rotate(45 31 8)"/><rect x="6.5" y="29" width="4.5" height="4.5" rx="1" transform="rotate(45 8.7 31.2)"/><rect x="6.5" y="6" width="4.5" height="4.5" rx="1" transform="rotate(45 8.7 8.2)"/><rect x="29" y="29" width="4.5" height="4.5" rx="1" transform="rotate(45 31.2 31.2)"/></g></svg>',
+  hatch: '<svg viewBox="0 0 40 40"><circle cx="20" cy="21" r="13" fill="#dfe4ea" stroke="#23282f" stroke-width="2"/><circle cx="20" cy="21" r="7" fill="none" stroke="#e0483e" stroke-width="3.2"/><path d="M20 14 V28 M13 21 H27" stroke="#e0483e" stroke-width="2.4"/><path d="M6 12 A16 16 0 0 1 24 4" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round"/><path d="M21 1 L25 4 L21 7.5" fill="none" stroke="#5ff1ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bell: '<svg viewBox="0 0 40 40"><path d="M20 5 Q29 5 29 17 L31 27 H9 L11 17 Q11 5 20 5 Z" fill="#d8a62c" stroke="#7a5a08" stroke-width="2" stroke-linejoin="round"/><rect x="7" y="27" width="26" height="4" rx="2" fill="#d8a62c" stroke="#7a5a08" stroke-width="1.6"/><circle cx="20" cy="34" r="3" fill="#7a5a08"/><path d="M33 8 Q37 13 35 19 M5 19 Q3 13 7 8" fill="none" stroke="#fff4d0" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  module: '<svg viewBox="0 0 40 40"><path d="M3 37 L10 20 L23 14" fill="none" stroke="#f2f4f7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20" r="2.8" fill="#ffd23e"/><rect x="22" y="12" width="11" height="17" rx="4" fill="#f2f4f7" stroke="#23282f" stroke-width="1.6"/><rect x="22" y="18" width="11" height="4" fill="#2f6fd0"/><circle cx="36" cy="8" r="3.5" fill="none" stroke="#5ff1ff" stroke-width="2.2" stroke-dasharray="2.4 2"/></svg>',
+  bags: '<svg viewBox="0 0 40 40"><rect x="2.5" y="14" width="10" height="10" rx="1.5" fill="#ff7a1a" stroke="#23282f" stroke-width="1.4"/><circle cx="20" cy="19" r="5.5" fill="#2f6fd0" stroke="#23282f" stroke-width="1.4"/><path d="M32 13 L38 24 H26 Z" fill="#36c46a" stroke="#23282f" stroke-width="1.4" stroke-linejoin="round"/><rect x="2" y="30" width="36" height="7" rx="2" fill="#3a4250"/></svg>',
+  undock: '<svg viewBox="0 0 40 40"><rect x="14" y="15" width="12" height="9" rx="2.5" fill="#cfd6df" stroke="#23282f" stroke-width="1.3"/><path d="M20 4 A15 15 0 1 1 6 21" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 5.5"/><path d="M3 16 L6 22 L11.5 18.5" fill="none" stroke="#5ff1ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+function shmDockTs(m) { for (const t of m.ts) { t.off = true; t.green = false; } return m.ts; }
+// (v240, as the satellite's: a step's targets wait for its camera -- it eases only while no finger is down, and a finger
+// put down while it was still coming held it short of its framing, the bags' rings at the dash line)
+function shmDockTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (m.camOff > SHD.cam.settle) t.off = true; return t; }
+const shdPx = { x: 0, y: 0 }, shdPx2 = { x: 0, y: 0 };
+// a polyline of world points on the screen ({ x, y } px), into a pool; `null` if any point is behind the camera
+const shdPoly = []; for (let i = 0; i < 48; i++) shdPoly.push({ x: 0, y: 0 });
+const shdPolyOut = [];
+// (v240 r2, the critic: the hold ring sat over the collar, the hooks closing under it) the hooks' hold ring put beside the
+// hooks' circle, the first way round (down, up, right, left, the diagonals) where the whole ring stays in the picture; he
+// still holds anywhere
+const SHD_HOOK_WAYS = [[0, 1], [0, -1], [1, 0], [-1, 0], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]];
+function shmDockHookRing(m, t) {
+  if (t.off) return t;
+  const K = SHD.hooks, r = shmRectPx(false), R = mkHitR() * (1 + MK.pulse.strong) + 8, cx = t.x, cy = t.y, hp = []; let rho = 0;
+  for (let i = 0; i < K.n; i++) { const a = i / K.n * Math.PI * 2; shmPx(shmStW(m, shdC.set(Math.cos(a) * K.r, -SHDS.portTube, Math.sin(a) * K.r), shdD), shmPxA); if (!shmPxA.off) { hp.push(shmPxA.x, shmPxA.y); rho = Math.max(rho, Math.hypot(shmPxA.x - cx, shmPxA.y - cy)); } }
+  const d = rho + R + 6;
+  // (the first way with the whole ring in the picture; else, each way kept inside the picture, the one with the fewest hooks under it)
+  let best = null, bestN = 1e9;
+  for (const [ux, uy] of SHD_HOOK_WAYS) { let x = cx + ux * d, y = cy + uy * d; if (x - R >= r.x0 && x + R <= r.x1 && y - R >= r.y0 && y + R <= r.y1) { t.x = x; t.y = y; return t; }
+    x = clamp(x, r.x0 + R, Math.max(r.x0 + R, r.x1 - R)); y = clamp(y, r.y0 + R, Math.max(r.y0 + R, r.y1 - R));
+    let n = 0; for (let j = 0; j < hp.length; j += 2) if (Math.hypot(hp[j] - x, hp[j + 1] - y) < R) n++;
+    if (n < bestN) { bestN = n; best = [x, y]; } }
+  if (best) { t.x = best[0]; t.y = best[1]; }
+  return t;
+}
+function shmDockPolyPx(pts) {
+  shdPolyOut.length = 0;
+  for (let i = 0; i < pts.length && i < shdPoly.length; i++) { shmPx(pts[i], shdPx); if (shdPx.off) return null; shdPoly[i].x = shdPx.x; shdPoly[i].y = shdPx.y; shdPolyOut.push(shdPoly[i]); }
+  return shdPolyOut;
+}
+const shdWpts = []; for (let i = 0; i < 48; i++) shdWpts.push(new THREE.Vector3());
+// a polyline's unit direction at its start (over its first `frac` of length), as a kit axis
+const shdAx = { x0: 0, y0: 0, x1: 0, y1: 0, len: 0, ux: 0, uy: 0, off: true };
+function shmDockPolyAxis(pp) {
+  const ax = shdAx; ax.off = !pp || pp.length < 2;
+  if (ax.off) return ax;
+  let L = 0; for (let i = 1; i < pp.length; i++) L += Math.hypot(pp[i].x - pp[i - 1].x, pp[i].y - pp[i - 1].y);
+  // (the way from the start to the point a sixth of the way along, never under a chevron's length)
+  const want = Math.max(MK.cue.chev, L / 6); let acc = 0, j = 1;
+  for (; j < pp.length - 1; j++) { acc += Math.hypot(pp[j].x - pp[j - 1].x, pp[j].y - pp[j - 1].y); if (acc >= want) break; }
+  const dx = pp[j].x - pp[0].x, dy = pp[j].y - pp[0].y, d = Math.hypot(dx, dy);
+  ax.x0 = pp[0].x; ax.y0 = pp[0].y; ax.x1 = pp[pp.length - 1].x; ax.y1 = pp[pp.length - 1].y; ax.len = L; ax.ux = d > 1e-6 ? dx / d : 0; ax.uy = d > 1e-6 ? dy / d : 0;
+  ax.off = !(d > 1e-6);
+  return ax;
+}
+// 1: the dotted path on the screen: from his nose to the port's place, then out along the station's way to where it is now
+function shmDockPathPts(m) {
+  const A = SHD.approach, n = A.samples, out = shdWpts;
+  let c = 0;
+  shmActW(shdNose, out[c++], m);
+  for (let i = 0; i <= n; i++) { const v = 1 - (1 - m.app) * i / n; shmActW(shmDockApproach(v, shdA), out[c++], m); }
+  return out.slice(0, c);
+}
+// 5: the arc on the screen: from where his ship's pivot is now to its end (the pivot on the curve)
+function shmDockArcPts(m) {
+  const A = SHD.arc, n = A.samples, out = shdWpts;
+  let c = 0;
+  for (let i = 0; i <= n; i++) { const u = m.arc + (1 - m.arc) * i / n; shmDockArc(m, u, shdB); shmActW(shdA.copy(shdPiv).add(shdOffAct(shdB, shdC)), out[c++], m); }
+  return out.slice(0, c);
+}
+// 8: the track round the wheel: from where the turn is now round to its end
+function shmDockHatchPts(m, from) {
+  const H = SHD.hatch, n = H.samples, out = shdWpts, R = H.wheelR * H.trackK, u0 = from === undefined ? m.hatch : from;
+  let c = 0;
+  for (let i = 0; i <= n; i++) {
+    const u = u0 + (1 - u0) * i / n, a = (H.from - u * H.arc) * DEG;
+    shmStW(m, shdA.copy(shdHatchL).add(shdB.set(0.12, Math.sin(a) * R, -Math.cos(a) * R)), out[c++]);
+  }
+  return out.slice(0, c);
+}
+// 8: the track's way at the point of the WHOLE track nearest his finger
+const shdHx = { ux: 0, uy: 0, off: true, len: 1 };
+function shmDockHatchAxis(m, g) {
+  const pp = shmDockPolyPx(shmDockHatchPts(m, 0)); shdHx.off = true;
+  if (!pp || !g.touch) return shdHx;
+  let best = Infinity;
+  for (let i = 1; i < pp.length; i++) {
+    const a = pp[i - 1], b = pp[i], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy; if (l2 < 1e-9) continue;
+    const t = clamp(((g.now.x - a.x) * dx + (g.now.y - a.y) * dy) / l2, 0, 1), d = Math.hypot(a.x + dx * t - g.now.x, a.y + dy * t - g.now.y);
+    if (d < best) { best = d; const l = Math.sqrt(l2); shdHx.ux = dx / l; shdHx.uy = dy / l; shdHx.off = false; }
+  }
+  return shdHx;
+}
+function shmDockPolyCue(pp, run) { return pp ? { kind: "along", run: run !== false, track: { x0: pp[0].x, y0: pp[0].y, x1: pp[pp.length - 1].x, y1: pp[pp.length - 1].y, pts: pp.map(p => ({ x: p.x, y: p.y })) } } : null; }
+function shmDockPolyGhost(pp, dur) { return pp ? { kind: "pull", x: pp[0].x, y: pp[0].y, tx: pp[pp.length - 1].x, ty: pp[pp.length - 1].y, dur, path: pp.map(p => ({ x: p.x, y: p.y })) } : null; }
+
+const shmDockRows = [
+  { key: "approach", icon: SHD_ICON.approach, gesture: "drag", pay: SHD.approach.pay,
+    frame(m, g, dt) {
+      const ax = shmDockPolyAxis(shmDockPolyPx(shmDockPathPts(m)));
+      if (mkAlongStick(g, ax) <= 0) return false;
+      m.app = Math.min(1, m.app + SHD.approach.creep * dt);
+      return true;
+    },
+    assist(m, dt) { m.app = Math.min(1, m.app + dt / SHD.approach.assist); },
+    done(m) { return m.app >= 1; }, end(m) { m.app = 1; m.sPort.copy(shdPort0); },
+    onDone(m) { m.tipsT = 0; m.sounds.chime++; chime(); },
+    targets(m) { const ts = shmDockTs(m); shmDockTsAt(m, 0, shmActW(shdNose, shdA, m)); return ts; },
+    ghost(m) { return shmDockPolyGhost(shmDockPolyPx(shmDockPathPts(m)), (1 - m.app) / SHD.approach.creep); },
+    cue(m) { return shmDockPolyCue(shmDockPolyPx(shmDockPathPts(m)), m.app < 1); },
+    assistTime() { return SHD.approach.assist; } },
+  { key: "lock", icon: SHD_ICON.lock, gesture: "hold", pay: SHD.lock.pay,
+    // (A6) a finger down anywhere off the buttons, as the satellite's doors: it narrows while it stays down, stops when
+    // he lets go; the ring only says where the station is
+    frame(m, g, dt) { if (!g.touch) return false; m.lock = Math.min(1, m.lock + SHD.lock.rate * dt); return true; },
+    assist(m, dt) { m.lock = Math.min(1, m.lock + dt / SHD.lock.assist); },
+    done(m) { return m.lock >= 1; }, end(m) { m.lock = 1; },
+    onDone(m) { m.lockT = 0; m.sounds.lock++; chime(); },
+    targets(m) { const ts = shmDockTs(m); shmDockTsAt(m, 0, shmStW(m, shdCoreL, shdA)); return ts; },
+    ghost(m) { const t = m.ts[0]; return t.off ? null : { kind: "hold", x: t.x, y: t.y }; },
+    cue(m, ts) { return mkCueHold(ts, m.lock); },
+    assistTime() { return SHD.lock.assist; } },
+  { key: "park", icon: SHD_ICON.park, gesture: "drag", pay: SHD.park.pay,
+    frame: shmDockParkFrame,
+    assist(m, dt) {
+      if (m.snapT >= 0 || m.parked) return;
+      const u = mkAssistU(m, SHD.park.assist, dt);
+      if (!m.aFrom) m.aFrom = new THREE.Vector3(m.pLat, 0, m.pFore);
+      const k = smoothstep(0, 1, u); m.pLat = m.aFrom.x * (1 - k); m.pFore = m.aFrom.z + (shdBoxO.z - m.aFrom.z) * k;
+      if (u >= 1) shmDockParkSnap(m);
+    },
+    done(m) { return m.parked; }, end(m) { m.pLat = shdBoxO.x; m.pFore = shdBoxO.z; m.parked = true; m.snapT = -1; },
+    onDone(m) { m.bobV = SHD.park.bob * SHD.park.bobKick; m.sounds.beep++; ringNote(4); },
+    targets(m) { return shmDockTs(m); },
+    ghost(m) { const c = shmDockParkCue(m); return c ? { kind: "drag", x: c.track.x0, y: c.track.y0, tx: c.dest.x, ty: c.dest.y } : null; },
+    cue: shmDockParkCue,
+    assistTime() { return SHD.park.assist + SHD.park.snapT; } },
+  { key: "flip", icon: SHD_ICON.flip, gesture: "tap", pay: SHD.flip.pay,
+    enter(m) { m.roll = 0; m.stop = 0; m.rollOn = true; },
+    // (A3) the roll goes on only while no finger is down; at each patch's angle it stops until that patch is tapped
+    frame(m, g, dt) {
+      shmDockRoll(m, g.touch, dt);
+      const i = shmDockAtPatch(m);
+      if (i < 0) return false;
+      const ts = shmDockRows[3].targets(m), hit = mkTap(m.k, g, ts);
+      if (hit !== i) return false;
+      shmDockPhoto(m, i);
+      return true;
+    },
+    assist(m, dt) { const i = shmDockAtPatch(m); if (i < 0) return; if (mkAssistU(m, SHD.flip.assist, dt) >= 1) shmDockPhoto(m, i); },
+    // (A3) after the third photo it rolls on round to level -- that too only while no finger is down -- and is done there
+    done(m) { return m.photo[2] && m.roll >= 360; },
+    end(m) { m.roll = 360; m.stop = 3; m.rollOn = false; m.photo = [true, true, true]; m.photoT = [SHD.flip.fillT + SHD.flip.flashT, SHD.flip.fillT + SHD.flip.flashT, SHD.flip.fillT + SHD.flip.flashT]; },
+    onDone(m) { m.sounds.chime++; chime(); },
+    // (A3) its ring and target only once the roll has stopped at the patch
+    targets(m) { const ts = shmDockTs(m), i = shmDockAtPatch(m); if (i >= 0) shmDockTsAt(m, i, shmShipW(shdA.fromArray(SHD.flip.patches[i]), shdB)); return ts; },
+    ghost(m) { const i = shmDockAtPatch(m); if (i < 0) return null; const t = m.ts[i]; return t.off ? null : { kind: "tap", x: t.x, y: t.y }; },
+    cue: mkCueTap,
+    // (hands-off: the roll to the first patch is inside the minute; then each photo's help and the rolls after it)
+    assistTime() { const F = SHD.flip; return 3 * F.assist + (360 - F.stops[0]) / F.roll; } },
+  { key: "arc", icon: SHD_ICON.arc, gesture: "drag", pay: SHD.arc.pay,
+    frame(m, g, dt) {
+      const ax = shmDockPolyAxis(shmDockPolyPx(shmDockArcPts(m)));
+      if (mkAlongStick(g, ax) <= 0) return false;
+      m.arc = Math.min(1, m.arc + SHD.arc.creep * dt);
+      return true;
+    },
+    assist(m, dt) {
+      if (m.aLastF !== frameCount - 1) { m.aFrom0 = m.arc; m.aT = 0; }
+      m.aLastF = frameCount; m.aT += dt;
+      m.arc = Math.min(1, m.aFrom0 + (1 - m.aFrom0) * clamp(m.aT / SHD.arc.assist, 0, 1));
+    },
+    done(m) { return m.arc >= 1; }, end(m) { m.arc = 1; },
+    onDone(m) { m.sounds.beep++; satBeep(); },
+    targets(m) { const ts = shmDockTs(m); shmDockTsAt(m, 0, shmShipW(shdPiv, shdA)); return ts; },
+    ghost(m) { return shmDockPolyGhost(shmDockPolyPx(shmDockArcPts(m)), (1 - m.arc) / SHD.arc.creep); },
+    cue(m) { return shmDockPolyCue(shmDockPolyPx(shmDockArcPts(m)), m.arc < 1); },
+    assistTime() { return SHD.arc.assist; } },
+  { key: "cross", icon: SHD_ICON.cross, gesture: "drag", pay: SHD.cross.pay,
+    enter(m) { const S = SHD.cross.starts[m.k0]; m.mark[0] = S[0]; m.mark[1] = S[1]; m.snapped = false; m.creep = 0; mkCarryBegin(m.k); },
+    frame: shmDockCrossFrame,
+    assist(m, dt) {
+      const u = mkAssistU(m, SHD.cross.assist, dt);
+      if (!m.aFrom) m.aFrom = new THREE.Vector3(m.mark[0], m.mark[1], m.creep);
+      const k = 1 - smoothstep(0, 1, u); m.mark[0] = m.aFrom.x * k; m.mark[1] = m.aFrom.y * k;
+      m.creep = m.aFrom.z + (1 - m.aFrom.z) * u;
+      if (u >= 1) { m.snapped = true; m.creep = 1; }
+    },
+    done(m) { return m.creep >= 1; },
+    end(m) { m.mark[0] = m.mark[1] = 0; m.snapped = true; m.creep = 1; },
+    onDone(m) { m.contact = true; m.bounceV = -SHD.cross.bounce * SHD.cross.bounceKick; m.sounds.clunk++; thunk(); shmDockSparks(m); flags.shmDockContacts = (flags.shmDockContacts || 0) + 1; },
+    targets(m) { return shmDockTs(m); },
+    ghost(m) { const S = mk.sight; if (!S) return null; if (!m.snapped) return { kind: "drag", x: S.cx + m.mark[0] * S.R, y: S.cy - m.mark[1] * S.R, tx: S.cx, ty: S.cy }; return { kind: "hold", x: S.cx, y: S.cy }; },
+    cue() { return { kind: "sight" }; },
+    assistTime() { return SHD.cross.assist; } },
+  { key: "hooks", icon: SHD_ICON.hooks, gesture: "hold", pay: SHD.hooks.pay,
+    frame(m, g, dt) { if (!g.touch) return false; shmDockHooksBy(m, SHD.hooks.rate * dt); return true; },
+    assist(m, dt) { shmDockHooksBy(m, dt / SHD.hooks.assist); },
+    done(m) { return m.hooks >= 1; }, end(m) { m.hooks = 1; m.hookN = SHD.hooks.n; },
+    onDone(m) { m.sounds.clunk++; thunk(); },
+    targets(m) { const ts = shmDockTs(m); shmDockHookRing(m, shmDockTsAt(m, 0, shmStW(m, shdA.set(0, 0, 0), shdB))); return ts; },
+    ghost(m) { const t = m.ts[0]; return t.off ? null : { kind: "hold", x: t.x, y: t.y }; },
+    cue(m, ts) { return mkCueHold(ts, m.hooks); },
+    assistTime() { return SHD.hooks.assist; } },
+  { key: "hatch", icon: SHD_ICON.hatch, gesture: "drag", pay: SHD.hatch.pay,
+    // (a turn ROUND a curve: the stick, measured from where he landed, cannot follow a circle -- the wheel turns on a frame
+    // his finger MOVES along the track's way at the point of the whole track nearest his finger, at minSpeed px a second or
+    // more: circling the wheel the right way turns it, wherever round it he is)
+    frame(m, g, dt) {
+      if (mkAlongMotion(g, shmDockHatchAxis(m, g), dt, SHD.hatch.minSpeed) <= 0) return false;
+      m.hatch = Math.min(1, m.hatch + SHD.hatch.creep * dt);
+      return true;
+    },
+    assist(m, dt) {
+      if (m.aLastF !== frameCount - 1) { m.aFrom0 = m.hatch; m.aT = 0; }
+      m.aLastF = frameCount; m.aT += dt;
+      m.hatch = Math.min(1, m.aFrom0 + (1 - m.aFrom0) * clamp(m.aT / SHD.hatch.assist, 0, 1));
+    },
+    done(m) { return m.hatch >= 1; }, end(m) { m.hatch = 1; m.openT = SHD.hatch.openT; },
+    onDone(m) { m.openT = 0; m.sounds.whoosh++; whoosh(); },
+    targets(m) { const ts = shmDockTs(m), pp = shmDockPolyPx(shmDockHatchPts(m)); if (pp) { ts[0].x = pp[0].x; ts[0].y = pp[0].y; ts[0].off = false; } return ts; },
+    // (its hand never slower round the curve than twice the speed that turns the wheel)
+    ghost(m) { const pp = shmDockPolyPx(shmDockHatchPts(m)); return pp ? shmDockPolyGhost(pp, Math.min((1 - m.hatch) / SHD.hatch.creep, mkPathLen(pp) / (2 * SHD.hatch.minSpeed))) : null; },
+    cue(m) { return shmDockPolyCue(shmDockPolyPx(shmDockHatchPts(m)), m.hatch < 1); },
+    assistTime() { return SHD.hatch.assist; } },
+  { key: "bell", icon: SHD_ICON.bell, gesture: "tap", pay: SHD.bell.pay,
+    targets(m) { const ts = shmDockTs(m); shmDockTsAt(m, 0, shmStW(m, shdBellL, shdA)); return ts; },
+    frame(m, g) { const i = mkTap(m.k, g, shmDockRows[8].targets(m)); if (i !== 0) return false; m.rung = true; return true; },
+    assist(m, dt) { if (mkAssistU(m, SHD.bell.assist, dt) >= 1) m.rung = true; },
+    done(m) { return m.rung; },
+    end(m) { m.rung = true; m.lit = 1; m.litT = SHD.bell.litWait + SHD.bell.litT; shmDockGrabEnd(m); },
+    onDone(m) { m.bellT = 0; m.litT = 0; m.sounds.gong++; gong(); shmDockGrab(m); },
+    ghost(m) { const t = m.ts[0]; return t.off ? null : { kind: "tap", x: t.x, y: t.y }; },
+    cue: mkCueTap,
+    assistTime() { return SHD.bell.assist; } },
+  { key: "module", icon: SHD_ICON.module, gesture: "drag", pay: SHD.module.pay,
+    enter(m) { shmDockModEnter(m); mkCarryBegin(m.k); },
+    frame: shmDockModFrame,
+    assist(m, dt) {
+      if (m.modSnapT >= 0 || m.berthed) return;
+      const u = mkAssistU(m, SHD.module.assist, dt);
+      if (!m.aFrom) { m.aFrom = m.tip.clone(); m.aFromU = m.modU; }   // (the kit's: aFrom cleared when the help starts again)
+      // (along the route, as his drag: the straight line ran the module through the port and the node)
+      m.modU = m.aFromU + (1 - m.aFromU) * smoothstep(0, 1, u); shmDockModRoute(m, m.modU, m.tip);
+      if (u >= 1) shmDockModSnap(m);
+    },
+    done(m) { return m.berthed; },
+    end(m) { shmDockModEnter(m); shmDockBerthTip(m, m.tip); m.berthed = true; m.held = false; m.modSnapT = -1; },
+    onDone(m) { m.sounds.clunk++; thunk(); m.held = false; shmArmTo(m, shmStow, SHD.module.stowT); },
+    targets(m) { const ts = shmDockTs(m); shmDockTsAt(m, 0, shmShipW(shmDockBerthTip(m, shdA), shdB)); return ts; },
+    ghost(m) { const t = m.ts[0]; if (t.off) return null; const pp = shmDockPolyPx(shmDockModPts(m)); return pp ? shmDockPolyGhost(pp, (1 - m.modU) * shmDockModRouteLen(m) / SHD.module.rate) : null; },
+    // (its route drawn from the module to the berth, chevrons the way to pull: it goes along it, round the station)
+    cue(m) { return shmDockPolyCue(shmDockPolyPx(shmDockModPts(m)), !m.berthed && m.modSnapT < 0); },
+    assistTime() { return SHD.module.assist + SHD.module.snapT; } },
+  { key: "bags", icon: SHD_ICON.bags, gesture: "drag", pay: SHD.bags.pay,
+    enter(m) { m.bagHeld = -1; mkCarryBegin(m.k); },
+    frame: shmDockBagsFrame,
+    assist(m, dt) {
+      const i = shmDockBagNext(m); if (i < 0) return;
+      if (m.bagSnap[i]) return;
+      if (m.aLastF !== frameCount - 1 || m.aBag !== i) { m.aFrom = m.bagP[i].clone(); m.aT = 0; m.aBag = i; }
+      m.aLastF = frameCount; m.aT += dt;
+      m.bagP[i].copy(m.aFrom).lerp(shmDockSlotBag(i, shdA), smoothstep(0, 1, clamp(m.aT / SHD.bags.assist, 0, 1)));
+      if (m.aT >= SHD.bags.assist) shmDockBagSnap(m, i);
+    },
+    done(m) { return m.bagIn[0] && m.bagIn[1] && m.bagIn[2]; },
+    end(m) { for (let i = 0; i < 3; i++) { shmDockSlotBag(i, m.bagP[i]); m.bagIn[i] = true; m.bagSnap[i] = null; } m.bagHeld = -1; },
+    onDone(m) { m.sounds.chime++; chime(); },
+    targets(m) {
+      const ts = shmDockTs(m);
+      for (let i = 0; i < 3; i++) if (!m.bagIn[i] && !m.bagSnap[i]) shmDockTsAt(m, i, shmStW(m, m.bagP[i], shdA));
+      return ts;
+    },
+    ghost(m) {
+      const i = shmDockBagNext(m); if (i < 0) return null;
+      shmPx(shmStW(m, m.bagP[i], shdA), shdPx); shmPx(shmStW(m, shmDockSlot(i, shdB), shdC), shdPx2);
+      return shdPx.off || shdPx2.off ? null : { kind: "drag", x: shdPx.x, y: shdPx.y, tx: shdPx2.x, ty: shdPx2.y };
+    },
+    // (A5) the bag he carries (or the next) and ITS shape: a ring round it (hollow: the bag's colour and shape are what
+    // he matches), a socket on its shape
+    cue(m) {
+      const i = m.bagHeld >= 0 ? m.bagHeld : shmDockBagNext(m); if (i < 0) return null;
+      shmPx(shmStW(m, m.bagP[i], shdA), shdPx); shmPx(shmStW(m, shmDockSlot(i, shdB), shdC), shdPx2);
+      return shdPx.off || shdPx2.off ? null : { kind: "to", handle: { x: shdPx.x, y: shdPx.y }, socket: { x: shdPx2.x, y: shdPx2.y }, ring: true };
+    },
+    assistTime() { return 3 * SHD.bags.assist + SHD.bags.snapT; } },
+  { key: "undock", icon: SHD_ICON.undock, gesture: "hold", pay: SHD.undock.loopT + SHD.undock.flashT,
+    frame(m, g, dt) { if (!g.touch) return false; m.und = Math.min(1, m.und + SHD.undock.rate * dt); return true; },
+    assist(m, dt) { m.und = Math.min(1, m.und + dt / SHD.undock.assist); },
+    done(m) { return m.und >= 1; }, end(m) { m.und = 1; },
+    onDone(m) { m.loopT = 0; m.sounds.whoosh++; whoosh(); },
+    targets(m) { const ts = shmDockTs(m); shmDockTsAt(m, 0, shmStW(m, shdA.set(0, 0, 0), shdB)); return ts; },
+    ghost(m) { const t = m.ts[0]; return t.off ? null : { kind: "hold", x: t.x, y: t.y }; },
+    cue(m, ts) { return mkCueHold(ts, m.und); },
+    assistTime() { return SHD.undock.assist; } },
+];
+// the exact hands-off time of the whole act (the kit's sum)
+function shmDockHandsOff() { return mkHandsOff(shmDockRows); }
+
+// ---- the steps' own parts ---------------------------------------------------------------------------------------
+// 3: the slide (by the screen, in the plane of his wings), the box, the snap
+function shmDockParkMapping(m) {
+  const piv = shdPiv;
+  mkMapping(m.J, shmActW(shdA.copy(piv).add(shdB.set(m.pLat, 0, -m.pFore)), mkMapA, m), shmActW(shdA.copy(piv).add(shdB.set(m.pLat + 1, 0, -m.pFore)), mkMapB, m), shmActW(shdA.copy(piv).add(shdB.set(m.pLat, 0, -(m.pFore + 1))), mkMapC, m));
+}
+function shmDockParkFrame(m, g, dt) {
+  if (m.snapT >= 0) { shmDockParkSnapFrame(m, dt); return false; }
+  if (m.parked) return false;
+  shmDockParkMapping(m);
+  if (!g.cmd) return false;
+  const P = SHD.park;
+  mkSlideBy(m.J, g.bank, g.pitch, P.rate, dt, shmMv);
+  m.pLat = clamp(m.pLat + shmMv[0], -P.pad, P.pad); m.pFore = clamp(m.pFore + shmMv[1], -P.pad, shdBoxO.z + P.pad);
+  if (Math.hypot(m.pLat - shdBoxO.x, m.pFore - shdBoxO.z) < P.snapR) shmDockParkSnap(m);
+  else {
+    shmPx(shmShipW(shdPiv, shdA), shdPx); shmPx(shmActW(shdB.copy(shdPiv).add(shdOffAct(shdBoxO, shdC)), shdA, m), shdPx2);
+    if (!shdPx.off && !shdPx2.off && Math.hypot(shdPx.x - shdPx2.x, shdPx.y - shdPx2.y) < P.snapK * mkHitR()) shmDockParkSnap(m);
+  }
+  return true;
+}
+function shmDockParkSnap(m) { if (m.snapT >= 0 || m.parked) return; m.snapFrom = new THREE.Vector3(m.pLat, 0, m.pFore); m.snapT = 0; }
+function shmDockParkSnapFrame(m, dt) {
+  m.snapT += dt;
+  mkSnapAt(m.snapFrom, shdBoxO, m.snapT, SHD.park.snapT, shdA); m.pLat = shdA.x; m.pFore = shdA.z;
+  if (m.snapT >= SHD.park.snapT) { m.pLat = shdBoxO.x; m.pFore = shdBoxO.z; m.parked = true; m.snapT = -1; }
+}
+function shmDockParkCue(m) {
+  shmPx(shmShipW(shdPiv, shdA), shdPx);
+  shmPx(shmActW(shdB.copy(shdPiv).add(shdOffAct(shdBoxO, shdC)), shdA, m), shdPx2);
+  if (shdPx.off || shdPx2.off) return null;
+  return { kind: "dest", dest: { x: shdPx2.x, y: shdPx2.y }, track: { x0: shdPx.x, y0: shdPx.y, x1: shdPx2.x, y1: shdPx2.y } };
+}
+// 4: the roll -- on only while no finger is down, stopping at each patch's angle until that patch is photographed
+function shmDockAtPatch(m) { const F = SHD.flip; return m.stop < 3 && Math.abs(m.roll - F.stops[m.stop]) < 1e-6 ? m.stop : -1; }
+function shmDockRoll(m, touch, dt) {
+  const F = SHD.flip;
+  if (m.stop < 3 && m.roll >= F.stops[m.stop]) { m.roll = F.stops[m.stop]; if (!m.photo[m.stop]) return; m.stop++; }
+  if (touch) return;
+  const to = m.stop < 3 ? F.stops[m.stop] : 360;
+  m.roll = Math.min(to, m.roll + F.roll * dt);
+  if (m.roll >= 360) { m.roll = 360; m.rollOn = false; }
+}
+function shmDockPhoto(m, i) { if (m.photo[i]) return; m.photo[i] = true; m.photoT[i] = 0; m.sounds.shutter++; shutter(); flags.shmDockPhotos = (flags.shmDockPhotos || 0) + 1; }
+// 6: the cross (the kit's sight, the dock's drawing): his drag moves his cross; within snapIn it snaps on and stays on
+// while his finger moves less than `release` px from where it snapped; snapped and held, the ship creeps in
+function shmDockCrossFrame(m, g, dt) {
+  const C = SHD.cross;
+  if (m.markT >= 0) {   // (the snap, finishing by itself)
+    m.markT += dt; const k = 1 - smoothstep(0, 1, clamp(m.markT / C.snapT, 0, 1));
+    m.mark[0] = m.markFrom[0] * k; m.mark[1] = m.markFrom[1] * k;
+    if (m.markT >= C.snapT) { m.mark[0] = m.mark[1] = 0; m.markT = -1; }
+  }
+  // (note d, the kit's: a finger carried in from the arc, still down and still, is not a drag at the cross)
+  if (mkCarried(m.k, g)) return false;
+  if (m.snapped) {
+    if (g.down && g.touch) m.snapAt = { x: g.now.x, y: g.now.y };
+    if (g.touch && m.snapAt && Math.hypot(g.now.x - m.snapAt.x, g.now.y - m.snapAt.y) > C.release) { m.snapped = false; m.markT = -1; }
+    else if (g.touch) { m.creep = Math.min(1, m.creep + C.creep * dt); return true; }
+    else return false;
+  }
+  if (!g.cmd) return false;
+  m.mark[0] += g.bank * C.rate * dt; m.mark[1] += g.pitch * C.rate * dt;
+  const r = Math.hypot(m.mark[0], m.mark[1]); if (r > 1) { m.mark[0] /= r; m.mark[1] /= r; }
+  if (Math.hypot(m.mark[0], m.mark[1]) < C.snapIn) { m.snapped = true; m.markFrom = [m.mark[0], m.mark[1]]; m.markT = 0; m.snapAt = { x: g.now.x, y: g.now.y }; flags.shmDockSnaps = (flags.shmDockSnaps || 0) + 1; m.creep = Math.min(1, m.creep + C.creep * dt); }   // (A4: snapped under his finger, it creeps -- and is green -- from that frame)
+  return true;
+}
+// (A4) green exactly when the creep would progress: snapped, a finger down, not a carried one
+function shmDockCrossGreen(m) { return !!(m.snapped && state.touching && !(m.k && m.k.carried) && !(m.k && m.k.ignore)); }
+// 7: the hooks, one by one; the ring pulled in
+function shmDockHooksBy(m, d) {
+  m.hooks = Math.min(1, m.hooks + d);
+  const n = Math.min(SHD.hooks.n, Math.floor(m.hooks * SHD.hooks.n + 1e-9));
+  while ((m.hookN || 0) < n) { m.hookN = (m.hookN || 0) + 1; m.sounds.click++; ringNote(1 + (m.hookN % 4)); }
+}
+// 9 -> 10: the arm reaches the module in the bay in the bell's payoff, and takes it
+const shdModBay = new THREE.Vector3().fromArray(SHD.module.bay);
+function shmDockGrabTip(out) { return out.copy(shdModBay).addScaledVector(shmUp, SHD.module.grip); }
+function shmDockGrab(m) { shmArmTo(m, shmDockGrabTip(shdA), SHD.module.grabT); m.grabbing = true; }
+function shmDockGrabEnd(m) { shmDockGrabTip(m.tip); m.armFrom = null; m.stowed = false; m.held = true; m.grabbing = false; }
+// the berth for the hand (raw, his ship's frame, docked): the module's middle against the node's port face
+function shmDockBerthTip(m, out) {
+  shmStAct(m, shdA.copy(shdBerthL).add(shdB.set(-SHD.module.h / 2, 0, 0)), out);
+  out.sub(shdOffAct(shdDockO, shdB));     // (the act's frame to his ship's, docked: no turn)
+  return out.addScaledVector(shmUp, SHD.module.grip);
+}
+function shmDockModEnter(m) {
+  if (m.armFrom) { m.tip.copy(m.armTo); m.armFrom = null; }
+  if (!m.held) shmDockGrabEnd(m);
+  m.modStart = m.tip.clone();
+  const e = shmDockBerthTip(m, new THREE.Vector3());
+  m.modU = 0; m.berthed = false; m.modSnapT = -1;
+}
+// (the dock's arm) its elbow swung out to the side away from the station while it is out of its stow -- bent UP, as the
+// satellite's, it rose into the port above the bay -- blended from the arm's own pole by how far the hand is from home
+const shdPoleV = new THREE.Vector3(), shdPoleS = new THREE.Vector3();
+function shmDockPole(m) {
+  const w = clamp(m.tip.distanceTo(shmStow) / SHD.module.poleD, 0, 1);
+  return shdPoleV.copy(shmPole).lerp(shdPoleS.fromArray(SHD.module.pole).normalize(), w).normalize();
+}
+// THE ROUTE (the station is solid): the module goes from the bay up and out to the berth's side, then in -- a curve, not
+// the straight line (it ran the module through the port and the node, which stand between the bay and the berth). His
+// drag moves it along the route the way he pulls along it on the screen (forward or back), at `rate` m/s at a full drag
+const shdMR1 = new THREE.Vector3(), shdMR2 = new THREE.Vector3(), shdMRa = new THREE.Vector3(), shdMRb = new THREE.Vector3();
+function shmDockModRoute(m, u, out) {
+  const S = m.modStart, B = shmDockBerthTip(m, shdMR1), C = shdMR2.set(B.x - SHD.module.h * 0.6, B.y, S.z), k = clamp(u, 0, 1);
+  return out.copy(S).multiplyScalar((1 - k) * (1 - k)).addScaledVector(C, 2 * k * (1 - k)).addScaledVector(B, k * k);
+}
+function shmDockModRouteLen(m) { let L = 0; shmDockModRoute(m, 0, shdMRa); for (let i = 1; i <= 24; i++) { shmDockModRoute(m, i / 24, shdMRb); L += shdMRa.distanceTo(shdMRb); shdMRa.copy(shdMRb); } return L; }
+// the route on the screen, from where the module is now to the berth (the ghost's path)
+function shmDockModPts(m) { const out = shdWpts; let c = 0; for (let i = 0; i <= 16; i++) shmShipW(shmDockModRoute(m, m.modU + (1 - m.modU) * i / 16, shdMRa), out[c++]); return out.slice(0, c); }
+const shdMAx = { ux: 0, uy: 0, len: 1, off: true };
+function shmDockModFrame(m, g, dt) {
+  if (m.modSnapT >= 0 || m.berthed) { shmDockModSnapFrame(m, dt); return false; }
+  if (mkCarried(m.k, g)) return false;
+  if (!g.cmd) return false;
+  const P = SHD.module;
+  // the route's way on the screen where the module is
+  shmPx(shmShipW(shmDockModRoute(m, m.modU, shdMRa), shdB), shdPx); shmPx(shmShipW(shmDockModRoute(m, Math.min(1, m.modU + 0.03), shdMRa), shdB), shdPx2);
+  if (shdPx.off || shdPx2.off) return false;
+  const dx = shdPx2.x - shdPx.x, dy = shdPx2.y - shdPx.y, d = Math.hypot(dx, dy);
+  if (!(d > 1e-6)) return false;
+  const a = g.bank * dx / d - g.pitch * dy / d;
+  if (Math.abs(a) < MK.deadzone) return false;
+  m.modU = clamp(m.modU + a * P.rate * dt / Math.max(1, shmDockModRouteLen(m)), 0, 1);
+  shmDockModRoute(m, m.modU, m.tip);
+  const e = shmDockBerthTip(m, shdA);
+  if (m.tip.distanceTo(e) < P.snapR) shmDockModSnap(m);
+  else { shmPx(shmShipW(m.tip, shdB), shdPx); shmPx(shmShipW(e, shdB), shdPx2); if (!shdPx.off && !shdPx2.off && Math.hypot(shdPx.x - shdPx2.x, shdPx.y - shdPx2.y) < P.snapK * mkHitR()) shmDockModSnap(m); }
+  return true;
+}
+// (the snap finishes ALONG the route, never straight across: from the middle of the route a straight line runs through
+// the node)
+function shmDockModSnap(m) { if (m.modSnapT >= 0 || m.berthed) return; m.modSnapFrom = m.modU; m.modSnapT = 0; }
+function shmDockModSnapFrame(m, dt) {
+  if (m.modSnapT < 0) return;
+  m.modSnapT += dt;
+  m.modU = m.modSnapFrom + (1 - m.modSnapFrom) * smoothstep(0, 1, clamp(m.modSnapT / SHD.module.snapT, 0, 1));
+  shmDockModRoute(m, m.modU, m.tip);
+  if (m.modSnapT >= SHD.module.snapT) { shmDockBerthTip(m, m.tip); m.berthed = true; m.modSnapT = -1; }
+}
+// 11: the bags
+function shmDockBagNext(m) { for (let i = 0; i < 3; i++) if (!m.bagIn[i] && !m.bagSnap[i]) return i; return -1; }
+function shmDockBagSnap(m, i) { if (m.bagIn[i] || m.bagSnap[i]) return; m.bagSnap[i] = { from: m.bagP[i].clone(), t: 0 }; if (m.bagHeld === i) m.bagHeld = -1; }
+const shdCamR = new THREE.Vector3(), shdCamU = new THREE.Vector3();
+function shmDockBagsFrame(m, g, dt) {
+  for (let i = 0; i < 3; i++) {   // (each snap finishing by itself, a pop)
+    const S = m.bagSnap[i]; if (!S) continue;
+    S.t += dt; mkSnapAt(S.from, shmDockSlotBag(i, shdA), S.t, SHD.bags.snapT, m.bagP[i]);
+    if (S.t >= SHD.bags.snapT) { shmDockSlotBag(i, m.bagP[i]); m.bagIn[i] = true; m.bagSnap[i] = null; m.sounds.pop++; deepPop(); flags.shmDockBags = (flags.shmDockBags || 0) + 1; }
+  }
+  if (mkCarried(m.k, g)) return false;
+  if (g.down) { m.bagHeld = -1; const ts = shmDockRows[10].targets(m), i = mkNearest(ts, g.land.x, g.land.y); if (i >= 0) { m.bagHeld = i; m.bagMoved = true; } }
+  const i = m.bagHeld;
+  if (i < 0) return false;
+  if (g.up || !g.touch) {
+    // (A5) let go: inside its own shape's snap radius it pops in; anywhere else it stays where it was let go
+    m.bagHeld = -1;
+    shmPx(shmStW(m, m.bagP[i], shdA), shdPx); shmPx(shmStW(m, shmDockSlot(i, shdB), shdC), shdPx2);
+    if (!shdPx.off && !shdPx2.off && Math.hypot(shdPx.x - shdPx2.x, shdPx.y - shdPx2.y) <= SHD.bags.snapK * mkHitR()) shmDockBagSnap(m, i);
+    return false;
+  }
+  if (!g.dx && !g.dy) return true;
+  // carried with the finger: in its plane facing him (the camera's right and up), at its own depth
+  camera.updateMatrixWorld();
+  shdCamR.setFromMatrixColumn(camera.matrixWorld, 0); shdCamU.setFromMatrixColumn(camera.matrixWorld, 1);
+  const w = shmStW(m, m.bagP[i], shdA), mpp = shmPxSize(w, 1) / shScale();
+  shdB.copy(shdCamR).multiplyScalar(g.dx * mpp).addScaledVector(shdCamU, -g.dy * mpp);
+  shdQ.copy(m.camQ).invert(); shdB.applyQuaternion(shdQ);
+  m.bagP[i].add(shdB);
+  return true;
+}
+// 6 (payoff): the latches' sparks (the missions' own stream: v237's burst, kept)
+function shmDockSparks(m) {
+  const B = shm.built && shm.built.dock; if (!B) return;
+  shmStW(m, shdA.set(0, -SHDS.portTube, 0), B.sparkAt);
+  const right = shdB.set(1, 0, 0).applyQuaternion(m.camQ), fwd = shdC.set(0, 0, 1).applyQuaternion(m.camQ), P = SHD.sparks;
+  for (let i = 0; i < B.sparkV.length; i++) {
+    const a = i / B.sparkV.length * Math.PI * 2 + shmRnd() * P.jitter;
+    B.sparkV[i].set(0, 0, 0).addScaledVector(right, Math.cos(a)).addScaledVector(fwd, Math.sin(a)).multiplyScalar(P.v * (1 - P.slow + P.slow * shmRnd()));
+  }
+  m.sparkT = 0;
+}
+
+// ---- every frame ------------------------------------------------------------------------------------------------
 function shmDockFrame(m, dt) {
   m.t += dt;
-  const live = m.lastF === frameCount - 1;
-  m.lastF = frameCount;
-  const touch = !!state.touching;
-  const lifted = live && m.wasTouch && !touch;
-  m.wasTouch = touch;
-  const mag = touch ? Math.hypot(state.ctrlBank, state.ctrlPitch) : 0;
-  const cmd = touch && mag >= SHDL.deadzone;
-  if (m.dragHeld && (!touch || mag < SHDL.deadzone)) m.dragHeld = false;
-  if (m.carry && (!touch || mag < SHDL.deadzone)) m.carry = false;
-  // (r2) a finger dragging while docked stays the mission's until it lifts or centres, past the undock too (as A9's join)
-  if (cmd && (m.step === "lit" || m.step === "done" || (m.step === "home" && !m.skipped && !m.undocked))) m.dragHeld = true;
-  if (m.step === "wait") {
-    m.ext = smoothstep(SHDC.riseFrom, 1, sh.doors);
-    if (sh.doors < 1) m.t = 0;
-    else if (m.t >= SHD.startAfter) shmDockSetStep(m, "close");
-  } else if (m.step === "close") {
-    m.ext = 1;
-    m.down = smoothstep(0, 1, clamp(m.t / SHD.closeT, 0, 1));
-    if (m.t >= SHD.closeT) {
-      m.down = 1;
-      shmDockSetStep(m, "aim");
-      m.camQ = sh.Q.clone();   // (the cameras' frame from here: a ship he turns never swings the shot)
-      m.carry = cmd; m.carryAt = cmd ? [m.lat, m.fore] : null;
-      flags.shmAims = (flags.shmAims || 0) + 1;
-    }
-  } else if (m.step === "aim") {
-    shmDockAim(m, dt, cmd, lifted);
-  } else if (m.step === "join") {
-    if (cmd) m.dragHeld = true;
-    const u = smoothstep(0, 1, clamp(m.t / SHD.joinT, 0, 1)), T = shmDockT(m.k);
-    m.lat = m.joinFrom[0] + (T[0] - m.joinFrom[0]) * u; m.fore = m.joinFrom[1] + (T[1] - m.joinFrom[1]) * u; m.oy = SHDS.gap * u;
-    if (m.t >= SHD.joinT) {
-      m.lat = T[0]; m.fore = T[1]; m.oy = SHDS.gap;
-      shmDockSetStep(m, "lit");
-      m.payT = 0; m.sounds.clunk++; thunk();
-      shmDockSparks(m);
+  { const B = shm.built && shm.built.dock; if (B && B.fade) shmDockWingFade(B, m, dt); }
+  // (v240 r2, the critic: the station began under the strip) the act's camera is his from its first frame -- cut to, never
+  // blended in from the flight's (no finger is down; nothing he is doing moves)
+  if (m.carried && !state.touching) m.carried = false;
+  if (shmCamCut()) shm.camW = 1;
+  if (m.step !== "home") {
+    const was = m.k.i + "/" + m.k.phase;
+    if (m.k.rows[m.k.i].key === "cross" && m.k.phase === "do" && !m.k.fin) shmDockSightPlace(m);
+    mkFrame(m, m.k, dt);
+    m.step = m.k.fin ? "done" : SHD_STEPS[m.k.i];
+    if (was !== m.k.i + "/" + m.k.phase) flags.shmStep = m.step;
+    if (m.k.fin && !m.fin) {
+      // the act over: the station left where it is; his ship's drawn pose eased out from the front (never snapped)
+      m.fin = true; m.finT = 0; m.given = true; m.dragHeld = !!state.touching;
+      m.frameP = sh.P.clone();
+      shmDockPoseOut(m, SHD.undockT);
       flags.shmPayoffs = (flags.shmPayoffs || 0) + 1;
     }
-  } else if (m.step === "lit") {
-    m.lit = clamp(m.t / SHDS.litT, 0, 1);
-    if (m.t >= SHDS.litT) { m.lit = 1; m.sounds.chime++; chime(); shmDockSetStep(m, "done"); }
-  } else if (m.step === "done") {
-    if (m.t >= SHDP.hold) {
-      // the ship lets go by itself and sinks back; the station drifts off, still lit; the collar folds
-      shmDockSetStep(m, "home");
-      shmDockFree(m, true);
-      shmDockOffOut(m, SHDP.undockT);
-      shmDockFold(m, SHDC.downT);
-    }
   }
-  if (m.popT >= 0) m.popT += dt;
-  if (m.payT >= 0) m.payT += dt;
+  if (m.fin) m.finT += dt;
+  if (m.dragHeld && !state.touching) m.dragHeld = false;
+  // what moves by itself: the lamps, the lock ring's snap, the bob, the bounce, the photos' fill, the hatch, the bell,
+  // the windows, the arm, the loop and its flash, the sparks
+  if (m.tipsT >= 0) m.tipsT += dt;
+  if (m.lockT >= 0) m.lockT += dt;
+  const P = SHD.park;
+  m.bobV += (-P.bobK * m.bob - P.bobD * m.bobV) * dt; m.bob += m.bobV * dt;
+  const X = SHD.cross;
+  m.bounceV += (-X.bounceK * m.bounce - X.bounceD * m.bounceV) * dt; m.bounce += m.bounceV * dt;
+  for (let i = 0; i < 3; i++) if (m.photoT[i] >= 0 && m.photoT[i] < SHD.flip.fillT + SHD.flip.flashT) m.photoT[i] += dt;
+  if (m.openT >= 0 && m.openT < SHD.hatch.openT) m.openT = Math.min(SHD.hatch.openT, m.openT + dt);
+  if (m.bellT >= 0) m.bellT += dt;
+  // (the windows wait `litWait` after the DING -- the camera standing back to the whole station meanwhile -- then light
+  // one by one over `litT`)
+  { const W = SHD.bell.litWait, T = SHD.bell.litT; if (m.litT >= 0 && m.litT < W + T) { m.litT = Math.min(W + T, m.litT + dt); m.lit = m.litT >= W + T ? 1 : clamp((m.litT - W) / T, 0, 1); } }
   if (m.sparkT >= 0) m.sparkT += dt;
-  // the offset easing out (the undock, or the house): never snapped, exactly zero at its end
-  if (m.offFrom) {
-    m.offT += dt;
-    const k = 1 - smoothstep(0, 1, clamp(m.offT / m.offDur, 0, 1));
-    m.lat = m.offFrom[0] * k; m.fore = m.offFrom[1] * k; m.oy = m.offFrom[2] * k;
-    if (m.offT >= m.offDur) { m.lat = m.fore = m.oy = 0; m.offFrom = null; if (!m.skipped) m.undocked = true; flags.shmDockOffOuts = (flags.shmDockOffOuts || 0) + 1; }
-  }
-  if (m.foldFrom >= 0) {
-    m.foldT += dt;
-    m.ext = m.foldFrom * (1 - smoothstep(0, 1, clamp(m.foldT / m.foldDur, 0, 1)));
-    if (m.foldT >= m.foldDur) { m.ext = 0; m.foldFrom = -1; }
-  }
-  // the station let go drifts on (the house: it stays where it was)
-  if (m.sFree) {
-    m.sFree.pos.addScaledVector(m.sFree.v, dt);
-    m.sFree.spin += SHDP.spin * dt;
-  }
+  shmArmFrame(m, dt);
+  if (m.grabbing && !m.armFrom) { m.grabbing = false; m.held = true; }
+  // the fingers: open reaching, shut holding, open letting go
+  m.fingers = m.held ? 0 : m.armFrom ? (m.grabbing ? 1 - clamp(m.armT / m.armDur, 0, 1) * 0.0 : Math.max(0, 1 - 2 * m.armT / m.armDur)) : 0;
+  if (m.loopT >= 0) { m.loopT += dt; if (m.loopT >= SHD.undock.loopT && m.flashT < 0) { m.flashT = 0; m.sounds.shutter++; shutter(); } }
+  if (m.flashT >= 0) m.flashT += dt;
   if (sh.w && (sh.phase === "reentry" || sh.phase === "glide" || sh.phase === "final" || sh.phase === "rollout" || sh.phase === "stopped")) m.gone = true;
+  // the station: along its way in (step 1), then at its place; bounced at the contact
+  if (m.step === "approach" && !m.k.fin && m.k.i === 0) shmDockApproach(m.app, m.sPort); else m.sPort.copy(shdPort0);
+  m.sBob = m.contact && m.k.i <= 6 ? m.bounce * SHD.cross.bounceSt : 0;
+  shmDockShipPose(m, dt);
   shmDockCamFrame(m, dt);
+  shmDockDraw(m);
 }
-// THE AIM: his drag slides the ship (the drawn model) by the screen; nothing he does or does not do can fail it
-function shmDockAim(m, dt, cmd, lifted) {
-  const switched = m.mapView !== undefined && m.mapView !== !!state.viewChase;
-  m.mapView = !!state.viewChase;
-  if (!switched) shmDockMapping(m);
-  const T = shmDockT(m.k);
-  if (cmd && switched) m.idleT = 0;
-  else if (cmd) {
-    // (A1) straight at the hoop on his screen is straight at it in the slide: his drag's direction on the screen taken
-    // back through the camera into the slide's plane (a straight line on the picture of a plane is a straight line in
-    // it), at the slide's rate times how far he drags
-    const b = clamp(state.ctrlBank, -1, 1), p = clamp(state.ctrlPitch, -1, 1), mag = Math.min(1, Math.hypot(b, p)), J = m.J;
-    const det = J[0] * J[3] - J[1] * J[2];
-    let wl = (J[3] * b - J[1] * p) / det, wf = (-J[2] * b + J[0] * p) / det;
-    const wn = Math.hypot(wl, wf);
-    if (wn > 1e-9) { const k = SHDL.rate * mag * dt / wn; m.lat += wl * k; m.fore += wf * k; }
-    shmDockDiamond(m);
-    m.idleT = 0;
-    if (m.carry && Math.hypot(m.lat - m.carryAt[0], m.fore - m.carryAt[1]) > SHDL.carry) m.carry = false;
-    if (!m.carry) m.commanded = true;
-  } else {
-    m.idleT += dt;
-    if (m.idleT >= (m.commanded ? SHDL.back : SHDL.firstWait)) {
-      const dl = T[0] - m.lat, df = T[1] - m.fore, d = Math.hypot(dl, df), step = SHDL.assistRate * dt;
-      if (d > 1e-6) { const k = Math.min(1, step / d); m.lat += dl * k; m.fore += df * k; m.assistM += Math.min(d, step); flags.shmAssistDeg = (flags.shmAssistDeg || 0) + Math.min(d, step); }
-      flags.shmAssistFrames = (flags.shmAssistFrames || 0) + 1;
-    }
+// his ship's drawn pose (offset, turn) from where the act is; eased out after the house or the end (never snapped)
+const shdLoopO = new THREE.Vector3(), shdLoopQ = new THREE.Quaternion();
+function shmDockShipPose(m, dt) {
+  if (m.poseFrom) {
+    const F = m.poseFrom; F.t += dt;
+    const k = smoothstep(0, 1, clamp(F.t / F.dur, 0, 1));
+    m.lat = F.o.x * (1 - k); m.oy = F.o.y * (1 - k); m.fore = F.o.z * (1 - k);
+    if (F.q) { if (!m.dq) m.dq = new THREE.Quaternion(); m.dq.copy(F.q).slerp(shdQI, k); }
+    if (F.t >= F.dur) { m.lat = m.oy = m.fore = 0; m.dq = null; m.poseFrom = null; flags.shmDockPoseOuts = (flags.shmDockPoseOuts || 0) + 1; }
+    return;
   }
-  const d = Math.hypot(m.lat - T[0], m.fore - T[1]);
-  const was = m.inside;
-  m.inside = m.inside ? d < SHDL.rOut : d < SHDL.rIn;
-  if (m.inside && !was) m.popT = 0;
-  if (!m.inside) { m.holdT = 0; m.settleT = 0; return; }
-  if (lifted) return shmDockRelease(m, "lift");
-  if (cmd) { m.holdT += dt; m.settleT = 0; if (m.holdT >= SHDL.holdMax) return shmDockRelease(m, "hold"); }
-  else { m.settleT += dt; if (m.settleT >= SHDL.settle) return shmDockRelease(m, m.assistM > 0 ? "assist" : "settle"); }
+  if (m.step === "home" || m.fin) return;
+  const i = m.k.i, key = SHD_STEPS[i];
+  let q = null;
+  if (i < 2) shdA.set(0, 0, 0);
+  else if (key === "park") shdA.set(m.pLat, m.bob, m.pFore);
+  else if (key === "flip") { shdA.copy(shdBoxO); q = shdQ2.setFromAxisAngle(shdZ, m.roll * DEG); }
+  else if (key === "arc") shmDockArc(m, m.arc, shdA);
+  else if (key === "cross") {
+    const C = SHD.cross;
+    shdA.copy(shdFrontO).add(shdB.set(m.mark[0] * C.slideK, (SHDA.creep - SHD.hooks.pull) * m.creep + (m.contact ? m.bounce : 0), m.mark[1] * C.slideK));
+  } else if (key === "hooks") shdA.copy(shdFrontO).add(shdB.set(0, SHDA.creep - SHD.hooks.pull * (1 - m.hooks) + m.bounce, 0));
+  else if (key !== "undock") shdA.copy(shdDockO);
+  else if (m.loopT < 0) shdA.copy(shdDockO).add(shdB.set(0, -SHDA.creep * m.und, 0));
+  else {
+    // the loop: his ship turned round the core's middle by itself, its bay to the station; then still for the flash
+    const th = Math.PI * 2 * smoothstep(0, 1, clamp(m.loopT / SHD.undock.loopT, 0, 1));
+    shmDockLoopPose(m, th, shdLoopO, shdLoopQ);
+    m.lat = shdLoopO.x; m.oy = shdLoopO.y; m.fore = -shdLoopO.z;
+    if (!m.dq) m.dq = new THREE.Quaternion(); m.dq.copy(shdLoopQ);
+    return;
+  }
+  m.lat = shdA.x; m.oy = shdA.y; m.fore = shdA.z;
+  if (q) { if (!m.dq) m.dq = new THREE.Quaternion(); m.dq.copy(q); } else m.dq = null;
 }
-// which way on his screen the slide's two axes take the collar's ring, from the camera he has
-const shdP0 = new THREE.Vector3(), shdP1 = new THREE.Vector3();
-function shmDockRingW(m, dLat, dFore, out) {
-  shmDockRing(m.ext, out).add(shdB.set(m.lat + dLat, m.oy, -(m.fore + dFore)));
-  return shmWorld(out, out);
+function shmDockPoseOut(m, dur) {
+  if (!m.lat && !m.oy && !m.fore && !m.dq) return;
+  // (never faster than `offV` game m/s at the ease's steepest, 1.5 x its mean: the loop's pose is over a hundred metres)
+  const far = shmDrawOff(new THREE.Vector3()).length();
+  m.poseFrom = { o: new THREE.Vector3(m.lat, m.oy, m.fore), q: m.dq ? m.dq.clone() : null, t: 0, dur: Math.max(dur, 1.5 * far / SHD.offV) };
 }
-// (the screen's metres: x across, y up, in pixels -- each slide axis's step of one metre as the camera draws it, J)
-function shmDockMapping(m) {
-  camera.updateMatrixWorld();
-  const hw = innerWidth / 2, hh = innerHeight / 2;
-  const a = shmDockRingW(m, 0, 0, shdP0).project(camera), ax = a.x * hw, ay = a.y * hh, az = a.z;
-  const bx = shmDockRingW(m, 1, 0, shdP1).project(camera), j0 = bx.x * hw - ax, j2 = bx.y * hh - ay, bz = bx.z;
-  const by = shmDockRingW(m, 0, 1, shdP1).project(camera), j1 = by.x * hw - ax, j3 = by.y * hh - ay;
-  if (az < 1 && bz < 1 && by.z < 1 && Math.abs(j0 * j3 - j1 * j2) > 1e-6) { m.J[0] = j0; m.J[1] = j1; m.J[2] = j2; m.J[3] = j3; }
+// the kit's displays for this frame (none in pieces, after the house or the end)
+function shmDockDraw(m) {
+  if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  mkDraw(m, m.k, state.gameT || 0);
+  const cr = m.k.rows[m.k.i].key === "cross" && m.k.phase === "do" && !m.k.fin;
+  mkSightShow(cr, cr ? mk.sight : null, cr ? "dock" : null);
+  if (cr && mk.sight) {
+    const C = SHD.cross, ring = C.ring[0] + (C.ring[1] - C.ring[0]) * m.creep;
+    mkSightCross(m.mark[0], m.mark[1], ring, shmDockCrossGreen(m), m.snapped ? 0 : (m.k.lvl >= 1 ? MK.pulse.strong : MK.pulse.base) * (0.5 + 0.5 * Math.sin((state.gameT || 0) * MK.pulse.rate)), C.markPx, C.crossK);
+  }
 }
-function shmDockRelease(m, by) {
-  m.releaseBy = by;
-  flags.shmReleases = (flags.shmReleases || 0) + 1;
-  flags.shmReleaseBy = by;
-  m.dragHeld = !!state.touching;   // (a finger held through the join is ignored until it lifts or centres)
-  m.joinFrom = [m.lat, m.fore];
-  m.inside = true;
-  shmDockSetStep(m, "join");
+// the sight's place (the dock's: bigger, its own numbers)
+// the sight's place: at the side on a wide SCREEN, at the bottom on a tall one (the kit's asks the picture's shape, and
+// the phone's picture in chase is near square: it put the sight at the side and left 28 px of picture)
+function shmDockSightAt() {
+  const r = shmRectPx(true), w = r.x1 - r.x0, h = r.y1 - r.y0, C = SHD.cross, pad = MK.strip.pad;
+  const D = clamp(C.size * 2 * Math.min(w, h), C.sizePx[0], C.sizePx[1]), R = D / 2;
+  return innerWidth > innerHeight ? { cx: r.x1 - pad - R, cy: (r.y0 + r.y1) / 2, R, edge: "right" } : { cx: (r.x0 + r.x1) / 2, cy: r.y1 - pad - R, R, edge: "bottom" };
 }
-function shmDockOffOut(m, dur) { m.offFrom = [m.lat, m.fore, m.oy]; m.offT = 0; m.offDur = dur; }
-function shmDockFold(m, dur) { m.foldFrom = m.ext; m.foldT = 0; m.foldDur = dur; }
-// the station off the ship: its world place kept, drifting (`drift`) or still
-function shmDockFree(m, drift) {
-  if (m.sFree) return;
-  const B = shm.built && shm.built.dock;
-  const pos = shmWorld(shmDockPort(m.k, SHD.farUp * (1 - m.down), shdA), new THREE.Vector3());
-  m.sFree = { pos, q: sh.Q.clone(), spin: 0, v: drift ? new THREE.Vector3().fromArray(SHD.drift).applyQuaternion(sh.Q) : new THREE.Vector3() };
-  if (B) B.station.position.copy(pos);
+// the picture's rect for a step's framing (ndc), measured as the step WILL be drawn: the sight's place taken out at the
+// cross only (measured before the frame draws the kit, the last step's sight would be in it, or the cross's not yet)
+const shdRectN = { x0: 0, x1: 0, y0: 0, y1: 0 };
+function shmDockRect(key) {
+  const r = shmRectPx(true), W = innerWidth, H = innerHeight, o = { x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1 };
+  if (key === "cross") { const p = shmDockSightAt(), pad = MK.strip.pad; if (p.edge === "right") o.x1 = Math.min(o.x1, p.cx - p.R - 2 * pad); else o.y1 = Math.min(o.y1, p.cy - p.R - 2 * pad); }
+  // (a step with a ring to touch: its whole ring inside the picture -- the framing's points are the parts, their rings a
+  // touch radius round them)
+  if (key !== "cross" && key !== "park") { const i = mkHitR(); o.x0 += i; o.x1 -= i; o.y0 += i; o.y1 -= i; }
+  if (o.x1 - o.x0 < 40) { const c = (o.x0 + o.x1) / 2; o.x0 = c - 20; o.x1 = c + 20; }
+  if (o.y1 - o.y0 < 40) { const c = (o.y0 + o.y1) / 2; o.y0 = c - 20; o.y1 = c + 20; }
+  shdRectN.x0 = o.x0 / W * 2 - 1; shdRectN.x1 = o.x1 / W * 2 - 1; shdRectN.y0 = 1 - o.y1 / H * 2; shdRectN.y1 = 1 - o.y0 / H * 2;
+  return shdRectN;
 }
-// THE HOUSE, at any step: the ship backs straight down and away (the offset eased out), the collar folds under the
-// closing doors, the station stays where it is (hidden once out of his picture); nothing is drawn of the hoop
+function shmDockSightPlace(m) {
+  const p = shmDockSightAt();
+  if (!mk.sight || Math.abs(mk.sight.cx - p.cx) > 0.5 || Math.abs(mk.sight.cy - p.cy) > 0.5 || Math.abs(mk.sight.R - p.R) > 0.5) mk.sight = p;
+  mkSightShow(true, mk.sight, "dock");
+}
+// the harness's staging door: this flight's dock put at step n (1-based) -- never called by the game
+function shmDockStage(n) {
+  const m = sh.m;
+  if (!m || m.key !== "dock" || m.step === "home") return false;
+  mkStageTo(m, m.k, n);
+  m.step = SHD_STEPS[m.k.i]; flags.shmStep = m.step;
+  return true;
+}
+// THE HOUSE, at any step: the kit gone that frame; his ship's pose eased out; the arm home; what the arm held left where
+// it is on the station's side (or riding home in the bay); the station left behind (taken away once out of his picture)
 function shmDockSkip(m) {
-  shmDockFree(m, false);
-  if (m.lat !== 0 || m.fore !== 0 || m.oy !== 0) shmDockOffOut(m, SHD.offOut);
-  if (m.ext > 0) shmDockFold(m, SHDC.skipDownT);
-  shmDockSetStep(m, "home");
-  m.inside = false; m.dragHeld = false; m.carry = false;
+  mkHide();
+  m.frameP = sh.P.clone();
+  shmDockPoseOut(m, SHD.offOut);
+  if (m.held && !m.berthed) { m.modLeft = shmShipW(shmHeldAt(m.tip, shdA), new THREE.Vector3()); m.held = false; }
+  if (!m.stowed || m.armFrom) shmArmTo(m, shmStow, SHMA.skipStowT);
+  m.bagHeld = -1;
+  m.step = "home"; m.skipT0 = m.t;
+  m.dragHeld = false;
 }
-// (A9) the join is the mission's own: a finger that lands in it is ignored, and held on, until it lifts or centres.
-// (r2) and so are the lit, the done and the undock, until the ship is clear of the station: docked, the ship does not turn
-// (the station lit stays whole in the picture; nothing of the ship swings through the station drifting off). The house
-// gives the drag back at once (the turn for home is the game's own)
-function shmDockDragMine(m) { return m.step === "aim" || m.step === "join" || m.step === "lit" || m.step === "done" || (m.step === "home" && !m.skipped && !m.undocked) || m.dragHeld; }
-// the mission's camera, chase and seat: from the doors opening through the undock
-function shmDockCamW(m) { return (m.step === "wait" && sh.doors > 0) || m.step === "close" || m.step === "aim" || m.step === "join" || m.step === "lit" || m.step === "done" || (m.step === "home" && !m.skipped && !m.undocked) ? 1 : 0; }
-function shmDockAft(m) { return shmDockCamW(m) > 0; }
-function shmDockHouseCalm(m) { return m.step === "close" || m.step === "aim" || m.step === "join"; }
+// his drag is the act's from step 1 to its end (the parent's default: it never turns the ship meanwhile); a finger still
+// down then stays the act's until it lifts
+function shmDockDragMine(m) { return (!m.skipped && !m.given) || m.dragHeld; }
+// (A1) the chase's weight toward the act's framing: held where it is while a finger is down
+function shmDockCamW(m) { return !m.skipped && m.step !== "home" && !m.fin ? (state.touching ? shm.camW : 1) : 0; }
+function shmDockAft(m) { return !m.skipped && m.step !== "home" && !m.fin; }
+function shmDockHouseCalm(m) { return !m.given && m.step !== "home"; }
+// (A1) while the act's camera is on and a finger is down, the chase camera holds (shuttle.js asks)
+function shmDockCamHeld(m) { return !m.skipped && m.step !== "home" && !m.fin && !!state.touching; }
 
-// ---- THE CAMERAS: the satellite's fit along the dock's lines; the points precomputed (raw), moved to the world in place
-let shdAimRaw = null, shdLitRaw = null;
-const shdWorldPts = [];
-function shmDockBall(out, c, r) { for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) out.push(new THREE.Vector3(x, y, z).multiplyScalar(r).add(c)); }
-function shmDockPts() {
-  if (shdAimRaw) return;
-  const R = SHDC.ringR + SHDC.ringTube, ring = shmDockRing(1, new THREE.Vector3()), ball = SHD.cam.ball;
-  shdAimRaw = []; shdLitRaw = [];
-  for (let k = 0; k < SHDL.starts.length; k++) {
-    const out = [];
-    // the collar's ring over the whole slide (its start and the three corners), at the hold and at the port
-    for (const [la, fo] of [[0, 0], [-SHDL.lat, 0], [SHDL.lat, 0], [0, -SHDL.fore]]) shmDockBall(out, ring.clone().add(new THREE.Vector3(la, 0, -fo)), R * ball);
-    // the hoop's rim (at its pulse's peak), the port at the hold and coming down, the tunnel's foot
-    const h = shmDockHoop(k, new THREE.Vector3()), hr = SHDH.r * (1 + SHDH.pulse) * (1 + SHDH.tubeIn / 2 + SHDH.edge);
-    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; out.push(h.clone().add(new THREE.Vector3(Math.cos(a) * hr, 0, Math.sin(a) * hr))); }
-    for (const up of [0, SHD.farUp]) shmDockBall(out, shmDockPort(k, up, new THREE.Vector3()), (SHDS.portR + SHDS.portTube) * ball);
-    shmDockBall(out, shmDockPort(k, SHDS.tunnel, new THREE.Vector3()), SHDS.tunnelR * 1.5);
-    shdAimRaw.push(out);
-    // from the payoff: the whole station (its box, docked) and the ring at the port
-    const lit = [], bb = shmDockStationBox();
-    const p = shmDockPort(k, 0, new THREE.Vector3());
-    for (let q = 0; q < 8; q++) lit.push(new THREE.Vector3(q & 1 ? bb.max.x : bb.min.x, q & 2 ? bb.max.y : bb.min.y, q & 4 ? bb.max.z : bb.min.z).add(p));
-    shmDockBall(lit, ring.clone().add(new THREE.Vector3(shmDockT(k)[0], SHDS.gap, -shmDockT(k)[1])), R * ball);
-    // (and through the undock: the ring back down at its start, up and folding into the bay)
-    shmDockBall(lit, ring.clone(), R * ball);
-    shmDockBall(lit, shmDockRing(0, new THREE.Vector3()), R * ball);
-    shdLitRaw.push(lit);
+// ---- THE CAMERAS (A1): a step's framing measured ONCE as it begins (and again on a turn of the screen or the view),
+// over everything the step will move; eased there only while no finger is down. Kept as offsets from him in the act's
+// frame (his look is held through the act, so the frame does not turn)
+const shdCamPts = []; for (let i = 0; i < 400; i++) shdCamPts.push(new THREE.Vector3());
+let shdCamN = 0;
+// his ship's shape (raw, its own frame) as a few points: nose, tail, wingtips, fin, the bay's doors, the collar's ring
+const SHD_SHIP = [[0, 1, -19], [0, 2, 18], [-12, 0, 12], [12, 0, 12], [0, 12, 17], [-4, 6, -5], [4, 6, -5], [0, -1.5, 0], [0, 9.4, -5]];
+function shmDockCamAdd(m, rawAct) { if (shdCamN < shdCamPts.length) shmActW(rawAct, shdCamPts[shdCamN++], m); }
+function shmDockCamBall(m, c, r) { for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) shmDockCamAdd(m, shdE.set(x, y, z).multiplyScalar(r).add(c)); }
+// his ship at an offset (lat, oy, fore) turned `q` about the pivot (null: none)
+const shdCamO = new THREE.Vector3(), shdCamQ = new THREE.Quaternion();
+function shmDockCamShip(m, o, q, onlyMid) {
+  const save = [m.lat, m.oy, m.fore, m.dq];
+  m.lat = o.x; m.oy = o.y; m.fore = o.z; m.dq = q;
+  for (const p of onlyMid ? [[0, 2, 0]] : SHD_SHIP) shmDockCamAdd(m, shmShipAct(m, shdA.fromArray(p), shdB));
+  m.lat = save[0]; m.oy = save[1]; m.fore = save[2]; m.dq = save[3];
+}
+function shmDockCamStation(m, whole) {
+  const S = SHDS, M = SHDM, k = SHDK, P = shdPort0;
+  if (whole) {
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const y = shdCoreY + sy * M.armY * k; shmDockCamAdd(m, shdA.set(sx * M.armLen * k / 2, y, 0).add(P)); }
+    shmDockCamAdd(m, shdA.set(0, shdCoreY + M.coreLen * k / 2, 0).add(P));
   }
-  for (let i = 0; i < 80; i++) shdWorldPts.push(new THREE.Vector3());
+  shmDockCamBall(m, shdC.set(0, 0, 0).add(P), S.portR + S.portTube);
+  shmDockCamBall(m, shdC.set(0, shdNodeY, 0).add(P), S.node * 0.75);
 }
-const shdFwd = new THREE.Vector3(), shdUp = new THREE.Vector3(), shdPos = new THREE.Vector3(), shdLook = new THREE.Vector3();
-function shmDockCamFrame(m, dt) {
-  const chase = !!state.viewChase;
-  if (chase ? shm.camW <= 0 && shmDockCamW(m) <= 0 : !shmAftView()) { m.cSnap = true; return; }
-  if (m.cView !== chase) { m.cView = chase; m.cSnap = true; }
-  shmDockPts();
-  const q = m.camQ || sh.Q, C = SHD.cam;
-  shdUp.set(0, 1, 0).applyQuaternion(q);
-  const e = (chase ? C.elev : C.seatElev) * DEG, az = (chase ? C.az : C.seatAz) * DEG;
-  shdFwd.set(-Math.sin(az) * Math.cos(e), -Math.sin(e), -Math.cos(az) * Math.cos(e)).applyQuaternion(q);
-  const wide = m.step === "lit" || m.step === "done" || m.step === "home";
-  const raw = (wide ? shdLitRaw : shdAimRaw)[m.k];
-  const pts = shdWorldPts.slice(0, raw.length);
-  for (let i = 0; i < raw.length; i++) shmWorld(raw[i], pts[i], q);
-  shmFit(shdFwd, shdUp, pts, shmRect(), shdPos, shdLook);
-  shmDockFitMore(shdFwd, pts, shmRect(), shdPos, shdLook);
-  shdPos.sub(sh.P); shdLook.sub(sh.P);
-  if (m.cSnap || !m.cP) { m.cP = shdPos.clone(); m.cL = shdLook.clone(); m.cSnap = false; }
-  else { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(shdPos, k); m.cL.lerp(shdLook, k); }
+function shmDockCamPts(m, key, short) {
+  shdCamN = 0;
+  const C = SHD.cam;
+  const at = (o) => shdCamO.copy(o);
+  if (key === "approach") {
+    shmDockCamShip(m, at(shdA.set(0, 0, 0)), null);
+    // (the station's way in from `cam.appFrom` on: from further it is a speck coming in from beyond the picture -- framed
+    // from its very start, 620 m out, the fit ran the camera kilometres off on the landscape phone)
+    const u0 = SHD.cam.appFrom;
+    for (let i = 0; i <= 8; i++) shmDockCamAdd(m, shmDockApproach(u0 + (1 - u0) * i / 8, shdC));
+    shmDockCamStation(m, true);
+  } else if (key === "lock") {
+    shmDockCamShip(m, at(shdA.set(0, 0, 0)), null); shmDockCamStation(m, true);
+  } else if (key === "park") {
+    shmDockCamShip(m, at(shdA.set(0, 0, 0)), null); shmDockCamShip(m, shdBoxO.clone(), null); shmDockCamStation(m, false);
+    const B = SHD.park.boxSize, c = shdOffAct(shdBoxO, new THREE.Vector3()).add(shdPiv);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) shmDockCamAdd(m, shdA.set(sx * B[0] / 2, sy * B[1] / 2, sz * B[2] / 2).add(c));
+  } else if (key === "flip" && short) {
+    // (v240 round 2) on a short picture: each patch at the roll it is met at, its own size round it, and his ship's middle
+    const F = SHD.flip;
+    for (let i = 0; i < 3; i++) { const q = new THREE.Quaternion().setFromAxisAngle(shdZ, F.stops[i] * DEG), save = [m.lat, m.oy, m.fore, m.dq];
+      m.lat = shdBoxO.x; m.oy = shdBoxO.y; m.fore = shdBoxO.z; m.dq = q;
+      shmDockCamBall(m, shmShipAct(m, shdA.fromArray(F.patches[i]), shdB).clone(), F.patchW[0] * 0.6);
+      shmDockCamAdd(m, shmShipAct(m, shdA.set(0, 2, 0), shdB));
+      m.lat = save[0]; m.oy = save[1]; m.fore = save[2]; m.dq = save[3]; }
+  } else if (key === "flip") {
+    for (const a of [0, ...SHD.flip.stops, 300]) shmDockCamShip(m, shdBoxO.clone(), new THREE.Quaternion().setFromAxisAngle(shdZ, a * DEG));
+  } else if (key === "arc") {
+    for (let i = 0; i <= 6; i++) shmDockCamShip(m, shmDockArc(m, i / 6, new THREE.Vector3()), null);
+    shmDockCamStation(m, false);
+  } else if (key === "hooks") {
+    // (v240: he holds anywhere and watches the hooks close round the port: the port and his ship's middle, close -- with
+    // his whole ship in it a hook came out under the plan's floor on the portrait phone)
+    shmDockCamShip(m, shdDockO.clone(), null, true); shmDockCamStation(m, false);
+  } else if (key === "cross") {
+    shmDockCamShip(m, shmDockArcEnd(m, new THREE.Vector3()), null); shmDockCamShip(m, shdDockO.clone(), null);
+    shmDockCamStation(m, false);
+  } else if (key === "bags") {
+    // (the bags and their rack only: with the hatch, the bell and the node in it, the three bags came out a third of
+    // the picture on the phones, too close together to tell apart)
+    // (v240 r2: each ball its own shape's half-size -- the rings are a touch radius inside the rect already)
+    const Q = SHD.bags;
+    for (let i = 0; i < 3; i++) { shmDockCamBall(m, shmStAct(m, shmDockBagHome(m, i, shdD), shdC), Q.size * Q.bagK * 0.55); shmDockCamBall(m, shmStAct(m, shmDockSlot(i, shdD), shdC), Q.size * Q.slotK * 0.55); }
+  } else if (key === "hatch" && short) {
+    // (v240 round 2) on a short picture: the hatch and the whole of its wheel's track, no more
+    shmDockCamBall(m, shmStAct(m, shdHatchL, shdC), SHD.hatch.wheelR * SHD.hatch.trackK * 1.15);
+  } else if (key === "hatch" || key === "bell") {
+    const S = SHDS;
+    shmDockCamBall(m, shmStAct(m, shdHatchL, shdC), SHD.hatch.r * 1.4);
+    shmDockCamBall(m, shmStAct(m, shdBellL, shdC), SHD.bell.r * 2);
+    shmDockCamBall(m, shmStAct(m, shdA.set(0, shdNodeY, 0), shdC), S.node * 0.7);
+  } else if (key === "module") {
+    // the module's whole carry: the bay, the berth; the arm's elbow on the way (its shoulder, the top of its reach)
+    // (v240: the module's own size round the bay and the berth, no more -- and not the arm's shoulder, which the module
+    // never passes: with them it came out under the plan's floor on the portrait phone)
+    shmDockCamBall(m, shmShipAct(m, shdA.copy(shdModBay), shdB), SHD.module.h * 0.6);
+    shmDockCamBall(m, shmShipAct(m, shmDockBerthTip(m, shdA).addScaledVector(shmUp, -SHD.module.grip), shdB), SHD.module.h * 0.6);
+    // (v240 r3, the critic: the berth's whole ring in the picture -- framed on the module's hold alone its top ran under the
+    // strip on the iPad; not on a short picture, where the ring is in it already and the module came out under its floor)
+    if (!short) shmDockCamBall(m, shmStAct(m, shdA.copy(shdBerthL), shdC), SHD.module.r * SHD.module.berthR + SHD.module.berthTube);
+    if (m.modStart) for (const u of [0.25, 0.5, 0.75]) shmDockCamBall(m, shmShipAct(m, shmDockModRoute(m, u, shdA), shdB), SHD.module.h * 0.5);   // (the route between)
+    // (v240: no ball for the whole node -- the berth's holds its face; with it the module came out under the plan's floor
+    // on the portrait phone)
+  } else if (key === "lit") {
+    // (the whole station and every window)
+    shmDockCamStation(m, true);
+    const B = shm.built.dock; for (const w of B.wins) shmDockCamAdd(m, shmStAct(m, w, shdC));
+  } else if (key === "undock") {
+    for (let i = 0; i < 8; i++) { shmDockLoopPose(m, i / 8 * Math.PI * 2, shdCamO, shdCamQ); shmDockCamShip(m, shdD.set(shdCamO.x, shdCamO.y, -shdCamO.z), shdCamQ.clone()); }
+    shmDockCamStation(m, true);
+  }
+  return shdCamPts.slice(0, shdCamN);
 }
-// (the satellite's fit leaves a deep set -- the whole station, 29 m across and as deep -- off centre: its eight passes
-// centre on the look's depth. The dock's own passes on from where it stopped, measured from the camera it found, until the
-// points' extremes sit on the rect -- the satellite's camera is not touched)
-function shmDockFitMore(fwd, pts, rect, pos, look) {
+// the act's fit: the camera looking along `fwd` at the least distance that puts every point inside `fill` of the rect,
+// its look shifted so they sit in the rect's middle; no point ever nearer than `near` in depth. (The kit's mkFit and
+// mkFitFill scale the distance by the spread each pass: with points spread hundreds of metres in depth -- the station
+// coming in, his ship here -- a near point passed behind the camera and the distance ran off to kilometres. Here the
+// distance is found by halving, the spread at each distance measured, never multiplied)
+const shdFR = new THREE.Vector3(), shdFU = new THREE.Vector3(), shdFD = new THREE.Vector3(), shdFB = { x0: 0, x1: 0, y0: 0, y1: 0 };
+function shmDockFitBox(fwd, pts, look, D, tv, th) {
+  const B = shdFB; B.x0 = B.y0 = 1e9; B.x1 = B.y1 = -1e9;
+  for (const p of pts) {
+    shdFD.subVectors(p, look); const z = D + shdFD.dot(fwd), x = shdFD.dot(shdFR) / (z * th), y = shdFD.dot(shdFU) / (z * tv);
+    B.x0 = Math.min(B.x0, x); B.x1 = Math.max(B.x1, x); B.y0 = Math.min(B.y0, y); B.y1 = Math.max(B.y1, y);
+  }
+  return B;
+}
+function shmDockFit(fwd, up0, pts, rect, pos, look, passes, fill, near) {
   const tv = Math.tan(camera.fov * DEG / 2), th = tv * camera.aspect;
-  const cx = (rect.x0 + rect.x1) / 2, cy = (rect.y0 + rect.y1) / 2, hx = (rect.x1 - rect.x0) / 2, hy = (rect.y1 - rect.y0) / 2;
-  let D = pos.distanceTo(look);
-  for (let it = 0; it < SHD.cam.passes; it++) {
-    pos.copy(look).addScaledVector(fwd, -D);
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    for (const p of pts) {
-      shmFD.subVectors(p, pos);
-      const z = Math.max(1e-3, shmFD.dot(fwd)), x = shmFD.dot(shmFR) / (z * th), y = shmFD.dot(shmFU) / (z * tv);
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-    }
-    // (the shift as seen at the points' own depth: the camera moves, so a shift of s at depth z moves them s / z)
-    const zc = shmFD.subVectors(look, pos).dot(fwd);
-    look.addScaledVector(shmFR, ((x0 + x1) / 2 - cx) * zc * th).addScaledVector(shmFU, ((y0 + y1) / 2 - cy) * zc * tv);
-    D *= Math.max((x1 - x0) / 2 / hx, (y1 - y0) / 2 / hy) / SHD.cam.fill;
+  shdFR.crossVectors(fwd, up0).normalize(); shdFU.crossVectors(shdFR, fwd).normalize();
+  const cx = (rect.x0 + rect.x1) / 2, cy = (rect.y0 + rect.y1) / 2, hx = (rect.x1 - rect.x0) / 2 * fill, hy = (rect.y1 - rect.y0) / 2 * fill;
+  look.set(0, 0, 0); for (const p of pts) look.add(p); look.multiplyScalar(1 / pts.length);
+  let rad = 1; for (const p of pts) rad = Math.max(rad, p.distanceTo(look));
+  let D = rad;
+  const fits = (D) => { const B = shmDockFitBox(fwd, pts, look, D, tv, th); return Math.max((B.x1 - B.x0) / 2 / hx, (B.y1 - B.y0) / 2 / hy) <= 1; };
+  for (let it = 0; it < Math.max(2, passes); it++) {
+    let lo = near; for (const p of pts) lo = Math.max(lo, near - shdFD.subVectors(p, look).dot(fwd));
+    let hi = Math.max(lo * 2, rad * 80);
+    if (fits(lo)) D = lo;
+    else { for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; } D = hi; }
+    // the points' middle on to the rect's middle (at its depth)
+    const B = shmDockFitBox(fwd, pts, look, D, tv, th);
+    look.addScaledVector(shdFR, ((B.x0 + B.x1) / 2 - cx) * D * th).addScaledVector(shdFU, ((B.y0 + B.y1) / 2 - cy) * D * tv);
   }
   pos.copy(look).addScaledVector(fwd, -D);
 }
+const shdFwd = new THREE.Vector3(), shdUp = new THREE.Vector3(), shdPos = new THREE.Vector3(), shdLook = new THREE.Vector3(), shdCamL0 = new THREE.Vector3();
+function shmDockCamFrame(m, dt) {
+  const chase = !!state.viewChase;
+  if (m.step === "home" || m.fin) { m.cSnap = true; return; }
+  // (and again when the picture he can see changes -- the strip coming up on the act's first frame)
+  // (A10: the bell rung, the framing stands back to the whole station, every window in the picture as it lights -- his
+  // finger is off after the tap, so it eases there; the next step frames afresh)
+  const rp = shmRectPx(true), step = SHD_STEPS[m.k.i], key = step === "bell" && m.rung ? "lit" : step, ckey = key + "/" + (chase ? 1 : 0) + "/" + innerWidth + "x" + innerHeight + "/" + Math.round(rp.x0) + "," + Math.round(rp.y0) + "," + Math.round(rp.x1) + "," + Math.round(rp.y1);
+  if (ckey !== m.camKey) {
+    // (A1) measured once, as the step begins: every place the step will move to
+    m.camKey = ckey;
+    // (v240 r2) and in the act's first moments (the strip coming up) framed at once, not eased
+    if (shmCamCut()) m.cSnap = true;
+    // (the bags laid again along the screen's long side, until he has touched one)
+    if (key === "bags" && !m.bagMoved && m.bagTall !== innerHeight > innerWidth) { m.bagTall = innerHeight > innerWidth; for (let i = 0; i < 3; i++) if (!m.bagIn[i] && !m.bagSnap[i]) shmDockBagHome(m, i, m.bagP[i]); }
+    const short = rp.y1 - rp.y0 < SHD.cam.shortPic, narrow = rp.x1 - rp.x0 < SHD.cam.narrowPic, q = m.camQ, V = ((short && SHD.cam.shortViews[step]) || (narrow && SHD.cam.narrowViews[step]) || SHD.cam.views[step])[chase ? 0 : 1];
+    shdUp.set(0, 1, 0).applyQuaternion(q);
+    const e = V[0] * DEG, az = V[1] * DEG;
+    shdFwd.set(-Math.sin(az) * Math.cos(e), -Math.sin(e), -Math.cos(az) * Math.cos(e)).applyQuaternion(q);
+    const pts = shmDockCamPts(m, key, short);
+    const rect = shmDockRect(key);
+    shmDockFit(shdFwd, shdUp, pts, rect, shdPos, shdLook, SHD.cam.passes, SHD.cam.fill, SHD.cam.near * shScale());
+    // (kept in the act's frame, as offsets from his origin: the station's frame does not move with sh.P once frozen)
+    const o = m.frameP || sh.P;
+    m.tP.copy(shdPos).sub(o); m.tL.copy(shdLook).sub(o);
+    if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
+  }
+  if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
+  // (A1) never under his finger: eased only while no finger is down
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+}
+function shmDockChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
 function shmDockSeat(m, dt) {
   if (!m.cP) shmDockCamFrame(m, dt);
   camera.position.copy(sh.P).add(m.cP);
-  camera.up.set(0, 1, 0).applyQuaternion(m.camQ || sh.Q);
-  camera.lookAt(shmCamL0.copy(sh.P).add(m.cL));
+  camera.up.set(0, 1, 0).applyQuaternion(m.camQ);
+  camera.lookAt(shdCamL0.copy(sh.P).add(m.cL));
 }
 
-// ---- built once: the station (the rocket's, scene.js, turned over on a docking tunnel), its lights, the hoop, sparks
-// one geometry of boxes and cylinders, each placed (local: the port's middle at 0, up +y) and coloured per vertex
+// ---- built once, on the dock's own stream: the station (hull, node, hatch, bell, rack, berth), its lights, the
+// hooks, the dish's sweep, the lock ring, the park box, the bags and their shapes, the module, the sparks, the flash --
+// merged per material; the collar and the belly's patches with every model of him ---------------------------------
 function shmDockMerge(parts) {
   let n = 0;
   const gs = parts.map(([g, col]) => { const ng = g.index ? g.toNonIndexed() : g; n += ng.attributes.position.count; return [ng, col]; });
@@ -1878,74 +2516,160 @@ function shmDockMerge(parts) {
   out.userData.ranges = ranges;
   return out;
 }
+function shmDockSetCol(geo, rg, c) { const ca = geo.attributes.color; for (let i = rg[0]; i < rg[0] + rg[1]; i++) ca.setXYZ(i, c.r, c.g, c.b); ca.needsUpdate = true; }
+const shdPlace = (g, x, y, z, rx, ry, rz) => { if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); g.translate(x, y, z); return g; };
 let shdBox = null;
 function shmDockStationBox() { return shdBox; }
 function shmDockEnsure() {
   return shmDockSeeded(() => {
-    const S = SHDS, k = S.scale, K = S.colors, M = S.model, B = {};
-    const place = (g, x, y, z, rx, ry) => { if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x, y, z); return g; };
-    const coreY = S.tunnel + M.coreUp * k;
-    // the hull: the tunnel, the core, two arms (as scene.js's), four panels open
-    const hull = [
-      [place(new THREE.CylinderGeometry(S.tunnelR, S.tunnelR, S.tunnel - S.portTube, 12), 0, S.portTube + (S.tunnel - S.portTube) / 2, 0), K.hull],
-      [place(new THREE.CylinderGeometry(M.coreR * k, M.coreR * k, M.coreLen * k, 12), 0, coreY, 0), K.hull],
-    ];
-    const panels = [];
+    const S = SHDS, k = SHDK, K = S.colors, M = SHDM, B = {}, place = shdPlace;
+    const coreY = shdCoreY, nodeY = shdNodeY;
+    // the hull: the tunnel, the node, the core, two arms, four panels; the lights (unlit): windows round the core and along
+    // the arms (both faces), the port's ring, the four lamps on the arms' tips, the berth's ring, the light inside the
+    // hatch, and the twelve hooks round the port. Each part has an id; a colour is set by id on every mesh that holds it.
+    // (v240 r3, the parent's "fade the panel") drawn as TWO meshes (the hull, the lights) except while the station's core,
+    // arms and panels and their windows and lamps fade over the berth in step 10 (shmDockWingFade): then as the hull and
+    // the lights without them, and the faded parts one mesh on their own material -- one call more, in step 10 only
+    const low = [], wing = [], up = [], lit = [], wins = [];
+    low.push(["tunnel", place(new THREE.CylinderGeometry(S.tunnelR, S.tunnelR, S.tunnel - S.portTube, 14), 0, S.portTube + (S.tunnel - S.portTube) / 2, 0), K.hull]);
+    low.push(["node", place(new THREE.BoxGeometry(S.node, S.node, S.node), 0, nodeY, 0), K.node]);
+    // the rack behind the hatch (a dark plate inside the doorway)
+    low.push(["rack", place(new THREE.BoxGeometry(0.2, SHD.hatch.r * 1.9, SHD.hatch.r * 1.9), shdHatchL.x - 0.45, nodeY, 0), K.rack]);
+    wing.push(["core", place(new THREE.CylinderGeometry(M.coreR * k, M.coreR * k, M.coreLen * k, 14), 0, coreY, 0), K.hull]);
+    B.panelIds = [];
     for (const sy of [-M.armY, M.armY]) {
-      hull.push([place(new THREE.BoxGeometry(M.armLen * k, M.armH * k, M.armD * k), 0, coreY + sy * k, 0), K.arm]);
-      for (const sx of [-M.panelX, M.panelX]) panels.push([place(new THREE.BoxGeometry(M.panelW * k, M.panelH * k, M.panelD * k), sx * k, coreY + sy * k, 0), K.panel]);
+      wing.push(["arm" + sy, place(new THREE.BoxGeometry(M.armLen * k, M.armH * k, M.armD * k), 0, coreY + sy * k, 0), K.arm]);
+      for (const sx of [-M.panelX, M.panelX]) { const id = "panel" + B.panelIds.length; B.panelIds.push(id); wing.push([id, place(new THREE.BoxGeometry(M.panelW * k, M.panelH * k, M.panelD * k), sx * k, coreY + sy * k, 0), K.panel]); }
     }
-    const hg = shmDockMerge(hull.concat(panels));
-    B.panelRange = hg.userData.ranges.slice(hull.length);
-    B.hullMat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: M.shine, specular: M.spec, emissive: S.glow });
-    B.hull = new THREE.Mesh(hg, B.hullMat); B.hull.name = "shmDockHull";
-    // the lights: windows round the core in rings and along the arms (both faces), the port's ring, the lamp
-    const lights = [], wins = [];
     for (let r = 0; r < S.rings; r++) for (let i = 0; i < M.winPer; i++) {
-      const a = i / M.winPer * Math.PI * 2 + Math.PI / M.winPer, y = S.tunnel + (M.winUp + r * (M.winSpan / Math.max(1, S.rings - 1))) * k;
-      lights.push([place(new THREE.BoxGeometry(M.win[0] * k, M.win[1] * k, M.win[2] * k), Math.sin(a) * M.winR * k, y, Math.cos(a) * M.winR * k, 0, a), K.dark]);
+      const a = i / M.winPer * Math.PI * 2 + Math.PI / M.winPer, y = S.tunnel + S.node + (M.winUp + r * (M.winSpan / Math.max(1, S.rings - 1))) * k;
+      up.push(["win" + wins.length, place(new THREE.BoxGeometry(M.win[0] * k, M.win[1] * k, M.win[2] * k), Math.sin(a) * M.winR * k, y, Math.cos(a) * M.winR * k, 0, a), K.dark]);
       wins.push(new THREE.Vector3(Math.sin(a) * M.winR * k, y, Math.cos(a) * M.winR * k));
     }
     for (const sy of [-M.armY, M.armY]) for (const sx of [-1, 1]) for (let i = 0; i < S.arm; i++) for (const sz of [-1, 1]) {
       const x = sx * (M.armWin0 + i * M.armWinStep) * k, y = coreY + sy * k, z = sz * M.armWinZ * k;
-      lights.push([place(new THREE.BoxGeometry(M.armWin[0] * k, M.armWin[1] * k, M.armWin[2] * k), x, y, z), K.dark]);
+      up.push(["win" + wins.length, place(new THREE.BoxGeometry(M.armWin[0] * k, M.armWin[1] * k, M.armWin[2] * k), x, y, z), K.dark]);
       wins.push(new THREE.Vector3(x, y, z));
     }
-    const nWin = lights.length;
-    lights.push([place(new THREE.TorusGeometry(S.portR, S.portTube, 8, 28), 0, 0, 0, Math.PI / 2), K.port]);
-    lights.push([place(new THREE.OctahedronGeometry(M.lampR), 0, S.portTube + M.lampUp, S.tunnelR + M.lampOut), K.lampOff]);
-    const lg = shmDockMerge(lights);
-    B.lightRange = lg.userData.ranges;
-    B.lights = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); B.lights.name = "shmDockLights";
-    // the order they light in: end to end, from the port up the core and out along the arms
+    const nWin = wins.length;
+    lit.push(["port", place(new THREE.TorusGeometry(S.portR, S.portTube, 8, 28), 0, 0, 0, Math.PI / 2), K.port]);
+    B.nTips = 0;
+    for (const sy of [-M.armY, M.armY]) for (const sx of [-1, 1]) up.push(["tip" + B.nTips++, place(new THREE.OctahedronGeometry(M.tipR), sx * M.armLen * k / 2, coreY + sy * k, 0), K.tipOff]);
+    lit.push(["berth", place(new THREE.TorusGeometry(SHD.module.r * SHD.module.berthR, SHD.module.berthTube, 6, 28), shdBerthL.x - 0.05, nodeY, 0, 0, Math.PI / 2), K.berth]);
+    lit.push(["inside", place(new THREE.CircleGeometry(SHD.hatch.r * 0.92, 24), shdHatchL.x + 0.06, nodeY, 0, 0, Math.PI / 2), K.inside]);
+    const HK = SHD.hooks;
+    for (let i = 0; i < HK.n; i++) { const a = i / HK.n * Math.PI * 2; lit.push(["hook" + i, place(new THREE.BoxGeometry(HK.size[0], HK.size[1], HK.size[2]), Math.cos(a) * HK.r, -S.portTube, Math.sin(a) * HK.r, 0, -a), K.dark]); }
+    B.colSets = [];
+    const mesh = (parts, mat, name) => { const g = shmDockMerge(parts.map(p => [p[1], p[2]])), map = {}; parts.forEach((p, n) => { map[p[0]] = g.userData.ranges[n]; }); g.userData.idRange = map; B.colSets.push([g, map]); const o = new THREE.Mesh(g, mat); o.name = name; return o; };
+    B.hullMat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: M.shine, specular: M.spec, emissive: S.glow });
+    const litMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+    B.hull = mesh(low.concat(wing), B.hullMat, "shmDockHull");
+    B.lights = mesh(up.concat(lit), litMat, "shmDockLights");
+    B.hullLow = mesh(low, B.hullMat, "shmDockHullLow"); B.lightsLow = mesh(lit, litMat, "shmDockLightsLow");
+    // (its own material, shared with nothing: the fade touches nothing else)
+    B.fadeMat = B.hullMat.clone(); B.fadeMat.transparent = true; B.fadeMat.depthWrite = false;
+    B.fade = mesh(wing.concat(up), B.fadeMat, "shmDockFade");
+    B.hullLow.visible = B.lightsLow.visible = B.fade.visible = false; B.wingOp = 1;
+    const hg = B.hull.geometry, lg = B.lights.geometry;
     B.winOrder = wins.map((w, i) => [i, w.y + Math.abs(w.x) * M.order]).sort((a, b) => a[1] - b[1]).map(([i]) => i);
     B.winJ = new Int16Array(nWin); B.winOrder.forEach((i, j) => { B.winJ[i] = j; });
     B.wins = wins; B.nWin = nWin; B.lightKey = "";
-    B.station = new THREE.Group(); B.station.name = "shmDockStation"; B.station.add(B.hull); B.station.add(B.lights);
+    // the hatch (a door hinged on its forward edge, the red wheel on it) and the bell beside it (a brass cup on a bracket)
+    const H = SHD.hatch;
+    B.hatch = new THREE.Group(); B.hatch.name = "shmDockHatch"; B.hatch.position.set(shdHatchL.x + 0.12, nodeY, -H.r);
+    const door = new THREE.Mesh(place(new THREE.CylinderGeometry(H.r, H.r, 0.22, 24), 0, 0, H.r, 0, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: K.hatch, emissive: 0x2a2e34 }));
+    door.name = "shmDockDoor"; B.hatch.add(door);
+    B.wheel = new THREE.Group(); B.wheel.name = "shmDockWheel"; B.wheel.position.set(0.22, 0, H.r);
+    const wg = shmDockMerge([
+      [place(new THREE.TorusGeometry(H.wheelR, 0.13, 6, 24), 0, 0, 0, 0, Math.PI / 2), K.wheel],
+      [place(new THREE.BoxGeometry(0.16, H.wheelR * 2, 0.16), 0, 0, 0), K.wheel],
+      [place(new THREE.BoxGeometry(0.16, 0.16, H.wheelR * 2), 0, 0, 0), K.wheel],
+      [place(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 10), 0, 0, 0, 0, 0, Math.PI / 2), K.wheel],
+    ]);
+    B.wheel.add(new THREE.Mesh(wg, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x401010 })));
+    B.hatch.add(B.wheel);
+    const BL = SHD.bell;
+    B.bell = new THREE.Group(); B.bell.name = "shmDockBell"; B.bell.position.copy(shdBellL).add(shdA.set(0, BL.r * 0.9, 0));
+    const bg = shmDockMerge([
+      [place(new THREE.CylinderGeometry(BL.r * 0.45, BL.r, BL.r * 1.5, 14, 1, true), 0, -BL.r * 0.9, 0), K.bell],
+      [place(new THREE.TorusGeometry(BL.r, BL.r * 0.12, 6, 16), 0, -BL.r * 1.65, 0, Math.PI / 2), K.bell],
+      [place(new THREE.SphereGeometry(BL.r * 0.2, 8, 6), 0, -BL.r * 1.75, 0), K.bell],
+      [place(new THREE.BoxGeometry(BL.r * 1.1, 0.12, 0.12), -BL.r * 0.5, 0, 0), K.rack],
+    ]);
+    B.bellMat = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 80, specular: 0x806020, emissive: 0x3a2a08 });
+    B.bell.add(new THREE.Mesh(bg, B.bellMat));
+    // the bags (an orange box, a blue ball, a green pyramid) and their filled shapes on the rack (A5: in each bag's colour;
+    // the ball's a filled disc)
+    const Q = SHD.bags, z = Q.size;
+    // (v240: the bags `bagK` of the shapes' size -- on the portrait phone at the shapes' size they came out under the plan's
+    // floor; the shapes on the rack, a metre apart, stay as they are)
+    const zb = z * Q.bagK;
+    const bagGeo = [new THREE.BoxGeometry(zb, zb, zb), new THREE.SphereGeometry(zb * 0.58, 14, 10), place(new THREE.ConeGeometry(zb * 0.62, zb * 1.05, 4), 0, 0, 0, 0, Math.PI / 4)];
+    const zs = z * Q.slotK / 1.08;   // (v240 r2: the shapes `slotK` of `size` across)
+    const slotGeo = [place(new THREE.PlaneGeometry(zs * 1.08, zs * 1.08), 0, 0, 0, 0, Math.PI / 2), place(new THREE.CircleGeometry(zs * 0.62, 20), 0, 0, 0, 0, Math.PI / 2), place(new THREE.CircleGeometry(zs * 0.68, 3, Math.PI / 2), 0, 0, 0, 0, Math.PI / 2)];
+    B.bags = []; B.slots = []; B.slotMats = [];
+    for (let i = 0; i < 3; i++) {
+      const b = new THREE.Mesh(bagGeo[i], new THREE.MeshLambertMaterial({ color: Q.colors[i], emissive: new THREE.Color(Q.colors[i]).multiplyScalar(0.25) }));
+      b.name = "shmDockBag" + i; B.bags.push(b);
+      const mt = new THREE.MeshBasicMaterial({ color: Q.colors[i], fog: false, side: THREE.DoubleSide });
+      const sl = new THREE.Mesh(slotGeo[i], mt); sl.name = "shmDockSlot" + i; sl.position.copy(shmDockSlot(i, shdA)); B.slots.push(sl); B.slotMats.push(mt);
+    }
+    B.station = new THREE.Group(); B.station.name = "shmDockStation";
+    for (const o of [B.hull, B.lights, B.hullLow, B.lightsLow, B.fade, B.hatch, B.bell, ...B.slots]) B.station.add(o);
     B.station.visible = false; scene.add(B.station);
+    for (const b of B.bags) { b.visible = false; scene.add(b); }
     hg.computeBoundingBox(); lg.computeBoundingBox();
     shdBox = hg.boundingBox.clone().union(lg.boundingBox);
-    B.col = { dark: new THREE.Color(K.dark), lit: new THREE.Color(K.lit), port: new THREE.Color(K.port), lampOff: new THREE.Color(K.lampOff), lampOn: new THREE.Color(K.lampOn), lampDocked: new THREE.Color(K.lampDocked), panel: new THREE.Color(K.panel), gold: new THREE.Color(K.gold), tmp: new THREE.Color() };
-    // the hoop: flat (its plane the collar ring's), a dark edge and a bright rim over everything, never painted
-    const H = SHDH, top = (mt) => { mt.depthTest = false; mt.depthWrite = false; mt.fog = false; mt.transparent = true; return mt; };
-    const flat = (g) => { g.rotateX(Math.PI / 2); return g; };
-    B.hoopEdge = new THREE.Mesh(flat(new THREE.TorusGeometry(1, H.tubeIn / 2 + H.edge, 6, 64)), top(new THREE.MeshBasicMaterial({ color: TUNE.palette.ink, opacity: H.edgeOpacity })));
-    B.ringGeoY = flat(new THREE.TorusGeometry(1, H.tube / 2, 6, 64)); B.ringGeoG = flat(new THREE.TorusGeometry(1, H.tubeIn / 2, 6, 64));
-    B.hoopRing = new THREE.Mesh(B.ringGeoY, top(new THREE.MeshBasicMaterial({ color: TUNE.palette.warning, opacity: 1 })));
-    B.hoopEdge.renderOrder = 5; B.hoopRing.renderOrder = 6;
-    B.hoopEdge.visible = B.hoopRing.visible = false; scene.add(B.hoopEdge); scene.add(B.hoopRing);
-    // the joint's ring of sparks: additive points, one call
-    const n = SHDP.sparks, sg = new THREE.BufferGeometry();
-    sg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3)); sg.attributes.position.setUsage(THREE.DynamicDrawUsage);
-    B.sparks = new THREE.Points(sg, new THREE.PointsMaterial({ map: glowTex, color: SHDP.sparkColor, size: SHDP.sparkSize, sizeAttenuation: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    B.col = { dark: new THREE.Color(K.dark), lit: new THREE.Color(K.lit), port: new THREE.Color(K.port), tipOff: new THREE.Color(K.tipOff), tipOn: new THREE.Color(K.tipOn), tipLit: new THREE.Color(K.tipLit),
+              panel: new THREE.Color(K.panel), gold: new THREE.Color(K.gold), berth: new THREE.Color(K.berth), inside: new THREE.Color(K.inside), lock: new THREE.Color(K.lock), tmp: new THREE.Color() };
+    // the module (a white drum, a blue band), lying across his bay until the arm takes it
+    const MD = SHD.module;
+    B.module = new THREE.Mesh(shmDockMerge([
+      [place(new THREE.CylinderGeometry(MD.r, MD.r, MD.h, 16), 0, 0, 0, 0, 0, Math.PI / 2), K.module],
+      [place(new THREE.CylinderGeometry(MD.r * 1.03, MD.r * 1.03, MD.h * 0.22, 16), 0, 0, 0, 0, 0, Math.PI / 2), K.moduleBand],
+      [place(new THREE.CylinderGeometry(MD.r * 0.55, MD.r * 0.55, 0.3, 12), -MD.h / 2 - 0.1, 0, 0, 0, 0, Math.PI / 2), K.berth],
+    ]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x202428 }));
+    B.module.name = "shmDockModule"; B.module.visible = false; scene.add(B.module);
+    // the dish on his nose and its sweep (a cone of light, additive), the lock ring round the station, the park box
+    B.dish = new THREE.Mesh(place(new THREE.SphereGeometry(SHD.lock.dishR, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), 0, 0, 0, -Math.PI / 2), new THREE.MeshLambertMaterial({ color: K.hull, emissive: 0x30343a, side: THREE.DoubleSide }));
+    B.dish.name = "shmDockDish"; B.dish.visible = false; scene.add(B.dish);
+    B.sweep = new THREE.Mesh(place(new THREE.ConeGeometry(1, 1, 24, 1, true), 0, -0.5, 0, Math.PI), new THREE.MeshBasicMaterial({ color: K.sweep, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    B.sweep.name = "shmDockSweep"; B.sweep.visible = false; B.sweep.renderOrder = 3; scene.add(B.sweep);
+    const top = (mt) => { mt.depthTest = false; mt.depthWrite = false; mt.fog = false; mt.transparent = true; return mt; };
+    B.lockEdge = new THREE.Mesh(new THREE.TorusGeometry(1, 0.075, 6, 48), top(new THREE.MeshBasicMaterial({ color: TUNE.palette.ink, opacity: 0.7 })));
+    B.lockRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 6, 48), top(new THREE.MeshBasicMaterial({ color: K.lock })));
+    B.lockEdge.renderOrder = 5; B.lockRing.renderOrder = 6; B.lockEdge.visible = B.lockRing.visible = false; scene.add(B.lockEdge); scene.add(B.lockRing);
+    const BS = SHD.park.boxSize;
+    const barsOf = (bw) => { const bars = [];
+      for (const a of [-1, 1]) for (const b of [-1, 1]) {
+        bars.push([place(new THREE.BoxGeometry(BS[0], bw, bw), 0, a * BS[1] / 2, b * BS[2] / 2), K.box]);
+        bars.push([place(new THREE.BoxGeometry(bw, BS[1], bw), a * BS[0] / 2, 0, b * BS[2] / 2), K.box]);
+        bars.push([place(new THREE.BoxGeometry(bw, bw, BS[2]), a * BS[0] / 2, b * BS[1] / 2, 0), K.box]);
+      }
+      const g = shmDockMerge(bars); g.deleteAttribute("color"); return g; };
+    B.boxMat = new THREE.MeshBasicMaterial({ color: K.box, fog: false });
+    // (v240 r2, the critic: the payoff thin against green land) its bars thick once he is in it, and the box filled with
+    // a glow of its colour
+    B.boxGeo = barsOf(SHD.park.barW); B.boxGeoIn = barsOf(SHD.park.barWIn);
+    B.box = new THREE.Mesh(B.boxGeo, B.boxMat); B.box.name = "shmDockBox"; B.box.visible = false; scene.add(B.box);
+    B.boxFill = new THREE.Mesh(new THREE.BoxGeometry(BS[0], BS[1], BS[2]), new THREE.MeshBasicMaterial({ color: K.boxIn, transparent: true, opacity: SHD.park.fillOp, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    B.boxFill.name = "shmDockBoxFill"; B.boxFill.visible = false; B.boxFill.renderOrder = 3; scene.add(B.boxFill);
+    // the joint's sparks (additive points, one call) and the souvenir's flash (a glow)
+    const P = SHD.sparks, sg = new THREE.BufferGeometry();
+    sg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(P.n * 3), 3)); sg.attributes.position.setUsage(THREE.DynamicDrawUsage);
+    B.sparks = new THREE.Points(sg, new THREE.PointsMaterial({ map: glowTex, color: P.color, size: P.size, sizeAttenuation: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     B.sparks.frustumCulled = false; B.sparks.visible = false; B.sparks.renderOrder = 4; scene.add(B.sparks);
-    B.sparkV = []; for (let i = 0; i < n; i++) B.sparkV.push(new THREE.Vector3());
+    B.sparkV = []; for (let i = 0; i < P.n; i++) B.sparkV.push(new THREE.Vector3());
     B.sparkAt = new THREE.Vector3();
-    // the collar's shapes and paints (meshes of them with every model of him)
+    B.aimMark = glowSprite(TUNE.palette.cyan, 1, 0); B.aimMark.name = "shmDockAim"; B.aimMark.visible = false; B.aimMark.renderOrder = 4; scene.add(B.aimMark);   // (v240 r3: what he aims at in step 1)
+    B.flash = glowSprite(0xffffff, 1, 0); B.flash.name = "shmDockFlash"; B.flash.visible = false; B.flash.renderOrder = 7; scene.add(B.flash);
+    B.spill = glowSprite(K.inside, 1, 0); B.spill.name = "shmDockSpill"; B.spill.visible = false; scene.add(B.spill);
+    // the collar's and the patches' shapes and paints (meshes of them with every model of him)
     B.tubeGeo = new THREE.CylinderGeometry(SHDC.r, SHDC.r * SHDC.flare, 1, 14); B.tubeGeo.translate(0, 0.5, 0);
-    B.ringGeo = flat(new THREE.TorusGeometry(SHDC.ringR, SHDC.ringTube, 8, 32));
+    B.ringGeo = new THREE.TorusGeometry(SHDC.ringR, SHDC.ringTube, 8, 32); B.ringGeo.rotateX(Math.PI / 2);
     B.tubeMat = new THREE.MeshLambertMaterial({ color: K.collar, emissive: SHDC.tubeGlow });
     B.ringMat = new THREE.MeshLambertMaterial({ color: K.ring, emissive: SHDC.ringGlow });
+    B.patchGeo = new THREE.BoxGeometry(SHD.flip.patchW[0], 0.08, SHD.flip.patchW[1]);
     return B;
   });
 }
@@ -1956,106 +2680,223 @@ function shmDockModel(root, s) {
     const tube = new THREE.Mesh(B.tubeGeo, B.tubeMat), ring = new THREE.Mesh(B.ringGeo, B.ringMat);
     tube.name = "collarTube"; ring.name = "collarRing"; tube.castShadow = ring.castShadow = false;
     tube.position.copy(shdFoot); c.add(tube); c.add(ring);
-    c.userData.parts = { tube, ring };
+    // (step 4) the three tile patches on his belly: dark until photographed, then filled white; a flash on each
+    const patches = [], flashes = [];
+    for (let i = 0; i < 3; i++) {
+      const p = new THREE.Mesh(B.patchGeo, new THREE.MeshBasicMaterial({ color: SHDS.colors.dark, fog: false })); p.name = "shmDockPatch" + i;
+      p.position.fromArray(SHD.flip.patches[i]); p.visible = false; c.add(p); patches.push(p);
+      const f = glowSprite(0xffffff, 1, 0); f.name = "shmDockPatchFlash" + i; f.position.copy(p.position); f.visible = false; c.add(f); flashes.push(f);
+    }
+    c.userData.parts = { tube, ring, patches, flashes };
     root.add(c); root.userData.collar = c;
   });
 }
-const shdSpinQ = new THREE.Quaternion();
+// every frame, in pieces too: the collar, the patches, the station and its parts, the module, the bags, the sweep,
+// the lock ring, the box, the sparks, the flash
+const shdQs = new THREE.Quaternion(), shdCol = new THREE.Color(), shdLockS = new THREE.Vector3();
 function shmDockPose(m, g, seat) {
   const B = shm.built && shm.built.dock;
   if (!B) return;
-  const pieces = !!state.exploding, s = shScale();
-  // the collar, in the model (it moves with the drawn ship)
+  const pieces = !!state.exploding, s = shScale(), t = state.gameT || 0;
+  if (pieces && m) mkHide();
+  // the collar (in his model: it moves with the drawn ship); up with the doors, folded on the house and after the loop
   const U = g && g.userData, col = U && U.collar;
   if (col) {
     col.visible = !!m && !seat && !pieces && sh.doors > SHM.doorHide;
+    const P = col.userData.parts;
     if (col.visible) {
-      const y = shmDockRing(m.ext, shdA).y, P = col.userData.parts;
-      P.tube.scale.y = Math.max(0.05, y - shdFoot.y); P.ring.position.set(shdFoot.x, y, shdFoot.z);
+      const ext = shmDockExt(m);
+      const y = shmDockRing(ext, shdA).y;
+      P.tube.scale.y = Math.max(0.05, y - shdFoot.y); P.ring.position.set(shdFoot.x, y, shdFoot.z); P.ring.visible = P.tube.visible = ext > 0.02;
+    }
+    // the patches: from the flip (they are on his belly) to the end of the act
+    for (let i = 0; i < 3; i++) {
+      const on = !!m && !pieces && m.step !== "home" && !m.fin && m.k && m.k.i >= 3;
+      P.patches[i].visible = on;
+      if (on) P.patches[i].material.color.copy(shdCol.setHex(SHDS.colors.dark)).lerp(B.col.tmp.setHex(0xffffff), m.photo[i] ? clamp(m.photoT[i] / SHD.flip.fillT, 0, 1) : 0);
+      const F = SHD.flip, ft = m ? m.photoT[i] : -1, fl = on && ft >= 0 && ft < F.flashT;
+      P.flashes[i].visible = fl;
+      if (fl) { const u = ft / F.flashT; P.flashes[i].scale.setScalar(F.patchW[0] * 2.2 * (0.6 + 0.6 * u)); P.flashes[i].material.opacity = 1 - u; }
     }
   }
-  // the station: over the bay, or let go where it was
+  shmDockWorld(!!m && !pieces && sh.phase === "orbit" && m.step !== "home" && !m.fin && (shmAftView() || (!!state.viewChase && shm.camW > 0)));
   const st = B.station;
   st.visible = !!m && !pieces && !m.gone;
+  const live = st.visible && m.step !== "home" && !m.fin;
+  const i = m && m.k ? m.k.i : -1, inPay = m && m.k && m.k.phase === "pay";
   if (st.visible) {
     st.scale.setScalar(s);
-    if (m.sFree) { st.position.copy(m.sFree.pos); st.quaternion.copy(m.sFree.q).multiply(shdSpinQ.setFromAxisAngle(shmUp, m.sFree.spin)); }
-    else { shmWorld(shmDockPort(m.k, SHD.farUp * (1 - m.down), shdA), st.position); st.quaternion.copy(sh.Q); }
+    shmActW(shdA.copy(m.sPort).add(shdB.set(0, m.sBob, 0)), st.position, m); st.quaternion.copy(m.camQ);
     shmDockLights(m, B);
+    // the hatch: the wheel turned by his turn, the door swung open after; the bell swinging after its ding
+    const H = SHD.hatch;
+    B.wheel.rotation.x = -m.hatch * H.turns * Math.PI * 2;
+    B.hatch.rotation.y = -smoothstep(0, 1, m.openT >= 0 ? m.openT / H.openT : 0) * 1.75;
+    const BL = SHD.bell, bt = m.bellT;
+    B.bell.rotation.x = bt >= 0 ? BL.swing * Math.exp(-BL.swingD * bt) * Math.sin(BL.swingK * bt) : 0;
+    // the shapes on the rack (A5): lit while the bags step is on; while one is carried only its shape is lit
+    for (let j = 0; j < 3; j++) {
+      const on = m.openT > 0;
+      B.slots[j].visible = on && !m.bagIn[j];
+      const dim = m.bagHeld >= 0 && m.bagHeld !== j ? SHD.bags.dim : (i === 10 && !inPay ? 1 : 0.55);
+      B.slotMats[j].color.setHex(SHD.bags.colors[j]).multiplyScalar(dim);
+    }
     // (the house pressed: once it is out of his picture, it is gone)
-    if (m.skipped && m.sFree && m.t > SHD.vanish.after) {
+    if (m.skipped && m.t - (m.skipT0 || 0) > SHD.vanish.after) {
       camera.updateMatrixWorld();
       const q = shdB.copy(st.position).project(camera), far = st.position.distanceTo(camera.position) > SHD.vanish.far * s, N = SHD.vanish.ndc;
       if (q.z >= 1 || Math.abs(q.x) > N || Math.abs(q.y) > N || far && sh.phase !== "orbit") { m.gone = true; st.visible = false; }
     }
   }
-  // (A5) the rocket's own station is not drawn while this one is
+  // the light spilling out of the open hatch
+  // (v240 r2, the critic: the shapes on the rack lost in it) the light out once the bags begin
+  const sp = st.visible && m.openT > 0 && m.k.i < SHD_STEPS.indexOf("bags");
+  B.spill.visible = sp;
+  if (sp) { shmStW(m, shdA.copy(shdHatchL).add(shdB.set(0.6, 0, 0)), B.spill.position); B.spill.scale.setScalar(SHD.hatch.spill * s * (0.5 + 0.5 * smoothstep(0, 1, m.openT / SHD.hatch.openT))); B.spill.material.opacity = SHD.hatch.spillOp * smoothstep(0, 1, m.openT / SHD.hatch.openT); }
+  // (A5 of v237) the rocket's own station is not drawn while this one is
   if (st.visible) { if (station.visible) { station.visible = false; shm.stationHid = true; } }
   else if (shm.stationHid) { shm.stationHid = false; station.visible = state.spaceF > 0.05; }
-  // the hoop: from the aim through the join
-  const hoopOn = !!m && !pieces && (m.step === "aim" || m.step === "join");
-  B.hoopEdge.visible = B.hoopRing.visible = hoopOn;
-  if (hoopOn) {
-    const H = SHDH, green = m.inside || m.step === "join";
-    const r = H.r * s * (green ? 1 : 1 + H.pulse * Math.sin((state.gameT || 0) * H.pulseRate));
-    const at = shmWorld(shmDockHoop(m.k, shdA), shdC);
-    for (const o of [B.hoopEdge, B.hoopRing]) { o.position.copy(at); o.quaternion.copy(sh.Q); o.scale.setScalar(r); }
-    B.hoopRing.geometry = green ? B.ringGeoG : B.ringGeoY;
-    B.hoopRing.material.color.setHex(green ? TUNE.palette.green : TUNE.palette.warning);
+  // the bags: outside the hatch from its opening, carried, snapped in
+  for (let j = 0; j < 3; j++) {
+    const o = B.bags[j];
+    o.visible = st.visible && m.openT > 0;
+    if (!o.visible) continue;
+    o.scale.setScalar(s); shmStW(m, m.bagP[j], o.position); o.quaternion.copy(m.camQ);
+    const dim = m.bagHeld >= 0 && m.bagHeld !== j ? SHD.bags.dim : 1;
+    o.material.color.setHex(SHD.bags.colors[j]).multiplyScalar(dim);
   }
-  // the sparks at the joint, flying out round it
-  const sp = !!m && !pieces && !m.gone && m.sparkT >= 0 && m.sparkT < SHDP.sparkLife;
-  B.sparks.visible = sp;
-  if (sp) {
-    const pos = B.sparks.geometry.attributes.position, t = m.sparkT;
-    for (let i = 0; i < B.sparkV.length; i++) { const v = B.sparkV[i]; pos.setXYZ(i, B.sparkAt.x + v.x * t, B.sparkAt.y + v.y * t, B.sparkAt.z + v.z * t); }
-    pos.needsUpdate = true;
-    B.sparks.material.opacity = 1 - smoothstep(0.5, 1, t / SHDP.sparkLife);
+  // the module: in his bay, on the arm's hand, docked on the berth, or left where it was let go
+  const md = B.module;
+  md.visible = !!m && !pieces && !m.gone && (m.berthed ? st.visible : sh.doors > SHM.doorHide || !!m.modLeft);
+  if (md.visible) {
+    md.scale.setScalar(s);
+    if (m.berthed) { shmStW(m, shdA.copy(shdBerthL).add(shdB.set(-SHD.module.h / 2, 0, 0)), md.position); md.quaternion.copy(m.camQ); }
+    else if (m.modLeft) { md.position.copy(m.modLeft); md.quaternion.copy(m.camQ); }
+    else if (m.held) { shmShipW(shdA.copy(m.tip).addScaledVector(shmUp, -SHD.module.grip), md.position); md.quaternion.copy(sh.Q); if (m.dq) md.quaternion.multiply(m.dq); }
+    else { shmShipW(shdModBay, md.position); md.quaternion.copy(sh.Q); if (m.dq) md.quaternion.multiply(m.dq); }
+  }
+  // the dish and its sweep (step 2): the cone from the dish to the station, narrowing as he holds
+  const dl = !!m && !pieces && live && i <= 1 && !(i === 1 && inPay && m.k.payT > SHD.lock.snapT);
+  B.dish.visible = !!m && !pieces && live && i <= 2;
+  if (B.dish.visible) { B.dish.scale.setScalar(s); shmShipW(shdA.fromArray(SHD.lock.dish), B.dish.position); B.dish.quaternion.copy(sh.Q); }
+  B.sweep.visible = dl && i === 1;
+  if (B.sweep.visible) {
+    const L = SHD.lock, from = shmShipW(shdA.fromArray(L.dish), shdC), to = shmStW(m, shdCoreL, shdD);
+    const half = (L.sweep[0] + (L.sweep[1] - L.sweep[0]) * smoothstep(0, 1, m.lock)) * DEG, len = from.distanceTo(to);
+    const dir = shdE.copy(to).sub(from).normalize();
+    // (back and forth across the station, narrowing with the lock)
+    const side = shdB.set(1, 0, 0).applyQuaternion(m.camQ), sw = Math.sin(t * L.swing) * half * 0.6;
+    dir.addScaledVector(side, Math.tan(sw)).normalize();
+    B.sweep.position.copy(from); B.sweep.quaternion.setFromUnitVectors(shmUp, dir);
+    const r = Math.max(len * Math.tan(half), SHDS.portR * s);
+    B.sweep.scale.set(r, len, r);
+  }
+  // the lock ring: snapped round the station in step 2's payoff, kept through step 3
+  const lr = !!m && !pieces && live && m.lockT >= 0 && i <= 2;
+  B.lockEdge.visible = B.lockRing.visible = lr;
+  if (lr) {
+    const L = SHD.lock, c = shmStW(m, shdA.set(0, shdNodeY + 2, 0), shdC), u = smoothstep(0, 1, clamp(m.lockT / L.snapT, 0, 1));
+    const R = (SHDM.coreLen * SHDK * 0.75) * s * (L.snap + (1 - L.snap) * u);
+    for (const o of [B.lockEdge, B.lockRing]) { o.position.copy(c); o.quaternion.copy(camera.quaternion); o.scale.setScalar(R); }
+  }
+  // the park box (step 3): cyan, green once he is in it
+  const bx = !!m && !pieces && live && i === 2;
+  B.box.visible = bx; B.boxFill.visible = bx && !!m.parked;
+  // (v240 r3, the critic: the station a speck) step 1's marker round the station, never under `aimMark` px, pulsing; it fades
+  // as the station itself grows past `aimPx` on the screen
+  { const AP = SHD.approach, am = !!m && !pieces && m.step === "approach" && !m.k.fin && m.k.i === 0;
+    B.aimMark.visible = am;
+    if (am) { const V = shdAimV, c = shmStW(m, V[0].set(0, shdNodeY, 0), V[1]), eye = camera.getWorldPosition(V[2]), d = Math.max(1e-3, eye.distanceTo(c)), tv = Math.tan(camera.fov * DEG / 2);
+      const top = shmStW(m, V[3].set(0, shdCoreY + SHDS.node, 0), V[4]), base = shmStW(m, V[5].set(0, 0, 0), V[6]);
+      const stPx = top.distanceTo(base) / (2 * d * tv) * innerHeight;
+      B.aimMark.position.copy(c); B.aimMark.scale.setScalar(AP.aimMark * (1 + AP.aimPulse * Math.sin(m.t * AP.aimRate)) / innerHeight * 2 * d * tv);
+      B.aimMark.material.opacity = AP.aimOp * (1 - smoothstep(AP.aimPx * 0.8, AP.aimPx * 1.5, stPx)); } }
+  if (bx) { B.box.scale.setScalar(s); shmActW(shdA.copy(shdPiv).add(shdOffAct(shdBoxO, shdB)), B.box.position, m); B.box.quaternion.copy(m.camQ); B.boxMat.color.setHex(m.parked ? SHDS.colors.boxIn : SHDS.colors.box); B.box.geometry = m.parked ? B.boxGeoIn : B.boxGeo; B.boxFill.position.copy(B.box.position); B.boxFill.quaternion.copy(B.box.quaternion); B.boxFill.scale.copy(B.box.scale); }
+  // the sparks at the joint
+  const P = SHD.sparks, spk = !!m && !pieces && !m.gone && m.sparkT >= 0 && m.sparkT < P.life;
+  B.sparks.visible = spk;
+  if (spk) {
+    const pos = B.sparks.geometry.attributes.position, tt = m.sparkT;
+    for (let j = 0; j < B.sparkV.length; j++) { const v = B.sparkV[j]; pos.setXYZ(j, B.sparkAt.x + v.x * tt, B.sparkAt.y + v.y * tt, B.sparkAt.z + v.z * tt); }
+    pos.needsUpdate = true; B.sparks.material.opacity = 1 - smoothstep(0.5, 1, tt / P.life);
+  }
+  // the souvenir's flash: the whole station lit, a flash over it
+  const U2 = SHD.undock, fl = !!m && !pieces && st.visible && m.flashT >= 0 && m.flashT < U2.flashT;
+  B.flash.visible = fl;
+  if (fl) { const u = m.flashT / U2.flashT; shmStW(m, shdCoreL, B.flash.position); B.flash.scale.setScalar(U2.flash * s * (0.7 + 0.5 * u)); B.flash.material.opacity = U2.flashOp * (1 - u); }
+}
+// (Q-44 j) THE WORLD BELOW, not drawn under the act's camera in orbit: every top-level thing of the scene more than
+// `world.below` m under him (the toy track, the cities, the ground's things) hidden while the camera is on, each given
+// back as it was when the camera goes (the house, the end, a bang, a reset). Never his model, the Earth, a light, a
+// sprite or the sky's things (they ride with the camera)
+const shdHid = new Set();
+function shmDockWorld(on) {
+  if (!on) { if (shdHid.size) { for (const o of shdHid) o.visible = true; shdHid.clear(); } return; }
+  const lim = sh.P.y - SHD.world.below, E = sh.built && sh.built.earth;
+  for (const o of scene.children) {
+    if (!o.visible || o.isLight || o.isCamera || o.isSprite || o === vehicleModel || o === E || o.position.y >= lim) continue;
+    if (o.userData && o.userData.sky) continue;
+    o.visible = false; shdHid.add(o);
   }
 }
-// the station's lights: windows dark until the payoff, then lit one by one end to end; the panels gold; the port
-// bright; the lamp blinking until docked, then steady green. Written only when what is drawn changes.
+// the collar's height (0 folded .. 1 up): up with the doors; folded over `downT` once the act is over or on the house
+function shmDockExt(m) {
+  if (!m) return 0;
+  const up = clamp((sh.doors - SHDC.riseFrom) / (1 - SHDC.riseFrom), 0, 1);
+  if (m.step === "home") return up * (1 - clamp((m.t - (m.skipT0 || 0)) / SHDC.skipDownT, 0, 1));
+  if (m.fin) return up * (1 - clamp(m.finT / SHDC.downT, 0, 1));
+  return up;
+}
+// the station's lights: windows dark until the bell, then lit one by one end to end; the panels gold with them; the
+// port bright; the arms' tip lamps off, then blinking red from the approach's payoff, steady green from the contact; the
+// berth's ring lit through the module's step; the hooks green as each closes. Written only when what is drawn changes.
 function shmDockLights(m, B) {
   const nLit = m.lit >= 1 ? B.nWin : Math.floor(m.lit * B.nWin);
-  const docked = m.payT >= 0;
-  const blink = docked ? 2 : Math.floor((state.gameT || 0) / (SHDS.blink / 2)) % 2;
-  const key = nLit + "/" + blink + "/" + (docked ? 1 : 0) + "/" + m.lit.toFixed(2);
+  const blink = m.tipsT < 0 ? 0 : m.contact ? 2 : Math.floor((state.gameT || 0) / SHDS.tipBlink) % 2 ? 1 : 3;
+  const hooks = m.hookN || 0, mod = m.k && m.k.i === 9 ? 1 : 0;
+  const key = nLit + "/" + blink + "/" + hooks + "/" + mod + "/" + m.lit.toFixed(2);
   if (key === B.lightKey) return;
   B.lightKey = key;
-  const ca = B.lights.geometry.attributes.color, C = B.col, set = (rg, c) => { for (let i = rg[0]; i < rg[0] + rg[1]; i++) ca.setXYZ(i, c.r, c.g, c.b); };
-  for (let w = 0; w < B.nWin; w++) set(B.lightRange[w], B.winJ[w] < nLit ? C.lit : C.dark);
-  set(B.lightRange[B.nWin], C.tmp.copy(C.port).multiplyScalar(docked ? 1 : SHDS.portDim));
-  set(B.lightRange[B.nWin + 1], docked ? C.lampDocked : blink ? C.lampOn : C.lampOff);
-  ca.needsUpdate = true;
-  const hc = B.hull.geometry.attributes.color;
-  C.tmp.copy(C.panel).lerp(C.gold, m.lit);
-  for (const rg of B.panelRange) for (let i = rg[0]; i < rg[0] + rg[1]; i++) hc.setXYZ(i, C.tmp.r, C.tmp.g, C.tmp.b);
-  hc.needsUpdate = true;
+  const C = B.col, set = (id, c) => { for (const [g, map] of B.colSets) if (map[id]) shmDockSetCol(g, map[id], c); };
+  for (let w = 0; w < B.nWin; w++) set("win" + w, B.winJ[w] < nLit ? C.lit : C.dark);
+  set("port", C.port);
+  const tip = blink === 2 ? C.tipLit : blink === 1 ? C.tipOn : C.tipOff;
+  for (let j = 0; j < B.nTips; j++) set("tip" + j, tip);
+  set("berth", C.tmp.copy(C.berth).multiplyScalar(mod ? 1 : 0.45));
+  set("inside", C.inside);
+  for (let j = 0; j < SHD.hooks.n; j++) set("hook" + j, j < hooks ? C.lock : C.dark);
+  const pc = (C.pc || (C.pc = new THREE.Color())).copy(C.panel).lerp(C.gold, m.lit);
+  for (const id of B.panelIds) set(id, pc);
 }
-function shmDockSparks(m) {
-  const B = shm.built.dock;
-  shmWorld(shmDockRing(1, shdA).add(shdB.set(m.lat, m.oy + SHDC.ringTube, -m.fore)), B.sparkAt);
-  const right = shdB.set(1, 0, 0).applyQuaternion(sh.Q), fwd = shdC.set(0, 0, 1).applyQuaternion(sh.Q);
-  for (let i = 0; i < B.sparkV.length; i++) {
-    const a = i / B.sparkV.length * Math.PI * 2 + shmRnd() * SHDP.sparkJitter;
-    B.sparkV[i].set(0, 0, 0).addScaledVector(right, Math.cos(a)).addScaledVector(fwd, Math.sin(a)).multiplyScalar(SHDP.sparkV * (1 - SHDP.sparkSlow + SHDP.sparkSlow * shmRnd()));
-  }
-  m.sparkT = 0;
+// (v240 r3, the parent's "fade the panel") during step 10 the station's core, arms, panels and their windows and lamps --
+// straight above the berth --
+// ease to `wingFade.op` over `wingFade.inT`, and back to whole over `outT` once it is over; the house eases them
+// back over `outT` too; a bang and shmDockReset put them back at once. Nothing is hidden outright; nothing else on the station changes.
+function shmDockWingSet(B, op) {
+  B.wingOp = op; const see = op < 0.999;
+  B.fadeMat.opacity = see ? op : 1;
+  B.hull.visible = B.lights.visible = !see; B.hullLow.visible = B.lightsLow.visible = B.fade.visible = see;
+}
+function shmDockWingFade(B, m, dt) {
+  const F = SHD.wingFade, on = F.on && !!m && m.step !== "home" && !m.fin && !m.gone && !state.exploding && !!m.k && m.k.i === 9 && !m.k.fin;
+  const to = on ? F.op : 1, T = on ? F.inT : F.outT, st = dt * (1 - F.op) / Math.max(1e-3, T);
+  shmDockWingSet(B, B.wingOp + clamp(to - B.wingOp, -st, st));
 }
 function shmDockReset() {
   const B = shm.built && shm.built.dock;
+  mkHide();
+  shmDockWorld(false);
   if (!B) return;
-  B.station.visible = B.hoopEdge.visible = B.hoopRing.visible = B.sparks.visible = false;
+  shmDockWingSet(B, 1);
+  for (const o of [B.station, B.lockEdge, B.lockRing, B.sparks, B.module, B.dish, B.sweep, B.box, B.boxFill, B.aimMark, B.flash, B.spill, ...B.bags]) o.visible = false;
   B.lightKey = "";
   if (shm.stationHid) { shm.stationHid = false; station.visible = state.spaceF > 0.05; }
   if (typeof vehicleModel !== "undefined" && vehicleModel && vehicleModel.userData && vehicleModel.userData.collar) vehicleModel.userData.collar.visible = false;
 }
 shmRegister("dock", {
   start: shmDockStart, frame: shmDockFrame, skip: shmDockSkip, reset: shmDockReset, pose: shmDockPose, cam: shmDockCamW,
-  aft: shmDockAft, dragMine: shmDockDragMine, ensure: shmDockEnsure, model: shmDockModel, chase: shmSatChase, seat: shmDockSeat,
-  houseCalm: shmDockHouseCalm,
-  // (v238) its card: the station with its windows lit and its gold panels, tilted, the orange collar rising to its port
-  // out of the open bay -- unlike the rocket's plain station card (blue panels, no bay)
+  aft: shmDockAft, dragMine: shmDockDragMine, ensure: shmDockEnsure, model: shmDockModel, chase: shmDockChase, seat: shmDockSeat,
+  houseCalm: shmDockHouseCalm, camHeld: shmDockCamHeld,
   card: '<svg viewBox="0 0 220 160"><path d="M8 156 L56 118 L164 118 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 112 L48 106 L56 118 Z M212 156 L218 112 L172 106 L164 118 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><rect x="100" y="96" width="20" height="26" fill="#9aa2ad" stroke="#23282f" stroke-width="3"/><ellipse cx="110" cy="96" rx="17" ry="6" fill="none" stroke="#ff7a1a" stroke-width="5"/><g transform="rotate(-12 110 46)"><path d="M12 22 L50 30 L50 44 L12 36 Z M12 54 L50 50 L50 64 L12 68 Z M208 22 L170 30 L170 44 L208 36 Z M208 54 L170 50 L170 64 L208 68 Z" fill="#d4a72c" stroke="#8a6a12" stroke-width="2"/><path d="M50 47 H170" stroke="#9aa2ad" stroke-width="6"/><rect x="62" y="34" width="96" height="26" rx="12" fill="#cfd6df" stroke="#23282f" stroke-width="3"/><circle cx="76" cy="47" r="4" fill="#ffd23e"/><circle cx="92" cy="47" r="4" fill="#ffd23e"/><circle cx="108" cy="47" r="4" fill="#ffd23e"/><circle cx="124" cy="47" r="4" fill="#ffd23e"/><circle cx="140" cy="47" r="4" fill="#ffd23e"/><rect x="101" y="60" width="18" height="12" fill="#9aa2ad" stroke="#23282f" stroke-width="3"/><circle cx="110" cy="76" r="4" fill="#36c46a"/></g></svg>',
 });
 

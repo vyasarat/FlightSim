@@ -53,7 +53,8 @@ function shmInstall() {
     complete(maxT) {
       const p0 = L.flags.shmPayoffs || 0;
       if (sh.m && sh.m.key === "satellite") window.__satH.play({ look: 0.5, speed: 10, sel: 0 });
-      else H.until(() => (L.flags.shmPayoffs || 0) > p0, maxT || 70);
+      // (v240, EDITED: the dock rebuilt as an act -- hands-off it runs to its end on the help, its exact sum shmDockHandsOff)
+      else H.until(() => (L.flags.shmPayoffs || 0) > p0, maxT || (sh.m && sh.m.key === "dock" ? shmDockHandsOff() + 5 : 70));
       return (L.flags.shmPayoffs || 0) - p0;
     },
     // what of the mission is drawn: any of its world things, the arm
@@ -212,7 +213,7 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
       shBang(L.state.x, L.state.y, L.state.z);
       for (let i = 0; i < 60 * 6 && (L.state.exploding || sh.phase !== "pad"); i++) L.update(1 / 60);
       out.climbBang = { begins: (L.flags.shmBegins || 0) - b0, seedMoved: shmSeed !== seed0, phase: sh.phase };
-      H.card("dock"); H.toOrbit({ chase: true, noSpawn: true, draw: true }); H.until(() => sh.m && sh.m.step === "aim", 30);
+      H.card("dock"); H.toOrbit({ chase: true, noSpawn: true, draw: true }); H.until(() => sh.m && sh.m.key === "dock" && sh.m.t > 1, 30);   /* (v240, EDITED: v237's "aim" step is gone; the house a second into the new act) */
       shHome();
       H.toOrbit({ chase: true, draw: true });
       out.skipThenNext = { key: sh.m && sh.m.key };

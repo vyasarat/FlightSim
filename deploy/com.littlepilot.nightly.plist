@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The nightly harness and race sweep on main (scripts/nightly.sh). Installed with:
+     cp deploy/com.littlepilot.nightly.plist ~/Library/LaunchAgents/ &&
+     launchctl load ~/Library/LaunchAgents/com.littlepilot.nightly.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.littlepilot.nightly</string>
+  <key>ProgramArguments</key>
+  <array><string>/bin/bash</string><string>/Users/viraj/Code/FlightSim/scripts/nightly.sh</string></array>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>2</integer><key>Minute</key><integer>0</integer></dict>
+  <key>StandardOutPath</key><string>/Users/viraj/Code/FlightSim/evidence/nightly/launchd.out</string>
+  <key>StandardErrorPath</key><string>/Users/viraj/Code/FlightSim/evidence/nightly/launchd.err</string>
+</dict>
+</plist>

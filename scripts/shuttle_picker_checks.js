@@ -558,8 +558,9 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
     // the look is given back at its payoff, so its yaw rows are taken AFTER the payoff (reached by the harness's staging
     // door, shmSatStage, and the booster held to its go: the hands-off whole is ~10 min) and a sixth row is mid-mission,
     // the look held at 0 under a full drag
-    const ROWS = (key) => key === "dock" ? ["none", "yaw+70", "yaw-70", "lean-left", "lean-right", "after the payoff (docked: the look held)"]
-      : ["none", "after the payoff, yaw+70", "after the payoff, yaw-70", "lean-left", "lean-right", "mid-mission (the look held)"];
+    // (v240, EDITED: the dock rebuilt as an act on the kit -- its drag never turns the ship either, the look given back at
+    // its end: its rows are the satellite's, its payoff reached by its own staging door, shmDockStage, and the undock held)
+    const ROWS = (key) => ["none", "after the payoff, yaw+70", "after the payoff, yaw-70", "lean-left", "lean-right", "mid-mission (the look held)"];
     for (const key of keys) for (const c of ROWS(key)) {
       await openMission(page, touch); await pickCard(page, touch, key); await step(page, 1);
       out.push(await page.evaluate(([key, c]) => {
@@ -576,6 +577,10 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
           shmSatStage(10, 0); for (let i = 0; i < 30; i++) L.update(1 / 60);
           const t = sh.m.k.rows[9].targets(sh.m)[0]; L.api.setTouch(t.x / innerWidth * 2 - 1, 1 - t.y / innerHeight * 2);
           for (let i = 0; i < 60 * 8 && !sh.m.given; i++) L.update(1 / 60); L.api.clearStick(); for (let i = 0; i < 60; i++) L.update(1 / 60);
+        } else if (c.startsWith("after") && key === "dock" && sh.m && sh.m.key === "dock") {
+          shmDockStage(12); for (let i = 0; i < 30; i++) L.update(1 / 60);
+          L.api.setTouch(0, -0.2);
+          for (let i = 0; i < 60 * 12 && !sh.m.given; i++) L.update(1 / 60); L.api.clearStick(); for (let i = 0; i < 60; i++) L.update(1 / 60);
         } else if (c.startsWith("after")) { const p0 = L.flags.shmPayoffs || 0; for (let i = 0; i < 60 * 90 && (L.flags.shmPayoffs || 0) === p0; i++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60); }
         if (c.startsWith("mid-mission")) { for (let i = 0; i < 60 * 4; i++) { L.api.setStick(-1, 0); L.update(1 / 60); } L.api.clearStick(); }
         if (c.includes("yaw")) { const s = c.includes("+") ? -1 : 1; for (let i = 0; i < 60 * 4; i++) { L.api.setStick(s, 0); L.update(1 / 60); } L.api.clearStick(); }

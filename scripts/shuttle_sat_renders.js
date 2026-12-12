@@ -183,17 +183,17 @@ const STEPS = ["doors", "choose", "reach", "capture", "lift", "antennas", "wings
       ["climb", "const t = H.targets()[0]; H.down(t.x, t.y); H.until(() => sh.m.fired, 12); H.up(); H.until(() => sh.m.climbT >= SB.booster.climbT * 0.75, 20);", "three quarters up its climb (SAT25's moment), the camera on the whole way", f => f.fired && f.climbT > 1],
       ["star", "const t = H.targets()[0]; H.down(t.x, t.y); H.until(() => sh.m.fired, 12); H.up(); H.until(() => sh.m.climbT >= SB.booster.climbT + 0.3, 20);", "at the top of the climb: a bright star that stays, inside the picture", f => f.fired],
       ["tenth-star", "const t = H.targets()[0]; H.down(t.x, t.y); H.until(() => sh.m.fired, 12); H.up(); H.tick(20);", "ten stars on the strip", f => f.done === 10 && f.strip.done === 10],
-    ]) { const name = `${orient}-${view}-gold-10-${tag}`; if (!want(name)) continue; await stage(10, 0, js); const f = await read(); await shot(name); fact(name, claim, ok(f), f);
+    ]) for (const kind of (tag === "firing" || tag === "climb" ? KINDS : ["gold"])) { const name = `${orient}-${view}-${kind}-10-${tag}`; if (!want(name)) continue; const k = KINDS.indexOf(kind); await stage(10, k, js); const f = await read(); await shot(name); fact(name, claim, ok(f), f);   // (v240 r3: the firing and the climb for every satellite, each read off its own satellite)
       // (r3, N1) the payoff in the picture, as numbers off the frame drawn
       if (tag === "firing" || tag === "climb" || tag === "star") {
-        const g = await page.evaluate((tag) => { const H = window.__satH, L = window.__lp, C = L.camera, B = shm.built.satellite, BS = TUNE.shuttle.mission.sat.booster, r = shmRectPx(false); H.pose();
+        const g = await page.evaluate(([tag, k]) => { const H = window.__satH, L = window.__lp, C = L.camera, B = shm.built.satellite, BS = TUNE.shuttle.mission.sat.booster, r = shmRectPx(false); H.pose();
           const spx = (sp) => sp.scale.x / (2 * sp.position.distanceTo(C.position) * Math.tan(C.fov * Math.PI / 360)) * innerHeight, inR = (p) => !p.off && p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1;
           if (tag === "firing") { const p = H.px(B.flame.position); return { px: Math.round(spx(B.flame)), floor: BS.flamePx, op: +B.flame.material.opacity.toFixed(2), inside: inR(p), on: H.drawn(B.flame) }; }
           if (tag === "star") { const p = H.px(B.star.position); return { px: Math.round(spx(B.star)), floor: BS.starPx, op: +B.star.material.opacity.toFixed(2), inside: inR(p), on: H.drawn(B.star) }; }
-          return { y: Math.round(H.px(B.sats[0].position).y) }; }, tag);
+          return { y: Math.round(H.px(B.sats[k].position).y) }; }, [tag, k]);
         if (tag === "firing") fact(name, `the flame under it drawn at least ${g.floor} px across, at least 0.9 bright, inside the picture`, g.on && g.px >= g.floor && g.op >= 0.9 && g.inside, g);
         if (tag === "star") fact(name, `the star drawn at least ${g.floor} px across, fully bright, inside the picture`, g.on && g.px >= g.floor && g.op >= 0.99 && g.inside, g);
-        if (tag === "climb") { const y0 = await page.evaluate(() => { const H = window.__satH; H.toOrbit({ chase: state.viewChase }); shmSatStage(10, 0); H.tick(330); const t = H.targets()[0]; H.down(t.x, t.y); H.until(() => sh.m.fired, 12); H.up(); H.until(() => sh.m.climbT >= 0.25, 5); H.pose(); return Math.round(H.px(shm.built.satellite.sats[0].position).y); });
+        if (tag === "climb") { const y0 = await page.evaluate((k) => { const H = window.__satH; H.toOrbit({ chase: state.viewChase }); shmSatStage(10, k); H.tick(330); const t = H.targets()[0]; H.down(t.x, t.y); H.until(() => sh.m.fired, 12); H.up(); H.until(() => sh.m.climbT >= 0.25, 5); H.pose(); return Math.round(H.px(shm.built.satellite.sats[k].position).y); }, k);
           const up = await page.evaluate(() => TUNE.shuttle.mission.sat.booster.upPx); fact(name, `the satellite gone UP the picture since the firing, at least ${up} px`, y0 - g.y >= up, { atFiring: y0, now: g.y }); }
       }
       await page.evaluate(() => window.__satH.up()); }

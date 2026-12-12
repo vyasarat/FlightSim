@@ -47,7 +47,7 @@ function mkNodes() {
   if (N.layer) for (const g of N.layer.querySelectorAll(".mkRing")) N.rings.push({ g, e: g.querySelector(".e"), l: g.querySelector(".l") });
   if (N.sight) {
     N.sBg = N.sight.querySelector(".bg"); N.sBig = N.sight.querySelector(".big"); N.sBigE = N.sight.querySelector(".bigEdge"); N.sMark = N.sight.querySelector(".mark");
-    N.sSnares = N.sight.querySelector(".snares"); N.sTicks = N.sight.querySelector(".ticks");
+    N.sSnares = N.sight.querySelector(".snares"); N.sTicks = N.sight.querySelector(".ticks"); N.sHx = N.sight.querySelector(".hx");
   }
   if (N.ghost) { N.gHand = N.ghost.querySelector(".hand"); N.gRip = N.ghost.querySelector(".rip"); N.gTrail = N.ghost.querySelector(".trail"); }
   return N;
@@ -189,19 +189,22 @@ function mkStripBox(n) {
   for (;;) { c = Math.min(S.cur, band, s * S.cur / S.icon); g = Math.max(3, Math.round(S.gap * s / S.icon)); if (need(s, c, g) <= avail || s <= S.min) break; s -= 1; }
   return { mode: "over", icon: s, cur: c, gap: g, x0: S.pad, x1: W - S.pad, y0: top, y1: top + Math.max(c, s) };
 }
-function mkStripShow(k) {
+function mkStripShow(k, m) {
   const N = mkNodes();
   if (!N.strip) return;
-  if (N.strip.dataset.n !== String(k.rows.length) || !N.strip.querySelector(".mkIcon") || N.strip.dataset.key !== k.rows.map(r => r.key).join(",")) {
+  // (v240, QUEUE note b) a row's picture may be the play's own (`icon` a function of the act): the drum's step 7 is its skirt
+  const icon = (r) => typeof r.icon === "function" ? r.icon(m) : r.icon;
+  const key = k.rows.map(r => r.key + (typeof r.icon === "function" ? ":" + icon(r).length : "")).join(",");
+  if (N.strip.dataset.n !== String(k.rows.length) || !N.strip.querySelector(".mkIcon") || N.strip.dataset.key !== key) {
     N.strip.innerHTML = "";
     const band = document.createElement("span"); band.className = "mkBand"; N.strip.appendChild(band);
     for (const r of k.rows) {
       const s = document.createElement("span");
       s.className = "mkIcon"; s.dataset.k = r.key;
-      s.innerHTML = r.icon + '<svg class="mkStar" viewBox="0 0 40 40"><path d="M20 3 L25 14.5 L37.5 15.5 L28 24 L31 36.5 L20 30 L9 36.5 L12 24 L2.5 15.5 L15 14.5 Z" fill="#ffd23e" stroke="#7a5a08" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+      s.innerHTML = icon(r) + '<svg class="mkStar" viewBox="0 0 40 40"><path d="M20 3 L25 14.5 L37.5 15.5 L28 24 L31 36.5 L20 30 L9 36.5 L12 24 L2.5 15.5 L15 14.5 Z" fill="#ffd23e" stroke="#7a5a08" stroke-width="2.5" stroke-linejoin="round"/></svg>';
       N.strip.appendChild(s);
     }
-    N.strip.dataset.n = String(k.rows.length); N.strip.dataset.key = k.rows.map(r => r.key).join(",");
+    N.strip.dataset.n = String(k.rows.length); N.strip.dataset.key = key;
     mk.stripKey = "";
   }
   if (!mk.stripOn) { N.strip.classList.remove("mkHidden"); mk.stripOn = true; mk.stripKey = ""; }
@@ -240,10 +243,12 @@ function mkSightPlace(rect, size, sizePx) {
   const D = clamp(size * 2 * Math.min(w, h), sizePx[0], sizePx[1]), R = D / 2, p = MK.strip.pad;
   return wide ? { cx: rect.x1 - p - R, cy: (rect.y0 + rect.y1) / 2, R, edge: "right" } : { cx: (rect.x0 + rect.x1) / 2, cy: rect.y1 - p - R, R, edge: "bottom" };
 }
-function mkSightShow(on, place) {
+function mkSightShow(on, place, mode) {
   const N = mkNodes();
   if (!N.sight) return;
   if (on && place) mk.sight = place;
+  // (v240) the dock's sight: crosses (his and the station's), no knob, no snares
+  if (on) { const d = mode === "dock"; if (d !== !!mk.sightDock) { mk.sightDock = d; N.sight.classList.toggle("dock", d); } }
   if (on !== mk.sightOn) { mk.sightOn = on; N.sight.classList.toggle("mkHidden", !on); }
 }
 // the sight's picture: the mark (a knob of radius `markPx` px, step 3's handle) at (mx, my) (in radii, +y up), the
@@ -291,8 +296,9 @@ function mkGhostDraw(gh, t) {
   else if (gh.kind === "hold") { press = u < G.hold ? u / G.hold : 1; rip = u >= G.hold ? (u - G.hold) / (1 - G.hold) : 0; }
   else if (gh.kind === "pull") {
     const D = Math.max(1e-3, gh.dur || 0), T = G.pullIn + D + G.pullRest, s = t % T;
-    const k = clamp((s - G.pullIn) / D, 0, 1); x = gh.x + (gh.tx - gh.x) * k; y = gh.y + (gh.ty - gh.y) * k;
+    const k = clamp((s - G.pullIn) / D, 0, 1); const p = mkGhostAt(gh, k); x = p.x; y = p.y;
     press = s < G.pullIn ? s / G.pullIn : 1;
+    gh.k = k;
   }
   else { const B = G.drag, k = smoothstep(B[0], B[1], u); x = gh.x + (gh.tx - gh.x) * k; y = gh.y + (gh.ty - gh.y) * k; press = u < B[2] ? 1 : 0; }
   const S = G.size / 100;
@@ -302,14 +308,18 @@ function mkGhostDraw(gh, t) {
   if (N.gTrail) {
     const dragging = gh.kind === "drag" || gh.kind === "pull";
     N.gTrail.style.display = dragging ? "" : "none";
-    if (dragging) N.gTrail.setAttribute("d", `M ${(gh.x - x).toFixed(1)} ${(gh.y - y).toFixed(1)} L 0 0`);
+    // (v240, the smaller list) a held pull's trail is filled, solid behind the hand: how much of the part it has pulled
+    N.gTrail.classList.toggle("fill", gh.kind === "pull");
+    // (v240) along a path, the trail is the way the hand has come along it
+    if (dragging && gh.path && gh.kind === "pull") { let d = "", acc = 0; const P = gh.path, want = (gh.k || 0) * mkPathLen(P); d = `M ${(P[0].x - x).toFixed(1)} ${(P[0].y - y).toFixed(1)}`; for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y); if (acc + l >= want) break; acc += l; d += ` L ${(P[i].x - x).toFixed(1)} ${(P[i].y - y).toFixed(1)}`; } N.gTrail.setAttribute("d", d + " L 0 0"); }
+    else if (dragging) N.gTrail.setAttribute("d", `M ${(gh.x - x).toFixed(1)} ${(gh.y - y).toFixed(1)} L 0 0`);
   }
 }
 // every frame of a mission that uses the kit: the strip, and the overlay's rings and ghost for the current step
 function mkDraw(m, k, t) {
   const N = mkNodes();
   if (!k || k.fin) { mkHide(); return; }
-  mkStripShow(k);
+  mkStripShow(k, m);
   if (N.layer && !mk.layerOn) { N.layer.classList.remove("mkHidden"); mk.layerOn = true; }
   const row = k.rows[k.i];
   const ts = k.phase === "do" && row.targets ? row.targets(m) : null;
@@ -353,7 +363,13 @@ function mkNumPlace() {
     for (let gy = 0; gy <= 8; gy++) for (let gx = 0; gx <= 8; gx++) if (at(W * gx / 8, yMin + (yMax - yMin) * gy / 8)) return true;
     return false;
   };
-  for (const k of Q.shrink) if (place(k)) break;
+  // (v240, QUEUE note f) the place and size are CHOSEN ONCE, at the 3, and held for the 2 and the 1 (a fresh 3 chooses
+  // again; a turn of the screen or the kit's bands moving too): a numeral that jumped about between beats was the bug
+  const txt = e.textContent, hk = W + "x" + H + "/" + mkBandsKey(), H0 = mk.numHold;
+  if (A && H0 && H0.key === hk && !(txt === "3" && mk.numTxt !== "3")) { bx = H0.x; by = H0.y; bk = H0.k; }
+  else { for (const k of Q.shrink) if (place(k)) break; mk.numHold = A ? { x: bx, y: by, k: bk, key: hk } : null; }
+  mk.numTxt = txt;
+  if (!e.classList.contains("mkNum")) e.classList.add("mkNum");   // (note f: its dark outline, the kit's numeral only)
   const sx = bx.toFixed(0) + "px", sy = by.toFixed(0) + "px";
   if (e.style.top !== sy) e.style.top = sy;
   if (e.style.left !== sx) e.style.left = sx;
@@ -374,7 +390,8 @@ function mkHide() {
   if (N.ghost && mk.ghostOn) { N.ghost.classList.add("mkHidden"); }
   mk.ghostOn = false;
   for (const R of N.rings || []) R.g.style.display = "none";
-  if (mk.numPlaced && el.bigNum) { el.bigNum.style.top = ""; el.bigNum.style.left = ""; el.bigNum.style.fontSize = ""; mk.numK = 1; mk.numFont = 0; mk.numPlaced = false; }
+  if (mk.numPlaced && el.bigNum) { el.bigNum.style.top = ""; el.bigNum.style.left = ""; el.bigNum.style.fontSize = ""; el.bigNum.classList.remove("mkNum"); mk.numK = 1; mk.numFont = 0; mk.numPlaced = false; }
+  mk.numHold = null; mk.numTxt = "";
   mkCuesHide(); mk.numAvoid = null;
 }
 // the kit's DOM nodes, by id (the leave matrix names each)
@@ -404,6 +421,7 @@ function mkCueShow(C, id, part, on) {
   return on;
 }
 function mkTrackDraw(T, tr, t) {
+  if (tr.pts && tr.pts.length > 2) return mkTrackDrawPath(T, tr.pts, t);
   const Q = MK.cue, dx = tr.x1 - tr.x0, dy = tr.y1 - tr.y0, len = Math.hypot(dx, dy);
   const d = `M ${tr.x0.toFixed(1)} ${tr.y0.toFixed(1)} L ${tr.x1.toFixed(1)} ${tr.y1.toFixed(1)}`;
   T.edge.setAttribute("d", d); T.line.setAttribute("d", d);
@@ -449,6 +467,8 @@ function mkCuesDraw(k, c, ts, t) {
     const O = C.to;
     for (const e of [O.socket, O.sEdge]) { e.setAttribute("cx", c.socket.x.toFixed(1)); e.setAttribute("cy", c.socket.y.toFixed(1)); e.setAttribute("r", (R * s).toFixed(1)); }
     O.handle.setAttribute("transform", `translate(${c.handle.x.toFixed(1)} ${c.handle.y.toFixed(1)}) scale(${(Q.handle / 20).toFixed(3)})`);
+    // (v240) `ring`: what he moves is the thing itself (a bag) -- the handle a hollow ring round it, never a disc over it
+    O.handle.classList.toggle("ring", !!c.ring);
   }
   // dest: a bullseye on the place the ship goes
   if (mkCueShow(C, "mkCueDest", C.dest, kind === "dest" && !!c.dest)) {
@@ -462,3 +482,168 @@ function mkCuesHide() {
   mk.cue = null;
 }
 const MK_NODE_IDS = ["mkStrip", "mkLayer", "mkSight", "mkGhost"].concat(MK_CUE_IDS);
+
+// ---- (v240, A13) THE SHARED HELPERS, lifted out of the satellite (shuttlemission.js) so every act has one owner of each:
+// the help's own clock, the hands-off sum, the cues, the pull along a line, the slide by the screen and its mapping, the
+// snap, the camera's fit. Each is the satellite's code as it was, moved (its checks unchanged: the refactor's proof).
+// the help, doing a part with him: from where it is when it (re)starts, over its own fixed time
+function mkAssistU(m, dur, dt) {
+  // (a fresh help when the last frame was not one of its own: a step's help that keeps no start point -- the choice --
+  // runs on as well as one that does; a step's start point is dropped with it)
+  if (m.aLastF !== frameCount - 1) { m.aFrom = null; m.aT = 0; }
+  m.aLastF = frameCount;
+  m.aT += dt;
+  return clamp(m.aT / dur, 0, 1);
+}
+// the exact hands-off time of a whole act (A4): each step's minute of nothing, its help's own time, its payoff
+function mkHandsOff(rows, arg) {
+  let T = 0;
+  for (const r of rows) T += MK.ladder.t4 + r.assistTime(arg) + r.pay;
+  return T;
+}
+// the cues (C5): a hold's ring filling on its target, a tap's rings popping, a track from the thing `len` px along its line
+function mkCueHold(ts, fill) { const t = ts && ts[0]; return !t || t.off ? null : { kind: "hold", x: t.x, y: t.y, fill: clamp(fill, 0, 1) }; }
+function mkCueTap(m, ts) { const t = ts && ts.find(q => !q.off); return t ? { kind: "tap", x: t.x, y: t.y } : null; }
+// (`run`: its chevrons run only while the thing can still move)
+// (v240, the smaller list: its old floor of two chevrons ran the track past the part's end -- it ends where the part does)
+function mkCueAlong(t, ax, len, run) { const L = Math.max(0, len); return { kind: "along", run: run !== false, track: { x0: t.x, y0: t.y, x1: t.x + ax.ux * L, y1: t.y + ax.uy * L } }; }
+// (v239 r3, hold-to-go) his pull along a line on the screen: the drag (the stick: his finger from where it landed, by
+// the screen -- right is +bank, UP is +pitch) along the line's way, if his finger is down and that is past the deadzone;
+// else 0. Re-read every frame against the line as the camera draws it this frame (A4: the mapping re-measured)
+function mkAlongStick(g, ax) {
+  if (!g.touch || ax.off || !(ax.len > 1e-6)) return 0;
+  const a = g.bank * ax.ux - g.pitch * ax.uy;
+  return a >= MK.deadzone ? a : 0;
+}
+// his drag (the stick, by the screen) to a move in a plane whose two axes the screen draws as J (the dock's law)
+function mkSlideBy(J, bank, pitch, rate, dt, out) {
+  const mag = Math.min(1, Math.hypot(bank, pitch)), det = J[0] * J[3] - J[1] * J[2];
+  let wa = (J[3] * bank - J[1] * pitch) / det, wb = (-J[2] * bank + J[0] * pitch) / det;
+  const wn = Math.hypot(wa, wb);
+  if (!(wn > 1e-9)) { out[0] = out[1] = 0; return out; }
+  const k = rate * mag * dt / wn; out[0] = wa * k; out[1] = wb * k;
+  return out;
+}
+// the mapping for the slide: where the screen draws a world point `a` and a step of one metre along each of the plane's
+// two axes (`bx`, `by`: world points, each its own vector; all three are projected in place) -- J, written only when all
+// three are in front of the camera and the two steps are not parallel on the screen
+function mkMapping(J, a, bx, by) {
+  camera.updateMatrixWorld();
+  const hw = innerWidth / 2, hh = innerHeight / 2;
+  a.project(camera); const ax = a.x * hw, ay = a.y * hh, az = a.z;
+  bx.project(camera); const j0 = bx.x * hw - ax, j2 = bx.y * hh - ay, bz = bx.z;
+  by.project(camera); const j1 = by.x * hw - ax, j3 = by.y * hh - ay;
+  if (az < 1 && bz < 1 && by.z < 1 && Math.abs(j0 * j3 - j1 * j2) > 1e-6) { J[0] = j0; J[1] = j1; J[2] = j2; J[3] = j3; }
+  return J;
+}
+const mkMapA = new THREE.Vector3(), mkMapB = new THREE.Vector3(), mkMapC = new THREE.Vector3();
+// a snap: a thing carried from `from` to `to` by itself over `T` s, eased; `t` s into it
+function mkSnapAt(from, to, t, T, out) { return out.copy(from).lerp(to, smoothstep(0, 1, clamp(t / T, 0, 1))); }
+// THE CAMERA'S FIT: a camera looking along `fwd` (its up as near `up0` as it can be) placed so every point lands inside
+// `rect` (ndc)
+const mkFR = new THREE.Vector3(), mkFU = new THREE.Vector3(), mkFD = new THREE.Vector3();
+function mkFit(fwd, up0, pts, rect, pos, look) {
+  const tv = Math.tan(camera.fov * DEG / 2), th = tv * camera.aspect, n = pts.length;
+  mkFR.crossVectors(fwd, up0).normalize(); mkFU.crossVectors(mkFR, fwd).normalize();
+  look.set(0, 0, 0); for (const p of pts) look.add(p); look.multiplyScalar(1 / n);
+  let D = 1; for (const p of pts) D = Math.max(D, p.distanceTo(look));
+  D = D / Math.min(tv, th) * 1.5;
+  const cx = (rect.x0 + rect.x1) / 2, cy = (rect.y0 + rect.y1) / 2, hx = (rect.x1 - rect.x0) / 2, hy = (rect.y1 - rect.y0) / 2;
+  for (let it = 0; it < 8; it++) {
+    pos.copy(look).addScaledVector(fwd, -D);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const p of pts) {
+      mkFD.subVectors(p, pos);
+      const z = Math.max(1e-3, mkFD.dot(fwd)), x = mkFD.dot(mkFR) / (z * th), y = mkFD.dot(mkFU) / (z * tv);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    look.addScaledVector(mkFR, ((x0 + x1) / 2 - cx) * D * th).addScaledVector(mkFU, ((y0 + y1) / 2 - cy) * D * tv);
+    D *= Math.max((x1 - x0) / 2 / hx, (y1 - y0) / 2 / hy);
+  }
+  pos.copy(look).addScaledVector(fwd, -D);
+}
+// ... and on from there until the points' extremes sit on `fill` of the rect (the passes the caller gives)
+// (v239 r3: `near`, if given, the least depth any point may have -- a fill never carries the camera past its nearest
+// thing; points far apart in depth, the climb's, were filled through the near one). After mkFit (its axes).
+function mkFitFill(fwd, pts, rect, pos, look, passes, fill, near) {
+  const tv = Math.tan(camera.fov * DEG / 2), th = tv * camera.aspect;
+  const cx = (rect.x0 + rect.x1) / 2, cy = (rect.y0 + rect.y1) / 2, hx = (rect.x1 - rect.x0) / 2, hy = (rect.y1 - rect.y0) / 2;
+  let D = pos.distanceTo(look);
+  for (let it = 0; it < passes; it++) {
+    pos.copy(look).addScaledVector(fwd, -D);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const p of pts) {
+      mkFD.subVectors(p, pos);
+      const z = Math.max(1e-3, mkFD.dot(fwd)), x = mkFD.dot(mkFR) / (z * th), y = mkFD.dot(mkFU) / (z * tv);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    const zc = mkFD.subVectors(look, pos).dot(fwd);
+    look.addScaledVector(mkFR, ((x0 + x1) / 2 - cx) * zc * th).addScaledVector(mkFU, ((y0 + y1) / 2 - cy) * zc * tv);
+    D *= Math.max((x1 - x0) / 2 / hx, (y1 - y0) / 2 / hy) / fill;
+    if (near > 0) for (const p of pts) D = Math.max(D, near - mkFD.subVectors(p, look).dot(fwd));
+  }
+  pos.copy(look).addScaledVector(fwd, -D);
+}
+
+// ---- (v240) what the dock's act added to the kit (every act may use them) ------------------------------------------
+// (QUEUE note d) a finger CARRIED into a step -- down as the step begins, from the step before -- is not the step's drag
+// until it has moved past `carryPx` from where it was then (a jittering finger stays the old step's); lifted, the next
+// landing is the step's. v239's capture reset on the first 1 px of jitter.
+function mkCarryBegin(k) { k.carried = !!state.touching; k.carryAt = null; }
+function mkCarried(k, g) {
+  if (!k.carried) return false;
+  if (!g.touch) { k.carried = false; return true; }
+  if (!k.carryAt) { k.carryAt = { x: g.now.x, y: g.now.y }; return true; }
+  if (Math.hypot(g.now.x - k.carryAt.x, g.now.y - k.carryAt.y) > MK.carryPx) { k.carried = false; return false; }
+  return true;
+}
+// a pull ROUND a curve: his finger's MOVE this frame along the track's way where it is now, in px a second, if it is at
+// least `minSpeed` (else 0) -- the stick, measured from where he landed, cannot follow a circle
+function mkAlongMotion(g, ax, dt, minSpeed) {
+  if (!g.touch || g.down || ax.off || !(dt > 0)) return 0;
+  const v = (g.dx * ax.ux + g.dy * ax.uy) / dt;
+  return v >= minSpeed ? v : 0;
+}
+// the dock's sight: his cross at (mx, my) (radii, +y up), the station's cross in the middle, the ring of radius `ring`
+// (radii) round it, green while it creeps; his cross `crossK` of the radius across (never under `markPx` px)
+function mkSightCross(mx, my, ring, green, pulse, markPx, crossK) {
+  const N = mkNodes(), S = mk.sight;
+  if (!N.sight || !S) return;
+  N.sight.setAttribute("transform", `translate(${S.cx.toFixed(1)} ${S.cy.toFixed(1)}) scale(${(S.R / 100).toFixed(4)})`);
+  N.sBig.setAttribute("r", (ring * 100).toFixed(1)); if (N.sBigE) N.sBigE.setAttribute("r", (ring * 100).toFixed(1));
+  N.sight.classList.toggle("green", !!green);
+  // (the cross path is 100 units across at scale 1: crossK of the radius, never under markPx px)
+  const ks = Math.max(crossK, markPx / S.R) * (1 + (pulse || 0));
+  if (N.sHx) N.sHx.setAttribute("transform", `translate(${(mx * 100).toFixed(1)} ${(-my * 100).toFixed(1)}) scale(${ks.toFixed(3)})`);
+}
+// a polyline's length (px), and the point a share `u` along it
+function mkPathLen(P) { let L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y); return L; }
+const mkPathP = { x: 0, y: 0, a: 0 };
+function mkPathAt(P, u) {
+  const want = clamp(u, 0, 1) * mkPathLen(P); let acc = 0;
+  for (let i = 1; i < P.length; i++) {
+    const dx = P[i].x - P[i - 1].x, dy = P[i].y - P[i - 1].y, l = Math.hypot(dx, dy);
+    if (acc + l >= want || i === P.length - 1) { const k = l > 1e-9 ? clamp((want - acc) / l, 0, 1) : 0; mkPathP.x = P[i - 1].x + dx * k; mkPathP.y = P[i - 1].y + dy * k; mkPathP.a = Math.atan2(dy, dx); return mkPathP; }
+    acc += l;
+  }
+  mkPathP.x = P[0].x; mkPathP.y = P[0].y; mkPathP.a = 0; return mkPathP;
+}
+// the ghost hand's place a share `u` through its move (a pull along a path follows the path; else the straight line)
+function mkGhostAt(gh, u) { if (gh.path && gh.path.length > 1) { const p = mkPathAt(gh.path, u); return { x: p.x, y: p.y }; } return { x: gh.x + (gh.tx - gh.x) * u, y: gh.y + (gh.ty - gh.y) * u }; }
+// a curved track: the polyline, its chevrons running along it the way to pull, each turned to the curve where it is
+function mkTrackDrawPath(T, P, t) {
+  const Q = MK.cue;
+  let d = `M ${P[0].x.toFixed(1)} ${P[0].y.toFixed(1)}`; for (let i = 1; i < P.length; i++) d += ` L ${P[i].x.toFixed(1)} ${P[i].y.toFixed(1)}`;
+  T.edge.setAttribute("d", d); T.line.setAttribute("d", d);
+  const len = mkPathLen(P), n = T.chevs.length;
+  for (let i = 0; i < n; i++) {
+    const c = T.chevs[i];
+    if (len < Q.chev) { c.style.display = "none"; continue; }
+    const s = ((t * Q.rate + i * Q.gap) % (n * Q.gap)), u = s / Math.max(len, 1);
+    if (u > 1) { c.style.display = "none"; continue; }
+    const p = mkPathAt(P, u);
+    c.style.display = "";
+    c.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(p.a * 180 / Math.PI).toFixed(1)}) scale(${(Q.chev / 20).toFixed(3)})`);
+    c.style.opacity = String(Math.min(1, u * 6, (1 - u) * 6).toFixed(2));
+  }
+}

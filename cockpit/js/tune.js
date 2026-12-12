@@ -1788,6 +1788,9 @@ const TUNE = {
         // finds); a tap lands and lifts inside it, any duration; a hold is a finger down inside it (wobble inside is
         // still a hold); the nearest target wins; a drag under `deadzone` of the stick's range commands nothing
         hit: { r: 48, floor: 44, keep: 2.5 }, deadzone: 0.12,   // (keep: a hold begun on a target stays on it within keep x its radius)
+        // (v240, QUEUE note d) a finger CARRIED into a drag step (down as it begins) is not the step's drag until it has moved
+        // `carryPx` from where it was then: a jittering finger stays the last step's
+        carryPx: 12,
         // the strip: one picture per step, `icon` px (the current one `cur` px, glowing `glow`; a done one stamped with a
         // star), `gap` apart. Between the top buttons where they leave room for it; else in the band over them (from the
         // brow to the buttons), shrunk to fit there but never under `min` px. `pad`: its box's margin
@@ -1886,7 +1889,7 @@ const TUNE = {
         // ~206 px picture, drum + hand + dropped skirt ~5.7 m tall, the 1.5 m drop ~54 px. It applies ONLY where the
         // picture (the clear rect) is shorter than `lift.shortPic` -- the one definition of a short picture; of the four
         // screens only the 844x390 phone's. The wings keep `floorPx` there.
-        wings: { len: 4.4, w: 1.3, skirt: 1.6, skirtX: 0.7, floorPx: 90, skirtFloorPx: 90, skirtFloorPxShort: 52, creep: 0.23, assist: 2.5, pay: 2.0, lit: 0.85, litT: 0.5, ringAt: 0.3, skirtOut: 0.1 },
+        wings: { len: 4.4, w: 1.3, skirt: 1.6, skirtX: 0.7, floorPx: 90, skirtFloorPx: 90, skirtFloorPxShort: 52, creep: 0.23, assist: 2.5, pay: 2.0, lit: 0.85, litT: 0.5, ringAt: 0.25, clearStep: 0.05, clearMax: 0.6, skirtOut: 0.1 },
         // 8 RELEASE: a finger held on the hand opens the snares `rate` a second; open, the satellite floats `rise` m up
         // over `riseT` and stays there (the drum spinning `spin` rad/s like a frisbee)
         // (`skipRise`: on the house, how far a held one is whisked up and away, m)
@@ -1907,10 +1910,15 @@ const TUNE = {
         // scale) and never under `flamePx` px across; the star it becomes `star` m and never under `starPx` px, `starOp`
         // bright, and it STAYS (drawn while it is inside the picture he can see); from the firing to 3/4 of its climb, it
         // rises at least `upPx` px up the picture
+        // (v240, QUEUE note a) the wings' view on a tall screen (`elev[0]`) 38 deg down (was 60): from 60 (and still from
+        // 42) the dish's second wing lay wholly over the dimmed gold one in the bay below, from its root to near its tip;
+        // `wings.ringAt` 0.25 (was 0.3) so the first wing's track stays over its floor seen lower
+        // (v240, QUEUE note c: "a real flame shape, bigger") the glow `flamePx` 90 (was 60); under it a flame's shape, two
+        // cones `flameLen` m long, never under `flameLenPx` px, `flameW` of their length across, tips back along its way
         // (v239 r5) the flame `flameOp` bright, flickering `flicker` of its size at `flickerRate` rad/s, `flameBack` m (raw)
         // behind the satellite's end; the star grows to `star` m over `starGrow` of the climb, to `starPx` and `starOp` over
         // `starIn` of it, twinkling `twinkle` of its size at `twinkleRate` rad/s
-        booster: { count: 3, beat: 1.6, climb: 70, climbT: 7.0, pay: 14.0, assist: 0, star: 14, flame: 3.2, dir: [0, 0.4, -1], flamePx: 60, starPx: 34, starOp: 1, upPx: 60,
+        booster: { count: 3, beat: 1.6, climb: 70, climbT: 7.0, pay: 14.0, assist: 0, star: 14, flame: 3.2, dir: [0, 0.4, -1], flamePx: 90, flameLen: 6, flameLenPx: 130, flameW: 0.32, starPx: 34, starOp: 1, upPx: 60,
                    flameOp: 0.95, flicker: 0.15, flickerRate: 40, flameBack: 0.6, starGrow: [0.4, 1], starIn: [0.2, 0.6], twinkle: 0.1, twinkleRate: 5 },
         // the bay's control screen (its middle, raw; `w` x `h` m; tilted back `tilt` deg toward the tail): dark until the
         // payoff, then the picture from the satellite fades in over `fadeT`
@@ -1940,7 +1948,7 @@ const TUNE = {
         // point nearer the camera than this (raw), the climb's near end and far end fitted together; `ringPad`: px
         // round a target's ring when the camera keeps it whole (its sway and pulse)
         cam: { doorsBox: [[-5.4, 6.4, -9.6], [5.4, 6.4, -9.6], [-5.4, 6.4, 9.6], [5.4, 6.4, 9.6], [-3, 1.5, -9.6], [3, 1.5, 9.6]],
-               views: { lift: [{ elev: [40, 25], az: [25, 60] }, { elev: [30, 30], az: [60, 60] }, { elev: [30, 30], az: [60, 60] }], wings: { elev: [60, 45], az: [60, 0] }, skirt: { elev: [-25, -25], az: [0, 0], fill: 0.98 }, climb: { elev: [10, 10], az: [0, 0] } },
+               views: { lift: [{ elev: [40, 25], az: [25, 60] }, { elev: [30, 30], az: [60, 60] }, { elev: [30, 30], az: [60, 60] }], wings: { elev: [38, 45], az: [60, 0] }, skirt: { elev: [-25, -25], az: [0, 0], fill: 0.98 }, climb: { elev: [10, 10], az: [0, 0] } },
                climbEnd: 3, wrist: 0.9, near: 4, ringPad: 6,
                // (v239 r5) `settle`: the camera within this (raw m) of its framing -- a wing's track is drawn only then;
                // `endPad`: px round a track's end chevron when the camera keeps the track whole
@@ -1950,63 +1958,162 @@ const TUNE = {
         gold: { w: 2.0, h: 2.4 }, dish: { w: 1.8, h: 2.0, dishR: 1.05 }, drum: { r: 1.1, h: 2.3 },
         sweep: 26,                   // the sunlight's sweep across the bay (game m across)
       },
-      // v237: THE SECOND MISSION, DOCK WITH THE STATION (shuttlemission.js). Raw metres (the orbiter's frame) unless named.
-      // The station hangs over the open bay, its port facing down; a docking COLLAR stands up out of the forward bay. His
-      // drag SLIDES the ship under the station -- a DRAWN offset of the model only (sh.P, sh.V and the cameras never see
-      // it) -- until the collar's ring is inside the hoop drawn under the port; let go there and the ship rises the last
-      // metres by itself, the collar meets the port, the station lights up.
+      // v240: THE DOCK, REBUILT (shuttlemission.js): the second ACT, "dock and unload at the station", twelve steps on the
+      // mission kit, at v239's size (the parent's 2026-12-09: a brisk act of about 2 minutes, no held pull over about 5
+      // s). It replaces v237's dock under the same key and card. Raw metres in the ACT's frame (the ship's frame as the
+      // act began, its origin his ship's: x to starboard, y up, z toward the tail) unless named; his ship's drawn offset
+      // is (lat, oy, fore): across, up, AHEAD (z = -fore). Times in seconds of his flight; px in CSS pixels.
       dock: {
-        startAfter: 0.4,            // "wait": this long after the doors are open the station starts down ("close")
-        closeT: 3.0,                // "close": the station eases down from `farUp` over the hold to the hold, the hoop appears at its end
-        farUp: 10,                  // ... from this far above its hold (wait + close = 3.4 s: no longer than the satellite's wait + lift, 3.9)
-        // the collar: a tube on the bay floor (`at`: its foot) of radius `r`, its top ring `ringR` across (tube `ringTube`),
-        // the ring's centre `top` high when up and `low` folded down (under the stowed arm and the closing doors' sweep);
-        // it rises with the doors (from `riseFrom` open), folds in `downT` after the undock and `skipDownT` on the house
-        collar: { at: [0, 0.5, -5], r: 1.1, ringR: 2.0, ringTube: 0.3, top: 8.8, low: 1.6, riseFrom: 0.5, downT: 2.4, skipDownT: 0.45, flare: 1.15, tubeGlow: 0x23272c, ringGlow: 0x585c62 },   // (flare: the tube's foot wider by this; glows: their emissives)
-        // the station: the rocket's station (scene.js) at `scale`, turned over so its port faces down, on a docking tunnel
-        // `tunnel` long (radius `tunnelR`); its port ring `portR` (tube `portTube`); `gap` from the collar's ring to the port
-        // at the hold (more than the tail fin stands over the ring: at the hold nothing of the ship can reach it; and (r2) far
-        // enough that from either camera the port never hides any of the ring, nor seems to touch it, anywhere on the slide:
-        // at 6.5 the ring slid to the far side of a hoop toward the tail went behind the port); its
-        // windows in `rings` rings of 6 on the core and `arm` along each arm, lit `litT` s end to end; self-lit `glow` (its
-        // emissive) so it reads on black space; the lamp blinking every `blink` s until it is docked, then steady
-        station: { scale: 0.85, tunnel: 6, tunnelR: 2.0, portR: 2.4, portTube: 0.45, gap: 11, rings: 3, arm: 4, litT: 2.4, portDim: 0.55, glow: 0x3e454e, blink: 1.2,
-                   // (r2) the model, scene.js's station's numbers (metres at scale 1, times `scale`): the core (radius, length, its
-                   // middle `coreUp` over the tunnel's top), the two arms (`armY` either side of the core's middle), the four panels
-                   // (`panelX` out), the core's windows (`winPer` a ring, `winUp` over the tunnel, the rings spread over `winSpan`,
-                   // `winR` out, `win` w/h/d), the arms' (`armWin0` out then every `armWinStep`, `armWinZ` either face), the lamp
-                   // (`lampR`, raw m: `lampUp` over the port, `lampOut` past the tunnel), and the order the windows light in (height
-                   // plus `order` times the distance out). The hull's shine and specular.
-                   model: { coreR: 4.5, coreLen: 20, coreUp: 10, armLen: 30, armH: 1.4, armD: 5, armY: 6.5, panelW: 13, panelH: 0.5, panelD: 7.5, panelX: 10.5,
-                            winPer: 6, winUp: 3, winSpan: 14, winR: 4.6, win: [1.4, 2.6, 0.3], armWin0: 6, armWinStep: 2.2, armWinZ: 2.55, armWin: [1.2, 0.8, 0.15],
-                            lampR: 0.55, lampUp: 1.2, lampOut: 0.2, order: 0.8, shine: 50, spec: 0x4a5058 },
-                   colors: { hull: 0xc9ced6, arm: 0x9a9ea6, panel: 0x2b4fb0, gold: 0xd8b04a, dark: 0x2f3a48, lit: 0xfff2b0, port: 0x5ff1ff, lampOff: 0x3a0c0a, lampOn: 0xff4a3a, lampDocked: 0x7cff5a, collar: 0x8a929c, ring: 0xf2f4f7 } },
-        // the slide: (lat, fore) metres, a DIAMOND |u| + |v| <= 1 over these half-sizes cut at fore <= 0 -- its corners left,
-        // right and toward the tail. The hoop is at ONE corner, a start each flight (never the same twice running): the
-        // collar starting LEFT of it (the hoop at the right corner), RIGHT of it, or AHEAD of it (the hoop toward the tail).
-        // A full drag in a plain direction on the screen comes to rest in that corner. `rate` m/s; inside: the collar's
-        // centre within `rIn` of the hoop's to go green, `rOut` to stay (its whole ring is then inside the hoop: ringR +
-        // ringTube + rIn < hoop r). firstWait (the parent's 25), back, assistRate (m/s), settle, holdMax, carry (m): v236's law
-        slide: { lat: 7, fore: 7, rate: 7, deadzone: 0.12, starts: [[1, 0], [-1, 0], [0, -1]], rIn: 1.3, rOut: 1.6,
-                 back: 0.5, firstWait: 25, assistRate: 3, settle: 0.7, holdMax: 2.0, carry: 0.7 },
-        // the hoop: flat in the collar ring's plane under the port, radius `r` (its rim `tube` of r, `tubeIn` green, a dark
-        // `edge`), yellow pulsing by `pulse`, green it thickens; never painted, drawn over everything
-        hoop: { r: 3.8, tube: 0.12, tubeIn: 0.2, edge: 0.06, pulse: 0.06, pulseRate: 6, edgeOpacity: 0.85 },
-        joinT: 2.2,                 // the last metres, by itself: the ring centred and up to the port
-        offOut: 0.6,                // the house: the drawn offset eased out over this (shorter than the turn: 0.7 + 2.2)
-        // the payoff: a ring of `sparks` at the joint (game m/s out, s, size), the station lit (`litT`), the panels gold,
-        // the lamp green; held `hold` s; then the ship lets go and sinks back over `undockT`, the station drifting off at
-        // `drift` (game m/s, the ship's frame: up and ahead)
-        payoff: { sparks: 40, sparkV: 9, sparkLife: 1.4, sparkSize: 6, hold: 2.0, undockT: 3.0, spin: 0.05, sparkColor: 0xfff6c8, sparkJitter: 0.2, sparkSlow: 0.3 },   // (spin: the station let go turns slowly, rad/s; each spark's angle jittered by up to `sparkJitter` rad, its speed down to 1 - `sparkSlow` of sparkV)
-        // (r2) the house: the station left behind is taken away once it is out of his picture -- `after` s on, its middle
-        // beyond `ndc` of the picture's half-size, or `far` (game m) off with the ship no longer in orbit
+        // (A8, the supervisor's cap) no single passive interval (a payoff, the roll between patches, the station's growth
+        // after a snap, the module's carry, the loop) longer than `passiveCapS`; (the parent's) no hold or held pull longer
+        // than `briskS` from rest
+        passiveCapS: 4, briskS: 5,
+        // WHERE THINGS ARE (offsets of his ship, (lat, oy, fore)): the box he parks in (`box`), the front of the port where
+        // the cross-on-cross approach begins (`front`), and docked (`docked`: `creep` m over the front). The station's
+        // port (its middle, facing down) is over the collar's ring when docked: the ring's top `ringTop` over his origin,
+        // `ringZ` along him (raw), and the port `portUp` over the ring at contact.
+        at: { box: [0, 0, 12], front: [0, 4, 36], creep: 5, ringTop: 9.1, ringZ: -5, portUp: 0.75 },
+        // the station (built on its own stream; v237's model and colours kept, its port facing down, on a short tunnel
+        // `tunnel` long to a NODE, a box `node` m a side, with the hatch on its starboard face and the berth for the module
+        // on its port face; over the node the core with its windows, its two arms and four panels). `scale`: the core's
+        // model numbers (scene.js's station) times this. `glow`: its emissive, so it reads on black space
+        station: { scale: 0.85, tunnel: 2, tunnelR: 1.8, portR: 2.4, portTube: 0.45, node: 5.2, rings: 3, arm: 4, glow: 0x3e454e, blink: 1.2, tipBlink: 0.5,
+                   model: { coreR: 4.5, coreLen: 20, armLen: 30, armH: 1.4, armD: 5, armY: 6.5, panelW: 13, panelH: 0.5, panelD: 7.5, panelX: 10.5,
+                            winPer: 6, winUp: 2, winSpan: 14, winR: 4.6, win: [1.4, 2.6, 0.3], armWin0: 6, armWinStep: 2.2, armWinZ: 2.55, armWin: [1.2, 0.8, 0.15],
+                            tipR: 0.6, order: 0.8, shine: 50, spec: 0x4a5058 },
+                   colors: { hull: 0xc9ced6, node: 0xb4bcc6, arm: 0x9a9ea6, panel: 0x2b4fb0, gold: 0xd8b04a, dark: 0x2f3a48, lit: 0xfff2b0, port: 0x5ff1ff,
+                             tipOff: 0x3a0c0a, tipOn: 0xff4a3a, tipLit: 0x7cff5a, collar: 0x8a929c, ring: 0xf2f4f7, hatch: 0xdfe4ea, wheel: 0xe0483e, inside: 0xfff6d8,
+                             bell: 0xd8a62c, rack: 0x3a4250, berth: 0xffd23e, module: 0xf2f4f7, moduleBand: 0x2f6fd0, box: 0x5ff1ff, boxIn: 0x36c46a, sweep: 0x7cff5a, lock: 0x36c46a } },
+        // the collar his ship docks by (v237's, kept): a tube from `at` up to its ring (`ringR`, tube `ringTube`), standing
+        // `top` up when out and folded to `low`, rising with the doors from `riseFrom` open; folded on the house in `skipDownT`
+        collar: { at: [0, 0.5, -5], r: 1.1, ringR: 2.0, ringTube: 0.3, top: 8.8, low: 1.6, riseFrom: 0.5, skipDownT: 0.45, downT: 2.4, flare: 1.15, tubeGlow: 0x23272c, ringGlow: 0x585c62 },
+        // ---- THE TWELVE STEPS ----
+        // 1 APPROACH (a drag ALONG the dotted path): the station far ahead, a dot (`far` past its place, along a curve
+        // bowed by `bow`); while his finger pulls along the path it comes `creep` of the way a second, and only then; it
+        // stops where it is when he lets go (the path never moves). Payoff: it fills out, the lamps on its tips blink on
+        approach: { far: [140, 90, -620], bow: [80, 10, -250], creep: 0.23, assist: 5, pay: 2.4, samples: 24,
+                    // (v240 r3, the critic: the station a speck at the start) something to aim at from the first frame: a
+                    // glowing marker round the station, `aimMark` px across (pulsing `aimPulse` at `aimRate`), fading as the
+                    // station itself grows past `aimPx` -- what he aims at is never under `aimPx`
+                    aimPx: 60, aimMark: 84, aimPulse: 0.1, aimRate: 4, aimOp: 0.95 },
+        // 2 RADAR LOCK (a hold anywhere off the buttons): a dish on his nose (`dish`, raw, `dishR` m), a sweep from it
+        // narrowing on to the station from `sweep[0]` deg either side to `sweep[1]` as he holds, `rate` of the lock a
+        // second, `swing` rad/s back and forth; let go and it stops. Payoff: a lock ring snaps round the station from
+        // `snap` x its size over `snapT`, a chime
+        lock: { dish: [0, 4.6, -12.5], dishR: 0.9, rate: 0.23, sweep: [34, 1.5], swing: 3.2, assist: 4, pay: 2.0, snap: 2.4, snapT: 0.35, ringPx: 1.25 },
+        // 3 PARK (a drag TO the box): his drag slides the ship by the screen at `rate` m/s (full drag) in the plane of its
+        // wings, within `pad` m of the line from where it is to the box; within `snapR` m of the box's middle (or drawn
+        // within `snapK` of a touch radius of it) it snaps in over `snapT`. Payoff: the box green, a bob `bob` m, damped
+        // (`bobK`, `bobD`). The box `boxSize` m (w, h, d)
+        park: { rate: 3.2, pad: 6, snapR: 2.4, snapK: 0.6, snapT: 0.5, assist: 4, pay: 2.0, bob: 0.9, bobK: 26, bobD: 3.5, boxSize: [30, 12, 44],
+                // (v240 r2) the bob's kick (x `bob`); the box's bars `barW` m, `barWIn` once he is in it, filled `fillOp` (the
+                // critic: the green box thin against the green land)
+                bobKick: 6, barW: 0.35, barWIn: 0.9, fillOp: 0.3 },
+        // 4 THE BACKFLIP PHOTOS (three taps): his ship rolls belly-up by itself (about its own middle, `pivot`), `roll`
+        // deg a second, ONLY while no finger is down (A3); it stops at each patch's angle (`stops`, deg) and stays there
+        // until the patch is tapped; tapped, a flash on the patch and its tiles fill in white over `fillT`. After the third
+        // it rolls on round to level. The patches: on the belly at `patches` (raw: x, y, z), `patchW` m across
+        flip: { pivot: [0, 2.5, 0], roll: 60, stops: [125, 180, 235], patches: [[0, -0.6, -12], [0, -0.9, -1], [0, -0.7, 10]], patchW: [4.2, 3.2], fillT: 0.45, flashT: 0.5, assist: 1.5, pay: 1.2 },
+        // 5 ROUND TO THE FRONT (a drag ALONG the arc): from the box round under the station to the front of its port (the
+        // cross's start, step 6's), by a curve bowed `bow` m (raw, at each end); his pull moves him `creep` of it a second,
+        // only while he pulls. Payoff: the port's cross lit
+        arc: { bow: [[0, -9, 10], [0, -9, -9]], creep: 0.23, assist: 5, pay: 1.6, samples: 24 },
+        // 6 CROSS-ON-CROSS (one finger: a drag that centres, the same finger held to creep): the sight (`size` of the
+        // picture's short side, `sizePx` px) with the station's cross in its middle and his cross at a start (one of
+        // `starts`, in radii, each flight the next: never the same twice running); his drag moves his cross `rate` radii a
+        // second; within `snapIn` it snaps on over `snapT` and stays on while his finger moves less than `release` px from
+        // where it snapped (a lift keeps it). Snapped and held, the ship creeps up `creep` of the way a second and the ring
+        // shrinks from `ring[0]` to `ring[1]` radii; off the cross nothing creeps. His cross is `crossK` of the radius.
+        // The ship is `slideK` m off for each radius his cross is off. Payoff: contact -- the latches catch (a clunk), the
+        // ship and station bounce `bounce` m, damped (`bounceK`, `bounceD`)
+        cross: { size: 0.42, sizePx: [150, 240], starts: [[0.62, 0.4], [-0.6, 0.42], [0.58, -0.44], [-0.55, -0.46]], rate: 0.5, snapIn: 0.16, snapT: 0.25, release: 70,
+                 creep: 0.32, ring: [0.86, 0.26], crossK: 0.34, slideK: 6, assist: 5, pay: 2.0, bounce: 0.5, bounceK: 30, bounceD: 4, markPx: 34,
+                 // (v240 r2) `creep` 0.32 (was 0.23): the whole gesture, the drag to the snap AND the creep, by touches in
+                 // briskS (DA25); the contact's kick (x `bounce`) and the station's share of the bounce
+                 bounceKick: 8, bounceSt: 0.4 },
+        // 7 HARD DOCK (a hold anywhere off the buttons): the ring pulls in `pull` m and `hooks` hooks close round the
+        // collar one by one, `rate` of them a second while he holds. Payoff: all lit, a clunk
+        hooks: { n: 12, rate: 0.23, pull: 0.4, r: 2.75, size: [0.9, 0.6, 1.2], assist: 4, pay: 1.4 },
+        // 8 THE HATCH (a drag ROUND a curved track): its wheel turns only while his finger moves along the track's way on
+        // the screen at `minSpeed` px a second or more, `creep` of the turn a second; the track `trackK` of the wheel's
+        // radius out from its middle, over `arc` deg; the wheel turns `turns` times in all. Payoff: the hatch swings open
+        // over `openT` and the light spills out
+        hatch: { r: 1.6, wheelR: 1.0, creep: 0.23, minSpeed: 40, arc: 270, from: 135, trackK: 1.9, turns: 1.25, samples: 28, assist: 5, pay: 2.4, openT: 1.0, spill: 9, spillOp: 0.7 },
+        // 9 THE BELL (a tap): a brass bell beside the hatch (`at`, on the node's face); tapped, a DING and the station's
+        // windows light one by one over `litT`, from `litWait` after it (the camera standing back to the whole station
+        // meanwhile, every window in the picture as it lights). Payoff `pay` (the windows lit)
+        bell: { at: [0, 1.6, -2.2], r: 0.55, swing: 0.5, swingK: 18, swingD: 2.5, assist: 1.5, pay: 3.4, litWait: 0.7, litT: 2.4 },
+        // 10 THE CARGO MODULE (a drag TO the berth, with the arm): the module (`r`, `h` m) stands in the bay at `bay` (its
+        // middle, raw in his ship), held by the arm's hand `grip` over it from the bell's payoff (the arm reaching it over
+        // `grabT`); his drag moves the hand by the screen at `rate` m/s (full drag) in the plane from the bay to the berth,
+        // within `pad` m of that line; within `snapR` m (or drawn within `snapK` of a touch radius) it snaps on to the
+        // berth over `snapT`. Payoff: docked to the berth, a clunk, the arm stowed (`stowT`)
+        // (`pole`: the side its elbow bends to while out of its stow -- blended in over `poleD` m of the hand from home)
+        module: { pole: [-1, 0.15, 0], poleD: 3, r: 1.25, h: 3.2, bay: [0.6, 3.9, 4.5], grip: 1.5, grabT: 2.2, rate: 4.0, pad: 1.5, snapR: 1.6, snapK: 0.6, snapT: 0.6, assist: 5, pay: 2.0, stowT: 2.0,
+                  // (v240 r2, the critic: the berth lost against the docking ring) its ring `berthR` of the module's radius,
+                  // `berthTube` m thick, warning yellow
+                  berthR: 1.75, berthTube: 0.3 },
+        // 11 THE BAGS (three drags TO their shapes): three bags float outside the open hatch (`bags`: offsets from the
+        // hatch's middle, raw, on the node's face; `size` m), and their shapes on a rack inside (`slots`); a finger landed
+        // on a bag carries it with the finger (in its plane facing him); let go anywhere it stays; let go within `snapK` of
+        // a touch radius of ITS shape it snaps in over `snapT` (a pop). While one is carried only its shape is lit
+        // (`dim`: the others' brightness). The help carries the next one in `assist`. `bags` lie in a row (a wide screen),
+        // `tall` in a column (a tall one): along the long side, or on a phone they were too close to tell apart
+        // (v240 r2, A5: the shapes on the rack over the bag's floor on every screen) the shapes `slotK` of `size` across, in a
+        // triangle inside the doorway; the bags laid nearer them
+        bags: { size: 0.78, bagK: 1.2, slotK: 1.6, bags: [[1.3, 0.5, -3.2], [1.3, 0.5, 3.2], [1.3, 0.5, 6.6]],   /* (v240 r3: one to the rack's left, two to its right, none in front of it -- at [1.6, -0.5, 0] the middle bag stood over the triangle's shape, DA30; stacked or closer, the landscape phone's rings overlapped, DA21) */ tall: [[1.3, 1.8, 1.3], [1.3, -0.2, -1.4], [1.3, -2.3, 1.3]], slots: [[0.16, 0.62, -0.68], [0.16, 0.62, 0.68], [0.16, -0.7, 0]],
+                // (v240 r3) `slots` IN FRONT of the hatch's face (at -0.25 they stood inside the node's hull, never drawn); `dim`
+                // 0.55 (was 0.35): the shapes not being carried clearly there, dimmed not gone
+                snapK: 1.0, snapT: 0.35, dim: 0.55,
+                rest: 0.05,   // (v240 r3) a delivered bag sits this far out from its shape's face, in front of it -- never into the hull
+                assist: 1.6, pay: 2.0,
+                colors: [0xff7a1a, 0x2f6fd0, 0xe0483e] },   // (v240 r2: the pyramid red, was green -- the docking ring's colour)
+        // 12 UNDOCK AND THE LOOP (a hold anywhere off the buttons): the hooks open and the ship backs down `creep` m from the
+        // port, `rate` of the way a second while he holds. Payoff: it flies one loop round the station by itself over
+        // `loopT` (turned all the way round, its bay to the station), and a camera flash of the whole station lit `flashT`
+        undock: { rate: 0.23, assist: 4, loopT: 3.2, flashT: 0.8, flash: 40, flashOp: 0.9 },
+        // the help's own time for the module's carry and each bag (its assist), the house: the drawn offset eased out over
+        // `offOut` (on completion, `undockT`); the rotation the same
+        offOut: 0.6, offV: 50, undockT: 3.0,   // (v240: the ease out never faster than `offV` game m/s at its steepest: the act's pose is tens of metres, the loop's over a hundred)
+        // (r2 of v237, kept) the house: the station left behind is taken away once out of his picture -- `after` s on, its
+        // middle beyond `ndc` of the picture's half-size, or `far` (game m) off with the ship no longer in orbit
         vanish: { after: 0.1, ndc: 1.6, far: 60 },
-        drift: [0, 2.2, -1.0],
-        // THE CAMERAS (the satellite's fit, along these lines; fixed in the ship's frame as the dock begins): chase from
-        // behind, `elev` deg above, `az` deg to starboard; the seat's window lower, `seatElev` deg, `seatAz` to port. From
-        // the wait to the join they hold the collar over the whole slide, the hoop, the port at the hold and as it comes down;
-        // from the payoff the whole station (widening over cam.ease)
-        cam: { elev: 20, az: 24, seatElev: 20, seatAz: -26, ball: 1.2, passes: 16, fill: 0.94 },   // (passes: the dock's own fitting passes after the satellite's eight; fill: the rect's share the extremes reach)
+        // THE CAMERAS (A1): each step framed ONCE as it begins, over everything the step will move, from its own
+        // direction (deg: `elev` above, `az` to starboard; [chase, seat]); eased to that framing only while no finger is
+        // down; the picture filled to `fill` over `passes`; `near` (raw) the least depth of any point
+        // (v240 r3, the parent's "fade the panel", 2026-12-11) during step 10 the station's core, its arms and their panels,
+        // and their windows and lamps -- straight above the berth, they hid it from every view that frames the module big
+        // enough (the core's rim overhangs the berth's face) -- ease to `op` over `inT` s and
+        // back over `outT` once it is over (at once on the house or a bang). `on` false: never faded (DA31's red run)
+        wingFade: { on: true, op: 0.2, inT: 0.6, outT: 0.6 },
+        cam: { views: { approach: [[14, 0], [24, 0]], lock: [[14, 0], [24, 0]], park: [[34, 30], [46, 18]], flip: [[30, 38], [42, 26]], arc: [[16, 78], [28, 66]],
+                        cross: [[12, 70], [22, 58]], hooks: [[22, 62], [32, 50]], hatch: [[10, 84], [10, 76]], bell: [[10, 84], [10, 76]], module: [[70, -90], [65, -75]],   // (v240 r3, the critic: steep, the bay and the berth clear of the station's near panel
+                       
+                        bags: [[10, 84], [10, 76]], undock: [[8, 90], [18, 80]] },
+               // (v240 round 2, the plan's floors on every screen) a picture he can see shorter than `shortPic` px (the landscape phone's
+               // is 206; the portrait phone's 349)
+               // frames these steps from `shortViews` instead, and the flip over its three patches only (not the whole
+               // rolling ship): framed for the whole ship a patch came out 16 px there
+               // (and a picture narrower than `narrowPic`, the portrait phone, from `narrowViews`; the module, the critic: end-on)
+               cutIn: 0.5,   // (v240 r2) the act's camera cut to, and its first framings snapped, over its first `cutIn` s
+               shortPic: 300, shortViews: { module: [[70, -90], [70, -90]] }, narrowPic: 500, narrowViews: { module: [[70, -90], [30, -40]] },   /* (v240 r3, the fade: from [36, -50] his bay's sill hid two of the module's nine points; at [30, -140] the carry drawn was under twice the ghost hand) */
+               settle: 0.5,   // (v240) a step's targets drawn once its camera is within this (raw m) of its framing
+               appFrom: 0,   // (the approach framed over the station's way in from this share of it on; v240 r2, the critic:
+                             // from its very start -- at 0.6 the station began under the strip)
+               fill: 0.9, passes: 12, near: 6, ball: 1.0, ship: 6, shipLen: 19, part: 0.8, ringPad: 6, endPad: 2 },
+        // the contact's sparks (v237's): `n` additive points (size `size` m) out round the joint at `v` game m/s (each one's
+        // angle jittered by up to `jitter` rad, its speed down to 1 - `slow` of v), for `life` s
+        sparks: { n: 40, v: 9, life: 1.4, size: 6, color: 0xfff6c8, jitter: 0.2, slow: 0.3 },
+        // (A10) the floors, px across as the camera draws each part on its own mesh: a tile patch, his cross, a hook, the
+        // hatch's wheel, the module, a bag
+        // (the plan's numbers: the iPad both ways and the portrait phone are held to them; a hook is not touched -- he holds
+        // anywhere -- and is seen clicking in)
+        floors: { patch: 24, cross: 34, hook: 6, wheel: 40, module: 44, bag: 28 },
+        // (v240 r2: the plan's floors on every screen -- the landscape phone reframed to them (cam.shortViews), its
+        // ungranted floors gone)
+        // (Q-44 j) under the act's camera in orbit the world below is not drawn: every top-level thing more than `below` m
+        // under him (the toy track, the cities, the ground's things) hidden while the camera is on, given back after
+        world: { below: 600 },
       },
     },
     // (v236, Q-41 m) air traffic near the shuttle side-slips and climbs out of its way: within `clear` (game m) of him,

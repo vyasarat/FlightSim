@@ -43,6 +43,8 @@
 //   drawn arc is read off the PIXELS of each green frame (RIM lines). MISSION=1: the mission's frames only (the flight
 //   from the pad to the payoff, and the mission's flights). RED=1: round 1's aim geometry, sparks and pulsing house
 //   (for the FACTs' red run).
+// (v240: RETIRED -- the dock is a twelve-step act now, rendered by scripts/shuttle_dock_renders.js; MISSION=dock and
+//   MISSION=all refuse and say so. What follows is v237's.)
 // (v237) MISSION=dock: the dock's flight instead, every step, chase and seat, landscape and portrait (DOCK_SCENES), each
 //   frame's CLAIM a FACT (the station drawn and the rocket's not, the ring, hoop and port where the name says, green when
 //   in, the whole station lit at the payoff); MISSION=all: the satellite's frames and then the dock's. Every flight's
@@ -453,6 +455,8 @@ const FLIGHTS2 = [
 async function render(root) {
   const out = process.env.OUT || path.resolve(__dirname, "..", "evidence", "shuttle", "b4");
   let only = process.env.ONLY ? process.env.ONLY.split(",") : null;
+  // (v240) v237's dock is gone, rebuilt as a twelve-step act: its renders are scripts/shuttle_dock_renders.js
+  if (process.env.MISSION === "dock" || process.env.MISSION === "all") { console.error("MISSION=dock is retired with v237's dock (v240): run node scripts/shuttle_dock_renders.js"); process.exit(2); }
   const MISSION = !!process.env.MISSION, RED = !!process.env.RED;
   const DOCK = process.env.MISSION === "dock" || process.env.MISSION === "all", SAT = !DOCK || process.env.MISSION === "all";
   // MISSION: the frames from the doors to the payoff, and the mission's flights (the flight still flown from the pad)

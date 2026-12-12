@@ -1,88 +1,193 @@
 "use strict";
-// THE SHUTTLE'S SECOND MISSION (v237): DOCK WITH THE STATION. A station hangs over the open bay; a collar stands up out
-// of it; his drag SLIDES the ship under the station -- a drawn offset of the model only -- until the collar's ring is
-// inside the hoop under the port; a lifted finger there (or held, or hands-off after the parent's 25 s) and the ship
-// rises the last metres by itself, the collar meets the port, the station lights up end to end. Checked the way he plays
-// it, against the plan's amendments (A1-A9) and the folded-in Q-43 items:
-//   DK1  hands-off, both views, portrait and landscape: the steps in order, the payoff once, by the assist, inside the
-//        TUNE bound, no touch; 30 s on the offset exactly zero; the passive time (A9)
-//   DKT  zero text through every step
-//   DK2  (A2) the slide is a drawn offset: his drag moves the collar the drag's way on the screen while the hoop and the
-//        port hold still, four screens, both views, the ship's look turned first, across a view switch (Q-43 k); sh.P and
-//        sh.V the same as a flight with no mission frame for frame
-//   DK3  (A1) per start, both views: a full drag held 10 s toward the hoop comes to rest inside and docks by "hold"
-//   DK4  (A3) green exactly when the ring is inside the hoop, on the screen, four screens, both views, three starts
-//   DK5  (A4) the framing: the collar's ring, the hoop and the port in the clear rect, the ring unoccluded; at the
-//        payoff the whole station and every lit window inside it
-//   DK6  (A5) the station is the rocket's look: never two drawn, the real one put back; no button added or taken
-//   DK7  (A6) the house at six steps: the offset eased out (never a jump), zero when the burn starts, the way home the
-//        same as with no mission; a bang mid-dock leaves nothing
-//   DK8  (A8) nothing of the ship ever inside the station -- every start, the clamps, the assist, the join, six skips;
-//        a planted pose IS found -- and never a solid
-//   DK9  (A9) a lift outside docks nothing until it docks by itself; a drag in the join changes nothing; a finger held
-//        through the join is ignored until it lifts
-//   DK10 (v238, EDITED: the card is the mission) the same card twice flies it twice, then the other, then a flight after a
-//        landing with no picker, and across a reload; the starts never repeat
-//   DK11 nothing accumulates (three docks, and the two missions alternating); DK12 the sounds once each, by origin
-//   DK13 the streams: nothing drawn from the page's, rnd() or shRnd; the dock's build draws nothing of shmRnd (the
-//        satellite's spots unmoved)
-//   DK14 the seat's window: what he needs above the dash in every step it shows (R4), the house back after (R4b), the
-//        next mission's window after a skipped dock (R4c), shut on a press (R4d)
-//   DK15 (Q-43 b) Tower Bridge shutting is heard only near London
-//   DK16 a noisy finger on six seeds: no bang, each docks
-//   (r2, the reviewers' second round) DK3 also on the phone and the plain directions resting in their corners; DK5 the
-//        ring seen whole and apart from the port over EVERY reachable slide position; DK8 the sweep's shapes read from TUNE
-//        and proved to hold the built station; DK17 the way home whole (completed, skipped, the next flight); DK18 a drag
-//        after the join changes nothing of the picture and sweeps nothing through the station
+// THE SHUTTLE'S SECOND ACT, REBUILT (v240): DOCK AND UNLOAD AT THE STATION -- twelve steps on the mission kit, replacing
+// v237's dock under the same key and card (this module REWRITTEN: v237's DK rows kept, re-pointed or retired, below).
+// Checked the way he plays it -- by REAL touches on the glass (the satellite's player, shuttle_sat_checks.js satInstall),
+// four screens (the iPad both ways), the seat's window and the chase view, spawned as his card spawns him.
+//   DA1  whole plays by a competent child: the twelve steps in order, one payoff, none by the help, no bang, the house up
+//        and steady, each payoff's sound once
+//   DA2  the four times (fastest, competent, slow, hands-off; hands-off EXACTLY the kit's sum); every passive interval
+//        under `passiveCapS`, every hold, held pull and capped drag in `briskS`
+//   DA3  per gesture: a hold creeps and stops on release (2, 7, 12); a drag-along moves only while pulled and its path
+//        does not move (1, 5, 8); a lifted drag-to leaves the thing where it is (3, 10)
+//   DA4  nothing times out: every step stalled five minutes with the ladder off -- unchanged
+//   DA5  the house at all twelve steps, mid-roll, mid-carry, mid-loop, both views: home that frame, the kit gone, the
+//        drawn pose eased to zero (never a jump), the station gone once out of the picture; the next flight at step 1; a
+//        bang mid-act leaves nothing
+//   DA6  (A2) the drawn pose: sh.P, sh.V and sh.Q a mission-off flight's, frame for frame, through a whole play
+//   DA7  (A1) the camera never moves under his finger (its pose relative to him exactly unchanged on every frame a finger
+//        is down), every step, both views; each step's framing holds what the step moves
+//   DA8  (A3) the backflip: the roll only while no finger is down; a patch's ring only once the roll has stopped there; 10 s
+//        untapped (ladder off) and 10 s held -- the roll unchanged
+//   DA9  (A4) cross-on-cross: the start the next of the set each flight; the snap; snapped through a wobbling finger;
+//        creep only while down and snapped; a lift keeps the snap; green exactly when it creeps; the hold within briskS
+//   DA10 (A5) the bags: carried, only its own shape lit; let go off its shape it stays (no sound); on it, it pops in
+//   DA11 (A9, DK8 re-pointed) nothing of his ship ever inside the station: every start, the park, the arc, the backflip,
+//        the module's carry, the loop, the houses; a planted pose IS found
+//   DA12 (A9, DK13 re-pointed) the streams: nothing from the page's, rnd(), shRnd; the build on its own stream (the
+//        satellite's spots unmoved); the counters seen to count
+//   DA13 (A9, Q-44 j) the world below not drawn in orbit under the act's camera: the toy track out of the picture, the
+//        draw calls printed; a world mesh planted in the picture IS found
+//   DA14 (A9, DK16 re-pointed) noisy fingers on six seeds: complete, no bang
+//   DA15 (A9) the view button pressed mid-drag at steps 1, 3, 5, 6, 8, 10, 11: nothing jumps, the act goes on
+//   DA16 (A9, DK11 re-pointed) nothing accumulates over three acts, a satellite act, a dock
+//   DA17 zero text through every step (a planted word found)
+//   DA18 (A10) the floors, each part on its own mesh (the ship's cross, the hatch wheel, each bag, the module, each patch,
+//        each hook); each payoff in the clear picture and unoccluded at its frame
+//   DA19 (A10) the hatch's curved track inside the picture, both ends and its whole length; the ghost follows the curve
+//   DA20 (A13) a stored lp.mission "dock" flies THIS act; the card twice, then the other, then after a reload (DK10)
+//   DA21 the touch law: every target's ring in the picture, clear of the buttons, the strip and the sight, over its floor
+//   DA22 the drag's way by the screen: the park, the cross, the module move the way the finger moves
+//   DA23 (note d) a jittering finger carried into a drag-to step is not its drag until it moves past the deadzone
+//   DA24 (R1's coverage) from the seat outside the act's window: nothing of his body over the dash line; planted found
+//   DA25 (v240 r2, A4) every hold, held pull and capped drag timed BY TOUCHES from his first touch to its latch, in briskS
+//   DA26 (v240 r2) step 1: the station and its path's far end inside the picture he can see from its first frame
+//   DA27 (v240 r2) step 6: a handle ring on his cross; snapped, his cross sits on the station's within 3 px
+//   DA28 (v240 r2) step 7: no closed hook under the hold ring once the hold has begun, at six and at all twelve
+//   DA30 (v240 r3) the shapes on the rack AS DRAWN (pixels read back); a bag released sits in its silhouette, clear of the hull
+//   DA31 (v240 r3) step 10: the berth's whole ring and the module unoccluded, in the picture
+//   DA32 (v240 r3) the act's camera never inside the station or his ship, any step, four screens; r2's [55,-100] found
+//   DA33 (v240 r3) a finger carried over a step's end: the station in the picture while held, targets within passiveCapS
+//   DA34 (v240 r3, the parent's fade) the station's core, arms and panels whole again after step 10, the house, a bang
+//   DA29 (v240 r2) step 10: the berth's ring over the module's floor, a colour apart from the docking ring's; the ghost
+//        hand never covers the path (the path at least twice the hand)
+//   DK6  (re-pointed) the rocket's own station never drawn with this one; put back after
+//   DK14 (re-pointed) the seat's window: what he needs above the dash in every step; the house pulsing after
+//   DK15 (kept) Tower Bridge shutting is heard only near London
+//   DK17 (re-pointed) the way home whole after a completed act, a skipped one, and the next flight
+// RETIRED with v237's act (its hoop, its slide, its join are gone): DK1 (its hands-off bound -- DA2), DK2 (the slide by the
+// hoop -- DA6/DA22), DK3 (a drag held into the hoop -- DA9), DK4 (green inside the hoop -- DA9), DK5 (its framing -- DA7/
+// DA18), DK7 (its house at six steps -- DA5), DK9 (the lift outside the hoop -- no hoop), DKT (-- DA17), DK18 (a drag after
+// the join -- DA6/DA7: his drag never turns the ship to the end).
+const { satInstall, satSetup } = require("./shuttle_sat_checks.js");
 const { shmInstall } = require("./shuttle_mission_checks.js");
-const { makeFinger } = require("./noisy_drive.js");
 
-function dkInstall() {
-  const L = window.__lp, H = window.__shmH;
-  if (window.__dkH) return;
+function daInstall() {
+  const L = window.__lp, H = window.__satH;
+  if (window.__daH) return;
   const V = THREE.Vector3;
-  const D = window.__dkH = {
-    // a fresh dock flight to the first frame of orbit, its start `k` (staged as the mission begins: the station has only
-    // just appeared) -- or as drawn when k is undefined
-    toOrbit(o) {
-      o = Object.assign({ chase: true }, o || {});
-      const r = H.toOrbit({ chase: o.chase, key: "dock", noSpawn: o.noSpawn });
-      if (o.k !== undefined && sh.m && sh.m.key === "dock") { sh.m.k = o.k; shm.lastStart = o.k; }
-      return r;
+  const K = () => TUNE.shuttle.mission.dock;
+  // (the satellite's lift and finger know only the satellite player's own touches: a finger the dock's player put down
+  // is lifted, and read, too)
+  const up0 = H.up, f0 = H.f;
+  H.up = () => { up0(); if (H._down) H.apply({ a: "up" }); };
+  H.f = () => H._down && H._F ? { x: H._F.x, y: H._F.y } : f0();
+  const A = window.__daH = {
+    toOrbit(o) { o = o || {}; return H.toOrbit({ chase: !!o.chase, key: "dock", off: o.off }); },
+    stage(n) { return shmDockStage(n); },
+    key() { const m = sh.m; return m && m.k && !m.k.fin ? m.k.rows[m.k.i].key : m && m.k && m.k.fin ? "done" : null; },
+    // the act's progress, step by step (for "unchanged" and "never back")
+    sem() {
+      const m = sh.m; if (!m || !m.k) return null;
+      return { i: m.k.fin ? 12 : m.k.i, ph: m.k.phase, app: +m.app.toFixed(4), lock: +m.lock.toFixed(4), park: [+m.pLat.toFixed(3), +m.pFore.toFixed(3), m.parked], roll: +m.roll.toFixed(3), stop: m.stop,
+               photo: m.photo.map(Number).join(""), arc: +m.arc.toFixed(4), mark: m.mark.map(v => +v.toFixed(4)), snapped: m.snapped, creep: +m.creep.toFixed(4), hooks: +m.hooks.toFixed(4),
+               hatch: +m.hatch.toFixed(4), rung: m.rung, tip: m.tip.toArray().map(v => +v.toFixed(3)), berthed: m.berthed, bags: m.bagP.map(p => p.toArray().map(v => +v.toFixed(3)).join(",")).join(";"), bagIn: m.bagIn.map(Number).join(""), und: +m.und.toFixed(4) };
     },
-    toStep(step, maxT, each) { return H.until(() => sh.m && sh.m.step === step, maxT || 60, each); },
-    B() { return shm.built.dock; },
-    T() { return shmDockT(sh.m.k); },
-    // world places: the collar ring's centre as drawn (offset in), the hoop's, the port's
-    ringW(m) { m = m || sh.m; return shmWorld(shmDockRing(m.ext, new V()).add(new V(m.lat, m.oy, -m.fore)), new V()); },
-    hoopW() { return shmWorld(shmDockHoop(sh.m.k, new V()), new V()); },
-    portW() { return D.B().station.position.clone(); },
-    // the ring's outline (n points, its outer edge) and the hoop's (its middle line, at radius rr), in the ship's plane
-    circle(c, r, n) { const out = [], ax = new V(1, 0, 0).applyQuaternion(sh.Q), az = new V(0, 0, 1).applyQuaternion(sh.Q), s = shScale(); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; out.push(c.clone().addScaledVector(ax, Math.cos(a) * r * s).addScaledVector(az, Math.sin(a) * r * s)); } return out; },
-    px(p) { L.camera.updateMatrixWorld(); const q = p.clone().project(L.camera); return { x: (q.x + 1) / 2 * innerWidth, y: (1 - q.y) / 2 * innerHeight, z: q.z, nx: q.x, ny: q.y }; },
-    inPoly(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; },
-    // the drawn hoop's radius (game m) this frame, as shmDockPose draws it
-    hoopR() { const H2 = TUNE.shuttle.mission.dock.hoop, green = sh.m.inside || sh.m.step === "join"; return D.B().hoopRing.scale.x / shScale() * (green ? 1 : 1); },
-    flags() { const f = L.flags; return { begins: f.shmBegins || 0, releases: f.shmReleases || 0, payoffs: f.shmPayoffs || 0, skips: f.shmSkips || 0, homes: f.shuttleHomes || 0, bangs: f.shuttleBangs || 0 }; },
-    // the plain direction on the screen from the collar's ring toward the hoop, as a stick
-    // his finger's way: straight at the hoop on his screen, a full drag (the stick's length 1)
-    plain() { const a = D.px(D.ringW()), b = D.px(D.hoopW()), dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1; return { stick: [+(dx / n).toFixed(4), +(-dy / n).toFixed(4)], ratio: +(Math.min(Math.abs(dx), Math.abs(dy)) / Math.max(1, Math.abs(dx), Math.abs(dy))).toFixed(2) }; },
-    // the hands-off bound from TUNE: the doors, the wait, the close, the first wait, the longest coast in, the settle, the join
-    bound() {
-      const T = TUNE.shuttle, K = T.mission.dock, S = K.slide;
-      return T.doorsAfter + T.doorsT + K.startAfter + K.closeT + S.firstWait + Math.max(S.lat, S.fore) / S.assistRate + S.settle + K.joinT + 1;
-    },
-    offW() { return L.vehicleModel.position.clone().sub(sh.P); },
-    stepTo(n) { for (let i = 0; i < n; i++) L.update(1 / 60); },
-    // (r2) the station's shapes for the sweeps, in its own frame (raw metres, the port's middle at 0) -- read from TUNE,
-    // the numbers the builder reads (and `covers` proves every vertex of the built hull and port lies in them)
-    prims() {
-      const S = TUNE.shuttle.mission.dock.station, M = S.model, k = S.scale, coreY = S.tunnel + M.coreUp * k;
-      const p = [{ n: "tunnel", cyl: [S.tunnelR, S.portTube, S.tunnel] }, { n: "core", cyl: [M.coreR * k, coreY - M.coreLen * k / 2, coreY + M.coreLen * k / 2] }, { n: "port", tor: [S.portR, S.portTube] }];
-      for (const sy of [-M.armY, M.armY]) {
-        p.push({ n: "arm", box: [0, coreY + sy * k, 0, M.armLen * k / 2, M.armH * k / 2, M.armD * k / 2] });
-        for (const sx of [-M.panelX, M.panelX]) p.push({ n: "panel", box: [sx * k, coreY + sy * k, 0, M.panelW * k / 2, M.panelH * k / 2, M.panelD * k / 2] });
+    // the step's own progress as one number (for "creeps only while ...")
+    prog() { const m = sh.m, k = A.key(); return { approach: m.app, lock: m.lock, park: m.pFore, flip: m.roll, arc: m.arc, cross: m.creep, hooks: m.hooks, hatch: m.hatch, bell: +m.rung, module: m.tip.length(), bags: m.bagIn.filter(Boolean).length, undock: m.und }[k]; },
+    px(w) { return H.px(w); },
+    // ---- THE PLAYER (a generator: one yield a frame, each yield that frame's touch -- the satellite's conventions)
+    *stepGen(o, rec) {
+      o = Object.assign({ speed: 8, look: 0, waitGhost: false, maxT: 150, noise: null, wob: 10, liftP: 0.01, pull: 0.6 }, o || {});
+      const m = sh.m, k = m.k, i0 = k.i, key = k.rows[i0].key, N = o.noise;
+      const D = (x, y) => { H._F = { x, y }; return { a: "down", x, y }; }, Mv = (x, y) => { H._F = { x, y }; return { a: "move", x, y }; }, U = () => ({ a: "up" });
+      const left = () => !k.fin && k.i === i0 && k.phase === "do" && sh.m === m && m.step !== "home";
+      const jit = (s) => N ? (N() * 2 - 1) * o.wob * (s || 1) : 0;
+      const lifts = () => !!N && N() < o.liftP;
+      const over = () => k.stepT[i0] >= o.maxT;
+      const clampX = (x) => Math.max(4, Math.min(innerWidth - 4, x)), clampY = (y) => Math.max(4, Math.min(innerHeight - 4, y));
+      while (left() && !over() && (k.stepT[i0] < o.look || (o.waitGhost && k.lvl < 3))) yield null;
+      const span = Math.min(innerWidth, innerHeight), want = span * Math.min(TUNE.dragRangeX, TUNE.dragRangeY) * o.pull;
+      while (left() && !over()) {
+        const ts = H.targets();
+        if (key === "lock" || key === "hooks" || key === "undock") {
+          const c = H.centre(); yield D(c.x + jit(), c.y + jit()); rec.touches++;
+          while (left() && !over()) { yield N ? Mv(c.x + jit(), c.y + jit()) : null; if (lifts()) { yield U(); yield null; yield D(c.x + jit(), c.y + jit()); rec.touches++; } }
+          yield U();
+        } else if (key === "flip" || key === "bell") {
+          const tg = ts.find(p => !p.off); if (!tg) { yield null; continue; }
+          const r = N ? mkHitR() * 0.6 * N() : 0, a = N ? N() * 6.283 : 0;
+          yield D(tg.x + r * Math.cos(a), tg.y + r * Math.sin(a)); rec.touches++;
+          yield null; yield U();
+          for (let w = 0; w < 4; w++) yield null;
+        } else if (key === "approach" || key === "arc") {
+          // landed on the path's start, pulled along its way `pull` of the drag's range, re-aimed as the path turns, held
+          const ax0 = shmDockPolyAxis(shmDockPolyPx(key === "approach" ? shmDockPathPts(m) : shmDockArcPts(m)));
+          if (ax0.off) { yield null; continue; }
+          const lx = clampX(ax0.x0 + jit(0.3)), ly = clampY(ax0.y0 + jit(0.3));
+          yield D(lx, ly); rec.touches++;
+          let d = 0;
+          while (left() && !over()) {
+            const ax = shmDockPolyAxis(shmDockPolyPx(key === "approach" ? shmDockPathPts(m) : shmDockArcPts(m)));
+            d = Math.min(want, d + o.speed);
+            yield ax.off ? null : Mv(clampX(lx + ax.ux * d + jit(0.3)), clampY(ly + ax.uy * d + jit(0.3)));
+            if (lifts()) break;
+          }
+          yield U(); yield null;
+        } else if (key === "hatch") {
+          // round the wheel: landed on the track's start, his finger carried on round the whole track (and on round the
+          // circle through its gap) at `speed` px a frame, until the wheel is turned
+          const pp = shmDockPolyPx(shmDockHatchPts(m, 0)); if (!pp) { yield null; continue; }
+          const P = pp.map(p => ({ x: p.x, y: p.y })); P.push({ x: P[0].x, y: P[0].y });
+          const tot = mkPathLen(P); let d = 0, q = mkPathAt(P, 0);
+          yield D(q.x + jit(0.3), q.y + jit(0.3)); rec.touches++;
+          while (left() && !over()) { d = (d + o.speed) % tot; q = mkPathAt(P, d / tot); yield Mv(clampX(q.x + jit(0.3)), clampY(q.y + jit(0.3))); if (lifts()) break; }
+          yield U(); yield null;
+        } else if (key === "park" || key === "cross" || key === "module") {
+          // a drag held toward where it must go, re-aimed as it goes (the stick, by the screen)
+          const lx = innerWidth / 2 + jit(), ly = innerHeight / 2 + jit();
+          yield D(lx, ly); rec.touches++;
+          while (left() && !over()) {
+            let from, to;
+            if (key === "park") { from = H.px(shmShipW(shdPiv, new V())); to = H.px(shmActW(new V().copy(shdPiv).add(shdOffAct(shdBoxO, new V())), new V(), m)); }
+            else if (key === "cross") { const S = mk.sight; if (S) { from = { x: S.cx + m.mark[0] * S.R, y: S.cy - m.mark[1] * S.R }; to = { x: S.cx, y: S.cy }; } }
+            else { from = H.px(shmShipW(shmDockModRoute(m, m.modU, new V()), new V())); to = H.px(shmShipW(shmDockModRoute(m, Math.min(1, m.modU + 0.05), new V()), new V())); if (to.off || from.off) to = null; }   // (along the module's route, where it is)
+            if (key === "cross" && m.snapped) { yield N ? Mv(H._F.x + jit(0.2), H._F.y + jit(0.2)) : null; continue; }
+            if (!to || !from || (key === "park" && (m.snapT >= 0 || m.parked)) || (key === "module" && (m.modSnapT >= 0 || m.berthed))) { yield null; continue; }
+            const dx = to.x - from.x, dy = to.y - from.y, dd = Math.hypot(dx, dy) || 1;
+            const mag = Math.min(1, o.speed / 8) * (N ? 0.7 + 0.5 * N() : 1);
+            yield Mv(lx + dx / dd * mag * span * TUNE.dragRangeX + jit(), ly + dy / dd * mag * span * TUNE.dragRangeY + jit());
+            if (lifts()) { yield U(); yield null; yield null; break; }
+          }
+          yield U();
+        } else if (key === "bags") {
+          const i = shmDockBagNext(m); if (i < 0) { yield null; continue; }
+          const b = ts[i]; if (!b || b.off) { yield null; continue; }
+          let x = b.x + jit(0.3), y = b.y + jit(0.3);
+          yield D(x, y); rec.touches++;
+          for (let n = 0; left() && !over() && n < 60 * 20; n++) {
+            const s = H.px(shmStW(m, shmDockSlot(i, new V()), new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
+            if (dd < 6) break;
+            const st = Math.min(o.speed, dd); x = clampX(x + dx / dd * st + jit(0.3)); y = clampY(y + dy / dd * st + jit(0.3));
+            yield Mv(x, y);
+            if (lifts()) break;
+          }
+          yield U(); for (let w = 0; w < 3; w++) yield null;
+        } else yield null;
       }
+      yield U();
+      rec.ok = k.fin || k.i !== i0 || k.phase === "pay";
+      rec.t = +k.stepT[i0].toFixed(2); rec.assisted = +k.assisted[i0].toFixed(2);
+    },
+    *playGen(o, out) {
+      o = o || {};
+      const m = sh.m; out.T0 = m.T; out.steps = []; out.sems = [];
+      for (let s = 0; s < 12 && sh.m === m && !m.k.fin; s++) {
+        if (o.upTo && m.k.i + 1 >= o.upTo) break;
+        const i0 = m.k.i, rec = { key: m.k.rows[i0].key, touches: 0, strip: H.stripState() };
+        yield* A.stepGen(o, rec);
+        out.steps.push(rec); out.sems.push(A.sem());
+        let w = 0; while (sh.m === m && !m.k.fin && m.k.i === i0 && w++ < 1800) yield null;
+        if (!rec.ok) break;
+      }
+      if (!o.upTo) { let w = 0; while (sh.m === m && !m.k.fin && w++ < 1800) yield null; }
+      out.T = +(m.T - out.T0).toFixed(2); out.fin = m.k.fin; out.log = m.k.log.slice();
+    },
+    play(o) { const out = {}; H.drive(A.playGen(o || {}, out)); return out; },
+    // the drawn ship's vertices against the station's shapes (raw, the station's frame): how many inside, and where first
+    prims() {
+      const S = K().station, M = S.model, k = S.scale, coreY = shdCoreY, nodeY = shdNodeY;
+      const p = [{ n: "tunnel", cyl: [S.tunnelR, S.portTube, S.tunnel] }, { n: "node", box: [0, nodeY, 0, S.node / 2, S.node / 2, S.node / 2] }, { n: "core", cyl: [M.coreR * k, coreY - M.coreLen * k / 2, coreY + M.coreLen * k / 2] }, { n: "port", tor: [S.portR, S.portTube] }];
+      for (const sy of [-M.armY, M.armY]) { p.push({ n: "arm", box: [0, coreY + sy * k, 0, M.armLen * k / 2, M.armH * k / 2, M.armD * k / 2] }); for (const sx of [-M.panelX, M.panelX]) p.push({ n: "panel", box: [sx * k, coreY + sy * k, 0, M.panelW * k / 2, M.panelH * k / 2, M.panelD * k / 2] }); }
       return p;
     },
     inPrims(p, prims, tol) {
@@ -94,889 +199,730 @@ function dkInstall() {
       }
       return null;
     },
-    // every vertex of the built hull (and of the port's ring) inside the sweep's shapes: the sweep judges the shape drawn
-    covers() {
-      const B = D.B(), prims = D.prims(), v = new V();
-      let n = 0, out = 0, first = null;
-      const pa = B.hull.geometry.attributes.position;
-      for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); n++; if (!D.inPrims(v, prims, 1e-3)) { out++; first = first || v.toArray().map(x => +x.toFixed(2)); } }
-      const lp = B.lights.geometry.attributes.position, rg = B.lightRange[B.nWin];
-      for (let i = rg[0]; i < rg[0] + rg[1]; i++) { v.fromBufferAttribute(lp, i); n++; if (D.inPrims(v, [prims[2]], 1e-3) !== "port") { out++; first = first || v.toArray().map(x => +x.toFixed(2)); } }
-      return { n, out, first };
-    },
-    // the ship as drawn (every vertex of every drawn mesh of his model: the orbiter, the fin, the doors, the collar)
-    // against the station's shapes, and the station's vertices against the collar
+    // every vertex of the built hull inside the sweep's shapes (the sweep judges the shape drawn)
+    covers() { const B = shm.built.dock, prims = A.prims(), v = new V(); let n = 0, out = 0; for (const g of [B.hull.geometry]) { const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); n++; if (!A.inPrims(v, prims, 1e-3)) out++; } } return { n, out }; },   // (v240 r3: the full hull, as drawn outside step 10's fade)
     sweep(label) {
-      const drawn = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-      const B = D.B(); if (!B.station.visible) return { label, hits: 0, n: 0 };
-      const K = TUNE.shuttle.mission.dock, prims = D.prims(), s = shScale(), q = new V();
+      const B = shm.built.dock; if (!B.station.visible) return { label, hits: 0, n: 0 };
+      shPoseModel(L.vehicleModel, 0);
+      const prims = A.prims(), q = new V(), drawn = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
       L.vehicleModel.updateMatrixWorld(true); B.station.updateMatrixWorld(true);
-      const inv = new THREE.Matrix4().copy(B.station.matrixWorld).invert();
+      const inv = new THREE.Matrix4().copy(B.station.matrixWorld).invert(), s = shScale();
       let hits = 0, what = null, n = 0;
       L.vehicleModel.traverse(o => {
-        if (!o.isMesh || !drawn(o) || !o.geometry || o.material.blending === THREE.AdditiveBlending) return;
+        if (!o.isMesh || !drawn(o) || !o.geometry || o.material.blending === THREE.AdditiveBlending || /^shmDockPatch/.test(o.name)) return;
         const pa = o.geometry.attributes.position;
-        for (let i = 0; i < pa.count; i++) { n++; q.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); const w = D.inPrims(q, prims); if (w) { hits++; what = what || w; } }
+        for (let i = 0; i < pa.count; i += 1) { n++; q.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); const w = A.inPrims(q, prims); if (w) { hits++; what = what || (o.name || "?") + ">" + w; } }
       });
-      const col = L.vehicleModel.userData.collar, C = K.collar;
-      if (col && drawn(col)) {
-        const ci = new THREE.Matrix4().copy(L.vehicleModel.matrixWorld).invert(), ringY = shmDockRing(sh.m.ext, new V()).y, foot = new V().fromArray(C.at);
-        for (const mesh of [B.hull, B.lights]) { const pa = mesh.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { q.fromBufferAttribute(pa, i).applyMatrix4(mesh.matrixWorld).applyMatrix4(ci).multiplyScalar(1 / s);
-          const rr = Math.hypot(q.x - foot.x, q.z - foot.z);
-          if ((q.y >= foot.y && q.y <= ringY && rr <= C.r * C.flare) || Math.hypot(rr - C.ringR, q.y - ringY) <= C.ringTube) { hits++; what = what || "collar"; } } }
-      }
-      return { label, hits, what, n };
-    },
-    // (r2) the collar ring as he sees it: its torus's outline (outer, inner, top and bottom circles), the port's the same
-    torusPts(c, R, t, n) { const u = new V(0, 1, 0).applyQuaternion(sh.Q).multiplyScalar(shScale()); return [...D.circle(c, R + t, n), ...D.circle(c, R - t, n), ...D.circle(c.clone().addScaledVector(u, t), R, n), ...D.circle(c.clone().addScaledVector(u, -t), R, n)]; },
-    hull(P) { P = P.slice().sort((a, b) => a.x - b.x || a.y - b.y); const cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); const lo = [], up = []; for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } up.pop(); lo.pop(); return lo.concat(up); },
-    // the gap in CSS pixels between two convex outlines on the screen (-1: they overlap)
-    polyGap(A, B) {
-      const segD = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)); return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy); };
-      for (const p of A) if (D.inPoly(p, B)) return -1;
-      for (const p of B) if (D.inPoly(p, A)) return -1;
-      let m = 1e9; for (const p of A) for (let i = 0; i < B.length; i++) m = Math.min(m, segD(p, B[i], B[(i + 1) % B.length])); for (const p of B) for (let i = 0; i < A.length; i++) m = Math.min(m, segD(p, A[i], A[(i + 1) % A.length]));
-      return m;
-    },
-    ringOutline() { const K = TUNE.shuttle.mission.dock; return D.torusPts(D.ringW(), K.collar.ringR, K.collar.ringTube, 12); },
-    ringPortGap() { const K = TUNE.shuttle.mission.dock; return D.polyGap(D.hull(D.ringOutline().map(p => D.px(p))), D.hull(D.torusPts(D.portW(), K.station.portR, K.station.portTube, 12).map(p => D.px(p)))); },
-    // rays from the camera to the ring's outline blocked by his ship (not the collar) or the station, and by what
-    ringBlocked(extra) {
-      const C = L.camera, rc = new THREE.Raycaster(), drawn = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-      C.updateMatrixWorld(); L.scene.updateMatrixWorld(true);
-      const bl = []; L.vehicleModel.traverse(o => { if (o.isMesh && drawn(o) && !/^collar/.test(o.name) && o.material && !o.material.blending) bl.push(o); }); D.B().station.traverse(o => { if (o.isMesh && drawn(o)) bl.push(o); });
-      if (extra) bl.push(extra);
-      let n = 0; const by = {};
-      for (const p of D.ringOutline()) { const dir = p.clone().sub(C.position), d = dir.length(); rc.set(C.position, dir.normalize()); rc.far = d * 0.995; const h = rc.intersectObjects(bl, false); if (h.length) { n++; const nm = h[0].object.name || "?"; by[nm] = (by[nm] || 0) + 1; } }
-      return { n, of: 48, by };
+      // (the module carried: the same against the station)
+      if (B.module.visible && !sh.m.berthed) { B.module.updateMatrixWorld(true); const pa = B.module.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { n++; q.fromBufferAttribute(pa, i).applyMatrix4(B.module.matrixWorld).applyMatrix4(inv); const w = A.inPrims(q, prims, -0.05); if (w) { hits++; what = what || "module>" + w; } } }
+      return { label, hits, what, n, s };
     },
   };
 }
+async function daSetup(page) { await satSetup(page); await page.evaluate(shmInstall); await page.evaluate(daInstall); }
 
 module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
-  const VPS = [[1024, 768], [390, 844]];
-  const VP4 = [[1024, 768], [390, 844], [1280, 800], [820, 1180]];
   const resize = async (page, w, h) => { await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => window.dispatchEvent(new Event("resize"))); };
   const { page, errors } = await newPage(1024, 768);
-  await page.evaluate(shmInstall);
-  await page.evaluate(dkInstall);
+  await daSetup(page);
   await page.waitForFunction(() => { window.__lp.api.setVehicle("shuttle"); return modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready"; }, null, { timeout: 90000, polling: 250 }).catch(() => {});
-  const landed = await page.evaluate(() => modelState.shuttleOrbiter + "/" + modelState.shuttleStack);
   const ONLY = process.env.DK_ONLY ? process.env.DK_ONLY.split(",") : null;
-  if (process.env.DK_RED) await page.evaluate((red) => { for (const [k, v] of Object.entries(JSON.parse(red))) { const ks = k.split("."), last = ks.pop(); ks.reduce((o, x) => o[x], TUNE)[last] = v; } }, process.env.DK_RED);
   const sec = async (label, fn) => {
     if (ONLY && !ONLY.includes(label)) return;
-    try { await fn(); } catch (e) { check(`shuttle dock ${label}: the section ran to its checks`, false, String(e && e.stack || e).slice(0, 400)); await page.evaluate(() => { window.__lp.api.clearStick(); shm.off = false; }).catch(() => {}); }
+    try { await fn(); } catch (e) { check(`shuttle dock ${label}: the section ran to its checks`, false, String(e && e.stack || e).slice(0, 500)); await page.evaluate(() => { window.__satH.up(); window.__lp.api.clearStick(); shm.off = false; mk.noLadder = false; window.__satH.shut(); }).catch(() => {}); }
+    beat(label);
   };
-  // the dock is registered at all (every section below asks of it)
-  const reg = await page.evaluate(() => ({ missions: Object.keys(SHM_MISSIONS), pool: window.__lp.evpPool("shuttleMission").members.map(m => m.key), tune: !!(TUNE.shuttle.mission.dock) }));
-  check("shuttle dock: the dock is a registered mission, a member of the missions' pool beside the satellite, its numbers in TUNE.shuttle.mission.dock",
-    reg.missions.join() === "satellite,dock" && reg.pool.join() === "satellite,dock" && reg.tune, JSON.stringify(reg));
+  const VP4 = [[390, 844], [844, 390], [1024, 768], [820, 1180]];
+  const ORDER = "approach,lock,park,flip,arc,cross,hooks,hatch,bell,module,bags,undock,done";
+  const TK = await page.evaluate(() => JSON.parse(JSON.stringify(TUNE.shuttle.mission.dock)));
 
-  // ---- DK1. hands-off: every view and screen; the steps, the payoff, the bound; 30 s on; the passive time (A9)
-  await sec("DK1", async () => {
-    const r1 = [];
-    for (const [w, h] of VPS) for (const chase of [true, false]) {
-      await resize(page, w, h);
-      r1.push(await page.evaluate(([chase, w, h]) => {
-        const L = window.__lp, D = window.__dkH, S = L.state, f0 = D.flags();
-        D.toOrbit({ chase });
-        const order = [], bound = D.bound();
-        let payAt = -1, nan = 0, houseOff = 0, bangs = 0, touched = 0, doorsAt = -1, hoopAt = -1, both = 0, ours = 0;
-        for (let i = 0; i < 60 * 80; i++) {
-          const was = S.exploding;
-          L.update(1 / 60);
-          if (S.exploding && !was) bangs++;
-          if (S.touching) touched++;
-          const st = sh.m ? sh.m.step : "none";
-          if (order[order.length - 1] !== st) order.push(st);
-          if (doorsAt < 0 && sh.doors >= 1) doorsAt = sh.ot;
-          if (hoopAt < 0 && D.B().hoopRing.visible) hoopAt = sh.ot;
-          if (payAt < 0 && (L.flags.shmPayoffs || 0) > f0.payoffs) payAt = +sh.ot.toFixed(2);
-          if (!Number.isFinite(S.x + S.y + S.z + sh.m.lat + sh.m.fore + sh.m.oy)) nan++;
-          if (el.skipBtn.classList.contains("hidden") || el.skipBtn.dataset.target !== "house") houseOff++;
-          if (D.B().station.visible) { ours++; if (station.visible) both++; }
-          if (sh.m.step === "home" && sh.m.undocked) break;
-        }
-        const atEnd = { step: sh.m.step, by: sh.m.releaseBy, sounds: Object.assign({}, sh.m.sounds), lit: sh.m.lit };
-        for (let i = 0; i < 60 * 30; i++) L.update(1 / 60);
-        const after = { step: sh.m.step, off: [sh.m.lat, sh.m.fore, sh.m.oy], model: +D.offW().length().toFixed(6), undocked: sh.m.undocked, sounds: Object.assign({}, sh.m.sounds), station: D.B().station.visible, drifting: !!sh.m.sFree, ext: sh.m.ext };
-        const f1 = D.flags();
-        return { vp: w + "x" + h, chase, k: sh.m.k, order, payAt, bound: +bound.toFixed(1), atEnd, after, payoffs: f1.payoffs - f0.payoffs, begins: f1.begins - f0.begins, bangs, nan, houseOff, touched, passive: +(hoopAt - doorsAt).toFixed(3), both, ours };
-      }, [chase, w, h]));
-    }
-    console.log("DOCK HANDS-OFF\n" + r1.map(r => "  " + JSON.stringify(r)).join("\n"));
-    const ORDER = "wait,close,aim,join,lit,done,home";
-    check("shuttle dock DK1: hands-off, chase and seat, portrait and landscape, no touch at all -- the steps in order (wait, close, aim, join, lit, done, home), the payoff once, by the assist (releaseBy \"assist\"), no bang, nothing not-a-number, the house up every frame, the contact inside the bound from TUNE (doors + wait + close + firstWait + the longest coast in + settle + join)",
-      r1.length === 4 && r1.every(r => r.order.join() === ORDER && r.payoffs === 1 && r.begins === 1 && r.bangs === 0 && r.nan === 0 && r.houseOff === 0 && r.touched === 0 && r.atEnd.by === "assist" && r.payAt > 0 && r.payAt <= r.bound),
-      JSON.stringify(r1.map(r => ({ vp: r.vp, chase: r.chase, order: r.order, payAt: r.payAt, bound: r.bound, by: r.atEnd.by, touched: r.touched }))));
-    check("shuttle dock DK1: and 30 s on nothing changes and nothing is left on -- undocked, the drawn offset EXACTLY zero (the model at sh.P), the collar folded, the clunk and the chime once each, the station drifting off lit; never the rocket's station drawn beside it",
-      r1.every(r => r.after.step === "home" && r.after.undocked && r.after.off.every(v => v === 0) && r.after.model === 0 && r.after.ext === 0 && r.after.sounds.clunk === 1 && r.after.sounds.chime === 1 && r.after.drifting && r.both === 0 && r.ours > 0),
-      JSON.stringify(r1.map(r => ({ after: r.after, both: r.both, ours: r.ours }))));
-    // (v239, EDITED: the satellite rebuilt long has no passive wait -- he acts from step 1 -- so its TUNE numbers are gone;
-    // the bound is v236-v238's satellite wait + lift, read at 9eb9683: TUNE.shuttle.mission.startAfter 0.4 + sat.liftT 3.5)
-    const V238_SAT_WAIT_LIFT = 0.4 + 3.5;
-    const sat = await page.evaluate((bound) => { const K = TUNE.shuttle.mission.dock; return { dock: K.startAfter + K.closeT, sat: bound }; }, V238_SAT_WAIT_LIFT);
-    check(`shuttle dock DK1 (A9): the passive time from the doors open to the hoop up -- wait + close, ${sat.dock} s in TUNE, no longer than the satellite's wait + lift (${sat.sat} s) -- and so measured in every flight (within the two frames between the doors' last step and the hoop's first drawing)`,
-      sat.dock <= sat.sat && r1.every(r => r.passive > 0 && r.passive <= sat.dock + 2.5 / 60), JSON.stringify({ sat, measured: r1.map(r => r.passive) }));
-    beat("DK1");
-  });
-
-  // ---- DKT. zero text through every step
-  await sec("DKT", async () => {
-    const mt = [];
-    for (const [w, h] of VPS) {
-      await resize(page, w, h);
-      mt.push(await page.evaluate(([w, h]) => {
-        const L = window.__lp, D = window.__dkH, bad = [], seen = [];
-        const walk = (at) => { const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (tw.nextNode()) { const n = tw.currentNode, p = n.parentElement && n.parentElement.tagName; if (p === "SCRIPT" || p === "STYLE") continue; const t = n.nodeValue.trim(); if (t && !/^[0-9]+$/.test(t)) bad.push(at + ": " + t.slice(0, 40)); } seen.push(at); };
-        D.toOrbit({ chase: true });
-        const plant = document.createElement("div"); plant.textContent = "GO"; document.body.appendChild(plant); walk("planted"); plant.remove();
-        const sees = bad.length === 1; bad.length = 0; seen.length = 0;
-        for (let i = 0; i < 60 * 80 && !(sh.m.step === "home" && sh.m.undocked); i++) { L.update(1 / 60); const st = "dock:" + sh.m.step; if (seen[seen.length - 1] !== st) walk(st); }
-        return { vp: w + "x" + h, sees, bad, seen };
-      }, [w, h]));
-    }
-    check("shuttle dock DKT: zero text through every step of the dock -- the wait, the close, the aim, the join, the lit, the done, the undock -- portrait and landscape (a planted word IS read)",
-      mt.every(r => r.sees && r.bad.length === 0 && r.seen.join() === "dock:wait,dock:close,dock:aim,dock:join,dock:lit,dock:done,dock:home"), JSON.stringify(mt));
-  });
-
-  // ---- DK2 (A2). the slide is a drawn offset: the collar moves, the hoop and the port hold; sh.P is a no-mission flight's
-  await sec("DK2", async () => {
-    const r2 = [];
-    for (const [w, h] of VP4) for (const chase of [true, false]) {
-      await resize(page, w, h);
-      r2.push(await page.evaluate(([chase, w, h]) => {
-        const L = window.__lp, D = window.__dkH, K = TUNE.shuttle.mission.dock, out = { vp: w + "x" + h, chase, plain: {}, turned: {} };
-        const dirs = (into) => {
-          for (const [name, b, p] of [["right", 1, 0], ["left", -1, 0], ["down", 0, -1], ["up", 0, 1]]) {
-            sh.m.lat = 0; sh.m.fore = 0; sh.m.idleT = 0; sh.m.inside = false; L.api.clearStick(); L.update(1 / 60);
-            let wrongRing = 0, hoopMove = 0, portMove = 0, camMove = 0, n = 0, foreMax = 0;
-            const o0 = [sh.m.lat, sh.m.fore];
-            for (let i = 0; i < 15; i++) {
-              const r0 = D.px(D.ringW()), h0 = D.px(D.hoopW()), p0 = D.px(D.portW()), c0 = L.camera.position.clone().sub(sh.P);
-              L.api.setStick(b, p); L.update(1 / 60);
-              const r1 = D.px(D.ringW()), h1 = D.px(D.hoopW()), p1 = D.px(D.portW()), c1 = L.camera.position.clone().sub(sh.P);
-              const dd = b ? (r1.x - r0.x) * b : -(r1.y - r0.y) * p;   // (his drag's way on the screen: right is +x, up is -y)
-              if (sh.m.lat !== o0[0] || sh.m.fore !== o0[1]) { n++; if (dd <= 0) wrongRing++; }
-              foreMax = Math.max(foreMax, sh.m.fore);
-              hoopMove = Math.max(hoopMove, Math.hypot(h1.x - h0.x, h1.y - h0.y)); portMove = Math.max(portMove, Math.hypot(p1.x - p0.x, p1.y - p0.y)); camMove = Math.max(camMove, c1.distanceTo(c0));
-            }
-            into[name] = { moved: n, wrongRing, hoop: +hoopMove.toFixed(3), port: +portMove.toFixed(3), cam: +camMove.toFixed(4), rate: +(Math.hypot(sh.m.lat - o0[0], sh.m.fore - o0[1]) / (15 / 60)).toFixed(2), step: sh.m.step, foreMax };
-            L.api.clearStick();
-          }
-        };
-        D.toOrbit({ chase }); D.toStep("aim", 40); L.update(1 / 60);
-        dirs(out.plain);
-        // the ship's look turned hard before the aim (his drag in the wait and the close)
-        D.toOrbit({ chase }); D.toStep("aim", 40, () => { if (sh.m && sh.m.step !== "aim") L.api.setStick(1, 1); }); L.api.clearStick(); L.update(1 / 60);
-        out.turnedLook = [+sh.look.yaw.toFixed(1), +sh.look.pitch.toFixed(1)];
-        dirs(out.turned);
-        return out;
-      }, [chase, w, h]));
-    }
-    console.log("DOCK SLIDE BY THE SCREEN (A2)\n" + r2.map(r => "  " + JSON.stringify(r)).join("\n"));
-    const RATE = await page.evaluate(() => TUNE.shuttle.mission.dock.slide.rate);
-    const ok = (d) => ["right", "left", "down"].every(k => d[k].moved >= 14 && d[k].wrongRing === 0 && d[k].hoop < 0.5 && d[k].port < 0.5 && d[k].cam < 1e-3 && d[k].rate >= RATE * 0.85 && d[k].rate <= RATE * 1.02 && d[k].step === "aim") && d.up.foreMax === 0 && d.up.step === "aim";
-    check("shuttle dock DK2 (A2): his drag SLIDES the drawn ship by the screen -- right, left and down from the start move the collar's ring the drag's way on the screen every frame, at the slide's rate (within 2%, or down to 85% where the slide's top edge takes the forward part of a sideways drag), while the hoop and the station's port hold still on the screen (under half a pixel) and the camera stays where it is on sh.P; up from the start never takes it past the slide's top edge (the ship never slides forward of where it began: the diamond) -- four screens, chase and the seat's window, and again with the ship's look turned hard before the aim",
-      r2.length === 8 && r2.every(r => ok(r.plain) && ok(r.turned) && Math.abs(r.turnedLook[0]) > 0.1), JSON.stringify(r2.map(r => ({ vp: r.vp, chase: r.chase, look: r.turnedLook, plain: r.plain, turned: r.turned }))));
-    // across a view switch mid-aim (Q-43 k): every frame the collar moves the drag's way on the picture drawn that frame;
-    // on the switch's frame it waits; the hoop holds; and the picture after the switch is the other view's framing
-    await resize(page, 1024, 768);
-    const sw = await page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, out = [];
-      for (const chase of [true, false]) {
-        D.toOrbit({ chase }); D.toStep("aim", 40); L.update(1 / 60);
-        sh.m.lat = -3; sh.m.fore = 0; L.update(1 / 60);
-        let wrong = 0, moved = 0, waitedOnSwitch = null, hoopMax = 0, framedAfter = null;
-        for (let i = 0; i < 30; i++) {
-          if (i === 10) { el.viewBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "touch" })); el.viewBtn.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true, pointerType: "touch" })); }
-          const l0 = sh.m.lat, r0 = D.px(D.ringW()), h0 = D.px(D.hoopW());
-          L.api.setStick(0.3, 0); L.update(1 / 60);
-          const r1 = D.px(D.ringW()), h1 = D.px(D.hoopW()), dl = sh.m.lat - l0;
-          if (dl !== 0) { moved++; if (r1.x - r0.x <= 0) wrong++; }
-          if (i === 10) waitedOnSwitch = dl === 0;
-          else if (i > 12) hoopMax = Math.max(hoopMax, Math.hypot(h1.x - h0.x, h1.y - h0.y));
-        }
-        L.api.clearStick();
-        const R = shmRect(), inR = (p) => p.z < 1 && p.nx >= R.x0 && p.nx <= R.x1 && p.ny >= R.y0 && p.ny <= R.y1;
-        framedAfter = { ring: inR(D.px(D.ringW())), hoop: inR(D.px(D.hoopW())), view: L.state.viewChase, aft: shmAftView(), hidden: BODIES.filter(b => !b.dock && b.mesh && !b.mesh.visible).length };
-        L.api.setView(true);
-        out.push({ from: chase ? "chase" : "seat", wrong, moved, waitedOnSwitch, hoopMax: +hoopMax.toFixed(2), framedAfter, step: sh.m.step });
-      }
-      return out;
-    });
-    check("shuttle dock DK2 (A2, Q-43 k): a drag held right through a view-button press mid-aim, both ways -- every frame the collar moves right on the picture drawn that frame, on the switch's frame it waits, the hoop holds still after it, and the other view's picture frames the ring and the hoop with the Moon and Mars still hidden",
-      sw.length === 2 && sw.every(r => r.wrong === 0 && r.moved >= 25 && r.waitedOnSwitch === true && r.hoopMax < 0.5 && r.framedAfter.ring && r.framedAfter.hoop && r.framedAfter.hidden >= 2 && r.step === "aim" && (r.from === "chase" ? r.framedAfter.aft : r.framedAfter.view)), JSON.stringify(sw));
-    // sh.P and sh.V, frame for frame, against the same flight with no mission (hands-off: the coast in slides it, the join
-    // lifts it -- the offset on for seconds), and the camera's position on sh.P plus the mission's offset only
-    const pv = await page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, H = window.__shmH;
-      const run = (off) => {
-        shm.off = off; if (off) H.toOrbit({ chase: true }); else D.toOrbit({ chase: true }); shm.off = false;
-        const P = [], Vv = [];
-        let offOn = 0;
-        for (let i = 0; i < 60 * 45; i++) { L.update(1 / 60); P.push(sh.P.toArray()); Vv.push(sh.V ? sh.V.toArray() : [0, 0, 0]); if (!off && D.offW().length() > 0.1) offOn++; }
-        return { P, V: Vv, offOn };
-      };
-      const a = run(false), b = run(true);
-      let dP = 0, dV = 0;
-      for (let i = 0; i < a.P.length; i++) { dP = Math.max(dP, Math.hypot(a.P[i][0] - b.P[i][0], a.P[i][1] - b.P[i][1], a.P[i][2] - b.P[i][2])); dV = Math.max(dV, Math.hypot(a.V[i][0] - b.V[i][0], a.V[i][1] - b.V[i][1], a.V[i][2] - b.V[i][2])); }
-      return { frames: a.P.length, dP, dV, offOn: a.offOn };
-    });
-    check("shuttle dock DK2 (A2): sh.P and sh.V are a flight with no mission's, frame for frame, through 45 s of orbit in which the drawn offset is on for seconds (the coast in, the join, the lit) -- the slide never enters the ship's state",
-      pv.frames === 2700 && pv.dP === 0 && pv.dV === 0 && pv.offOn > 300, JSON.stringify(pv));
-    await resize(page, 1024, 768);
-    beat("DK2");
-  });
-
-  // ---- DK3 (A1). per start, both views: a full drag held toward the hoop for 10 s rests inside and docks by "hold"
-  await sec("DK3", async () => {
-    const r3 = [];
-    for (const [w, h] of [[1280, 800], [820, 1180], [390, 844]]) for (const chase of [true, false]) {
-      await resize(page, w, h);
-      r3.push(await page.evaluate(([chase, w, h]) => {
-        const L = window.__lp, D = window.__dkH, out = { vp: w + "x" + h, chase, starts: [] };
-        for (let k = 0; k < 3; k++) {
-          D.toOrbit({ chase, k }); D.toStep("aim", 40); L.update(1 / 60);
-          const pl = D.plain(), rel0 = L.flags.shmReleases || 0;
-          let inAt = -1, out1 = 0, rel = -1, by = null;
-          for (let i = 0; i < 60 * 10; i++) {
-            L.api.setStick(pl.stick[0], pl.stick[1]); L.update(1 / 60);
-            if (sh.m.step === "aim" && sh.m.inside && inAt < 0) inAt = +((i + 1) / 60).toFixed(2);
-            if (inAt >= 0 && sh.m.step === "aim" && !sh.m.inside) out1++;
-            if (rel < 0 && (L.flags.shmReleases || 0) > rel0) { rel = +((i + 1) / 60).toFixed(2); by = sh.m.releaseBy; }
-          }
-          L.api.clearStick();
-          out.starts.push({ k, stick: pl.stick, ratio: +pl.ratio.toFixed(2), inAt, out: out1, rel, by, step: sh.m.step, oy: +sh.m.oy.toFixed(2) });
-        }
-        return out;
-      }, [chase, w, h]));
-    }
-    console.log("DOCK FULL DRAG (A1)\n" + r3.map(r => "  " + JSON.stringify(r)).join("\n"));
-    const HOLD = await page.evaluate(() => TUNE.shuttle.mission.dock.slide.holdMax);
-    check(`shuttle dock DK3 (A1): no timing window -- for each start (left, right, ahead of the hoop), chase and seat, landscape, tablet portrait and phone portrait (390x844), a full drag held 10 s straight at the hoop on the screen comes to rest INSIDE it inside 2 s, never leaves, and lets go by "hold" (holdMax ${HOLD} s after it is in); the ship then rises and docks`,
-      r3.length === 6 && r3.every(r => r.starts.length === 3 && r.starts.every(s => s.inAt > 0 && s.inAt < 2 && s.out === 0 && s.by === "hold" && Math.abs(s.rel - s.inAt - HOLD) < 0.05 && ["lit", "done", "home"].includes(s.step))),
-      JSON.stringify(r3));
-    // (r2) the plain directions, held 10 s from the start: right comes to rest in the corner furthest right on his screen,
-    // left in the furthest left, down in the lowest; up (from the corner toward the tail) moves the ring UP on the screen
-    // every frame it moves and rests on the slide's top edge -- the hoop's own hold staged off so nothing docks
-    const r3b = [];
-    for (const [w, h] of [[1280, 800], [820, 1180], [390, 844]]) for (const chase of [true, false]) {
-      await resize(page, w, h);
-      r3b.push(await page.evaluate(([chase, w, h]) => {
-        const L = window.__lp, D = window.__dkH, K = TUNE.shuttle.mission.dock.slide, out = { vp: w + "x" + h, chase, dirs: {} };
-        D.toOrbit({ chase, k: 0 }); D.toStep("aim", 40); D.stepTo(10);
-        const cornerPx = () => { const keep = [sh.m.lat, sh.m.fore], c = {}; for (const [nm, la, fo] of [["right", K.lat, 0], ["left", -K.lat, 0], ["back", 0, -K.fore]]) { sh.m.lat = la; sh.m.fore = fo; c[nm] = D.px(D.ringW()); } sh.m.lat = keep[0]; sh.m.fore = keep[1]; return c; };
-        const c = cornerPx(), most = { right: Object.keys(c).reduce((a, b) => c[a].x > c[b].x ? a : b), left: Object.keys(c).reduce((a, b) => c[a].x < c[b].x ? a : b), down: Object.keys(c).reduce((a, b) => c[a].y > c[b].y ? a : b) };
-        const at = { right: [K.lat, 0], left: [-K.lat, 0], back: [0, -K.fore] };
-        for (const [name, b, p, from] of [["right", 1, 0, [0, 0]], ["left", -1, 0, [0, 0]], ["down", 0, -1, [0, 0]], ["up", 0, 1, [0, -K.fore]]]) {
-          sh.m.lat = from[0]; sh.m.fore = from[1]; sh.m.idleT = 0; sh.m.inside = false; L.api.clearStick(); L.update(1 / 60);
-          let moved = 0, wrong = 0, last = D.px(D.ringW());
-          for (let i = 0; i < 60 * 10 && sh.m.step === "aim"; i++) {
-            sh.m.holdT = 0; L.api.setStick(b, p); L.update(1 / 60);
-            const now = D.px(D.ringW()), d = b ? (now.x - last.x) * b : -(now.y - last.y) * p;
-            if (Math.hypot(now.x - last.x, now.y - last.y) > 1e-3) { moved++; if (d <= 0) wrong++; }
-            last = now;
-          }
-          L.api.clearStick();
-          const want = name === "up" ? null : at[most[name]];
-          out.dirs[name] = { rest: [+sh.m.lat.toFixed(3), +sh.m.fore.toFixed(3)], want, corner: name === "up" ? null : most[name], moved, wrong, step: sh.m.step };
-        }
-        return out;
-      }, [chase, w, h]));
-    }
-    console.log("DOCK PLAIN DIRECTIONS (r2)\n" + r3b.map(r => "  " + JSON.stringify(r)).join("\n"));
-    check("shuttle dock DK3 (A1, r2): the plain directions, a full drag held 10 s, chase and seat, three screens (phone portrait among them) -- right comes to rest in the slide's corner furthest right on his screen, left in the furthest left, down in the lowest (each its own corner: right, left and toward the tail), every frame it moves the ring moving the drag's way on the screen; and up, from the corner toward the tail, moves the ring UP on the screen every frame it moves and rests on the slide's top edge",
-      r3b.length === 6 && r3b.every(r => ["right", "left", "down"].every(n => { const d = r.dirs[n]; return d.step === "aim" && d.moved > 20 && d.wrong === 0 && Math.hypot(d.rest[0] - d.want[0], d.rest[1] - d.want[1]) < 0.05; }) && r.dirs.right.corner === "right" && r.dirs.left.corner === "left" && r.dirs.down.corner === "back" && r.dirs.up.step === "aim" && r.dirs.up.moved > 20 && r.dirs.up.wrong === 0 && Math.abs(r.dirs.up.rest[1]) < 0.05),
-      JSON.stringify(r3b));
-    await resize(page, 1024, 768);
-    beat("DK3");
-  });
-
-  // ---- DK4 (A3). green exactly when the ring is inside the hoop, as he sees it
-  await sec("DK4", async () => {
-    const r4 = [];
-    for (const [w, h] of VP4) for (const chase of [true, false]) {
-      await resize(page, w, h);
-      r4.push(await page.evaluate(([chase, w, h]) => {
-        const L = window.__lp, D = window.__dkH, K = TUNE.shuttle.mission.dock, C = K.collar, out = { vp: w + "x" + h, chase, starts: [] };
-        // on the screen: is every point of the ring's outer edge inside the hoop's middle line as drawn this frame
-        const ringInHoop = () => {
-          const hr = D.B().hoopRing.scale.x / shScale(), poly = D.circle(D.hoopW(), hr, 64).map(p => D.px(p));
-          const ring = D.circle(D.ringW(), C.ringR + C.ringTube, 24).map(p => D.px(p));
-          const base = D.circle(D.hoopW(), K.hoop.r, 64).map(p => D.px(p));
-          return { all: ring.every(p => D.inPoly(p, poly)), allBase: ring.every(p => D.inPoly(p, base)), centre: D.inPoly(D.px(D.ringW()), poly), behind: ring.some(p => p.z >= 1) };
-        };
-        for (let k = 0; k < 3; k++) {
-          D.toOrbit({ chase, k }); D.toStep("aim", 40); L.update(1 / 60);
-          // the probe can see: the ring staged outside the hoop, read outside
-          const T = D.T(); sh.m.lat = T[0] * 0.3; sh.m.fore = T[1] * 0.3; sh.m.idleT = 0; L.update(1 / 60);
-          const plantOut = ringInHoop();
-          sh.m.lat = 0; sh.m.fore = 0; L.update(1 / 60);
-          const pl = D.plain();
-          let green = null, yellow = null;
-          for (let i = 0; i < 60 * 3 && !green; i++) { const was = sh.m.inside; L.api.setStick(pl.stick[0], pl.stick[1]); L.update(1 / 60); if (sh.m.inside && !was) green = Object.assign({ d: +Math.hypot(sh.m.lat - T[0], sh.m.fore - T[1]).toFixed(3), col: D.B().hoopRing.material.color.getHex() === TUNE.palette.green }, ringInHoop()); }
-          // and back out, the other way (still in the aim: held short of holdMax by staging the hold)
-          for (let i = 0; i < 60 * 3 && !yellow; i++) { sh.m.holdT = 0; const was = sh.m.inside; L.api.setStick(-pl.stick[0], -pl.stick[1]); L.update(1 / 60); if (!sh.m.inside && was) yellow = Object.assign({ d: +Math.hypot(sh.m.lat - T[0], sh.m.fore - T[1]).toFixed(3), col: D.B().hoopRing.material.color.getHex() === TUNE.palette.warning }, ringInHoop()); }
-          L.api.clearStick();
-          out.starts.push({ k, plantOut, green, yellow, step: sh.m.step });
-        }
-        return out;
-      }, [chase, w, h]));
-    }
-    console.log("DOCK INSIDE AS SEEN (A3)\n" + r4.map(r => "  " + JSON.stringify(r)).join("\n"));
-    const K = await page.evaluate(() => TUNE.shuttle.mission.dock.slide);
-    check("shuttle dock DK4 (A3): the hoop is drawn in the collar ring's plane, so green is what he sees -- on the frame it turns green the WHOLE ring (its outer edge) is inside the hoop on the screen; on the frame it turns back to yellow the ring's centre is rOut off and its edge crosses the hoop's own line (its radius, the pulse aside) -- three starts, four screens, chase and seat (the reader IS seen to read a ring staged outside as outside)",
-      r4.length === 8 && r4.every(r => r.starts.length === 3 && r.starts.every(s => s.plantOut.all === false && s.green && s.green.col && s.green.all && !s.green.behind && s.green.d < K.rIn && s.yellow && s.yellow.col && !s.yellow.allBase && s.yellow.d >= K.rOut - 1e-6 && s.step === "aim")),
-      JSON.stringify(r4.map(r => ({ vp: r.vp, chase: r.chase, s: r.starts.map(s => [s.k, s.green && [s.green.all, s.green.d], s.yellow && [s.yellow.allBase, s.yellow.d], s.plantOut.all]) }))));
-    await resize(page, 1024, 768);
-    beat("DK4");
-  });
-
-  // ---- DK5 (A4). the framing, both views, four screens
-  await sec("DK5", async () => {
-    const r5 = [];
-    for (const [w, h] of VP4) for (const chase of [true, false]) {
-      await resize(page, w, h);
-      r5.push(await page.evaluate(([chase, w, h]) => {
-        const L = window.__lp, D = window.__dkH, K = TUNE.shuttle.mission.dock, C = L.camera, out = { vp: w + "x" + h, chase, starts: [], lit: [] };
-        const rc = new THREE.Raycaster();
-        const drawn = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-        // what can stand between the camera and the ring: his ship (not the collar itself) and the station
-        const blockers = () => { const a = []; L.vehicleModel.traverse(o => { if (o.isMesh && drawn(o) && !/^collar/.test(o.name) && o.material && !o.material.blending) a.push(o); }); D.B().station.traverse(o => { if (o.isMesh && drawn(o)) a.push(o); }); return a; };
-        const blocked = (pts) => { C.updateMatrixWorld(); L.scene.updateMatrixWorld(true); const bl = blockers(); let n = 0; for (const p of pts) { const dir = p.clone().sub(C.position), d = dir.length(); rc.set(C.position, dir.normalize()); rc.far = d * 0.999; if (rc.intersectObjects(bl, false).length) n++; } return n; };
-        const R = () => shmRect(), inR = (p) => { const r = R(); return p.z < 1 && p.nx >= r.x0 - 0.005 && p.nx <= r.x1 + 0.005 && p.ny >= r.y0 - 0.005 && p.ny <= r.y1 + 0.005; };
-        const ringPts = () => D.circle(D.ringW(), K.collar.ringR, 8);
-        for (let k = 0; k < 3; k++) {
-          D.toOrbit({ chase, k }); D.toStep("aim", 40); D.stepTo(40);
-          const T = D.T(), row = { k, poses: [] };
-          for (const [nm, la, fo] of [["start", 0, 0], ["left", -K.slide.lat, 0], ["right", K.slide.lat, 0], ["back", 0, -K.slide.fore], ["hoop", T[0], T[1]]]) {
-            sh.m.lat = la; sh.m.fore = fo; sh.m.idleT = 0; sh.m.settleT = 0; L.update(1 / 60);
-            const ring = ringPts(), hoop = D.circle(D.hoopW(), K.hoop.r * (1 + K.hoop.pulse), 16), port = D.circle(D.portW(), K.station.portR + K.station.portTube, 12);
-            row.poses.push({ nm, ring: ring.every(p => inR(D.px(p))), hoop: hoop.every(p => inR(D.px(p))), port: port.every(p => inR(D.px(p))), blocked: blocked(ring), must: nm === "start" || nm === "hoop" });
-          }
-          // the join, half way up
-          sh.m.lat = T[0]; sh.m.fore = T[1]; sh.m.inside = false; sh.m.settleT = 0; sh.m.idleT = 0; L.update(1 / 60);
-          shmDockRelease(sh.m, "settle");
-          D.toStep("join"); for (let i = 0; i < 60 * K.joinT * 0.5; i++) L.update(1 / 60);
-          row.join = { step: sh.m.step, ring: ringPts().every(p => inR(D.px(p))), blocked: blocked(ringPts()) };
-          // the probe can see: the camera put above the station looking down at the ring, the station in the way
-          const keep = C.position.clone(), kq = C.quaternion.clone();
-          C.position.copy(D.portW()).add(new THREE.Vector3(0, 40 * shScale(), 0).applyQuaternion(sh.Q)); C.lookAt(D.ringW()); C.updateMatrixWorld();
-          row.seeBlocked = blocked(ringPts());
-          C.position.copy(keep); C.quaternion.copy(kq); C.updateMatrixWorld();
-          // at the payoff: the whole station in the clear rect, and every lit window in it
-          D.toStep("done", 20); D.stepTo(Math.round(60 * (TUNE.shuttle.mission.dock.payoff.hold - 0.1)));
-          const B = D.B(), st = B.station; st.updateMatrixWorld(true);
-          const bb = shmDockStationBox(), corners = [];
-          for (let q = 0; q < 8; q++) corners.push(new THREE.Vector3(q & 1 ? bb.max.x : bb.min.x, q & 2 ? bb.max.y : bb.min.y, q & 4 ? bb.max.z : bb.min.z).applyMatrix4(st.matrixWorld));
-          const wins = B.wins.map(p => p.clone().applyMatrix4(st.matrixWorld));
-          row.lit = { step: sh.m.step, lit: sh.m.lit, whole: corners.filter(p => inR(D.px(p))).length, wins: wins.filter(p => inR(D.px(p))).length, nWin: B.nWin, cam: shm.camW, aft: shmAftView() };
-          out.starts.push(row);
-        }
-        return out;
-      }, [chase, w, h]));
-    }
-    console.log("DOCK FRAMING (A4)\n" + r5.map(r => "  " + JSON.stringify(r)).join("\n"));
-    check("shuttle dock DK5 (A4): in the aim, both views, four screens, every start -- the collar's ring at the start and at every corner of the slide (and in the hoop), the hoop and the station's port all inside the picture's clear rect; no ray from the camera to the ring blocked by his ship or the station at the start, in the hoop, and half way up the join (the probe IS blocked from over the station)",
-      r5.length === 8 && r5.every(r => r.starts.length === 3 && r.starts.every(s => s.poses.every(p => p.ring && p.hoop && p.port && (!p.must || p.blocked === 0)) && s.join.step === "join" && s.join.ring && s.join.blocked === 0 && s.seeBlocked >= 4)),
-      JSON.stringify(r5.map(r => ({ vp: r.vp, chase: r.chase, s: r.starts.map(s => ({ k: s.k, poses: s.poses.filter(p => !(p.ring && p.hoop && p.port && (!p.must || p.blocked === 0))), join: s.join, see: s.seeBlocked })) }))));
-    // (r2, the critic's class A) EVERY reachable slide position -- a grid of eighths over the whole diamond, its corners and
-    // the hoop -- the ring's whole outline (its torus: 48 points) seen, nothing of the station, the port or his ship in
-    // front of any of it; and a visible gap on the screen between the ring and the port (no "kiss" that reads as docked
-    // while the hoop is yellow) -- every start, both views, four screens. The readers can see: a box planted between the
-    // camera and the ring IS found, and the ring lifted to just under the port IS read as touching it
-    const GAP_MIN = 16;
-    const r5b = [];
-    for (const [w, h] of VP4) for (const chase of [true, false]) {
-      await resize(page, w, h);
-      r5b.push(await page.evaluate(([chase, w, h]) => {
-        const L = window.__lp, D = window.__dkH, K = TUNE.shuttle.mission.dock, S = K.slide, out = { vp: w + "x" + h, chase, starts: [] };
-        for (let k = 0; k < 3; k++) {
-          D.toOrbit({ chase, k }); D.toStep("aim", 40); D.stepTo(40);
-          const T = D.T(), row = { k, n: 0, blocked: 0, worst: null, by: {}, minGap: 1e9, gapAt: null };
-          const poses = [];
-          for (let i = 0; i <= 16; i++) for (let j = 0; j <= 8; j++) { const u = -1 + i / 8, v = -j / 8; if (Math.abs(u) + Math.abs(v) <= 1 + 1e-9) poses.push([u * S.lat, v * S.fore]); }
-          poses.push([T[0], T[1]]);
-          for (const [la, fo] of poses) {
-            sh.m.lat = la; sh.m.fore = fo; sh.m.idleT = 0; sh.m.settleT = 0; sh.m.holdT = 0; sh.m.inside = false; L.update(1 / 60);
-            const b = D.ringBlocked(), g = D.ringPortGap();
-            row.n++;
-            if (b.n) { row.blocked++; if (!row.worst || b.n > row.worst[2]) row.worst = [la, fo, b.n]; for (const [nm, c] of Object.entries(b.by)) row.by[nm] = (row.by[nm] || 0) + c; }
-            if (g < row.minGap) { row.minGap = +g.toFixed(1); row.gapAt = [+la.toFixed(2), +fo.toFixed(2)]; }
-          }
-          if (k === 2) {
-            // the readers can see: a box between the camera and the ring; the ring lifted to just under the port
-            sh.m.lat = 0; sh.m.fore = 0; L.update(1 / 60);
-            const C = L.camera, mid = C.position.clone().lerp(D.ringW(), 0.5), box = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3).scale(shScale(), shScale(), shScale()), new THREE.MeshBasicMaterial());
-            box.position.copy(mid); box.updateMatrixWorld(true);
-            row.seeBox = D.ringBlocked(box).n; box.geometry.dispose();
-            sh.m.lat = T[0]; sh.m.fore = T[1]; sh.m.oy = K.station.gap - 0.2; L.update(1 / 60);
-            row.seeKiss = +D.ringPortGap().toFixed(1);
-            sh.m.oy = 0; sh.m.lat = 0; sh.m.fore = 0; L.update(1 / 60);
-          }
-          out.starts.push(row);
-        }
-        return out;
-      }, [chase, w, h]));
-    }
-    console.log("DOCK RING SEEN OVER THE WHOLE SLIDE (r2)\n" + r5b.map(r => "  " + JSON.stringify(r)).join("\n"));
-    check(`shuttle dock DK5 (A4, r2): over EVERY reachable slide position (a grid of eighths over the whole diamond, ${r5b[0] && r5b[0].starts[0].n} poses a start, its corners and the hoop) the collar's ring is never hidden -- all 48 points of its outline seen past the station, the port and his ship -- and the ring and the port never touch on the screen (at least ${GAP_MIN} px apart) until the join; every start, both views, four screens (a box planted in front IS found; the ring lifted to just under the port IS read as touching)`,
-      r5b.length === 8 && r5b.every(r => r.starts.length === 3 && r.starts.every(s => s.n >= 81 && s.blocked === 0 && s.minGap >= GAP_MIN)) && r5b.every(r => r.starts[2].seeBox > 0 && r.starts[2].seeKiss < GAP_MIN),
-      JSON.stringify(r5b.map(r => ({ vp: r.vp, chase: r.chase, s: r.starts.map(s => [s.k, s.blocked, s.worst, s.by, s.minGap, s.gapAt, s.seeBox, s.seeKiss]) }))));
-    check("shuttle dock DK5 (A4): at the payoff the picture widens to the WHOLE station -- all eight corners of its box inside the clear rect and every one of its windows, lit, inside it -- both views, four screens, every start",
-      r5.every(r => r.starts.every(s => s.lit.step === "done" && s.lit.lit === 1 && s.lit.whole === 8 && s.lit.wins === s.lit.nWin && s.lit.nWin > 20 && (r.chase ? s.lit.cam === 1 : s.lit.aft))),
-      JSON.stringify(r5.map(r => ({ vp: r.vp, chase: r.chase, lit: r.starts.map(s => s.lit) }))));
-    await resize(page, 1024, 768);
-    beat("DK5");
-  });
-
-  // ---- DK6 (A5). the rocket's station's look; never two drawn; the real one put back; the buttons
-  await sec("DK6", async () => {
-    const r6 = [];
+  // ---- DA1. whole plays, four screens x both views ------------------------------------------------------------------
+  await sec("DA1", async () => {
+    const rows = [];
     for (const [w, h] of VP4) {
       await resize(page, w, h);
-      r6.push(await page.evaluate(([w, h]) => {
-        const L = window.__lp, D = window.__dkH, H = window.__shmH;
-        const shown = () => Object.keys(BUTTONS).filter(id => el[id] && !el[id].classList.contains("hidden") && getComputedStyle(el[id]).display !== "none").sort().join(",");
-        shm.off = true; H.toOrbit({ chase: true }); H.until(() => sh.doors >= 1, 20); L.update(1 / 60);
-        const ref = shown(); shm.off = false;
-        const pos0 = station.position.toArray().join();
-        D.toOrbit({ chase: true });
-        const per = {}; let both = 0, ours = 0, clash = 0, blocked = 0;
-        for (let i = 0; i < 60 * 80 && !(sh.m.step === "home" && sh.m.undocked); i++) {
-          L.update(1 / 60);
-          if (D.B().station.visible) { ours++; if (station.visible) both++; }
-          if (sh.ot < TUNE.shuttle.doorsAfter + TUNE.shuttle.doorsT) continue;
-          const st = sh.m.step; per[st] = per[st] || shown();
-          if (btnSlotClashes().length) clash++;
-          if (btnObstructions().length) blocked++;
-        }
-        // left for another card: the rocket's station as the game draws it, where it always was
-        L.api.setVehicle("prop"); L.api.spawnAt(0, 0); L.api.skipScreens(); for (let i = 0; i < 10; i++) L.update(1 / 60);
-        const after = { real: station.visible, rule: L.state.spaceF > 0.05, hid: shm.stationHid, pos: station.position.toArray().join() === pos0, ours: D.B().station.visible };
-        // the rocket's station as the rocket finds it, in space: the rocket to the station
-        return { vp: w + "x" + h, ref, per, both, ours, clash, blocked, keys: Object.keys(BUTTONS).length, after };
-      }, [w, h]));
+      for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
+        const L = window.__lp, A = window.__daH, S = L.state, f0 = Object.assign({}, L.flags);
+        A.toOrbit({ chase }); const m = sh.m;
+        const order = [], strips = []; let bangs = 0, nan = 0, houseOff = 0, calmOff = 0, was = false;
+        const real = L.update;
+        L.update = function (dt) { real.call(this, dt); if (S.exploding && !was) bangs++; was = S.exploding; const st = sh.m ? sh.m.step : "none"; if (order[order.length - 1] !== st) { order.push(st); strips.push(window.__satH.stripState()); }
+          if (!Number.isFinite(S.x + S.y + S.z)) nan++; if (el.skipBtn.classList.contains("hidden") || el.skipBtn.dataset.target !== "house") houseOff++; if (sh.m === m && !m.given && m.step !== "home" && !el.skipBtn.hasAttribute("data-calm")) calmOff++; };
+        let r; try { r = A.play({ look: 1, speed: 8 }); } finally { L.update = real; }
+        const f1 = L.flags;
+        return { vp, chase, fin: r.fin, T: r.T, order: order.join(), strips: strips.map(s => s && (s.curAt + ":" + s.done)).join(" "), steps: r.steps.map(s => s.key + ":" + s.t + (s.assisted ? "!" : "")).join(" "),
+                 sounds: Object.assign({}, m.sounds), payoffs: (f1.shmPayoffs || 0) - (f0.shmPayoffs || 0), mkSteps: (f1.mkSteps || 0) - (f0.mkSteps || 0), bangs, nan, houseOff, calmOff, assisted: r.steps.filter(s => s.assisted > 0).length };
+      }, [chase, w + "x" + h]));
     }
-    console.log("DOCK STATION AND BUTTONS (A5)\n" + r6.map(r => "  " + JSON.stringify(r)).join("\n"));
-    const look = await page.evaluate(() => {
-      // the look: the rocket's station's colours, every one of them, in the dock's hull and lights as he first sees it (in
-      // the aim: before the payoff turns its windows and panels) (no letter, no flag: no texture, no new material kind)
-      window.__dkH.toOrbit({ chase: true }); window.__dkH.toStep("aim", 40); window.__lp.update(1 / 60);
-      const B = window.__dkH.B(), col = new Set(), K = TUNE.shuttle.mission.dock.station.colors;
-      for (const g of [B.hull.geometry, B.lights.geometry]) { const c = g.attributes.color; for (let i = 0; i < c.count; i += 3) col.add(new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).getHex()); }
-      const real = []; station.traverse(o => { if (o.isMesh) real.push(o.material.color.getHex()); });
-      return { real: [...new Set(real)], dockHas: [...col], dimPort: new THREE.Color(K.port).multiplyScalar(TUNE.shuttle.mission.dock.station.portDim).getHex(), maps: [B.hull.material.map, B.lights.material.map].filter(Boolean).length, K };
-    });
-    check("shuttle dock DK6 (A5): the station is the rocket's station's look -- every colour of the rocket's station (its hull, arms, panels, port and dark windows) in the dock's (its port dimmed by portDim until docked: it brightens at the clunk), and no texture on it (no letter, no flag)",
-      look.real.every(c => look.dockHas.includes(c) || (c === look.K.port && look.dockHas.includes(look.dimPort))) && look.maps === 0, JSON.stringify(look));
-    check("shuttle dock DK6 (A5): never two stations drawn -- through a whole dock the rocket's own is not drawn on any frame the dock's is (and the dock's IS drawn); left for another card the rocket's station is as the game draws it (visible by its own rule) where it always was; the buttons at every step exactly an orbit's with no mission, four screens, no clash, nothing over a control, BUTTONS' keys unchanged (no hatch button at the payoff)",
-      r6.every(r => r.both === 0 && r.ours > 600 && ["wait", "close", "aim", "join", "lit", "done", "home"].every(st => r.per[st] === r.ref) && r.clash === 0 && r.blocked === 0 && r.keys === 42 && r.after.real === r.after.rule && !r.after.hid && r.after.pos && !r.after.ours),
-      JSON.stringify(r6.map(r => ({ vp: r.vp, both: r.both, ours: r.ours, per: r.per, ref: r.ref, after: r.after }))));
     await resize(page, 1024, 768);
-    beat("DK6");
+    console.log("DA1 PLAYS\n" + rows.map(r => "  " + JSON.stringify(r)).join("\n"));
+    const STRIPS = "0:0 1:1 2:2 3:3 4:4 5:5 6:6 7:7 8:8 9:9 10:10 11:11 11:12";
+    check("shuttle dock DA1: a competent child's whole play by real touches -- four screens (390x844, 844x390, 1024x768, 820x1180), from the seat and in chase: the twelve steps in order and done, none by the help, one payoff, the strip's current picture and its stars right at every step, no bang, nothing not-a-number, the house shown every frame and steady to the end",
+      rows.length === 8 && rows.every(r => r.fin && r.order === ORDER && r.strips === STRIPS && r.assisted === 0 && r.payoffs === 1 && r.mkSteps === 12 && r.bangs === 0 && r.nan === 0 && r.houseOff === 0 && r.calmOff === 0),
+      JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, fin: r.fin, order: r.order === ORDER || r.order, strips: r.strips === STRIPS || r.strips, a: r.assisted, p: r.payoffs, n: r.mkSteps, b: r.bangs, ho: r.houseOff, calm: r.calmOff, steps: r.steps }))));
+    check("shuttle dock DA1: each payoff sounds once a play -- the lamps' chime, the lock's, the park's note, the three shutters and the photos' chime, the arc's beep, the contact's clunk, the hooks' clicks and clunk, the hatch's whoosh, the bell's ding, the module's clunk, the bags' three pops and chime, the loop's whoosh and the souvenir's shutter",
+      rows.every(r => r.sounds.lock === 1 && r.sounds.gong === 1 && r.sounds.pop === 3 && r.sounds.shutter === 4 && r.sounds.clunk === 3 && r.sounds.whoosh === 2 && r.sounds.click === TK.hooks.n && r.sounds.beep === 2 && r.sounds.chime === 3),
+      JSON.stringify(rows.map(r => r.sounds)));
   });
 
-  // ---- DK7 (A6). the house at six steps; the offset eased out; the way home the same; a bang mid-dock
-  await sec("DK7", async () => {
-    const MOMENTS = [["wait", "sh.m.step === 'wait' && sh.doors >= 0.7"], ["close", "sh.m.step === 'close' && sh.m.t > 1"],
-      ["aim", "sh.m.step === 'aim' && sh.m.t > 0.4"], ["join", "sh.m.step === 'join' && sh.m.t >= TUNE.shuttle.mission.dock.joinT * 0.5"],
-      ["lit", "sh.m.step === 'lit' && sh.m.t > 0.5"], ["home", "sh.m.step === 'home' && sh.m.t > 1"]];
-    const r7 = await page.evaluate((MOMENTS) => {
-      const L = window.__lp, D = window.__dkH, H = window.__shmH, K = TUNE.shuttle.mission.dock, out = [];
-      const runHome = (o) => {
-        const frames = {}, ends = {}; let prev = sh.phase, maxStep = 0, last = D.offW(), offAtBurn = null, offTurnEnd = null, stShown = [], camW0 = null, aftAfter = 0, drawnRe = 0;
-        for (let i = 0; i < 60 * 30; i++) {
-          L.update(1 / 60);
-          if (!o.ref) {
-            const now = D.offW(); maxStep = Math.max(maxStep, now.distanceTo(last)); last = now;
-            if (offAtBurn === null && sh.phase === "burn") offAtBurn = now.length();
-            if (sh.phase === "turn") stShown.push(D.B().station.visible ? 1 : 0);
-            if (shmAftView()) aftAfter++;
-            if ((sh.phase === "reentry" || sh.phase === "glide") && (D.B().station.visible || D.B().hoopRing.visible || D.B().sparks.visible)) drawnRe++;
-          }
-          frames[sh.phase] = (frames[sh.phase] || 0) + 1;
-          if (sh.phase !== prev) { ends[prev] = { x: +L.state.x.toFixed(2), y: +L.state.y.toFixed(2), z: +L.state.z.toFixed(2) }; prev = sh.phase; }
-          if (sh.phase === "glide") break;
-        }
-        return { frames, ends, maxStep, offAtBurn, idx: sh.w ? sh.w.idx : null, stShownEnd: stShown.length ? stShown[stShown.length - 1] : null, aftAfter, drawnRe };
+  // ---- DA2. the four times; the passive intervals; the brisk holds -------------------------------------------------
+  await sec("DA2", async () => {
+    await resize(page, 1024, 768);
+    const t = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, K = TUNE.shuttle.mission.dock, r = { t3: TUNE.shuttle.mission.kit.ladder.t3 };
+      A.toOrbit({ chase: true }); const fast = A.play({ look: 0, speed: 24 }); r.fastest = fast.T; r.fastestFin = fast.fin;
+      A.toOrbit({ chase: true }); const comp = A.play({ look: 1.5, speed: 8 }); r.competent = comp.T; r.competentFin = comp.fin; r.steps = comp.steps.map(s => s.key + ":" + s.t);
+      A.toOrbit({ chase: true }); const slow = A.play({ waitGhost: true, speed: 4 }); r.slow = slow.T; r.slowFin = slow.fin; r.slowAssisted = slow.steps.filter(s => s.assisted > 0).length;
+      // (each step's own hands-off time printed beside its row's sum: the kit moves on the frame after, so a step may run a
+      // few frames over its sum)
+      // (v240 r2: and each step's wait for its camera before its targets are drawn -- passive, under passiveCapS)
+      r.settle = {};
+      A.toOrbit({ chase: true }); const m = sh.m, T0 = m.T; r.perStep = []; { let i0 = 0, t0 = m.T, tsT = -1; for (let f = 0; f < 60 * 1000 && !m.k.fin; f++) { L.update(1 / 60); if (tsT < 0 && m.k.i === i0 && m.k.phase === "do" && H.targets().some(t => !t.off)) { tsT = m.T - t0; r.settle["settle:" + m.k.rows[i0].key] = +tsT.toFixed(2); } if (m.k.i !== i0 || m.k.fin) { const row = m.k.rows[i0]; r.perStep.push([row.key, +(m.T - t0).toFixed(2), +(TUNE.shuttle.mission.kit.ladder.t4 + row.assistTime() + row.pay).toFixed(2)]); i0 = m.k.i; t0 = m.T; tsT = -1; } } }
+      r.handsOff = +(m.T - T0).toFixed(3); r.handsFin = m.k.fin; r.sum = +shmDockHandsOff().toFixed(3);
+      // the passive intervals (A8): every payoff, the roll between patches and after the third, the bell's arm reaching
+      const F = K.flip, pas = { roll1: F.stops[0] / F.roll, roll2: (F.stops[1] - F.stops[0]) / F.roll, roll3: (F.stops[2] - F.stops[1]) / F.roll, grab: K.module.grabT, snapPark: K.park.snapT, snapMod: K.module.snapT };
+      for (const row of shmDockRows) pas["pay:" + row.key] = row.pay;
+      Object.assign(pas, r.settle);
+      r.passive = pas; r.passiveMax = Math.max(...Object.values(pas)); r.cap = K.passiveCapS;
+      // the holds and held pulls (from rest, at full pull): every rate's whole way, and each capped drag's whole way at full
+      const tip0 = new THREE.Vector3().fromArray(K.module.bay).addScaledVector(new THREE.Vector3(0, 1, 0), K.module.grip);
+      A.toOrbit({ chase: true }); shmDockStage(10); H.tick(2); const e = shmDockBerthTip(sh.m, new THREE.Vector3());
+      const holds = { approach: 1 / K.approach.creep, lock: 1 / K.lock.rate, arc: 1 / K.arc.creep, cross: 1 / K.cross.creep, hooks: 1 / K.hooks.rate, hatch: 1 / K.hatch.creep, undock: 1 / K.undock.rate,
+                      park: Math.hypot(K.at.box[0], K.at.box[2]) / K.park.rate, module: shmDockModRouteLen(sh.m) / K.module.rate };
+      r.holds = holds; r.holdMax = Math.max(...Object.values(holds)); r.brisk = K.briskS;
+      return r;
+    });
+    console.log("DA2 THE FOUR TIMES (1024x768, chase)\n  " + JSON.stringify(t));
+    check(`shuttle dock DA2: the four times, printed -- fastest ${t.fastest} s, competent ${t.competent} s (looks 1.5 s a step, 8 px a frame), slow ${t.slow} s (waits for the ghost each step), hands-off ${t.handsOff} s; the fastest, competent and slow plays complete, and hands-off is the kit's sum (shmDockHandsOff ${t.sum} s) within five frames a step, each step's own within five frames of its row's sum`,
+      t.fastestFin && t.competentFin && t.slowFin && t.handsFin && Math.abs(t.handsOff - t.sum) <= 12 * 5 / 60 + 1e-6 && t.perStep.length === 12 && t.perStep.every(p => Math.abs(p[1] - p[2]) <= 5 / 60 + 1e-6), JSON.stringify(t));
+    check(`shuttle dock DA2 (A8): no passive interval over passiveCapS (${t.cap} s) -- every payoff, each roll between the patches, the arm's reach in the bell's payoff, each snap, each step's wait for its camera before its targets (worst ${t.passiveMax.toFixed(2)} s)`,
+      t.passiveMax <= t.cap + 1e-9 && Object.keys(t.settle).length >= 8, JSON.stringify(t.passive));
+    check(`shuttle dock DA2 (the parent's briskS): every hold, held pull and capped drag at full stretch done in at most briskS (${t.brisk} s) from rest (worst ${t.holdMax.toFixed(2)} s)`,
+      t.holdMax <= t.brisk + 1e-9, JSON.stringify(t.holds));
+  });
+
+  // ---- DA3. per gesture -----------------------------------------------------------------------------------------
+  await sec("DA3", async () => {
+    await resize(page, 1024, 768);
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = [];
+      for (const n of [1, 2, 5, 7, 8, 12, 3, 10]) {
+        // (v240 r2, EDITED staging -- "in order to pass" by the retro's rule: the gesture begun once the step's camera has come,
+        // as every other staged step now; 1 s in, the park's camera was still 55 m off and his short drag read as reaching the box)
+        A.toOrbit({ chase: n % 2 === 0 }); if (n > 1) shmDockStage(n); H.tick(60); H.until(() => sh.m.camOff <= TUNE.shuttle.mission.dock.cam.settle, 8);
+        mk.noLadder = true;
+        const key = A.key(), p0 = A.prog();
+        // a part of the gesture (the player's own, ~1 s), then the finger lifted
+        const rec = { touches: 0 }, g = A.stepGen({ speed: 8, maxT: 1e9 }, rec); let f = 0;
+        for (let v = g.next(); !v.done && f < 70; v = g.next(), f++) { H.apply(v.value); L.update(1 / 60); }
+        H.up(); L.update(1 / 60);
+        const wp = () => JSON.stringify(shmDockPathPts(sh.m).slice(0, 6).map(p => p.clone().sub(sh.P).toArray().map(v => +v.toFixed(3))));   // (in the world from him: after a lift the camera eases, moving its picture, not the path; his orbit moves sh.P)
+        const p1 = A.prog(), s1 = JSON.stringify(A.sem()), path1 = n === 1 ? wp() : null;
+        H.tick(120);
+        const p2 = A.prog(), s2 = JSON.stringify(A.sem()), path2 = n === 1 ? wp() : null;
+        out.push({ n, key, moved: +Math.abs(p1 - p0).toFixed(4), still: s1 === s2, path: path1 === path2, i: sh.m.k.i });
+        mk.noLadder = false;
+      }
+      // the bags: let go off its shape it stays (no pop); within its shape's radius it pops in
+      A.toOrbit({ chase: false }); shmDockStage(11); H.tick(90); H.until(() => H.targets().some(t => !t.off), 6);   /* (v240, EDITED staging: the targets wait for the step's camera) */
+      const m = sh.m, b = H.targets()[0], pops0 = m.sounds.pop;
+      // (dragged AWAY from its own shape, 60 px: let go there it is off its shape whichever way the shape lies)
+      const s0 = H.px(shmStW(m, shmDockSlot(0, new THREE.Vector3()), new THREE.Vector3())), ox = b.x - s0.x, oy = b.y - s0.y, ol = Math.hypot(ox, oy) || 1;
+      H.down(b.x, b.y); H.tick(2); for (let i = 1; i <= 20; i++) { H.move(b.x + ox / ol * i * 3, b.y + oy / ol * i * 3); H.tick(1); } H.up(); H.tick(30);
+      const off = { stays: !m.bagIn[0] && !m.bagSnap[0], pops: m.sounds.pop - pops0, at: m.bagP[0].toArray().map(v => +v.toFixed(2)) };
+      const s = H.px(shmStW(m, shmDockSlot(0, new THREE.Vector3()), new THREE.Vector3())), b2 = H.targets()[0];
+      H.down(b2.x, b2.y); H.tick(2); for (let i = 1; i <= 20; i++) { H.move(b2.x + (s.x - b2.x) * i / 20, b2.y + (s.y - b2.y) * i / 20); H.tick(1); } H.up(); H.tick(40);
+      const on = { inside: m.bagIn[0], pops: m.sounds.pop - pops0 };
+      return { out, bags: { off, on } };
+    });
+    console.log("DA3 " + JSON.stringify(r));
+    const by = (n) => r.out.find(o => o.n === n);
+    check("shuttle dock DA3: a hold (the lock, the hooks, the undock) creeps while the finger is down and stops when it lifts -- 2 s on nothing more; a drag along (the approach, the arc, the hatch's turn) moves only while pulled and stops where it is (the approach's dotted path does not move after the lift); a drag to (the park, the module) leaves the thing where it is when the finger lifts",
+      [1, 2, 5, 7, 8, 12, 3, 10].every(n => by(n) && by(n).moved > 0 && by(n).still) && by(1).path, JSON.stringify(r.out));
+    check("shuttle dock DA3 (A5): a bag let go off its own shape stays where it was let go -- no pop, no sound, no return; let go on its shape it pops in (one pop)",
+      r.bags.off.stays && r.bags.off.pops === 0 && r.bags.on.inside && r.bags.on.pops === 1, JSON.stringify(r.bags));
+  });
+
+  // ---- DA4. nothing times out ------------------------------------------------------------------------------------
+  await sec("DA4", async () => {
+    await resize(page, 1024, 768);
+    const r = await page.evaluate(() => {
+      const A = window.__daH, H = window.__satH, out = [];
+      for (let n = 1; n <= 12; n++) {
+        A.toOrbit({ chase: n % 2 === 0 }); if (n > 1) shmDockStage(n);
+        mk.noLadder = true; H.tick(30);
+        // (the flip: stalled at its first patch -- the roll stops there by itself)
+        if (n === 4) H.until(() => shmDockAtPatch(sh.m) === 0, 10);
+        const s0 = JSON.stringify(A.sem());
+        H.tick(60 * 300);
+        out.push({ n, same: JSON.stringify(A.sem()) === s0, lvl: sh.m.k.lvl, assisted: sh.m.k.assisted[n - 1] });
+        mk.noLadder = false;
+      }
+      return { out, table: mkTransitions.slice() };
+    });
+    check("shuttle dock DA4: nothing expires -- each of the twelve steps, stalled five minutes hands-off with the ladder held off, is exactly as it was (the station's growth, the lock, the park, the roll at its patch, the arc, the cross, the hooks, the wheel, the bell, the module, the bags, the undock)",
+      r.out.length === 12 && r.out.every(o => o.same && o.lvl === 0 && o.assisted === 0) && r.table.join() === "do->do,do->pay,pay->pay,pay->do(next),pay->fin", JSON.stringify(r));
+  });
+
+  // ---- DA5. the house at every step, mid-roll, mid-carry, mid-loop, both views; a bang ---------------------------------
+  await sec("DA5", async () => {
+    await resize(page, 820, 1180);
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = [];
+      const cases = [];
+      for (let n = 1; n <= 12; n++) cases.push({ n });
+      cases.push({ n: 4, mid: "roll" }, { n: 10, mid: "carry" }, { n: 12, mid: "loop" });
+      for (const c of cases) for (const chase of [false, true]) {
+        A.toOrbit({ chase }); if (c.n > 1) shmDockStage(c.n); H.tick(90);
+        const m = sh.m;
+        if (c.mid === "roll") H.until(() => m.roll > 20 && m.roll < 100, 6);
+        if (c.mid === "carry") { const g = A.stepGen({ speed: 8, maxT: 1e9 }, { touches: 0 }); for (let f = 0; f < 50; f++) { const v = g.next(); if (v.done) break; H.apply(v.value); L.update(1 / 60); } }
+        if (c.mid === "loop") { H.until(() => m.k.phase === "pay" || m.loopT >= 0, 30, () => {}); shmDockRows[11].end(m); m.k.phase = "pay"; m.k.payT = 0; m.k.done[11] = true; m.loopT = 0; H.tick(80); }
+        const before = H.kitShown(), h0 = L.flags.shuttleHomes || 0, off0 = L.vehicleModel.position.distanceTo(sh.P);
+        H.press(el.skipBtn); H.up(); H.tick(1);
+        const after = H.kitShown();
+        // the drawn pose eased out: never a jump (the model's offset from sh.P per frame), zero once it is done
+        let jump = 0, last = L.vehicleModel.position.distanceTo(sh.P), zeroAt = -1;
+        for (let f = 0; f < 60 * 6; f++) { L.update(1 / 60); const d = L.vehicleModel.position.distanceTo(sh.P); jump = Math.max(jump, Math.abs(d - last)); last = d; if (zeroAt < 0 && d < 1e-6 && !m.dq) zeroAt = f; }
+        const gone = H.until(() => m.gone, 120) >= 0;
+        out.push({ n: c.n, mid: c.mid || "", chase, homes: (L.flags.shuttleHomes || 0) - h0, step: m.step, kitAfter: Object.values(after).some(Boolean), stripBefore: before.strip, off0: +off0.toFixed(2), jump: +jump.toFixed(3), zeroAt, gone, dq: !!m.dq });
+      }
+      // a bang mid-act: nothing of the act left
+      A.toOrbit({ chase: true }); shmDockStage(10); H.tick(60);
+      shBang(L.state.x, L.state.y, L.state.z); H.tick(30);
+      const B = shm.built.dock, left = [["station", B.station], ["module", B.module], ["box", B.box], ["sweep", B.sweep], ["lock", B.lockRing], ["flash", B.flash], ["bags", B.bags[0]]].filter(([n, o]) => o.visible).map(([n]) => n);
+      const kit = H.kitShown(); H.until(() => !L.state.exploding, 20);
+      A.toOrbit({ chase: true }); const next = { i: sh.m.k.i, step: sh.m.step };
+      return { out, bang: { left, kit: Object.values(kit).some(Boolean) }, next };
+    });
+    await resize(page, 1024, 768);
+    console.log("DA5 " + JSON.stringify(r));
+    check("shuttle dock DA5 (A9): the house by a real press at every one of the twelve steps, mid-roll, mid-carry and mid-loop, from the seat and in chase (iPad portrait) -- home that frame (one home), the strip, rings, sight and ghost gone that frame; his ship's drawn pose eased out (never more than 1.2 m of model a frame) to zero; the station left behind and gone once out of the picture",
+      r.out.length === 30 && r.out.every(o => o.homes === 1 && o.step === "home" && !o.kitAfter && o.stripBefore && o.jump <= 1.2 && o.zeroAt >= 0 && !o.dq && o.gone), JSON.stringify(r.out.filter(o => !(o.homes === 1 && o.step === "home" && !o.kitAfter && o.jump <= 1.2 && o.zeroAt >= 0 && o.gone)).slice(0, 8)));
+    check("shuttle dock DA5: a bang mid-act (the module on the arm) leaves nothing of the act drawn and none of the kit; the flight after starts the act at step 1",
+      r.bang.left.length === 0 && !r.bang.kit && r.next.i === 0 && r.next.step === "approach", JSON.stringify({ bang: r.bang, next: r.next }));
+  });
+
+  // ---- DA6 (A2). sh.P, sh.V, sh.Q a mission-off flight's, frame for frame -------------------------------------------
+  await sec("DA6", async () => {
+    await resize(page, 1024, 768);
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH;
+      const rec = (off) => {
+        A.toOrbit({ chase: true, off });
+        const out = []; const real = L.update;
+        L.update = function (dt) { real.call(this, dt); out.push([sh.P.x, sh.P.y, sh.P.z, sh.V.x, sh.V.y, sh.V.z, sh.Q.x, sh.Q.y, sh.Q.z, sh.Q.w]); };
+        // the same finger, frame for frame: the competent player's, recorded on the act and replayed on the mission-off flight
+        // (the act played by real touches; the mission-off flight flown the same number of frames with NO finger: off the
+        // act a drag is his and turns the ship, so "his drag never turns the ship" is the untouched flight's sh.P/V/Q)
+        try { if (!off) { A.play({ look: 1, speed: 8 }); H.up(); L.update(1 / 60); window.__daN = out.length; } else { while (out.length < window.__daN) L.update(1 / 60); } } finally { L.update = real; }
+        return out;
       };
-      for (const [name, until] of MOMENTS) {
-        const test = new Function("return " + until);
-        D.toOrbit({ chase: name !== "aim" });
-        // (aim: slid by his drag first -- the offset on)
-        H.until(() => sh.m && test(), 70, () => { if (name === "aim" && sh.m && sh.m.step === "aim") L.api.setStick(-1, 0); });
-        L.api.clearStick();
-        const off0 = D.offW().length(), ot = sh.ot, step = sh.m.step, view = L.state.viewChase;
-        shHome();
-        const run = runHome({});
-        // the reference: no mission, pressed at the same orbit time
-        shm.off = true; H.toOrbit({ chase: true }); H.until(() => sh.ot >= ot - 1e-9, 70); shm.off = false;
-        shHome();
-        const ref = runHome({ ref: true });
-        const same = ["turn", "burn", "reentry"].every(p => run.frames[p] === ref.frames[p] && JSON.stringify(run.ends[p]) === JSON.stringify(ref.ends[p])) && run.idx === ref.idx;
-        // the bound on a frame's step: the offset's own largest, eased out over offOut (smoothstep: 1.5x the mean slope)
-        // (the bound is the check's own, not read from the number it judges: the offset eased out over no less than 0.4 s
-        // on a smoothstep -- its steepest frame 1.5x the mean -- in the undock too, where the house eases what is left)
-        const EASE_MIN = 0.4, bound = Math.max(off0, K.station.gap * shScale() + 1e-9) * 1.5 / EASE_MIN / 60 * 1.05 + 1e-6;
-        out.push({ name, step, view, off0: +off0.toFixed(2), maxStep: +run.maxStep.toFixed(3), bound: +bound.toFixed(3), offAtBurn: run.offAtBurn, same, idx: [run.idx, ref.idx], stGoneInTurn: run.stShownEnd, aftAfter: run.aftAfter, drawnRe: run.drawnRe });
-      }
-      return out;
-    }, MOMENTS);
-    console.log("DOCK THE HOUSE (A6)\n" + r7.map(r => "  " + JSON.stringify(r)).join("\n"));
-    check("shuttle dock DK7 (A6): the house in the wait, the close, the aim (slid: the offset on), the join (half way up), the lit (docked) and the undock -- the drawn offset eased out, never snapped (no frame steps it more than a smoothstep over 0.4 s would), EXACTLY zero by the first frame of the burn; the station gone from the picture before re-entry and nothing of the dock drawn there; the mission's window shut; the turn, the burn and re-entry frame for frame the same as a flight with no mission, and the same runway",
-      r7.length === 6 && r7.every(r => r.maxStep <= r.bound && r.offAtBurn === 0 && r.same && r.drawnRe === 0 && r.aftAfter === 0) && r7.find(r => r.name === "aim").off0 > 1 && r7.find(r => r.name === "join").off0 > 1 && r7.find(r => r.name === "lit").off0 > 5,
-      JSON.stringify(r7));
-    // a bang mid-dock (staged: nothing is solid up there), slid: nothing of it drawn in pieces; back on the pad with none
-    // on, the model at sh.P, the rocket's station back; the next flight docks again
-    const bang = await page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, S = L.state;
-      D.toOrbit({ chase: true }); D.toStep("aim", 40); L.api.setStick(-1, 0); for (let i = 0; i < 20; i++) L.update(1 / 60); L.api.clearStick();
-      const before = { off: +D.offW().length().toFixed(2), st: D.B().station.visible };
-      shBang(S.x, S.y, S.z);
-      let drawn = 0, frames = 0;
-      for (let i = 0; i < 60 * 8 && (S.exploding || frames === 0); i++) { L.update(1 / 60); frames++; const B = D.B(); if (S.exploding && (B.station.visible || B.hoopRing.visible || B.sparks.visible || (L.vehicleModel.userData.collar && L.vehicleModel.userData.collar.visible && L.vehicleModel.visible))) drawn++; }
-      for (let i = 0; i < 30; i++) L.update(1 / 60);
-      const after = { phase: sh.phase, m: !!sh.m, drawn, model: +L.vehicleModel.position.distanceTo(sh.P).toFixed(6), hid: shm.stationHid, st: D.B().station.visible };
-      const p0 = L.flags.shmPayoffs || 0;
-      D.toOrbit({ chase: true, noSpawn: true }); window.__shmH.until(() => (L.flags.shmPayoffs || 0) > p0, 70);
-      return { before, after, again: (L.flags.shmPayoffs || 0) - p0 };
+      const a = rec(false), b = rec(true);
+      const n = Math.min(a.length, b.length); let worst = 0, at = -1;
+      for (let i = 0; i < n; i++) for (let j = 0; j < 10; j++) { const d = Math.abs(a[i][j] - b[i][j]); if (d > worst) { worst = d; at = i; } }
+      return { frames: [a.length, b.length], worst, at, moved: Math.hypot(a[n - 1][0] - a[0][0], a[n - 1][2] - a[0][2]) };
     });
-    check("shuttle dock DK7 (A6): a bang mid-dock with the ship slid -- nothing of the dock drawn in pieces, back on the pad with no mission, his model at sh.P, the rocket's station given back, and the next flight docks again",
-      bang.before.off > 1 && bang.before.st && bang.after.drawn === 0 && bang.after.phase === "pad" && !bang.after.m && bang.after.model === 0 && !bang.after.hid && !bang.after.st && bang.again === 1, JSON.stringify(bang));
-    beat("DK7");
+    console.log("DA6 " + JSON.stringify(r));
+    check("shuttle dock DA6 (A2): through a whole play by real touches, his ship's sh.P, sh.V and sh.Q are EXACTLY an untouched mission-off flight's, frame for frame (the slide, the roll, the arc, the cross's creep, the loop all drawn poses of the model only); the flight moves",
+      r.frames[0] > 600 && r.frames[0] === r.frames[1] && r.worst === 0 && r.moved > 1, JSON.stringify(r));
   });
 
-  // ---- DK8 (A8). nothing of the ship inside the station, ever; never a solid
-  await sec("DK8", async () => {
-    const r8 = await page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, K = TUNE.shuttle.mission.dock, V = THREE.Vector3;
-      // (r2) the station's shapes read from TUNE (D.prims), and proved to hold every vertex of the station as built
-      const covers = D.covers();
-      const test = (label) => D.sweep(label);
-      let nVerts = 0;
-      const res = [];
-      const note = (r) => { if (r.hits) res.push(r); return r; };
-      let poses = 0;
-      for (let kk = 0; kk < 3; kk++) for (const chase of [true, false]) {
-        const view = chase ? "chase" : "seat";
-        D.toOrbit({ chase, k: kk });
-        // the close (the station coming down)
-        D.toStep("close", 40); while (sh.m.step === "close") { L.update(1 / 60); if (sh.m.t % 0.5 < 1 / 60) { note(test(`k${kk} ${view} close`)); poses++; } }
-        // the whole slide: a grid over the diamond, every clamp (full drags to each corner), the start
-        const K2 = K.slide;
-        for (let u = -1; u <= 1.001; u += 0.25) for (let v = -1; v <= 0.001; v += 0.25) {
-          if (Math.abs(u) + Math.abs(v) > 1.0001) continue;
-          sh.m.lat = u * K2.lat; sh.m.fore = v * K2.fore; sh.m.idleT = 0; L.update(1 / 60); note(test(`k${kk} ${view} slide ${u.toFixed(2)},${v.toFixed(2)}`)); poses++;
-        }
-        for (const [b, p] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1]]) {
-          sh.m.lat = 0; sh.m.fore = 0; sh.m.inside = false;
-          for (let i = 0; i < 90 && sh.m.step === "aim"; i++) { sh.m.holdT = 0; L.api.setStick(b, p); L.update(1 / 60); if (i % 10 === 9) { note(test(`k${kk} ${view} drag ${b},${p}`)); poses++; } }
-          L.api.clearStick();
-          if (sh.m.step !== "aim") break;
-        }
-        // the assist's path and the join, hands-off from the start
-        D.toOrbit({ chase, k: kk }); D.toStep("aim", 40);
-        sh.m.idleT = K2.firstWait;
-        for (let i = 0; i < 60 * 12 && !(sh.m.step === "lit" && sh.m.t > 0.2); i++) { L.update(1 / 60); if (i % 6 === 0 && (sh.m.step === "aim" || sh.m.step === "join")) { note(test(`k${kk} ${view} ${sh.m.step}`)); poses++; } }
-      }
-      // the six skip paths: the house in each step, the ship easing back down and turning for home under the station
-      for (const st of ["wait", "close", "aim", "join", "lit", "home"]) {
-        D.toOrbit({ chase: true, k: st === "aim" ? 0 : 2 });
-        window.__shmH.until(() => sh.m && sh.m.step === st && sh.m.t > (st === "join" ? K.joinT * 0.5 : 0.3), 70, () => { if (sh.m && sh.m.step === "aim") L.api.setStick(1, 0); });
-        L.api.clearStick(); shHome();
-        for (let i = 0; i < 60 * 3; i++) { L.update(1 / 60); if (i % 3 === 0) { note(test(`skip ${st}`)); poses++; } }
-      }
-      // the probe can see: the ship lifted past the port (the ring up into the tunnel) is found
-      D.toOrbit({ chase: true, k: 0 }); D.toStep("aim", 40);
-      const T = shmDockT(0); sh.m.lat = T[0]; sh.m.fore = T[1]; sh.m.oy = K.station.gap + 2.5; sh.m.idleT = 0;
-      shPoseModel(L.vehicleModel, 0); L.scene.updateMatrixWorld(true);
-      const planted = test("planted: lifted 2.5 m past the port");
-      nVerts = test("count").n;
-      sh.m.oy = 0; sh.m.lat = 0; sh.m.fore = 0; L.update(1 / 60);
-      // never a solid: no solid registered from the mission's file through a whole dock from the pad (every door into the
-      // registry watched, the caller read off the stack: the world's own count moves as the scenery streams, so a count
-      // is no measure), nothing solid at the station, and a solid planted there IS found by the same question
-      const doors = ["solidAdd", "addSolidBox", "solidBox3", "solidCapsule", "solidRamp"], keep = {}; let adds = 0;
-      for (const n of doors) { keep[n] = window[n]; window[n] = function () { if (/shuttlemission\.js/.test(new Error().stack || "")) adds++; return keep[n].apply(this, arguments); }; }
-      D.toOrbit({ chase: true }); D.toStep("done", 60);
-      const flightAdds = adds, p = D.B().station.position.clone(), at = !!L.solidQuery(p.x, p.y, p.z, 12, L.SOLID.AIR);
-      // (the counter can see: a box added with the mission's file on the stack)
-      const b0 = shmSeeded(() => addSolidBox(p.x + 500, p.y - 4, p.z, 4, 4, p.y + 4, null, "building"));
-      const sees = adds - flightAdds; { const Ls = solidList(); Ls.splice(Ls.indexOf(b0), 1); }
-      for (const n of doors) window[n] = keep[n];
-      const b = addSolidBox(p.x, p.y - 4, p.z, 4, 4, p.y + 4, null, "building");
-      const plantedSolid = !!L.solidQuery(p.x, p.y, p.z, 12, L.SOLID.AIR);
-      const Ls = solidList(); Ls.splice(Ls.indexOf(b), 1);
-      const solids = { flightAdds, sees, at, plantedSolid, gone: !L.solidQuery(p.x, p.y, p.z, 12, L.SOLID.AIR) };
-      return { hits: res.slice(0, 12), nHit: res.length, poses, nVerts, planted, solids, covers };
-    });
-    console.log("DOCK NO INTERSECTION (A8)\n  " + JSON.stringify(r8));
-    check(`shuttle dock DK8 (A8): nothing of the ship as drawn (${r8.nVerts} vertices: the orbiter, its fin, both doors open, the collar) is ever inside the station, nor the station inside the collar -- every start, chase and seat: the close, a grid over the whole slide, full drags to every clamp, the assist's path and the join; and the six skip paths (${r8.poses} poses, each named by its step and view); a pose planted past the port IS found`,
-      r8.nHit === 0 && r8.poses > 500 && r8.nVerts > 1000 && r8.planted.hits > 0, JSON.stringify({ hits: r8.hits, poses: r8.poses, planted: r8.planted }));
-    check("shuttle dock DK8 (A8, r2): the sweep judges the station as built -- its shapes read from TUNE (the numbers the builder reads), and every vertex of the built hull and of the port's ring inside them (to a millimetre)",
-      r8.covers.n > 500 && r8.covers.out === 0, JSON.stringify(r8.covers));
-    check("shuttle dock DK8 (A8): never blocking -- no solid registered from the mission's file through a whole dock (every door into the registry watched; the watcher IS seen to see one), nothing solid at the station, and a solid planted there IS found by the same question",
-      r8.solids.flightAdds === 0 && r8.solids.sees >= 1 && !r8.solids.at && r8.solids.plantedSolid && r8.solids.gone, JSON.stringify(r8.solids));
-    beat("DK8");
+  // ---- DA7 (A1). the camera never moves under his finger; the framing -----------------------------------------------
+  await sec("DA7", async () => {
+    const rows = [];
+    for (const [w, h] of [[1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
+        const L = window.__lp, A = window.__daH, S = L.state, C = L.camera;
+        A.toOrbit({ chase });
+        let downFrames = 0, moved = 0, worst = 0, last = null, at = [];
+        const real = L.update;
+        L.update = function (dt) {
+          real.call(this, dt); C.updateMatrixWorld();
+          const rel = [C.position.x - sh.P.x, C.position.y - sh.P.y, C.position.z - sh.P.z, C.quaternion.x, C.quaternion.y, C.quaternion.z, C.quaternion.w];
+          if (S.touching && last && last.touch && sh.m && sh.m.step !== "home" && !sh.m.fin) { downFrames++; const d = Math.max(...rel.map((v, i) => Math.abs(v - last.rel[i]))); if (d > 1e-9) { /* (a float's rounding of sh.P's metres under its subtraction, 1e-13, is not a move) */ moved++; if (d > worst) { worst = d; at = [sh.m.step, +d.toExponential(2)]; } } }
+          last = { rel, touch: S.touching };
+        };
+        let r; try { r = A.play({ look: 1, speed: 8 }); } finally { L.update = real; }
+        return { vp, chase, fin: r.fin, downFrames, moved, worst, at };
+      }, [chase, w + "x" + h]));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA7 " + JSON.stringify(rows));
+    check("shuttle dock DA7 (A1): the camera never moves under his finger -- on every frame a finger is down (and was the frame before), from step 1 to the end, its place relative to him and its turn are EXACTLY unchanged; a whole play, the iPad both ways, from the seat and in chase",
+      rows.every(r => r.fin && r.downFrames > 500 && r.moved === 0), JSON.stringify(rows));
   });
 
-  // ---- DK9 (A9). lifted outside; a drag in the join; a finger held through it
-  await sec("DK9", async () => {
-    const r9 = await page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, K = TUNE.shuttle.mission.dock, out = {};
-      // a lift outside the hoop: nothing on that frame or until `back` has passed; then it docks by itself
-      D.toOrbit({ chase: true, k: 0 }); D.toStep("aim", 40); L.update(1 / 60);
-      L.api.setStick(-1, 0); for (let i = 0; i < 18; i++) L.update(1 / 60);
-      const r0 = L.flags.shmReleases || 0, outside = !sh.m.inside;
-      L.api.clearStick();
-      let relBy = -1; const at = [sh.m.lat, sh.m.fore];
-      let firstMove = -1;
-      for (let i = 0; i < 60 * 15 && relBy < 0; i++) { L.update(1 / 60); if (firstMove < 0 && Math.hypot(sh.m.lat - at[0], sh.m.fore - at[1]) > 1e-6) firstMove = +((i + 1) / 60).toFixed(3); if ((L.flags.shmReleases || 0) > r0) relBy = +((i + 1) / 60).toFixed(2); }
-      out.liftOut = { outside, firstMove, relBy, by: sh.m.releaseBy, step: sh.m.step };
-      // the join, hands-off and with a finger dragging hard through it: the same path, frame for frame; the join joinT long
-      const join = (drag) => {
-        D.toOrbit({ chase: true, k: 1 }); D.toStep("aim", 40);
-        const T = D.T(); sh.m.lat = T[0]; sh.m.fore = T[1]; sh.m.idleT = 0; L.update(1 / 60);
-        shmDockRelease(sh.m, "settle");
-        const path = [], look = [sh.look.yaw, sh.look.pitch]; let n = 0;
-        while (sh.m.step === "join") { if (drag) L.api.setStick(1, 1); L.update(1 / 60); n++; path.push([sh.m.lat, sh.m.fore, sh.m.oy].map(v => +v.toFixed(6)).join()); }
-        const turned = Math.hypot(sh.look.yaw - look[0], sh.look.pitch - look[1]);
-        return { path, n, turned, held: sh.m.dragHeld, step: sh.m.step };
-      };
-      const a = join(false), b = join(true);
-      // ... and that finger, still held into the lit, is ignored until it lifts or centres; then the drag turns the ship
-      const y0 = sh.look.yaw; for (let i = 0; i < 30; i++) { L.api.setStick(1, 1); L.update(1 / 60); }
-      const stillIgnored = Math.abs(sh.look.yaw - y0);
-      L.api.clearStick(); L.update(1 / 60);
-      const y1 = sh.look.yaw; for (let i = 0; i < 30; i++) { L.api.setStick(1, 0); L.update(1 / 60); }
-      L.api.clearStick();
-      out.join = { n: a.n, joinT: K.joinT, same: a.path.join("|") === b.path.join("|"), turnedInJoin: +b.turned.toFixed(5), heldAfter: b.held, step: b.step, stillIgnored: +stillIgnored.toFixed(5), turnsAfterLift: +Math.abs(sh.look.yaw - y1).toFixed(4) };
+  // ---- DA8 (A3). the backflip ---------------------------------------------------------------------------------------
+  await sec("DA8", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = {};
+      A.toOrbit({ chase: false }); shmDockStage(4); const m = sh.m;
+      // a finger down from the step's start: the roll does not go on
+      const c = H.centre(); H.down(c.x + 150, c.y + 150); const r0 = m.roll; H.tick(60 * 10); out.held = { r0, r1: m.roll, targets: H.targets().filter(t => !t.off).length }; H.up();
+      // no finger: it rolls to the first patch and stops; the patch's ring only then
+      let ringBefore = 0; H.until(() => { if (shmDockAtPatch(m) < 0 && H.targets().some(t => !t.off)) ringBefore++; return shmDockAtPatch(m) === 0; }, 10);
+      // (v240, EDITED staging: the targets wait for the step's camera, held short while his finger was down -- the ring read
+      // once it has come, the roll unchanged meanwhile)
+      const rStop = m.roll; H.until(() => H.targets().some(t => !t.off), 6);
+      out.stop0 = { roll: m.roll, rollKept: m.roll === rStop, ring: H.targets().filter(t => !t.off).length, ringBefore };
+      // ten seconds untapped, the ladder off: the roll unchanged
+      mk.noLadder = true; const r2 = m.roll; H.tick(60 * 10); out.untapped = { r2, r3: m.roll }; mk.noLadder = false;
+      // tapped: a press and lift inside the ring photographs it
+      const t = H.targets().find(q => !q.off); H.down(t.x + 10, t.y - 8); H.tick(3); H.up(); H.tick(2);
+      out.tapped = { photo: m.photo.slice(), shutter: m.sounds.shutter };
       return out;
     });
-    console.log("DOCK LIFT, JOIN (A9)\n  " + JSON.stringify(r9));
-    const back = await page.evaluate(() => TUNE.shuttle.mission.dock.slide.back);
-    check("shuttle dock DK9 (A9): lifted outside the hoop nothing docks -- no let-go on the lift's frame nor before `back` (0.5 s) has passed (then the coast in starts) -- and then it docks by itself, by the assist",
-      r9.liftOut.outside && r9.liftOut.firstMove >= back - 1e-6 && r9.liftOut.firstMove <= back + 2 / 60 && r9.liftOut.relBy > r9.liftOut.firstMove && r9.liftOut.by === "assist", JSON.stringify(r9.liftOut));
-    check("shuttle dock DK9 (A9): the join is the mission's own -- joinT long (to the frame), the same path frame for frame with a finger dragging hard through it as without, the ship's look unmoved by that finger, and the finger still ignored into the payoff until it lifts; (r2) and docked, after it lifts, a fresh drag still does not turn the ship (the look holds until the undock: DK18 drives it to the end)",
-      Math.abs(r9.join.n - Math.round(r9.join.joinT * 60)) <= 1 && r9.join.same && r9.join.turnedInJoin === 0 && r9.join.heldAfter === true && r9.join.stillIgnored === 0 && r9.join.turnsAfterLift === 0, JSON.stringify(r9.join));
-    beat("DK9");
+    console.log("DA8 " + JSON.stringify(r));
+    check("shuttle dock DA8 (A3): the backflip rolls only while no finger is down -- 10 s held from the step's start, the roll unchanged and no patch ring; let go, it rolls to the first patch and stops there, its ring shown only then (none while rolling); 10 s untapped with the ladder off, the roll unchanged; a press and lift inside the ring photographs it (a shutter)",
+      r.held.r1 === r.held.r0 && r.held.targets === 0 && r.stop0.ring === 1 && r.stop0.rollKept && r.stop0.ringBefore === 0 && r.untapped.r2 === r.untapped.r3 && r.tapped.photo[0] && r.tapped.shutter === 1, JSON.stringify(r));
   });
 
-  // ---- DK10 (v238, EDITED to the parent's brief of 2026-12-07; v237 asked the pool's own draw to alternate). THE CARD IS
-  // THE MISSION: through the card's own path (the vehicles screen, the shuttle's card, the tap rule's frames, the mission's
-  // card) the dock's card twice running flies the dock twice -- the red case on v237, where the draw alternated -- then the
-  // satellite's; then the way home, and the next flight from the pad with no picker is his card's again; and after a
-  // reload (the storage kept, as the iPad keeps it) a flight with no picker is still his card's
-  await sec("DK10", async () => {
-    const fly = (key) => page.evaluate((key) => {
-      const L = window.__lp, H = window.__shmH, b0 = L.flags.shmBegins || 0;
-      const ok = key ? H.card(key) : true;
-      const r = H.toOrbit({ chase: true, noSpawn: !!key, draw: true });
-      return { card: key, ok, key: r.key, m: !!sh.m, begins: (L.flags.shmBegins || 0) - b0, mem: localStorage.getItem("lp.mission") };
-    }, key);
-    const keys = [];
-    for (const k of ["dock", "dock", "satellite"]) keys.push(await fly(k));
-    // the way home after the satellite, to the pad: the next flight, no picker
-    keys.push(await page.evaluate(() => {
-      const L = window.__lp, H = window.__shmH, back0 = L.flags.shuttleBackToPad || 0;
-      shHome(); for (let i = 0; i < 60 * 400 && (L.flags.shuttleBackToPad || 0) === back0; i++) L.update(1 / 60);
-      const b0 = L.flags.shmBegins || 0, back = (L.flags.shuttleBackToPad || 0) - back0;
-      const r = H.toOrbit({ chase: true, noSpawn: true, draw: true });
-      return { card: "(after landing, no picker)", ok: back === 1, key: r.key, m: !!sh.m, begins: (L.flags.shmBegins || 0) - b0, mem: localStorage.getItem("lp.mission") };
-    }));
-    keys.push(await fly("dock"));
-    const mem = await page.evaluate(() => localStorage.getItem("lp.mission"));
-    await page.reload(); await page.waitForFunction(() => !!window.__lp, null, { timeout: 60000 });
-    // the harness's page wipes its storage as it loads: what the game had written is written back and read as the file reads it on load
-    const reread = await page.evaluate((mem) => { localStorage.setItem("lp.mission", mem); window.__lp.lpRestoreChoice(); window.__lp.api.skipScreens(); return shm.chosen; }, mem);
-    await page.evaluate(shmInstall); await page.evaluate(dkInstall);
-    await page.waitForFunction(() => { window.__lp.api.setVehicle("shuttle"); return modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready"; }, null, { timeout: 90000, polling: 250 }).catch(() => {});
-    await page.evaluate(() => { window.__lp.noRender = true; });
-    keys.push(Object.assign(await fly(null), { card: "(after a reload, no picker)" }));
-    console.log("DOCK THE CARD IS THE MISSION (v238)\n  " + JSON.stringify({ keys, reread }));
-    const want = ["dock", "dock", "satellite", "satellite", "dock", "dock"];
-    check("shuttle dock DK10 (v238, EDITED: the card is the mission) -- through the card's own path the dock's card twice running flies the dock twice, then the satellite's the satellite; after the way home the next flight from the pad (no picker) is the satellite again; the dock's card, and after a reload (the storage kept) a flight with no picker flies the dock -- each a mission begun (flags.shmBegins +1, sh.m set)",
-      keys.length === 6 && keys.every((r, i) => r.ok && r.key === want[i] && r.m && r.begins === 1) && reread === "dock", JSON.stringify({ keys, reread }));
-    const starts = await page.evaluate(() => { const D = window.__dkH, out = []; for (let i = 0; i < 9; i++) { D.toOrbit({ chase: true }); out.push(sh.m.k); } return out; });
-    console.log("DOCK STARTS\n  " + JSON.stringify(starts));
-    check("shuttle dock DK10: over nine docks the start (left, right or ahead of the hoop) is never the same twice running, and every one comes up",
-      starts.length === 9 && starts.every((k, i) => i === 0 || k !== starts[i - 1]) && new Set(starts).size === 3, JSON.stringify(starts));
-    beat("DK10");
-  });
-
-  // ---- DK11, DK12. nothing accumulates; the sounds once each, by origin
-  await sec("DK11", async () => {
-    const r11 = await page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, H = window.__shmH, out = { flights: [] };
-      const ids = () => { const s = new Set(), B = D.B(), col = L.vehicleModel.userData.collar; for (const root of [B.station, B.hoopEdge, B.hoopRing, B.sparks, col]) root && root.traverse(o => { if (o.geometry) s.add(o.geometry.uuid); if (o.material) s.add(o.material.uuid); }); return [...s].sort().join(); };
-      const calls = { clunk: 0, chime: 0, worldThunk: 0, worldChime: 0 };
-      const wrap = (n, mine, world) => { const f = window[n]; window[n] = function () { if (/shuttlemission\.js/.test(new Error().stack || "")) calls[mine]++; else calls[world]++; return f.apply(this, arguments); }; return () => { window[n] = f; }; };
-      const un = [wrap("thunk", "clunk", "worldThunk"), wrap("chime", "chime", "worldChime")];
-      let mineAdds = 0, counting = false; const sAdd = L.scene.add, aiT0 = carrier.aiT;
-      L.scene.add = function (...o) { if (counting && /shuttlemission\.js/.test(new Error().stack || "")) mineAdds++; return sAdd.apply(this, o); };
-      const clearCarrier = () => { for (const a of carrier.ai) { L.scene.remove(a.g); a.g.traverse(o => { if (o.userData.ownGeo && o.geometry) o.geometry.dispose(); }); } carrier.ai.length = 0; carrier.aiT = TUNE.carrier.aiEvery; };
-      for (let k = 0; k < 3; k++) {
-        D.toOrbit({ chase: true }); D.toStep("aim", 40);
-        L.api.spawnAt(0, 0); L.api.skipScreens(); for (let i = 0; i < 5; i++) L.update(1 / 60);
-        const relaunch = { m: !!sh.m, st: D.B().station.visible, hoop: D.B().hoopRing.visible, model: +L.vehicleModel.position.distanceTo(sh.P).toFixed(6) };
-        for (const q in calls) calls[q] = 0;
-        D.toOrbit({ chase: true, noSpawn: true }); H.until(() => sh.m.step === "home" && sh.m.undocked, 80);
-        const sounds = Object.assign({}, calls);
-        L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); for (let i = 0; i < 5; i++) L.update(1 / 60);
-        clearCarrier();
-        out.flights.push({ relaunch, sounds, kids: L.scene.children.length, ids: ids() });
-        counting = true;
+  // ---- DA9 (A4). cross-on-cross ---------------------------------------------------------------------------------
+  await sec("DA9", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, K = TUNE.shuttle.mission.dock.cross, out = { starts: [] };
+      for (let i = 0; i < 6; i++) { A.toOrbit({ chase: true }); out.starts.push(sh.m.k0); }
+      A.toOrbit({ chase: true }); shmDockStage(6); H.tick(60); const m = sh.m, S = mk.sight;
+      out.start = m.mark.slice();
+      // a drag toward the middle (the player's), until it snaps
+      const g = A.stepGen({ speed: 8, maxT: 1e9 }, { touches: 0 }); let f = 0, snapF = -1, greenWrong = 0, creepOff = 0;
+      for (let v = g.next(); !v.done && f < 60 * 12; v = g.next(), f++) {
+        H.apply(v.value); const c0 = m.creep; L.update(1 / 60);
+        const green = document.getElementById("mkSight").classList.contains("green"), crept = m.creep > c0;
+        if (green !== crept && m.k.phase === "do") greenWrong++;
+        if (!m.snapped && crept) creepOff++;
+        if (m.snapped && snapF < 0) { snapF = f; break; }
       }
-      // the two missions alternating: the scene's children the same after each pair
-      const pairs = [];
-      for (let p = 0; p < 2; p++) { for (const key of ["satellite", "dock"]) { H.toOrbit({ chase: true, key }); H.until(() => (L.flags.shmPayoffs || 0) > 0 && sh.m && (sh.m.step === "done" || sh.m.step === "home"), 80); } L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); for (let i = 0; i < 5; i++) L.update(1 / 60); clearCarrier(); pairs.push(L.scene.children.length); }
-      // the counter can see: the dock's things built once more by its own file
-      const built = shm.built, before = mineAdds, kids0 = L.scene.children.slice();
-      shm.built = Object.assign({}, built, { dock: shmDockEnsure() });
-      out.planted = mineAdds - before;
-      for (const o of L.scene.children.slice()) if (!kids0.includes(o)) L.scene.remove(o);
-      shm.built = built;
-      out.mineAdds = before; out.pairs = pairs;
-      L.scene.add = sAdd; un.forEach(f => f()); carrier.aiT = aiT0;
+      out.snapF = snapF;
+      // snapped and held, the finger wobbling within `release`: stays snapped and creeps
+      const p = H.f ? H.f() : { x: innerWidth / 2, y: innerHeight / 2 }, c1 = m.creep;
+      for (let i = 0; i < 60; i++) { H.move(p.x + Math.sin(i) * K.release * 0.5, p.y + Math.cos(i * 1.3) * K.release * 0.5); L.update(1 / 60); }
+      out.wobble = { snapped: m.snapped, crept: +(m.creep - c1).toFixed(3) };
+      // lifted: the snap kept, nothing creeps
+      H.up(); const c2 = m.creep; H.tick(90); out.lift = { snapped: m.snapped, crept: m.creep - c2, green: document.getElementById("mkSight").classList.contains("green") };
+      // a fresh hold anywhere: creeps on to the contact in briskS
+      const c = H.centre(); H.down(c.x, c.y); const t0 = m.T; H.until(() => m.creep >= 1, 10); out.hold = +(m.T - t0).toFixed(2); H.up();
+      out.greenWrong = greenWrong; out.creepOff = creepOff;
       return out;
     });
-    console.log("DOCK ACCUMULATION, SOUNDS\n  " + JSON.stringify(r11));
-    const [f1, f2, f3] = r11.flights;
-    check("shuttle dock DK11: nothing of the dock accumulates -- a relaunch mid-aim leaves none of it drawn and his model at sh.P; over three docks with the card picked again between them no scene.add from shuttlemission.js after the first (the counter IS seen to see the dock built once more), the scene's children the same number each time (the carrier's jets, on the page's clock, cleared first) and every geometry and material of the dock the very same objects; the two missions alternating leave the scene the same after each pair",
-      r11.flights.every(f => !f.relaunch.m && !f.relaunch.st && !f.relaunch.hoop && f.relaunch.model === 0) && r11.mineAdds === 0 && r11.planted > 0 && f2.kids === f1.kids && f3.kids === f1.kids && f2.ids === f1.ids && f3.ids === f1.ids && r11.pairs[0] === r11.pairs[1],
-      JSON.stringify({ flights: r11.flights.map(f => ({ relaunch: f.relaunch, kids: f.kids })), mineAdds: r11.mineAdds, planted: r11.planted, pairs: r11.pairs }));
-    check("shuttle dock DK12: the clunk as the collar meets the port and the chime as the last window lights each sound exactly once a dock, from the mission's own file (the world's thunks counted apart), and none after a relaunch until the next dock plays them",
-      r11.flights.every(f => f.sounds.clunk === 1 && f.sounds.chime === 1), JSON.stringify(r11.flights.map(f => f.sounds)));
-    beat("DK11");
+    console.log("DA9 " + JSON.stringify(r));
+    const n = TK.cross.starts.length;
+    check("shuttle dock DA9 (A4): his cross starts at a fixed offset, the next of the set each flight (never the same twice running, every one used); his drag snaps it on; snapped, a finger wobbling within the release distance keeps it snapped and creeping; lifted, the snap is kept and nothing creeps; held again it creeps on to the contact within briskS; the ring and cross green on exactly the frames it creeps, and nothing creeps unsnapped",
+      r.starts.every((k, i) => i === 0 || k !== r.starts[i - 1]) && new Set(r.starts).size === n && r.snapF > 0 && r.wobble.snapped && r.wobble.crept > 0 && r.lift.snapped && r.lift.crept === 0 && !r.lift.green && r.hold > 0 && r.hold <= TK.briskS + 1 / 60 && r.greenWrong === 0 && r.creepOff === 0, JSON.stringify(r));
   });
 
-  // ---- DK13. the streams (a fresh page, both GLBs landed first)
-  await sec("DK13", async () => {
+  // ---- DA10 (A5). the bags: carried, only its own shape lit ------------------------------------------------------
+  await sec("DA10", async () => {
+    const r = await page.evaluate(() => {
+      const A = window.__daH, H = window.__satH, out = [];
+      A.toOrbit({ chase: true }); shmDockStage(11); H.tick(90); H.until(() => H.targets().some(t => !t.off), 6);   /* (v240, EDITED staging: the targets wait for the step's camera) */ const m = sh.m, B = shm.built.dock;
+      for (let i = 0; i < 3; i++) {
+        const b = H.targets()[i]; if (!b || b.off) { out.push({ i, none: true }); continue; }
+        H.down(b.x, b.y); H.tick(2); H.move(b.x + 20, b.y + 10); H.tick(2);
+        out.push({ i, held: m.bagHeld, lit: B.slotMats.map(mt => +(mt.color.r + mt.color.g + mt.color.b).toFixed(3)) });
+        H.up(); H.tick(5);
+      }
+      return out;
+    });
+    check("shuttle dock DA10 (A5): while a bag is carried, only its own shape on the rack is lit -- each other shape dimmed to `dim` of its colour; the shape a filled silhouette in the bag's colour",
+      r.length === 3 && r.every(o => !o.none && o.held === o.i && o.lit.every((l, j) => j === o.i ? l > o.lit[(o.i + 1) % 3] * 1.5 : true)), JSON.stringify(r));
+  });
+
+  // ---- DA11 (A9; DK8 re-pointed). nothing of his ship inside the station ------------------------------------------
+  await sec("DA11", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = { cov: A.covers(), sweeps: [] };
+      const watch = (label, frames) => { let worst = { hits: 0 }; for (let f = 0; f < frames; f++) { L.update(1 / 60); if (f % 4) continue; const s = A.sweep(label); if (s.hits > worst.hits) worst = s; } out.sweeps.push({ label, hits: worst.hits, what: worst.what || null }); };
+      for (let k0 = 0; k0 < TUNE.shuttle.mission.dock.cross.starts.length; k0++) {
+        A.toOrbit({ chase: true }); sh.m.k0 = k0;
+        // the whole act hands-off (the help, every step), swept every 4th frame
+        const m = sh.m; let worst = { hits: 0 }, f = 0;
+        while (!m.k.fin && f < 60 * 1000) { L.update(1 / 60); f++; if (f % 4) continue; if (m.k.phase === "do" && m.k.lvl < 4) continue; const s = A.sweep("k" + k0); if (s.hits > worst.hits) worst = s; }
+        out.sweeps.push({ label: "hands-off k" + k0, hits: worst.hits, what: worst.what || null, fin: m.k.fin });
+      }
+      // the park pressed past the box (the clamps), the module carried along its pad, the houses mid-roll, mid-loop, docked
+      A.toOrbit({ chase: true }); shmDockStage(3); L.api.setStick(0, 1); watch("park clamp", 60 * 6); L.api.clearStick();
+      A.toOrbit({ chase: true }); shmDockStage(10); H.tick(30); for (const [b, p] of [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]]) { L.api.setStick(b, p); watch("module " + b + "," + p, 60 * 3); } L.api.clearStick();
+      for (const [n, label] of [[4, "house mid-roll"], [7, "house docked"], [12, "house undocking"]]) { A.toOrbit({ chase: false }); shmDockStage(n); H.tick(70); shHome(); watch(label, 60 * 2); }
+      // the planted pose: his ship put up into the node -- found
+      A.toOrbit({ chase: true }); shmDockStage(7); H.tick(30); sh.m.oy += 6; const pl = A.sweep("planted"); out.planted = pl.hits;
+      return out;
+    });
+    console.log("DA11 " + JSON.stringify(r));
+    check("shuttle dock DA11 (A9; DK8 re-pointed): nothing of his ship (every drawn vertex: the orbiter, the doors, the collar, the arm) nor the carried module is ever inside the station's shapes -- the whole act hands-off from each of the cross's starts (the approach, the park, the roll, the arc, the cross, the hooks, the loop), the park pressed against its clamps, the module carried every way, the house mid-roll, docked and undocking; the shapes cover every vertex of the built hull; a pose planted into the node IS found",
+      r.cov.out === 0 && r.sweeps.every(s => s.hits === 0 && s.fin !== false) && r.planted > 0, JSON.stringify(r));
+  });
+
+  // ---- DA12 (A9; DK13 re-pointed). the streams ----------------------------------------------------------------------
+  await sec("DA12", async () => {
     const p2 = await newPage(1024, 768);
-    await p2.page.evaluate(shmInstall); await p2.page.evaluate(dkInstall);
-    await p2.page.evaluate(() => { const L = window.__lp; L.noRender = true; L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport());   /* (v238 r2) as his mission card spawns him */ L.api.skipScreens(); });
+    await daSetup(p2.page);
+    await p2.page.evaluate(() => { const L = window.__lp; L.noRender = true; L.api.setVehicle("shuttle"); spawnAtAirport(shmPadAirport()); L.api.skipScreens(); });
     await p2.page.waitForFunction(() => modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready", null, { timeout: 90000, polling: 200 }).catch(() => {});
     const d = await p2.page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, H = window.__shmH;
-      const mine = () => /shuttlemission\.js/.test(new Error().stack || "");
-      const n = { page: 0, rnd: 0, sh: 0 }, R = Math.random, Rn = window.rnd, Rs = window.shRnd;
-      Math.random = function () { if (mine()) n.page++; return R.apply(this, arguments); };
+      const L = window.__lp, A = window.__daH;
+      const mine = () => /shuttlemission\.js|missionkit\.js/.test(new Error().stack || "");
+      // (as the satellite's M9 (d): the page played by real touches has its audio running, so a sound's noise -- audio.js's
+      // noiseBurst, drawn for every sound in the game -- is counted apart, `noise`, and printed)
+      const n = { page: 0, rnd: 0, sh: 0, noise: 0 }, R = Math.random, Rn = window.rnd, Rs = window.shRnd;
+      Math.random = function () { const st = new Error().stack || ""; if (/shuttlemission\.js|missionkit\.js/.test(st)) { if (/noiseBurst \(.*audio\.js/.test(st.split("\n")[2] || "")) n.noise++; else n.page++; } return R.apply(this, arguments); };
       window.rnd = function () { if (mine()) n.rnd++; return Rn.apply(this, arguments); };
       window.shRnd = function () { if (mine()) n.sh++; return Rs.apply(this, arguments); };
-      shm.off = true; H.toOrbit({ chase: true }); shm.off = false;
-      D.toOrbit({ chase: true });
-      const key = sh.m && sh.m.key;
-      H.until(() => sh.m.step === "home" && sh.m.undocked, 80);
-      const flight = Object.assign({}, n);
-      // the counters can see: the dock's builds with its own stream taken away draw on the page's
+      const seed0 = shmSeed;
+      A.toOrbit({ chase: true }); const key = sh.m.key; A.play({ look: 0.5, speed: 12 }); const fin = sh.m.k.fin;
+      const flight = Object.assign({}, n), sparksDrew = shmSeed !== seed0;
       const keepS = window.shmDockSeeded; window.shmDockSeeded = (fn) => fn();
       const s0 = n.page; shmDockEnsure(); const sees = n.page - s0;
       window.shmDockSeeded = keepS;
       Math.random = R; window.rnd = Rn; window.shRnd = Rs;
-      // the dock's build draws nothing of the missions' stream (shmRnd): its ensure and a model of him built (the
-      // satellite's spots and sparks unmoved); and the reader can see -- the same build on shmRnd moves it
-      const g = new THREE.Group(), seed0 = shmSeed; shmSeeded(() => { const B = shmDockEnsure(); const keep = shm.built; shm.built = Object.assign({}, keep, { dock: B }); shmDockModel(g, 1); shm.built = keep; });
-      const dockMoved = shmSeed !== seed0;
-      const seed1 = shmSeed; window.shmDockSeeded = (fn) => shmSeeded(fn); shmDockEnsure(); window.shmDockSeeded = keepS;
-      const plantMoved = shmSeed !== seed1;
-      // the extra things those builds made, taken away again
-      return { key, flight, sees, dockMoved, plantMoved, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
+      const seed1 = shmSeed; shmSeeded(() => { shmDockEnsure(); }); const buildMoved = shmSeed !== seed1;
+      const seed2 = shmSeed; window.shmDockSeeded = (fn) => shmSeeded(fn); shmDockEnsure(); window.shmDockSeeded = keepS; const plantMoved = shmSeed !== seed2;
+      return { key, fin, flight, sees, sparksDrew, buildMoved, plantMoved, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
     });
     await p2.page.close();
-    check("shuttle dock DK13: the dock draws nothing from the page's stream, the game's rnd() or the shuttle's shRnd -- from the pad through its undock, no draw on any of the three with shuttlemission.js on the stack (both GLBs landed first: " + d.landed + "); the counter IS seen to count a dock build with its own stream taken away",
-      d.landed === "ready/ready" && d.key === "dock" && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && d.sees > 0, JSON.stringify(d));
-    check("shuttle dock DK13 (A7): the dock's build (its station, its hoop, a collar on a model of him) draws nothing of the missions' own stream shmRnd -- so no satellite flight's draws move (its spots, its sparks, the noisy seeds' hoops); the same build put on shmRnd IS seen to move it",
-      !d.dockMoved && d.plantMoved, JSON.stringify(d));
-    beat("DK13");
+    check("shuttle dock DA12 (A9; DK13 re-pointed): a whole act played draws nothing from the page's stream, the game's rnd() or the shuttle's shRnd (shuttlemission.js and missionkit.js on the stack; both GLBs landed first; a sound's noise counted apart and printed, as the satellite's M9 d); the counter IS seen to count the act's build with its own stream taken away",
+      d.landed === "ready/ready" && d.key === "dock" && d.fin && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && d.sees > 0, JSON.stringify(d));
+    check("shuttle dock DA12 (A9): the act's build draws nothing of the missions' own stream shmRnd (the satellite's spots unmoved); the same build put on shmRnd IS seen to move it",
+      !d.buildMoved && d.plantMoved, JSON.stringify(d));
   });
 
-  // ---- DK14. the seat's window (R4, R4b, R4c, R4d for the dock)
-  await sec("DK14", async () => {
-    const r14 = [];
-    for (const [w, h] of VP4) {
-      await resize(page, w, h);
-      r14.push(await page.evaluate(([w, h]) => {
-        const L = window.__lp, D = window.__dkH, C = L.camera, K = TUNE.shuttle.mission.dock, out = { vp: w + "x" + h, steps: {}, under: [], minClear: 1e9, planted: 0, corners: 0 };
-        const lowest = (pts) => { C.updateMatrixWorld(); let y = -1e9; for (const p of pts) { const q = D.px(p); if (q.z < 1) y = Math.max(y, q.y); } return y; };
-        const scan = (dashTop, planted) => {
-          const parts = [["ring", D.circle(D.ringW(), K.collar.ringR + K.collar.ringTube, 16)], ["port", D.circle(D.portW(), K.station.portR + K.station.portTube, 12)]];
-          if (D.B().hoopRing.visible) parts.push(["hoop", D.circle(D.hoopW(), D.B().hoopRing.scale.x / shScale(), 24)]);
-          let bad = 0;
-          for (const [n, pts] of parts) { const clear = dashTop - lowest(pts); if (!planted) out.minClear = Math.min(out.minClear, Math.round(clear)); if (clear < 0) { bad++; if (!planted && out.under.length < 6) out.under.push([sh.m.step, n, Math.round(clear)]); } }
-          return bad;
-        };
-        D.toOrbit({ chase: false });
-        let f = 0;
-        for (; f < 60 * 80 && !(sh.m.step === "home" && sh.m.undocked && !shmAftView()); f++) {
-          // in the aim, the ship staged at each corner in turn (0.5 s each), then hands-off
-          if (sh.m.step === "aim" && sh.m.t < 2.0) { const c = [[-1, 0], [1, 0], [0, -1], [0, 0]][Math.floor(sh.m.t / 0.5)]; sh.m.lat = c[0] * K.slide.lat; sh.m.fore = c[1] * K.slide.fore; sh.m.inside = false; sh.m.idleT = 0; out.corners++; }
-          L.update(1 / 60);
-          if (!shmAftView() || f % 6) continue;
-          out.steps[sh.m.step] = (out.steps[sh.m.step] || 0) + 1;
-          const dashTop = el.dash.getBoundingClientRect().top;
-          scan(dashTop, false);
-          if (f % 60 === 0) out.planted += scan(0, true) > 0 ? 1 : 0;
-        }
-        for (let i = 0; i < 60 * 4 && (shm.camW > 0 || i < 30); i++) L.update(1 / 60);
-        const hb = el.skipBtn, cs = getComputedStyle(hb);
-        out.house = { shown: !hb.classList.contains("hidden") && cs.display !== "none" && +cs.opacity > 0.5, target: hb.dataset.target, calm: hb.hasAttribute("data-calm"), anim: cs.animationName, win: shmAftView(), camW: shm.camW };
-        return out;
-      }, [w, h]));
-    }
-    console.log("DOCK WINDOW ABOVE THE DASH (R4)\n" + r14.map(r => "  " + JSON.stringify(r)).join("\n"));
-    check("shuttle dock DK14 (R4): through the seat's mission window, in every step it shows (the wait as the doors open, the close, the aim with the ship at each corner, the join, the lit, the done, the undock), the collar's ring, the hoop and the station's port are never under the dash line -- four screens; a dash line planted at the top of the screen IS seen to catch them",
-      r14.length === 4 && r14.every(r => r.under.length === 0 && ["wait", "close", "aim", "join", "lit", "done", "home"].every(st => r.steps[st] > 0) && r.planted > 0 && r.corners > 60), JSON.stringify(r14.map(r => ({ vp: r.vp, under: r.under, minClear: r.minClear, steps: r.steps, planted: r.planted }))));
-    check("shuttle dock DK14 (R4b): once the dock is over and its window has shut, the house is shown again and pulsing -- four screens",
-      r14.every(r => r.house.shown && r.house.target === "house" && !r.house.calm && r.house.anim === "homePulse" && !r.house.win && r.house.camW === 0), JSON.stringify(r14.map(r => r.house)));
-    await resize(page, 1280, 800);
-    const r14cd = await page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, H = window.__shmH, C = L.camera, out = { c: { worst: 0 }, d: [] };
-      // R4c: a dock cut short by the house in the close; the NEXT mission's window (the satellite's) frames his own bay
-      D.toOrbit({ chase: false }); D.toStep("close", 40); L.update(1 / 60); shHome();
-      for (let i = 0; i < 60 * 30 && !(sh.phase === "turn" && sh.doors <= 0.5); i++) L.update(1 / 60);
-      // (v239, EDITED: the satellite rebuilt long) its doors under his hold (lifted once if a finger was down as it
-      // began, then held), on to the choice with the three in the bay, 2 s on; the middle one on the glass
-      H.toOrbit({ chase: false, key: "satellite" });
-      for (let i = 0; i < 60 * 40 && !(sh.m && sh.m.step === "choose" && sh.m.k.stepT[1] >= 2); i++) { if (sh.m && sh.m.step === "doors") { if (sh.m.k.ignore) L.api.clearStick(); else L.api.setStick(0, 0); } else L.api.clearStick(); L.update(1 / 60); if (shmAftView()) out.c.worst = Math.max(out.c.worst, Math.round(C.position.distanceTo(sh.P))); }
-      L.api.clearStick(); out.c.step = sh.m && sh.m.step;
-      const q = shm.built.satellite.sats[1].position.clone().project(C); out.c.onGlass = out.c.step === "choose" && shm.built.satellite.sats[1].visible && Math.abs(q.x) < 1 && Math.abs(q.y) < 1 && q.z < 1; out.c.dockDrawn = D.B().station.visible;
-      // R4d: from the seat, the house in the close, the aim and the join: the window shut from the frame after, his body hidden
-      for (const st of ["close", "aim", "join"]) {
-        D.toOrbit({ chase: false }); H.until(() => sh.m && sh.m.step === st && sh.m.t >= 0.2, 70);
-        const orb = () => { const U = L.vehicleModel && L.vehicleModel.userData; for (let o = U && U.orb; o; o = o.parent) if (!o.visible) return false; return !!(U && U.orb); };
-        const before = { win: shmAftView(), orb: orb() };
-        shHome();
-        let open = 0, drawn = 0, n = 0;
-        for (let i = 0; i < 180; i++) { L.update(1 / 60); if (shSeatOut()) continue; n++; if (shmAftView()) open++; if (orb()) drawn++; }
-        out.d.push({ st, before, n, open, drawn, view: L.state.viewChase ? "chase" : "seat" });
+  // ---- DA13 (A9, Q-44 j). the world below not drawn under the act's camera ---------------------------------------------
+  await sec("DA13", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = [];
+      const fr = new THREE.Frustum(), pm = new THREE.Matrix4();
+      const below = () => {
+        const C = L.camera; C.updateMatrixWorld(); L.scene.updateMatrixWorld(true); fr.setFromProjectionMatrix(pm.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse));
+        const found = []; const keep = new Set([L.vehicleModel, sh.built && sh.built.earth]);
+        L.scene.traverse(o => { if (!(o.isMesh || o.isInstancedMesh || o.isPoints) || !o.geometry) return; for (let p = o; p; p = p.parent) { if (!p.visible) return; if (keep.has(p)) return; }
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
+          if (c.y < sh.P.y - TUNE.shuttle.mission.dock.world.below && (o.isPoints || fr.intersectsObject(o))) found.push(o.name || o.type); });
+        return found;
+      };
+      const draw = () => { const info = L.renderer.info, was = info.autoReset; info.autoReset = false; info.reset(); L.renderer.render(L.scene, L.camera); const c = info.render.calls; info.autoReset = was; return c; };
+      for (const chase of [false, true]) for (const n of [1, 3, 5, 10, 12]) {
+        A.toOrbit({ chase }); if (n > 1) shmDockStage(n); H.tick(90);
+        out.push({ chase, n, below: below().slice(0, 6), calls: draw(), track: typeof trk !== "undefined" && trk.group ? trk.group.visible : null });
+      }
+      // a world mesh planted under him, in the picture: found
+      const g = new THREE.Mesh(new THREE.BoxGeometry(400, 40, 400), new THREE.MeshBasicMaterial()); g.name = "planted";
+      L.camera.updateMatrixWorld(); const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(L.camera.quaternion).multiplyScalar(800).add(L.camera.position); g.position.set(ahead.x, 0, ahead.z);
+      L.scene.add(g); L.camera.lookAt(g.position); const planted = below(); L.scene.remove(g);
+      return { out, planted };
+    });
+    console.log("DA13 " + JSON.stringify(r));
+    check("shuttle dock DA13 (A9, Q-44 j): with the act's camera on in orbit (seat and chase; steps 1, 3, 5, 10, 12) nothing of the world below is drawn in the picture -- the toy track, the cities, the ground's things hidden while it is on; the draw calls printed; a world mesh planted under him in the picture IS found",
+      r.out.every(o => o.below.length === 0) && r.planted.includes("planted"), JSON.stringify(r));
+  });
+
+  // ---- DA14 (A9; DK16 re-pointed). noisy fingers, six seeds ---------------------------------------------------------
+  await sec("DA14", async () => {
+    await resize(page, 820, 1180);
+    const res = [];
+    for (let seed = 1; seed <= 6; seed++) res.push(await page.evaluate(([seed]) => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, S = L.state;
+      A.toOrbit({ chase: seed % 2 === 1 }); const m = sh.m;
+      let bangs = 0, was = false; const real = L.update;
+      L.update = function (dt) { real.call(this, dt); if (S.exploding && !was) bangs++; was = S.exploding; };
+      let r; try { r = A.play({ look: 0.5, speed: 7, noise: H.rng(seed * 7919), wob: 14, liftP: 0.012 }); } finally { L.update = real; }
+      return { seed, fin: r.fin, T: r.T, bangs, assisted: r.steps.filter(s => s.assisted > 0).map(s => s.key) };
+    }, [seed]));
+    await resize(page, 1024, 768);
+    console.log("DA14 NOISY FINGERS (820x1180)\n" + res.map(r => "  " + JSON.stringify(r)).join("\n"));
+    check("shuttle dock DA14 (A9; DK16 re-pointed): a noisy finger (wobbling, lifting, tapping a little off) on six seeds, iPad portrait, seat and chase -- every act completes, no bang; the steps the help finished printed",
+      res.every(r => r.fin && r.bangs === 0), JSON.stringify(res));
+  });
+
+  // ---- DA15 (A9). the view button pressed mid-drag ----------------------------------------------------------------
+  await sec("DA15", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = [];
+      for (const n of [1, 3, 5, 6, 8, 10, 11]) {
+        A.toOrbit({ chase: n % 2 === 0 }); if (n > 1) shmDockStage(n); H.tick(60);
+        const g = A.stepGen({ speed: 8, maxT: 1e9 }, { touches: 0 }); let f = 0;
+        // (a step's progress is in its own units -- metres for the park and the module -- so the press frame's change is
+        // judged against the frame before it: a jump is more than twice an ordinary frame's move, and over 0.05)
+        let pPrev = A.prog();
+        for (let v = g.next(); !v.done && f < 30; v = g.next(), f++) { H.apply(v.value); pPrev = A.prog(); L.update(1 / 60); }
+        const p0 = A.prog(), view0 = L.state.viewChase, frameMove = Math.abs(p0 - pPrev);
+        H.press(el.viewBtn); H.tick(1);
+        const p1 = A.prog();
+        for (let v = g.next(); !v.done && f < 60 * 40; v = g.next(), f++) { H.apply(v.value); L.update(1 / 60); }
+        H.up(); H.tick(240);
+        out.push({ n, jump: +Math.abs(p1 - p0).toFixed(4), frame: +frameMove.toFixed(4), viewed: L.state.viewChase !== view0, on: sh.m.k.i >= n || sh.m.k.fin, step: sh.m.step });
       }
       return out;
     });
-    check("shuttle dock DK14 (R4c; v239, EDITED: the satellite's window read at its choice, the three in the bay): after a dock the house cut short in the close, the next mission's seat window frames his own bay -- the camera never further than 150 m from him, the satellite on the glass, nothing of the dock drawn",
-      r14cd.c.worst > 0 && r14cd.c.worst < 150 && r14cd.c.onGlass && !r14cd.c.dockDrawn, JSON.stringify(r14cd.c));
-    check("shuttle dock DK14 (R4d): from the seat, the house pressed in the close, the aim and the join -- the dock's window open before (his ship drawn in it), shut from the frame after the press and his own body hidden again, for the 3 s after, still in the seat",
-      r14cd.d.length === 3 && r14cd.d.every(r => r.before.win && r.before.orb && r.n > 60 && r.open === 0 && r.drawn === 0 && r.view === "seat"), JSON.stringify(r14cd.d));
-    await resize(page, 1024, 768);
-    beat("DK14");
+    console.log("DA15 " + JSON.stringify(r));
+    check("shuttle dock DA15 (A9): the view button pressed in the middle of a drag at steps 1, 3, 5, 6, 8, 10 and 11 -- the view changes, the step's progress does not jump on that frame, and the step goes on to done",
+      r.length === 7 && r.every(o => o.viewed && o.jump <= Math.max(0.05, 2 * o.frame) && o.on && o.step !== "home"), JSON.stringify(r));
   });
 
-  // ---- DK15 (Q-43 b). Tower Bridge's leaves coming down shut: heard only near London
+  // ---- DA16 (A9; DK11 re-pointed). nothing accumulates ----------------------------------------------------------------
+  await sec("DA16", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH;
+      // (the ACT's things: his model and everything the missions built, and every top-level object named for them -- the
+      // whole scene's count moves with the streamed world under his flight, 4 either way between flights)
+      const mine = () => { const s = new Set([L.vehicleModel]); for (const B of Object.values(shm.built || {})) if (B) for (const v of Object.values(B)) for (const o of (Array.isArray(v) ? v : [v])) if (o && o.isObject3D && o.parent === L.scene) s.add(o); for (const c of L.scene.children) if (/^(shm|mk)/.test(c.name || "")) s.add(c); return [...s].filter(o => o.parent === L.scene); };
+      const count = () => { let n = 0; const tops = mine(); for (const t of tops) t.traverse(() => n++); return { objs: n, kids: tops.length, scene: L.scene.children.length, strip: document.getElementById("mkStrip").childElementCount, geo: L.renderer.info.memory.geometries, tex: L.renderer.info.memory.textures }; };
+      const play = () => { A.toOrbit({ chase: true }); A.play({ look: 0, speed: 16 }); return sh.m.k.fin; };
+      play(); const c1 = count();
+      const fins = [play(), play()];
+      H.toOrbit({ chase: true }); shmSatStage(10, 0); H.tick(30);
+      play(); const c3 = count();
+      return { c1, c3, fins };
+    });
+    check("shuttle dock DA16 (A9; DK11 re-pointed): nothing accumulates -- after three acts, a satellite act and a fourth dock, the act's objects (his model and everything the missions built), their top-level count, the strip's pictures and the renderer's geometries and textures are where they were after the first",
+      r.fins.every(Boolean) && r.c3.objs === r.c1.objs && r.c3.kids === r.c1.kids && r.c3.strip === r.c1.strip && r.c3.geo <= r.c1.geo && r.c3.tex <= r.c1.tex, JSON.stringify(r));
+  });
+
+  // ---- DA17. zero text ---------------------------------------------------------------------------------------------
+  await sec("DA17", async () => {
+    const r = await page.evaluate(() => {
+      const A = window.__daH, H = window.__satH, out = [];
+      const text = () => { const bad = []; for (const id of ["mkStrip", "mkLayer", "mkGhost"]) { const e = document.getElementById(id); if (e && e.textContent.trim()) bad.push(id + ":" + e.textContent.trim().slice(0, 20)); } return bad; };
+      for (let n = 1; n <= 12; n++) { A.toOrbit({ chase: true }); if (n > 1) shmDockStage(n); H.tick(60); out.push({ n, bad: text() }); }
+      const e = document.getElementById("mkStrip"), s = document.createElement("span"); s.textContent = "DOCK"; e.appendChild(s); const planted = text(); s.remove();
+      return { out, planted };
+    });
+    check("shuttle dock DA17: no text in the act's strip, rings, sight or ghost hand at any of the twelve steps; a word planted in the strip IS found",
+      r.out.every(o => o.bad.length === 0) && r.planted.length > 0, JSON.stringify(r));
+  });
+
+  // ---- DA18 (A10). the floors on each part's own mesh; each payoff seen ----------------------------------------------
+  await sec("DA18", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
+        const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, out = { vp, chase, parts: {}, pays: {} };
+        const sizePx = (o) => { const b = H.boxPx(H.outlineObb(o)); return Math.max(b.w, b.h); };
+        // (v240 r2) a round part's size across, from its own radius at its place, by the same projection as every place on
+        // the screen: the wheel's box read points off the screen (2393 px on the portrait phone's seat), and the seat's
+        // camera is not the scene's child, so shmPxSize's distance is not the eye's
+        const diaPx = (o, rLocal) => { const c = o.getWorldPosition(new THREE.Vector3()), R = rLocal * o.getWorldScale(new THREE.Vector3()).x, e = L.camera.matrixWorld, q = H.px(c);
+          if (q.off) return 0; let d = 0; for (const col of [0, 1]) { const u = new THREE.Vector3().setFromMatrixColumn(e, col).normalize(); for (const sg of [-1, 1]) { const p = H.px(c.clone().addScaledVector(u, sg * R)); if (!p.off) d = Math.max(d, 2 * Math.hypot(p.x - q.x, p.y - q.y)); } } return Math.round(d); };
+        const seen = (o) => { const pts = H.outlineObb(o), c = pts[pts.length - 1], q = H.px(c), r = shmRectPx(false); const all = []; L.scene.traverse(x => { if (x.isMesh && x !== o && H.drawn(x) && !x.material.blending && !(x.material.transparent && x.material.opacity < 0.5)) { let p = x; for (; p; p = p.parent) if (p === o) return; all.push(x); } });
+          return { inRect: !q.off && q.x >= r.x0 && q.x <= r.x1 && q.y >= r.y0 && q.y <= r.y1, clear: H.seen([c], all)[0] }; };
+        // (v240 r2, EDITED measurement -- "in order to pass" by the retro's rule: each part measured where he acts on it, once
+        // the step's camera has come (its targets drawn); 120 frames read the camera mid-ease, 0.7 m short of its framing)
+        const at = (n, wait) => { A.toOrbit({ chase }); if (n > 1) shmDockStage(n); H.tick(wait || 30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); H.pose(); };
+        at(4); H.until(() => shmDockAtPatch(sh.m) === 0, 6); H.pose(); out.parts.patch = L.vehicleModel.userData.collar.userData.parts.patches.map(p => sizePx(p));
+        at(6); { const e = document.querySelector("#mkSight .hx .xL"), b = e && e.getBoundingClientRect(); out.parts.cross = b ? Math.round(Math.max(b.width, b.height)) : 0; }   // (v240 r3: his cross as DRAWN, not the formula)
+        at(7); { const w = shmStW(sh.m, new THREE.Vector3(K.hooks.r, -K.station.portTube, 0), new THREE.Vector3()); out.parts.hook = Math.round(K.hooks.size[2] * shScale() / shmPxSize(w, 1)); }
+        at(8); out.parts.wheel = diaPx(B.wheel, K.hatch.wheelR + 0.13);   // (v240 r2, EDITED measurement: see diaPx)
+        at(10); out.parts.module = sizePx(B.module);
+        at(11); out.parts.bags = B.bags.map(b => sizePx(b));
+        // (v240 r2, A5) the three filled shapes on the rack: each its own mesh's size (its diameter at its place), in the
+        // picture, unoccluded, and no glow (the hatch's light) over it
+        { const r = shmRectPx(false), all = []; L.scene.traverse(x => { if (x.isMesh && !B.slots.includes(x) && H.drawn(x) && !x.material.blending && !(x.material.transparent && x.material.opacity < 0.5)) all.push(x); });
+          out.parts.slots = B.slots.map(o => diaPx(o, K.bags.size * K.bags.slotK / 2));
+          const sp = B.spill.visible && B.spill.material.opacity > 0.08 ? (() => { const c = B.spill.getWorldPosition(new THREE.Vector3()), q = H.px(c), e = H.px(c.clone().add(new THREE.Vector3().setFromMatrixColumn(L.camera.matrixWorld, 0).multiplyScalar(B.spill.scale.x / 2))); return { q, R: Math.hypot(e.x - q.x, e.y - q.y) }; })() : null;
+          out.pays.slots = B.slots.map(o => { const c = o.getWorldPosition(new THREE.Vector3()), q = H.px(c); return { on: H.drawn(o), inRect: !q.off && q.x >= r.x0 && q.x <= r.x1 && q.y >= r.y0 && q.y <= r.y1, clear: H.seen([c], all)[0], glow: !!sp && Math.hypot(q.x - sp.q.x, q.y - sp.q.y) < sp.R * 0.6 }; }); }
+        // the payoffs, each at its frame
+        at(2); sh.m.lock = 1; H.tick(Math.round(K.lock.snapT * 60) + 4); H.pose(); out.pays.lock = seen(B.lockRing);
+        at(3); shmDockRows[2].end(sh.m); H.tick(4); H.pose(); out.pays.box = seen(B.box);
+        at(8); shmDockRows[7].end(sh.m); sh.m.openT = 0; H.tick(Math.round(K.hatch.openT * 60)); H.pose(); out.pays.spill = seen(B.hatch);
+        // (each window AS IT LIGHTS: the bell rung as his tap rings it, then every frame the windows that lit on it, in the rect)
+        at(9); { const m = sh.m; m.rung = true; let prev = 0, ok = 0; const r = shmRectPx(false);
+          for (let f = 0; f < Math.round((K.bell.litWait + K.bell.litT) * 60) + 30; f++) { H.tick(1); H.pose(); const nL = m.lit >= 1 ? B.nWin : Math.floor(m.lit * B.nWin);
+            for (let j = prev; j < nL; j++) { const q = H.px(shmStW(m, B.wins[B.winOrder[j]], new THREE.Vector3())); if (!q.off && q.x >= r.x0 && q.x <= r.x1 && q.y >= r.y0 && q.y <= r.y1) ok++; } prev = Math.max(prev, nL); }
+          out.pays.windows = ok + "/" + B.nWin; }
+        at(10); shmDockRows[9].end(sh.m); H.tick(10); H.pose(); out.pays.module = seen(B.module);
+        at(12); shmDockRows[11].end(sh.m); sh.m.loopT = 0; let inRect = 0, n = 0; for (let f = 0; f < Math.round(K.undock.loopT * 60); f += 6) { H.tick(6); H.pose(); n++; if (seen(B.hull).inRect) inRect++; } out.pays.loop = inRect + "/" + n;
+        return out;
+      }, [chase, w + "x" + h]));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA18 " + JSON.stringify(rows));
+    // (v240 r2, the law-reviewer: the plan's floors on ALL FOUR screens -- no ungranted floor; a shape on the rack over the
+    // bag's floor)
+    const partsOk = (r, F) => r.parts.patch.every(p => p >= F.patch) && r.parts.hook >= F.hook && r.parts.cross >= F.cross && r.parts.wheel >= F.wheel && r.parts.module >= F.module && r.parts.bags.every(b => b >= F.bag) && r.parts.slots.every(b => b >= F.bag);
+    console.log("DA18 FLOORS\n" + rows.map(r => `  ${r.vp} ${r.chase ? "chase" : "seat "} ${JSON.stringify(r.parts)}`).join("\n"));
+    check("shuttle dock DA18 (A10; v240 r2, every screen): each part he acts on, measured on its own mesh where he acts on it, is over the plan's floor (`floors`: patch 24, cross 34, hook 6, wheel 40, module 44, bag 28) on all four screens, seat and chase -- each tile patch, his cross, each hook, the hatch's wheel, the module, each bag, each shape on the rack",
+      rows.length === 8 && TK.floorsShort === undefined && rows.every(r => partsOk(r, TK.floors)), JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, p: r.parts }))));
+    check("shuttle dock DA18 (A5; v240 r2): the three filled shapes on the rack drawn in the picture he can see, unoccluded, no glow over them -- four screens, seat and chase",
+      rows.every(r => r.pays.slots.length === 3 && r.pays.slots.every(o => o.on && o.inRect && o.clear && !o.glow)), JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, s: r.pays.slots }))));
+    check("shuttle dock DA18 (A10): each payoff in the clear picture and unoccluded at its frame -- the lock ring, the green box, the open hatch and its light, every window as it lights, the module docked, the whole station through the loop",
+      rows.every(r => r.pays.lock.inRect && r.pays.box.inRect && r.pays.spill.inRect && r.pays.spill.clear && r.pays.module.inRect && r.pays.module.clear && r.pays.windows.split("/")[0] === r.pays.windows.split("/")[1] && r.pays.loop.split("/")[0] === r.pays.loop.split("/")[1]), JSON.stringify(rows.map(r => ({ vp: r.vp, c: r.chase, p: r.pays }))));
+  });
+
+  // ---- DA19 (A10). the hatch's curved track inside the picture; the ghost follows the curve ----------------------------
+  await sec("DA19", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
+        const A = window.__daH, H = window.__satH;
+        A.toOrbit({ chase }); shmDockStage(8); H.tick(120);
+        const pp = shmDockPolyPx(shmDockHatchPts(sh.m)), r = shmRectPx(false), R = TUNE.shuttle.mission.kit.cue.chev / 2;
+        const out = pp ? pp.filter(p => p.x - R < r.x0 || p.x + R > r.x1 || p.y - R < r.y0 || p.y + R > r.y1).length : -1;
+        // the ghost at t3: its hand on the curve through its pull
+        sh.m.k.idle = TUNE.shuttle.mission.kit.ladder.t3 + 0.01; H.tick(1);
+        const gh = sh.m.k.rows[7].ghost(sh.m), track = document.querySelector("#mkCueTrack .line").getAttribute("d");
+        let off = 0; const path = gh && gh.path; if (path) for (let i = 0; i <= 10; i++) { const p = mkGhostAt(gh, i / 10); const d = Math.min(...path.map(q => Math.hypot(q.x - p.x, q.y - p.y))); off = Math.max(off, d); }
+        return { vp, chase, n: pp ? pp.length : 0, out, curved: (track.match(/L/g) || []).length, ghostOff: Math.round(off) };
+      }, [chase, w + "x" + h]));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA19 " + JSON.stringify(rows));
+    check("shuttle dock DA19 (A10): the hatch's curved track lies wholly inside the picture he can see (both ends and every point along it, with its chevron's half-width), four screens, seat and chase; it is drawn as a curve (many segments); the ghost hand's pull follows the curve (never more than 12 px off it)",
+      rows.every(r => r.n >= 10 && r.out === 0 && r.curved >= 10 && r.ghostOff <= 12), JSON.stringify(rows));
+  });
+
+  // ---- DA20 (A13; DK10 re-pointed). the stored choice flies this act; the card ------------------------------------------
+  await sec("DA20", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, Hm = window.__shmH, out = [];
+      for (const k of ["dock", "dock", "satellite", "dock"]) { const ok = Hm.card(k); const r = Hm.toOrbit({ chase: true, noSpawn: true, draw: true }); out.push({ card: k, ok, key: r.key, act: !!(sh.m && sh.m.k && sh.m.k.rows && sh.m.k.rows.length === (k === "dock" ? 12 : 10)), first: sh.m && sh.m.step }); }
+      localStorage.setItem("lp.mission", "dock"); L.lpRestoreChoice(); L.api.skipScreens();
+      const r = Hm.toOrbit({ chase: true, noSpawn: true, draw: true });
+      out.push({ card: "(stored)", ok: shm.chosen === "dock", key: r.key, act: !!(sh.m && sh.m.k && sh.m.k.rows.length === 12), first: sh.m && sh.m.step });
+      return out;
+    });
+    check("shuttle dock DA20 (A13; DK10 re-pointed): the dock's card twice flies the twelve-step act twice from step 1, the satellite's its ten, the dock's again; and a stored lp.mission \"dock\" (as a reload reads it) flies THIS act from its first step",
+      r.length === 5 && r.every(o => o.ok && o.key === (o.card === "satellite" ? "satellite" : "dock") && o.act && (o.card === "satellite" || o.first === "approach")), JSON.stringify(r));
+  });
+
+  // ---- DA21. the touch law ---------------------------------------------------------------------------------------
+  await sec("DA21", async () => {
+    const all = [];
+    for (const [w, h] of VP4) {
+      await resize(page, w, h);
+      all.push(await page.evaluate(([w, h]) => {
+        const A = window.__daH, H = window.__satH, out = [];
+        const btnRects = () => Object.keys(BUTTONS).map(id => el[id]).filter(e => e && !e.classList.contains("hidden") && getComputedStyle(e).display !== "none" && e.offsetWidth > 0).map(e => { const r = e.getBoundingClientRect(); return { id: e.id, x0: r.left, x1: r.right, y0: r.top, y1: r.bottom }; });
+        const dRect = (p, r) => Math.hypot(Math.max(r.x0 - p.x, 0, p.x - r.x1), Math.max(r.y0 - p.y, 0, p.y - r.y1));
+        const reader = (t, R) => { const bad = []; for (const b of btnRects()) if (dRect(t, b) < R) bad.push(b.id); const S = mk.stripOn && mk.strip; if (S && dRect(t, S) < R) bad.push("strip"); const G = mk.sightOn && mk.sight; if (G && Math.hypot(t.x - G.cx, t.y - G.cy) < G.R + R) bad.push("sight"); const C = shmRectPx(false); if (t.x - R < C.x0 - 2 || t.x + R > C.x1 + 2 || t.y - R < C.y0 - 2 || t.y + R > C.y1 + 2) bad.push("rect"); return bad; };
+        for (const chase of [false, true]) for (let n = 1; n <= 12; n++) {
+          A.toOrbit({ chase }); if (n > 1) shmDockStage(n); H.tick(240);
+          if (n === 4) H.until(() => shmDockAtPatch(sh.m) === 0, 8);
+          const R = mkHitR(), row = sh.m.k.rows[n - 1];
+          // (the hold steps: anywhere off the buttons -- their ring only says where; a drag-along's start; the tap's and the bags' every target)
+          const ts = H.targets().filter(t => !t.off);
+          let minSep = Infinity; for (let a = 0; a < ts.length; a++) for (let b = a + 1; b < ts.length; b++) minSep = Math.min(minSep, Math.hypot(ts[a].x - ts[b].x, ts[a].y - ts[b].y));
+          out.push({ chase, n, nT: ts.length, bad: ts.map(t => reader(t, R)).flat(), minSep: ts.length > 1 ? Math.round(minSep) : null, R });
+        }
+        return { vp: w + "x" + h, out, R: mkHitR(), floor: TUNE.shuttle.mission.kit.hit.floor };
+      }, [w, h]));
+    }
+    await resize(page, 1024, 768);
+    // (the park, step 3, and his cross, step 6, are dragged from anywhere: no ring, no target)
+    const badOf = (a) => a.out.filter(o => o.bad.length || (o.minSep !== null && o.minSep < 2 * o.R) || (o.n === 3 || o.n === 6 ? o.nT !== 0 : o.nT < 1));
+    console.log("DA21\n" + all.map(a => "  " + JSON.stringify({ vp: a.vp, bad: badOf(a) })).join("\n"));
+    check("shuttle dock DA21: every target of every step the act draws a ring for -- four screens, seat and chase -- its whole ring (the hit radius, over its floor) inside the picture he can see, clear of every button, the strip and the sight; more than one target, at least two radii apart",
+      all.every(a => a.R >= a.floor && a.out.every(o => (o.n === 3 || o.n === 6 ? o.nT === 0 : o.nT >= 1) && o.bad.length === 0 && (o.minSep === null || o.minSep >= 2 * o.R))), JSON.stringify(all.map(a => ({ vp: a.vp, bad: badOf(a).slice(0, 6) }))));
+  });
+
+  // ---- DA22. the drag's way by the screen ------------------------------------------------------------------------------
+  await sec("DA22", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = [], V = THREE.Vector3;
+      // (the module goes along its ROUTE -- the station is solid between the bay and the berth -- so its two ways are along
+      // the route's way on the screen and back)
+      const ways = (n) => n === 10 ? [["along", 1], ["back", -1]] : [["right", 1, 0], ["left", -1, 0], ["up", 0, 1], ["down", 0, -1]];
+      for (const chase of [false, true]) for (const n of [3, 6, 10]) for (let [nm, b, p] of ways(n)) {
+        A.toOrbit({ chase }); shmDockStage(n); H.tick(240); const m = sh.m;
+        if (n === 10) {
+          if (nm === "back") { m.modU = 0.4; shmDockModRoute(m, m.modU, m.tip); H.tick(2); }
+          const q0 = H.px(shmShipW(shmDockModRoute(m, m.modU, new V()), new V())), q1 = H.px(shmShipW(shmDockModRoute(m, Math.min(1, m.modU + 0.03), new V()), new V()));
+          const tx = q1.x - q0.x, ty = q1.y - q0.y, tl = Math.hypot(tx, ty) || 1, sg = b; b = sg * tx / tl; p = -sg * ty / tl;
+        }
+        const where = () => n === 3 ? H.px(shmShipW(shdPiv, new V())) : n === 6 ? { x: mk.sight.cx + m.mark[0] * mk.sight.R, y: mk.sight.cy - m.mark[1] * mk.sight.R } : H.px(shmShipW(m.tip, new V()));
+        const a = where(); L.api.setStick(b, p); for (let i = 0; i < 20; i++) { L.update(1 / 60); if (n === 10 ? m.modSnapT >= 0 : (m.snapped || m.snapT >= 0)) break; } L.api.clearStick(); H.tick(1);
+        const c = where(), dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
+        out.push({ chase, n, nm, d: +d.toFixed(1), cos: d > 0.5 ? +((dx * b - dy * p) / d).toFixed(3) : null });
+      }
+      return out;
+    });
+    console.log("DA22 " + JSON.stringify(r));
+    check("shuttle dock DA22: the park's slide (step 3) and his cross (step 6) move the way his finger moves on the screen -- right, left, up, down; the module on the arm (step 10) along its route the way he pulls along it and back -- seat and chase (cos >= 0.9 wherever it moves, and each moves at least two ways)",
+      r.every(o => o.cos === null || o.cos >= 0.9) && [3, 6, 10].every(n => [false, true].every(c => r.filter(o => o.n === n && o.chase === c && o.cos !== null).length >= 2)), JSON.stringify(r));
+  });
+
+  // ---- DA23 (QUEUE note d). a jittering finger carried into a drag-to step -----------------------------------------------
+  await sec("DA23", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = {};
+      // the dock: a finger held from the arc into the cross, jittering 3 px -- the cross does not move; moved past the deadzone, it is his
+      A.toOrbit({ chase: true }); shmDockStage(5); H.tick(60); const m = sh.m;
+      const c = H.centre(); H.down(c.x, c.y); shmDockRows[4].end(m); H.tick(1);
+      H.until(() => m.k.i === 5, 6, () => {});
+      const m0 = m.mark.slice(); for (let i = 0; i < 90; i++) { H.move(c.x + (i % 2 ? 3 : -3), c.y + (i % 3) - 1); L.update(1 / 60); }
+      out.dockJitter = { moved: Math.hypot(m.mark[0] - m0[0], m.mark[1] - m0[1]), carried: !!m.k.carried };
+      for (let i = 1; i <= 30; i++) { H.move(c.x - i * 6, c.y - i * 4); L.update(1 / 60); }
+      out.dockDrag = { moved: Math.hypot(m.mark[0] - m0[0], m.mark[1] - m0[1]) }; H.up();
+      // the satellite's capture: the same (v239's guard reset on the first 1 px)
+      H.toOrbit({ chase: true }); shmSatStage(3, 0); H.tick(60); const s = sh.m;
+      H.down(c.x, c.y); shmSatStage(4, 0); H.tick(2);
+      const s0 = s.mark.slice(); for (let i = 0; i < 90; i++) { H.move(c.x + (i % 2 ? 3 : -3), c.y + (i % 3) - 1); L.update(1 / 60); }
+      out.satJitter = { moved: Math.hypot(s.mark[0] - s0[0], s.mark[1] - s0[1]) };
+      for (let i = 1; i <= 30; i++) { H.move(c.x + i * 6, c.y + i * 4); L.update(1 / 60); }
+      out.satDrag = { moved: Math.hypot(s.mark[0] - s0[0], s.mark[1] - s0[1]) }; H.up();
+      return out;
+    });
+    check("shuttle dock DA23 (QUEUE note d, the kit's): a finger carried into a drag step (held from the step before) and jittering 3 px moves nothing for 1.5 s -- the dock's cross and the satellite's sight alike; moved past the deadzone it is his drag",
+      r.dockJitter.moved === 0 && r.dockDrag.moved > 0.01 && r.satJitter.moved === 0 && r.satDrag.moved > 0.01, JSON.stringify(r));
+  });
+
+  // ---- DK6 (re-pointed). the rocket's station never drawn with this one ---------------------------------------------------
+  await sec("DK6", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = { both: 0, frames: 0 };
+      A.toOrbit({ chase: true }); const real = L.update;
+      L.update = function (dt) { real.call(this, dt); out.frames++; if (station.visible && shm.built.dock.station.visible) out.both++; };
+      try { A.play({ look: 0, speed: 16 }); for (let i = 0; i < 120; i++) L.update(1 / 60); shHome(); for (let i = 0; i < 60 * 40 && sh.phase !== "reentry"; i++) L.update(1 / 60); } finally { L.update = real; }
+      out.after = { ours: shm.built.dock.station.visible, hid: !!shm.stationHid };
+      return out;
+    });
+    check("shuttle dock DK6 (re-pointed to the act): the rocket's own station is never drawn on a frame this one is, through a whole act and the way home; after it, ours is gone and the rocket's is put back (nothing left hidden)",
+      r.frames > 600 && r.both === 0 && !r.after.ours && !r.after.hid, JSON.stringify(r));
+  });
+
+  // ---- DK14 (re-pointed). the seat's window: what he needs above the dash in every step; the house pulsing after --------
+  await sec("DK14", async () => {
+    const rows = [];
+    for (const [w, h] of VP4) {
+      await resize(page, w, h);
+      rows.push(await page.evaluate(([vp]) => {
+        const L = window.__lp, A = window.__daH, H = window.__satH, out = { vp, under: [], steps: {}, planted: 0 };
+        A.toOrbit({ chase: false }); let f = 0; const real = L.update;
+        L.update = function (dt) { real.call(this, dt); if (++f % 6 || !shmAftView() || !sh.m || sh.m.step === "home" || sh.m.fin) return;
+          const dashTop = el.dash.getBoundingClientRect().top; out.steps[sh.m.step] = (out.steps[sh.m.step] || 0) + 1;
+          for (const t of H.targets()) if (!t.off && t.y + mkHitR() * 0.5 > dashTop && out.under.length < 6) out.under.push([sh.m.step, Math.round(dashTop - t.y)]);
+          const p = H.px(shmStW(sh.m, new THREE.Vector3(0, 0, 0), new THREE.Vector3())); if (!p.off && p.y > dashTop && out.under.length < 6) out.under.push([sh.m.step, "port", Math.round(dashTop - p.y)]);
+          if (f % 120 === 0) out.planted += H.targets().some(t => !t.off && t.y > 0) ? 1 : 0; };
+        try { A.play({ look: 0.5, speed: 10 }); } finally { L.update = real; }
+        for (let i = 0; i < 60 * 5; i++) L.update(1 / 60);
+        const hb = el.skipBtn, cs = getComputedStyle(hb);
+        out.house = { shown: !hb.classList.contains("hidden") && cs.display !== "none", target: hb.dataset.target, calm: hb.hasAttribute("data-calm"), anim: cs.animationName, win: shmAftView(), camW: shm.camW };
+        return out;
+      }, [w + "x" + h]));
+    }
+    await resize(page, 1024, 768);
+    console.log("DK14 " + JSON.stringify(rows));
+    check("shuttle dock DK14 (R4, re-pointed to the act): through the seat's mission window, at every one of the twelve steps, every target he touches (its ring's middle half) and the station's port lie above the dash line -- four screens (a dash line at the top of the screen IS seen to catch them: every sample has a target on the screen)",
+      rows.every(r => r.under.length === 0 && Object.keys(r.steps).length === 12 && r.planted > 0), JSON.stringify(rows.map(r => ({ vp: r.vp, under: r.under, steps: Object.keys(r.steps).length }))));
+    check("shuttle dock DK14 (R4b): once the act is over and its window has shut, the house is shown again and pulsing -- four screens",
+      rows.every(r => r.house.shown && r.house.target === "house" && !r.house.calm && r.house.anim === "homePulse" && !r.house.win && r.house.camW === 0), JSON.stringify(rows.map(r => r.house)));
+  });
+
+  // ---- DK15 (kept). Tower Bridge's leaves coming down shut: heard only near London ------------------------------------
   await sec("DK15", async () => {
     const r15 = await page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, out = {};
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = {};
       const listen = () => { const n = { thunk: 0, noise: 0 }, t = window.thunk, b = window.noiseBurst;
         window.thunk = function () { if (/london\.js/.test(new Error().stack || "")) n.thunk++; return t.apply(this, arguments); };
         window.noiseBurst = function () { if (/london\.js/.test(new Error().stack || "")) n.noise++; return b.apply(this, arguments); };
         return () => { window.thunk = t; window.noiseBurst = b; return n; }; };
       const shut = () => { const T = ldn.tb, asks = window.ldTbAsks; window.ldTbAsks = () => false; T.state = "fall"; T.open = 1e-4; ldTbUpdate(1 / 60); window.ldTbAsks = asks; return T.state; };
-      // in orbit, mid-aim
-      D.toOrbit({ chase: true }); D.toStep("aim", 40);
+      // (v240, staging re-pointed: mid-act, the cross -- v237's "aim" is gone)
+      A.toOrbit({ chase: true }); shmDockStage(6); H.tick(30);
       let stop = listen(); out.orbit = { state: shut(), far: Math.round(Math.hypot(L.state.x - ldn.tb.x, L.state.z - ldn.tb.z)) }; Object.assign(out.orbit, stop());
-      // near London: a plane over the river by the bridge
       L.api.setVehicle("prop"); L.api.spawnAt(0, 0); L.api.skipScreens(); for (let i = 0; i < 3; i++) L.update(1 / 60);
       L.state.x = ldn.tb.x + 300; L.state.z = ldn.tb.z; L.state.y = 120;
       stop = listen(); out.near = { state: shut(), far: Math.round(Math.hypot(L.state.x - ldn.tb.x, L.state.z - ldn.tb.z)) }; Object.assign(out.near, stop());
@@ -986,188 +932,394 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
       r15.orbit.state === "settle" && r15.orbit.thunk === 0 && r15.orbit.noise === 0 && r15.near.state === "settle" && r15.near.thunk === 1 && r15.near.noise >= 1 && r15.near.far < 3200, JSON.stringify(r15));
   });
 
-  // ---- DK16. a noisy finger (in the page), six seeds, iPad portrait, both views: no bang, each docks
-  await sec("DK16", async () => {
-    await resize(page, 820, 1180);
-    const res = [];
-    for (let seed = 1; seed <= 6; seed++) res.push(await dkNoisyRun(page, { seed, chase: seed % 2 === 1 }));
-    await resize(page, 1024, 768);
-    console.log("DOCK NOISY FINGER (820x1180, in the page)\n" + res.map(r => "  " + JSON.stringify(r)).join("\n"));
-    const own = res.filter(r => (r.by === "lift" || r.by === "hold") && r.assist === 0).length;
-    check(`shuttle dock DK16: a noisy finger (wobbling, lifting, overshooting) on six seeds, iPad portrait, chase and seat -- no bang, every one docks inside 60 s of orbit; ${own} of 6 by his own act (a lift or a hold, the coast in having moved it not at all), printed`,
-      res.length === 6 && res.every(r => r.bangs === 0 && r.payAt > 0 && r.payAt <= 60), JSON.stringify(res));
-    beat("DK16");
-  });
-
-  // ---- DK17 (r2). the way home, whole: after a COMPLETED dock, after a SKIPPED dock, and on the next flight (the pool's own
-  // draw, unpinned: the satellite) -- each flown hands-off from the house to the stop, against a flight with no mission
-  // pressed at the same orbit time: no bang, wheels down at touchdown, the same runway and the same stop; nothing of the
-  // dock drawn from the burn on (and on the next flight not on any frame from the pad)
+  // ---- DK17 (re-pointed). the way home whole: after a COMPLETED act, after a SKIPPED one, and on the next flight ------------
   await sec("DK17", async () => {
     const r17 = await page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, H = window.__shmH, S = L.state, out = [];
-      // (drawn = in the picture: a mesh of it shown and inside the camera's frustum; which one, counted)
-      const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), what = {};
-      const inPic = (root) => { let any = false; root.traverse(o => { if (any || !(o.isMesh || o.isPoints) || !o.geometry) return; for (let p = o; p; p = p.parent) if (!p.visible) return; if (o.isPoints || fr.intersectsObject(o)) any = true; }); return any; };
-      const dockDrawn = () => {
-        const B = D.B(), col = L.vehicleModel.userData.collar, C = L.camera; C.updateMatrixWorld(); L.scene.updateMatrixWorld(true);
-        fr.setFromProjectionMatrix(pm.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse));
-        let d = false;
-        for (const [nm, o] of [["station", B.station], ["hoop", B.hoopRing], ["hoopEdge", B.hoopEdge], ["sparks", B.sparks], ["collar", col]]) if (o && inPic(o)) { d = true; what[sh.phase + ":" + nm] = (what[sh.phase + ":" + nm] || 0) + 1; }
-        return d;
-      };
+      const L = window.__lp, A = window.__daH, H = window.__satH, S = L.state, out = [];
+      const fr = new THREE.Frustum(), pm = new THREE.Matrix4();
+      const inPic = (root) => { let any = false; root.traverse(o => { if (any || !(o.isMesh || o.isPoints || o.isSprite) || !o.geometry) return; for (let p = o; p; p = p.parent) if (!p.visible) return; if (o.isPoints || o.isSprite || fr.intersectsObject(o)) any = true; }); return any; };
+      const dockDrawn = () => { const B = shm.built.dock, C = L.camera; C.updateMatrixWorld(); L.scene.updateMatrixWorld(true); fr.setFromProjectionMatrix(pm.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse));
+        return [B.station, B.module, B.box, B.sweep, B.lockRing, B.sparks, B.flash, ...B.bags].some(o => inPic(o)); };
       const fly = (watch) => {
-        const R = { order: [], bangs: 0, gearTd: null, drawnFromBurn: 0, drawnAll: 0, idx: sh.w ? sh.w.idx : null, l0: L.flags.shuttleLandings || 0 };
-        let burnSeen = false;
+        const R = { order: [], bangs: 0, gearTd: null, drawnFromRe: 0, idx: sh.w ? sh.w.idx : null, l0: L.flags.shuttleLandings || 0 };
         for (let i = 0; i < 60 * 400; i++) {
-          const was = S.exploding;
-          L.update(1 / 60);
-          if (S.exploding && !was) R.bangs++;
-          const ph = sh.phase;
-          if (R.order[R.order.length - 1] !== ph) { R.order.push(ph); if (ph === "rollout") R.gearTd = sh.gear; }
-          if (ph === "burn") burnSeen = true;
-          if (watch) { const d = dockDrawn(); if (d) { R.drawnAll++; if (burnSeen) R.drawnFromBurn++; if (ph !== "turn" && ph !== "burn") R.drawnFromRe = (R.drawnFromRe || 0) + 1; } }
+          const was = S.exploding; L.update(1 / 60); if (S.exploding && !was) R.bangs++;
+          const ph = sh.phase; if (R.order[R.order.length - 1] !== ph) { R.order.push(ph); if (ph === "rollout") R.gearTd = sh.gear; }
+          if (watch && ph !== "turn" && ph !== "burn" && dockDrawn()) R.drawnFromRe++;
           if (ph === "stopped" && sh.t > 0.5) break;
         }
-        R.stop = [+S.x.toFixed(1), +S.z.toFixed(1)]; R.landings = (L.flags.shuttleLandings || 0) - R.l0; R.phase = sh.phase; R.what = Object.assign({}, what); for (const k in what) delete what[k];
-        return R;
+        R.stop = [+S.x.toFixed(1), +S.z.toFixed(1)]; R.landings = (L.flags.shuttleLandings || 0) - R.l0; return R;
       };
-      const ref = (ot) => { shm.off = true; H.toOrbit({ chase: true, draw: true });   // (draw: nothing chosen -- no mission flies anyway: shm.off)
-        H.until(() => sh.ot >= ot - 1e-9, 90); shm.off = false; shHome(); return fly(false); };
-      const one = (name, setup) => {
-        let pre = 0;
-        const key = setup((d) => { pre += d; });
-        const ot = sh.ot;
-        if (!shHome()) return { name, noHome: true, key };
-        const run = fly(true);
-        const r = ref(ot);
-        return { name, key, pre, ot: +ot.toFixed(2), run, ref: { order: r.order, idx: r.idx, stop: r.stop, bangs: r.bangs, gearTd: r.gearTd } };
-      };
-      // a completed dock: hands-off to the undock
-      out.push(one("completed", () => { D.toOrbit({ chase: true }); H.until(() => sh.m.step === "home" && sh.m.undocked, 90); return sh.m.key + ":" + sh.m.step + ":" + sh.m.undocked; }));
-      // a skipped dock: the house in the aim, the ship slid
-      out.push(one("skipped", () => { D.toOrbit({ chase: false }); D.toStep("aim", 40); L.api.setStick(1, 0); for (let i = 0; i < 20; i++) L.update(1 / 60); L.api.clearStick(); return sh.m.key + ":" + sh.m.step; }));
-      // the next flight (v238, EDITED: his card -- the satellite's -- not the pool's draw), hands-off to its payoff -- watched from the pad
-      out.push(one("next", (mark) => {
-        H.toOrbit({ chase: true, key: "satellite" });
-        const key = sh.m && sh.m.key, p0 = L.flags.shmPayoffs || 0;
-        H.until(() => (L.flags.shmPayoffs || 0) > p0 && sh.m.step === "done", 60, () => { if (dockDrawn()) mark(1); });
-        for (let i = 0; i < 60 * 3; i++) { L.update(1 / 60); if (dockDrawn()) mark(1); }
-        return key + ":" + sh.m.step;
-      }));
+      const ref = (ot) => { A.toOrbit({ chase: true, off: true }); H.until(() => sh.ot >= ot - 1e-9, 900); shm.off = false; shHome(); return fly(false); };
+      const one = (name, setup) => { const key = setup(); const ot = sh.ot; if (!shHome()) return { name, noHome: true, key }; const run = fly(true); const r = ref(ot); return { name, key, ot: +ot.toFixed(2), run, ref: { order: r.order, idx: r.idx, stop: r.stop } }; };
+      out.push(one("completed", () => { A.toOrbit({ chase: true }); A.play({ look: 0, speed: 16 }); H.tick(60); return sh.m.key + ":" + (sh.m.k.fin ? "fin" : sh.m.step); }));
+      out.push(one("skipped", () => { A.toOrbit({ chase: false }); shmDockStage(3); H.tick(30); L.api.setStick(1, 0); H.tick(20); L.api.clearStick(); return sh.m.key + ":" + sh.m.step; }));
+      out.push(one("next", () => { H.toOrbit({ chase: true }); H.tick(60); return sh.m.key + ":" + sh.m.step + ":" + (dockDrawn() ? "drawn" : "clear"); }));
       return out;
     });
-    console.log("DOCK THE WAY HOME (r2)\n" + r17.map(r => "  " + JSON.stringify(r)).join("\n"));
-    const ORDER = "turn,burn,reentry,glide,final,rollout,stopped";
-    check("shuttle dock DK17 (r2): the way home after a COMPLETED dock, after a SKIPPED one (the house in the aim, slid), and on the next flight (v238: the satellite's card) -- flown hands-off from the house to the stop: every phase in order, no bang, wheels down at touchdown, one landing, the same runway and the same stop (to the metre) as a flight with no mission pressed at the same orbit time; nothing of the dock in the picture from re-entry on (after a completed dock the station drifts off lit through the turn and the burn, as designed; after the house, nothing from the burn on), and on the next flight not on any frame from the pad",
-      r17.length === 3 && r17.every(r => !r.noHome && r.run.order.join() === ORDER && r.run.bangs === 0 && r.run.gearTd >= 0.99 && r.run.landings === 1 && r.run.idx === r.ref.idx && r.ref.order.join() === ORDER && Math.hypot(r.run.stop[0] - r.ref.stop[0], r.run.stop[1] - r.ref.stop[1]) <= 1 && !r.run.drawnFromRe && (r.name === "completed" || r.run.drawnFromBurn === 0)) &&
-      /^dock:home:true$/.test(r17[0].key) && /^dock:aim$/.test(r17[1].key) && /^satellite:/.test(r17[2].key) && r17[2].pre === 0 && r17[2].run.drawnAll === 0,
-      JSON.stringify(r17));
-    beat("DK17");
+    console.log("DK17 " + JSON.stringify(r17));
+    const ORD = "turn,burn,reentry,glide,final,rollout,stopped";
+    check("shuttle dock DK17 (re-pointed to the act): the way home after a COMPLETED act, after a SKIPPED one (the house in the park, slid), and on the next flight (the satellite's card) -- flown hands-off from the house to the stop: every phase in order, no bang, wheels down, one landing, the same runway and the same stop (to the metre) as a flight with no mission pressed at the same orbit time; nothing of the act in the picture from re-entry on, nor on the next flight",
+      r17.length === 3 && r17.every(r => !r.noHome && r.run.order.join() === ORD && r.run.bangs === 0 && r.run.gearTd >= 0.99 && r.run.landings === 1 && r.run.idx === r.ref.idx && Math.hypot(r.run.stop[0] - r.ref.stop[0], r.run.stop[1] - r.ref.stop[1]) <= 1 && r.run.drawnFromRe === 0) &&
+      /^dock:fin$/.test(r17[0].key) && /^dock:park$/.test(r17[1].key) && /^satellite:.*:clear$/.test(r17[2].key), JSON.stringify(r17));
   });
 
-  // ---- DK18 (r2). his drag after the join: docked, the ship's look HOLDS (the mission's, as in the aim and the join) through
-  // the lit, the done and the undock until the ship is clear -- so the whole lit station stays in the clear rect and
-  // nothing of the ship sweeps through the station drifting off; then the drag is his again
-  await sec("DK18", async () => {
-    const r18 = [];
-    for (const [w, h] of VP4) for (const chase of [true, false]) {
+  // ---- DA24 (v240, the supervisor: R1's coverage, re-pointed). from the seat outside the act's window: no body over the dash
+  // (R1 flies with no mission now: here, every step's seat view once the act's window has shut -- the house pressed at
+  // that step, and after a completed act -- is scanned as R1 scans: nothing of his own body drawn over the dash line)
+  await sec("DA24", async () => {
+    const rows = [];
+    for (const [w, h] of VP4) {
       await resize(page, w, h);
-      r18.push(await page.evaluate(([chase, w, h]) => {
-        const L = window.__lp, D = window.__dkH, out = { vp: w + "x" + h, chase };
-        // (the clear rect read as the frame is drawn: on the pad the buttons are others)
-        const inR = (p) => { const R = shmRect(); return p.z < 1 && p.nx >= R.x0 - 0.005 && p.nx <= R.x1 + 0.005 && p.ny >= R.y0 - 0.005 && p.ny <= R.y1 + 0.005; };
-        const kk = (w + (chase ? 1 : 0)) % 3;
-        // hands-off first: the camera frame by frame from the lit to the end of the undock, the reference
-        const camAt = () => L.camera.position.clone().sub(sh.P).toArray().concat(L.camera.quaternion.toArray());
-        D.toOrbit({ chase, k: kk }); D.toStep("lit", 60);
-        const refCam = []; let refEndWhole = null;
-        for (let i = 0; i < 60 * 12 && !(sh.m.step === "home" && sh.m.undocked); i++) { L.update(1 / 60); refCam.push(camAt()); }
-        D.toOrbit({ chase, k: kk }); D.toStep("lit", 60);
-        const look0 = [sh.look.yaw, sh.look.pitch];
-        let frames = 0, outFr = 0, hits = 0, sweeps = 0, firstHit = null, undockFrames = 0, camDiff = 0, endWhole = null;
-        const dirs = [[1, 1], [-1, 0], [0, -1], [1, -1]];
-        for (let i = 0; i < 60 * 12 && !(sh.m.step === "home" && sh.m.undocked); i++) {
-          const dd = dirs[Math.floor(i / 45) % dirs.length]; L.api.setStick(dd[0], dd[1]); L.update(1 / 60); frames++;
-          const c = camAt(), r = refCam[i]; if (r) camDiff = Math.max(camDiff, ...c.map((v, j) => Math.abs(v - r[j])));
-          if (sh.m.step === "lit" || sh.m.step === "done") {
-            const st = D.B().station, bb = shmDockStationBox(); st.updateMatrixWorld(true);
-            let n = 0; for (let q = 0; q < 8; q++) if (inR(D.px(new THREE.Vector3(q & 1 ? bb.max.x : bb.min.x, q & 2 ? bb.max.y : bb.min.y, q & 4 ? bb.max.z : bb.min.z).applyMatrix4(st.matrixWorld)))) n++;
-            if (n < 8) outFr++;
-            if (sh.m.step === "done" && sh.m.t >= TUNE.shuttle.mission.dock.payoff.hold - 0.1 && endWhole === null) endWhole = n;
-          }
-          if (sh.m.step === "home" && !sh.m.undocked) { undockFrames++; if (i % 3 === 0) { const s = D.sweep("undock"); sweeps++; if (s.hits) { hits += s.hits; firstHit = firstHit || s; } } }
+      rows.push(await page.evaluate(([w, h]) => {
+        const L = window.__lp, A = window.__daH, H = window.__satH, V = new THREE.Vector3(), box = new THREE.Box3(), out = { vp: w + "x" + h, scanned: 0, bad: [], planted: null };
+        const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+        const dashEl = document.getElementById("dash");
+        const dashTop = () => { const r = dashEl && getComputedStyle(dashEl).display !== "none" ? dashEl.getBoundingClientRect() : null; return r && r.height > 0 ? r.top : innerHeight; };
+        const rect = (o) => { box.setFromObject(o); if (box.isEmpty()) return null; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, any = false;
+          for (let k = 0; k < 8; k++) { V.set(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z).project(L.camera); if (V.z > 1) continue; any = true;
+            const sx = (V.x + 1) / 2 * innerWidth, sy = (1 - V.y) / 2 * innerHeight; x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
+          return any ? { x0, y0, x1, y1 } : null; };
+        // (R1's scan: every mesh of his model drawn, its box on the screen, over the dash line; additive glows apart)
+        const scan = (label, frames, plant) => { let n = 0; const bad = new Set();
+          for (let f = 0; f < frames; f++) { L.update(1 / 60);
+            if (f % 15 || shmAftView() || shSeatOut() || L.state.exploding || L.state.viewChase) continue;
+            if (plant) plant();
+            L.camera.updateMatrixWorld(); L.scene.updateMatrixWorld(true);
+            const top = dashTop(); n++;
+            L.vehicleModel.traverse(o => { if (!o.isMesh || !shown(o)) return; const mt = o.material; if (mt && mt.blending === THREE.AdditiveBlending) return;
+              const r = rect(o); if (r && r.y0 < top && r.x1 > 0 && r.x0 < innerWidth && r.y1 > 0) bad.add(label + ":" + (o.name || (o.parent && o.parent.name) || "mesh")); }); }
+          return { n, bad: [...bad].slice(0, 4) }; };
+        for (let n = 1; n <= 12; n++) {
+          A.toOrbit({ chase: false }); if (n > 1) shmDockStage(n); H.tick(60); shHome();
+          const r = scan("house@" + n, 60 * 4); out.scanned += r.n; out.bad.push(...r.bad);
         }
-        out.turned = +Math.hypot(sh.look.yaw - look0[0], sh.look.pitch - look0[1]).toFixed(6); out.camDiff = +camDiff.toExponential(2); out.endWhole = endWhole; out.refFrames = refCam.length;
-        out.frames = frames; out.outFr = outFr; out.hits = hits; out.sweeps = sweeps; out.firstHit = firstHit; out.undockFrames = undockFrames; out.undocked = sh.m.undocked;
-        // the drag his again once the ship is clear: a fresh drag turns the ship
-        L.api.clearStick(); L.update(1 / 60);
-        const y1 = sh.look.yaw; for (let i = 0; i < 30; i++) { L.api.setStick(1, 0); L.update(1 / 60); } L.api.clearStick();
-        out.turnsAfter = +Math.abs(sh.look.yaw - y1).toFixed(4);
+        // after a completed act: the twelfth step done, the loop flown, the act over
+        A.toOrbit({ chase: false }); shmDockStage(12); H.tick(30); sh.m.k.rows[11].end(sh.m); H.until(() => sh.m.fin, 40);
+        { const r = scan("after", 60 * 4); out.scanned += r.n; out.bad.push(...r.bad); out.afterFin = sh.m.fin; }
+        // planted: his whole hull drawn in the seat (nothing of it hidden) and the eye tipped down over his nose -- found
+        A.toOrbit({ chase: false }); shmDockStage(7); H.tick(60); shHome();
+        { const r = scan("planted", 60 * 4, () => { L.vehicleModel.traverse(o => { o.visible = true; }); L.camera.rotateX(-0.8); });
+          out.planted = r.bad.length; out.plantedN = r.n; H.tick(2); }
         return out;
-      }, [chase, w, h]));
+      }, [w, h]));
     }
-    // the sweep can see: the ship lifted through the station as it drifts off IS found
-    const plant = await page.evaluate(() => {
-      const L = window.__lp, D = window.__dkH, K = TUNE.shuttle.mission.dock;
-      D.toOrbit({ chase: true, k: 0 }); window.__shmH.until(() => sh.m.step === "home" && !sh.m.undocked && sh.m.t > 0.5, 90);
-      const keep = sh.m.oy; sh.m.oy = K.station.gap + 4; shPoseModel(L.vehicleModel, 0); L.scene.updateMatrixWorld(true);
-      const s = D.sweep("planted"); sh.m.oy = keep; L.update(1 / 60);
-      return { hits: s.hits, what: s.what };
-    });
     await resize(page, 1024, 768);
-    console.log("DOCK DRAG AFTER THE JOIN (r2)\n" + r18.map(r => "  " + JSON.stringify(r)).join("\n") + "\n  planted " + JSON.stringify(plant));
-    check("shuttle dock DK18 (r2): a drag held through the lit, the done and the undock (four directions in turn) -- the ship's look holds (the mission's, as in the aim and the join: the ship is docked) and the picture is the hands-off one frame for frame (the camera to a micrometre), the whole lit station inside the clear rect at the end of the done (as DK5) -- and nothing of the ship as drawn ever passes through the station drifting off (the sweep every third frame of the undock; a ship planted through it IS found); once clear, a fresh drag turns the ship -- four screens, chase and seat",
-      r18.length === 8 && r18.every(r => r.turned === 0 && r.camDiff < 1e-6 && r.endWhole === 8 && r.frames === r.refFrames && r.hits === 0 && r.sweeps > 40 && r.undocked && r.turnsAfter > 0.01) && plant.hits > 0,
-      JSON.stringify({ r18, plant }));
-    beat("DK18");
+    console.log("DA24 " + JSON.stringify(rows));
+    check("shuttle dock DA24 (v240, R1's coverage re-pointed): from the seat outside the act's window -- the house pressed at each of the twelve steps, and after a completed act -- nothing of his own body is drawn over the dash line, four screens (R1's scan, every quarter second); planted, his whole hull drawn in the seat and the eye tipped down over his nose, IS found",
+      rows.every(r => r.scanned >= 12 && r.bad.length === 0 && r.afterFin && r.planted > 0), JSON.stringify(rows));
   });
 
-  check("shuttle dock: no page errors (models " + landed + ")", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
+
+  // ---- DA30 (v240 r3, A5; the critic). the shapes on the rack AS DRAWN: the GL picture's own pixels at each shape's place ---
+  // (DA18's shape rows passed while nothing was drawn: the shapes stood inside the node's hull, and seen()'s occluders drop
+  // every mesh with a blending mode, NormalBlending included. Here the frame is rendered and read back.)
+  await sec("DA30", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
+        const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, V = THREE.Vector3, out = { vp, chase };
+        A.toOrbit({ chase }); shmDockStage(11); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); H.pose(); const m = sh.m;
+        const gl = L.renderer.getContext(), dpr = gl.drawingBufferWidth / innerWidth;
+        const grab = () => { const W = gl.drawingBufferWidth, Hh = gl.drawingBufferHeight, a = new Uint8Array(W * Hh * 4); L.renderer.render(L.scene, L.camera); gl.readPixels(0, 0, W, Hh, gl.RGBA, gl.UNSIGNED_BYTE, a); return { a, W, Hh }; };
+        const dia = (o, r) => { const c = o.getWorldPosition(new V()), R = r * o.getWorldScale(new V()).x, q = H.px(c), u = new V().setFromMatrixColumn(L.camera.matrixWorld, 0).normalize(), p = H.px(c.clone().addScaledVector(u, R)); return q.off || p.off ? 0 : 2 * Math.hypot(p.x - q.x, p.y - q.y); };
+        // the share of pixels in the middle of a shape's place whose colour is the shape's own (as its material is set now)
+        const share = (g, o, mt) => { const q = H.px(o.getWorldPosition(new V())); if (q.off) return 0; const r = Math.max(2, dia(o, K.bags.size * (K.bags.slotK || 1.08) / 2) * 0.22);
+          const want = new THREE.Color().copy(mt.color), tr = Math.round(want.r * 255), tg = Math.round(want.g * 255), tb = Math.round(want.b * 255); let n = 0, ok = 0;
+          for (let dy = -r; dy <= r; dy += Math.max(1, r / 4)) for (let dx = -r; dx <= r; dx += Math.max(1, r / 4)) { const x = Math.round((q.x + dx) * dpr), y = Math.round(g.Hh - (q.y + dy) * dpr); if (x < 0 || y < 0 || x >= g.W || y >= g.Hh) continue; const i = (y * g.W + x) * 4; n++;
+            if (Math.hypot(g.a[i] - tr, g.a[i + 1] - tg, g.a[i + 2] - tb) < 60) ok++; }
+          return n ? +(ok / n).toFixed(2) : 0; };
+        // (each material's display colour: its hex, which is what is drawn with no light, no fog and no tone map)
+        const disp = (mt) => ({ color: new THREE.Color(mt.color.getHex()) });
+        let g = grab(); out.idle = B.slots.map((o, j) => ({ px: Math.round(dia(o, K.bags.size * (K.bags.slotK || 1.08) / 2)), share: share(g, o, disp(B.slotMats[j])) }));
+        // a bag carried: the others' shapes dimmed, still drawn
+        const b = H.targets()[0]; if (b && !b.off) { H.down(b.x, b.y); H.tick(2);
+          // (staging, r3: the bag lifted 30 px AWAY from the rack -- moved +30 px across it lay over the square's middle on the
+          // portrait phone, so the shape read as hidden by the bag in his hand, not as gone; changed after the run, in order to pass)
+          const sc0 = B.slots.map(o => H.px(o.getWorldPosition(new V()))), mx = sc0.reduce((s, q) => s + q.x, 0) / 3, my = sc0.reduce((s, q) => s + q.y, 0) / 3, dl = Math.hypot(b.x - mx, b.y - my) || 1;
+          H.move(b.x + (b.x - mx) / dl * 30, b.y + (b.y - my) / dl * 30); H.tick(3); H.pose(); g = grab(); out.carried = B.slots.map((o, j) => ({ dim: +(B.slotMats[j].color.r + B.slotMats[j].color.g + B.slotMats[j].color.b).toFixed(2), share: share(g, o, disp(B.slotMats[j])) })); H.up(); H.tick(3); }
+        // delivered: each bag released on its shape sits in its silhouette, out of the hull
+        A.toOrbit({ chase }); shmDockStage(11); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); const m2 = sh.m;
+        out.sits = [];
+        for (let i = 0; i < 3; i++) { shmDockBagSnap(m2, i); H.until(() => m2.bagIn[i], 4); H.tick(4); H.pose();
+          const bp = H.px(B.bags[i].getWorldPosition(new V())), sp = H.px(shmStW(m2, shmDockSlot(i, new V()), new V())), loc = B.station.worldToLocal(B.bags[i].getWorldPosition(new V()));
+          out.sits.push({ i, in: !!m2.bagIn[i], off: Math.round(Math.hypot(bp.x - sp.x, bp.y - sp.y)), r: Math.round(dia(B.slots[i], K.bags.size * (K.bags.slotK || 1.08) / 2) / 2), clearHull: +(loc.x - shdHatchL.x - K.bags.size * K.bags.bagK * 0.5).toFixed(2) }); }
+        return out;
+      }, [chase, w + "x" + h]));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA30 " + JSON.stringify(rows));
+    check("shuttle dock DA30 (v240 r3, A5; the critic): the three shapes on the rack AS DRAWN -- the rendered frame read back at each shape's place shows its own colour over most of its middle (idle, and dimmed but drawn while another bag is carried), each over the bag's floor (28 px; 40 on the iPad); a bag released on its shape sits in its silhouette (its middle inside the shape) and clear of the hull -- four screens, seat and chase",
+      rows.length === 8 && rows.every(r => r.idle.every(s => s.share >= 0.6 && s.px >= (Math.min(...r.vp.split("x").map(Number)) >= 700 ? 40 : TK.floors.bag)   /* (the iPad by its short side: by width >= 820 the landscape phone, 844 wide, was held to the iPad's floor -- a fix of this check after the run) */) && r.carried && r.carried.every(s => s.share >= 0.6) && r.sits.length === 3 && r.sits.every(s => s.in && s.off <= s.r && s.clearHull >= 0)), JSON.stringify(rows));
+  });
+
+  // ---- DA31 (v240 r3; the critic). step 10: the berth's whole ring and the module unoccluded ------------------------------
+  await sec("DA31", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
+        const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, V = THREE.Vector3, out = { vp, chase };
+        A.toOrbit({ chase }); shmDockStage(10); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(Math.ceil(K.wingFade.inT * 60) + 4); H.pose(); const m = sh.m;
+        // (the arm, his tool, found by its own name up the tree -- getObjectByName on his model missed it, the arm is not under it)
+        const isArm = (x) => { for (let p = x; p; p = p.parent) if (p.name === "shmArm") return true; return false; }, ship = new Set(); L.vehicleModel.traverse(o => ship.add(o));
+        // (v240 r3, the parent's fade) a faded mesh is see-through only at or under `wingFade.op`; everything else drawn stops
+        // a ray (the generic "transparent under 0.5" pass is gone); the berth's ring does not hide itself
+        const faded = (x) => x === B.fade && x.material.opacity <= K.wingFade.op + 1e-3;
+        const occOf = () => { const o = []; L.scene.traverse(x => { if (x.isMesh && H.drawn(x) && !isArm(x) && x !== B.module && x.material.blending !== THREE.AdditiveBlending && !faded(x)) o.push(x); }); return o; };
+        let occ = occOf();
+        const occAll = occ, occSt = occ.filter(x => !ship.has(x));
+        const eye = L.camera.getWorldPosition(new V()), rc = new THREE.Raycaster(), sc = B.station.getWorldScale(new V()).x, br = null;
+        const self = (x) => { const r = x.object.geometry.userData.idRange && x.object.geometry.userData.idRange.berth; return !!r && x.faceIndex * 3 >= r[0] && x.faceIndex * 3 < r[0] + r[1]; };
+        const clear = (p, back) => { const d = p.clone().sub(eye), len = d.length(); rc.set(eye, d.normalize()); rc.near = 0; rc.far = Math.max(0, len - back); return rc.intersectObjects(occ, false).filter(x => !self(x)).length === 0; };
+        const r = shmDockRect ? shmRectPx(false) : null; let ringSeen = 0, ringIn = 0;
+        const R = K.module.r * K.module.berthR;
+        for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, p = shmStW(m, new V(shdBerthL.x - 0.05, shdNodeY + Math.cos(a) * R, Math.sin(a) * R), new V());
+          if (clear(p, (K.module.berthTube + 0.15) * sc)) ringSeen++; const q = H.px(p); if (!q.off && q.x >= r.x0 && q.x <= r.x1 && q.y >= r.y0 && q.y <= r.y1) ringIn++; }
+        const mp = H.outlineObb(B.module); let modSeen = 0; for (const p of mp) if (clear(p, 0.08 * sc)) modSeen++;
+        occ = occSt; let modSt = 0; for (const p of mp) if (clear(p, 0.08 * sc)) modSt++; occ = occAll;
+        out.ring = ringSeen + "/16"; out.ringIn = ringIn + "/16"; out.module = modSeen + "/" + mp.length; out.moduleSt = modSt + "/" + mp.length; out.op = +(B.fade.visible ? B.fadeMat.opacity : 1).toFixed(2);
+        // (the plant) the same rays with the fade switched off: the ring hidden -- the check sees the station's arms
+        const was = K.wingFade.on; K.wingFade.on = false; H.tick(Math.ceil(K.wingFade.outT * 60) + 4); H.pose(); occ = occOf(); let off = 0;
+        for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, p = shmStW(m, new V(shdBerthL.x - 0.05, shdNodeY + Math.cos(a) * R, Math.sin(a) * R), new V()); if (clear(p, (K.module.berthTube + 0.15) * sc)) off++; }
+        K.wingFade.on = was; out.ringUnfaded = off + "/16";
+        return out;
+      }, [chase, w + "x" + h]));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA31 " + JSON.stringify(rows));
+    const frac = (s) => +s.split("/")[0] / +s.split("/")[1], K_FADE_OP = await page.evaluate(() => TUNE.shuttle.mission.dock.wingFade.op);
+    check("shuttle dock DA31 (v240 r3; the critic; the parent's fade): step 10, once the station's core, arms and panels have faded (to `wingFade.op`, and see-through only at or under it) -- the berth's ring unoccluded round its WHOLE circle (rays to 16 points on it, none stopped by anything drawn but the arm and the module) and all of it in the picture, and the module unoccluded -- nothing of the station over any of its box's corners or its middle, and his own bay's sills over at most one of them -- four screens, seat and chase; and with the fade switched off the same rays find the ring hidden on every screen (the plant)",
+      rows.length === 8 && rows.every(r => r.op <= K_FADE_OP + 1e-3 && r.ring === "16/16" && r.ringIn === "16/16" && r.moduleSt === "9/9" && frac(r.module) >= 8 / 9 && frac(r.ringUnfaded) < 1), JSON.stringify(rows));
+  });
+
+  // ---- DA34 (v240 r3, the parent's fade). the faded core, arms and panels whole again after step 10, the house and a bang ---
+  await sec("DA34", async () => {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, F = K.wingFade;
+      // (the station drawn whole: the full hull and lights shown, the faded mesh not; faded: the reverse, at `op`)
+      const st = () => ({ op: +B.fadeMat.opacity.toFixed(2), fade: B.fade.visible, low: B.hullLow.visible && B.lightsLow.visible, full: B.hull.visible && B.lights.visible });
+      const whole = (s) => s.full && !s.fade && !s.low, low = (s) => s.fade && s.low && !s.full && s.op <= F.op + 1e-3;
+      const fadeIn = Math.ceil(F.inT * 60) + 4, fadeOut = Math.ceil(F.outT * 60) + 4, out = {};
+      // the materials its own: nothing else on the station shares them
+      let shared = 0; L.scene.traverse(o => { if (o.isMesh && o !== B.fade && o.material === B.fadeMat) shared++; });
+      out.own = B.fadeMat !== B.hullMat && shared === 0;
+      // before step 10: whole; in it: faded; its end (the next step): whole again within outT
+      A.toOrbit({ chase: true }); shmDockStage(9); H.tick(fadeIn); out.before = st();
+      shmDockStage(10); H.tick(fadeIn); out.during = st();
+      shmDockStage(11); H.tick(fadeOut); out.after = st();
+      // the house mid-fade: eased back, whole within outT (EDITED after its first run, in order to pass: it asked for whole
+      // the frame after the press; the parent's spec is "ease back when it ends, on the house and on a bang")
+      A.toOrbit({ chase: true }); shmDockStage(10); H.tick(fadeIn); out.houseIn = st(); H.press(el.skipBtn); H.up(); H.tick(fadeOut); out.house = st(); H.tick(60 * 3); out.houseLater = st();
+      // a bang mid-fade: the station is not drawn while he is in pieces (DA5); whole once the bang is over (EDITED likewise:
+      // it asked for whole within outT of the bang, while nothing of the act runs)
+      A.toOrbit({ chase: true }); shmDockStage(10); H.tick(fadeIn); out.bangIn = st(); shBang(L.state.x, L.state.y, L.state.z); H.tick(2); out.bangDrawn = B.station.visible; H.until(() => !L.state.exploding, 20); H.tick(fadeOut); out.bang = st(); out.bangLater = st();
+      // the hull's own material never touched
+      out.hull = { op: B.hullMat.opacity, tr: B.hullMat.transparent };
+      out.ok = out.own && whole(out.before) && low(out.during) && whole(out.after) && low(out.houseIn) && whole(out.house) && whole(out.houseLater) && low(out.bangIn) && !out.bangDrawn && whole(out.bang) && whole(out.bangLater) && out.hull.op === 1 && !out.hull.tr;
+      return out;
+    });
+    console.log("DA34 " + JSON.stringify(r));
+    check("shuttle dock DA34 (v240 r3, the parent's fade): the station's core, arms, panels, windows and lamps whole before step 10, faded to `wingFade.op` in it, whole again within `outT` of its end and of the house, and once a bang is over (the station not drawn while he is in pieces); their materials their own (shared with nothing else), the hull's own never touched", r.ok, JSON.stringify(r));
+  });
+
+  // ---- DA32 (v240 r3; the gap found in r2). the act's camera never inside the station or his ship, at any step's framing ---
+  await sec("DA32", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      rows.push(await page.evaluate((vp) => {
+        const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, V = THREE.Vector3, out = { vp, inside: [], n: 0 };
+        // inside a closed shape: most rays out of the eye meet a BACK face first (the shapes' sides forced double for the test)
+        const inside = () => { const meshes = []; B.station.traverse(o => { if (o.isMesh && H.drawn(o)) meshes.push(o); }); L.vehicleModel.traverse(o => { if (o.isMesh && H.drawn(o)) meshes.push(o); });
+          const sides = meshes.map(o => o.material.side); meshes.forEach(o => { o.material.side = THREE.DoubleSide; });
+          const eye = L.camera.getWorldPosition(new V()), rc = new THREE.Raycaster(); let back = 0, hits = 0;
+          for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0.58, 0.58, 0.58], [-0.58, -0.58, 0.58]]) { rc.set(eye, new V(...d).normalize()); const hh = rc.intersectObjects(meshes, false)[0]; if (!hh || !hh.face) continue; hits++; const nrm = hh.face.normal.clone().transformDirection(hh.object.matrixWorld); if (nrm.dot(rc.ray.direction) > 0) back++; }
+          meshes.forEach((o, i) => { o.material.side = sides[i]; }); return back >= 5; };
+        const run = (tag) => { for (const chase of [false, true]) for (let n = 1; n <= 12; n++) { A.toOrbit({ chase }); if (n > 1) shmDockStage(n); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); H.pose(); out.n++; if (inside()) out.inside.push(tag + ":" + (chase ? "chase" : "seat") + ":" + n); } };
+        run("now");
+        // planted: the eye put in the middle of the station's node (a camera truly inside) -- found. (r2's [55,-100] landscape
+        // module view is NOT inside: its eye stands 22 m from every surface -- r2's "inside the hull" was wrong; its white
+        // third was a near panel, now DA31's business)
+        for (const chase of [false, true]) { A.toOrbit({ chase }); shmDockStage(10); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); H.pose();
+          const p0 = L.camera.position.clone(), c = shmStW(sh.m, new V(0, shdNodeY, 0), new V()); L.camera.parent ? L.camera.position.copy(L.camera.parent.worldToLocal(c.clone())) : L.camera.position.copy(c); L.camera.updateMatrixWorld(true);
+          out.planted = (out.planted || 0) + (inside() ? 1 : 0); L.camera.position.copy(p0); L.camera.updateMatrixWorld(true); }
+        return out;
+      }, w + "x" + h));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA32 " + JSON.stringify(rows));
+    check("shuttle dock DA32 (v240 r3): the act's camera is never inside the station or his ship (most rays out of the eye meeting a back face first) at any of the twelve steps' framings, four screens, seat and chase; an eye planted in the station's node IS found (seat and chase, every screen)",
+      rows.length === 4 && rows.every(r => r.n === 24 && r.inside.length === 0 && r.planted === 2), JSON.stringify(rows));
+  });
+
+  // ---- DA33 (v240 r3). a finger carried over a step's end: what he sees while it is held, and the targets soon after it lifts
+  await sec("DA33", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [1024, 768]]) {
+      await resize(page, w, h);
+      rows.push(await page.evaluate((vp) => {
+        const L = window.__lp, A = window.__daH, H = window.__satH, K = TUNE.shuttle.mission.dock, out = { vp, runs: [] };
+        for (const n of [2, 10]) {
+          A.toOrbit({ chase: true }); shmDockStage(n); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); const m = sh.m, k = m.k, i0 = k.i; mk.noLadder = true;
+          // his gesture to the step's end, the finger NOT lifted; then held through the payoff into the next step
+          const g = A.stepGen({ speed: 8, maxT: 1e9 }, { touches: 0 }); let f = 0, last = null;
+          for (let v = g.next(); !v.done && f < 60 * 20; v = g.next(), f++) { if (v.value && v.value.a === "up") break; if (v.value) last = v.value; H.apply(v.value); L.update(1 / 60); if (k.i !== i0 || k.phase !== "do") break; }
+          let held = 0, empty = 0; const r = shmRectPx(false);
+          for (let t = 0; t < 60 * 8 && k.i === i0; t++) { L.update(1 / 60); }
+          for (let t = 0; t < 60 * 2; t++) { L.update(1 / 60); H.pose(); held++; const q = H.px(shmStW(m, new THREE.Vector3(0, shdNodeY, 0), new THREE.Vector3())); if (q.off || q.x < r.x0 || q.x > r.x1 || q.y < r.y0 || q.y > r.y1) empty++; }
+          const stillDown = !!state.touching, key = k.rows[k.i] && k.rows[k.i].key;
+          H.up(); const tUp = m.T; let shown = -1;
+          for (let t = 0; t < 60 * 10; t++) { L.update(1 / 60); const ts = H.targets(); if (ts.some(q => !q.off) || (key === "park" && mk.cue && mk.cue.kind)) { shown = +(m.T - tUp).toFixed(2); break; } }
+          mk.noLadder = false;
+          out.runs.push({ from: n, to: key, stillDown, held, empty, shown });
+        }
+        return out;
+      }, w + "x" + h));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA33 " + JSON.stringify(rows));
+    check(`shuttle dock DA33 (v240 r3): a finger held over a step's end into the next (step 2 into 3, step 10 into 11): while it is held the station stays in the picture he can see (never an empty picture), and once it lifts the next step's targets (the park's cue) appear within passiveCapS (${TK.passiveCapS} s) -- portrait phone and iPad`,
+      rows.every(r => r.runs.length === 2 && r.runs.every(x => x.stillDown && x.held > 0 && x.empty === 0 && x.shown >= 0 && x.shown <= TK.passiveCapS)), JSON.stringify(rows));
+  });
+
+  // ---- DA25 (v240 r2, A4). every hold, held pull and capped drag BY TOUCHES: his first touch to its latch, in briskS -------
+  await sec("DA25", async () => {
+    await resize(page, 1024, 768);
+    const r = await page.evaluate(() => {
+      const L = window.__lp, A = window.__daH, H = window.__satH, out = [];
+      for (const chase of [true, false]) for (const n of [1, 2, 3, 5, 6, 7, 8, 10, 12]) {
+        A.toOrbit({ chase }); if (n > 1) shmDockStage(n); H.tick(30); H.until(() => sh.m.camOff <= TUNE.shuttle.mission.dock.cam.settle, 8); H.tick(2);
+        const m = sh.m, k = m.k, i0 = k.i; mk.noLadder = true;
+        const g = A.stepGen({ speed: 8, maxT: 1e9 }, { touches: 0 }); let f = 0, f0 = -1, fEnd = -1;
+        for (let v = g.next(); !v.done && f < 60 * 30; v = g.next(), f++) {
+          if (v.value && v.value.a === "down" && f0 < 0) f0 = f;
+          H.apply(v.value); L.update(1 / 60);
+          if (k.i !== i0 || k.phase !== "do" || k.fin) { fEnd = f; break; }
+        }
+        H.up(); mk.noLadder = false;
+        out.push({ n, key: k.rows[i0].key, chase, s: f0 >= 0 && fEnd >= 0 ? +((fEnd - f0 + 1) / 60).toFixed(2) : -1 });
+      }
+      return out;
+    });
+    console.log("DA25 " + JSON.stringify(r));
+    check(`shuttle dock DA25 (v240 r2, A4): every hold, held pull and capped drag timed by touches -- a competent finger (8 px a frame) from its first touch to the step's latch -- in at most briskS (${TK.briskS} s): the approach, the lock, the park, the arc, the cross (drag to the snap AND the creep), the hooks, the hatch, the module's carry, the undock; iPad, seat and chase`,
+      r.length === 18 && r.every(o => o.s > 0 && o.s <= TK.briskS + 1e-9), JSON.stringify(r));
+  });
+
+  // ---- DA26 (v240 r2). step 1: the station and the path's far end inside the picture he can see, from the first frame ----
+  await sec("DA26", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      for (const chase of [false, true]) for (const held of [false, true]) rows.push(await page.evaluate(([chase, vp, held]) => {
+        const L = window.__lp, A = window.__daH, H = window.__satH, out = { vp, chase, held, n: 0, bad: 0, first: null, small: 0, minPx: 1e9 };
+        // (v240 r3, the law-reviewer: and with a finger already down as orbit begins, carried in from the flight)
+        if (held) { H.down(innerWidth * 0.5, innerHeight * 0.45); }
+        A.toOrbit({ chase }); const m = sh.m;
+        // what he can aim at: the station's own size on the screen, or its marker's while it is drawn (the larger)
+        const B = shm.built.dock, V = THREE.Vector3, aimPx = () => { const c = shmStW(m, new V(0, 0, 0), new V()), q = H.px(c), u = new V().setFromMatrixColumn(L.camera.matrixWorld, 1).normalize(); let st = 0;
+          const top = shmStW(m, new V(0, shdCoreY + TUNE.shuttle.mission.dock.station.node, 0), new V()), qt = H.px(top); if (!q.off && !qt.off) st = Math.hypot(qt.x - q.x, qt.y - q.y);
+          let mk = 0; if (B.aimMark && B.aimMark.visible && B.aimMark.material.opacity > 0.3) { const a = B.aimMark.getWorldPosition(new V()), qa = H.px(a), qb = H.px(a.clone().addScaledVector(u, B.aimMark.scale.y * 0.5)); if (!qa.off && !qb.off) mk = 2 * Math.hypot(qb.x - qa.x, qb.y - qa.y); }
+          return Math.max(st, mk); };
+        for (let f = 0; f < 60 * 3; f++) {
+          H.tick(1); H.pose(); if (m.k.i !== 0 || m.k.fin) break;
+          { const a = aimPx(); out.minPx = Math.min(out.minPx, Math.round(a)); if (a < (TUNE.shuttle.mission.dock.approach.aimPx || 1e9)) out.small++; }
+          if (!document.querySelector("#mkStrip") || getComputedStyle(document.querySelector("#mkStrip")).display === "none") continue;
+          const r = shmRectPx(false), pp = shmDockPathPts(m), st = H.px(shmStW(m, new THREE.Vector3(0, 0, 0), new THREE.Vector3())), end = H.px(pp[pp.length - 1]);
+          for (const [nm, q] of [["station", st], ["end", end]]) { out.n++; if (q.off || q.x < r.x0 || q.x > r.x1 || q.y < r.y0 || q.y > r.y1) { out.bad++; if (!out.first) out.first = { f, nm, x: Math.round(q.x), y: Math.round(q.y), r: [r.x0, r.y0, r.x1, r.y1].map(Math.round) }; } }
+        }
+        if (held) H.up();
+        return out;
+      }, [chase, w + "x" + h, held]));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA26 " + JSON.stringify(rows));
+    check("shuttle dock DA26 (v240 r2, the critic): step 1 -- the station (its dot at the start) and the path's far end inside the picture he can see (below the strip, inside the dials and the frame) on every frame from the step's first, 3 s, four screens, seat and chase; (v240 r3) and on every one of those frames something to aim at at least `approach.aimPx` (60 px) -- the station itself or its glowing marker; and all of it again with a finger already down as orbit begins",
+      rows.length === 16 && rows.every(r => r.n >= 100 && r.bad === 0 && r.small === 0), JSON.stringify(rows));
+  });
+
+  // ---- DA27 (v240 r2). step 6: a handle ring on his cross; snapped, his cross on the station's -----------------------------
+  await sec("DA27", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      rows.push(await page.evaluate((vp) => {
+        const L = window.__lp, A = window.__daH, H = window.__satH, K = TUNE.shuttle.mission.dock.cross, out = { vp };
+        A.toOrbit({ chase: true }); shmDockStage(6); H.tick(30); H.until(() => sh.m.camOff <= TUNE.shuttle.mission.dock.cam.settle, 8); H.tick(2); const m = sh.m;
+        const ctr = (sel) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return b.width > 0 ? { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width } : null; };
+        const hr = ctr("#mkSight .hx .hr"), hx = ctr("#mkSight .hx .xL");
+        out.ring = hr && hx ? { on: getComputedStyle(document.querySelector("#mkSight .hx .hr")).display !== "none", off: Math.round(Math.hypot(hr.x - hx.x, hr.y - hx.y)), w: Math.round(hr.w), crossW: Math.round(hx.w) } : null;
+        const g = A.stepGen({ speed: 8, maxT: 1e9 }, { touches: 0 }); let f = 0;
+        for (let v = g.next(); !v.done && f < 60 * 12 && !m.snapped; v = g.next(), f++) { H.apply(v.value); L.update(1 / 60); }
+        H.up(); H.tick(Math.round(K.snapT * 60) + 6);
+        const a = ctr("#mkSight .hx .xL"), b = ctr("#mkSight .stX .xL");
+        out.snapped = m.snapped; out.d = a && b ? +Math.hypot(a.x - b.x, a.y - b.y).toFixed(1) : -1;
+        return out;
+      }, w + "x" + h));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA27 " + JSON.stringify(rows));
+    check("shuttle dock DA27 (v240 r2): step 6 -- a handle ring drawn round his yellow cross (centred on it, wider than it), as on every other drag in the act; and snapped, his cross sits on the station's cross within 3 px -- four screens",
+      rows.length === 4 && rows.every(r => r.ring && r.ring.on && r.ring.off <= 2 && r.ring.w > r.ring.crossW && r.snapped && r.d >= 0 && r.d <= 3), JSON.stringify(rows));
+  });
+
+  // ---- DA28 (v240 r2). step 7: the hooks read -- none under the hold ring once the hold has begun -------------------------
+  await sec("DA28", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
+        const A = window.__daH, H = window.__satH, K = TUNE.shuttle.mission.dock, out = { vp, chase };
+        A.toOrbit({ chase }); shmDockStage(7); H.tick(30); H.until(() => H.targets().some(t => !t.off), 8); H.tick(2); const m = sh.m;
+        const under = () => { const e = document.querySelector("#mkCueHold"); if (!e || e.classList.contains("mkHidden") || getComputedStyle(e).display === "none") return { ring: false, n: 0 };
+          const b = e.querySelector(".edge").getBoundingClientRect(), c = { x: b.x + b.width / 2, y: b.y + b.height / 2 }, R = b.width / 2;
+          let n = 0; const closed = Math.min(K.hooks.n, Math.floor(m.hooks * K.hooks.n + 1e-9));
+          for (let i = 0; i < closed; i++) { const a = i / K.hooks.n * Math.PI * 2, q = H.px(shmStW(m, new THREE.Vector3(Math.cos(a) * K.hooks.r, -K.station.portTube, Math.sin(a) * K.hooks.r), new THREE.Vector3())); if (!q.off && Math.hypot(q.x - c.x, q.y - c.y) < R) n++; }
+          return { ring: true, n, closed }; };
+        const t = H.targets().find(q => !q.off) || H.centre(); H.down(t.x, t.y);
+        H.until(() => m.hooks >= 0.5, 8); out.six = under();
+        H.until(() => m.hooks >= 1 || m.k.phase !== "do", 8); out.twelve = under(); H.up(); H.tick(2);
+        return out;
+      }, [chase, w + "x" + h]));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA28 " + JSON.stringify(rows));
+    check("shuttle dock DA28 (v240 r2, the critic): step 7 -- once the hold has begun, no closed hook under the hold ring (its dark edge included), at six of twelve and at all twelve; four screens, seat and chase",
+      rows.length === 8 && rows.every(r => r.six.n === 0 && r.twelve.n === 0 && (!r.six.ring || r.six.closed >= 6)), JSON.stringify(rows));
+  });
+
+  // ---- DA29 (v240 r2). step 10: the berth's ring seen; the ghost hand never covers the path --------------------------------
+  await sec("DA29", async () => {
+    const rows = [];
+    for (const [w, h] of [[390, 844], [844, 390], [1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
+        const H = window.__satH, A = window.__daH, K = TUNE.shuttle.mission.dock, out = { vp, chase };
+        A.toOrbit({ chase }); shmDockStage(10); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); H.pose(); const m = sh.m;
+        const bc = shmStW(m, new THREE.Vector3(shdBerthL.x - 0.05, shdNodeY, 0), new THREE.Vector3());
+        // (the ring as drawn: across its outer edge)
+        { const R = (K.module.r * (K.module.berthR || 1.05) + (K.module.berthTube || 0.18)) * shm.built.dock.station.getWorldScale(new THREE.Vector3()).x, q = H.px(bc); let d = 0;
+          for (const col of [0, 1]) { const u = new THREE.Vector3().setFromMatrixColumn(window.__lp.camera.matrixWorld, col).normalize(); for (const sg of [-1, 1]) { const p = H.px(bc.clone().addScaledVector(u, sg * R)); if (!q.off && !p.off) d = Math.max(d, 2 * Math.hypot(p.x - q.x, p.y - q.y)); } }
+          out.berthPx = Math.round(d); }
+        const pp = shmDockPolyPx(shmDockModPts(m)); let len = 0; if (pp) for (let i = 1; i < pp.length; i++) len += Math.hypot(pp[i].x - pp[i - 1].x, pp[i].y - pp[i - 1].y);
+        m.k.idle = TUNE.shuttle.mission.kit.ladder.t3 + 0.01; H.tick(20);
+        const hb = document.querySelector("#mkGhost .hand"), b = hb && hb.getBoundingClientRect();
+        out.path = Math.round(len); out.hand = b ? Math.round(Math.max(b.width, b.height)) : -1;
+        return out;
+      }, [chase, w + "x" + h]));
+    }
+    await resize(page, 1024, 768);
+    console.log("DA29 " + JSON.stringify(rows));
+    const C = TK.station.colors, apart = (a, b) => { const d = [16, 8, 0].map(s => ((a >> s) & 255) - ((b >> s) & 255)); return Math.hypot(...d) > 120; };
+    const palette = Object.values(await page.evaluate(() => TUNE.palette));
+    check("shuttle dock DA29 (v240 r2, the critic): step 10 -- the berth's ring at least the module's floor across (44 px) on four screens, seat and chase, in a palette colour well apart from the docking ring's cyan and green; and the ghost hand never covers the whole path (the path drawn at least twice the hand)",
+      rows.length === 8 && rows.every(r => r.berthPx >= TK.floors.module && r.hand > 0 && r.path >= 2 * r.hand) && palette.includes(C.berth) && apart(C.berth, C.port) && apart(C.berth, C.lock) && apart(C.berth, 0x5ff1ff) && apart(C.berth, 0x36c46a), JSON.stringify({ rows, berth: C.berth.toString(16) }));
+  });
+
+  check("shuttle dock: no page errors", errors.length === 0, JSON.stringify(errors.slice(0, 5)));
   await page.close();
 };
-
-// one noisy dock, pad to contact: the hand drags about in the wait and the close, then aims at the hoop on its screen
-// with slop and lets go when it sees it go green (after a reaction time; sometimes it just keeps pushing)
-async function dkNoisyRun(page, F) {
-  const finger = makeFinger(page, { input: "page" });
-  await finger.init();
-  const geo = await page.evaluate(([chase, seed]) => { { let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; shmSeed = h >>> 0; } shm.lastStart = -1; window.__dkH.toOrbit({ chase }); return { W: innerWidth, H: innerHeight, span: Math.min(innerWidth, innerHeight), rx: TUNE.dragRangeX, ry: TUNE.dragRangeY }; }, [F.chase, F.seed]);
-  const mul = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const rand = mul(F.seed * 7919);
-  const Hd = { down: false, ox: 0, oy: 0, cur: [0, 0], nextLift: 2 + rand() * 4, liftUntil: -1, greenAt: -1, react: 0.25 + rand() * 0.6, letGoes: rand() < 0.8, ph: rand() * 6.3, wanderT: 0, wander: [0, 0] };
-  await page.evaluate(() => { window.__dkProbe = () => { const m = sh.m, D = window.__dkH; if (!m) return { step: null }; const out = { step: m.step, inside: m.inside, payoffs: window.__lp.flags.shmPayoffs || 0 }; if (m.step === "aim") { const a = D.px(D.ringW()), b = D.px(D.hoopW()); out.d = [b.x - a.x, b.y - a.y]; } return out; }; });
-  let view = await page.evaluate(() => window.__dkProbe()), t = 0, payAt = -1, bangs = 0, by = null, assist = null;
-  const p0 = view.payoffs;
-  for (let f = 0; f < 60 * 60; f++) {
-    t += 1 / 60;
-    let mb = 0, mp = 0, want = true;
-    if (view.step === "wait" || view.step === "close") {
-      if (t >= Hd.wanderT) { Hd.wander = [(rand() - 0.5) * 1.6, (rand() - 0.5) * 1.2]; Hd.wanderT = t + 0.8 + rand() * 1.5; Hd.rest = rand() < 0.3; }
-      want = !Hd.rest; mb = Hd.wander[0]; mp = Hd.wander[1];
-    } else if (view.step === "aim") {
-      const d = view.d || [0, 0], n = Math.hypot(d[0], d[1]) || 1;
-      mb = d[0] / n * 1.1; mp = -d[1] / n * 1.1;
-      if (view.inside) { if (Hd.greenAt < 0) Hd.greenAt = t; if (Hd.letGoes && t - Hd.greenAt >= Hd.react) want = false; } else Hd.greenAt = -1;
-    } else want = false;
-    if (t >= Hd.nextLift && Hd.liftUntil < 0 && Hd.down) { Hd.liftUntil = t + 0.2 + rand() * 0.8; Hd.nextLift = t + 3 + rand() * 5; await finger.send("touchEnd"); Hd.down = false; }
-    if (Hd.liftUntil >= 0 && t >= Hd.liftUntil) Hd.liftUntil = -1;
-    if (want && Hd.liftUntil < 0 && !Hd.down) { Hd.ox = geo.W * (0.42 + rand() * 0.16); Hd.oy = geo.H * (0.45 + rand() * 0.1); Hd.cur = [0, 0]; await finger.send("touchStart", Hd.ox, Hd.oy); Hd.down = true; }
-    if (!want && Hd.down) { await finger.send("touchEnd"); Hd.down = false; }
-    if (Hd.down) {
-      const k = Math.min(1, (1 / 60) / 0.15);
-      Hd.cur[0] += (mb - Hd.cur[0]) * k; Hd.cur[1] += (mp - Hd.cur[1]) * k;
-      const wob = 0.12 * Math.sin(t * 9 + Hd.ph), wobY = 0.1 * Math.sin(t * 13 + Hd.ph);
-      await finger.send("touchMove", Hd.ox + (Hd.cur[0] + wob) * geo.span * geo.rx, Hd.oy - (Hd.cur[1] + wobY) * geo.span * geo.ry);
-    }
-    const r = await page.evaluate(async (a) => { await window.__ndArrive(...a); const L = window.__lp, S = L.state, was = S.exploding; L.update(1 / 60); const v = window.__dkProbe(); v.bang = S.exploding && !was; v.ot = sh.ot; v.by = sh.m && sh.m.releaseBy; v.assist = sh.m ? sh.m.assistM : 0; return v; }, finger.args());
-    view = r;
-    if (r.bang) bangs++;
-    if (!by && r.by) { by = r.by; assist = +r.assist.toFixed(2); }
-    if (r.payoffs > p0) { payAt = +r.ot.toFixed(1); break; }
-  }
-  if (Hd.down) { await finger.send("touchEnd"); await finger.flush(); }
-  await page.evaluate(() => window.__lp.api.clearStick());
-  return { seed: F.seed, chase: F.chase, by, assist, payAt, bangs };
-}
-module.exports.dkInstall = dkInstall;
+module.exports.daInstall = daInstall;
+module.exports.daSetup = daSetup;

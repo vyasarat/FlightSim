@@ -23,6 +23,7 @@ const METAL_ARGS = ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist
 // verdict) is in MS_INFO_ONLY, with why: gate 21 makes the choice a conscious one.
 const READS_PIXELS = {
   corvette_checks: "readPixels: the mirror and the cabin judged by pixel",
+  shuttle_dock_checks: "readPixels: the shapes on the rack judged by the frame drawn (DA30, v240 r3)",
   race_track_checks: "readPixels: the track's surfaces judged by pixel",
   toyworld_checks: "readPixels: the rainbow trail's visible pixels",
 };
