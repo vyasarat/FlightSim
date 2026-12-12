@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# The nightly run (the parent, 2026-12-11): the full harness and the race sweep on origin/main,
+# in their own worktree, once a night (launchd, 02:00: deploy/com.littlepilot.nightly.plist).
+#
+#   bash scripts/nightly.sh            # run it now
+#   NIGHTLY_NO_ROLLBACK=1 bash ...     # judge only, never touch the server
+#
+# PASS: origin/main's rev is written to evidence/nightly/last-good.
+# FAIL: the server is rolled back (deploy.sh --rollback, one rev at a time) until it serves the
+# last good rev (or main as it stood 24 h ago, if none is recorded), and evidence/nightly/LATEST
+# says FAIL with the logs. Every session reads LATEST first; a FAIL is the morning's first job.
+set -uo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+WT="$REPO/../FlightSim-nightly"
+OUT="$REPO/evidence/nightly"
+STAMP=$(date +%Y-%m-%d)
+LOG="$OUT/$STAMP"
+SERVER=root@138.197.80.104
+export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+export CHROME_HEADLESS_SHELL=/Users/viraj/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell
+export NODE_PATH=/Users/viraj/.npm/_npx/e41f203b7505f1fb/node_modules
+[[ -d "$NODE_PATH/playwright-core" ]] || export NODE_PATH=/Users/viraj/Code/pomares-portal/node_modules
+mkdir -p "$LOG"
+
+# One browser job at a time: wait (up to 3 h) for a daytime harness to finish.
+for _ in $(seq 1 36); do
+  pgrep -f "node scripts/(headless_test|run_module|race_sweep|gate\.js --run)" >/dev/null || break
+  sleep 300
+done
+
+cd "$REPO" && git fetch -q origin main || { echo "FAIL $STAMP: git fetch failed" > "$OUT/LATEST"; exit 1; }
+REV=$(git rev-parse origin/main)
+if [[ -d "$WT" ]]; then git -C "$WT" checkout -q --detach "$REV"; else git worktree add -q --detach "$WT" "$REV"; fi
+
+T0=$(date +%s)
+( cd "$WT" && node scripts/headless_test.js > "$LOG/harness.txt" 2>&1 ); H=$?
+T1=$(date +%s)
+( cd "$WT" && node scripts/race_sweep.js > "$LOG/race_sweep.txt" 2>&1 ); R=$?
+T2=$(date +%s)
+
+COUNT=$(grep -E "^[0-9]+/[0-9]+ checks passed" "$LOG/harness.txt" | tail -1)
+FAILS=$(grep -c "^FAIL" "$LOG/harness.txt")
+SUMMARY="rev ${REV:0:7}; harness $(( (T1-T0)/60 )) min, ${COUNT:-no count line}, $FAILS FAIL lines (exit $H); race sweep $(( (T2-T1)/60 )) min (exit $R); logs $LOG"
+
+if [[ $H -eq 0 && $R -eq 0 && $FAILS -eq 0 ]]; then
+  echo "$REV" > "$OUT/last-good"
+  echo "PASS $STAMP: $SUMMARY" > "$OUT/LATEST"
+  exit 0
+fi
+
+GOOD=$(cat "$OUT/last-good" 2>/dev/null || git rev-list -1 --first-parent --before="24 hours ago" origin/main)
+ROLLED="not rolled back (NIGHTLY_NO_ROLLBACK)"
+if [[ -z "${NIGHTLY_NO_ROLLBACK:-}" && -n "$GOOD" && "$GOOD" != "$REV" ]]; then
+  ROLLED="rollback to ${GOOD:0:7} did not arrive"
+  for _ in 1 2 3 4 5 6; do
+    NOW=$(ssh -o BatchMode=yes "$SERVER" cat /var/lib/flightsim/deployed-rev 2>/dev/null)
+    if [[ "$NOW" == "$GOOD" ]]; then ROLLED="rolled back to ${GOOD:0:7}"; break; fi
+    ssh -o BatchMode=yes "$SERVER" 'cd /root/flightsim && bash deploy/deploy.sh --rollback' >> "$LOG/rollback.txt" 2>&1 || break
+  done
+elif [[ "$GOOD" == "$REV" ]]; then
+  ROLLED="nothing to roll back: the last good rev is this one (a flaky check or the harness itself)"
+fi
+{ echo "FAIL $STAMP: $SUMMARY; $ROLLED"; grep "^FAIL" "$LOG/harness.txt" | head -20; tail -5 "$LOG/race_sweep.txt"; } > "$OUT/LATEST"
+exit 1

@@ -10,7 +10,7 @@ Little Pilot (under the gitignored `evidence/` folder) and one line saying what
 each frame is supposed to show. Open every image with Read and look at it. You
 never edit anything, and you never judge a frame you have not opened.
 
-The player is four, cannot read, plays alone on an iPad held in portrait, and
+The player is four, cannot read, plays alone on an iPad, held either way, and
 learns only by seeing something obvious and pointing at it. Judge each frame as
 him, then as the parent who has to approve it.
 
@@ -50,6 +50,9 @@ A pictogram that could be read as a letter or numeral is text (v235: a tower dra
 bar on a stem was a T). A seat frame filled by his own vehicle, or empty at the moment
 something happens outside, hides what he needs to see.
 
-Block on text, on a hidden or unreadable control, on broken geometry, and on a
-frame that does not show what it claims to. Everything else is a note. A frame
-you cannot read is a BLOCK, not a pass.
+Only the iPad matters (1024x768 and 820x1180). Ignore phone frames.
+
+A frame **blocks only** for (the parent, 2026-12-11): visible text; his vehicle hidden or lost;
+a crash (a black, blank or frozen frame); a bang with no warning; a state he visibly cannot get
+out of. Everything else is a note: list notes briefly; they become queued polish and the
+release ships. A frame you cannot read is a note asking for it again, not a pass.

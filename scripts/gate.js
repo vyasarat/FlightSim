@@ -553,7 +553,7 @@ const cacheName = src => ((src || "").match(/const CACHE_NAME = "([^"]*)"/) || [
   for (const b of ["scripts/vehicle_baseline.json", "scripts/visual_baseline.json"])
     if (changed.has(b)) warn("baseline", `${b} changed -- regenerate only for a deliberate behaviour change, and say which in the changelog`);
   const lines = read("CLAUDE.md").split("\n").length;
-  if (lines > 300) warn("rules", `CLAUDE.md is ${lines} lines -- /retro should turn rules into checks and cut them, not add more`);
+  if (lines > 100) warn("rules", `CLAUDE.md is ${lines} lines -- the parent's limit is 100 (2026-12-11): a rule added means one cut`);
 }
 
 // ---------- 6. the generated cities' crowns are solid where they are drawn ----------
@@ -757,7 +757,8 @@ if (fs.existsSync(path.join(ROOT, "scripts", "race_sweep.js"))) {
   if (now !== was) {
     let r = null; try { r = JSON.parse(readAt("evidence/race-sweep.json")); } catch (e) {}
     const v = receiptVerdict(r, now);
-    if (v === "stale") fail("race-sweep", `the race or a car in it changed (race.js, track.js, car.js and the bodies, solids.js, the ground under it -- terrain.js, london.js, streets.js --, TUNE.race/car/solid/models or TUNE.track.ds, its checks or its pin) and has not been swept as it stands -- run node scripts/race_sweep.js (every car on every track and the race pin, about 30 min)`);
+    // (the parent, 2026-12-11: the sweep runs NIGHTLY on main, scripts/nightly.sh -- a stale receipt is a note, not a block)
+    if (v === "stale") warn("race-sweep", `the race or a car in it changed (race.js, track.js, car.js and the bodies, solids.js, the ground under it -- terrain.js, london.js, streets.js --, TUNE.race/car/solid/models or TUNE.track.ds, its checks or its pin) and has not been swept as it stands -- tonight's run sweeps it on main (scripts/nightly.sh); run node scripts/race_sweep.js by hand only to re-pin`);
     else if (v === "recorded") fail("race-sweep", `the race pin was recorded, not yet reproduced: an UPDATE_RACE_PIN=1 run judges nothing -- run node scripts/race_sweep.js (a compare run: 0 flipped, 0 drifted against the pin it wrote)`);
     else if (v === "failed") fail("race-sweep", `the race sweep FAILED on this content (${r.fail} failed) -- evidence/race-sweep.json`);
     else if (v) fail("race-sweep", `the race sweep's receipt shows the pin moved (${r.pin ? r.pin.flips + " flipped, " + r.pin.drifts + " drifted" : "no pin"}) -- evidence/race-sweep.json`);
