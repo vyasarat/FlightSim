@@ -77,7 +77,8 @@ function readTable() {
   const p = path.join(ROOT, "cockpit/js/voice.js");
   if (!fs.existsSync(p)) return null;
   try {
-    return vm.runInNewContext(fs.readFileSync(p, "utf8") + ";({ acts: VO_ACTS, any: VO_CHEER_ANY, proud: VO_PROUD, cdir: VO_CHEER_DIR, cheers: [...new Set([].concat(...Object.keys(VO_ACTS).map(k => voActCheers(k))))].map(id => VO_CHEER_DIR + id), names: VO_NAME_FILES, files: Object.fromEntries(Object.keys(VO_ACTS).map(k => [k, voActFiles(k)])) })",
+    return vm.runInNewContext(fs.readFileSync(p, "utf8") + ";({ acts: VO_ACTS, any: VO_CHEER_ANY, proud: VO_PROUD, cdir: VO_CHEER_DIR, cheers: [...new Set([].concat(...Object.keys(VO_ACTS).map(k => voActCheers(k))))].map(id => VO_CHEER_DIR + id), names: VO_NAME_FILES, files: Object.fromEntries(Object.keys(VO_ACTS).map(k => [k, voActFiles(k)])), " +
+      "pick: typeof VO_PICK !== 'undefined' ? VO_PICK : null, pickFiles: typeof VO_PICK_FILES !== 'undefined' ? VO_PICK_FILES : [] })",
       { TUNE: { voice: { seed: 1 } }, console });
   } catch (e) { return null; }
 }
@@ -303,6 +304,264 @@ function voInstall() {
   window.__voH = R;
 }
 
+// ---- (v255) THE PICKER'S VOICE (the parent, 2026-12-13: "Add voice to the picker") ----------------------------------
+// Every card he can tap on the picker says its name: the vehicle cards, the place cards (the place screen's and the
+// globe's), the rocket's destination cards, and the shuttle's mission cards (their names, v247). Each tap starts its line
+// the same frame, never delaying the start; the newest tap cuts the last; nothing queues.
+//   VP1  every card has its line (node-side, from index.html and the table): its file on disk, in sw.js ASSETS, in VOICE.md
+//        (`### act picker`; a mission's in `### act names`); one or two words; no two vehicle cards saying the same thing
+//   VP2  the files are plausible as decoded: each 0.4-1.5 s, none silent
+//   VP3  a tap plays its line that frame: a vehicle, a place, the rocket's destination, the globe's city, a one-place
+//        vehicle (its name only); the line plays on behind the next screen and into the game, whole, the engine ducked
+//   VP4  the newest tap wins: taps in quick succession (no frame between, and a few frames between) leave only the newest
+//        speaking, every earlier one cut (its audio stopped within cutFade, never under the next), nothing queued after
+//   VP5  never a delay: the same taps with the voice off -- the start the same frame, the same state, the same draws of the
+//        page's random stream
+//   VP6  the mission card: the shuttle's line cut by the mission's name, the name whole
+//   VP7  a line not decoded at the tap: said as soon as it is (within pickLate), else dropped, never waited for
+//   VP0  the cards' judge finds a card with no line, a line with no file, one not cached, one not in VOICE.md, a long one
+//        and two vehicles saying the same thing -- and passes the real set
+function readCards() {
+  const html = fs.readFileSync(path.join(ROOT, "cockpit/index.html"), "utf8"), out = [];
+  const grab = (re, kind) => { let m; while ((m = re.exec(html))) if (m[1] !== "back") out.push({ kind, key: m[1] }); };
+  grab(/class="card vehCard" data-v="(\w+)"/g, "veh");
+  grab(/class="card dirCard" data-place="(\w+)"/g, "place");
+  grab(/class="card cityCard" data-city="(\w+)"/g, "place");
+  grab(/class="card destCard" data-dest="(\w+)"/g, "dest");
+  return out;
+}
+function readScript(section) {
+  const md = fs.readFileSync(path.join(ROOT, "VOICE.md"), "utf8"), out = {};
+  let cur = null;
+  for (const ln of md.split("\n")) {
+    const h = ln.match(/^### act (\w+)/); if (h) { cur = h[1]; continue; }
+    if (/^#/.test(ln)) { cur = null; continue; }
+    const m = cur === section && ln.match(/^- (\w+): "(.+)"\s*$/); if (m) out[m[1]] = m[2];
+  }
+  return out;
+}
+// cards [{kind, key}] (the missions' as kind "mission"); P the table's VO_PICK; F { disk(file), assets(file), md, names }
+function judgePickCards(cards, P, F) {
+  const bad = [], texts = {};
+  if (!P) return ["no picker table (VO_PICK)"];
+  for (const c of cards) {
+    const tag = c.kind + " " + c.key, mission = c.kind === "mission", file = (mission ? "names/" : "picker/") + c.key;
+    if (!mission && (P[c.kind] || []).indexOf(c.key) < 0) { bad.push(`${tag}: no line`); continue; }
+    if (!F.disk(file)) bad.push(`${tag}: ${file}.mp3 not on disk`);
+    if (!F.assets(file)) bad.push(`${tag}: ${file}.mp3 not in sw.js ASSETS`);
+    const text = (mission ? F.names : F.md)[c.key];
+    if (!text) { bad.push(`${tag}: not in VOICE.md`); continue; }
+    if (!mission && text.replace(/[^\w\s']/g, "").trim().split(/\s+/).length > 2) bad.push(`${tag}: "${text}" more than two words`);
+    if (c.kind === "veh") { if (texts[text] && texts[text] !== c.key) bad.push(`${tag}: "${text}", as ${texts[text]} says`); texts[text] = c.key; }
+  }
+  return bad;
+}
+async function voicePickerChecks({ newPage, check, beat }) {
+  beat = beat || (() => {});
+  const T = readTable();
+  const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8");
+  const cards = readCards().concat(T ? Object.keys(T.acts).map(k => ({ kind: "mission", key: k })) : []);
+  const F = { disk: f => fs.existsSync(path.join(ROOT, "cockpit/audio/voice", f + ".mp3")), assets: f => sw.includes(`"./audio/voice/${f}.mp3"`), md: readScript("picker"), names: readScript("names") };
+  // ---- VP1 / VP0 ----
+  {
+    const bad = judgePickCards(cards, T && T.pick, F), n = (k) => cards.filter(c => c.kind === k).length;
+    check(`voice VP1 (v255): every card on the picker has its own line -- the ${n("veh")} vehicle cards, the ${n("place")} place cards (the place screen's and the globe's), the ${n("dest")} destination cards and the ${n("mission")} mission cards: a line in the table (VO_PICK; a mission's its name), its file on disk under cockpit/audio/voice/ and in sw.js ASSETS, its words in VOICE.md (\`### act picker\` / \`### act names\`), one or two words, no two vehicle cards saying the same thing`,
+      !!T && !!T.pick && n("veh") >= 17 && n("place") >= 6 && n("dest") >= 3 && n("mission") === 5 && !bad.length, { bad, cards: cards.length, pick: T && T.pick });
+    const realP = (T && T.pick) || { veh: [], place: [], dest: [] };
+    const okF = { disk: () => true, assets: () => true, md: { a: "Car!", b: "Big jet!", ny: "New York!" }, names: { m: "Deliver the satellite!" } };
+    const P0 = { veh: ["a", "b"], place: ["ny"], dest: [] }, C0 = [{ kind: "veh", key: "a" }, { kind: "veh", key: "b" }, { kind: "place", key: "ny" }, { kind: "mission", key: "m" }];
+    const r = {
+      good: !judgePickCards(C0, P0, okF).length,
+      noLine: judgePickCards(C0.concat([{ kind: "veh", key: "zeppelin" }]), P0, okF).length > 0,
+      noFile: judgePickCards(C0, P0, Object.assign({}, okF, { disk: f => f !== "picker/ny" })).length > 0,
+      notCached: judgePickCards(C0, P0, Object.assign({}, okF, { assets: f => f !== "picker/a" })).length > 0,
+      notInScript: judgePickCards(C0, P0, Object.assign({}, okF, { md: { a: "Car!", b: "Big jet!" } })).length > 0,
+      long: judgePickCards(C0, P0, Object.assign({}, okF, { md: { a: "Car!", b: "A very big jet!", ny: "New York!" } })).length > 0,
+      same: judgePickCards(C0, P0, Object.assign({}, okF, { md: { a: "Big jet!", b: "Big jet!", ny: "New York!" } })).length > 0,
+      missionNoName: judgePickCards(C0, P0, Object.assign({}, okF, { names: {} })).length > 0,
+      noTable: judgePickCards(C0, null, okF).length > 0,
+      realPlaceMissing: judgePickCards(readCards(), Object.assign({}, realP, { place: (realP.place || []).filter(p => p !== "ldn") }), F).length > 0,
+    };
+    check("voice VP0 (v255): the cards' judge finds a card with no line, its file missing or not cached, its words not in VOICE.md, more than two words, two vehicle cards saying the same thing, a mission with no name, no table, and the real cards with London's line taken away -- and passes a good set",
+      Object.values(r).every(Boolean), r);
+  }
+
+  const { page, errors } = await newPage(1024, 768);
+  const audio = await page.evaluate(async () => { const L = window.__lp; try { await L.audio.unlock(); } catch (e) {} for (let i = 0; i < 40 && L.audio.ctxState() !== "running"; i++) await new Promise(r => setTimeout(r, 50)); return L.audio.ctxState(); });
+  await page.evaluate(() => {
+    const L = window.__lp;
+    // a real tap on a card: down and up at its middle
+    const tap = (c) => { const b = c.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 31, pointerType: "touch", clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 };
+      c.dispatchEvent(new PointerEvent("pointerdown", o)); c.dispatchEvent(new PointerEvent("pointerup", o)); };
+    const q = (s) => document.querySelector(s);
+    window.__vpH = {
+      tap, q,
+      has: () => typeof vo !== "undefined" && typeof VO_PICK !== "undefined" && typeof voCard === "function",
+      cur: () => (vo.cur ? { id: vo.cur.id, kind: vo.cur.kind, file: vo.cur.file } : null),
+      // parked in a plane at New York, the picker up (the menu button)
+      menu() { L.api.setVehicle("prop"); L.api.spawnAt(0, 0); for (let i = 0; i < 3; i++) L.update(1 / 60);
+        if (vo.cur) voCut("test"); vo.pickWant = null; voDuckSet();
+        el.menuBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 32 })); L.update(1 / 60); },
+      ent: (n0) => vo.log.filter(e => e.n >= n0).map(e => ({ n: e.n, id: e.id, kind: e.kind, file: e.file, t0: e.t0, t1: e.t1, cut: e.cut, why: e.why, at: e.at, stop: e.stop })),
+      // frames until the voice is quiet (at most `s` s); the duck read while it speaks
+      drain(s) { let f = 0, duckBad = 0, spoke = 0; while (vo.cur && f++ < 60 * (s || 4)) { L.update(1 / 60); if (vo.cur) { spoke++; if (Math.abs(engBus.vduck - TUNE.voice.duck) > 1e-9) duckBad++; } } return { frames: f, spoke, duckBad, quiet: !vo.cur }; },
+    };
+  });
+  // (the game's frames run on: the first one after his first touch starts the picker lines' decode)
+  const has = await page.evaluate(() => { window.__lp.update(1 / 60); return window.__vpH.has(); });
+  await page.waitForFunction(() => typeof VO_PICK_FILES !== "undefined" && vo.pickBufs && VO_PICK_FILES.every(f => !!vo.pickBufs[f]), null, { timeout: 30000, polling: 100 }).catch(() => {});
+  // ---- VP2 ----
+  {
+    const r = await page.evaluate(() => {
+      if (!window.__vpH.has()) return { none: true };
+      return VO_PICK_FILES.map(f => { const b = vo.pickBufs[f]; if (!b) return { f, none: true };
+        let peak = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i])); }
+        return { f, len: +b.duration.toFixed(2), peak: +peak.toFixed(2) }; });
+    });
+    const bad = r.none ? ["none"] : r.filter(x => x.none || x.len < 0.4 || x.len > 1.5 || x.peak < 0.1);
+    check("voice VP2 (v255): the picker's lines as decoded -- every one 0.4-1.5 s long and none silent (its peak at least 0.1)", !r.none && r.length >= 23 && !bad.length, { bad, lines: r.none ? null : r.map(x => `${x.f.split("/")[1]} ${x.len}s ${x.peak}`).join(", ") });
+  }
+  // ---- VP3 / VP4: taps, one after another ----
+  {
+    const r = await page.evaluate(() => {
+      const H = window.__vpH, L = window.__lp, out = {};
+      if (!H.has()) return { none: true };
+      // the helicopter (three places), a frame or two on the place screen, then California
+      H.menu(); let n0 = vo.seq;
+      H.tap(H.q('.vehCard[data-v="helicopter"]'));
+      out.veh = { cur: H.cur(), place: !el.screenDir.classList.contains("hiddenS"), key: state.vehicleKey };
+      L.update(1 / 60); L.update(1 / 60);
+      out.behind = { cur: H.cur(), menu: L.menuOpen() };
+      H.tap(H.q('#screenDir .dirCard[data-place="ca"]'));
+      const now = audioCtx.currentTime;
+      out.place = { cur: H.cur(), menu: L.menuOpen(), key: state.vehicleKey, origin: state.originIdx };
+      out.drain = H.drain(4);
+      out.heli = H.ent(n0); out.now = now;
+      // the rocket: its card, New York, the Moon -- no frame between
+      H.menu(); n0 = vo.seq;
+      H.tap(H.q('.vehCard[data-v="rocket"]')); H.tap(H.q('#screenDir .dirCard[data-place="ny"]'));
+      out.destUp = !el.screenDest.classList.contains("hiddenS");
+      H.tap(H.q('.destCard[data-dest="moon"]'));
+      out.rocket = { cur: H.cur(), menu: L.menuOpen(), dest: state.dest, now: audioCtx.currentTime };
+      out.rdrain = H.drain(4);
+      out.rock = H.ent(n0);
+      // a one-place vehicle: the monster truck says its name and starts, no place line
+      H.menu(); n0 = vo.seq;
+      H.tap(H.q('.vehCard[data-v="monster"]'));
+      out.monster = { cur: H.cur(), menu: L.menuOpen(), key: state.vehicleKey };
+      H.drain(4); out.mons = H.ent(n0);
+      // the globe's city card (a plane parked at New York): London
+      L.api.setVehicle("prop"); L.api.spawnAt(0, 0); for (let i = 0; i < 3; i++) L.update(1 / 60);
+      if (typeof ldGlobeOpen === "function") ldGlobeOpen();
+      out.globeUp = !!el.screenGlobe && !el.screenGlobe.classList.contains("hiddenS");
+      if (!out.globeUp && el.screenGlobe) el.screenGlobe.classList.remove("hiddenS");
+      n0 = vo.seq;
+      H.tap(H.q('#screenGlobe .cityCard[data-city="ldn"]'));
+      out.globe = { cur: H.cur(), origin: state.originIdx };
+      H.drain(4); out.glob = H.ent(n0);
+      out.fade = TUNE.voice.cutFade;
+      return out;
+    });
+    if (r.none) { check("voice VP3 (v255): a tap says its card's line that frame", false, "no picker voice"); check("voice VP4 (v255): the newest tap wins", false, "no picker voice"); }
+    else {
+      const id = (e) => e && e.id;
+      const b3 = [];
+      if (!r.veh.cur || r.veh.cur.id !== "pick:helicopter" || r.veh.cur.file !== "picker/helicopter" || !r.veh.place) b3.push(`helicopter: ${JSON.stringify(r.veh)}`);
+      if (id(r.behind.cur) !== "pick:helicopter" || !r.behind.menu) b3.push(`behind the place screen: ${JSON.stringify(r.behind)}`);
+      if (id(r.place.cur) !== "pick:ca" || r.place.menu || r.place.key !== "helicopter" || r.place.origin !== 1) b3.push(`California: ${JSON.stringify(r.place)}`);
+      const ca = r.heli.find(e => e.id === "pick:ca");
+      if (!ca || ca.cut !== null || !r.drain.quiet || r.drain.spoke < 30 || r.drain.duckBad) b3.push(`California whole, ducked: ${JSON.stringify({ ca, drain: r.drain })}`);
+      if (id(r.rocket.cur) !== "pick:moon" || !r.destUp || r.rocket.menu || r.rocket.dest !== "moon") b3.push(`the Moon: ${JSON.stringify({ rocket: r.rocket, destUp: r.destUp })}`);
+      if (r.mons.map(e => e.id).join() !== "pick:monster" || r.monster.menu || r.monster.key !== "monster" || r.mons[0].cut !== null) b3.push(`the monster truck: ${JSON.stringify({ m: r.monster, said: r.mons.map(e => e.id) })}`);
+      if (id(r.globe.cur) !== "pick:ldn" || r.glob.length !== 1 || r.glob[0].cut !== null) b3.push(`the globe's London: ${JSON.stringify({ g: r.globe, up: r.globeUp, said: r.glob.map(e => e.id) })}`);
+      check("voice VP3 (v255): a tap says its card's line that very frame -- the helicopter's card (\"Helicopter!\", on behind the place screen), California's (in the game at once, whole, the engine ducked under it), the rocket's card, New York's and the Moon's, a one-place vehicle's (the monster truck: its name only, starting at once), the globe's London",
+        !b3.length, { bad: b3, heli: r.heli.map(e => e.id + (e.cut !== null ? "/cut:" + e.why : "")), rock: r.rock.map(e => e.id + (e.cut !== null ? "/cut:" + e.why : "")) });
+      // the newest wins: each earlier line cut by the next tap (why "pick"), its audio stopped within cutFade and never
+      // under the next; one line at a time; nothing said after the last one but nothing
+      const b4 = [];
+      for (const [tag, log, want] of [["helicopter", r.heli, ["pick:helicopter", "pick:ca"]], ["rocket", r.rock, ["pick:rocket", "pick:ny", "pick:moon"]]]) {
+        if (log.map(e => e.id).join() !== want.join()) { b4.push(`${tag}: said ${log.map(e => e.id)}`); continue; }
+        log.slice(0, -1).forEach((e, i) => {
+          if (e.cut === null || e.why !== "pick") b4.push(`${tag}: ${e.id} not cut by the next tap (${e.why})`);
+          // (the cut line stops at most cutFade after the tap -- or, still waiting on the audio clock, at its own start -- and
+          // the next starts the moment it stops: never under it, never queued behind a whole line)
+          if (e.stop > log[i + 1].at + 1e-3 || log[i + 1].at > e.stop + 1e-3) b4.push(`${tag}: ${e.id} stops ${e.stop.toFixed(3)}, the next at ${log[i + 1].at.toFixed(3)}`);
+          if (e.stop > e.at + (e.t1 - e.t0) - 0.05 && e.at + 0.05 < log[i + 1].at) b4.push(`${tag}: ${e.id} ran whole (to ${e.stop.toFixed(3)}), not cut`);
+        });
+        const ov = judgeOverlap(log); if (ov.length) b4.push(`${tag}: ${ov.join("; ")}`);
+        if (log[log.length - 1].cut !== null) b4.push(`${tag}: the newest cut (${log[log.length - 1].why})`);
+      }
+      check("voice VP4 (v255): the newest tap wins, nothing piles up -- the helicopter then California a few frames apart, and the rocket, New York and the Moon with no frame between: each earlier line cut by the next tap, its audio stopped within cutFade and never under the next one's, only the newest speaking, and it runs whole",
+        !b4.length, { bad: b4, heli: r.heli, rock: r.rock });
+    }
+  }
+  // ---- VP5: never a delay -- the same taps with the voice off, the same frame, state and draws ----
+  {
+    const r = await page.evaluate(() => {
+      const H = window.__vpH, L = window.__lp; if (!H.has()) return { none: true };
+      const run = (off) => {
+        H.menu(); vo.off = off;
+        const real = Math.random; let seed = 12345, draws = 0;
+        Math.random = () => { draws++; seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+        const f0 = frameCount, speaking0 = vo.seq;
+        try { H.tap(H.q('.vehCard[data-v="car"]')); H.tap(H.q('#screenDir .dirCard[data-place="ca"]')); } finally { Math.random = real; }
+        const s = state, out = { frames: frameCount - f0, draws, key: s.vehicleKey, origin: s.originIdx, x: +s.x.toFixed(3), y: +s.y.toFixed(3), z: +s.z.toFixed(3), heading: +s.heading.toFixed(4), phase: s.phase, speed: s.speed, menu: L.menuOpen(), said: vo.seq - speaking0 };
+        vo.off = false;
+        return out;
+      };
+      run(true);   // (a first start, so both judged runs find the world built alike)
+      return { off: run(true), on: run(false), off2: run(true) };
+    });
+    const K = ["frames", "draws", "key", "origin", "x", "y", "z", "heading", "phase", "speed", "menu"];
+    const same = !r.none && K.every(k => r.off[k] === r.on[k] && r.off2[k] === r.on[k]);
+    check("voice VP5 (v255): the voice never delays the start -- the car's card and California's tapped with the voice off, on, and off again: the start made at the tap itself (no frame between), the same vehicle, place, position, heading, phase and speed, the screens down, the same draws of the random stream; with the voice on, the lines said, off, none",
+      same && r.on.frames === 0 && r.on.said === 2 && r.off.said === 0 && !r.on.menu && r.on.key === "car", r);
+  }
+  // ---- VP6: the shuttle's card, then a mission's: its name cuts the shuttle's line ----
+  {
+    const r0 = await page.evaluate(() => { const H = window.__vpH; if (!H.has()) return { none: true }; H.menu(); window.__vpN = vo.seq; H.tap(H.q('.vehCard[data-v="shuttle"]')); return { cur: H.cur(), mission: !el.screenMission.classList.contains("hiddenS") }; });
+    await page.waitForFunction(() => typeof VO_NAME_FILES !== "undefined" && VO_NAME_FILES.every(f => !!vo.bufs[f]), null, { timeout: 15000, polling: 50 }).catch(() => {});
+    const r = r0.none ? r0 : await page.evaluate(() => {
+      const H = window.__vpH, L = window.__lp;
+      for (let i = 0; i < TUNE.shuttle.mission.picker.freshFrames + 1; i++) L.update(1 / 60);
+      const mid = H.cur();
+      H.q('#screenMission .missionCard[data-m="dock"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 33 }));
+      const at = H.cur(); const d = H.drain(6);
+      return { mid, at, d, log: H.ent(window.__vpN) };
+    });
+    const sh0 = r.log && r.log[0], nm = r.log && r.log[1];
+    check("voice VP6 (v255): the shuttle's card says \"Space shuttle!\" and the mission screen comes up; on behind it; a mission's card cuts it with the mission's name (v247's), which runs whole",
+      !r.none && r0.cur && r0.cur.id === "pick:shuttle" && r0.mission && r.mid && r.mid.id === "pick:shuttle" && r.at && r.at.id === "name:dock" &&
+        sh0 && sh0.id === "pick:shuttle" && sh0.why === "name" && nm && nm.id === "name:dock" && nm.cut === null, { r0, r });
+  }
+  // ---- VP7: a line not decoded at the tap ----
+  {
+    const r = await page.evaluate(() => {
+      const H = window.__vpH, L = window.__lp; if (!H.has()) return { none: true };
+      const out = {};
+      // decoded a moment after the tap: said then
+      H.menu(); let n0 = vo.seq; const b = vo.pickBufs["picker/yacht"]; delete vo.pickBufs["picker/yacht"];
+      H.tap(H.q('.vehCard[data-v="yacht"]'));
+      out.at = { cur: H.cur(), key: state.vehicleKey, menu: L.menuOpen() };
+      L.update(1 / 60); L.update(1 / 60); vo.pickBufs["picker/yacht"] = b; L.update(1 / 60);
+      out.soon = H.cur(); H.drain(4); out.soonLog = H.ent(n0).map(e => e.id);
+      // decoded too late: dropped, never said
+      H.menu(); n0 = vo.seq; const c = vo.pickBufs["picker/sled"]; delete vo.pickBufs["picker/sled"]; const d0 = vo.drops.length;
+      H.tap(H.q('.vehCard[data-v="sled"]'));
+      for (let i = 0; i < Math.ceil((TUNE.voice.pickLate + 0.3) * 60); i++) L.update(1 / 60);
+      vo.pickBufs["picker/sled"] = c; for (let i = 0; i < 30; i++) L.update(1 / 60);
+      out.late = { said: H.ent(n0).map(e => e.id), drops: vo.drops.slice(d0).map(x => x.id + ":" + x.why), key: state.vehicleKey };
+      return out;
+    });
+    check("voice VP7 (v255): a line not yet decoded at his tap never holds the start -- the yacht starts at the tap with nothing said, and its line is said the frame it is ready; one ready only after pickLate is dropped, never said late",
+      !r.none && r.at.cur === null && r.at.key === "yacht" && !r.at.menu && r.soon && r.soon.id === "pick:yacht" && r.soonLog.join() === "pick:yacht" &&
+        r.late.said.length === 0 && r.late.drops.includes("pick:sled:late") && r.late.key === "sled", r);
+  }
+  check("voice VP (v255): the audio running for the picker's voice, and no page errors", has && audio === "running" && errors.length === 0, { has, audio, errors: errors.slice(0, 5) });
+  await page.close().catch(() => {});
+  beat("picker voice");
+}
+
 module.exports = async function voiceChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
   const T = readTable();
@@ -311,7 +570,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {
     const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8"), html = fs.readFileSync(path.join(ROOT, "cockpit/index.html"), "utf8");
-    const want = T ? [...new Set([].concat(...Object.values(T.files), T.cheers, T.names))] : [];
+    const want = T ? [...new Set([].concat(...Object.values(T.files), T.cheers, T.names, T.pickFiles))] : [];   // (v255: the picker's lines, picker/)
     const missing = [], unlisted = [], small = [];
     for (const f of want) {
       const rel = `audio/voice/${f}.mp3`, p = path.join(ROOT, "cockpit", rel);
@@ -348,8 +607,11 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
       if (JSON.stringify(names) !== JSON.stringify((sec.names || []).slice().sort())) bad.push(`names: ${names} vs ${sec.names}`);
       const cheers = T.cheers.map(f => f.split("/")[1]).sort(), got = (sec.cheers || []).slice().sort();
       if (JSON.stringify(cheers) !== JSON.stringify(got)) bad.push(`cheers: the table ${cheers.filter(x => got.indexOf(x) < 0)} not in VOICE.md; VOICE.md ${got.filter(x => cheers.indexOf(x) < 0)} not in the table`);
+      // (v255) the picker's lines: `### act picker`
+      const pk = T.pickFiles.map(f => f.split("/")[1]).sort(), gotP = (sec.picker || []).slice().sort();
+      if (!pk.length || JSON.stringify(pk) !== JSON.stringify(gotP)) bad.push(`picker: the table ${pk.filter(x => gotP.indexOf(x) < 0)} not in VOICE.md; VOICE.md ${gotP.filter(x => pk.indexOf(x) < 0)} not in the table`);
     }
-    check("voice VO1c: the table matches the script -- each act's `### act` section of VOICE.md (dock, telescope, rescue, jetride, names, and v252's cheers) lists exactly the files the voice's table plays for it",
+    check("voice VO1c: the table matches the script -- each act's `### act` section of VOICE.md (dock, telescope, rescue, jetride, names, v252's cheers and v255's picker) lists exactly the files the voice's table plays for it",
       !bad.length, { bad });
   }
 
@@ -715,9 +977,13 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   }
   check("voice: the audio running, and no page errors", audio === "running" && errors.length === 0, { audio, errors: errors.slice(0, 5) });
   await page.close().catch(() => {});
+  // (v255) the picker's voice, on a page of its own
+  await voicePickerChecks({ newPage, check, beat });
 };
 module.exports.judgeOverlap = judgeOverlap;
 module.exports.judgeOrder = judgeOrder;
 module.exports.judgeCheerLaw = judgeCheerLaw;
 module.exports.judgeLineLate = judgeLineLate;
 module.exports.voInstall = voInstall;
+module.exports.voicePickerChecks = voicePickerChecks;
+module.exports.judgePickCards = judgePickCards;

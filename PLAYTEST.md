@@ -55,3 +55,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   a different cheer at each step, "so proud" only once at the very end.
 - v254: nothing changes for him (it is all behind the hidden `?look=new`); shown the slice, the parent sees a smooth sky
   with no line in it, a warm low sun at dusk, and his plane and the runway clearer at night than today.
+- v255: he says the vehicle's name along with the voice as he taps it ("Helicopter!"), taps through several cards
+  just to hear them, and still starts as fast as before.

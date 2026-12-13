@@ -476,8 +476,9 @@ async function install(cfg) {
   }
   // (v245) the voice is his only in the act he is flying (v247: any of the five): in the shuttle, the act not left by the
   // house, not behind the cards, not in pieces (voice.js voQuiet) -- or (v247) a mission's name, said at its card's tap:
-  // in the shuttle, not behind the cards, not in pieces (voice.js voNameQuiet)
-  const voiceMine = () => vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
+  // in the shuttle, not behind the cards, not in pieces (voice.js voNameQuiet) -- or (v255) a picker card's line, said at
+  // its tap: anywhere, behind the cards too, but not in pieces (voice.js voPickQuiet)
+  const voiceMine = () => vo.cur && vo.cur.kind === "pick" ? !st.exploding : vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
     (vo.cur && vo.cur.kind === "name" ? true : !!sh.m && typeof VO_ACTS !== "undefined" && !!VO_ACTS[sh.m.key] && !sh.m.skipped && sh.m.step !== "home");
   function strayTones() {
     const bad = [];
@@ -1520,8 +1521,10 @@ function voiceLeaveInPage([exit, key, other]) {
   }
   out.speak = speak; out.pieces = pieces; out.started = vo.seq - n0;
   // (v247) what was said from the frame he left: the other card's name, if he left by it, and nothing else
-  out.said = vo.log.filter(q => q.n >= n0).map(q => ({ id: q.id, kind: q.kind, n: q.n, cut: q.cut, at: q.n - nAt }));
-  if (exit === "mission") { const nm = out.said.filter(q => q.kind === "name"); out.nameFrames = speak; out.speak = 0; out.started = out.said.filter(q => q.kind !== "name").length + Math.max(0, nm.length - 1); }
+  out.said = vo.log.filter(q => q.n >= n0).map(q => ({ id: q.id, kind: q.kind, n: q.n, cut: q.cut, why: q.why, at: q.n - nAt }));
+  // (v255) the shuttle's card says its own name ("Space shuttle!") and the mission card's name cuts it: both his
+  if (exit === "mission") { const nm = out.said.filter(q => q.kind === "name"), pk = out.said.filter(q => q.kind === "pick"); out.nameFrames = speak; out.speak = 0;
+    out.started = out.said.filter(q => q.kind !== "name" && q.kind !== "pick").length + Math.max(0, nm.length - 1) + Math.max(0, pk.length - 1); }
   out.left = reads.flatMap(r => r.tone.map(x => x.id)).filter(id => /^voice:/.test(id));
   out.at = { act: sh.m ? sh.m.key + ":" + sh.m.step : null, kind: vehKind(), menu: L.menuOpen(), chosen: shm.chosen, phase: sh.phase };
   H.shut(); L.api.clearStick();
@@ -2003,7 +2006,8 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
       if (named ? r.after1.cur !== "name:" + other : r.after1.cur !== null) bad.push(`${tag}: the frame after, speaking ${r.after1.cur}`);
       if (named ? !(Math.abs(r.after1.duck[0] - duck) < 1e-9 && Math.abs(r.after1.duck[1] - duck) < 1e-9) : (r.after1.duck[0] !== 1 || r.after1.duck[1] !== 1)) bad.push(`${tag}: the engine's duck ${r.after1.duck}`);
       if (r.speak || r.started) bad.push(`${tag}: spoke after (${r.speak} frames, ${r.started} lines: ${JSON.stringify(r.said)})`);
-      if (named && !(r.said.length === 1 && r.said[0].id === "name:" + other && r.said[0].cut === null && r.nameFrames > 30)) bad.push(`${tag}: the card's name ${JSON.stringify(r.said)}`);
+      // (v255) the shuttle card's own line first, cut by the mission card's name; the name whole
+      if (named && !(r.said.length === 2 && r.said[0].id === "pick:shuttle" && r.said[0].why === "name" && r.said[1].id === "name:" + other && r.said[1].cut === null && r.nameFrames > 30)) bad.push(`${tag}: the cards' lines ${JSON.stringify(r.said)}`);
       if (r.left.length) bad.push(`${tag}: the matrix's probe reads ${r.left}`);
       if (r.exit === "menu" && !r.after1.menu) bad.push(`${tag}: the cards did not come up`);
       if (r.exit === "bang" && !(r.pieces > 30)) bad.push(`${tag}: ${r.pieces} frames in pieces`);
@@ -2011,7 +2015,7 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
       if (named && (!r.proof.screen || r.at.chosen !== other || r.at.kind !== "shuttle" || r.at.menu || r.at.act !== null)) bad.push(`${tag}: ${JSON.stringify({ screen: r.proof.screen, at: r.at })}`);   // (the other card: a new flight, on the pad)
       if (r.exit === "house" && r.at.act !== r.key + ":home") bad.push(`${tag}: ${r.at.act}`);
     }
-    check("leave the voice (v245; v247 every act, the voice row): Mission Control speaking in each of the five acts, and he leaves mid-line by the house, the menu, a bang, a vehicle switch and another mission's card -- each time the act's line is cut the next frame (faded within cutFade, or never started), the engine's duck back (but under the other card's own name, said at its tap, whole, and nothing else), nothing else spoken for 4 s after (nor in pieces), the matrix's tone probe reading no voice that is not his",
+    check("leave the voice (v245; v247 every act, the voice row): Mission Control speaking in each of the five acts, and he leaves mid-line by the house, the menu, a bang, a vehicle switch and another mission's card -- each time the act's line is cut the next frame (faded within cutFade, or never started), the engine's duck back (but under the other card's own name, said at its tap, whole, and nothing else -- v255: the shuttle card's own line before it, cut by it), nothing else spoken for 4 s after (nor in pieces), the matrix's tone probe reading no voice that is not his",
       audio === "running" && res.length === acts.length * exits.length && bad.length === 0, { audio, bad, res: res.map(r => ({ key: r.key, exit: r.exit, proof: r.proof, after1: r.after1, speak: r.speak, started: r.started, said: r.said, at: r.at })) });
     await ctx.close().catch(() => {});
   }
