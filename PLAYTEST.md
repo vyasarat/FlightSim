@@ -53,3 +53,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   crane, yacht and heavy just start with one tap, no "which one?" for him.
 - v252: he drops each bag, gyro, plug and tool into its shape without the ghost, never says "where?", and hears
   a different cheer at each step, "so proud" only once at the very end.
+- v254: nothing changes for him (it is all behind the hidden `?look=new`); shown the slice, the parent sees a smooth sky
+  with no line in it, a warm low sun at dusk, and his plane and the runway clearer at night than today.
