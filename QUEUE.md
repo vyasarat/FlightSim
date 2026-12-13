@@ -23,6 +23,25 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
        climb into space, the orbit seat, and the other phases' near/far (a car, a boat, the
        station, landing on the Moon);
      - faint ground marks still show through the Earth from orbit.
+   - Step 2 (the sky) shipped in v249. Notes:
+     - the game has no dusk of its own: "dusk" is the night mood halfway in (nightF 0.5), seen only for the few
+       seconds the sky button's night eases in. A held dusk would need a sky-button mood (ask the parent);
+     - the ground's light at dusk is still the night mood's dimming, not a warm low sun: step 3 (the lighting rig);
+     - the Earth ball at the edge of space still meets the rim with a hard edge (shuttle and rocket);
+     - the sun's glow is in the dome, behind clouds; a cloud's own sunlit rim would be step 3's.
+     - v249 render-critic: a hard horizontal seam where the horizon band meets the blue in the climb and at the edge of
+       space (y≈310 landscape, ≈480 portrait; the stars stop dead at it): smooth it before the parent sees the slice.
+       No sun glow is recognisable in any frame: render one looking towards the sun. Dusk weakens the green and
+       yellow ring rims on pink. Night (before too): his plane is a dark blob on a dark runway, and the ring rims are
+       lost. Never rendered: a landing approach under the new fog (day, dusk, night), and the seat view.
+     - The day take-off chase frame (look_checks' posed scene) shows only the plane's nose over the dash, before and
+       after: confirm his own game's take-off without `?look=new` frames the plane whole.
+   - The 2026-12-13 nightly's fixes went into v249. Left over: JR15's tether over the astronaut runs 0.10-0.11 at the
+     tail and the swoop (the cap 0.12), close enough that a small change to those steps could trip it; the nightly's
+     rollback record (`evidence/nightly/deployed-at-last-run`) is written only by judged runs, so a run that dies at the
+     fetch leaves the previous one's in place (it then bounds two days of deploys). The moved torch still crosses
+     the astronaut's legs as he rides past it to the ring (render-critic, v249); its steps as a target, the
+     portrait and seat views at the hoops were not rendered.
 2. **Back to the missions**.
    - **The big flight** (after the art sprint): it stays parked on branch `big-flight` until then. Its fix round
      is 3/4 done: BG12 still sees 0.28 of the orbiter hidden at the start of the leg after the

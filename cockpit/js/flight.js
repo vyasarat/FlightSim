@@ -290,6 +290,7 @@ function updateSky(dt) {
   let fogNear = mood.fogNear ? lerp(TUNE.fogNear, mood.fogNear, w) : TUNE.fogNear;
   let fogFar = mood.fogFar ? lerp(TUNE.fogFar, mood.fogFar, w) : TUNE.fogFar;
   if (sf > 0.001) { top.lerp(SPACE_TOP, sf); hor.lerp(SPACE_HOR, sf); fogNear = lerp(fogNear, 4000, sf); fogFar = lerp(fogFar, 16000, sf); }
+  if (LOOK.isNew) lookSky(top, hor, sf);   // (v249) ?look=new: the sky's own palette (look.js); the fog takes its horizon below
   // (v235) the space shuttle's Earth is a sphere of its own that fades in over the ground: the ground fades into
   // the haze first, so nothing of it (its roads) shows through (shuttle.js shFogVeil; no other vehicle has one)
   if (state.vp.shuttle && typeof shFogVeil === "function") { const v = shFogVeil(sf); if (v > 0) { fogNear = lerp(fogNear, TUNE.shuttle.earthVeil[0], v); fogFar = lerp(fogFar, TUNE.shuttle.earthVeil[1], v); } }

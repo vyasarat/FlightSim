@@ -3,12 +3,16 @@
 # in their own worktree, once a night (launchd, 02:00: deploy/com.littlepilot.nightly.plist).
 #
 #   bash scripts/nightly.sh            # run it now
-#   NIGHTLY_NO_ROLLBACK=1 bash ...     # judge only, never touch the server
+#   NIGHTLY_NO_ROLLBACK=1 bash ...     # judge only: never rolls back, never moves the rollback record
 #
 # PASS: origin/main's rev is written to evidence/nightly/last-good.
-# FAIL: the server is rolled back (deploy.sh --rollback, one rev at a time) until it serves the
-# last good rev (or main as it stood 24 h ago, if none is recorded), and evidence/nightly/LATEST
-# says FAIL with the logs. Every session reads LATEST first; a FAIL is the morning's first job.
+# FAIL: that day's deploys are rolled back (deploy.sh --rollback, one rev at a time): back to the rev
+# the server served when the previous run ended (evidence/nightly/deployed-at-last-run), or to the
+# last good rev if that comes first -- never a step past the previous run's (scripts/nightly_rollback.sh;
+# 2026-12-13: a stale last-good walked the server back six releases). Nothing deployed since: nothing
+# rolled back. evidence/nightly/LATEST says FAIL with the logs and what was rolled back. Every
+# session reads LATEST first; a FAIL is the morning's first job.
+# Every judged run, pass or fail, ends by recording the rev the server then serves.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,7 +20,6 @@ WT="$REPO/../FlightSim-nightly"
 OUT="$REPO/evidence/nightly"
 STAMP=$(date +%Y-%m-%d)
 LOG="$OUT/$STAMP"
-SERVER=root@138.197.80.104
 export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
 # (2026-12-12) the nightly is the FULL tier: never the fast one gate.js --run uses (harness_tiers.js; gate 22 holds this)
 unset HARNESS_TIER
@@ -60,23 +63,21 @@ COUNT=$(grep -E "^[0-9]+/[0-9]+ checks passed" "$LOG/harness.txt" | tail -1)
 FAILS=$(grep -c "^FAIL" "$LOG/harness.txt")
 SUMMARY="rev ${REV:0:7}; harness $(( (T1-T0)/60 )) min, ${COUNT:-no count line}, $FAILS FAIL lines (exit $H); race sweep $(( (T2-T1)/60 )) min (exit $R); logs $LOG"
 
+RB="$REPO/scripts/nightly_rollback.sh"
 if [[ $H -eq 0 && $R -eq 0 && $FAILS -eq 0 ]]; then
   echo "$REV" > "$OUT/last-good"
-  echo "PASS $STAMP: $SUMMARY$( [[ -f "$LOG/retry_note.txt" ]] && echo "; $(cat "$LOG/retry_note.txt")" )" > "$OUT/LATEST"
+  REC=$([[ -n "${NIGHTLY_NO_ROLLBACK:-}" ]] && echo "record unchanged (NIGHTLY_NO_ROLLBACK)" || bash "$RB" record "$OUT")
+  echo "PASS $STAMP: $SUMMARY$( [[ -f "$LOG/retry_note.txt" ]] && echo "; $(cat "$LOG/retry_note.txt")" ); $REC" > "$OUT/LATEST"
   exit 0
 fi
 
-GOOD=$(cat "$OUT/last-good" 2>/dev/null || git rev-list -1 --first-parent --before="24 hours ago" origin/main)
+GOOD=$(cat "$OUT/last-good" 2>/dev/null)
 ROLLED="not rolled back (NIGHTLY_NO_ROLLBACK)"
-if [[ -z "${NIGHTLY_NO_ROLLBACK:-}" && -n "$GOOD" && "$GOOD" != "$REV" ]]; then
-  ROLLED="rollback to ${GOOD:0:7} did not arrive"
-  for _ in 1 2 3 4 5 6; do
-    NOW=$(ssh -o BatchMode=yes "$SERVER" cat /var/lib/flightsim/deployed-rev 2>/dev/null)
-    if [[ "$NOW" == "$GOOD" ]]; then ROLLED="rolled back to ${GOOD:0:7}"; break; fi
-    ssh -o BatchMode=yes "$SERVER" 'cd /root/flightsim && bash deploy/deploy.sh --rollback' >> "$LOG/rollback.txt" 2>&1 || break
-  done
-elif [[ "$GOOD" == "$REV" ]]; then
+if [[ -z "${NIGHTLY_NO_ROLLBACK:-}" && -n "$GOOD" && "$GOOD" == "$REV" ]]; then
   ROLLED="nothing to roll back: the last good rev is this one (a flaky check or the harness itself)"
+elif [[ -z "${NIGHTLY_NO_ROLLBACK:-}" ]]; then
+  ROLLED=$(bash "$RB" rollback "$OUT" "$LOG" "$REV" "$GOOD")
 fi
-{ echo "FAIL $STAMP: $SUMMARY; $ROLLED"; grep "^FAIL" "$LOG/harness.txt" | head -20; tail -5 "$LOG/race_sweep.txt"; } > "$OUT/LATEST"
+REC=$([[ -n "${NIGHTLY_NO_ROLLBACK:-}" ]] && echo "record unchanged (NIGHTLY_NO_ROLLBACK)" || bash "$RB" record "$OUT")
+{ echo "FAIL $STAMP: $SUMMARY; $ROLLED; $REC"; grep "^FAIL" "$LOG/harness.txt" | head -20; tail -5 "$LOG/race_sweep.txt"; } > "$OUT/LATEST"
 exit 1

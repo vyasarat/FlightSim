@@ -26,6 +26,22 @@
 // What it costs later steps: the sky is now behind everything (a cloud in the world draws over the sun's glow, where
 // the glow used to draw over a cloud), and anything with `fog: false` beyond the phase's far is cut (the old far was
 // 6000 in flight and 18000 in space). Checks: scripts/look_checks.js.
+//
+// Step 2 (v249): the sky (TUNE.look.sky). The dome's own shader is swapped, in place, at the first frame (lookSkyInit:
+// no new three.js object, so the stream is untouched): a gradient in three colours -- the horizon, a middle band and
+// the top -- and the sun's glow worked into the dome itself, wide and soft plus a tight core, toward sunDir. So:
+// - the GLOW IS THE SKY'S: it lives in the back layer, and a cloud (the world's) is always drawn over it. That settles
+//   v248's question: clouds sit in front of the glow, as they do in a real sky; the sun's disc and halo sprites were
+//   already in the back layer, so a cloud hides them too. The glow costs no draw call (it is the dome's own pixels).
+// - the time of day is the game's own: the sky button's night mood, eased by state.nightF. nightF 0 is the day
+//   palette, 0.5 dusk (a warm horizon, a pink middle band, an indigo top: what he sees on the way to night), 1 night.
+//   Rain and snow still pull toward their own grey, as today; space pulls the horizon to a thin bright rim first
+//   (`space.rimUntil`), the top to black, and the gradient's curve tighter (`space.exponent`), then to space's own.
+// - the FOG is the horizon's colour, always: lookSky writes the horizon colour, and updateSky copies it to the fog as
+//   it always has, after. The fog's distances are today's (TUNE.fogNear/fogFar and the moods'): nothing he must see
+//   is fogged sooner than it was. Rings, gates and glows are `fog: false` anyway; the check holds their contrast.
+// - `TUNE.look.sky.on` false gives today's sky under the param (the shader's uLook 0): look_checks' LK6 uses it.
+// Without the param none of this runs: skyMat is today's shader, updateSky today's colours.
 
 const LOOK = (() => {
   const isNew = typeof location !== "undefined" && /[?&]look=new(&|$)/.test(location.search);
@@ -67,6 +83,7 @@ function lookSetLayer(obj, back) {
 // the sky's own things, put on the back layer once (sky.js and rocket.js have built them by the first frame)
 function lookInit() {
   lookState.inited = true;
+  lookSkyInit();
   const fixed = [skyDome, sunDisc, sunHalo, sunLens];   // the dome carries the stars
   for (const o of fixed) { lookSetLayer(o, true); lookState.back.push(o); }
 }
@@ -138,4 +155,100 @@ function lookRender() {
     R.autoClear = autoClear;
     info.autoReset = autoReset;
   }
+}
+
+// ---- step 2 (v249): the sky ----------------------------------------------------------------------------------------
+// the dome's shader, swapped in place (the same ShaderMaterial, its uniforms added to: no new three.js object)
+function lookSkyInit() {
+  if (lookState.skyInited) return;
+  lookState.skyInited = true;
+  const U = skyMat.uniforms;
+  U.uLook = { value: TUNE.look.sky.on ? 1 : 0 };
+  U.midColor = { value: new THREE.Color(TUNE.look.sky.day.mid) };
+  U.midAt = { value: TUNE.look.sky.midAt };
+  U.band = { value: TUNE.look.sky.band };
+  U.sunDirV = { value: new THREE.Vector3(0, 1, 0) };
+  U.glowColor = { value: new THREE.Color(0) };
+  U.glowTightColor = { value: new THREE.Color(0) };
+  U.glowExp = { value: new THREE.Vector2(TUNE.look.sky.glowExp[0], TUNE.look.sky.glowExp[1]) };
+  skyMat.fragmentShader = `
+    uniform vec3 topColor;
+    uniform vec3 horizonColor;
+    uniform float exponent;
+    uniform float uLook;
+    uniform vec3 midColor;
+    uniform float midAt;
+    uniform float band;
+    uniform vec3 sunDirV;
+    uniform vec3 glowColor;
+    uniform vec3 glowTightColor;
+    uniform vec2 glowExp;
+    varying vec3 vWorldPosition;
+    void main() {
+      vec3 dir = normalize(vWorldPosition - cameraPosition);
+      float h = max(dir.y, 0.0);
+      float t = pow(h, exponent);
+      vec3 col;
+      if (uLook < 0.5) col = mix(horizonColor, topColor, t);   // today's sky
+      else {
+        // the look: horizon -> middle band -> top, the horizon's own colour (the fog's) held flat for the first band
+        // above the line so the fogged distance meets a sky of its own colour; the sun's glow worked into the dome
+        t = pow(clamp((h - band) / (1.0 - band), 0.0, 1.0), exponent);
+        col = t < midAt ? mix(horizonColor, midColor, t / midAt) : mix(midColor, topColor, (t - midAt) / (1.0 - midAt));
+        float g = max(dot(dir, sunDirV), 0.0);
+        col += glowColor * pow(g, glowExp.x) + glowTightColor * pow(g, glowExp.y);
+      }
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+  skyMat.needsUpdate = true;
+}
+
+const lookSkyC = LOOK.isNew ? { a: new THREE.Color(), b: new THREE.Color(), mid: new THREE.Color(), glow: new THREE.Color() } : null;
+// a palette at a time of day: day (nightF 0) -> dusk (0.5) -> night (1), each colour key eased through the three
+function lookTodColor(key, f, out) {
+  const S = TUNE.look.sky;
+  if (f <= 0.5) return out.setHex(S.day[key]).lerp(lookSkyC.b.setHex(S.dusk[key]), f * 2);
+  return out.setHex(S.dusk[key]).lerp(lookSkyC.b.setHex(S.night[key]), (f - 0.5) * 2);
+}
+function lookTodNum(key, f) {
+  const S = TUNE.look.sky;
+  return f <= 0.5 ? lerp(S.day[key], S.dusk[key], f * 2) : lerp(S.dusk[key], S.night[key], (f - 0.5) * 2);
+}
+
+// (from updateSky, under the param, before the fog takes the horizon's colour) the dome's colours for the time of
+// day, the weather and space; top and hor are the dome's own uniforms, written in place
+function lookSky(top, hor, sf) {
+  if (!lookState.skyInited) lookSkyInit();   // (updateSky runs before the first frame's draw)
+  const S = TUNE.look.sky, U = skyMat.uniforms;
+  U.uLook.value = S.on ? 1 : 0;
+  if (!S.on) { U.exponent.value = TUNE.skyCurveExponent; return; }
+  const f = clamp(state.nightF || 0, 0, 1), C = lookSkyC;
+  lookTodColor("top", f, top); lookTodColor("hor", f, hor); lookTodColor("mid", f, C.mid);
+  // the sun's glow: the day's, warmer and wider at dusk, none at night; thinner in space (no air to scatter it)
+  const gAmt = lookTodNum("glowWide", f), gTight = lookTodNum("glowTight", f);
+  lookTodColor("glow", f, C.glow);
+  // rain and snow pull to their own grey, as today (each by its own ease, so a change of mood is never a cut)
+  for (const [M, w] of [[SKY_MOODS[1], state.rainF || 0], [SKY_MOODS[2], state.snowF || 0]]) {
+    if (w < 0.001) continue;
+    top.lerp(M.top, w); hor.lerp(M.hor, w); C.mid.lerp(C.a.copy(M.top).lerp(M.hor, 0.5), w);
+  }
+  const wet = 1 - Math.max(state.rainF || 0, state.snowF || 0);
+  // space: the horizon a thin bright rim first, then space's own; the top to black; the curve tighter
+  let exp = S.exponent;
+  if (sf > 0.001) {
+    const P = S.space, s1 = clamp(sf / P.rimUntil, 0, 1), s2 = clamp((sf - P.rimUntil) / (1 - P.rimUntil), 0, 1);
+    hor.lerp(C.a.setHex(P.rim), s1 * (1 - s2)).lerp(C.b.setHex(P.hor), s2);
+    top.lerp(C.a.setHex(P.top), sf);
+    C.mid.lerp(C.a.copy(top).lerp(hor, 0.35), sf);
+    exp = lerp(S.exponent, P.exponent, sf);
+  }
+  const gs = wet * lerp(1, S.space.glow, sf);
+  U.exponent.value = exp;
+  U.midColor.value.copy(C.mid);
+  U.midAt.value = S.midAt;
+  U.band.value = S.band;
+  U.sunDirV.value.copy(sunDir);
+  U.glowColor.value.copy(C.glow).multiplyScalar(gAmt * gs);
+  U.glowTightColor.value.copy(C.glow).multiplyScalar(gTight * gs);
 }
