@@ -6206,6 +6206,7 @@ const harnessMain = async () => {
     ["./shuttle_ride_checks", { newPage, check }],  // v243: its fifth mission, the free jetpack ride (JR1-JR19)
     ["./touch_reach_checks", { newPage, check, beat }],  // v244: everything he must touch on the screen and clear, every step of every act (TR1-TR3)
     ["./shuttle_sat_checks", { newPage, check, beat }], // v239: the satellite rebuilt long -- the kit, the ten steps, the ladder, the house, the touch law, the sight
+    ["./bench_checks", { newPage, check, beat }],       // v246: the parent's measuring page, ?bench=1 -- every setting run and really applied, the bars, nothing of it without the param (BN1-BN4)
     ["./voice_checks", { newPage, check, beat }],       // v245: Mission Control's voice on the satellite act -- the order, no overlap, the cheers, the hint before the ghost, the 3-2-1, the celebration, the picker, the duck, the other acts silent (VO0-VO11)
     ["./shuttle_picker_checks", { newPage, check }],  // v238: the shuttle's mission screen -- a card per mission, the tap rule, the relaunch; A1-A8
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view

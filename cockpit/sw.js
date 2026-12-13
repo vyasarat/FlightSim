@@ -1,4 +1,4 @@
-const CACHE_NAME = "little-pilot-cockpit-v245";
+const CACHE_NAME = "little-pilot-cockpit-v246";
 const ASSETS = [
   "./",
   "./index.html",
@@ -130,6 +130,14 @@ const ASSETS = [
   "./js/dad_x1.js",
   "./js/main.js",
   "./js/eject.js",
+  // (v246) the parent's measuring page, `?bench=1` (ART.md step 1): loaded only on that param, cached so it runs offline
+  "./js/bench.js",
+  "./js/vendor/three-r128/CopyShader.js",
+  "./js/vendor/three-r128/LuminosityHighPassShader.js",
+  "./js/vendor/three-r128/EffectComposer.js",
+  "./js/vendor/three-r128/RenderPass.js",
+  "./js/vendor/three-r128/ShaderPass.js",
+  "./js/vendor/three-r128/UnrealBloomPass.js",
   "./manifest.json",
   "./icons/icon-180.png",
   "./icons/icon-192.png",
@@ -162,6 +170,10 @@ self.addEventListener("fetch", (event) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
       }
       return response;
+    }).catch((err) => {
+      // (v246) offline, a page opened with a query (`?bench=1`, the parent's measuring page) is the cached page
+      if (event.request.mode === "navigate") return caches.match(event.request, { ignoreSearch: true }).then((r) => r || Promise.reject(err));
+      throw err;
     }))
   );
 });
