@@ -360,10 +360,13 @@ document.querySelectorAll(".dirCard").forEach(card => {
 // And it SHOWS: for those frames the screen carries `notReady` (index.html: the cards dimmed, not pressing in), set and
 // cleared by the frame count (missionScreenTick, from update()), so a tap that does nothing looks like it does nothing.
 // Nothing is ever locked: every card is there every time.
+// (v247) Its tap is also Mission Control's cue: the mission's name is said as the screen closes (voice.js voName), and the
+// names are decoded as the screen opens (voLoadNames).
 let missionScreenAt = -Infinity, missionReadyShown = true;
 function missionScreenReady() { return frameCount - missionScreenAt >= TUNE.shuttle.mission.picker.freshFrames; }
 function missionScreenOpen() {
   shmCards();   // (his choice lit)
+  if (typeof voLoadNames === "function") voLoadNames();   // (v247) the names decoded now, so his tap never misses one
   missionScreenAt = frameCount;
   missionReadyShown = false;
   el.screenMission.classList.add("notReady");
@@ -386,6 +389,8 @@ el.screenMission.addEventListener("pointerdown", (e) => {
   try { localStorage.removeItem("lp.start"); } catch (err) {}
   spawnAtAirport(shmPadAirport());
   el.screenMission.classList.add("hiddenS");
+  // (v247) Mission Control says the mission's name at the tap that closed the screen (voice.js; the launch never waits)
+  if (typeof voName === "function") voName(card.dataset.m);
 });
 document.querySelectorAll(".destCard").forEach(card => {
   card.addEventListener("pointerdown", (e) => {

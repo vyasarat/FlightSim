@@ -10,6 +10,28 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v247 (2026-12-13): Mission Control tells every act, and each mission card shows what he does
+
+The parent's request after he played the voiced satellite act and liked it ("the voice works: he and his dad both like
+it"). Mission Control now tells the dock, the telescope, the rescue and the jetpack ride exactly as it tells the
+satellite: the opening as the act starts, a breath, each step's line as the step begins (dropped if he has already done
+it), a varied cheer when he does it (the satellite's eight, shared, never the same twice running), a gentle hint before
+the ghost hand if he stalls, never two lines at once, the engine ducked under it, silent behind the cards and stopped on
+every way out. The lines are VOICE.md's approved scripts in Brian's voice, 148 new recordings: each act's lines are found
+by its steps' names in one table (so the rescue's tow-home and boost lines follow his choice), and a check holds that
+table to the acts and to VOICE.md. Each act celebrates at its payoff: the dock as it loops round to wave goodbye, the
+telescope as the gallery's last picture (Saturn) comes up, the rescue as the satellite is stowed or climbs to its star
+(the line for the ending he chose), the ride as the sun rises. When he taps a mission's card, Mission Control says its
+name ("Fix the space telescope!") as the screen closes; the launch never waits, and the opening never talks over it. On
+the iPad only the chosen act's lines are decoded at a time (about 30 MB at most, against about 100 MB for all of them),
+with the cheers and the names; choosing another act or leaving the shuttle frees them. The five mission cards are new
+pictures of what he does, told apart by their shapes: the big robot arm lifting the satellite out of the bay; the space
+station with the shuttle joined underneath; an astronaut on the arm working at the tall silver telescope; a jetpack
+astronaut flying in to catch a satellite spinning inside big arrows; the astronaut looping through hoops of light.
+voice_checks now plays every act (both rescue endings) and checks the order, the overlaps, the cheers, the hints, the
+right line for every step, the celebrations, the names and the memory; the leaving matrix's voice row covers all five
+acts. Each check was first proved red.
+
 ## v246 (2026-12-12): the bench -- a hidden page that measures the iPad (the art sprint, step 1)
 
 ART.md's first step, for the parent's eyes only: open `/cockpit/?bench=1` on the iPad, put it down for about five
