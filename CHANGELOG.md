@@ -51,6 +51,11 @@ from the pad's open side, as New York's always did, and turns round to his headi
 it showing. At the review-1 commit it read 0% for the California rocket and 25% for the Starship, both ways up; after
 the fix, 100%. A planted wall in front of him is found. The lake and desert exit boards' wave icon, three tilted bars,
 read as a white "Z" in a close-up. It is now three wavy lines, with the same mesh count, so the stream is unchanged.
+
+Review round 3 (render-critic BLOCK): the toy track's corkscrew board, beside the big loop, showed three separate turned
+rings that read as the letters "CC". It is now one coil: a road comes in along the bottom, curls up into three joined
+loops and runs out again (TUNE.track.sign.coil*). It still has three meshes in the same order, so the stream is
+unchanged.
 ## v252 (2026-12-13): every step its own cheer, "so proud" once at the end; and every drag-into-its-shape step shows the thing's own shape
 
 His sitting of 2026-12-13 (all five voiced missions; he loved the voice): "Mission Control is so proud" came up too often,

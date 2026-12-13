@@ -1169,7 +1169,8 @@ const TUNE = {
     // over the stem `ahead` metres before the fork's approach, an arrow each way
     // and the ride that way drawn on it (a loop, a jump, a corkscrew). Big, so
     // he sees the choice coming from far off.
-    sign: { ahead: 15, h: 9, panel: 9 },   // the chase rides the track behind him; the seat is the car's own
+    sign: { ahead: 15, h: 9, panel: 9,
+            coilAdvance: 0.34, coilLoop: 1.0, coilR: 1.5, coilLead: 0.8 },   // (v253) the corkscrew board's coil: metres per radian along, each loop's half-width, its half-height, the road in and out   // the chase rides the track behind him; the seat is the car's own
     net: { start: 5, len: 84, w: 48, drop: 7, farH: 17, flight: 3.6, arc: 48 },
     // v140: a toy car he is closing on, within `yieldR` ahead, OUTRUNS him by
     // `yieldMatch` -- the motorway's promise (fast is his; a held finger never

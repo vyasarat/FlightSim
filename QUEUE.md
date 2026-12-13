@@ -115,6 +115,21 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   - The default car, the truck and New York's rocket read grey on grey.
   - The helicopter started in London is small in landscape.
   - The London cars start on a lone strip of road.
+- The rocket's pad camera (v253 law-reviewer, round 2):
+  - Its side flips when the heading crosses pi inside the 40-160 m band; latch the side.
+  - The 60 m edge is a hard switch; blend it.
+  - New York's camera no longer follows yaw low over the pad.
+  - A California rocket drifting north of the catch tower below 40 m is seen through the tower.
+  - Nothing flies the turn in chase.
+- Start frames (v253 render-critic, round 3):
+  - The Starship's first frame is on bare grass, with the pad popping in.
+  - The Starship's black upper half is lost against the tower.
+  - The helicopter is small.
+  - The toy track's road board has thin lines.
+  - The ring-on-bar board is close to an omega.
+  - The city exit gantry's two down arrows (streets.js `stBuildGantry`, older than v253): seen close, their heads
+    splay out like an upside-down "Y" under the skyline. Make them read as arrow points.
+  - The robot button floats in the New York starts only.
 - v252 review notes (render-critic): the telescope's seated gyros vanish into the dark wall after the drop (show them in
   colour); the rescue patch and the navy plug still read dark on space (the glow is not visible); the ride's hammer is
   dim red behind the tether; the debris drop's payoff is tiny; the hammer outline can read as "7" (820x1180 chase);

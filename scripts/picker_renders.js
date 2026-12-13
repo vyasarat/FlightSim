@@ -63,19 +63,9 @@ const ONE = ["monster", "sled", "crane", "yacht", "heavy"];
       const name = `start-${v}-${d === "1" ? "ca" : "ny"}`;
       await settle(2); await shot(name + "-first");
       await settle(58); await shot(name + "-1s");
-      // the blue boards beside the motorway, magnified (an icon, never a letter): the sled's at (760, 272) landscape;
-      // the car's, found on the picture by its colour
+      // the blue board beside the sled's start, magnified (an icon, never a letter), at (760, 272) landscape. (Every
+      // other board, face on: the scratch close-up script, evidence/v253/renders/after/1024x768-closeup-*.)
       if (tag === "after" && w === 1024 && v === "sled") await zoom("zoom-sled-board", 760, 272);
-      if (tag === "after" && w === 1024 && v === "car") {
-        const p = await page.evaluate(() => {
-          const c = renderer.domElement, g = document.createElement("canvas"); g.width = c.width / 4; g.height = c.height / 4;
-          const x = g.getContext("2d"); x.drawImage(c, 0, 0, g.width, g.height); const d = x.getImageData(0, 0, g.width, g.height).data;
-          let best = null;
-          for (let i = 0; i < d.length; i += 4) if (d[i] < 50 && d[i + 1] > 50 && d[i + 1] < 110 && d[i + 2] > 120 && (i / 4 / g.width) < g.height * 0.6) { best = i / 4; break; }
-          return best === null ? null : { x: (best % g.width) * 4 * innerWidth / c.width, y: Math.floor(best / g.width) * 4 * innerHeight / c.height };
-        });
-        if (p) await zoom(`zoom-car-${d === "1" ? "ca" : "ny"}-board`, p.x, p.y);
-      }
     }
     if (tag === "after") {
       // A RE-PICK: flying in the plane from New York, his menu, the plane's card, California's card
