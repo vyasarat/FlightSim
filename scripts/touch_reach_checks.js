@@ -92,7 +92,7 @@ function trInstall() {
     // box on the page (its stroke included); with points(), the act's own things he works with, projected whole
     drawnNow() {
       const out = [];
-      for (const [id, sel] of [["mkCueHold", ".edge, .base, .fill"], ["mkCueTo", ".sedge, .socket, .handle"], ["mkCueDest", ".bull"], ["mkCueTrack", ".chev"]]) {
+      for (const [id, sel] of [["mkCueHold", ".edge, .base, .fill"], ["mkCueTo", ".sedge, .socket, .shedge, .shape, .handle"], ["mkCueDest", ".bull"], ["mkCueTrack", ".chev"]]) {
         const g = document.getElementById(id); if (!shown(g)) continue;
         for (const e of g.querySelectorAll(sel)) {
           if (!shown(e)) continue;

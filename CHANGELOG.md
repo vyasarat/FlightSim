@@ -10,6 +10,54 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v252 (2026-12-13): every step its own cheer, "so proud" once at the end; and every drag-into-its-shape step shows the thing's own shape
+
+His sitting of 2026-12-13 (all five voiced missions; he loved the voice): "Mission Control is so proud" came up too often,
+and the drag-into-its-shape steps were janky -- he couldn't see where a thing went, or the shape didn't match it.
+THE CHEERS: 74 new short lines in Brian's voice (VOICE.md, "The cheers"), recorded offline like the rest
+(`voice_record.py --acts cheers`, 0.84-1.91 s each, `cockpit/audio/voice/cheers/`): 66 that belong to one step ("The
+doors are open!", "Perfect parking!", "A shiny new wing!", "Zig, zag, zoom!"), seven general ones, and "Mission
+Control is so proud!". Each step now has its own (voice.js `VO_ACTS[act].cheers`, by row key; the rescue's carry by
+his ending); a quarter of the time (`TUNE.voice.cheerAny`) one of the general ones instead. No cheer twice in a mission
+and never twice running; "so proud" is no step's cheer: it is said once, at the very end, right before the celebration
+(on the satellite, before its second celebration, at the picture). The old eight satellite cheers are gone (files and
+ASSETS). The voice's `voPick` read a list as a home/boost pair; fixed (it would have left every step's own cheers out).
+THE DRAG-INTO-ITS-SHAPE STEPS (all of them, found from the acts' own rows: the dock's bags, the telescope's gyros, the
+rescue's debris, plugs, patch and booster, the jetpack ride's tools; the satellite's reach is a place, not a shape):
+where a thing goes is no longer a round dashed ring (2 to 59 times the thing's area, and round for the long booster
+and tools): it is the thing's own outline, traced from its own geometry at the very pose, turn and size it will sit
+in once dropped (missionkit.js `mkSeatShape`, drawn as `#mkCueTo .shape`; the camera's reach fit keeps every point of
+it on the screen). The shapes built into the world are made the same way (`mkSeatFlat`, the thing's outline seen into
+the face it goes in): the dock's rack shapes (a third bigger than the bags, the pyramid's a flat triangle not its
+own) are now the bags' own outlines (`slotK` 1.6 -> 1.2); the telescope's sockets (a third of the gyros' size) are
+the gyros' outlines, the gyros 0.5 -> 0.44 m with the sockets spread to +-0.47 m so three fit the door without
+overlapping; the rescue's plug sockets are the plugs' outlines from above, its drum plug now lying on its side so
+its socket reads as a bar. Two things were too small to see where they go: the rescue's debris in the astronaut's
+bag (14-23 px; now 0.56 m, was 0.34) and the ride's tools in the toolbox (11-16 px; now 1.0 m, was 0.6, standing
+up in the box, which floats near them instead of on the bay's floor; they float low beside it, out of the line from
+the camera to his hoops, where grown they hid him: JR15). His gestures,
+the ship and the cameras' rules are untouched. New drag_shape_checks (FAST tier, mapped to missionkit.js and
+shuttlemission.js): DS1 the thing and its outline whole on the screen and under no button, strip, dial or frame;
+DS2 the drawn outline against the thing at its seat (IoU, area, axis angle, fill of its box, and its size on the
+screen) and the world's shapes the same way; DS3 planted faults caught (x1.35, a long thing turned 35 degrees, a
+triangle, a round disc, off the screen, under the house); DS4 every drag-to row walked. Red at v250 (DS2 60 of 60
+looks), green after. voice_checks' new VO4b holds the cheers' law; VO0 plants its faults.
+THE REVIEW (law-reviewer BLOCK, "the marked place must be the place"): the outline was drawn at the thing's seat, but
+the let-go measured to another point -- on the jetpack ride 1.2 m over the toolbox's middle, so a wrench dropped on its
+outline was refused (65-105 px off), and the ghost hand dragged to the unmarked point; the dock's bags (0.5 m apart)
+and the rescue's plugs had the same split, smaller. Now every drag-to step has ONE seat point (its act's `...SeatW`):
+the outline is built there, the cue's socket and the ghost hand's end are it, the help carries the thing to it, and
+the let-go (missionkit.js `mkSeatTake`) takes the thing within its snap radius of it or anywhere inside the outline
+drawn. The reach fit keeps that point too. New DS5 (drag_shape_checks): every thing of every drag-to step, the iPad
+both ways, seat and chase, carried by a real finger drag and let go on its outline's middle and at its edge goes in;
+let go 2.5 touch radii past it, it does not; the ghost hand and the socket end on the outline. The ride's three tools
+now stand across the view (slots along the box's z, +-0.6 m; the box turned to 1.2 x 1.7 m), so their outlines no
+longer overlap. The voice keeps ONE cheer waiting, the newest step's (a step done before the last one's cheer could
+start takes its place; a step already moved past is never cheered), and never says a cheer that would hold the step's
+line past `TUNE.voice.lineLate` (2.5 s); VO4b holds it and VO0 plants two cheers for a step, a stale one and a held
+line. The rescue's patch and blue plug are lit to show inside their outlines; the telescope's gyro outlines are filled
+brighter. `voice_record.py` no longer lists the old satellite cheers. Drop renders: `evidence/v252/drag/drop/`.
+
 ## v250 (2026-12-13): a spawn is a cut for the chase camera -- no more sweep in that hid his plane under the dials
 
 The art slice's take-off picture (v248/v249, chase) showed only the plane's red nose over the dials. Played as he plays it
