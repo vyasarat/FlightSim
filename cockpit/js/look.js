@@ -42,6 +42,23 @@
 //   is fogged sooner than it was. Rings, gates and glows are `fog: false` anyway; the check holds their contrast.
 // - `TUNE.look.sky.on` false gives today's sky under the param (the shader's uLook 0): look_checks' LK6 uses it.
 // Without the param none of this runs: skyMat is today's shader, updateSky today's colours.
+//
+// (v251) The seam: pow(h, 0.55) leaves the flat horizon band with an infinite slope, a hard line in the climb and at
+// the edge of space. The curve is eased in over its first `TUNE.look.sky.soft` (a smoothstep times the pow), and the
+// stars (sky.js's twinkle shader, its vertex shader swapped in place) fade in over `starFade` instead of stopping dead
+// at the bottom of their shell. soft 0 and starFade [0, 0] are v249/v250's (LOOK_PLANT=seam).
+//
+// Step 3 (v251): one lighting rig (TUNE.look.light, lookLight). The rig IS the game's two lights -- the sun and the
+// hemisphere fill (scene.js) -- driven per time of day on Earth, after updateLightMood has set the game's mood: no light
+// added, no draw call (LK13). Day is the game's own; dusk a warm orange key low in the sky with a mauve fill and a warm
+// bounce (not the night mood's dimming: LK14); night a cool moonlight key and a blue fill bright enough that his plane
+// and the runway read better than today's near-black (LK12). The key's bearing moves with it: day 133 (shadows across
+// the runway, as ever), dusk and night round behind the take-off's view, so the low sun lights the face of his plane he
+// sees and its glow sits off the runway's line (sunDir is also the dome's glow, the sea's glint and the shadows'). Rain
+// and snow still dim it by their own moods; off Earth it eases back to the game's moods at TUNE.light.blend.
+// The junctions' signal glows and the runways' edge-light glows grow by TUNE.look.light.signalGlow / runwayGlow from dusk on: unlit, they are the one thing a light
+// cannot help, and against the warm dusk horizon they stood out less than by day. Dusk is the bar a held dusk (should
+// the parent want one in his game) must meet: everything he must see at least as readable as by day (LK15).
 
 const LOOK = (() => {
   const isNew = typeof location !== "undefined" && /[?&]look=new(&|$)/.test(location.search);
@@ -171,6 +188,7 @@ function lookSkyInit() {
   U.glowColor = { value: new THREE.Color(0) };
   U.glowTightColor = { value: new THREE.Color(0) };
   U.glowExp = { value: new THREE.Vector2(TUNE.look.sky.glowExp[0], TUNE.look.sky.glowExp[1]) };
+  U.soft = { value: TUNE.look.sky.soft };
   skyMat.fragmentShader = `
     uniform vec3 topColor;
     uniform vec3 horizonColor;
@@ -183,6 +201,7 @@ function lookSkyInit() {
     uniform vec3 glowColor;
     uniform vec3 glowTightColor;
     uniform vec2 glowExp;
+    uniform float soft;
     varying vec3 vWorldPosition;
     void main() {
       vec3 dir = normalize(vWorldPosition - cameraPosition);
@@ -193,8 +212,14 @@ function lookSkyInit() {
       else {
         // the look: horizon -> middle band -> top, the horizon's own colour (the fog's) held flat for the first band
         // above the line so the fogged distance meets a sky of its own colour; the sun's glow worked into the dome
-        t = pow(clamp((h - band) / (1.0 - band), 0.0, 1.0), exponent);
-        col = t < midAt ? mix(horizonColor, midColor, t / midAt) : mix(midColor, topColor, (t - midAt) / (1.0 - midAt));
+        // (v251) the curve eased in over its first "soft" (sin): pow of an exponent under 1 leaves the line with an
+        // infinite slope, and that was the hard seam over the flat band in the climb and at the edge of space
+        float u = clamp((h - band) / (1.0 - band), 0.0, 1.0);
+        t = pow(u, exponent);
+        if (soft > 0.0) t *= smoothstep(0.0, soft, u);
+        // (v251) each leg eased at both ends (smoothstep): the piecewise-linear legs met the middle band at a kink
+        if (soft > 0.0) col = mix(mix(horizonColor, midColor, smoothstep(0.0, midAt, t)), topColor, smoothstep(midAt, 1.0, t));
+        else col = t < midAt ? mix(horizonColor, midColor, t / midAt) : mix(midColor, topColor, (t - midAt) / (1.0 - midAt));
         float g = max(dot(dir, sunDirV), 0.0);
         col += glowColor * pow(g, glowExp.x) + glowTightColor * pow(g, glowExp.y);
       }
@@ -202,6 +227,15 @@ function lookSkyInit() {
     }
   `;
   skyMat.needsUpdate = true;
+  // (v251) the stars fade in going up from the horizon, over starFade (sin of the height): they no longer stop dead
+  // in a line at the bottom of their shell. The same ShaderMaterial, its vertex shader swapped in place (uStarFade
+  // [0, 0] is the v250 stars: lookStarsOn)
+  const SU = starTwinkleMat.uniforms;
+  SU.uStarFade = { value: new THREE.Vector2(TUNE.look.sky.starFade[0], TUNE.look.sky.starFade[1]) };
+  starTwinkleMat.vertexShader = starTwinkleMat.vertexShader
+    .replace("uniform float uDepth;", "uniform float uDepth; uniform vec2 uStarFade;")
+    .replace("gl_Position =", "if (uStarFade.y > 0.0) vA *= smoothstep(uStarFade.x, uStarFade.y, normalize(position).y);\n        gl_Position =");
+  starTwinkleMat.needsUpdate = true;
 }
 
 const lookSkyC = LOOK.isNew ? { a: new THREE.Color(), b: new THREE.Color(), mid: new THREE.Color(), glow: new THREE.Color() } : null;
@@ -248,7 +282,64 @@ function lookSky(top, hor, sf) {
   U.midColor.value.copy(C.mid);
   U.midAt.value = S.midAt;
   U.band.value = S.band;
+  U.soft.value = S.soft;
+  starTwinkleMat.uniforms.uStarFade.value.set(S.starFade[0], S.starFade[1]);
   U.sunDirV.value.copy(sunDir);
   U.glowColor.value.copy(C.glow).multiplyScalar(gAmt * gs);
   U.glowTightColor.value.copy(C.glow).multiplyScalar(gTight * gs);
+}
+
+// ---- step 3 (v251): one lighting rig ---------------------------------------------------------------------------------
+// The game's two lights (scene.js: the sun, a DirectionalLight, and the hemisphere fill) are the rig; nothing is added.
+// Under the param, on Earth, they take TUNE.look.light's palette for the time of day instead of the night mood's
+// dimming: day a warm sun at 44 deg over a sky fill cool above and warm below (shadows bluish, never black); dusk
+// (nightF 0.5) a warm orange sun LOW in the sky (long shadows; the dome's glow follows it down, as sunDir is the
+// sky's too); night a cool moonlight key and a blue fill bright enough that his plane, the runway and the rings read.
+// Rain and snow still dim it by their own moods. Off Earth (space, the Moon, Mars) the rig eases back to the game's
+// own moods at TUNE.light.blend. TUNE.look.light.on false: today's lights under the param.
+const lookLightC = LOOK.isNew ? { sun: new THREE.Color(), sky: new THREE.Color(), ground: new THREE.Color(), b: new THREE.Color() } : null;
+function lookLightTod(key, f, out) {
+  const P = TUNE.look.light;
+  if (f <= 0.5) return out.setHex(P.day[key]).lerp(lookLightC.b.setHex(P.dusk[key]), f * 2);
+  return out.setHex(P.dusk[key]).lerp(lookLightC.b.setHex(P.night[key]), (f - 0.5) * 2);
+}
+function lookLightNum(key, f) {
+  const P = TUNE.look.light;
+  return f <= 0.5 ? lerp(P.day[key], P.dusk[key], f * 2) : lerp(P.dusk[key], P.night[key], (f - 0.5) * 2);
+}
+// (from updateLightMood, under the param, after the game's mood is applied) env: currentLightEnv()
+function lookLight(dt, env) {
+  const P = TUNE.look.light, want = P.on && env === "earth" ? 1 : 0;
+  if (lookState.lightW === undefined) lookState.lightW = want;
+  lookState.lightW += (want - lookState.lightW) * Math.min(1, TUNE.light.blend * dt);
+  if (!P.on) lookState.lightW = 0;
+  const w = lookState.lightW;
+  const f = clamp(state.nightF || 0, 0, 1), C = lookLightC;
+  // the junctions' signal glows, bigger from dusk on (lights.js builds them at LT.glow)
+  const dk = clamp(f * 2, 0, 1) * w;
+  if (typeof lights !== "undefined" && lights.built && lights.glows) {
+    const sz = TUNE.lights.glow * lerp(1, P.signalGlow, dk);
+    for (const k of ["red", "amber", "green"]) lights.glows[k].material.size = sz;
+  }
+  // ... and the runways' edge-light glows (landmarks.js: a glow field over each airport's edge lamps, built at size 5)
+  if (!lookState.rwGlows && typeof airports !== "undefined" && airports.length) {
+    lookState.rwGlows = [];
+    for (const a of airports) if (a.runwayLights && a.runwayLights[0] && a.runwayLights[0].parent)
+      for (const o of a.runwayLights[0].parent.children) if (o.isPoints && o.material.map === glowTex) lookState.rwGlows.push([o.material, o.material.size]);
+  }
+  if (lookState.rwGlows) for (const [m, s0] of lookState.rwGlows) m.size = s0 * lerp(1, P.runwayGlow, dk);
+  if (w < 0.001) return;
+  lookLightTod("sun", f, C.sun); lookLightTod("sky", f, C.sky); lookLightTod("ground", f, C.ground);
+  const rain = state.rainF || 0, snow = state.snowF || 0;
+  const wetSun = lerp(1, SKY_MOODS[1].sun, rain) * lerp(1, SKY_MOODS[2].sun, snow);
+  const wetHemi = lerp(1, SKY_MOODS[1].hemi, rain) * lerp(1, SKY_MOODS[2].hemi, snow);
+  sunLight.color.lerp(C.sun, w);
+  sunLight.intensity = lerp(sunLight.intensity, lookLightNum("sunI", f) * wetSun, w);
+  hemiLight.color.lerp(C.sky, w);
+  hemiLight.groundColor.lerp(C.ground, w);
+  hemiLight.intensity = lerp(hemiLight.intensity, lookLightNum("hemiI", f) * wetHemi, w);
+  if (env === "earth") {   // (sunDirection's own Earth formula, with the rig's bearing as well as its height)
+    const el = lerp(lightMood.elev, lookLightNum("elev", f), w) * DEG, az = lerp(TUNE.light.sunAzimDeg, lookLightNum("az", f), w) * DEG;
+    sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize();
+  }
 }

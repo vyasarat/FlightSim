@@ -258,6 +258,7 @@ function updateLightMood(dt, weatherW, weatherMood) {
   } else {
     sunDirection(lightMood.elev, null);
   }
+  if (LOOK.isNew) lookLight(dt, env);   // (v251) ?look=new: one lighting rig per time of day (look.js)
 }
 
 // Marking things up. Casters are deliberately few: the vehicle he is flying, the

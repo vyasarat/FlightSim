@@ -48,3 +48,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   along with Mission Control, and in the dock, telescope, rescue or ride can say what he is doing and why.
 - v250: after picking his plane again from the menu in chase, he sees it waiting on the runway at once, never a
   swoop with it gone under the dials.
+- v251: nothing changes for him (it is all behind the hidden `?look=new`); shown the slice, the parent sees a smooth sky
+  with no line in it, a warm low sun at dusk, and his plane and the runway clearer at night than today.
