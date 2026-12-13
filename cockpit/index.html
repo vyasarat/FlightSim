@@ -955,6 +955,11 @@
     width: clamp(180px, 30vmin, 270px);
     height: clamp(140px, 23vmin, 215px);
   }
+  /* v253: the place screen's three cards (New York, California, London) on one row both ways up: each no wider than a
+     third of the row (at 820 wide, 30vmin made three too wide and they wrapped 2 + 1) -- the mission screen's rule */
+  #screenDir[data-n="3"] .dirCard {
+    width: min(clamp(180px, 30vmin, 270px), calc((100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right) - 2 * clamp(16px, 3vmin, 34px)) / 3 - 1px));
+  }
   .destCard { width: clamp(150px, 24vmin, 220px); height: clamp(150px, 24vmin, 220px); }
   /* v238: the shuttle's mission cards are the direction cards' size; four of them fit every screen without a scroll
      (shuttle_picker_checks SP6). Like the direction screen, the cards are the only things on it: no way back. For the
@@ -1776,11 +1781,16 @@
     </svg>
   </button>
   <button class="card cityCard" data-city="ca">
+    <!-- v253: the Golden Gate, as the place screen's California card -->
     <svg viewBox="0 0 220 160">
-      <circle cx="168" cy="38" r="22" fill="#ffd23e"/>
-      <path d="M70 142 C70 100 62 78 44 62 M70 142 C70 104 80 84 98 70 M70 142 C70 100 96 92 118 92 M70 142 C70 106 52 96 34 98 M70 142 C71 108 88 104 106 108" fill="none" stroke="#7a5230" stroke-width="9" stroke-linecap="round"/>
-      <path d="M44 62 Q30 48 16 54 Q30 66 44 62 Z M98 70 Q112 52 130 56 Q114 74 98 70 Z M118 92 Q136 80 148 90 Q132 102 118 92 Z M34 98 Q18 90 8 100 Q24 110 34 98 Z M106 108 Q122 96 134 106 Q120 120 106 108 Z" fill="#2f8f4e" stroke="#1d5f33" stroke-width="3"/>
-      <path d="M8 146 Q34 132 60 144 Q86 156 112 144 Q138 132 164 144 Q186 154 212 146 L212 158 L8 158 Z" fill="#3f9bd8" stroke="#2a70a3" stroke-width="3"/>
+      <circle cx="188" cy="30" r="16" fill="#ffd23e"/>
+      <path d="M6 136 Q34 128 60 136 Q86 144 112 136 Q138 128 164 136 Q188 143 214 136 L214 158 L6 158 Z" fill="#3f9bd8" stroke="#2a70a3" stroke-width="3"/>
+      <path d="M78 98V60M88 98V82M100 98V96M120 98V96M132 98V82M142 98V60M30 98V78M46 98V60M174 98V60M190 98V78" stroke="#c94a26" stroke-width="2.5"/>
+      <rect x="56" y="22" width="14" height="118" fill="#d9532c"/><rect x="150" y="22" width="14" height="118" fill="#d9532c"/>
+      <rect x="54" y="36" width="18" height="6" fill="#a63c1e"/><rect x="54" y="66" width="18" height="6" fill="#a63c1e"/>
+      <rect x="148" y="36" width="18" height="6" fill="#a63c1e"/><rect x="148" y="66" width="18" height="6" fill="#a63c1e"/>
+      <path d="M4 96 Q42 84 63 24 Q110 166 157 24 Q178 84 216 96" fill="none" stroke="#d9532c" stroke-width="5" stroke-linecap="round"/>
+      <rect x="4" y="98" width="212" height="10" rx="2" fill="#d9532c"/>
     </svg>
   </button>
   <button class="card cityCard" data-city="ldn">
@@ -1799,7 +1809,10 @@
   <button class="card cityCard back" data-city="back"><svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M30 86V30h40v56" stroke="#5ff1ff" stroke-width="8"/><path d="M50 62C50 40 62 26 86 22M74 12l12 10-12 10" stroke="#f2f4f7" stroke-width="8"/></svg></button>
 </div>
 <div id="screenDir" class="screen hiddenS">
-  <button class="card dirCard" data-d="0">
+  <!-- v253: the PLACE screen -- one card per place his vehicle can really start (vehicles.js VEHICLE_PLACES; input.js
+       hides the others): New York's skyline, the Golden Gate, Big Ben. data-d is the old direction card's (0 New York,
+       1 California), kept for what reads it. -->
+  <button class="card dirCard" data-place="ny" data-d="0">
     <svg viewBox="0 0 220 160">
       <rect x="30" y="70" width="26" height="70" fill="#39404b"/><rect x="66" y="40" width="26" height="100" fill="#39404b"/>
       <rect x="104" y="16" width="30" height="124" fill="#39404b"/><rect x="146" y="52" width="26" height="88" fill="#39404b"/>
@@ -1807,13 +1820,29 @@
       <line x1="10" y1="142" x2="212" y2="142" stroke="#57a344" stroke-width="8" stroke-linecap="round"/>
     </svg>
   </button>
-  <button class="card dirCard" data-d="1">
+  <button class="card dirCard" data-place="ca" data-d="1">
     <svg viewBox="0 0 220 160">
-      <circle cx="168" cy="38" r="22" fill="#ffd23e"/>
-      <path d="M70 142 C70 100 62 78 44 62 M70 142 C70 104 80 84 98 70 M70 142 C70 100 96 92 118 92 M70 142 C70 106 52 96 34 98 M70 142 C71 108 88 104 106 108" fill="none" stroke="#7a5230" stroke-width="9" stroke-linecap="round"/>
-      <path d="M44 62 Q30 48 16 54 Q30 66 44 62 Z M98 70 Q112 52 130 56 Q114 74 98 70 Z M118 92 Q136 80 148 90 Q132 102 118 92 Z M34 98 Q18 90 8 100 Q24 110 34 98 Z M106 108 Q122 96 134 106 Q120 120 106 108 Z" fill="#2f8f4e" stroke="#1d5f33" stroke-width="3"/>
-      <path d="M8 146 Q34 132 60 144 Q86 156 112 144 Q138 132 164 144 Q186 154 212 146 L212 158 L8 158 Z" fill="#3f9bd8" stroke="#2a70a3" stroke-width="3"/>
-      <path d="M8 146 Q34 134 60 145" fill="none" stroke="#e8f4fc" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="188" cy="30" r="16" fill="#ffd23e"/>
+      <path d="M6 136 Q34 128 60 136 Q86 144 112 136 Q138 128 164 136 Q188 143 214 136 L214 158 L6 158 Z" fill="#3f9bd8" stroke="#2a70a3" stroke-width="3"/>
+      <path d="M78 98V60M88 98V82M100 98V96M120 98V96M132 98V82M142 98V60M30 98V78M46 98V60M174 98V60M190 98V78" stroke="#c94a26" stroke-width="2.5"/>
+      <rect x="56" y="22" width="14" height="118" fill="#d9532c"/><rect x="150" y="22" width="14" height="118" fill="#d9532c"/>
+      <rect x="54" y="36" width="18" height="6" fill="#a63c1e"/><rect x="54" y="66" width="18" height="6" fill="#a63c1e"/>
+      <rect x="148" y="36" width="18" height="6" fill="#a63c1e"/><rect x="148" y="66" width="18" height="6" fill="#a63c1e"/>
+      <path d="M4 96 Q42 84 63 24 Q110 166 157 24 Q178 84 216 96" fill="none" stroke="#d9532c" stroke-width="5" stroke-linecap="round"/>
+      <rect x="4" y="98" width="212" height="10" rx="2" fill="#d9532c"/>
+    </svg>
+  </button>
+  <button class="card dirCard" data-place="ldn">
+    <svg viewBox="0 0 220 160">
+      <path d="M8 138 Q60 128 110 136 T212 134 L212 158 L8 158 Z" fill="#3f9bd8"/>
+      <rect x="38" y="44" width="22" height="94" fill="#d9c27e"/><rect x="36" y="58" width="26" height="22" fill="#cdb26a"/>
+      <circle cx="49" cy="69" r="8" fill="#f6f0dc" stroke="#d4a72c" stroke-width="2"/><path d="M49 69V63M49 69h4" stroke="#1f2328" stroke-width="2" stroke-linecap="round"/>
+      <path d="M38 44 L49 14 L60 44 Z" fill="#3c4350"/>
+      <rect x="112" y="46" width="20" height="92" fill="#d6cdb4"/><rect x="170" y="46" width="20" height="92" fill="#d6cdb4"/>
+      <path d="M110 46 L122 24 L134 46 Z M168 46 L180 24 L192 46 Z" fill="#3c4350"/>
+      <rect x="132" y="58" width="38" height="7" fill="#2b4fb0"/><rect x="88" y="104" width="126" height="8" fill="#2b4fb0"/>
+      <path d="M88 104 Q100 70 112 62 M190 62 Q202 70 212 100" fill="none" stroke="#2b4fb0" stroke-width="4"/>
+      <rect x="76" y="118" width="12" height="20" fill="#e0483e"/>
     </svg>
   </button>
 </div>

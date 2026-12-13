@@ -75,6 +75,10 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   and the noisy hand never comes last (0 of 144). Retune or leave?
 - Cloud runners for the nightly: is Linux an equal judge apart from the pixel and timing checks?
   It also needs `gh auth login` on the Mac.
+- London for more vehicles (v253 left these out: each needs building there, not wiring). The rocket and the
+  Starship need a launch mount, a booster landing zone and a recovery at London's airport. The heavy and the
+  shuttle have one launch site, in America. The yacht needs a berth, a lock and a garage on the Thames. The
+  monster truck's arena, the rocket sled's rail and the crane's lot are one each, in America. Build any of them?
 
 ## Bugs he could meet (any crash, stuck, text or unwarned bang goes to the top)
 
@@ -90,6 +94,10 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - A short lift on the climb into the giant green loop may peel him off from up to 40 m.
 
 ## Polish (from reviews; small; take one when passing that file)
+
+- The place screen (v253): the globe button is still London's only (a vehicle that can start in London). A rocket
+  switches between New York and California only through the menu. The helicopter started in London has no toy
+  yard to face, so it faces down the runway.
 
 - The spawn cut (v250 review): the new framing check flies the four planes only. The helicopter's cut, the eject's
   return, the after-landing and runway's-end respawns, London's spawns and leaving dad mode are cuts now but unchecked

@@ -195,7 +195,8 @@ module.exports = async function londonAuditChecks({ newPage, check: report }) {
       // carry on: the lit vehicle card, then whatever screen comes up, its first card (all he could do there)
       const carryOn = (v) => {
         const taps = [tap(document.querySelector(`.vehCard[data-v="${v}"]`))];
-        for (const s of ["screenDir", "screenDest"]) if (vis(s)) taps.push(tap(document.querySelector(`#${s} .card`)));
+        // (v253) the place screen: carrying on is the LIT card (his place), else its first shown
+        for (const s of ["screenDir", "screenDest"]) if (vis(s)) { const shown = [...document.querySelectorAll(`#${s} .card`)].filter(c => !c.classList.contains("hiddenS")); taps.push(tap(shown.find(c => c.classList.contains("sel")) || shown[0])); }
         return taps;
       };
       const ap = L.AIRPORTS[2];

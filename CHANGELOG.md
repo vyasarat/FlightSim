@@ -10,6 +10,25 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v253 (2026-12-13): the picker's second screen shows only the places a vehicle can really start
+
+The parent: "After he picks a vehicle it usually offers California and New York even when that vehicle only ever starts
+in one place, and London shows up for some and not others." Surveyed first: every vehicle was started at each of the three
+starts and judged on its surface, moving, out of the sea and with no bang (evidence/v253/places.md). Five vehicles
+ignored the card: the yacht, the monster truck, the rocket sled, the crane and the heavy each had one place behind two
+cards. The speedboat's New York card was California's marina again. Every plane, the helicopter and the three cars
+worked in London, but London was only on the in-game globe, never on this screen. Now one table
+(vehicles.js VEHICLE_PLACES) owns it, and the screen, the globe and the relaunch all ask it. The planes, the helicopter and
+the cars get New York's skyline, the Golden Gate (new, in place of the palm) and Big Ben. The speedboat gets the Golden
+Gate and Big Ben. The rocket and the Starship get New York and California. A one-place vehicle has no screen: its card
+starts it there, the same spawn and memory as a tap on that card would give (the heavy goes straight on to its
+destinations). The shuttle keeps its missions. v215's no-screen London carry-on is gone, because London is a card now and
+his stored place is the lit one. A relaunch puts back the vehicle and the place. A stored place the vehicle no longer has
+falls back to its own first, and a London start with no stored direction now comes back too (v250 dropped it). Nothing
+was newly wired for London; what would need building there is queued for the parent. New picker_checks (PK0-PK8, by real
+touches, its truth surveyed rather than read from the table): red at v250 (7 of 11 failing: wrong cards, no skips, no
+London, the globe), green after, and a planted wrong card is found. shuttle_picker's SP5/SP8 now pin the place screen.
+
 ## v250 (2026-12-13): a spawn is a cut for the chase camera -- no more sweep in that hid his plane under the dials
 
 The art slice's take-off picture (v248/v249, chase) showed only the plane's red nose over the dials. Played as he plays it

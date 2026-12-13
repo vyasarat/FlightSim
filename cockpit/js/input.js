@@ -320,29 +320,51 @@ document.querySelectorAll(".vehCard").forEach(card => {
     try { localStorage.setItem("lp.vehicle", card.dataset.v); } catch (err) {}
     document.querySelectorAll(".vehCard").forEach(c2 => c2.classList.toggle("sel", c2 === card));
     el.screenVehicle.classList.add("hiddenS");
-    // (v215) Started in London -- by the globe, or a relaunch that brought London back -- a vehicle that
-    // can start there starts there. The direction screen's two cards are America's (New York,
-    // California): carrying on through it took him out of London. The globe is the way back over the sea.
-    // Started there AND there now: out over the sea or landed in New York (his start moves only after the
-    // celebration), the direction screen as ever.
-    if (typeof ldn !== "undefined" && state.originIdx === ldn.airportIdx && typeof ldNear === "function" && ldNear(state.x, state.z) &&
-        typeof ldCanStart === "function" && ldCanStart()) { ldStart(); return; }
-    // (v238) the space shuttle has no direction: its missions instead -- behind them he is the shuttle applyVehicle'd,
-    // not yet spawned, as behind the direction screen
+    // (v238) the space shuttle has no places: its missions instead -- behind them he is the shuttle applyVehicle'd,
+    // not yet spawned, as behind the place screen
     if (state.vp.shuttle) { missionScreenOpen(); return; }
-    el.screenDir.classList.remove("hiddenS");
+    // (v253) the place screen shows exactly his vehicle's places (vehicles.js VEHICLE_PLACES); with one, there is no
+    // screen: he starts there as if he had tapped its card. (v215's London branch -- a vehicle picked in London
+    // started there with no screen, the screen's two cards being America's -- is gone: London is a card now.)
+    const places = vehPlaces(card.dataset.v);
+    if (places.length <= 1) { placeChoose(places[0] || "ny"); return; }
+    placeScreenOpen(places);
   });
 });
+// ---------------------------------------------------------------------------
+// (v253) THE PLACE SCREEN -- the second screen, after his vehicle (it was the direction screen, New York or
+// California, for every vehicle alike).
+//
+// WORKING RULES. One picture card per place his vehicle can really start, from vehicles.js VEHICLE_PLACES and nothing
+// else: New York's skyline, the Golden Gate, Big Ben. The cards are index.html's #screenDir .dirCard, one per place
+// (data-place); the ones not his are hidden, so the screen never shows a card that does nothing or leads where he
+// cannot be (and a hidden card's tap is refused all the same). The card of his stored place is lit (placeStored; with
+// none stored, the place he started at), so
+// carrying on is a tap on the lit one. `data-n` is how many are up (index.html: three fit one row both ways up).
+// A card does what the old direction card did: STORE (placeStore: lp.dir / lp.start), SPAWN, the screen down, and a
+// rocket on to its destination screen. Like the direction screen, nothing on it but its cards.
+function placeScreenOpen(places) {
+  // (his stored place; with none stored, the place he started at, if it is one of this vehicle's)
+  const here = placeOfAirport(state.originIdx), lit = placeStored(state.vehicleKey) || (places.includes(here) ? here : null);
+  for (const c of el.screenDir.querySelectorAll(".dirCard")) {
+    c.classList.toggle("hiddenS", !places.includes(c.dataset.place));
+    c.classList.toggle("sel", c.dataset.place === lit);
+  }
+  el.screenDir.dataset.n = String(places.length);
+  el.screenDir.classList.remove("hiddenS");
+}
+function placeChoose(p) {
+  placeStart(p);
+  el.screenDir.classList.add("hiddenS");
+  if (state.vp.rocket) el.screenDest.classList.remove("hiddenS");   // the rocket picks where it is going
+  unlockAudio();
+}
 document.querySelectorAll(".dirCard").forEach(card => {
   card.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const d = parseInt(card.dataset.d, 10) === 1 ? 1 : 0;
-    try { localStorage.setItem("lp.dir", String(d)); localStorage.removeItem("lp.start"); } catch (err) {}
-    spawnForTakeoff(d === 1 ? 1 : 0, d);
-    el.screenDir.classList.add("hiddenS");
-    if (state.vp.rocket) el.screenDest.classList.remove("hiddenS");   // the rocket picks where it is going
-    unlockAudio();
+    if (card.classList.contains("hiddenS") || !vehPlaces().includes(card.dataset.place)) return;   // never his: no start
+    placeChoose(card.dataset.place);
   });
 });
 // ---------------------------------------------------------------------------

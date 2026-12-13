@@ -48,3 +48,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   along with Mission Control, and in the dock, telescope, rescue or ride can say what he is doing and why.
 - v250: after picking his plane again from the menu in chase, he sees it waiting on the runway at once, never a
   swoop with it gone under the dials.
+- v253: he picks Big Ben on the second screen by himself to fly or drive in London, and the monster truck, sled,
+  crane, yacht and heavy just start with one tap, no "which one?" for him.

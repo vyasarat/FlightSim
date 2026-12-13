@@ -6209,6 +6209,7 @@ const harnessMain = async () => {
     ["./look_checks", { newPage, check, beat }],        // v248: the art slice behind ?look=new, step 1 -- no log depth, near/far per phase, the far sky's own pass, no z-fighting, nothing without the param (LK1-LK5)
     ["./bench_checks", { newPage, check, beat }],       // v246: the parent's measuring page, ?bench=1 -- every setting run and really applied, the bars, nothing of it without the param (BN1-BN4)
     ["./voice_checks", { newPage, check, beat }],       // v245: Mission Control's voice on the satellite act -- the order, no overlap, the cheers, the hint before the ghost, the 3-2-1, the celebration, the picker, the duck, the other acts silent (VO0-VO11)
+    ["./picker_checks", { newPage, check }],          // v253: the picker's place screen is honest -- every vehicle's cards are its surveyed places; one place skips it; the relaunch
     ["./shuttle_picker_checks", { newPage, check }],  // v238: the shuttle's mission screen -- a card per mission, the tap rule, the relaunch; A1-A8
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view
     ["./sledride_checks", { newPage, check }],

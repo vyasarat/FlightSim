@@ -27,9 +27,12 @@ the ship checklist; this file describes the game.
 - **iPad**: open the build URL in Safari → Share → Add to Home Screen. Settings →
   Accessibility → Guided Access locks him in. Each build is its own PWA scope.
 - **Desktop**: same URL; the keyboard row in Controls works, and the mouse is the stick.
-- On first launch he picks a vehicle, then a direction (New York skyline icon = start NY,
-  fly south; palm-and-coast icon = start CA, fly north). The choice is remembered, so
-  later launches go straight to the runway; the plane button on the runway reopens the picker.
+- On first launch he picks a vehicle, then a place (v253): one picture card per place that
+  vehicle can really start -- New York's skyline (start NY, fly south), the Golden Gate (start CA,
+  fly north), Big Ben (London) -- and only those (`VEHICLE_PLACES` in `js/vehicles.js`). A vehicle
+  with one place (the yacht, the monster truck, the rocket sled, the crane, the heavy) has no second
+  screen: its card starts it there. The space shuttle's second screen is its missions. The choice is
+  remembered, and a relaunch puts back the vehicle and the place, on the vehicles screen.
 
 ## Controls
 
@@ -47,7 +50,7 @@ the ship checklist; this file describes the game.
 | Satellite button (rocket, same slot, cyan) | As the capsule in space: pops the satellite out ahead of the nose; it unfolds its panels and drifts off blinking. One per stack |
 | Parachute button (rocket, same slot, red) | As the capsule low in the air: the drogue, then the mains. Each only below its `chuteAlt`; they pop by themselves below `chuteAutoAlt`, so nothing needs pressing |
 | Double-down / double-up chevrons, bottom-right (planes, airborne) | Step the set speed down / up one notch. Speed stays where he sets it -- no snap-back. Four steps (`TUNE.speedSteps`) |
-| Destination cards (rocket, after the direction card) | Moon / Mars / Station: where the landing button aims in space. Always all three |
+| Destination cards (rocket, after the place card) | Moon / Mars / Station: where the landing button aims in space. Always all three |
 | Hatch button (rocket, same slot, cyan; docked at the station) | Floats the astronaut into the station; tap again and he flies himself back to the seat |
 | Rover button (rocket, same slot, yellow; on the Moon / Mars) | Rolls the rover out; tap again and it drives itself back in. Throttle drives, stick steers |
 | Drone button (rocket, gear row, gold; driven up to the Mars helicopter) | Flies the little Mars helicopter with the same **point-to-go** as the big one. In the air the icon flips to the rover: it is always the way back down |
@@ -370,7 +373,7 @@ ignition and liftoff. The landing button (lower down) aims for the pad; the deor
   arrives, its crane swings out, lifts the capsule aboard and carries it toward the pad --
   that ride *is* the refit; a new stack is on the pad when it ends. Nothing teleports.
 - **Destination**: a rocket on the pad always asks where it is going -- **Moon, Mars, Station**
-  cards (after the direction card, on every launch from a restored session, and after every
+  cards (after the place card -- straight after its own card for the heavy, which has one place --, on every launch from a restored session, and after every
   refit; `lp.dest` remembers the last one). It sets what the landing button aims at in space and
   where the big arrow points up there (it hides while the target is in view; on the way home it
   points at the pad). The flying is the same. All three are always there.
@@ -554,7 +557,8 @@ costs nothing until pressed.
 
 ## Persistence (`localStorage`)
 
-`lp.vehicle`, `lp.dir` (relaunch goes straight to the runway), `lp.dest` (moon / mars / station; a stale `lp.sky` is removed),
+`lp.vehicle`, `lp.dir` (New York "0" / California "1") and `lp.start` ("ldn": London) -- his place, checked
+against the vehicle's own places on a relaunch (a stale one falls back to its first), `lp.dest` (moon / mars / station; a stale `lp.sky` is removed),
 `lp.spots` (which sparkle spots are lit; reset when all are found or the count changes),
 `lp.lastEvent` (the space event the last launch drew, so the next is never the same; a corrupt value is ignored).
 
