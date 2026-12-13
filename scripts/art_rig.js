@@ -8,7 +8,9 @@ const { serve } = require("./polish_check.js");
 
 // mode: "swiftshader" (the default: every render and pixel tool) or "metal" (harness_gl.js; run_module passes the
 // module's own, HARNESS_GL with the pixel and timing modules kept on SwiftShader)
+// (2026-12-13) every browser this rig starts is under the test lock (scripts/testlock.js): one browser job at a time
 async function launch(mode) {
+  require("./testlock.js").acquire();
   const { chromium } = require("playwright-core");
   return chromium.launch({
     executablePath: process.env.CHROME_HEADLESS_SHELL,

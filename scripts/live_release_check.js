@@ -5,7 +5,7 @@ const {chromium}=require('playwright-core');
 const {once}=require('events');
 const path=require('path');
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  require("./testlock.js").acquire("live_release_check");const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try{
     const context=await browser.newContext({viewport:{width:1024,height:768},hasTouch:true});
     await context.addInitScript('window.requestAnimationFrame=()=>0;');

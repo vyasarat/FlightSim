@@ -198,6 +198,7 @@ if (require.main === module) (async () => {
     try { if (browserRef) await browserRef.close(); } catch (_) {}
     srv.close(); process.exit(1);
   });
+  require("./testlock.js").acquire("polish_check");
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_HEADLESS_SHELL,
     args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader",

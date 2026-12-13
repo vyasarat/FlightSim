@@ -20,8 +20,9 @@
 //                                        under cockpit/ or scripts/ changed; exit 2 with the
 //                                        failures on stderr otherwise, which sends the agent
 //                                        back to work. Never loops: honours stop_hook_active.
-//   node scripts/gate.js --bash          PreToolUse hook on Bash: refuses a command that waits on the
-//                                        harness with pgrep -f (check 13), before it runs
+//   node scripts/gate.js --bash          PreToolUse hook on Bash: refuses a command that decides "is a test
+//                                        running" by searching the process list (check 13), before it runs
+//   node scripts/gate.js --scan-waits=f  check 13's file scan on the files named (comma-separated); exit 2 on a find
 //
 // A new lesson that a FILE can prove belongs here as a check (see /retro). A
 // lesson that needs the game running belongs in a harness module.
@@ -36,20 +37,37 @@ const flag = n => args.includes("--" + n);
 const opt = n => (args.find(a => a.startsWith("--" + n + "=")) || "").slice(n.length + 3);
 const HOOK = flag("hook");
 
-// A waiter that polls `pgrep -f` for the harness matches its OWN command line, which holds the
-// same words, so it never ends: it stalled the loop for hours, more than once (v188, v189). The
-// harness runs as a background command and its exit is the signal. (Built in pieces, so this
-// file does not match itself.)
-const WAIT_ON_HARNESS = new RegExp("pg" + "rep\\s+(-\\w+\\s+)*-\\w*f\\w*\\s+(-\\w+\\s+)*[\"']?[^\\s\"']*head" + "less_test");
+// (v188, v189, 2026-12-13) A waiter that searches the process list for the harness matches its OWN command line,
+// which holds the same words, so it never ends: it stalled the loop for hours, more than once. "Is another test
+// running" is the test lock's question (scripts/testlock.js: one lock file, the holder's pid inside), so nothing in
+// scripts/, deploy/ or .claude/ -- and no Bash command -- may ask the process list: no process-grep, no pid-of, no
+// process-status piped into grep or awk. (Built in pieces, so this file does not match itself.)
+const PROC_WAIT = new RegExp("\\b(?:p" + "grep|pid" + "of)\\b|(?:^|[\\s;&|(`])p" + "s(?:\\s+[-\\w=,]+)*\\s*\\|\\s*(?:e?grep|awk)\\b");
+const PROC_WAIT_MSG = "decides whether a test is running by searching the process list, which matches its own command line and waits " +
+  "on itself forever -- use the test lock: node scripts/testlock.js wait|run|status";
+// a script that starts the headless browser takes the test lock (in pieces, as above)
+const LAUNCHES = new RegExp("chromium\\.launch" + "(?:PersistentContext)?\\s*\\(");
+function scanWaits(f, src) {
+  const out = [];
+  src.split("\n").forEach((l, i) => { if (PROC_WAIT.test(l)) out.push(`${f}:${i + 1}: ${PROC_WAIT_MSG}`); });
+  if (/\.js$/.test(f) && LAUNCHES.test(src) && !/testlock/.test(src))
+    out.push(`${f}: launches the headless browser without the test lock -- require("./testlock.js").acquire("<label>") first (one browser job at a time)`);
+  return out;
+}
 if (flag("bash")) {
   let input = {};
   try { input = JSON.parse(fs.readFileSync(0, "utf8") || "{}"); } catch (e) {}
   const cmd = (input.tool_input && input.tool_input.command) || "";
-  if (WAIT_ON_HARNESS.test(cmd)) {
-    process.stderr.write("gate 13: this command polls pgrep -f for the harness -- it matches its own command line and never ends. " +
-      "Run the harness itself as a background command (its exit notifies you) and keep a 30-minute fallback wake-up.\n");
+  if (cmd.split("\n").some(l => PROC_WAIT.test(l))) {
+    process.stderr.write(`gate 13: this command ${PROC_WAIT_MSG}. To run a browser job when the last one ends: node scripts/testlock.js run -- <cmd>.\n`);
     process.exit(2);
   }
+  process.exit(0);
+}
+if (opt("scan-waits")) {
+  const found = [];
+  for (const f of opt("scan-waits").split(",")) { try { found.push(...scanWaits(f, fs.readFileSync(f, "utf8"))); } catch (e) { found.push(`${f}: unreadable (${e.message})`); } }
+  if (found.length) { process.stderr.write(found.join("\n") + "\n"); process.exit(2); }
   process.exit(0);
 }
 
@@ -816,13 +834,23 @@ if (fs.existsSync(path.join(ROOT, "scripts", "harness_shards.js"))) {
   if (!rcalls || rcalls !== rguarded) fail("harness", `scripts/run_module.js: ${rcalls - rguarded} of ${rcalls} module call(s) not inside guardModule -- a throw there would not be the harness's \`<module>: module threw\``);
 }
 
-// ---------- 13. nothing waits on the harness with pgrep -f (it matches itself: see WAIT_ON_HARNESS) ----------
+// ---------- 13. nothing asks the process list whether a test is running (it matches itself: PROC_WAIT, above) ----------
+// The file side of the --bash hook: scripts/, deploy/ and .claude/ (its skills, agents and hooks). And a script that
+// starts the headless browser takes the test lock (scripts/testlock.js), so two browser jobs never overlap.
 {
   for (const f of REPO_FILES) {
-    if (!/\.(js|sh|md|json|py|txt)$/.test(f) || /^(evidence|docs)\//.test(f)) continue;
+    if (!/^(scripts|deploy|\.claude)\//.test(f) || /^\.claude\/worktrees\//.test(f) || !/\.(js|sh|md|json|py|txt|plist)$/.test(f)) continue;
     let src; try { src = read(f); } catch (e) { continue; }
-    src.split("\n").forEach((l, i) => { if (WAIT_ON_HARNESS.test(l)) fail("harness", `${f}:${i + 1}: waits on the harness with pgrep -f, which matches its own command line and never ends -- run the harness as a background command and let its exit notify`); });
+    for (const m of scanWaits(f, src)) fail("harness", m);
   }
+}
+
+// ---------- 13b. the test lock's own checks, when the lock, its checks, this gate or the nightly changed (~2 s) ----------
+// scripts/testlock_checks.js: plain node on a temp lock with short clocks (it never touches the real lock)
+if (changedList.some(f => /^scripts\/(testlock(_checks)?\.js|gate\.js|nightly\.sh)$/.test(f))) {
+  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "testlock_checks.js")], { cwd: ROOT, encoding: "utf8", timeout: 60000 });
+  const bad = String(r.stdout || "").split("\n").filter(l => l.startsWith("FAIL "));
+  if (r.status !== 0 || bad.length) fail("harness", `node scripts/testlock_checks.js exits ${r.status}${bad.length ? ": " + bad.join(" | ") : ""}${r.error ? " -- " + r.error.message : ""}`);
 }
 
 // ---------- 14. every shipped file the game fetches is in ASSETS (A2; v215: London's city GLB) ----------
@@ -863,6 +891,7 @@ if (fs.existsSync(path.join(ROOT, "scripts", "harness_shards.js"))) {
     live_release_check: "keeps an installed release open across a real deployment, waits for Enter; run by hand when shipping",
     eject_live_check: "the same across a deployment, for the eject rescue; run by hand when shipping",
     helicopter_live_check: "the same across a deployment, for the helicopter release; run by hand when shipping",
+    testlock_checks: "the test lock's own checks: plain node, no browser, a temp lock -- gate 13b runs them when the lock, the gate or the nightly changes",
   };
   if (!HARNESS_MODS_READ) fail("harness", "scripts/headless_test.js: no MODULES list found -- gate 15 reads `const MODULES = [` up to its first `];`, every line a [\"./name\", {...}] row, blank or a comment; the gate's reader needs updating, or the list was broken");
   else for (const f of fs.readdirSync(path.join(ROOT, "scripts")).filter(f => /_checks?\.js$/.test(f)).sort()) {
@@ -1215,6 +1244,8 @@ if (next.length) console.log("\nnext:\n- " + next.join("\n- "));
 // It prints its tier, its wall time and that the nightly run (the full tier) is the full judge.
 if (flag("run") && !fails.length) {
   if (!process.env.CHROME_HEADLESS_SHELL) { console.error("\n--run needs CHROME_HEADLESS_SHELL and NODE_PATH, as the harness does"); process.exit(1); }
+  // (2026-12-13) one browser job at a time: the test lock, held for the whole fast tier (its run_module workers run under it)
+  require("./testlock.js").acquire("gate --run");
   const SH = require("./harness_shards.js");
   const fastList = modList.filter(n => !TIERS.NIGHTLY_ONLY[n]), nightlyOnly = modList.filter(n => TIERS.NIGHTLY_ONLY[n]);
   const W = Math.max(1, Math.floor(+(process.env.GATE_RUN_WORKERS || 6)));

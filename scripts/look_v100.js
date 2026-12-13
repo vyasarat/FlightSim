@@ -18,6 +18,7 @@ const OUT = path.resolve(__dirname, "..", "evidence", "lock");
     { cwd: path.resolve(__dirname, ".."), stdio: "ignore" });
   process.on("exit", () => server.kill());
   await new Promise(r => setTimeout(r, 1500));
+  require("./testlock.js").acquire("look_v100");
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_HEADLESS_SHELL,
     args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"],

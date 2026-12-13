@@ -1,6 +1,6 @@
 // Planet entry uses ordinary picker/throttle/stage/arrival/rover touch controls.
 const {chromium}=require('playwright-core'),{serve}=require('./polish_check'),{once}=require('events'),path=require('path');
-(async()=>{const server=serve(path.resolve(__dirname,'..'),0);await once(server,'listening');const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});try{
+(async()=>{const server=serve(path.resolve(__dirname,'..'),0);await once(server,'listening');require("./testlock.js").acquire("eject_surface_test");const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});try{
 const page=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript('window.requestAnimationFrame=()=>0');await page.goto(`http://127.0.0.1:${server.address().port}/cockpit/`);await page.waitForFunction(()=>window.__lp);
 const step=s=>page.evaluate(s=>{__lp.noRender=true;for(let i=0;i<s*60;i++)__lp.update(1/60);},s);
 const cdp=await page.context().newCDPSession(page);const touch=(type,p)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:p?[{...p,id:1}]:[]});const centre=sel=>page.locator(sel).evaluate(e=>{const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}});const tap=async sel=>{await page.waitForTimeout(350);await touch('touchStart',await centre(sel));await touch('touchEnd')};

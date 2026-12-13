@@ -5,7 +5,7 @@ const {once}=require('events'),fs=require('fs'),path=require('path');
  const countsOnly=process.argv.includes('--counts-only'),captureOnly=process.argv.includes('--capture-only');
  const tag=process.argv[2]||'scratch',out=path.resolve(__dirname,'../docs/helicopter-polish',tag);fs.mkdirSync(out,{recursive:true});
  const server=serve(process.env.LP_POLISH_ROOT||path.resolve(__dirname,'..'),0);await once(server,'listening');
- const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ require("./testlock.js").acquire("helicopter_polish_check");const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const prior=process.argv.includes('--rescue-only')?JSON.parse(fs.readFileSync(path.join(out,'metrics.json'))):{results:[],samples:[]}; const results=prior.results,samples=prior.samples.filter(s=>!s.name.startsWith('eject-'));
  try{
  const newPage=async(width,height)=>{

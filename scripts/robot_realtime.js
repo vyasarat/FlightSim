@@ -8,7 +8,7 @@ const path=require('path');
 (async()=>{
   const server=process.env.LP_PLAY_URL?null:serve(path.resolve(__dirname,'..'),0);
   if(server)await once(server,'listening');
-  const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  require("./testlock.js").acquire("robot_realtime");const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try{
     const context=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,recordVideo:{dir:path.resolve(__dirname,'../qa-screenshots/robot-video'),size:{width:844,height:390}}});
     const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));

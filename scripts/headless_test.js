@@ -13,6 +13,9 @@ const { spawn } = require("child_process");
 const path = require("path");
 const http = require("http");
 const { chromium } = require("playwright-core");
+// (2026-12-13) one browser job at a time: the test lock (scripts/testlock.js), held for the whole run; the shards
+// it spawns run under it (LP_TESTLOCK). A job already holding it waits here, saying so, up to 20 min.
+require("./testlock.js").acquire("headless_test " + process.argv.slice(2).join(" "));
 
 const ROOT = path.resolve(__dirname, "..");            // repo root: both builds are reachable
 const SHOTS = path.resolve(__dirname, "..", "qa-screenshots");
