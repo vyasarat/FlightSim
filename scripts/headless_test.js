@@ -6205,6 +6205,7 @@ const harnessMain = async () => {
     ["./shuttle_rescue_checks", { newPage, check }],  // v242: its fourth mission, rescue the tumbling satellite (RS1-RS17)
     ["./shuttle_ride_checks", { newPage, check }],  // v243: its fifth mission, the free jetpack ride (JR1-JR19)
     ["./touch_reach_checks", { newPage, check, beat }],  // v244: everything he must touch on the screen and clear, every step of every act (TR1-TR3)
+    ["./drag_shape_checks", { newPage, check, beat }],   // v252: every drag-a-thing-into-its-shape step -- the thing and its shape seen, the shape the thing's own outline at its size and turn (DS1-DS4)
     ["./shuttle_sat_checks", { newPage, check, beat }], // v239: the satellite rebuilt long -- the kit, the ten steps, the ladder, the house, the touch law, the sight
     ["./look_checks", { newPage, check, beat }],        // v248: the art slice behind ?look=new, step 1 -- no log depth, near/far per phase, the far sky's own pass, no z-fighting, nothing without the param (LK1-LK5)
     ["./bench_checks", { newPage, check, beat }],       // v246: the parent's measuring page, ?bench=1 -- every setting run and really applied, the bars, nothing of it without the param (BN1-BN4)

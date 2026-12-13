@@ -878,9 +878,9 @@ async function install(cfg) {
     // (v241) the telescope: step 5, the astronaut on the plate carried part way to the door; its payoff, the picture sharpening
     shuttleTelWalk() { SETUP.shuttleOrbit("telescope"); step(10); shmTelStage(5); step(30); const m = sh.m; m.carU = 0.45; shmTelRoute(m.carU, m.tip); step(2); },
     // (v242) the rescue: step 6, plug 0 carried half way to its socket; the boost ending, the flame held through and climbing
-    shuttleResPlug() { SETUP.shuttleOrbit("rescue"); step(10); shmResStage(SHI.plugs + 1); step(30); const m = sh.m; m.plP[0].lerp(shmResPlugSockApp(0, new THREE.Vector3()), 0.5); step(2); },
+    shuttleResPlug() { SETUP.shuttleOrbit("rescue"); step(10); shmResStage(SHI.plugs + 1); step(30); const m = sh.m; m.plP[0].lerp(shmResSatL(m, shmResPlugInL(0, new THREE.Vector3()), new THREE.Vector3()), 0.5); step(2); },
     // (v243) the ride: step 7, the first tool carried half way to the toolbox; the sunrise, the sun part way up
-    shuttleJetTool() { SETUP.shuttleOrbit("jetride"); step(10); shmJetStage(SHJI.tools + 1); step(30); const m = sh.m; m.tlP[0].lerp(shmJetSockApp(new THREE.Vector3()), 0.5); step(2); },
+    shuttleJetTool() { SETUP.shuttleOrbit("jetride"); step(10); shmJetStage(SHJI.tools + 1); step(30); const m = sh.m; m.tlP[0].lerp(shmJetSlot(0, new THREE.Vector3()), 0.5); step(2); },
     shuttleJetSun() { SETUP.shuttleOrbit("jetride"); step(10); shmJetStage(SHJ_STEPS.length); step(30); sh.m.k.rows[SHJI.sunrise].end(sh.m); sh.m.sunT = 0; for (let i = 0; i < 60 * 2; i++) L.update(1 / 60); },
     shuttleResFire() { SETUP.shuttleOrbit("rescue"); step(10); shmResStage(SHR_STEPS.length, "boost"); step(30); sh.m.fire = 1; for (let i = 0; i < 60 * 4 && !(sh.m.climbT > 0.8); i++) L.update(1 / 60); },
     shuttleTelPic() { SETUP.shuttleOrbit("telescope"); step(10); shmTelStage(10); step(30); sh.m.rel = 1; for (let i = 0; i < 60 * 4 && !(sh.m.picT > 0.5); i++) L.update(1 / 60); },
