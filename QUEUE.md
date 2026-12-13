@@ -118,6 +118,11 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- v255 (the picker's voice) law-review notes: the pending pick expires on vo.t, which stops while the page is hidden;
+  a failed decode is never retried; leave_matrix's voiceMine accepts any pick line, not the card's own; voCard's
+  voStop also clears a pending cheer (unreachable today); race-track cards are unvoiced. (The first-tap decode is
+  v256: decode at load, play a late name when ready while still on the picker.)
+
 - v254 (art step 3, behind ?look=new) review notes, for step 4 or before dusk reaches him. Render-critic: at dusk the
   whites clip to flat white (terminal, hangars, signal poles, barriers, trucks); the dusk horizon's orange band has a
   visible upper edge against the pink; into-the-sun pairs are unusable (plane not in frame; dusk before/after from
