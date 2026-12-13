@@ -5,33 +5,21 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## His requests
 
-1. **v247: Mission Control on the other four acts, and the mission cards** (the parent,
-   2026-12-12, after he played the voiced satellite and liked it). It is built right after the
-   bench (v246).
-   - The lines are in VOICE.md (`### act ...`), recorded in Brian's voice in
-     `reference/voice-{dock,telescope,rescue,jetride,names}/`.
-   - New card pictures, each showing what he DOES:
-     - the arm lifting a satellite out (satellite);
-     - the shuttle joined to the station (dock);
-     - an astronaut at the telescope (telescope);
-     - a jetpack astronaut catching a spinning satellite (rescue);
-     - the jetpack ride (jetride).
-   - Each card's name is spoken on tap.
-2. **The art sprint** (the whole brief is in `ART.md`).
+1. **The art sprint** (the whole brief is in `ART.md`).
    - The `?bench=1` measuring page shipped in v246; waiting on the parent's photo from the iPad.
      The base view already makes about 550 draw calls (ART.md's target: under 250).
    - Then the New York runway slice, in ART.md's ten steps, one commit each, with before and
      after pictures. It sits behind a hidden switch (`?look=new`), so his game is unchanged until the
      parent has seen it at day, dusk and night and said it is clearly better. Bloom (step 10)
      waits for the bench photo.
-3. **Back to the missions**.
+2. **Back to the missions**.
    - **The big flight** (after the art sprint): it stays parked on branch `big-flight` until then. Its fix round
      is 3/4 done: BG12 still sees 0.28 of the orbiter hidden at the start of the leg after the
      satellite, a carried-over state still to find. It must pass `touch_reach_checks`.
    - **The voice on the big flight**, once it ships (the acts' lines are reused).
    - **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
      parent places them (ask then).
-4. **PARKED: rescues with his other vehicles** (the parent, 2026-12-12). Don't start until the
+3. **PARKED: rescues with his other vehicles** (the parent, 2026-12-12). Don't start until the
    parent says how the shuttle's satellite rescue (v242) went with him. Same act format: about
    2 minutes, about ten brisk steps, a big payoff, nobody ever hurt.
    - The helicopter winches a climber off a peak, or lifts a broken-down car.
@@ -147,6 +135,21 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   - The ghost hand's trail is level while the rail climbs.
   - The way home from where a flight ends is unchecked.
   - The rescue's acts strip is clipped at the right in portrait.
+- Mission Control on all acts and the cards (v247 review):
+  - The openings run 8-11 s, so a quick player's step 1 line (and step 2 in the rescue and ride)
+    is dropped as stale. Watch at a sitting; a shorter opening, or saying step 1 anyway, is the
+    parent's call.
+  - A cheer, name or act line whose fetch or decode fails stays silent until a reload.
+  - If the act's opening isn't decoded when the act starts, it is lost for that flight.
+  - Up to 53 decodes start the frame after a card tap: time it on the iPad.
+  - sw.js installs 179 voice files all-or-nothing; a dropped request delays the release a launch.
+  - No check holds ASSETS to the files on disk (hand-matched in review); voLoadNames is
+    unguarded before the mission screen shows; gate.js doesn't map shuttlemission.js to
+    voice_checks.
+  - tune.js:164's comment still says "the satellite act only".
+  - The jetride card's hoops are tall cyan ovals (a "0" alone); the rescue and jetride cards are
+    the closest pair; the telescope reads as a can; the rescue's spin arrows look like the reload
+    button.
 - Mission Control's voice (v245 review):
   - A quick player misses the step 1-2 lines and the doors' cheer while the 9.7 s opening plays
     (dropped as stale). Watch it at the sitting.

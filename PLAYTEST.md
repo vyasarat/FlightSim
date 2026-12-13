@@ -44,3 +44,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   strip, a button or the dials, and a thing he drops astray is still there to pick up.
 - v245: he repeats a line or answers Mission Control out loud (a cheer, "three, two, one"), and
   can say why he opens the doors (so the satellite can get out) and what the satellite is for.
+- v247: he picks a mission by its card's picture without trying the others first, says its name
+  along with Mission Control, and in the dock, telescope, rescue or ride can say what he is doing and why.

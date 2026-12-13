@@ -25,6 +25,10 @@ he is doing or why. A spoken Mission Control tells each act as a little story.
   - A varied cheer plays when he does a step, never the same one twice in a row.
   - If he stalls, a gentle spoken hint comes before the ghost hand.
 - **One act first, the satellite.** Ship it, then stop until the parent has watched him play.
+  - Done (v245). The parent watched him play it on 2026-12-12; the other four acts and the mission names
+    followed in v247, the same way (`cockpit/js/voice.js`, its table `VO_ACTS`, by each act's row keys).
+- **Memory** (v247, the iPad): only the chosen act's lines are decoded at a time, with the eight cheers and the
+  five names; choosing another act or leaving the shuttle drops them.
 
 ## The satellite act's script (APPROVED by the parent, 2026-12-12, with their three changes)
 
@@ -118,7 +122,7 @@ a `### act <key>` heading, so this list IS the script. Change a line here and re
 - step10: "Now the big cargo box. Move the arm to take it round to its spot."
 - step11: "These bags are full of food and supplies. Put each one in its matching shape."
 - step12: "All done! Hold your finger down to let go, and we'll fly round to wave goodbye."
-- hint1: "Drag the shuttle onto the dotted path."
+- hint1: "Drag along the dotted path."
 - hint2: "Hold your finger down, and keep holding."
 - hint3: "Drag the shuttle into the glowing box."
 - hint4: "Tap the patch on the shuttle."
@@ -207,7 +211,7 @@ a `### act <key>` heading, so this list IS the script. Change a line here and re
 - hint20: "Tap a picture."
 - hint21home: "Drag it over to the shuttle."
 - hint21boost: "Drag the rocket to the cone."
-- hint22: "Drag the astronaut to the hoop."
+- hint22: "Drag the astronaut along the dotted path."
 - hint23home: "Drag it down into the shuttle."
 - hint23boost: "Hold your finger down, and don't let go."
 - celebrate_home: "It's safe in our shuttle! We'll take it home and fix it all up. You saved it, pilot. Mission complete!"
@@ -227,7 +231,7 @@ a `### act <key>` heading, so this list IS the script. Change a line here and re
 - step10: "Tap the wing lights, so other ships can see us."
 - step11: "Now fly up to the tail."
 - step12: "Ring the bell three times!"
-- step13: "Zig and zag past the buoys, down to look at the Earth."
+- step13: "Zig and zag past the buoys, out to look at the Earth."
 - step14: "Tap the cities, and watch them light up."
 - step15: "Join the stars together. What picture do they make?"
 - step16: "A comet! Tap it, and watch it zoom."

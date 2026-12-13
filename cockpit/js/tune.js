@@ -165,10 +165,10 @@ const TUNE = {
     },
   },
 
-  // ---- Mission Control's voice (js/voice.js, v245; VOICE.md) --------------
+  // ---- Mission Control's voice (js/voice.js, v245, every act v247; VOICE.md) --------------
   // The satellite act only. Every time is GAME time (the frame's dt), in s.
   voice: {
-    dir: "audio/voice/sat/",     // the 31 recorded lines (Brian), cached offline (sw.js ASSETS)
+    dir: "audio/voice/",         // the recorded lines (Brian), one folder an act and the names', cached offline (sw.js ASSETS)
     gain: 1.0,                   // the voice's level into the master
     duck: 0.35,                  // the engine (engines.js) and the roar under the voice; back to 1 when it stops
     cutFade: 0.04,               // a line cut: faded out over this, then stopped (no click), before anything new starts
