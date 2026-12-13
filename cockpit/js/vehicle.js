@@ -380,7 +380,8 @@ function shakeNow() {
 // straight to its own spot behind him on that first frame instead of easing in from wherever he was: from a re-pick
 // in flight it swept in along a straight line and, coming over him, hid the plane under the dials for up to half a
 // second (v249's posed take-off picture was that sweep). A bang's restore is no spawn -- he comes back where it
-// happened -- and keeps the ease; so does all flying. Read at the top, whatever the view, so a spawn in the seat is not
+// happened -- and keeps the ease; so does all flying. (The rocket's crash refit back to its pad goes through
+// spawnForTakeoff, so it IS a spawn and a cut: the stack is new and on the pad.) Read at the top, whatever the view, so a spawn in the seat is not
 // a cut later when he presses the view button (that eases out of the seat as ever).
 // (v253) ... and so for every vehicle's OWN chase camera (the contract's camera slot): camSpawnCut is true for that one
 // frame, and the boat's, the yacht's, the car's, the rocket's and the heavy's put the camera straight on its spot. They

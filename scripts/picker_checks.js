@@ -481,6 +481,10 @@ module.exports = async function pickerChecks({ newPage, check, beat }) {
   // and through its first second, in chase at least PK_FRAME.share of his vehicle's drawn box above the dials, and the
   // picture above the dials no darker than PK_FRAME.lum (mean luminance, 0..1, in daylight). The measure is seen to
   // work: a planted bad camera (left 3 km off, looking at him) IS found.
+  // (v253 review 2) ... and none of him HIDDEN: the render-critic's California rocket rested with the strongback between
+  // the camera and the rocket, in the box and in daylight, and passed. Now his vehicle is also drawn as one flat colour
+  // twice -- in the scene as it stands, and alone -- and at least PK_FRAME_MIN.unhid of its pixels above the dials must
+  // show in the scene (nothing solid in front of him). A planted wall between the camera and him IS found.
   await sec("PK10", async () => {
     const res = {};
     for (const [w, h] of [[1024, 768], [820, 1180]]) {
@@ -501,26 +505,26 @@ module.exports = async function pickerChecks({ newPage, check, beat }) {
           await ev(page, () => document.querySelectorAll("[data-pk]").forEach(e => e.removeAttribute("data-pk")));
         }
         if (await ev(page, () => window.__pkH.up("screenDest"))) await touch(await at(page, '.destCard[data-dest="moon"]'));
-        const f = await ev(page, (plant) => window.__pkFrameWalk(plant), !!plant);
+        const f = await ev(page, (plant) => window.__pkFrameWalk(plant), plant || null);
         return { v, c: c || "(one)", first: r.screens.join(), ...f };
       };
       for (const [v, c] of walk) {
-        const f = await one(v, c, false);
+        const f = await one(v, c, null);
         all.push(f); if (!f.ok) bad.push(f);
       }
       // the planted bad camera, on three starts
       const planted = [];
-      for (const [v, c] of [["yacht", null], ["car", "ca"], ["speedboat", "ldn"]]) planted.push(await one(v, c, true));
+      for (const [v, c, pl] of [["yacht", null, "far"], ["car", "ca", "far"], ["speedboat", "ldn", "far"], ["car", "ny", "wall"], ["prop", "ca", "wall"], ["rocket", "ny", "wall"]]) planted.push({ plant: pl, ...(await one(v, c, pl)) });
       await ev(page, () => window.__lp.api.skipScreens());
-      res[`${w}x${h}`] = { n: all.length, bad, planted: planted.map(p => ({ v: p.v, c: p.c, ok: p.ok, min: p.min })), lows: all.map(f => `${f.v}/${f.c}:${f.min.share === null ? "seat" : f.min.share + "," + f.min.size}/${f.min.lum}`).join(" ") };
+      res[`${w}x${h}`] = { n: all.length, bad, planted: planted.map(p => ({ plant: p.plant, v: p.v, c: p.c, ok: p.ok, min: p.min })), lows: all.map(f => `${f.v}/${f.c}:${f.min.share === null ? "seat" : f.min.share + "," + f.min.size + "," + f.min.unhid}/${f.min.lum}`).join(" ") };
       console.log(`INFO  picker PK10 ${w}x${h}: ` + res[`${w}x${h}`].lows);
     }
     await resize(page, 1024, 768);
     const vals = Object.values(res);
-    check(`picker PK10: after every start (skips included, each from the last, the crane then the yacht), the iPad both ways, from its first frame through its first second his vehicle is in the picture (in chase at least ${PK_FRAME_MIN.share * 100}% of it above the dials, and no speck: at least ${PK_FRAME_MIN.size * 100}% of the screen's height) and the picture is daylight, not near-black (mean luminance above the dials at least ${PK_FRAME_MIN.lum})`,
+    check(`picker PK10: after every start (skips included, each from the last, the crane then the yacht), the iPad both ways, from its first frame through its first second his vehicle is in the picture (in chase at least ${PK_FRAME_MIN.share * 100}% of it above the dials, no speck: at least ${PK_FRAME_MIN.size * 100}% of the screen's height, and not hidden: at least ${PK_FRAME_MIN.unhid * 100}% of his drawn pixels above the dials showing, nothing solid in front of him) and the picture is daylight, not near-black (mean luminance above the dials at least ${PK_FRAME_MIN.lum})`,
       vals.length === 2 && vals.every(r => r.n >= 30 && !r.bad.length), Object.fromEntries(Object.entries(res).map(([k, r]) => [k, { n: r.n, bad: r.bad.slice(0, 6) }])));
-    check("picker PK10: the measure works -- a planted bad camera (left 3 km off, looking at him) IS found on every start it is planted on, both ways",
-      vals.length === 2 && vals.every(r => r.planted.length === 3 && r.planted.every(p => !p.ok)), Object.fromEntries(Object.entries(res).map(([k, r]) => [k, r.planted])));
+    check("picker PK10: the measure works -- a planted bad camera (left 3 km off, looking at him) and a planted wall between the camera and him ARE found on every start they are planted on, both ways",
+      vals.length === 2 && vals.every(r => r.planted.length === 6 && r.planted.every(p => !p.ok)), Object.fromEntries(Object.entries(res).map(([k, r]) => [k, r.planted])));
   });
 
   check("picker: no page errors", errors.length === 0, errors.slice(0, 5));
@@ -529,17 +533,53 @@ module.exports = async function pickerChecks({ newPage, check, beat }) {
 // PK10's floors: of his vehicle's drawn box, the share on screen above the dials (in chase); the picture's mean
 // luminance above the dials (0..1). A sunny frame is about 0.5 and more; the render-critic's dark yacht frame was well
 // under 0.15.
-const PK_FRAME_MIN = { share: 0.5, lum: 0.22, size: 0.04 };   // size: his box's height, of the screen's
+const PK_FRAME_MIN = { share: 0.5, lum: 0.22, size: 0.04, unhid: 0.6 };   // size: his box's height, of the screen's; unhid: his pixels showing, of his pixels drawn alone
 // In the page: window.__pkFrame(plant) draws the frame he sees and measures it; window.__pkFrameWalk(plant) measures
 // the start's first frame and on through its first second, and keeps the worst
 function PK_FRAME(MIN) {
   const L = window.__lp;
   const cv = document.createElement("canvas"); cv.width = 96; cv.height = 72;
   const g = cv.getContext("2d", { willReadFrequently: true });
+  const cv2 = document.createElement("canvas");
+  const g2 = cv2.getContext("2d", { willReadFrequently: true });
+  const flat = new THREE.MeshBasicMaterial({ color: 0xff00ff, fog: false });
+  // his vehicle as one flat magenta: its pixels above the dials (`top`, css px), drawn in the scene and drawn alone
+  const magenta = (top, Hh) => {
+    const src = renderer.domElement, sh = Math.max(1, Math.round(src.height * (top / Hh)));
+    cv2.width = 320; cv2.height = Math.max(1, Math.round(320 * sh / src.width));
+    g2.imageSmoothingEnabled = false;
+    g2.drawImage(src, 0, 0, src.width, sh, 0, 0, cv2.width, cv2.height);
+    const d = g2.getImageData(0, 0, cv2.width, cv2.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 70 && d[i + 2] > 200) n++;
+    return n;
+  };
+  const draw = () => { if (LOOK.isNew) lookRender(); else renderer.render(scene, camera); };
+  const unhidden = (m, top, Hh) => {
+    if (!m || !m.visible) return null;
+    const meshes = [];
+    m.traverseVisible(o => { if (o.isMesh) meshes.push(o); });
+    if (!meshes.length) return null;
+    const mats = meshes.map(o => o.material), masks = meshes.map(o => o.layers.mask), camMask = camera.layers.mask;
+    for (const o of meshes) o.material = flat;
+    draw(); const seen = magenta(top, Hh);
+    for (const o of meshes) o.layers.enable(30);
+    camera.layers.set(30); draw(); const alone = magenta(top, Hh);
+    camera.layers.mask = camMask;
+    meshes.forEach((o, i) => { o.material = mats[i]; o.layers.mask = masks[i]; });
+    return alone > 0 ? Math.min(1, seen / alone) : null;
+  };
+  let wall = null;
   window.__pkFrame = (plant) => {
     const m = L.vehicleModel;
-    if (plant) {   // the planted bad camera: 3 km off, looking at him
+    if (plant === "far") {   // the planted bad camera: 3 km off, looking at him
       camera.position.set(state.x + 2100, state.y + 90, state.z + 2100); camera.lookAt(state.x, state.y, state.z); camera.updateMatrixWorld();
+    }
+    if (plant === "wall") {  // a planted wall: a grey board halfway between the camera and him, facing the camera
+      if (!wall) wall = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x777777, side: THREE.DoubleSide }));
+      const c = new THREE.Vector3(state.x, state.y, state.z), d = camera.position.distanceTo(c);
+      wall.position.copy(camera.position).lerp(c, 0.5); wall.lookAt(camera.position); wall.scale.set(d, d, 1);
+      scene.add(wall); wall.updateMatrixWorld();
     }
     const W = innerWidth, Hh = innerHeight, dash = document.getElementById("dash");
     const top = dash && getComputedStyle(dash).display !== "none" ? Math.min(Hh, dash.getBoundingClientRect().top) : Hh;
@@ -565,21 +605,23 @@ function PK_FRAME(MIN) {
         }
       }
     }
-    if (LOOK.isNew) lookRender(); else renderer.render(scene, camera);
+    draw();
     const src = renderer.domElement, sh = src.height * (top / Hh);
     g.drawImage(src, 0, 0, src.width, Math.max(1, sh), 0, 0, cv.width, cv.height);
     const d = g.getImageData(0, 0, cv.width, cv.height).data;
     let s = 0;
     for (let i = 0; i < d.length; i += 4) s += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
     const lum = s / (d.length / 4);
-    return { share: share === null ? null : +share.toFixed(2), size: size === null ? null : +size.toFixed(3), lum: +lum.toFixed(3), night: +(state.nightF || 0).toFixed(2) };
+    const unhid = state.viewChase ? unhidden(m, top, Hh) : null;
+    if (wall) scene.remove(wall);
+    return { unhid: unhid === null ? null : +unhid.toFixed(2), share: share === null ? null : +share.toFixed(2), size: size === null ? null : +size.toFixed(3), lum: +lum.toFixed(3), night: +(state.nightF || 0).toFixed(2) };
   };
   window.__pkFrameWalk = (plant) => {
     const H = window.__pkH, out = [];
     for (const n of [1, 1, 9, 20, 30]) { H.step(n); out.push(window.__pkFrame(plant)); }
     const seat = out.some(f => f.share === null);
-    const min = { share: seat ? null : Math.min(...out.map(f => f.share)), size: seat ? null : Math.min(...out.map(f => f.size)), lum: Math.min(...out.map(f => f.lum)) };
-    const ok = (seat || (min.share >= MIN.share && min.size >= MIN.size)) && min.lum >= MIN.lum && out.every(f => f.night === 0);
+    const min = { share: seat ? null : Math.min(...out.map(f => f.share)), size: seat ? null : Math.min(...out.map(f => f.size)), unhid: seat ? null : Math.min(...out.map(f => f.unhid === null ? 0 : f.unhid)), lum: Math.min(...out.map(f => f.lum)) };
+    const ok = (seat || (min.share >= MIN.share && min.size >= MIN.size && min.unhid >= MIN.unhid)) && min.lum >= MIN.lum && out.every(f => f.night === 0);
     return { ok, min, frames: out };
   };
 }

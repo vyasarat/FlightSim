@@ -44,6 +44,17 @@ const ONE = ["monster", "sled", "crane", "yacht", "heavy"];
     // crane right before the yacht, as the render-critic's dark yacht frame had it
     const STARTS = [["prop", "0"], ["prop", "1"], ["car", "0"], ["car", "1"], ["speedboat", "1"], ["rocket", "0"], ["rocket", "1"],
                     ["monster", "0"], ["sled", "1"], ["heavy", "1"], ["crane", "0"], ["yacht", "1"]];
+    // (v253 review 2, after only) the starship, the helicopter, an airliner, the fighter, the cybertruck, the corvette
+    if (tag === "after") for (const v of ["starship", "helicopter", "airlinerDelta", "fighter", "cybertruck", "corvette"]) STARTS.push([v, "0"], [v, "1"]);
+    // a magnified look at the picture under (x, y): the camera's field narrowed onto what is there
+    const zoom = (name, x, y) => page.evaluate(([x, y]) => {
+      const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+      const hit = rc.intersectObjects(scene.children, true).find(h => h.object.visible);
+      if (!hit) return false;
+      const fov = camera.fov; camera.fov = 2.5; camera.updateProjectionMatrix(); camera.lookAt(hit.point);
+      renderer.render(scene, camera); camera.fov = fov; camera.updateProjectionMatrix();
+      return true;
+    }, [x, y]).then(ok => ok && shot(name));
     for (const [v, d] of STARTS) {
       await menu(); await settle(2);
       await tap(`.vehCard[data-v="${v}"]`); await settle(1);
@@ -52,6 +63,36 @@ const ONE = ["monster", "sled", "crane", "yacht", "heavy"];
       const name = `start-${v}-${d === "1" ? "ca" : "ny"}`;
       await settle(2); await shot(name + "-first");
       await settle(58); await shot(name + "-1s");
+      // the blue boards beside the motorway, magnified (an icon, never a letter): the sled's at (760, 272) landscape;
+      // the car's, found on the picture by its colour
+      if (tag === "after" && w === 1024 && v === "sled") await zoom("zoom-sled-board", 760, 272);
+      if (tag === "after" && w === 1024 && v === "car") {
+        const p = await page.evaluate(() => {
+          const c = renderer.domElement, g = document.createElement("canvas"); g.width = c.width / 4; g.height = c.height / 4;
+          const x = g.getContext("2d"); x.drawImage(c, 0, 0, g.width, g.height); const d = x.getImageData(0, 0, g.width, g.height).data;
+          let best = null;
+          for (let i = 0; i < d.length; i += 4) if (d[i] < 50 && d[i + 1] > 50 && d[i + 1] < 110 && d[i + 2] > 120 && (i / 4 / g.width) < g.height * 0.6) { best = i / 4; break; }
+          return best === null ? null : { x: (best % g.width) * 4 * innerWidth / c.width, y: Math.floor(best / g.width) * 4 * innerHeight / c.height };
+        });
+        if (p) await zoom(`zoom-car-${d === "1" ? "ca" : "ny"}-board`, p.x, p.y);
+      }
+    }
+    if (tag === "after") {
+      // A RE-PICK: flying in the plane from New York, his menu, the plane's card, California's card
+      await menu(); await settle(2); await tap('.vehCard[data-v="prop"]'); await settle(1); await tap('#screenDir .dirCard[data-d="0"]');
+      await page.evaluate(() => { const L = window.__lp; L.api.setView(true); L.api.setThrottle(true); for (let i = 0; i < 60 * 30 && L.state.phase !== "AIRBORNE"; i++) { if (L.state.canRotate) L.api.setStick(0, 1); L.update(1 / 60); } for (let i = 0; i < 120; i++) L.update(1 / 60); L.api.clearStick(); });
+      await settle(1); await shot("repick-flying");
+      await page.evaluate(() => window.__lp.openPickerAnywhere()); await settle(1);
+      await tap('.vehCard[data-v="prop"]'); await settle(1); await tap('#screenDir .dirCard[data-d="1"]');
+      await page.evaluate(() => window.__lp.api.setThrottle(false));
+      await settle(2); await shot("repick-first"); await settle(58); await shot("repick-1s");
+      // A RELAUNCH: the car in California stored, the page's restore, then a tap on the lit card
+      await page.evaluate(() => { const L = window.__lp; L.api.skipScreens(); localStorage.setItem("lp.vehicle", "car"); localStorage.setItem("lp.dir", "1"); localStorage.removeItem("lp.start"); L.lpRestoreChoice(); });
+      await settle(2); await shot("relaunch-picker");
+      await tap('.vehCard.sel'); await settle(1);
+      if (await page.evaluate(() => !document.getElementById("screenDir").classList.contains("hiddenS"))) { await shot("relaunch-places"); await tap('#screenDir .dirCard.sel'); }
+      await settle(2); await shot("relaunch-first"); await settle(58); await shot("relaunch-1s");
+      await page.evaluate(() => window.__lp.api.skipScreens());
     }
     for (const v of LONDON) {
       await menu(); await settle(2);

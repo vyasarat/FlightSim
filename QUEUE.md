@@ -101,6 +101,13 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - The vehicles' chase cameras (v253 review): every spawn is now a cut for the vehicles on the picker. The race's, the toy
   track's, the rover's and the station's own cameras (race.js, track.js, rover.js, station.js) were not looked at:
   check whether any of them eases in from far off after a teleport. PK10 walks only the picker's starts.
+- Start frames (v253 render-critic, round 2):
+  - Big olive and orange shapes stand at the top right of the yacht's start.
+  - Scenery pops in during the first second of a start.
+  - The speedboat's two-card place screen has no ringed card when nothing is stored.
+  - The default car, the truck and New York's rocket read grey on grey.
+  - The helicopter started in London is small in landscape.
+  - The London cars start on a lone strip of road.
 
 - The spawn cut (v250 review): the new framing check flies the four planes only. The helicopter's cut, the eject's
   return, the after-landing and runway's-end respawns, London's spawns and leaving dad mode are cuts now but unchecked

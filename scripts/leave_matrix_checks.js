@@ -1189,7 +1189,7 @@ async function install(cfg) {
       if (!shut && !one && String(state.dirIdx) !== saved["lp.dir"] && saved["lp.start"] !== "ldn") why.push("direction not restored");
       if (shut && (shm.chosen !== saved["lp.mission"] || state.originIdx !== shmPadAirport())) why.push("mission not restored");
       if (saved["lp.dest"] && state.dest !== saved["lp.dest"]) why.push("destination not restored");
-      if (saved["lp.start"] === "ldn" && state.originIdx !== ldn.airportIdx) why.push("London not restored");
+      if (!one && saved["lp.start"] === "ldn" && state.originIdx !== ldn.airportIdx) why.push("London not restored");   // (a one-place vehicle: its own place, above)
       if (!((L.flags.repositioned || 0) > r0)) why.push("no fresh start");
       if (!onScreen("screenVehicle")) why.push("not on the vehicles");
       step(SETTLE);

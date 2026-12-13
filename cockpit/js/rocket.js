@@ -877,7 +877,20 @@ function rocketCamera(dt) {
   // The camera steps outside for the bang: from the seat, a nose-down crash looks
   // straight into the ground and the whole fireball happens behind your head.
   if (state.viewChase || state.exploding) {
-    const fx = -Math.sin(hr), fz = -Math.cos(hr);
+    // (v253 review) THE PAD'S OWN SIDE. Behind the rocket is its heading's back, and California's rocket faces north
+    // (heading pi): its back is the pad's north side, where the strongback (7 m off) and the catch tower stand -- the
+    // chase camera rested inside the strongback and he saw a dark tower, no rocket (hidden while the camera still eased in
+    // from far off; v253's spawn cut showed it). On and just above an airport's pad the camera looks from the pad's open
+    // side (+z: the trench, the road, the hangar far off), as New York's always did; it turns round to his heading's back
+    // as he climbs (padCam.holdH to clearH above the mount), orbiting him at the same distance.
+    let az = hr;
+    const pa = !rk.onBody && typeof airports !== "undefined" ? airports.find(r => r.idx === state.originIdx) : null;
+    if (pa && pa.padX !== undefined && Math.hypot(state.x - pa.padX, state.z - pa.padZ) < RK.padCam.near) {
+      const h = state.y - (AIRPORTS[state.originIdx].elev + RK.pad.mountH);
+      const k = 1 - clamp((h - RK.padCam.holdH) / (RK.padCam.clearH - RK.padCam.holdH), 0, 1);
+      az = hr + wrapPi(0 - hr) * k;
+    }
+    const fx = -Math.sin(az), fz = -Math.cos(az);
     // beside/behind the rocket, a little toward its nose, and lifted along "up"
     camDesired.set(state.x - fx * 34 + rkAxis.x * 4 + camUp.x * 8, state.y + rkAxis.y * 4 + camUp.y * 8, state.z - fz * 34 + rkAxis.z * 4 + camUp.z * 8);
     // never inside the Moon / Mars (a camera inside a sphere sees nothing) or under the ground
