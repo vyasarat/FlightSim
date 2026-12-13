@@ -9,8 +9,9 @@ he is doing or why. A spoken Mission Control tells each act as a little story.
 - One warm, clear, friendly voice, used everywhere.
 - Generated ONCE on this Mac at build time, with ElevenLabs.
   - The key is read from the `ELEVENLABS_API_KEY` environment variable only
-    (`scripts/voice_record.py`). It needs the text_to_speech and voices_read permissions. The DFS
-    project's key is scoped to transcription and has neither.
+    (`scripts/voice_record.py`). It needs the text_to_speech and voices_read permissions. The parent
+    added both to the DFS project's key on 2026-12-12, so a run sets the variable from that key
+    file, for that one command only.
   - The key is never in the repo, in the game or on the server.
 - Small audio files ship with the game, are listed in `sw.js` ASSETS, and are cached for offline.
 - **Playback:**
@@ -30,8 +31,10 @@ he is doing or why. A spoken Mission Control tells each act as a little story.
 Pacing (the parent): each cheer lasts one to two seconds, and a short breath comes before the next
 step's line, so it never feels like non-stop talking.
 
-Voice: to be chosen by the parent from three recordings of the opening line (a warm woman, a warm man,
-a playful voice). Everything is recorded in the chosen voice.
+Voice: **Brian** (ElevenLabs premade, the warm man), chosen by the parent on 2026-12-12 from three
+recordings of the opening line. Every line of every act is recorded in it (`VOICE` in
+`scripts/voice_record.py`). The satellite act's 31 lines were recorded on 2026-12-12 with
+`voice_record.py --sat`: 794 KB in all, cheers 0.9-1.9 s, opening 9.7 s, celebration 9.2 s.
 
 **Opening**, as the act starts:
 - "Hello, pilot! This is Mission Control. Today we're taking a new satellite up to space. It will
@@ -82,4 +85,4 @@ a playful voice). Everything is recorded in the chosen voice.
 - "Lift off! Look at it go! Our satellite is in space. And look, it just sent us its very first
   picture of the Earth. You did that, pilot. Mission complete!"
 
-That is 32 lines in all, about 1,700 characters.
+That is 31 lines in all, about 1,700 characters.

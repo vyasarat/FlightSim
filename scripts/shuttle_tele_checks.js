@@ -160,7 +160,7 @@ function teInstall() {
     },
     play(o) { const out = {}; H.drive(A.playGen(o || {}, out)); return out; },
     // a step staged and its camera come (the targets drawn)
-    stage(n, chase) { A.toOrbit({ chase }); if (n > 1) shmTelStage(n); H.tick(30); H.until(() => sh.m.camOff <= TUNE.shuttle.mission.tele.cam.settle, 8); H.tick(2); },
+    stage(n, chase) { A.toOrbit({ chase }); if (n > 1) shmTelStage(n); H.tick(30); H.until(() => !shmCamFar(sh.m, TUNE.shuttle.mission.tele.cam.settle), 8)   /* (v244 EDITED: the game's own "come", which now also waits for settleK) */; H.tick(2); },
     // how many of the astronaut's vertices are inside the telescope's body (its equipment section, band and tube)
     astroIn() {
       const B = shm.built.telescope, S = TUNE.shuttle.mission.tele.scope; if (!B.astro.visible || !B.tel.visible) return 0;
@@ -702,7 +702,7 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
         }
         if (tSharp >= 0) { out.hold = +(m.T - tSharp).toFixed(2); s1 = B().pic.scale.x; out.grow = +(s1 / Math.max(1e-9, s0)).toFixed(3); }
         // 2. the gallery: a tap OFF the picture shows nothing; each tap on it exactly one more, a new picture each
-        H.until(() => m.camOff <= K.cam.settle, 6); H.tick(2);
+        H.until(() => !shmCamFar(m, K.cam.settle), 6); H.tick(2);
         out.pics = (B().gallery || []).length; out.distinct = new Set((B().gallery || []).map(t => t.uuid)).size;
         { const g0 = m.gal; H.down(6, innerHeight - 6); H.tick(2); H.up(); H.tick(3); out.offTap = m.gal === g0; }
         const seen = new Set();

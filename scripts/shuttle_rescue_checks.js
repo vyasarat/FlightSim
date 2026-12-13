@@ -174,7 +174,7 @@ function rsInstall() {
     },
     play(o) { const out = {}; H.drive(A.playGen(o || {}, out)); return out; },
     // a step staged (the ending `choice` for the last two) and its camera come (the targets drawn)
-    stage(n, chase, choice) { A.toOrbit({ chase }); if (n > 1) shmResStage(n, choice || "home"); H.tick(30); H.until(() => sh.m.camOff <= TUNE.shuttle.mission.rescue.cam.settle, 8); H.tick(2); },
+    stage(n, chase, choice) { A.toOrbit({ chase }); if (n > 1) shmResStage(n, choice || "home"); H.tick(30); H.until(() => !shmCamFar(sh.m, TUNE.shuttle.mission.rescue.cam.settle), 8)   /* (v244 EDITED: the game's own "come", which now also waits for settleK) */; H.tick(2); },
     // how many of the astronaut's vertices are inside the satellite's body (its box, wings and cone) or the booster's
     astroIn() {
       const B = shm.built.rescue, S = TUNE.shuttle.mission.rescue.sat; if (!B.astro.visible) return 0;

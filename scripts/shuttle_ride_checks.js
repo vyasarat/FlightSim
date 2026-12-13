@@ -160,7 +160,7 @@ function jrInstall() {
     },
     play(o) { const out = {}; H.drive(A.playGen(o || {}, out)); return out; },
     // a step staged and its camera come (the targets drawn)
-    stage(n, chase) { A.toOrbit({ chase }); if (n > 1) shmJetStage(n); H.tick(30); H.until(() => shmJetDoors(sh.m) >= 1, 4); H.until(() => sh.m.camOff <= TUNE.shuttle.mission.ride.cam.settle, 8); H.tick(2); },
+    stage(n, chase) { A.toOrbit({ chase }); if (n > 1) shmJetStage(n); H.tick(30); H.until(() => shmJetDoors(sh.m) >= 1, 4); H.until(() => !shmCamFar(sh.m, TUNE.shuttle.mission.ride.cam.settle), 8)   /* (v244 EDITED: the game's own "come", which now also waits for settleK) */; H.tick(2); },
     // the thing a tap or a hold works on (its mesh), by step
     subject(key) {
       const B = shm.built.jetride, m = sh.m;
@@ -671,7 +671,7 @@ module.exports = async function shuttleRideChecks({ newPage, check, beat }) {
         for (let f = 0; f < 60 * 400; f++) {
           const v = g.next(); if (v.done) break; H.apply(v.value); L.update(1 / 60);
           if (sh.m !== m || m.k.fin || m.step === "home" || !(state.viewChase ? shm.camW > 0.99 : shmAftView())) continue;
-          if (m.camOff > TUNE.shuttle.mission.ride.cam.settle) continue;   // (the camera on its way to the step's framing)
+          if (shmCamFar(m, TUNE.shuttle.mission.ride.cam.settle)) continue;   // (the camera on its way to the step's framing)
           if (shmJetDoors(m) < 1) continue;   // (the act's opening beat: the bay doors opening over the astronaut, nothing to touch)
           if (f % 5) continue;
           out.frames++;

@@ -37,3 +37,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   the star, and taps the telescope's gallery through to Saturn twice.
 - v243: he picks the jetpack ride again straight after it ends, laughs at the pilot waving back
   and the loop, and says "the sun!" at the sunrise.
+- v244: he finds every drag without help: nothing he must touch is ever off the edge or under the
+  strip, a button or the dials, and a thing he drops astray is still there to pick up.

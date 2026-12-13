@@ -5,41 +5,23 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## His requests
 
-00. **FIRST, before anything else ships: everything he must touch is on screen and clear**
-    (playtest 2026-12-12, on the iPad).
-    - The bugs:
-      - In some steps the thing to drag sits in the top right, off the edge or under the strip
-        or the buttons.
-      - One was covered by the fly-home button.
-    - Fix the cause, in the kit: each step's camera frames every target and its destination fully
-      on screen, with a margin, clear of every button, the picture strip and the dials. Where it
-      can't, move the object or the button.
-    - One check walks every step of every act and the big flight:
-      - on iPad portrait and landscape, chase and seat;
-      - at each step's start and all through the drag.
-    - Run the check on the live acts, list what it catches, fix it all, and ship it as its own
-      release today. v244 waits behind it.
-0. **Mission Control's voice: the satellite act first** (playtest 2026-12-12; starts after v244
-   ships). He follows the steps without knowing what or why. Full brief and script in `VOICE.md`.
-   - Record only the script the parent approved, with one voice.
-   - Ship it, then STOP. The parent watches him play before the other acts and the big flight.
-
-1. **The shuttle's acts** (from "longer?", 2026-12-07; the parent's plan 2026-12-09). Each act is
-   brisk: about 2 minutes, about ten steps, no held pull over about 5 s. One release each, in this
-   order:
-   - [ ] **The big flight.** 3 or 4 different acts chained with a short steering leg between
-     them, plus a "big flight" card choosing acts he did not do last time.
-   - [ ] **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
+1. **Mission Control's voice on the satellite act** (playtest 2026-12-12; the script and rules are
+   in `VOICE.md`).
+   - The parent chose Brian. All 31 lines are recorded, in `reference/voice-sat/`.
+   - Ship it as its own release as v245. Then STOP until the parent has watched
+     him play it.
+2. **The art sprint** (the whole brief is in `ART.md`).
+   - First the `?bench=1` iPad measuring page, which the parent photographs.
+   - Then the New York runway slice.
+3. **Back to the missions**.
+   - **The big flight** (now v246 or later): it stays parked on branch `big-flight` until then. Its fix round
+     is 3/4 done: BG12 still sees 0.28 of the orbiter hidden at the start of the leg after the
+     satellite, a carried-over state still to find. It must pass `touch_reach_checks`.
+   - **The voice on the other acts** and the big flight, after the parent has watched him play
+     the satellite with it.
+   - **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
      parent places them (ask then).
-2. **Art sprint** (the parent, 2026-12-12; the whole brief is in `ART.md`). Right after the
-   jetpack ride and the big flight, ahead of the patches. Make it look toy-like, warm and rich
-   without losing readability, on r128 with no build step.
-   - Step 1: a `?bench=1` page measured on the real iPad, which the parent photographs. It sets
-     every rendering rule.
-   - Step 2: the New York runway slice, in ten one-commit steps with before and after pictures.
-   - Then day / dusk / night next to `reference/look-target.png`. Roll it across the world one
-     place per release, only if the parent says it is clearly better.
-3. **PARKED: rescues with his other vehicles** (the parent, 2026-12-12). Don't start until the
+4. **PARKED: rescues with his other vehicles** (the parent, 2026-12-12). Don't start until the
    parent says how the shuttle's satellite rescue (v242) went with him. Same act format: about
    2 minutes, about ten brisk steps, a big payoff, nobody ever hurt.
    - The helicopter winches a climber off a peak, or lifts a broken-down car.
@@ -49,8 +31,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Process (small; next to whatever is in flight)
 
-- A TUNE change's `gate --run` took 25.3 min in v242, over the 20 min target, because
-  race_track_checks' fast tier alone is 17.4 min. Move more of it to the nightly or split it.
+- The rescue's fast tier is 15.2 min, the long pole of `gate --run`: v244 ran 20.6 min, over the
+  20-min target. Trim it. (race_track's was trimmed in v243: 10.6 → 5.0 min.)
 
 ## After his requests (only when nothing from him is waiting; the parent, 2026-12-12)
 
@@ -155,7 +137,14 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   - The ghost hand's trail is level while the rail climbs.
   - The way home from where a flight ends is unchecked.
   - The rescue's acts strip is clipped at the right in portrait.
-- Process: v244's `gate --run` took 20.5 min. Trim the rescue's fast tier (13.8 min).
+- The reach (v244 review):
+  - No act acts on a failed `mkReachFit` (it returns false; "the act moves the thing instead" is
+    not done). The ladder's assist still finishes the step.
+  - The keep holds a carried thing 48+32 px inside the safe rect, while a socket may sit 48+8 px
+    in; the drop relies on each act's snap radius.
+  - The ride's cities are placed again on each refit: check that a lit one never moves.
+  - The tap ripple's pop (up to 1.6x the ring) is not measured.
+  - The dock's module framing is noticeably wider; the satellite's cues now wait for its camera.
 - Every act: the open payload door renders pure black over large areas.
 - The rescue's cover check `hidPx` (RS15, JR15) draws front faces only, so a thin door seen from
   behind hides nothing to it. JR20 draws both faces; bring RS15 in line.

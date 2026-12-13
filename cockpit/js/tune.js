@@ -1817,6 +1817,21 @@ const TUNE = {
         // clear of his target and the thing he holds (and of the strip and the dash); else the clearest; smaller, by
         // `shrink`, only where nothing is clear at its own size
         place: { xs: [0.5, 0.25, 0.75, 0.12, 0.88], ys: [0.22, 0.36, 0.5, 0.64, 0.78, 0, 0.92], shrink: [1, 0.8, 0.65] },
+        // (v244, the parent from his playtest: "everything he must touch is on screen and clear") THE REACH: the safe rect
+        // is the screen less `margin` px on every side and less every control shown (the buttons, the strip, the dials,
+        // the cockpit's frame), measured from the live page; each step's camera is corrected (turned where it stands, so
+        // nothing passes in front of anything else, and pulled back along its look) until every target with its touch radius, its track and where it goes sit in
+        // it, in at most `passes` measured tries; a step whose points move out of it is framed again only with no finger
+        // down, at most `refits` times a step; a thing he carries is held inside it (its middle a touch radius and
+        // `keepPad` px in: its carry is measured a frame ahead of where it is drawn, and the camera may still come a few px
+        // after he lets go -- reframed at once where he left it, the camera easing between two framings that both hold
+        // it, up to ~25 px on the iPad upright); a fit lands `slack` px inside the rect, so the camera's last 2% and the next frame's rounding never ask for a refit)
+        // (`settleK`: a step's targets first wait until its camera is within this share of its own distance, as well as its act's
+        // `cam.settle` metres; inside `cam.settle` the camera eases its last part in `tail` of its usual time, so the
+        // wait is hardly longer; a step is framed again only once its camera is within `refitK` of its distance, all but
+        // come: framed again sooner, the few px it still had to come were taken for a step out of the rect; a pull along a
+        // path of several legs is framed for the whole way still to go, `pathN` points of it, his touch radius each)
+        reach: { margin: 24, passes: 10, grow: 1.04, refits: 3, keepPad: 32, slack: 8, settleK: 0.02, refitK: 0.004, tail: 0.35, pathN: 24 },
       },
       // v239: THE SATELLITE, REBUILT LONG (shuttlemission.js), ten steps. Raw metres (the orbiter's frame) unless named.
       sat: {
@@ -1901,7 +1916,7 @@ const TUNE = {
         // (on the house, `offOut`)
         // (`pulse`: the ring's breathing, a share of its size at `pulseRate` rad/s, until he is in)
         // (v239 r5, the parent's briskS: `rate` 1.7, a full drag in 4.3 s -- was 0.9, 8.0 s)
-        back: { lat: 7, fore: 9, rate: 1.7, ringR: 4.2, rIn: 1.8, assist: 4, pay: 2.0, offOut: 0.6, undockT: 2.5, tube: 0.18, edge: 0.07, pulse: 0.06, pulseRate: 6 },
+        back: { lat: 7, fore: 9, rate: 1.7, ringR: 4.2, rIn: 1.8, assist: 4, pay: 2.0, offOut: 0.6, undockT: 2.5, tube: 0.18, edge: 0.07, pulse: 0.06, pulseRate: 6, reachN: 16 },   // (v244 `reachN`: points round the ring the reach frames)
         // 10 BOOSTER: a finger held on the satellite counts 3-2-1 (the launch's law: let go and it stands down, the next
         // hold starts from 3) at one digit every `beat` s; at its end the booster lights and it climbs `climb` m over
         // `climbT` to a star, and the picture arrives on the bay's control screen. `pay`: the climb and the picture held
@@ -2049,7 +2064,8 @@ const TUNE = {
         // within `pad` m of that line; within `snapR` m (or drawn within `snapK` of a touch radius) it snaps on to the
         // berth over `snapT`. Payoff: docked to the berth, a clunk, the arm stowed (`stowT`)
         // (`pole`: the side its elbow bends to while out of its stow -- blended in over `poleD` m of the hand from home)
-        module: { pole: [-1, 0.15, 0], poleD: 3, r: 1.25, h: 3.2, bay: [0.6, 3.9, 4.5], grip: 1.5, grabT: 2.2, rate: 4.0, pad: 1.5, snapR: 1.6, snapK: 0.6, snapT: 0.6, assist: 5, pay: 2.0, stowT: 2.0,
+        // (v244, the reach: the route framed at `reachN` points, the hand `handR` m and the module at their size)
+        module: { reachN: 12, handR: 0.7, pole: [-1, 0.15, 0], poleD: 3, r: 1.25, h: 3.2, bay: [0.6, 3.9, 4.5], grip: 1.5, grabT: 2.2, rate: 4.0, pad: 1.5, snapR: 1.6, snapK: 0.6, snapT: 0.6, assist: 5, pay: 2.0, stowT: 2.0,
                   // (v240 r2, the critic: the berth lost against the docking ring) its ring `berthR` of the module's radius,
                   // `berthTube` m thick, warning yellow
                   berthR: 1.75, berthTube: 0.3 },
