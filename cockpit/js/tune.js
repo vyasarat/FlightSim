@@ -4104,6 +4104,19 @@ const TUNE = {
     },
   },
 
+  // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
+  // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).
+  look: {
+    backLayer: 5,
+    back: { near: 10, far: 40000 },       // the sky dome (3000), the sun (2400), the Moon and Mars (to ~13 km)
+    spaceAt: 0.3,                         // state.spaceF above this: space (the old far plane's own switch)
+    groundAgl: 120,                       // the camera below this over the ground or sea: ground, else flight
+    bodyNear: 2000,                       // within this of a body's surface, the body is the world's (he lands on it)
+    ground: { near: [0.6, 2.5], nearFrac: 0.25, far: 4000 },
+    flight: { near: [0.6, 6], nearFrac: 0.25, far: 6000 },
+    space:  { near: [0.6, 0.6], nearFrac: 0, far: 6000 },
+    body:   { near: [0.6, 0.6], nearFrac: 0, far: 6000 },
+  },
   vehicleColors: {
     prop:             ["#e0483e", "#f2f4f7"],
     helicopter:       ["#20a39e", "#f2f4f7"],

@@ -433,7 +433,7 @@ function frame(now) {
   if (window.__benchFrame) { window.__benchFrame(now); return; }
   try {
     update(dt);
-    if (!(window.__lp && window.__lp.noRender)) renderer.render(scene, camera);
+    if (!(window.__lp && window.__lp.noRender)) { if (LOOK.isNew) lookRender(); else renderer.render(scene, camera); }   // (v248) ?look=new: look.js draws
     if (state.photoPending) {
       // grab the frame we just drew (still in the buffer until the next clear)
       state.photoPending = false;

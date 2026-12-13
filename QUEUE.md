@@ -12,6 +12,17 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
      after pictures. It sits behind a hidden switch (`?look=new`), so his game is unchanged until the
      parent has seen it at day, dusk and night and said it is clearly better. Bloom (step 10)
      waits for the bench photo.
+   - Step 1 (depth) shipped in v248. Notes for the later steps, all under `?look=new`:
+     - the near plane in chase (up to 2.5 m on the ground, 6 m in flight) can cut open things
+       close to the camera;
+     - far is 6000 in space against the game's 18000: fog-free things between (the Earth's ball
+       from high orbit, a far station) vanish;
+     - the game's own far switch still runs, so there are two owners of far;
+     - the back layer is set once, and a body's children are reset to layer 0;
+     - render motion frames for flicker, the city's roofs close up, the sun behind a cloud, the
+       climb into space, the orbit seat, and the other phases' near/far (a car, a boat, the
+       station, landing on the Moon);
+     - faint ground marks still show through the Earth from orbit.
 2. **Back to the missions**.
    - **The big flight** (after the art sprint): it stays parked on branch `big-flight` until then. Its fix round
      is 3/4 done: BG12 still sees 0.28 of the orbiter hidden at the start of the leg after the
@@ -31,6 +42,10 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 - The rescue's fast tier is 15.2 min, the long pole of `gate --run`: v244 ran 20.6 min, over the
   20-min target. Trim it. (race_track's was trimmed in v243: 10.6 → 5.0 min.)
+
+- Three reviews in a row had to warn that a new file left out of the commit would 404 in ASSETS
+  (a black screen, or the install failing). Add a gate rule for commit time: every ASSETS path
+  and every script tag must be tracked or staged.
 
 ## After his requests (only when nothing from him is waiting; the parent, 2026-12-12)
 
