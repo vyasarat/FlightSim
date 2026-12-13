@@ -46,3 +46,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   can say why he opens the doors (so the satellite can get out) and what the satellite is for.
 - v247: he picks a mission by its card's picture without trying the others first, says its name
   along with Mission Control, and in the dock, telescope, rescue or ride can say what he is doing and why.
+- v250: after picking his plane again from the menu in chase, he sees it waiting on the runway at once, never a
+  swoop with it gone under the dials.

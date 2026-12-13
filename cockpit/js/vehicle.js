@@ -375,7 +375,17 @@ function shakeNow() {
   return Math.min(C.shakeCap, Math.pow(clamp(shakeAmp, 0, 1), C.shakeGamma) + rumble);
 }
 
+// (v250) A SPAWN IS A CUT. spawnForTakeoff counts each one (flags.repositioned): a direction card, a re-pick from the
+// menu, a relaunch, the eject's return, the runway's end. The world itself changes there, so the chase camera goes
+// straight to its own spot behind him on that first frame instead of easing in from wherever he was: from a re-pick
+// in flight it swept in along a straight line and, coming over him, hid the plane under the dials for up to half a
+// second (v249's posed take-off picture was that sweep). A bang's restore is no spawn -- he comes back where it
+// happened -- and keeps the ease; so does all flying. Read at the top, whatever the view, so a spawn in the seat is not
+// a cut later when he presses the view button (that eases out of the seat as ever).
+let camSpawnSeen = -1;
 function applyCamera(dt) {
+  const cut = flags.repositioned !== camSpawnSeen;
+  camSpawnSeen = flags.repositioned;
   // The vehicle's own camera, from the contract (js/vehicles.js). It answers no
   // for the aircraft -- the plane's two views are the shared ones below, and the
   // helicopter's chase branch lives inside them.
@@ -385,10 +395,10 @@ function applyCamera(dt) {
     const rope = toyWorld.magnet.visible ? toyWorld.cableLength || TW.playground.cable : 0;
     const fx = -Math.sin(state.heading), fz = -Math.cos(state.heading);
     camDesired.set(state.x - fx * (H.cameraBack + rope * H.cameraRopeLook), state.y + H.cameraHeight, state.z - fz * (H.cameraBack + rope * H.cameraRopeLook));
-    camera.position.lerp(camDesired, 1 - Math.exp(-H.cameraResponse * dt));
+    if (cut) camera.position.copy(camDesired); else camera.position.lerp(camDesired, 1 - Math.exp(-H.cameraResponse * dt));
     const yard = twNearYard();
     const aimY = yard ? Math.min(state.y - rope * H.cameraRopeLook, Math.max(yard.y + 10, state.y - H.cameraGroundLook)) : state.y - rope * H.cameraRopeLook;
-    if (heli.cameraY === null) heli.cameraY = aimY;
+    if (heli.cameraY === null || cut) heli.cameraY = aimY;
     heli.cameraY += (aimY - heli.cameraY) * (1 - Math.exp(-H.cameraAimResponse * dt));
     heli.cameraAhead += ((yard ? 0 : H.cameraLookAhead) - heli.cameraAhead) * (1 - Math.exp(-H.cameraAimResponse * dt));
     lookV.set(state.x + fx * heli.cameraAhead, heli.cameraY, state.z + fz * heli.cameraAhead);
@@ -402,7 +412,7 @@ function applyCamera(dt) {
     camDesired.set(state.x - fx * 30 * vs, state.y + 11 * vs + 3 + bob + feel.settle, state.z - fz * 30 * vs);
     // A little positional lag makes banks feel heavy; the camera also leans a
     // fraction of the bank so a turn reads as a turn.
-    camera.position.lerp(camDesired, Math.min(1, 4 * dt));
+    if (cut) camera.position.copy(camDesired); else camera.position.lerp(camDesired, Math.min(1, 4 * dt));
     lookV.set(state.x + fx * 26, state.y + 2 - feel.nod * 0.5, state.z + fz * 26);
     camera.lookAt(lookV);
     camera.rotateZ(-state.bank * DEG * C.leanBank);

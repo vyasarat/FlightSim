@@ -239,4 +239,141 @@ module.exports = async function ({ newPage, check: report }) {
 
   check("FLIGHT audit: no page errors", errors.length === 0, errors.slice(0, 3));
   await ctx.close();
+
+  // ---- (v250) CHASE FRAMING ON THE RUNWAY. The art slice's posed take-off (look_checks' lookScene, v248/v249) showed only
+  // the plane's red nose over the dials; in his game it never does. Got there as he gets there -- the plane, its runway,
+  // the seat, then his view button (a real press) -- and two seconds on, the throttle held: at the roll's start, through
+  // the roll and the rotation (a full pull) to a second after lift-off, at least AF_MIN of the plane's drawn box is on
+  // screen above the dials panel's top (#dash, read live from the DOM), every plane, the iPad both ways. And the measure
+  // is seen to work: the v249 picture's own camera (eased in from 6.6 km off, still 16 m behind him) IS found (< AF_MIN).
+  const AF_MIN = 0.8, AF_JUMP = 8;
+  for (const [w, h] of [[1024, 768], [820, 1180]]) {
+    const { ctx: c2, page: p2, errors: e2 } = await newPage(w, h);
+    const out = {};
+    for (const key of ["prop", "fighter", "airlinerDelta", "airlinerEmirates"]) {
+      await p2.evaluate(key => {
+        const L = window.__lp;
+        L.api.skipScreens(); L.api.clearStick(); L.api.setThrottle(false);
+        L.api.setVehicle(key); L.api.setView(false); L.api.placeOnRunway();
+        for (let i = 0; i < 30; i++) L.update(1 / 60);
+        // his share of the box above the dials: the drawn meshes' world box, its 8 corners projected
+        window.__afShare = () => {
+          const m = L.vehicleModel; if (!m || !m.visible) return 0;
+          m.updateMatrixWorld(true); camera.updateMatrixWorld();
+          const box = new THREE.Box3(), b = new THREE.Box3();
+          m.traverseVisible(o => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(b); } });
+          if (box.isEmpty()) return 0;
+          const W = innerWidth, H = innerHeight, top = document.getElementById("dash").getBoundingClientRect().top;
+          let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, behind = false;
+          for (let i = 0; i < 8; i++) {
+            const p = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+            if (p.z > 1) behind = true;
+            const sx = (p.x + 1) / 2 * W, sy = (1 - p.y) / 2 * H;
+            x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+          }
+          if (behind) return 0;
+          const vis = Math.max(0, Math.min(x1, W) - Math.max(x0, 0)) * Math.max(0, Math.min(y1, top) - Math.max(y0, 0));
+          return vis / Math.max(1, (x1 - x0) * (y1 - y0));
+        };
+      }, key);
+      // his view button, pressed as he presses it
+      const vb = await p2.evaluate(() => { const r = document.getElementById("viewBtn").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      await p2.mouse.click(vb.x, vb.y);
+      out[key] = await p2.evaluate(() => {
+        const L = window.__lp, st = L.state, s = [];
+        if (!st.viewChase) return { chase: false };
+        for (let i = 0; i < 120; i++) L.update(1 / 60);
+        const take = tag => s.push({ tag, phase: st.phase, v: +st.speed.toFixed(1), share: +window.__afShare().toFixed(2) });
+        L.api.setThrottle(true);
+        for (let i = 0; i < 15; i++) L.update(1 / 60);
+        take("rollStart");
+        for (let n = 0; n < 60 * 20 && !st.canRotate; n++) { L.update(1 / 60); if (n % 30 === 29) take("roll"); }
+        take("rotate");
+        L.api.setStick(0, 1);
+        let air = -1;
+        for (let n = 0; n < 60 * 6 && air < 60; n++) { L.update(1 / 60); if (st.phase === "AIRBORNE") air++; if (n % 6 === 5) take(st.phase === "AIRBORNE" ? "climb" : "rotation"); }
+        L.api.clearStick(); L.api.setThrottle(false);
+        const min = s.reduce((a, q) => q.share < a.share ? q : a, s[0]);
+        // flying on, for the re-pick below: up and away along the runway, hands off
+        window.__afFly = secs => {
+          L.api.setThrottle(true);
+          for (let n = 0; n < 60 * 25 && st.phase !== "AIRBORNE"; n++) { if (st.canRotate) L.api.setStick(0, 1); L.update(1 / 60); }
+          for (let n = 0; n < 60; n++) L.update(1 / 60);
+          L.api.clearStick();
+          for (let n = 0; n < 60 * secs; n++) L.update(1 / 60);
+          L.api.setThrottle(false);
+          return { phase: st.phase, x: Math.round(st.x), y: Math.round(st.y), z: Math.round(st.z) };
+        };
+        return { chase: true, n: s.length, airborne: air >= 0, min, first: s[0] };
+      });
+      // THE RE-PICK (v250): flying in chase, his menu button, the same plane's card, a direction card -- the same coast
+      // (New York again, dir 0) and then the other (dir 1, California, 7.8 km off). From the spawn on, every frame for
+      // 3 s, at least AF_MIN of the plane above the dials: no sweep of the chase camera in from where he was
+      const tapSel = async sel => {
+        const r = await p2.evaluate(sel => { const e = document.querySelector(sel); if (!e) return null; e.scrollIntoView({ block: "center", inline: "center" }); const b = e.getBoundingClientRect(); return b.width ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : null; }, sel);
+        if (r) await p2.mouse.click(r.x, r.y);
+        return !!r;
+      };
+      out[key].repick = {};
+      for (const dir of [0, 1]) {
+        const flew = await p2.evaluate(() => window.__afFly(8));
+        const taps = [await tapSel("#menuBtn")];
+        await p2.evaluate(() => { for (let i = 0; i < 10; i++) window.__lp.update(1 / 60); });
+        taps.push(await tapSel(`.vehCard[data-v="${key}"]`));
+        await p2.evaluate(() => { for (let i = 0; i < 5; i++) window.__lp.update(1 / 60); });
+        const rep0 = await p2.evaluate(() => window.__lp.flags.repositioned);
+        taps.push(await tapSel(`.dirCard[data-d="${dir}"]`));
+        out[key].repick["dir" + dir] = await p2.evaluate(([rep0, flew, taps]) => {
+          const L = window.__lp, st = L.state;
+          const spawned = L.flags.repositioned > rep0, chase = st.viewChase, from = Math.round(Math.hypot(flew.x - st.x, flew.z - st.z));
+          let min = 1, minAt = -1;
+          for (let f = 0; f < 180; f++) { L.update(1 / 60); const sh = window.__afShare(); if (sh < min) { min = sh; minAt = f; } }
+          return { taps, spawned, chase, from, origin: st.originIdx, min: +min.toFixed(2), minAt };
+        }, [rep0, flew, taps]);
+      }
+    }
+    // the planted case: the v249 picture's camera -- eased in from the world's origin (6.6 km) for 90 frames, no spawn
+    out.planted = await p2.evaluate(() => {
+      const L = window.__lp, st = L.state;
+      L.api.setVehicle("prop"); L.api.setView(true); L.api.placeOnRunway(); L.update(1 / 60);
+      camera.position.set(0, 0, 0);
+      for (let i = 0; i < 90; i++) L.update(1 / 60);
+      const share = +window.__afShare().toFixed(2), back = +(camera.position.z - st.z).toFixed(1);
+      return { share, back };
+    });
+    // A BANG AND ITS RESTORE in chase (prop): low over the country off the runway, nose down into the ground. The restore
+    // is no spawn (he comes back where it happened): the chase camera never jumps -- no frame's step over AF_JUMP m --
+    // and from half a second after he is whole again, at least AF_MIN of him above the dials, every frame for 2 s
+    out.bang = await p2.evaluate(AF_JUMP => {
+      const L = window.__lp, st = L.state;
+      L.api.setVehicle("prop"); L.api.setView(true); L.api.placeOnRunway();
+      for (let i = 0; i < 30; i++) L.update(1 / 60);
+      L.api.teleportAirborne(1500, 600, 30, 0);
+      for (let i = 0; i < 150; i++) L.update(1 / 60);
+      const rep0 = L.flags.repositioned;
+      L.api.setStick(0, -1);
+      let n = 0, banged = false;
+      const prev = camera.position.clone();
+      let maxStep = 0, maxStepAt = "";
+      const stepNow = tag => { const d = camera.position.distanceTo(prev); if (d > maxStep) { maxStep = d; maxStepAt = tag; } prev.copy(camera.position); };
+      for (; n < 60 * 15 && !st.exploding; n++) { L.update(1 / 60); stepNow("dive"); }
+      banged = st.exploding; L.api.clearStick();
+      for (let k = 0; k < 60 * 6 && st.exploding; k++) { L.update(1 / 60); stepNow("pieces"); }
+      const whole = !st.exploding;
+      let min = 1, minAt = -1;
+      for (let f = 0; f < 150; f++) { L.update(1 / 60); stepNow("restored"); if (f >= 30) { const sh = window.__afShare(); if (sh < min) { min = sh; minAt = f; } } }
+      return { banged, whole, spawn: L.flags.repositioned !== rep0, maxStep: +maxStep.toFixed(2), maxStepAt, min: +min.toFixed(2), minAt, chase: st.viewChase };
+    }, AF_JUMP);
+    const vp = `${w}x${h}`, planes = ["prop", "fighter", "airlinerDelta", "airlinerEmirates"];
+    check(`chase framing (v250): on the runway in chase -- got there by the seat and his view button -- at the roll's start, through the roll and the rotation to a second after lift-off, at least ${AF_MIN * 100}% of the plane's drawn box is on screen above the dials (#dash's top, live), every plane, ${vp}; the v249 posed picture's camera IS found`,
+      planes.every(k => out[k].chase && out[k].airborne && out[k].n > 8 && out[k].min.share >= AF_MIN) && out.planted.share < AF_MIN,
+      { vp, ...Object.fromEntries(planes.map(k => [k, out[k].min ? { min: out[k].min, first: out[k].first, n: out[k].n } : out[k]])), planted: out.planted });
+    check(`chase framing (v250): a re-pick in chase -- flying, his menu button, the plane's card, a direction card (the same coast and the other) -- puts the chase camera on its spot: from the spawn on, every frame for 3 s, at least ${AF_MIN * 100}% of the plane above the dials, every plane, ${vp}`,
+      planes.every(k => out[k].repick && ["dir0", "dir1"].every(d => { const r = out[k].repick[d]; return r && r.taps.every(Boolean) && r.spawned && r.chase && r.min >= AF_MIN; })),
+      { vp, ...Object.fromEntries(planes.map(k => [k, out[k].repick])) });
+    check(`chase framing (v250): a bang and its restore in chase never jump the camera (no frame's step over ${AF_JUMP} m), the restore is no spawn, and from 0.5 s after he is whole, every frame for 2 s, at least ${AF_MIN * 100}% of him above the dials, ${vp}`,
+      out.bang.banged && out.bang.whole && !out.bang.spawn && out.bang.chase && out.bang.maxStep <= AF_JUMP && out.bang.min >= AF_MIN, { vp, ...out.bang });
+    check(`chase framing (v250): no page errors, ${vp}`, e2.length === 0, e2.slice(0, 3));
+    await c2.close();
+  }
 };
