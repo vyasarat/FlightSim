@@ -131,7 +131,7 @@ function jrInstall() {
           let x = b.x + jit(0.3), y = b.y + jit(0.3);
           yield D(x, y); rec.touches++;
           for (let n = 0; left() && !over() && n < 60 * 20; n++) {
-            const s = H.px(shmShipW(shmJetSockApp(new V()), new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
+            const s = H.px(shmJetToolSeatW(m, i, new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
             if (dd < 6) break;
             const st = Math.min(o.speed, dd); x = cx(x + dx / dd * st + jit(0.3)); y = cy(y + dy / dd * st + jit(0.3));
             yield Mv(x, y);

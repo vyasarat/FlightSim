@@ -13,7 +13,7 @@ text_to_speech and voices_read permissions.
   python3 scripts/voice_record.py --acts [names cheers dock telescope rescue jetride]
       Every `### act <key>` section of VOICE.md (the file is the script), to reference/voice-<key>/.
       (v252) `cheers` is the cheers' section: every act's cheers, the general ones and "so proud", shared by the acts
-      (cockpit/audio/voice/cheers/). The satellite's old eight (sat/cheer1-8, below in SAT) are no longer used.
+      (cockpit/audio/voice/cheers/). (The satellite's own cheers are its cheers there, like every act's.)
 """
 import json, os, sys, urllib.request, urllib.error
 
@@ -80,9 +80,6 @@ SAT = [("open", OPENING)] + [(f"step{i + 1}", t) for i, t in enumerate([
     "It's ready! Hold the hand to let go, and it floats free.",
     "Its rocket is about to fire, so let's give it room. Move the shuttle back into the ring, nice and safe.",
     "Time to light its rocket and send it up high! Hold your finger on it, for three, two, one.",
-])] + [(f"cheer{i + 1}", t) for i, t in enumerate([
-    "Great job!", "You did it!", "Perfect!", "Well done, pilot!", "Wow, nice flying!", "That's it!", "Brilliant!",
-    "Mission Control is so proud!",
 ])] + [(f"hint{i + 1}", t) for i, t in enumerate([
     "Put your finger down anywhere, and hold it there.",
     "Just tap a satellite. Any one you like.",

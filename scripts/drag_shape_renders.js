@@ -17,12 +17,16 @@ const { dsInstall, judgeShape } = require("./drag_shape_checks.js");
 
 const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v252", "drag", "after"));
 const ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
+// --drop: one render per step of the moment after a correct drop -- its things before put in, the last carried by a real
+// finger drag and let go on its outline's middle, seated, its outline gone (the iPad landscape from the seat, portrait in chase)
+const DROP = process.argv.includes("--drop");
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const port = +(process.env.PORT || 8197), srv = serve(path.join(__dirname, ".."), port), browser = await launch();
   const facts = [];
-  for (const [W, Hh] of [[1024, 768], [820, 1180]]) for (const chase of [false, true]) {
+  const VIEWS = DROP ? [[1024, 768, false], [820, 1180, true]] : [[1024, 768, false], [1024, 768, true], [820, 1180, false], [820, 1180, true]];
+  for (const [W, Hh, chase] of VIEWS) {
     const errors = [];
     const page = await openGame(browser, port, { width: W, height: Hh, errors });
     await page.evaluate(() => window.__lp.api.skipScreens());
@@ -35,6 +39,18 @@ const ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
       const b = await page.evaluate(([id, c]) => window.__dsH.begin(id, c), [id, chase]);
       if (!b.ok) { facts.push(`ERR  ${id} ${W}x${Hh} ${chase ? "chase" : "seat"}: ${JSON.stringify(b)}`); continue; }
       const n = await page.evaluate((id) => window.__dsH.STEPS[id].things || 1, id);
+      if (DROP) {
+        if (id === "satellite.reach") continue;
+        for (let t = 0; t + 1 < n; t++) await page.evaluate((id) => window.__dsH.put(id), id);
+        const d = await page.evaluate((id) => window.__dsH.drop(id, "mid", true), id);
+        const cue = await page.evaluate(() => { const g = document.getElementById("mkCueTo"); return !!g && !g.classList.contains("mkHidden") && getComputedStyle(g).display !== "none"; });
+        await page.evaluate(() => { const e = document.getElementById("flash"); e.style.transition = "none"; e.classList.remove("on"); window.__paint(); });
+        const name = `${id.replace(".", "_")}_drop_${W}x${Hh}_${chase ? "chase" : "seat"}`;
+        await page.screenshot({ path: path.join(OUT, name + ".png"), timeout: 180000 });
+        facts.push(`${d.took && d.inNow && !cue ? "OK  " : "FAIL"} ${name}: let go at ${JSON.stringify(d.to)} (outline middle ${JSON.stringify(d.centre)}), went in ${!!d.took}, seated ${!!d.inNow}, outline shown after ${cue}${d.err ? " ERR " + d.err : ""}`);
+        console.log(facts[facts.length - 1]);
+        continue;
+      }
       for (let t = 0; t < n; t++) {
         const r = await page.evaluate((id) => window.__dsH.measure(id), id);
         await page.evaluate(() => { const e = document.getElementById("flash"); e.style.transition = "none"; e.classList.remove("on"); window.__paint(); });

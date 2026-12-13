@@ -42,6 +42,21 @@ DS2 the drawn outline against the thing at its seat (IoU, area, axis angle, fill
 screen) and the world's shapes the same way; DS3 planted faults caught (x1.35, a long thing turned 35 degrees, a
 triangle, a round disc, off the screen, under the house); DS4 every drag-to row walked. Red at v250 (DS2 60 of 60
 looks), green after. voice_checks' new VO4b holds the cheers' law; VO0 plants its faults.
+THE REVIEW (law-reviewer BLOCK, "the marked place must be the place"): the outline was drawn at the thing's seat, but
+the let-go measured to another point -- on the jetpack ride 1.2 m over the toolbox's middle, so a wrench dropped on its
+outline was refused (65-105 px off), and the ghost hand dragged to the unmarked point; the dock's bags (0.5 m apart)
+and the rescue's plugs had the same split, smaller. Now every drag-to step has ONE seat point (its act's `...SeatW`):
+the outline is built there, the cue's socket and the ghost hand's end are it, the help carries the thing to it, and
+the let-go (missionkit.js `mkSeatTake`) takes the thing within its snap radius of it or anywhere inside the outline
+drawn. The reach fit keeps that point too. New DS5 (drag_shape_checks): every thing of every drag-to step, the iPad
+both ways, seat and chase, carried by a real finger drag and let go on its outline's middle and at its edge goes in;
+let go 2.5 touch radii past it, it does not; the ghost hand and the socket end on the outline. The ride's three tools
+now stand across the view (slots along the box's z, +-0.6 m; the box turned to 1.2 x 1.7 m), so their outlines no
+longer overlap. The voice keeps ONE cheer waiting, the newest step's (a step done before the last one's cheer could
+start takes its place; a step already moved past is never cheered), and never says a cheer that would hold the step's
+line past `TUNE.voice.lineLate` (2.5 s); VO4b holds it and VO0 plants two cheers for a step, a stale one and a held
+line. The rescue's patch and blue plug are lit to show inside their outlines; the telescope's gyro outlines are filled
+brighter. `voice_record.py` no longer lists the old satellite cheers. Drop renders: `evidence/v252/drag/drop/`.
 
 ## v250 (2026-12-13): a spawn is a cut for the chase camera -- no more sweep in that hid his plane under the dials
 

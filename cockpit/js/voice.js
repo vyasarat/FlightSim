@@ -35,8 +35,10 @@
 // ONE LINE AT A TIME (vo.cur). A new line waits for the one speaking, or CUTS it (faded over TUNE.voice.cutFade, then
 // stopped; the next starts after) when it matters more:
 //   - he finishes a step: its step line or its hint is cut, and a CHEER plays (the row's own, or one of the general
-//     pool; never one said before in this act; the voice's own stream); cheers queue (v252: two steps done under the
-//     opening each get theirs), each dropped if it cannot start within cheerLate of the opening's end or the cheer before
+//     pool; never one said before in this act; the voice's own stream); ONE cheer waits at most (v252 r2): the newest
+//     step's -- a step done before the last one's cheer could start takes its place, a step already moved past is not
+//     cheered -- dropped if it cannot start within cheerLate of his step (or of the opening's or the cheer's end it
+//     waits on), and never said where it would hold the step's line he is now on past lineLate
 //   - the act's PAYOFF (its `end` row done): "so proud", cutting whatever speaks, then at once the celebration, instead
 //     of a cheer -- the dock's
 //     as the goodbye loop and flash begin, the telescope's as the gallery's last picture (Saturn) shows, the rescue's
@@ -129,7 +131,8 @@ const vo = {
   cur: null,              // the line speaking: { n, id, file, kind, step, t0, t1, cut, why, at, stop } + its nodes
   m: null,                // the act it is telling (sh.m, by identity)
   said: [], doneSeen: [], openDone: true, tAct: 0,
-  pend: { cheers: [], celeb1: null, celeb2: null },   // (v252: the cheers a queue -- two steps done under the opening each get theirs)
+  pend: { cheer: null, celeb1: null, celeb2: null },   // (v252 r2: ONE cheer waits at most -- the newest step's)
+  doAt: [], lineFree: 0,   // (v252 r2) when each step's "do" began; when the last line not a cheer let the next one start
   cheered: [], proudSaid: false,   // the cheers said in this act (none twice); "so proud" said (once, at the end)
   lastEnd: -1e9, breathUntil: 0, digit: 0, picSeen: false, hintArmed: true,
   lastCheer: null, seed: VO.seed >>> 0,
@@ -184,7 +187,7 @@ function voWanted() { return VO_NAME_FILES.concat(vo.actKey ? voActFiles(vo.actK
 function voReady() { return !!vo.actKey && voWanted().every(f => !!vo.bufs[f]); }
 
 // ---- one line -----------------------------------------------------------------------------------------------
-function voDrop(id, why) { vo.drops.push({ n: vo.seq, id, why, t: +vo.t.toFixed(3) }); if (vo.drops.length > 200) vo.drops.splice(0, vo.drops.length - 200); }
+function voDrop(id, why, step) { vo.drops.push({ n: vo.seq, id, why, t: +vo.t.toFixed(3), step: step === undefined ? null : step }); if (vo.drops.length > 200) vo.drops.splice(0, vo.drops.length - 200); }
 // start a line now (the file `file`, or the part `seg` = [offset, length] s of it); false if it cannot sound
 function voSay(id, kind, step, file, seg) {
   const b = vo.bufs[file];
@@ -217,7 +220,7 @@ function voCut(why) {
   }
   vo.audioFree = Math.min(vo.audioFree, stop);
   c.e.cut = vo.t; c.e.why = why; c.e.stop = stop;
-  vo.lastEnd = vo.t;
+  vo.lastEnd = vo.t; if (c.kind !== "cheer") vo.lineFree = vo.t;
   return c;
 }
 // everything quiet and nothing waiting; `pause`: the act goes on after (a step line or the opening cut is said again);
@@ -225,7 +228,7 @@ function voCut(why) {
 function voStop(why, pause, keepName) {
   const c = keepName && vo.cur && vo.cur.kind === "name" ? null : voCut(why);
   if (c && pause) { if (c.kind === "step") vo.said[c.step] = false; if (c.kind === "open") vo.openDone = false; }
-  vo.pend.cheers.length = 0; vo.pend.celeb1 = vo.pend.celeb2 = null;
+  vo.pend.cheer = null; vo.pend.celeb1 = vo.pend.celeb2 = null;
   vo.digit = 0;
   voDuckSet();
 }
@@ -284,20 +287,25 @@ function voBegin(m) {
   if (!m) return;
   vo.said = m.k.rows.map(() => false); vo.doneSeen = m.k.done.slice();
   vo.openDone = false; vo.tAct = vo.t; vo.digit = 0; vo.picSeen = m.pic > 0; vo.hintArmed = true;
-  vo.pend.cheers.length = 0; vo.pend.celeb1 = vo.pend.celeb2 = null;
+  vo.pend.cheer = null; vo.pend.celeb1 = vo.pend.celeb2 = null;
   vo.breathUntil = vo.t;
   vo.cheered = []; vo.proudSaid = false;
+  vo.doAt = []; vo.lineFree = vo.t;
 }
+// the newest step done (the kit's own), -1 none
+function voLastDone(k) { for (let i = k.done.length - 1; i >= 0; i--) if (k.done[i]) return i; return -1; }
 // he has just done step i (the kit's do->pay)
 function voDone(m, i) {
   const A = VO_ACTS[m.key];
   if (!vo.said[i]) { vo.said[i] = true; voDrop(voLineId(m, i, "step"), "stale"); }
-  if (m.k.rows[i].key === A.end) { voCut(A.halves ? "fired" : "payoff"); vo.pend.cheers.length = 0; vo.pend.celeb1 = { exp: vo.t + VO.celebLate, proud: !A.halves }; return; }
+  if (m.k.rows[i].key === A.end) { if (vo.pend.cheer) voDrop("cheer", "end", vo.pend.cheer.step); vo.pend.cheer = null; voCut(A.halves ? "fired" : "payoff"); vo.pend.celeb1 = { exp: vo.t + VO.celebLate, proud: !A.halves }; return; }
   if (vo.cur && (vo.cur.kind === "step" || vo.cur.kind === "hint")) voCut("done");
   // (v252, "every step gets a cheer") its lateness counted from the end of the opening or the cheer still speaking (the
-  // first steps are often done under the opening; a quick one under the last one's cheer), and of the cheer queued before
-  const Q = vo.pend.cheers, base = Math.max(vo.t, vo.cur && (vo.cur.kind === "open" || vo.cur.kind === "cheer") ? vo.cur.t1 : 0, Q.length ? Q[Q.length - 1].exp : 0);
-  Q.push({ exp: base + VO.cheerLate, step: i });
+  // first steps are often done under the opening; a quick one under the last one's cheer). (v252 r2, the review) ONE
+  // waits at most: a newer step done before the last one's cheer could start takes its place (the older one is stale)
+  const P = vo.pend, base = Math.max(vo.t, vo.cur && (vo.cur.kind === "open" || vo.cur.kind === "cheer") ? vo.cur.t1 : 0);
+  if (P.cheer) voDrop("cheer", "newer", P.cheer.step);
+  P.cheer = { exp: base + VO.cheerLate, step: i };
 }
 // the name speaking out of an act: cut by any silence, or ended
 function voLoose() {
@@ -318,7 +326,7 @@ function voFrame(dt) {
   if (m !== vo.m) { voStop("left", false, true); voBegin(m); }
   if (!m) { voLoose(); return; }
   const why = voQuiet(m);
-  if (why) { if (vo.cur || vo.pend.cheers.length || vo.pend.celeb1 || vo.pend.celeb2 || vo.digit || vo.duck !== 1) voStop(why, why !== "left" && why !== "off"); return; }
+  if (why) { if (vo.cur || vo.pend.cheer || vo.pend.celeb1 || vo.pend.celeb2 || vo.digit || vo.duck !== 1) voStop(why, why !== "left" && why !== "off"); return; }
   const A = VO_ACTS[m.key], k = m.k, row = k.rows[k.i];
   // what he has done since the last frame (a step the harness's staging door wrote done is not his: no cheer)
   for (let i = 0; i < k.done.length; i++) {
@@ -341,13 +349,17 @@ function voFrame(dt) {
   if (vo.cur && vo.t >= vo.cur.t1 - 1e-9) {
     const c = vo.cur; vo.cur = null; vo.lastEnd = c.t1;
     vo.breathUntil = c.t1 + (c.kind === "open" ? VO.breathOpen : VO.breath);
+    if (c.kind !== "cheer") vo.lineFree = vo.breathUntil;
   }
+  if (!k.fin && k.phase === "do" && vo.doAt[k.i] === undefined) vo.doAt[k.i] = vo.t;
   if (k.idle < VO.hintAt) vo.hintArmed = true;
   // what comes next, if nothing speaks
   if (!vo.cur) {
     const P = vo.pend;
     for (const key of ["celeb1", "celeb2"]) if (P[key] && vo.t > P[key].exp) { voDrop(key, "late"); P[key] = null; }
-    while (P.cheers.length && vo.t > P.cheers[0].exp) { voDrop("cheer", "late"); P.cheers.shift(); }
+    if (P.cheer && vo.t > P.cheer.exp) { voDrop("cheer", "late", P.cheer.step); P.cheer = null; }
+    // (v252 r2) only the step just finished is cheered (the newest done; a step already moved past is not)
+    if (P.cheer && P.cheer.step !== voLastDone(k)) { voDrop("cheer", "stale", P.cheer.step); P.cheer = null; }
     // ("so proud", once, right before the celebration: the celebration waits for it, its lateness counted from its end)
     const proud = (Q) => {
       if (!Q.proud || vo.proudSaid) return false;
@@ -363,10 +375,13 @@ function voFrame(dt) {
       }
     }
     else if (P.celeb2 && vo.t >= vo.lastEnd) { if (!proud(P.celeb2)) { P.celeb2 = null; voSay("celebrate2", "celebrate", k.i, A.dir + "/celebrate", VO.celebrate[1]); } }
-    else if (P.cheers.length) {
-      const s = P.cheers.shift().step, c = voCheerPick(m, s);
-      if (!c) voDrop("cheer", "none");
-      else if (voSay(c, "cheer", s, VO_CHEER_DIR + c)) { vo.cheered.push(c); vo.lastCheer = c; for (const q of P.cheers) q.exp = Math.max(q.exp, vo.cur.t1 + VO.cheerLate); }
+    else if (P.cheer) {
+      const s = P.cheer.step, c = voCheerPick(m, s), b = c && vo.bufs[VO_CHEER_DIR + c]; P.cheer = null;
+      // (v252 r2) never a cheer that would hold the step's line he is now on past lineLate of when it could have started
+      const lineWaits = !k.fin && k.phase === "do" && !vo.said[k.i] && vo.doAt[k.i] !== undefined;
+      if (!c) voDrop("cheer", "none", s);
+      else if (lineWaits && b && vo.t + b.duration + VO.breath > Math.max(vo.doAt[k.i], vo.lineFree) + VO.lineLate) voDrop("cheer", "line", s);
+      else if (voSay(c, "cheer", s, VO_CHEER_DIR + c)) { vo.cheered.push(c); vo.lastCheer = c; }
     }
     else if (vo.t >= vo.breathUntil && !k.fin && !m.fin) {
       if (!vo.openDone) {

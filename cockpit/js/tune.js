@@ -176,6 +176,7 @@ const TUNE = {
     breathOpen: 0.5,             // ... and after the opening, before step 1's line
     openLate: 4.0,               // the opening plays only within this of the act's start (the files still loading: skipped)
     cheerLate: 1.2,              // a cheer not started within this of his step (v252: of the opening's end, or of the cheer before) is dropped
+    lineLate: 2.5,               // (v252 r2) a cheer never holds the step's line past this of when it could start (its step's start, the line before's breath)
     celebLate: 3.0,              // the celebration's two halves, the same (counted from the end of "so proud" before it)
     cheerAny: 0.25,              // (v252) the share of cheers drawn from the general pool; the rest are the step's own
     hintAt: 12,                  // s of no progress in a step before its spoken hint (the kit's ghost hand is at t3, 24)
@@ -2331,13 +2332,13 @@ const TUNE = {
         // within `snapK` of a touch radius of ITS shape it goes in over `snapT`; anywhere else it stays
         plugs: { size: 0.42, homes: [[-1.5, -0.5, 2.3], [-1.5, 0.25, 2.3], [-1.5, 1.0, 2.3]], sockets: [[-0.45, 0.82, 0.05], [0, 0.82, 0.05], [0.45, 0.82, 0.05]], sockR: 0.15,
                  snapK: 1.0, snapT: 0.35, dim: 0.5, assist: 1.6, pay: 1.2, popT: 0.3, cable: 0.035,
-                 colors: [0xe0483e, 0x2f6fd0, 0xffd23e] },
+                 colors: [0xe0483e, 0x2f6fd0, 0xffd23e], glow: [0.25, 0.6, 0.25] },   // (v252 r2: the blue cube lit up, to show inside its outline)
         // 12 THE WINGS (two pulls along, root to tip, one wing then the other): space dust on each (`dust`, `dustOp`) wiped
         // `creep` of a wing a second as he pulls; each wiped wing's cells shine. Payoff: both shining
         wipe: { creep: 0.55, assist: 2.5, pay: 1.2, dust: 0x8a7a5a, dustOp: 0.9 },
         // 13 THE PATCH (a drag TO): a hole in its top (`hole`, [x, z]), a plate (`size` m) floating at `home` (from the
         // satellite's middle) by the jetpack; let go within `snapK` of a touch radius of the hole it goes on over `snapT`
-        patch: { hole: [-0.5, 0.68], size: 0.5, home: [-1.6, 1.7, 1.6], snapK: 1.1, snapT: 0.35, assist: 2.0, pay: 1.0, colors: { plate: 0xcfd6df, hole: 0x14161a, rim: 0x6a727d } },
+        patch: { hole: [-0.5, 0.68], size: 0.5, home: [-1.6, 1.7, 1.6], snapK: 1.1, snapT: 0.35, assist: 2.0, pay: 1.0, colors: { plate: 0xcfd6df, hole: 0x14161a, rim: 0x6a727d }, glow: 0x6a7078 },   // (v252 r2: lit, to show inside its outline)
         // 14 THE RIVETS (four taps): yellow marks at the patch's corners (`k` of its half size); each tap a rivet in
         rivets: { k: 0.72, r: 0.075, assist: 1.0, pay: 1.0, colors: { mark: 0xffd23e, on: 0x9aa2ad } },
         // 15 THE DISH (a pull along its arc): knocked `bent` deg round about its foot (`at`, its own frame), it turns back
@@ -2448,8 +2449,8 @@ const TUNE = {
         // [-1.0, 2.6, -3.0], [1.6, 0.8, 1.0]: each tool's place in it 11-16 px), floating just under them; they stand up in
         // it side by side, each in its own outline; and they float low beside it (were at y 8.4-10.4, x -2.4..3.0: grown,
         // they hid the astronaut flying the hoops, JR15), out of the line from the camera to his hoops
-        tools: { astro: [0.4, 7.6, -6.5], homes: [[-1.8, 7.6, -3.0], [2.4, 7.4, -3.2], [0.4, 7.8, -1.6]], size: 1.0, bob: 0.1, box: [0.4, 6.4, -3.6], boxSize: [1.9, 0.8, 1.2],
-                 slots: [[-0.6, 0.35, 0], [0, 0.35, 0], [0.6, 0.35, 0]], snapK: 1.1, snapT: 0.35, assist: 1.8, pay: 1.2,
+        tools: { astro: [0.4, 7.6, -6.5], homes: [[-1.8, 7.6, -3.0], [2.4, 7.4, -3.2], [0.4, 7.8, -1.6]], size: 1.0, bob: 0.1, box: [0.4, 6.4, -3.6], boxSize: [1.2, 0.8, 1.7],
+                 slots: [[0, 0.35, -0.6], [0, 0.35, 0], [0, 0.35, 0.6]], snapK: 1.1, snapT: 0.35, assist: 1.8, pay: 1.2,
                  colors: { wrench: 0xffd23e, hammer: 0xe0483e, handle: 0x7a5a08, torch: 0x2f6fd0, lamp: 0xfff4d0, box: 0xe0483e, rim: 0x5ff1ff } },
         // 8 THE LOOP (THE CIRCLE, v242's control): his finger round the astronaut the way the arrows go -- past `minR` px
         // and at least `minW` rad/s -- `turns` turns loop them head over heels once round. The track `ringR` m out

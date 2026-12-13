@@ -21,7 +21,11 @@
 //        every step done (but the act's last, which celebrates) gets exactly one cheer, the row's own or the general
 //        pool's (most of them the row's own); never the same cheer twice in one act; "so proud" never a step's cheer,
 //        said once, right before the celebration (the satellite's second half) and nowhere else; and the table itself:
-//        no two rows of an act share a cheer, every row but the last has one, VOICE.md's `### act cheers` lists them all
+//        no two rows of an act share a cheer, every row but the last has one, VOICE.md's `### act cheers` lists them all.
+//        (v252 r2, the review) ONE cheer waits at most, the newest step's: a step may go uncheered only where the game
+//        dropped its cheer for a newer step done first ("newer") or for the line (below); no cheer is said for a step
+//        once a later one is done; and no cheer holds the step's line past TUNE.voice.lineLate of when the line could
+//        have started (its step's start, the breath after the line before that is not a cheer)
 //   VO5  the hint plays before the ghost hand: a slow player who waits for the ghost (the satellite's steps 1-4, the
 //        others' 1-2); and every act's every hint is short enough to (its length against hintAt, hintClear and t3)
 //   VO6  the satellite's 3-2-1 over the held count; let go and the count's voice is cut with the count
@@ -189,15 +193,19 @@ function judgeCeleb(log, act, T, choice) {
 // (v252) the cheers' law in one whole play: `rows` the act's row keys, `ends` how many rows celebrate (the last); every
 // step done but the last has exactly one cheer; none twice; "so proud" once, as no step's cheer, right before the (last)
 // celebration -- the act's very end
-function judgeCheerLaw(log, rows, T, act) {
+function judgeCheerLaw(log, rows, T, act, drops) {
   const bad = [], ch = log.filter(e => e.kind === "cheer"), seen = {}, per = {};
+  // (v252 r2) a step's cheer given way to a newer step's, or to the line: the only steps that may go uncheered
+  const gave = {}; for (const d of drops || []) if (d.id === "cheer" && (d.why === "newer" || d.why === "line") && d.step !== null && d.step !== undefined) gave[d.step] = d.why;
   for (const e of ch) {
     if (seen[e.id]) bad.push(`${e.id} twice in one act (steps ${seen[e.id]} and ${e.step + 1})`);
     seen[e.id] = e.step + 1;
     per[e.step] = (per[e.step] || 0) + 1;
     if (T && e.id === T.proud) bad.push(`"so proud" as step ${e.step + 1}'s cheer`);
+    const later = e.ctx && e.ctx.done ? e.ctx.done.findIndex((d, j) => d && j > e.step) : -1;
+    if (later >= 0) bad.push(`${e.id} for step ${e.step + 1} said after step ${later + 1} was done (stale)`);
   }
-  for (let i = 0; i < rows.length - 1; i++) if (per[i] !== 1) bad.push(`step ${i + 1} (${rows[i]}): ${per[i] || 0} cheers`);
+  for (let i = 0; i < rows.length - 1; i++) if (per[i] > 1 || (!per[i] && !gave[i])) bad.push(`step ${i + 1} (${rows[i]}): ${per[i] || 0} cheers`);
   const pr = log.filter(e => e.id === (T ? T.proud : "so_proud") || e.kind === "proud");
   if (pr.length !== 1) bad.push(`"so proud" said ${pr.length} times`);
   else {
@@ -208,6 +216,19 @@ function judgeCheerLaw(log, rows, T, act) {
   if (T && T.acts[act] && T.acts[act].cheers) {
     const own = ch.filter(e => T.any.indexOf(e.id) < 0).length;
     if (ch.length >= 6 && own / ch.length < 0.5) bad.push(`only ${own} of ${ch.length} cheers the step's own`);
+  }
+  return bad;
+}
+// (v252 r2) no cheer holds a step's line: each step line starts within V.lineLate of when it could have (its step's
+// "do" began -- `doAt` -- and the line before it that is not a cheer ended, with its breath)
+function judgeLineLate(log, doAt, V) {
+  const bad = [];
+  for (let j = 0; j < log.length; j++) {
+    const e = log[j]; if (e.kind !== "step" || !doAt || doAt[e.step] === undefined || doAt[e.step] === null) continue;
+    let pe = null; for (let q = j - 1; q >= 0; q--) if (log[q].kind !== "cheer" && log[q].kind !== "proud") { pe = log[q]; break; }
+    const free = pe ? endOf(pe) + (pe.cut !== null && pe.cut !== undefined ? 0 : pe.kind === "open" ? V.breathOpen : V.breath) : -1e9;
+    const base = Math.max(doAt[e.step], free);
+    if (e.t0 > base + V.lineLate + 0.05) bad.push(`${e.id} at ${e.t0.toFixed(2)}, ${(e.t0 - base).toFixed(2)} s after it could start (${base.toFixed(2)})`);
   }
   return bad;
 }
@@ -250,7 +271,7 @@ function voInstall() {
     has,
     // each frame watched: a line starting snapshots the act; the duck; the picker; the ghost hand's first frame per step
     watch() {
-      const w = { seen: 0, ctx: {}, duckBad: [], speakFrames: 0, menuSpeak: 0, ghosts: [], ghostStep: -1, frames: 0 };
+      const w = { seen: 0, ctx: {}, duckBad: [], speakFrames: 0, menuSpeak: 0, ghosts: [], ghostStep: -1, frames: 0, doAt: [] };
       const real = L.update;
       L.update = function (dt) {
         real.call(this, dt); w.frames++;
@@ -265,6 +286,7 @@ function voInstall() {
         if (speaking) w.speakFrames++;
         if (Math.abs(engBus.vduck - want) > 1e-9 || Math.abs(audioVoDuck - want) > 1e-9) { if (w.duckBad.length < 6) w.duckBad.push({ speaking, eng: engBus.vduck, roar: audioVoDuck }); }
         if (speaking && menuOpen()) w.menuSpeak++;
+        if (k && !k.fin && k.phase === "do" && (w.doAt[k.i] === undefined || w.doAt[k.i] === null)) w.doAt[k.i] = vo.t;
         if (k && !k.fin && k.phase === "do" && mk.ghostOn && w.ghostStep !== k.i) { w.ghostStep = k.i; w.ghosts.push({ step: k.i, t: vo.t, idle: +k.idle.toFixed(3) }); }
       };
       w.stop = () => { L.update = real; };
@@ -379,7 +401,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
       const out = A.play(Object.assign({ look: 1.5, speed: 8 }, o));
       for (let i = 0; i < 60 * 8; i++) window.__lp.update(1 / 60);   // the celebration, after the payoff
       wt.stop();
-      return { fin: out.fin, T: out.T, choice: sh.m && sh.m.choice, log: R.take(wt, from), drops: vo.drops.filter(d => d.n >= from), duckBad: wt.duckBad, speakFrames: wt.speakFrames };
+      return { fin: out.fin, T: out.T, choice: sh.m && sh.m.choice, log: R.take(wt, from), drops: vo.drops.filter(d => d.n >= from), duckBad: wt.duckBad, speakFrames: wt.speakFrames, doAt: wt.doAt.slice(), V: TUNE.voice };
     }, [key, chase, o]);
     p.key = key; p.o = o; plays.push(p);
     beat(`play ${key} ${plays.length}`);
@@ -413,11 +435,12 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   }
   {
     // (v252) the cheers' law: one per step done but the last, never twice in an act, "so proud" once and only at the end
-    const bad = plays.map(p => [tag(p), p.none || !T || !T.rowKeys ? ["no voice"] : judgeCheerLaw(p.log, T.rowKeys[p.key], T, p.key)]);
+    const bad = plays.map(p => [tag(p), p.none || !T || !T.rowKeys ? ["no voice"] : judgeCheerLaw(p.log, T.rowKeys[p.key], T, p.key, p.drops).concat(judgeLineLate(p.log, p.doAt, p.V))]);
+    const gaveWay = plays.map(p => [tag(p), (p.drops || []).filter(d => d.id === "cheer").map(d => (d.step + 1) + ":" + d.why).join(" ")]);
     const tbl = T && T.rowKeys ? judgeCheerTable(T, T.rowKeys) : ["no table"];
     const all2 = plays.flatMap(p => p.none ? [] : p.log.filter(e => e.kind === "cheer")), own = all2.filter(e => T && T.any.indexOf(e.id) < 0).length;
-    check("voice VO4b: the cheers' law (v252; the parent: \"Mission Control is so proud\" came up too often) -- every whole play of every act: each step done but the last gets exactly one cheer, its row's own or the general pool's (most of them its own); no cheer twice in one act; \"so proud\" once, as no step's cheer, right before the celebration and nowhere else; the table: every row but the last has its own cheer and no two rows of an act share one",
-      ok && bad.every(b => !b[1].length) && !tbl.length && all2.length >= 30 && own / all2.length >= 0.6, { bad, tbl, n: all2.length, own, cheers: plays.map(p => [tag(p), p.none ? "" : p.log.filter(e => e.kind === "cheer" || e.kind === "proud").map(e => e.id).join(" ")]) });
+    check("voice VO4b: the cheers' law (v252; the parent: \"Mission Control is so proud\" came up too often) -- every whole play of every act: each step done but the last gets exactly one cheer, its row's own or the general pool's (most of them its own) -- (v252 r2) unless it gave way to a newer step's (ONE cheer waits at most) or to the line; none said once a later step is done; no cheer holds the step's line past lineLate; no cheer twice in one act; \"so proud\" once, as no step's cheer, right before the celebration and nowhere else; the table: every row but the last has its own cheer and no two rows of an act share one",
+      ok && bad.every(b => !b[1].length) && !tbl.length && all2.length >= 30 && own / all2.length >= 0.6, { bad, tbl, n: all2.length, own, gaveWay, cheers: plays.map(p => [tag(p), p.none ? "" : p.log.filter(e => e.kind === "cheer" || e.kind === "proud").map(e => e.id).join(" ")]) });
   }
   {
     const sat = plays.filter(p => p.key === "satellite");
@@ -657,6 +680,13 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
       proudAsCheer: law(swap(2, { id: "so_proud" })), proudTwice: law([cGood[0], cGood[1], C(2, "so_proud", "proud", 1), cGood[3], cGood[4]]),
       proudNotLast: law([cGood[0], cGood[3], cGood[1], cGood[2], cGood[4]]), noProud: law(cGood.filter(e => e.kind !== "proud")),
       cheerTwice: law(swap(2, { id: "x1" })), stepNoCheer: law(cGood.filter((e, j) => j !== 2)),
+      // (v252 r2) a step uncheered because a newer step's cheer took its place passes; one cheered twice (two waiting), or
+      // a cheer said for a step already moved past, is caught; a cheer holding the step's line past lineLate is caught
+      gaveWayOk: !judgeCheerLaw(cGood.filter((e, j) => j !== 1), cRows, Tc, "t", [{ id: "cheer", why: "newer", step: 0 }]).length,
+      twoWaiting: law([cGood[0], cGood[1], C(2, "x2", "cheer", 0), cGood[2], cGood[3], cGood[4]]),
+      staleCheer: law([cGood[0], Object.assign({}, cGood[1], { ctx: Object.assign({}, cGood[1].ctx, { done: [true, true, false] }) }), cGood[2], cGood[3], cGood[4]]),
+      lineGood: !judgeLineLate([E(0, "open", "open", -1, 0, 9), E(1, "x1", "cheer", 0, 9.6, 11.1), E(2, "step2", "step", 1, 11.6, 14)], [0, 5], { breath: 0.5, breathOpen: 0.5, lineLate: 2.5 }).length,
+      lineHeld: judgeLineLate([E(0, "open", "open", -1, 0, 9), E(1, "x1", "cheer", 0, 11.5, 13.0), E(2, "step2", "step", 1, 13.5, 16)], [0, 5], { breath: 0.5, breathOpen: 0.5, lineLate: 2.5 }).length > 0,
       wrongRow: judgeFiles([Object.assign({}, cGood[1], { id: "x2", file: "cheers/x2" })], "t", Tc).length > 0,
       tableShared: judgeCheerTable({ proud: "so_proud", any: [], acts: { t: { cheers: { a: ["x1"], b: ["x1"] } } } }, { t: cRows }).length > 0,
       tableMissing: judgeCheerTable({ proud: "so_proud", any: [], acts: { t: { cheers: { a: ["x1"] } } } }, { t: cRows }).length > 0,
@@ -680,7 +710,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
       cacheBadForm: judgeCache('const CACHE_NAME = "little-pilot-cockpit";', "## v260 (a)").length > 0,
       goodName: !judgeNameFirst(nm(null, 2.8), "dock").length, nameCut: judgeNameFirst(nm(1.0, 1.1), "dock").length > 0, openOver: judgeNameFirst(nm(null, 1.5), "dock").length > 0,
     };
-    check("voice VO0: the judges find a planted overlap (game clock and audio clock), a stale step line, a step line with no cheer before it, a cheer twice running, a hint late, early or missing, a line from the wrong file (the other ending's, the next row's, a step's line on another step), a table missing a row, out of order or missing an act, a celebration late, cut, of the other ending, missing, not right after \"so proud\" or long after it; (v252) \"so proud\" as a step's cheer, twice, mid-act or missing, a cheer twice in one act, a step with no cheer, a cheer from another row, a table whose rows share a cheer or lack one; a name cut or spoken over by the opening, and a CACHE_NAME older than the voice, not the newest release's or malformed -- and pass good ones",
+    check("voice VO0: the judges find a planted overlap (game clock and audio clock), a stale step line, a step line with no cheer before it, a cheer twice running, a hint late, early or missing, a line from the wrong file (the other ending's, the next row's, a step's line on another step), a table missing a row, out of order or missing an act, a celebration late, cut, of the other ending, missing, not right after \"so proud\" or long after it; (v252) \"so proud\" as a step's cheer, twice, mid-act or missing, a cheer twice in one act, a step with no cheer (but one that gave way to a newer step's passes -- v252 r2), two cheers for one step, a cheer for a step already moved past, a step line held past lineLate by a cheer, a cheer from another row, a table whose rows share a cheer or lack one; a name cut or spoken over by the opening, and a CACHE_NAME older than the voice, not the newest release's or malformed -- and pass good ones",
       Object.values(r).every(Boolean), r);
   }
   check("voice: the audio running, and no page errors", audio === "running" && errors.length === 0, { audio, errors: errors.slice(0, 5) });
@@ -689,4 +719,5 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
 module.exports.judgeOverlap = judgeOverlap;
 module.exports.judgeOrder = judgeOrder;
 module.exports.judgeCheerLaw = judgeCheerLaw;
+module.exports.judgeLineLate = judgeLineLate;
 module.exports.voInstall = voInstall;

@@ -156,7 +156,7 @@ function daInstall() {
           let x = b.x + jit(0.3), y = b.y + jit(0.3);
           yield D(x, y); rec.touches++;
           for (let n = 0; left() && !over() && n < 60 * 20; n++) {
-            const s = H.px(shmStW(m, shmDockSlot(i, new V()), new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
+            const s = H.px(shmDockBagSeatW(m, i, new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
             if (dd < 6) break;
             const st = Math.min(o.speed, dd); x = clampX(x + dx / dd * st + jit(0.3)); y = clampY(y + dy / dd * st + jit(0.3));
             yield Mv(x, y);
@@ -354,7 +354,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
       const s0 = H.px(shmStW(m, shmDockSlot(0, new THREE.Vector3()), new THREE.Vector3())), ox = b.x - s0.x, oy = b.y - s0.y, ol = Math.hypot(ox, oy) || 1;
       H.down(b.x, b.y); H.tick(2); for (let i = 1; i <= 20; i++) { H.move(b.x + ox / ol * i * 3, b.y + oy / ol * i * 3); H.tick(1); } H.up(); H.tick(30);
       const off = { stays: !m.bagIn[0] && !m.bagSnap[0], pops: m.sounds.pop - pops0, at: m.bagP[0].toArray().map(v => +v.toFixed(2)) };
-      const s = H.px(shmStW(m, shmDockSlot(0, new THREE.Vector3()), new THREE.Vector3())), b2 = H.targets()[0];
+      const s = H.px(shmDockBagSeatW(m, 0, new THREE.Vector3())), b2 = H.targets()[0];
       H.down(b2.x, b2.y); H.tick(2); for (let i = 1; i <= 20; i++) { H.move(b2.x + (s.x - b2.x) * i / 20, b2.y + (s.y - b2.y) * i / 20); H.tick(1); } H.up(); H.tick(40);
       const on = { inside: m.bagIn[0], pops: m.sounds.pop - pops0 };
       return { out, bags: { off, on } };

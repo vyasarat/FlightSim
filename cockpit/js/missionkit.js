@@ -37,6 +37,11 @@
 // is drawn as THAT outline -- the thing's own silhouette, its size and its turn -- not a round socket; the reach fit
 // (mkReachPts) keeps every point of it in the safe rect. A shape built into the world for a thing to go in is made the
 // same way (mkSeatFlat: the thing's outline seen along the face it goes into). drag_shape_checks holds both, every step.
+// THE MARKED PLACE IS THE PLACE (v252 r2, the review): each drag-to step has ONE seat point (the act's `...SeatW`
+// function) -- the outline is built there, the cue's socket and the ghost hand's end are it, the help carries the
+// thing to it, and the let-go (mkSeatTake) takes the thing within snapK touch radii of it OR anywhere inside the
+// outline drawn. The reach fit keeps that point (at its touch radius) as well as the outline. DS5 drops each thing on
+// its outline's middle and edge by a real finger drag, every step, the iPad both ways, seat and chase.
 // ---------------------------------------------------------------------------
 const MK = TUNE.shuttle.mission.kit;
 const mk = { noLadder: false, nodes: null, stripKey: "", strip: null, sight: null, sightOn: false, stripOn: false, layerOn: false, ghostOn: false, numPlaced: false, cue: null, numAvoid: null, numK: 1, numFont: 0 };
@@ -484,6 +489,7 @@ function mkCuesDraw(k, c, ts, t) {
       const d = sp ? mkPathD(sp) : "";
       for (const e of [O.shape, O.shEdge]) { e.style.display = sp ? "" : "none"; if (sp) e.setAttribute("d", d); }
       if (sp) O.shape.style.strokeDashoffset = (-(t * MK.shape.dashRate) % 1000).toFixed(1);
+      O.shape.classList.toggle("bright", !!(sp && c.bright));   // (v252 r2) a dark seat (the telescope's door) gets the brighter fill
     }
     O.handle.setAttribute("transform", `translate(${c.handle.x.toFixed(1)} ${c.handle.y.toFixed(1)}) scale(${(Q.handle / 20).toFixed(3)})`);
     // (v240) `ring`: what he moves is the thing itself (a bag) -- the handle a hollow ring round it, never a disc over it
@@ -570,6 +576,18 @@ function mkSeatShape(geo, M) {
 }
 // ... with M composed of a place, a turn and a size
 function mkSeatAt(geo, pos, quat, scale) { return mkSeatShape(geo, mkSS.M.compose(pos, quat, mkSS.S.setScalar(scale))); }
+// (v252 r2, the review: "the marked place must be the place") THE LET-GO onto a seat: the thing (its world point) let
+// go on the place drawn for it goes in -- within k touch radii of the seat's middle, or anywhere inside the outline
+// drawn there (`shape`, px). The act's ONE seat point owns the outline (mkSeatAt), this, the cue's socket and the
+// ghost hand's end.
+const mkTkA = { x: 0, y: 0, off: false }, mkTkB = { x: 0, y: 0, off: false };
+function mkInPoly(P, x, y) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i].y > y) !== (P[j].y > y) && x < (P[j].x - P[i].x) * (y - P[i].y) / (P[j].y - P[i].y) + P[i].x) c = !c; return c; }
+function mkSeatTake(thingW, seatW, shape, k) {
+  shmPx(thingW, mkTkA); shmPx(seatW, mkTkB);
+  if (mkTkA.off || mkTkB.off) return false;
+  if (Math.hypot(mkTkA.x - mkTkB.x, mkTkA.y - mkTkB.y) <= k * mkHitR()) return true;
+  return !!shape && shape.length > 2 && mkInPoly(shape, mkTkA.x, mkTkA.y);
+}
 function mkPathD(P) { let d = "M " + P[0].x.toFixed(1) + " " + P[0].y.toFixed(1); for (let i = 1; i < P.length; i++) d += " L " + P[i].x.toFixed(1) + " " + P[i].y.toFixed(1); return d + " Z"; }
 // THE SHAPE IN THE WORLD: a flat shape that is the thing's own outline seen along one of its axes (`ax` 0 x, 1 y, 2 z):
 // the convex hull of its geometry's points (the things are convex), fanned, lying in the plane through `ax` = 0
@@ -807,7 +825,8 @@ function mkReachPts(m, k) {
     if (c.kind === "hold") mkRPush(c.x, c.y, drawn(Math.max(R, c.r || 0)));
     if (c.handle) mkRPush(c.handle.x, c.handle.y, Math.max(R, MK.cue.handle / 2 + w));
     // (v252) a socket drawn as the thing's outline: every point of it, at its stroke's width; else the round socket
-    if (c.shape && c.shape.length > 2) for (const p of c.shape) mkRPush(p.x, p.y, MK.shape.w);
+    // (v252 r2, the review: the camera keeps the real drop point too -- the seat's middle, at its touch radius)
+    if (c.shape && c.shape.length > 2) { for (const p of c.shape) mkRPush(p.x, p.y, MK.shape.w); if (c.socket) mkRPush(c.socket.x, c.socket.y, R); }
     else if (c.socket) mkRPush(c.socket.x, c.socket.y, drawn(R));
     if (c.dest) mkRPush(c.dest.x, c.dest.y, Math.max(drawn(R * MK.cue.bull[0]), c.dest.r || 0));
     if (c.reach) for (const q of c.reach) mkRPush(q.x, q.y, q.r || R, q.off);   // (where a moving end will get to: framed now)

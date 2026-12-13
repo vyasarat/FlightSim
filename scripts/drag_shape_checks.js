@@ -17,6 +17,11 @@
 //        (a triangle; a round disc, v251's sockets, where the thing is not round; at the same area) IS caught; a target off the screen
 //        or under the house button IS caught.
 //   DS4  every act registered has its drag-to steps walked here (none without a seat), and every walk finished.
+//   DS5  (v252 r2, the review: "the marked place must be the place") THE DROP: each thing carried by a real finger drag
+//        (the page's touches, from its handle) and let go ON its drawn outline -- at the outline's middle, and at its edge
+//        (most of the way out to its farthest point, inside the outline) -- GOES IN; let go off it by a planted offset
+//        (past the outline by 2.5 touch radii) it does NOT; and the ghost hand's drag and the cue's socket end on the
+//        outline (inside it, or within 8 px of its middle).
 // Renders: scripts/drag_shape_renders.js (each step's start, as he first sees it, painted for real).
 const fs = require("fs");
 const path = require("path");
@@ -82,6 +87,11 @@ function dsInstall() {
       seat: (m, i) => M4(shmShipW(shmJetSlot(i, a), b).clone(), sh.Q.clone(), s1()),   // (v252: standing up in the box)
       put: (m, i) => { shmJetSlot(i, m.tlP[i]); m.tlIn[i] = true; m.tlSnap[i] = null; } },
   };
+  // DS5: each step's thing's place, its in and its snap (the act's own fields)
+  const FIELDS = { "dock.bags": ["bagP", "bagIn", "bagSnap", 1], "telescope.gyros": ["gyP", "gyIn", "gySnap", 1], "rescue.debris": ["deP", "deIn", "deSnap", 0],
+    "rescue.plugs": ["plP", "plIn", "plSnap", 1], "rescue.patch": ["paP", "paIn", "paSnap", 0], "rescue.carry": ["bP", "bIn", "bSnap", 0], "jetride.tools": ["tlP", "tlIn", "tlSnap", 1] };
+  const fget = (m, F, k, j) => F[3] ? m[F[k]][j] : m[F[k]];
+  const fset = (m, F, k, j, v) => { if (F[3]) m[F[k]][j] = v; else m[F[k]] = v; };
   const ROWS = { satellite: () => shmSatRows, dock: () => shmDockRows, telescope: () => shmTelRows, rescue: () => shmResRows, jetride: () => shmJetRows };
   const STAGE = { satellite: (n) => shmSatStage(n, 0), dock: (n) => shmDockStage(n), telescope: (n) => shmTelStage(n), rescue: (n, ch) => shmResStage(n, ch), jetride: (n) => shmJetStage(n) };
   const px = (v) => ({ x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, z: v.z });
@@ -111,6 +121,15 @@ function dsInstall() {
     return { kind: "circle", P };
   }
   // two shapes on one grid: a set of triangles (the thing) and a polygon or a second set of triangles (the outline)
+  const rnd = (p) => ({ x: Math.round(p.x), y: Math.round(p.y) });
+  function inPoly(P, x, y) { let c2 = false; for (let i = 0, k = P.length - 1; i < P.length; k = i++) if ((P[i].y > y) !== (P[k].y > y) && x < (P[k].x - P[i].x) * (y - P[i].y) / (P[k].y - P[i].y) + P[i].x) c2 = !c2; return c2; }
+  // a polygon's middle: its area's centroid (its points' mean where it has no area)
+  function polyMid(P) {
+    let A = 0, x = 0, y = 0;
+    for (let i = 0, k = P.length - 1; i < P.length; k = i++) { const cr = P[k].x * P[i].y - P[i].x * P[k].y; A += cr; x += (P[k].x + P[i].x) * cr; y += (P[k].y + P[i].y) * cr; }
+    if (Math.abs(A) < 1e-6) { x = 0; y = 0; for (const p of P) { x += p.x; y += p.y; } return { x: x / P.length, y: y / P.length }; }
+    return { x: x / (3 * A), y: y / (3 * A) };
+  }
   function boxOfPts(pts) { const bx = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; for (const p of pts) { bx.x0 = Math.min(bx.x0, p.x); bx.y0 = Math.min(bx.y0, p.y); bx.x1 = Math.max(bx.x1, p.x); bx.y1 = Math.max(bx.y1, p.y); } return bx; }
   function rasterTris(T3, G) {
     const m = new Uint8Array(G.w * G.h);
@@ -252,6 +271,55 @@ function dsInstall() {
                     disc: compare(tt, { P: plant(ol.P, "other", disc) }), next: compare(tt, { P: plant(ol.P, "other", next) }) };
       return r;
     },
+    // DS5: the thing let go `how` ("mid", "edge", "off") of its drawn outline after a real finger drag from its handle;
+    // whether it went in (its snap begun), then undone (the thing back where it was, not in) so the next look starts as before
+    drop(id, how, keep, dir) {
+      const F = FIELDS[id], S = STEPS[id], m = sh.m, W = window.__satH; if (!F) return { err: "no fields" };
+      for (let f = 0; f < 120 && !T.settled(m); f++) L.update(1 / 60);
+      const j = S.next(m), row = m.k.rows[m.k.i], cueNow = () => row.cue(m, row.targets ? row.targets(m) : null);
+      const c0 = cueNow(), ol = outline(); if (!c0 || c0.kind !== "to" || !ol) return { err: "no cue or outline", how };
+      const P = ol.P, ctr = polyMid(P), R = mkHitR(), out = { how, j, centre: rnd(ctr) };
+      let far = P[0]; for (const v of P) if (Math.hypot(v.x - ctr.x, v.y - ctr.y) > Math.hypot(far.x - ctr.x, far.y - ctr.y)) far = v;
+      const rOut = Math.hypot(far.x - ctr.x, far.y - ctr.y);
+      let to = null;
+      if (how === "mid") to = ctr;
+      else if (how === "edge") { for (const k of [0.8, 0.7, 0.6, 0.5]) { const q2_ = { x: ctr.x + (far.x - ctr.x) * k, y: ctr.y + (far.y - ctr.y) * k }; if (inPoly(P, q2_.x, q2_.y)) { to = q2_; out.k = k; break; } } }
+      else {
+        const hx = ctr.x - c0.handle.x, hy = ctr.y - c0.handle.y, hl = Math.hypot(hx, hy) || 1, d = rOut + 2.5 * R;
+        const D4 = [[hx / hl, hy / hl], [-hy / hl, hx / hl], [hy / hl, -hx / hl], [-hx / hl, -hy / hl]], u = D4[dir || 0];
+        if (!u) return Object.assign(out, { err: "no point" });
+        const q2_ = { x: ctr.x + u[0] * d, y: ctr.y + u[1] * d }; if (q2_.x > 40 && q2_.x < innerWidth - 40 && q2_.y > 40 && q2_.y < innerHeight - 40) to = q2_;
+        out.need = Math.round(rOut + 2 * R);
+        if (!to) return Object.assign(out, { skip: true });
+      }
+      if (!to) return Object.assign(out, { err: "no point" });
+      out.to = rnd(to);
+      const P0 = fget(m, F, 0, j).clone();
+      // his finger: down on the handle, carried in steps of at most 8 px a frame, held still, lifted
+      let x = c0.handle.x, y = c0.handle.y; W.down(x, y); L.update(1 / 60); L.update(1 / 60);
+      for (let n = 0; n < 400; n++) { const dx = to.x - x, dy = to.y - y, dd = Math.hypot(dx, dy); if (dd < 0.5) break; const st = Math.min(8, dd); x += dx / dd * st; y += dy / dd * st; W.move(x, y); L.update(1 / 60); }
+      for (let f = 0; f < 3; f++) L.update(1 / 60);
+      const c1 = cueNow(); out.letGo = c1 && c1.handle ? rnd(c1.handle) : null; out.held = fget(m, F, 0, j).distanceTo(P0) > 1e-4;
+      // (the thing let go where it really is: the carry keeps it on the screen and off the controls -- an "off" drop counts
+      // only where it really got past the outline by 2 touch radii)
+      if (how === "off") { out.away = out.letGo ? Math.round(Math.hypot(out.letGo.x - ctr.x, out.letGo.y - ctr.y)) : 0; out.skip = out.away < rOut + 2 * R; }
+      W.up(); L.update(1 / 60); L.update(1 / 60);
+      out.took = !!(fget(m, F, 1, j) || fget(m, F, 2, j));
+      if (keep) { for (let f = 0; f < 40; f++) L.update(1 / 60); out.inNow = !!fget(m, F, 1, j); return out; }   // (the drop renders: left in)
+      // undone
+      fset(m, F, 2, j, null); fset(m, F, 1, j, false); fget(m, F, 0, j).copy(P0);
+      for (let f = 0; f < 6; f++) L.update(1 / 60);
+      for (let f = 0; f < 120 && !T.settled(m); f++) L.update(1 / 60);
+      return out;
+    },
+    // DS5: the ghost hand's drag and the cue's socket against the drawn outline
+    ghostEnd(id) {
+      const m = sh.m, row = m.k.rows[m.k.i], ts = row.targets ? row.targets(m) : null, c = row.cue(m, ts), gh = row.ghost ? row.ghost(m) : null, ol = outline();
+      if (!ol || !c) return { err: "no outline" };
+      const ctr = polyMid(ol.P), on = (x, y) => inPoly(ol.P, x, y) || Math.hypot(x - ctr.x, y - ctr.y) <= 8;
+      return { ghost: gh ? { at: rnd({ x: gh.tx, y: gh.ty }), on: on(gh.tx, gh.ty), d: Math.round(Math.hypot(gh.tx - ctr.x, gh.ty - ctr.y)) } : null,
+               socket: c.socket ? { on: on(c.socket.x, c.socket.y), d: Math.round(Math.hypot(c.socket.x - ctr.x, c.socket.y - ctr.y)) } : null, centre: rnd(ctr) };
+    },
     put(id) { const S = STEPS[id], m = sh.m, j = S.next(m); S.put(m, j); for (let f = 0; f < 60 * 4; f++) { L.update(1 / 60); if (f > 20 && T.settled(m) && S.next(m) !== j) break; } for (let f = 0; f < 3; f++) L.update(1 / 60); return S.next(m); },
     // DS3: a target planted off the screen, and under the house button: judged by DS1's own code
     plantedSeen() {
@@ -285,6 +353,12 @@ module.exports = async function dragShapeChecks({ newPage, check, beat }) {
         const n = await page.evaluate((id) => window.__dsH.STEPS[id].things || 1, id);
         for (let t = 0; t < n; t++) {
           const r = await page.evaluate((id) => window.__dsH.measure(id), id);
+          if (!r.err && id !== "satellite.reach" && !process.env.DS_NODROP) {
+            r.ghostEnd = await page.evaluate((id) => window.__dsH.ghostEnd(id), id);
+            r.drops = [];
+            for (let dir = 0; dir < 4; dir++) { const d = await page.evaluate(([id, dir]) => window.__dsH.drop(id, "off", false, dir), [id, dir]); if (!d.skip || dir === 3) { r.drops.push(d); break; } }
+            for (const how of ["edge", "mid"]) r.drops.push(await page.evaluate(([id, how]) => window.__dsH.drop(id, how), [id, how]));
+          }
           rows.push(r);
           if (t + 1 < n) await page.evaluate((id) => window.__dsH.put(id), id);
         }
@@ -325,6 +399,24 @@ module.exports = async function dragShapeChecks({ newPage, check, beat }) {
     const seenOk = ps.house && ps.off.some(b => b.hit === "edge") && ps.under.some(b => b.hit === "skipBtn") && ps.clear.length === 0;
     check("drag shape DS3: planted -- an outline at the wrong size (x1.35), turned 35 degrees (a long thing's), a triangle, or a round disc where the thing is not round (v251's sockets), each at the same area, IS caught on every good looking thing; a target off the screen's edge and one under the house button ARE caught (and one in the open is not)",
       pl.length > 0 && turns > 0 && discs > 0 && !miss.length && seenOk, JSON.stringify({ judged: pl.length, turnsJudged: turns, discsJudged: discs, nextThingCaught: nextCaught + "/" + pl.length, missed: miss.slice(0, 8), seen: { off: ps.off, under: ps.under, clear: ps.clear } }));
+  }
+  // DS5
+  if (!process.env.DS_NODROP) {
+    const dr = rows.filter(r => r.drops);
+    const bad = [];
+    for (const r of dr) {
+      for (const d of r.drops) {
+        if (d.err) bad.push([tag(r), d.how, d.err]);
+        else if (d.skip) bad.push([tag(r), "off", "no way to carry it past its outline (the reach keeps it near)", { away: d.away, need: d.need }]);
+        else if (d.how === "off" ? d.took : !d.took) bad.push([tag(r), d.how, d.took ? "went in off its outline" : "refused on its outline", { to: d.to, letGo: d.letGo, centre: d.centre, held: d.held }]);
+      }
+      const g = r.ghostEnd;
+      if (!g || g.err) bad.push([tag(r), "ghost", g ? g.err : "none"]);
+      else { if (g.ghost && !g.ghost.on) bad.push([tag(r), "ghost hand ends off the outline", g.ghost, g.centre]); if (!g.socket || !g.socket.on) bad.push([tag(r), "socket off the outline", g.socket, g.centre]); }
+    }
+    console.log("DS5 ROWS " + JSON.stringify(dr.map(r => [tag(r), r.drops.map(d => d.how + ":" + (d.err || (d.took ? "in" : "out"))).join(" "), r.ghostEnd && r.ghostEnd.ghost ? r.ghostEnd.ghost.d : null])));
+    check(`drag shape DS5: the marked place is the place -- every thing of every drag-to step, the iPad both ways, seat and chase, carried by a real finger drag and let go on the middle of its drawn outline, and at its edge (most of the way out, inside it), GOES IN; let go past it by a planted offset (2.5 touch radii beyond the outline) it does NOT; the ghost hand's drag and the cue's socket end on the outline (${dr.length} things, ${dr.length * 3} drops)`,
+      dr.length >= 4 * (walk.length - (walk.includes("satellite.reach") ? 1 : 0)) && !bad.length, JSON.stringify({ caught: bad.length, first: bad.slice(0, 12) }));
   }
   // DS4
   {
