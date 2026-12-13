@@ -75,6 +75,9 @@ const MODULES = {
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks", "touch_reach_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks", "voice_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks", "voice_checks"],
+  "bench.js": ["bench_checks"],   // (v246) the parent's measuring page, ?bench=1: its own module (it runs only on that param)
+  // (v246) three.js r128's own post-processing, vendored unchanged: only bench.js loads them (its bloom setting)
+  ...Object.fromEntries(["CopyShader", "LuminosityHighPassShader", "EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass"].map(n => [`vendor/three-r128/${n}.js`, ["bench_checks"]])),
   "voice.js": ["voice_checks", "leave_matrix_checks"],   // (v245) Mission Control's voice: its own module, and the leaving matrix's voice row (0g) and tone probe
   "missionkit.js": ["touch_reach_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
   "shuttlemission.js": ["touch_reach_checks", "shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
@@ -517,8 +520,15 @@ fs.readdirSync(path.join(ROOT, "scripts")).filter(n => n.endsWith(".js")).forEac
   const tags = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
   const assets = gateAssetsOf(sw);   // a commented-out entry is not cached
   const held = new Set(assets);
+  // (v246) a file the game never parses: injected by main.js on its own URL param alone, so it has no tag (and must
+  // not have one), but main.js must name it and ASSETS must cache it like any other
+  const LAZY = { "bench.js": "the parent's measuring page (?bench=1, ART.md step 1): main.js injects it on that param alone" };
+  const mainSrc = read("cockpit/js/main.js");
   for (const f of jsFiles) {
-    if (!tags.includes("js/" + f)) fail("wiring", `cockpit/js/${f} has no <script> tag in cockpit/index.html -- it never loads`);
+    if (LAZY[f]) {
+      if (tags.includes("js/" + f)) fail("wiring", `cockpit/js/${f} is lazy (${LAZY[f]}) but index.html loads it -- the game would parse it on every launch`);
+      if (!mainSrc.includes(`"js/${f}"`)) fail("wiring", `cockpit/js/${f} is lazy but main.js never injects "js/${f}" -- it never loads`);
+    } else if (!tags.includes("js/" + f)) fail("wiring", `cockpit/js/${f} has no <script> tag in cockpit/index.html -- it never loads`);
     if (!held.has("js/" + f)) fail("wiring", `cockpit/js/${f} is not in ASSETS in cockpit/sw.js -- the game breaks offline`);
   }
   for (const t of tags) if (!/^https?:/.test(t) && !fs.existsSync(path.join(ROOT, "cockpit", t))) fail("wiring", `index.html loads ${t}, which is not on disk`);
@@ -679,7 +689,7 @@ for (const f of fs.readdirSync(path.join(ROOT, "cockpit", "js")).filter(f => f.e
 // a different picture, and a different resting height, every run. Game time is state.gameT (gameMs()).
 // The frame loop, the audio retry and the zoom guard are real time by nature, and only they may ask it.
 {
-  const WALL_OK = new Set(["cockpit/js/main.js", "cockpit/js/audio.js", "cockpit/js/nozoom.js"]);
+  const WALL_OK = new Set(["cockpit/js/main.js", "cockpit/js/audio.js", "cockpit/js/nozoom.js", "cockpit/js/bench.js"]);   // (v246) the bench measures real time: it is its job
   for (const f of fs.readdirSync(path.join(ROOT, "cockpit", "js")).filter(f => f.endsWith(".js")).map(f => "cockpit/js/" + f)) {
     if (WALL_OK.has(f)) continue;
     const lines = fs.readFileSync(path.join(ROOT, f), "utf8").split("\n");
@@ -821,6 +831,7 @@ if (fs.existsSync(path.join(ROOT, "scripts", "harness_shards.js"))) {
 {
   const NEVER_FETCHED = {
     "cockpit/audio/engines/README.md": "the brief for the engine recordings; engines.js fetches only index.json and the clips it names",
+    "cockpit/js/vendor/three-r128/LICENSE": "three.js's MIT notice, shipped beside the vendored r128 post-processing it covers (v246); bench.js fetches only the scripts",
   };
   const held = new Set(gateAssetsOf(read("cockpit/sw.js")).map(a => "cockpit/" + a));
   const shipPaths = read("deploy/shipped-paths.txt").split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#"));

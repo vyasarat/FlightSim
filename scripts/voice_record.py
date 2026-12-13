@@ -10,6 +10,8 @@ text_to_speech and voices_read permissions.
       pick from, written to reference/voice-samples/ (gitignored, never deployed).
   python3 scripts/voice_record.py --sat
       The satellite act's whole approved script in the chosen voice (Brian), to reference/voice-sat/.
+  python3 scripts/voice_record.py --acts [names dock telescope rescue jetride]
+      Every `### act <key>` section of VOICE.md (the file is the script), to reference/voice-<key>/.
 """
 import json, os, sys, urllib.request, urllib.error
 
@@ -97,6 +99,17 @@ SAT = [("open", OPENING)] + [(f"step{i + 1}", t) for i, t in enumerate([
 ]
 
 
+# The mission picker: Mission Control says the card's mission as he taps it (the parent, 2026-12-12, "Deliver the
+# satellite!"). Ids are the missions' registry keys.
+NAMES = [
+    ("satellite", "Deliver the satellite!"),
+    ("dock", "Dock with the space station!"),
+    ("telescope", "Fix the space telescope!"),
+    ("rescue", "Rescue the spinning satellite!"),
+    ("jetride", "Jetpack ride!"),
+]
+
+
 def record_act(name, lines):
     """Every line of one act in the chosen voice, to reference/voice-<act>/ (gitignored) for listening first; the
     build copies them into the game."""
@@ -127,5 +140,24 @@ if __name__ == "__main__":
         samples()
     elif "--sat" in sys.argv:
         record_act("sat", SAT)
+    elif "--names" in sys.argv:
+        record_act("names", NAMES)
+    elif "--acts" in sys.argv:
+        # every `### act <key>` section of VOICE.md, each `- id: "text"` line: the file IS the script
+        import re
+        acts, cur = {}, None
+        for ln in open(os.path.join(ROOT, "VOICE.md"), encoding="utf-8"):
+            h = re.match(r"### act (\w+)", ln)
+            if h:
+                cur = h.group(1); acts[cur] = []; continue
+            if ln.startswith("#"):
+                cur = None; continue
+            mt = re.match(r'- (\w+): "(.+)"\s*$', ln)
+            if cur and mt:
+                acts[cur].append((mt.group(1), mt.group(2)))
+        only = [a for a in sys.argv[2:] if not a.startswith("-")]
+        for a, lines in acts.items():
+            if not only or a in only:
+                record_act(a, lines)
     else:
         print(__doc__)

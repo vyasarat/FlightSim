@@ -429,6 +429,8 @@ function frame(now) {
   // Schedule the next frame first so a thrown exception can never end the loop
   // (the game runs under Guided Access -- there is no way to reload it).
   requestAnimationFrame(frame);
+  // (v246) the parent's measuring page (`?bench=1`, bench.js) owns the frame while it runs; without the param nothing sets it
+  if (window.__benchFrame) { window.__benchFrame(now); return; }
   try {
     update(dt);
     if (!(window.__lp && window.__lp.noRender)) renderer.render(scene, camera);
@@ -445,3 +447,10 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
+// (v246) ART.md step 1: `?bench=1` alone loads the parent's measuring page (bench.js, which loads its own vendored
+// post-processing when it needs it), so the game never parses either
+if (/[?&]bench=1(&|$)/.test(location.search)) {
+  const benchTag = document.createElement("script");
+  benchTag.src = "js/bench.js";
+  document.body.appendChild(benchTag);
+}

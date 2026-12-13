@@ -5,17 +5,30 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## His requests
 
-1. **STOP: the parent watches him play the satellite act with Mission Control's voice (v245)**
-   before the voice goes on any other act or the big flight. Next after that: the art sprint.
+1. **v247: Mission Control on the other four acts, and the mission cards** (the parent,
+   2026-12-12, after he played the voiced satellite and liked it). It is built right after the
+   bench (v246).
+   - The lines are in VOICE.md (`### act ...`), recorded in Brian's voice in
+     `reference/voice-{dock,telescope,rescue,jetride,names}/`.
+   - New card pictures, each showing what he DOES:
+     - the arm lifting a satellite out (satellite);
+     - the shuttle joined to the station (dock);
+     - an astronaut at the telescope (telescope);
+     - a jetpack astronaut catching a spinning satellite (rescue);
+     - the jetpack ride (jetride).
+   - Each card's name is spoken on tap.
 2. **The art sprint** (the whole brief is in `ART.md`).
-   - First the `?bench=1` iPad measuring page, which the parent photographs.
-   - Then the New York runway slice.
+   - The `?bench=1` measuring page shipped in v246; waiting on the parent's photo from the iPad.
+     The base view already makes about 550 draw calls (ART.md's target: under 250).
+   - Then the New York runway slice, in ART.md's ten steps, one commit each, with before and
+     after pictures. It sits behind a hidden switch (`?look=new`), so his game is unchanged until the
+     parent has seen it at day, dusk and night and said it is clearly better. Bloom (step 10)
+     waits for the bench photo.
 3. **Back to the missions**.
-   - **The big flight** (now v246 or later): it stays parked on branch `big-flight` until then. Its fix round
+   - **The big flight** (after the art sprint): it stays parked on branch `big-flight` until then. Its fix round
      is 3/4 done: BG12 still sees 0.28 of the orbiter hidden at the start of the leg after the
      satellite, a carried-over state still to find. It must pass `touch_reach_checks`.
-   - **The voice on the other acts** and the big flight, after the parent has watched him play
-     the satellite with it.
+   - **The voice on the big flight**, once it ships (the acts' lines are reused).
    - **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
      parent places them (ask then).
 4. **PARKED: rescues with his other vehicles** (the parent, 2026-12-12). Don't start until the

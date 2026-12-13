@@ -10,6 +10,31 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v246 (2026-12-12): the bench -- a hidden page that measures the iPad (the art sprint, step 1)
+
+ART.md's first step, for the parent's eyes only: open `/cockpit/?bench=1` on the iPad, put it down for about five
+minutes, and photograph the screen at the end. It flies the same 20-second take-off from the New York runway (the prop,
+full throttle, rotate, climb, level off, straight at the city and the harbour) once per setting, with the input
+scripted and the game stepped a fixed 1/60 s a frame, so every setting sees the same frames. Each setting is tried
+alone against the BASE, the game as it ships: pixel ratio 1 / 1.5 / 2, log depth off (a rebuilt renderer), shadows off
+or 2048 (the base is 1024), bloom on (three.js r128's UnrealBloomPass, at half resolution), ACES tone mapping (the base
+has none), and 3000 small props round the runway drawn instanced or merged (the same props both ways). Because the screen
+stops at 60, every setting also draws the scene 2 and 4 times a frame, in alternating half-second blocks along the whole
+path, to show how much is spare. The result is a screen of big bars: mean fps and p95 frame time for 1x, 2x and 4x per
+setting, a GREEN (holds 60 even drawing twice), AMBER (holds 60 only once) or RED (drops below 60) chip, the draw calls
+and triangles, a rough GPU time, the thresholds, the GPU's name, the pixel ratio, the screen and the date. This page has
+text: like dad mode it is behind a switch he cannot reach. All of it is at least 16 px and near-white, so it can be read
+in a phone photo, and an amber or red bar also says AMBER or RED in words. Log depth runs last because its second WebGL
+context is the setting most likely to cost the page a context. A setting where a context is lost reads CONTEXT LOST,
+not a verdict, and the page does not reload. If the world was still loading when the run started, the screen says so.
+The game's saved choices are put back even if the page is closed mid-run. The game itself is unchanged: `main.js` loads the page's
+script only when it sees `?bench=1`, and that script loads the six vendored r128 post-processing files (MIT,
+`CREDITS.md`) only when it reaches bloom. Everything is cached for offline use, and offline the address with
+`?bench=1` opens from the cache. New `bench_checks` (BN1-BN4) runs it in a quick mode: every setting reaches the result
+screen, each setting is really applied (read off the renderer and scene), everything is back to the base afterwards,
+the bars are on screen at 1024x768 and 820x1180, and nothing of it exists without the switch. Each check was first
+proved red by a planted fault.
+
 ## v245 (2026-12-12): Mission Control speaks -- the satellite act told as a story
 
 From the parent's 2026-12-12 playtest: he followed the shuttle acts' steps without knowing what he was doing or why. The

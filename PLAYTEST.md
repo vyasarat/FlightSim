@@ -12,6 +12,9 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Sittings (newest first)
 
+- 2026-12-12, v245: played the voiced satellite act; "the voice works: he and his dad both like it."
+  Keep Brian, the same tone and amount of talking, on the other acts. The three satellite-looking
+  mission cards can't be told apart.
 - 2026-12-12, v242/v243: flew the shuttle acts; follows the steps mechanically but doesn't know
   what he's doing or why (nor did the parent). The acts have no story → a spoken Mission Control.
 - 2026-12-07, v236: flew the satellite mission; first word "longer?".
