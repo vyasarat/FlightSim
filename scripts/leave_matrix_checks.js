@@ -470,8 +470,13 @@ async function install(cfg) {
     if (hornNodes) out.push({ v: "horn", level: hornNodes.on ? L.TUNE.car.horn.gain : 0, age: age("horn"), owner: "horn" });
     const e = engState();
     if (e.up) out.push({ v: "engine:" + e.key, level: e.out > 0.01 ? e.idle + e.high : 0, age: age("engine"), owner: "engine", key: e.key });
+    // (v245) Mission Control's voice (voice.js): a line speaking is a voice up; written by voFrame every frame it runs
+    if (typeof vo !== "undefined" && vo.cur) out.push({ v: "voice:" + vo.cur.id, level: L.TUNE.voice.gain, age: 0, owner: "voice" });
     return out;
   }
+  // (v245) the voice is his only in the satellite act he is flying: in the shuttle, the act not left by the house, not
+  // behind the cards, not in pieces (voice.js voQuiet)
+  const voiceMine = () => vehKind() === "shuttle" && !!sh.m && sh.m.key === "satellite" && !sh.m.skipped && sh.m.step !== "home" && !menuOpen() && !st.exploding;
   function strayTones() {
     const bad = [];
     for (const x of voices()) {
@@ -482,6 +487,7 @@ async function install(cfg) {
       else if (x.owner === "rocket*") mine = !!(state.vp && (state.vp.rocket || state.vp.shuttle));   // (v235: the shuttle's roar is the rocket's voice)
       else if (x.owner === "horn") mine = carHornCan();
       else if (x.owner === "engine") mine = engKeyFor() === x.key;
+      else if (x.owner === "voice") mine = voiceMine();
       else if (x.owner) mine = owns(x.owner);
       else mine = false;
       const held = x.age > HOLD;
@@ -1217,6 +1223,8 @@ async function install(cfg) {
     carBuildCabin(); car.cabin.visible = true; out.cabin = has(modelProblems(), "cabin left standing"); carHideCabin();
     // T: the horn sounding in a plane (not his: carHornCan)
     setCarHorn(true); out.horn = has(strayTones(), "horn"); setCarHorn(false);
+    // T: (v245) Mission Control speaking in a plane (a line planted, read, taken away before any frame runs)
+    vo.cur = { id: "lmProbe", kind: "open", step: -1 }; out.voice = has(strayTones(), "voice:lmProbe"); vo.cur = null;
     // B: the two null-when buttons up where their modules would hide them
     el.magnetBtn.classList.remove("hidden"); out.magnet = has(strayButtons(), "magnetBtn"); el.magnetBtn.classList.add("hidden");
     st.exploding = true; el.ejectBtn.classList.remove("hidden"); out.ejectBtn = has(strayButtons(), "ejectBtn"); st.exploding = false; step(1);   // up in pieces
@@ -1461,6 +1469,50 @@ function missionLeaveInPage(row) {
     out.after = LM.measure(true);
     out.pieces = pieces(key);
   }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// (v245) MISSION CONTROL'S VOICE, EVERY WAY OUT OF THE SATELLITE ACT MID-LINE (the voice row). In the act, a line
+// speaking (voice.js vo.cur), then he leaves by `exit`: the house; the menu (the picker's cards up); a bang (in pieces);
+// a vehicle switch (applyVehicle and a fresh start, the matrix's own switch); another mission's card (the menu, the
+// shuttle's card, the dock's). The frame after, the line is cut (its log entry says so, its audio stopped within the
+// cut's fade or never started) and the engine's duck is back to 1; for the next 4 s nothing speaks (in pieces: every
+// frame of them), and the matrix's own probes (window.__lm.measure: the voice is in the tone probe) read nothing left.
+function voiceLeaveInPage(exit) {
+  const L = window.__lp, st = L.state, LM = window.__lm, H = window.__satH;
+  const out = { exit, proof: {} };
+  H.toOrbit({ chase: false, key: "satellite" });
+  for (let i = 0; i < 60 * 3 && !vo.cur; i++) L.update(1 / 60);
+  out.proof.speaking = vo.cur ? vo.cur.id : null;
+  out.proof.act = sh.m ? sh.m.key + ":" + sh.m.step : null;
+  const e = vo.cur && vo.cur.e, n0 = vo.seq;
+  if (exit === "house") H.press(el.skipBtn);
+  else if (exit === "menu") H.press(el.menuBtn);
+  else if (exit === "bang") shBang(st.x, st.y, st.z);
+  else if (exit === "switch") { L.api.setVehicle("prop"); L.api.spawnAt(0, 0); H.shut(); }
+  else if (exit === "mission") {
+    H.press(el.menuBtn); L.update(1 / 60);
+    const card = document.querySelector('.vehCard[data-v="shuttle"]'); card.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 7 })); card.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true, pointerId: 7 }));
+    for (let i = 0; i < TUNE.shuttle.mission.picker.freshFrames + 1; i++) L.update(1 / 60);
+    out.proof.screen = !el.screenMission.classList.contains("hiddenS");
+    H.press(document.querySelector('#screenMission .missionCard[data-m="dock"]'));
+  }
+  L.update(1 / 60);
+  const now = audioCtx ? audioCtx.currentTime : 0;
+  out.after1 = { cur: vo.cur ? vo.cur.id : null, cut: !!e && e.cut !== null, why: e ? e.why : null, stopOk: !!e && e.stop <= Math.max(now, e.at) + TUNE.voice.cutFade + 1e-3, duck: [engBus.vduck, audioVoDuck], menu: L.menuOpen(), exploding: !!st.exploding, key: state.vehicleKey };
+  let speak = 0, pieces = 0;
+  const reads = [];
+  for (let i = 0; i < 60 * 4; i++) {
+    L.update(1 / 60);
+    if (vo.cur) speak++;
+    if (exit === "bang" && st.exploding) { pieces++; if (vo.cur) speak += 1000; }
+    if (i % 60 === 30) reads.push(LM.measure(false));
+  }
+  out.speak = speak; out.pieces = pieces; out.started = vo.seq - n0;
+  out.left = reads.flatMap(r => r.tone.map(x => x.id)).filter(id => /^voice:/.test(id));
+  out.at = { act: sh.m ? sh.m.key + ":" + sh.m.step : null, kind: vehKind(), menu: L.menuOpen(), chosen: shm.chosen, phase: sh.phase };
+  H.shut(); L.api.clearStick();
   return out;
 }
 
@@ -1849,9 +1901,9 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
     await page.evaluate(install, CFG);
     const st = await page.evaluate(() => window.__lm.selfTest());
     contract = await page.evaluate(() => window.__lm.contract());
-    check("leave: the probes see a leftover put there by hand, every arm -- a tone held, a tone written but not his, a siren with no police, the horn in a plane; a numeral nothing counts, one counted and frozen; a button out of its state, one buttons.js never declared, the magnet and eject buttons where their modules hide them; his model hidden, the car's cabin left standing; a card screen left up for the next start, and a fresh start that did not take (the toy track left on) -- on a live audio context, from a clean start that reads clean",
+    check("leave: the probes see a leftover put there by hand, every arm -- a tone held, a tone written but not his, a siren with no police, the horn in a plane, Mission Control speaking in a plane (v245); a numeral nothing counts, one counted and frozen; a button out of its state, one buttons.js never declared, the magnet and eject buttons where their modules hide them; his model hidden, the car's cabin left standing; a card screen left up for the next start, and a fresh start that did not take (the toy track left on) -- on a live audio context, from a clean start that reads clean",
       st.audio === "running" && st.clean && st.toneHeld && st.toneNotHis && st.toneSourceGone && st.numeral && st.numeralFrozen &&
-      st.button && st.undeclared && st.model && st.cabin && st.horn && st.magnet && st.ejectBtn && st.notFresh && st.screenLeft && st.cleanAfter, st);
+      st.button && st.undeclared && st.model && st.cabin && st.horn && st.voice && st.magnet && st.ejectBtn && st.notFresh && st.screenLeft && st.cleanAfter, st);
     await ctx.close().catch(() => {});
   }
 
@@ -1910,6 +1962,39 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
     check("leave the mission screen (v238): a flight from each card -- to orbit, its own mission under way, and nothing of the other mission drawn, nothing left sounding, counting or shown",
       ["satellite", "dock", "telescope", "rescue", "jetride"].every(k => { const r = by["flight:" + k]; return clean(r) && r.proof.opened && r.proof.started && r.proof.flew && r.proof.m === k; }),
       JSON.stringify(["satellite", "dock", "telescope", "rescue", "jetride"].map(k => { const r = by["flight:" + k] || {}; return { k, proof: r.proof, after: r.after && left(r.after), pieces: r.pieces, threw: r.threw }; })));
+  }
+
+  // ---- 0g. (v245) the voice row: Mission Control speaking in the satellite act, every way out of it mid-line
+  {
+    const { page, ctx } = await newPage(PORTRAIT[0], PORTRAIT[1]);
+    const audio = (await page.evaluate(install, CFG)).audio;
+    await require("./shuttle_sat_checks.js").satSetup(page);
+    await page.waitForFunction(() => { window.__lp.api.setVehicle("shuttle"); return modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready"; }, null, { timeout: 90000, polling: 250 }).catch(() => {});
+    await page.evaluate(() => { if (typeof voLoad === "function") voLoad(); });
+    await page.waitForFunction(() => typeof vo !== "undefined" && Object.keys(vo.bufs).length >= VO_FILES.length, null, { timeout: 30000, polling: 100 }).catch(() => {});
+    const exits = ["house", "menu", "bang", "switch", "mission"], res = [];
+    for (const x of exits) {
+      res.push(await page.evaluate(voiceLeaveInPage, x).catch(e => ({ exit: x, threw: String(e).slice(0, 300) })));
+      await page.evaluate(() => { window.__lp.api.setVehicle("prop"); window.__lp.api.spawnAt(0, 0); window.__satH.shut(); });
+    }
+    const bad = [];
+    for (const r of res) {
+      const tag = r.exit;
+      if (r.threw) { bad.push(`${tag}: threw ${r.threw}`); continue; }
+      if (!r.proof.speaking || !/^satellite:/.test(r.proof.act || "")) { bad.push(`${tag}: not speaking in the act first (${JSON.stringify(r.proof)})`); continue; }
+      if (r.after1.cur !== null || !r.after1.cut || !r.after1.stopOk) bad.push(`${tag}: the frame after, ${JSON.stringify(r.after1)}`);
+      if (r.after1.duck[0] !== 1 || r.after1.duck[1] !== 1) bad.push(`${tag}: the engine still ducked ${r.after1.duck}`);
+      if (r.speak || r.started) bad.push(`${tag}: spoke after (${r.speak} frames, ${r.started} lines)`);
+      if (r.left.length) bad.push(`${tag}: the matrix's probe reads ${r.left}`);
+      if (tag === "menu" && !r.after1.menu) bad.push("menu: the cards did not come up");
+      if (tag === "bang" && !(r.pieces > 30)) bad.push(`bang: ${r.pieces} frames in pieces`);
+      if (tag === "switch" && r.after1.key !== "prop") bad.push(`switch: in the ${r.after1.key}`);
+      if (tag === "mission" && (!r.proof.screen || r.at.chosen !== "dock" || r.at.kind !== "shuttle" || r.at.menu || r.at.act !== null)) bad.push(`mission: ${JSON.stringify({ screen: r.proof.screen, at: r.at })}`);   // (the dock's card: a new flight, on the pad)
+      if (tag === "house" && r.at.act !== "satellite:home") bad.push(`house: ${r.at.act}`);
+    }
+    check("leave the voice (v245, the voice row): Mission Control speaking in the satellite act, and he leaves mid-line by the house, the menu, a bang, a vehicle switch and another mission's card -- each time the line is cut the next frame (faded within cutFade, or never started), the engine's duck back, nothing spoken for 4 s after (nor in pieces), the matrix's tone probe reading no voice",
+      audio === "running" && res.length === exits.length && bad.length === 0, { audio, bad, res: res.map(r => ({ exit: r.exit, proof: r.proof, after1: r.after1, speak: r.speak, started: r.started, at: r.at })) });
+    await ctx.close().catch(() => {});
   }
 
   // ---- 0d. (v222, Q-18) off a body, the body is gone: rk.onBody, and the bed is the new place's; on it, he stays

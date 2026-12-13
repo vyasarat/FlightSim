@@ -440,6 +440,10 @@ function ensureRocketNodes() {
     rocketNodes = { roar, crackle, subG, lp, last: -1, lastSpace: -1 };
   }
 }
+// (v245) Mission Control speaking (voice.js, its one writer): the roar sits under the voice (TUNE.voice.duck), and is
+// back the frame it stops -- picked up by the roar's own next write (the shuttle and the rocket write it every frame)
+let audioVoDuck = 1;
+function audioVoiceDuck(x) { audioVoDuck = clamp(x, 0, 1); }
 function setRocketEngine(level, inSpace) {
   audioHeldWrote("rocket");
   if (!audioCtx) return;
@@ -452,10 +456,10 @@ function setRocketEngine(level, inSpace) {
   ensureRocketNodes();
   if (!rocketNodes) return;
   const n = clamp(level, 0, 1), sp = clamp(inSpace, 0, 1);
-  if (Math.abs(n - rocketNodes.last) < 0.004 && Math.abs(sp - rocketNodes.lastSpace) < 0.01) return;
-  rocketNodes.last = n; rocketNodes.lastSpace = sp;
+  if (Math.abs(n - rocketNodes.last) < 0.004 && Math.abs(sp - rocketNodes.lastSpace) < 0.01 && rocketNodes.lastDuck === audioVoDuck) return;
+  rocketNodes.last = n; rocketNodes.lastSpace = sp; rocketNodes.lastDuck = audioVoDuck;
   const t = audioCtx.currentTime;
-  const air = 1 - sp * 0.75;
+  const air = (1 - sp * 0.75) * audioVoDuck;
   rocketNodes.roar.gain.setTargetAtTime(n * 0.55 * air, t, 0.12);
   rocketNodes.lp.frequency.setTargetAtTime(160 + n * 320 - sp * 120, t, 0.15);
   rocketNodes.crackle.gain.setTargetAtTime(n > 0.85 ? (n - 0.85) * 1.2 * air : 0, t, 0.1);

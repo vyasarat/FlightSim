@@ -540,6 +540,9 @@ function update(dt) {
   frameCount++;
   missionScreenTick();   // (v238) the shuttle's mission cards come up full once the tap rule's frames have passed (input.js)
   state.gameT += dt;   // (v203) the game's own clock: every bob and pulse times off it
+  // (v245) Mission Control's voice (voice.js): first, on every frame of every path below -- the picker's hold, a bang,
+  // the eject -- so a way out of the satellite act silences it that frame; it reads the act and writes none of it
+  if (typeof voFrame === "function") voFrame(dt);
   // v147: dad mode's pad lockout and, inside dad mode, its sortie (dadmode.js)
   if (typeof dadTick === "function") dadTick(dt);
   updateEjectControl();

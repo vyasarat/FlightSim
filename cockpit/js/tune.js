@@ -165,6 +165,29 @@ const TUNE = {
     },
   },
 
+  // ---- Mission Control's voice (js/voice.js, v245; VOICE.md) --------------
+  // The satellite act only. Every time is GAME time (the frame's dt), in s.
+  voice: {
+    dir: "audio/voice/sat/",     // the 31 recorded lines (Brian), cached offline (sw.js ASSETS)
+    gain: 1.0,                   // the voice's level into the master
+    duck: 0.35,                  // the engine (engines.js) and the roar under the voice; back to 1 when it stops
+    cutFade: 0.04,               // a line cut: faded out over this, then stopped (no click), before anything new starts
+    breath: 0.5,                 // the short breath after a line, before the next step's line (the parent's pacing)
+    breathOpen: 0.5,             // ... and after the opening, before step 1's line
+    openLate: 4.0,               // the opening plays only within this of the act's start (the files still loading: skipped)
+    cheerLate: 1.2,              // a cheer not started within this of his step is dropped (the voice was busy)
+    celebLate: 3.0,              // the celebration's two halves, the same
+    hintAt: 12,                  // s of no progress in a step before its spoken hint (the kit's ghost hand is at t3, 24)
+    hintGap: 2.5,                // ... and at least this since the voice last spoke
+    hintClear: 1.0,              // ... and the hint ends at least this before the ghost hand (else it is not said)
+    seed: 245245,                // the cheers' own stream (never the page's)
+    // the 3-2-1 in count.mp3, as [offset, length] s: "Three..." at the 3, "two..." at the 2, "one..." at the 1
+    count: [[0.0, 0.64], [0.70, 0.70], [1.45, 0.83]],
+    // the celebration in celebrate.mp3: "Lift off! ... in space." as it fires, "And look, ... Mission complete!" as the
+    // picture arrives (its silence at 3.29-3.74 s)
+    celebrate: [[0.0, 3.5], [3.5, 5.7]],
+  },
+
   // ---- Traffic signals (js/lights.js) -------------------------------------
   // Junctions on the SURFACE ROADS, never on the open motorway: the seven exit
   // spurs are the roads the car can actually leave the highway onto, and each
