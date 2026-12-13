@@ -175,8 +175,9 @@ const TUNE = {
     breath: 0.5,                 // the short breath after a line, before the next step's line (the parent's pacing)
     breathOpen: 0.5,             // ... and after the opening, before step 1's line
     openLate: 4.0,               // the opening plays only within this of the act's start (the files still loading: skipped)
-    cheerLate: 1.2,              // a cheer not started within this of his step is dropped (the voice was busy)
-    celebLate: 3.0,              // the celebration's two halves, the same
+    cheerLate: 1.2,              // a cheer not started within this of his step (v252: of the opening's end, or of the cheer before) is dropped
+    celebLate: 3.0,              // the celebration's two halves, the same (counted from the end of "so proud" before it)
+    cheerAny: 0.25,              // (v252) the share of cheers drawn from the general pool; the rest are the step's own
     hintAt: 12,                  // s of no progress in a step before its spoken hint (the kit's ghost hand is at t3, 24)
     hintGap: 2.5,                // ... and at least this since the voice last spoke
     hintClear: 1.0,              // ... and the hint ends at least this before the ghost hand (else it is not said)
@@ -1855,6 +1856,10 @@ const TUNE = {
         // come: framed again sooner, the few px it still had to come were taken for a step out of the rect; a pull along a
         // path of several legs is framed for the whole way still to go, `pathN` points of it, his touch radius each)
         reach: { margin: 24, passes: 10, grow: 1.04, refits: 3, keepPad: 32, slack: 8, settleK: 0.02, refitK: 0.004, tail: 0.35, pathN: 24 },
+        // (v252, the parent: "sometimes the shape doesn't match the thing") where a thing goes is drawn as its OWN outline
+        // as it will sit there (missionkit.js mkSeatShape): `grid` cells across the thing's box it is traced on, at most
+        // `pts` points; its dashes run `dashRate` px a second; `w` its drawn half-width (stroke and edge), for the reach
+        shape: { grid: 56, pts: 72, dashRate: 24, w: 6 },
       },
       // v239: THE SATELLITE, REBUILT LONG (shuttlemission.js), ten steps. Raw metres (the orbiter's frame) unless named.
       sat: {
@@ -2100,7 +2105,7 @@ const TUNE = {
         // `tall` in a column (a tall one): along the long side, or on a phone they were too close to tell apart
         // (v240 r2, A5: the shapes on the rack over the bag's floor on every screen) the shapes `slotK` of `size` across, in a
         // triangle inside the doorway; the bags laid nearer them
-        bags: { size: 0.78, bagK: 1.2, slotK: 1.6, bags: [[1.3, 0.5, -3.2], [1.3, 0.5, 3.2], [1.3, 0.5, 6.6]],   /* (v240 r3: one to the rack's left, two to its right, none in front of it -- at [1.6, -0.5, 0] the middle bag stood over the triangle's shape, DA30; stacked or closer, the landscape phone's rings overlapped, DA21) */ tall: [[1.3, 1.8, 1.3], [1.3, -0.2, -1.4], [1.3, -2.3, 1.3]], slots: [[0.16, 0.62, -0.68], [0.16, 0.62, 0.68], [0.16, -0.7, 0]],
+        bags: { size: 0.78, bagK: 1.2, slotK: 1.2 /* (v252: the shapes ARE the bags' outlines, so the bags' size; was 1.6) */, bags: [[1.3, 0.5, -3.2], [1.3, 0.5, 3.2], [1.3, 0.5, 6.6]],   /* (v240 r3: one to the rack's left, two to its right, none in front of it -- at [1.6, -0.5, 0] the middle bag stood over the triangle's shape, DA30; stacked or closer, the landscape phone's rings overlapped, DA21) */ tall: [[1.3, 1.8, 1.3], [1.3, -0.2, -1.4], [1.3, -2.3, 1.3]], slots: [[0.16, 0.62, -0.68], [0.16, 0.62, 0.68], [0.16, -0.7, 0]],
                 // (v240 r3) `slots` IN FRONT of the hatch's face (at -0.25 they stood inside the node's hull, never drawn); `dim`
                 // 0.55 (was 0.35): the shapes not being carried clearly there, dimmed not gone
                 snapK: 1.0, snapT: 0.35, dim: 0.55,
@@ -2230,7 +2235,7 @@ const TUNE = {
         // on one carries it; let go within `snapK` of a touch radius of ITS shape it goes in over `snapT` (a pop); anywhere
         // else it stays. While one is carried the other shapes are `dim`. Payoff: the door shuts, the arm carries the
         // astronaut back (`backT`) and they step home (`homeT`)
-        gyros: { size: 0.5, homes: [[1.15, -1.75, -0.45], [1.15, -1.75, 0.35], [1.15, -1.75, 1.15]], sockets: [[0, 0.5, -0.42], [0, 0.5, 0], [0, 0.5, 0.42]], sockR: 0.17,
+        gyros: { size: 0.44 /* (v252: was 0.5; its sockets are now its own outline, and three of 0.5 overlapped on the 1.4 m door) */, homes: [[1.15, -1.75, -0.45], [1.15, -1.75, 0.35], [1.15, -1.75, 1.15]], sockets: [[0, 0.5, -0.47], [0, 0.5, 0], [0, 0.5, 0.47]], sockR: 0.17,
                  snapK: 1.0, snapT: 0.35, dim: 0.5, assist: 1.6, pay: 3.3, backT: 2.2, homeT: 0.9, popT: 0.3,
                  colors: [0xe0483e, 0x2f6fd0, 0xffd23e] },
         // 10 RELEASE (a hold anywhere): the clamps open and the telescope rises `scope.rise` m, `rate` of it a second while
@@ -2309,7 +2314,8 @@ const TUNE = {
         // 6 THE LOOSE PART (a drag TO): a bit knocked off it (`size` m, grey with a yellow stripe) floating at `home`
         // (from the satellite's middle); dragged to the jetpack's net bag (`bag`, from the astronaut's feet) and let go
         // within `snapK` of a touch radius it goes in over `snapT`, and rides home with them
-        debris: { home: [-1.2, 0.9, -1.0], bag: [-0.5, 1.0, 0.1], size: 0.34, snapK: 1.1, snapT: 0.35, assist: 2.0, pay: 1.0, colors: { part: 0x9aa2ad, stripe: 0xffd23e, bag: 0x5ff1ff } },
+        // (v252, the parent: "can't see where it goes": in its bag it was 14-23 px) 0.34 -> 0.56, the bag out beside him
+        debris: { home: [-1.2, 0.9, -1.0], bag: [-0.5, 1.0, 0.1], size: 0.56, snapK: 1.1, snapT: 0.35, assist: 2.0, pay: 1.0, colors: { part: 0x9aa2ad, stripe: 0xffd23e, bag: 0x5ff1ff } },
         // 7 THE PROBE (a pull along the short way from the astronaut to the cone): they drift in `creep` of the way a
         // second; past `snapU` the probe slides home by itself over `snapT`; the jaws close. The astronaut stops `dock` m
         // behind the satellite's middle (the probe's tip in the cone's throat)
@@ -2438,8 +2444,12 @@ const TUNE = {
         // `snapK` of a touch radius goes in over `snapT`, into its own slot (`slots`, from the box's middle). (2026-12-13, the
         // nightly's JR15: the torch at z -2.0 floated in front of the astronaut in the hoops, 13.2% of it hidden on the
         // landscape iPad in chase; 1.2 m toward the nose it clears the hoops' line of sight)
-        tools: { astro: [0.4, 7.6, -6.5], homes: [[-2.4, 8.4, -4.0], [3.0, 9.2, -3.4], [-0.6, 10.4, -3.2]], size: 0.6, bob: 0.1, box: [-1.0, 2.6, -3.0], boxSize: [1.6, 0.8, 1.0],
-                 slots: [[-0.5, 0.35, 0], [0, 0.35, 0], [0.5, 0.35, 0]], snapK: 1.1, snapT: 0.35, assist: 1.8, pay: 1.2,
+        // (v252, the parent: "can't see where it goes") the tools 0.6 -> 1.0 and the box up off the bay's floor (was at
+        // [-1.0, 2.6, -3.0], [1.6, 0.8, 1.0]: each tool's place in it 11-16 px), floating just under them; they stand up in
+        // it side by side, each in its own outline; and they float low beside it (were at y 8.4-10.4, x -2.4..3.0: grown,
+        // they hid the astronaut flying the hoops, JR15), out of the line from the camera to his hoops
+        tools: { astro: [0.4, 7.6, -6.5], homes: [[-1.8, 7.6, -3.0], [2.4, 7.4, -3.2], [0.4, 7.8, -1.6]], size: 1.0, bob: 0.1, box: [0.4, 6.4, -3.6], boxSize: [1.9, 0.8, 1.2],
+                 slots: [[-0.6, 0.35, 0], [0, 0.35, 0], [0.6, 0.35, 0]], snapK: 1.1, snapT: 0.35, assist: 1.8, pay: 1.2,
                  colors: { wrench: 0xffd23e, hammer: 0xe0483e, handle: 0x7a5a08, torch: 0x2f6fd0, lamp: 0xfff4d0, box: 0xe0483e, rim: 0x5ff1ff } },
         // 8 THE LOOP (THE CIRCLE, v242's control): his finger round the astronaut the way the arrows go -- past `minR` px
         // and at least `minW` rad/s -- `turns` turns loop them head over heels once round. The track `ringR` m out

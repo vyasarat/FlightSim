@@ -1026,6 +1026,9 @@
   #mkCueTrack .chev { fill: #5ff1ff; stroke: #0f1218; stroke-width: 2.5px; stroke-linejoin: round; }
   #mkCueTo .sedge { fill: none; stroke: rgba(15,18,24,.7); stroke-width: 12px; }
   #mkCueTo .socket { fill: rgba(95,241,255,.14); stroke: #5ff1ff; stroke-width: 6px; stroke-dasharray: 12 8; }
+  /* (v252) where a thing goes, drawn as its own outline as it will sit there (missionkit.js mkSeatShape) */
+  #mkCueTo .shedge { fill: none; stroke: rgba(15,18,24,.7); stroke-width: 10px; stroke-linejoin: round; }
+  #mkCueTo .shape { fill: rgba(95,241,255,.22); stroke: #5ff1ff; stroke-width: 4px; stroke-dasharray: 10 6; stroke-linejoin: round; }
   #mkCueTo .handle .hb { fill: #f2f4f7; stroke: #23282f; stroke-width: 4px; }
   #mkCueTo .handle .hd { fill: #5ff1ff; stroke: #23282f; stroke-width: 3px; }
   #mkCueTo .handle.ring .hb { fill: none; stroke: #f2f4f7; stroke-width: 3px; }
@@ -1263,7 +1266,7 @@
   <g id="mkCueHold" class="mkHidden"><circle class="edge" r="40"/><circle class="base" r="40"/><circle class="fill" r="40" transform="rotate(-90)"/></g>
   <g id="mkCueTap" class="mkHidden"><circle class="pop" r="40"/><circle class="pop" r="40"/><circle class="pop" r="40"/></g>
   <g id="mkCueTrack" class="mkHidden"><path class="edge" d="M0 0"/><path class="line" d="M0 0"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/></g>
-  <g id="mkCueTo" class="mkHidden"><circle class="sedge" r="40"/><circle class="socket" r="40"/><g class="handle"><circle class="hb" r="20"/><circle class="hd" r="8"/></g></g>
+  <g id="mkCueTo" class="mkHidden"><circle class="sedge" r="40"/><circle class="socket" r="40"/><path class="shedge" style="display:none"/><path class="shape" style="display:none"/><g class="handle"><circle class="hb" r="20"/><circle class="hd" r="8"/></g></g>
   <g id="mkCueDest" class="mkHidden"><circle class="bull" r="30"/><circle class="bull" r="12"/></g>
   <g id="mkSight" class="mkHidden">
     <circle class="bg" r="100"/>

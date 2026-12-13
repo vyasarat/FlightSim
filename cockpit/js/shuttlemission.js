@@ -1640,6 +1640,8 @@ const SHD_STEPS = ["approach", "lock", "park", "flip", "arc", "cross", "hooks", 
 const shdA = new THREE.Vector3(), shdB = new THREE.Vector3(), shdC = new THREE.Vector3(), shdD = new THREE.Vector3(), shdE = new THREE.Vector3();
 const shdAimV = [0, 1, 2, 3, 4, 5, 6].map(() => new THREE.Vector3());   // (v240 r3: the step-1 marker's own)
 const shdQ = new THREE.Quaternion(), shdQ2 = new THREE.Quaternion(), shdQI = new THREE.Quaternion();
+// (v252) the seats' own temps: where each drag-to thing will sit, for its outline (missionkit.js mkSeatAt)
+const shmSeatA = new THREE.Vector3(), shmSeatB = new THREE.Vector3(), shmSeatQ = new THREE.Quaternion(), shmSeatQ2 = new THREE.Quaternion(), shmSeatZ = new THREE.Vector3(0, 0, 1), shmSeatX = new THREE.Vector3(1, 0, 0);
 const shdFoot = new THREE.Vector3().fromArray(SHDC.at);
 const shdPiv = new THREE.Vector3().fromArray(SHD.flip.pivot);
 const shdX = new THREE.Vector3(1, 0, 0), shdZ = new THREE.Vector3(0, 0, 1);
@@ -1756,6 +1758,8 @@ function shmDockBagHome(m, i, out) { return out.fromArray((m.bagTall ? SHD.bags.
 function shmDockSlot(i, out) { return out.fromArray(SHD.bags.slots[i]).add(shdHatchL); }
 // (v240 r3) where a bag rests on its shape: just out in front of it, its own half-size off the face -- never into the hull
 function shmDockSlotBag(i, out) { shmDockSlot(i, out); out.x += SHD.bags.size * SHD.bags.bagK * 0.5 + SHD.bags.rest; return out; }
+// (v252) bag i's outline where it goes: the bag itself as it will sit in front of its shape (turned and sized as drawn)
+function shmDockBagShape(m, i) { const B = shm.built && shm.built.dock; return B ? mkSeatAt(B.bags[i].geometry, shmStW(m, shmDockSlotBag(i, shmSeatA), shmSeatB), m.camQ, shScale()) : null; }
 
 // ---- the steps (the kit's rows) ---------------------------------------------------------------------------------
 const SHD_ICON = {
@@ -2051,7 +2055,7 @@ const shmDockRows = [
     cue(m) {
       const i = m.bagHeld >= 0 ? m.bagHeld : shmDockBagNext(m); if (i < 0) return null;
       shmPx(shmStW(m, m.bagP[i], shdA), shdPx); shmPx(shmStW(m, shmDockSlot(i, shdB), shdC), shdPx2);
-      return shdPx.off || shdPx2.off ? null : { kind: "to", handle: { x: shdPx.x, y: shdPx.y }, socket: { x: shdPx2.x, y: shdPx2.y }, ring: true };
+      return shdPx.off || shdPx2.off ? null : { kind: "to", handle: { x: shdPx.x, y: shdPx.y }, socket: { x: shdPx2.x, y: shdPx2.y }, ring: true, shape: shmDockBagShape(m, i) };
     },
     assistTime() { return 3 * SHD.bags.assist + SHD.bags.snapT; } },
   { key: "undock", icon: SHD_ICON.undock, gesture: "hold", pay: SHD.undock.loopT + SHD.undock.flashT,
@@ -2721,8 +2725,10 @@ function shmDockEnsure() {
     // floor; the shapes on the rack, a metre apart, stay as they are)
     const zb = z * Q.bagK;
     const bagGeo = [new THREE.BoxGeometry(zb, zb, zb), new THREE.SphereGeometry(zb * 0.58, 14, 10), place(new THREE.ConeGeometry(zb * 0.62, zb * 1.05, 4), 0, 0, 0, 0, Math.PI / 4)];
-    const zs = z * Q.slotK / 1.08;   // (v240 r2: the shapes `slotK` of `size` across)
-    const slotGeo = [place(new THREE.PlaneGeometry(zs * 1.08, zs * 1.08), 0, 0, 0, 0, Math.PI / 2), place(new THREE.CircleGeometry(zs * 0.62, 20), 0, 0, 0, 0, Math.PI / 2), place(new THREE.CircleGeometry(zs * 0.68, 3, Math.PI / 2), 0, 0, 0, 0, Math.PI / 2)];
+    // (v252, the parent: "the shape doesn't match the thing") each shape on the rack IS its bag's outline, seen along the
+    // rack's face (+x) as the bag sits in front of it: same shape, same size, same turn (v240-v251: a square, a disc and a
+    // triangle `slotK` of `size` across, a third bigger than the bags, the triangle not the pyramid's)
+    const slotGeo = bagGeo.map(g => mkSeatFlat(g, 0));
     B.bags = []; B.slots = []; B.slotMats = [];
     for (let i = 0; i < 3; i++) {
       const b = new THREE.Mesh(bagGeo[i], new THREE.MeshLambertMaterial({ color: Q.colors[i], emissive: new THREE.Color(Q.colors[i]).multiplyScalar(0.25) }));
@@ -3110,6 +3116,10 @@ function shmTelCamOutL(out) { return shmTelCamInL(out).add(shtE.set(SHT.camera.t
 function shmTelGyHome(i, out) { return out.copy(shtDoorL).add(shtE.fromArray(SHT.gyros.homes[i])); }
 function shmTelSockL(i, out) { return out.copy(shtDoorL).add(shtE.fromArray(SHT.gyros.sockets[i])).add(shtE.set(0.02, 0, 0)); }
 function shmTelGyIn(i, out) { return shmTelSockL(i, out).add(shtE.set(-SHT.gyros.size * 0.75, 0, 0)); }
+// (v252) a gyro's own geometry (a red ball, a blue cube, a yellow drum): the gyro, and its socket's outline (mkSeatFlat)
+function shmTelGyGeo(i) { const gz = SHT.gyros.size; return i === 0 ? new THREE.SphereGeometry(gz * 0.55, 14, 10) : i === 1 ? new THREE.BoxGeometry(gz * 0.9, gz * 0.9, gz * 0.9) : new THREE.CylinderGeometry(gz * 0.42, gz * 0.42, gz, 14); }
+// gyro i's outline where it goes: the gyro on its socket's face, turned and sized as the telescope draws it
+function shmTelGyShape(m, i) { const B = shm.built && shm.built.telescope; return B ? mkSeatAt(B.gyros[i].geometry, shmTelW(m, shmTelSockL(i, shmSeatA), shmSeatB), shmSeatQ.copy(m.camQ).multiply(shtYawQ), shScale()) : null; }
 // the wings' roots (telescope-local): the old one's at +z, the new one's in the same place
 function shmTelWingRoot(out) { return out.set(0, SHTS.wingY, SHTS.r + SHTS.mast); }
 
@@ -3367,7 +3377,7 @@ const shmTelRows = [
     cue(m) {
       const i = m.gyHeld >= 0 ? m.gyHeld : shmTelGyNext(m); if (i < 0) return null;
       shmPx(shmTelW(m, m.gyP[i], shtA), shtPx); shmPx(shmTelW(m, shmTelSockL(i, shtB), shtC), shtPx2);
-      return shtPx.off || shtPx2.off ? null : { kind: "to", handle: { x: shtPx.x, y: shtPx.y }, socket: { x: shtPx2.x, y: shtPx2.y }, ring: true };
+      return shtPx.off || shtPx2.off ? null : { kind: "to", handle: { x: shtPx.x, y: shtPx.y }, socket: { x: shtPx2.x, y: shtPx2.y }, ring: true, shape: shmTelGyShape(m, i) };
     },
     assistTime() { return 3 * SHT.gyros.assist + SHT.gyros.snapT; } },
   { key: "release", icon: SHT_ICON.release, gesture: "hold", pay: SHT.release.pay,
@@ -3853,8 +3863,10 @@ function shmTelEnsure() {
     parts.push(["pinKnob", place(new THREE.SphereGeometry(0.24, 8, 6), shtPinL.x, shtPinL.y, 0), K.pin]);
     const D = SHTS.door;
     parts.push(["panel", place(new THREE.BoxGeometry(0.04, D.h, D.w), shtEqF + 0.02, D.y, 0), K.panel]);
-    const G = SHT.gyros, sr = G.sockR;
-    const sockGeo = [place(new THREE.CircleGeometry(sr, 18), 0, 0, 0, 0, Math.PI / 2), place(new THREE.PlaneGeometry(sr * 1.75, sr * 1.75), 0, 0, 0, 0, Math.PI / 2), place(new THREE.PlaneGeometry(sr * 1.4, sr * 2.1), 0, 0, 0, 0, Math.PI / 2)];
+    const G = SHT.gyros;
+    // (v252, the parent: "the shape doesn't match the thing") each socket IS its gyro's outline seen along the door's face
+    // (+x), as it goes in: same shape, same size (v241-v251: `sockR` shapes smaller than the gyros)
+    const sockGeo = [0, 1, 2].map(i => mkSeatFlat(shmTelGyGeo(i), 0));
     for (let i = 0; i < 3; i++) { const p = shmTelSockL(i, new THREE.Vector3()); parts.push(["sock" + i, sockGeo[i].translate(p.x + 0.03, p.y, p.z), G.colors[i]]); }
     parts.push(["port", place(new THREE.BoxGeometry(0.03, SHT.camera.size * 1.1, SHT.camera.size * 1.1), shtEqF + 0.035, D.y + SHT.camera.y, 0), K.lens]);
     const WY = SHTS.wingY, M = SHTS.mast;
@@ -3901,8 +3913,7 @@ function shmTelEnsure() {
     B.roll = new THREE.Mesh(place(new THREE.CylinderGeometry(0.22, 0.22, WW * 1.04, 12), 0, 0, 0), new THREE.MeshLambertMaterial({ color: K.wing, emissive: 0x101830 }));
     B.roll.name = "shmTelRoll"; B.newWing.add(B.roll);
     // the gyros (a red ball, a blue cube, a yellow drum)
-    const gz = G.size, gyGeo = [new THREE.SphereGeometry(gz * 0.55, 14, 10), new THREE.BoxGeometry(gz * 0.9, gz * 0.9, gz * 0.9), new THREE.CylinderGeometry(gz * 0.42, gz * 0.42, gz, 14)];
-    B.gyros = [0, 1, 2].map(i => { const o = new THREE.Mesh(gyGeo[i], new THREE.MeshLambertMaterial({ color: G.colors[i], emissive: new THREE.Color(G.colors[i]).multiplyScalar(0.25) })); o.name = "shmTelGyro" + i; B.tel.add(o); return o; });
+    B.gyros = [0, 1, 2].map(i => { const o = new THREE.Mesh(shmTelGyGeo(i), new THREE.MeshLambertMaterial({ color: G.colors[i], emissive: new THREE.Color(G.colors[i]).multiplyScalar(0.25) })); o.name = "shmTelGyro" + i; B.tel.add(o); return o; });
     B.tel.visible = false; scene.add(B.tel);
     // the bay's things (one mesh, riding with him): the turntable on its pedestal (its rim recoloured by id), the
     // astronaut's post, the rack
@@ -4193,6 +4204,15 @@ function shmResTowAt(u, out) { return shmResQuad(shrSat, shrTowC, shrOver, u, ou
 function shmResPlugHome(i, out) { return out.copy(shrSat).add(shrE.fromArray(SHR.plugs.homes[i])); }
 function shmResSockL(i, out) { return out.fromArray(SHR.plugs.sockets[i]); }
 function shmResPlugInL(i, out) { return shmResSockL(i, out).add(shrE.set(0, SHR.plugs.size * 0.3, 0)); }
+// (v252) a plug's own geometry (a red ball, a blue cube, a yellow drum lying down -- from above, a bar, not a second
+// disc): the plug, and its socket's outline (mkSeatFlat, seen from above)
+function shmResPlugGeo(i) { const pz = SHR.plugs.size; return i === 0 ? new THREE.SphereGeometry(pz * 0.55, 14, 10) : i === 1 ? new THREE.BoxGeometry(pz * 0.9, pz * 0.9, pz * 0.9) : new THREE.CylinderGeometry(pz * 0.42, pz * 0.42, pz, 14).rotateZ(Math.PI / 2); }
+// each drag-to thing's outline where it goes (v252): the thing as it will sit there, turned and sized as drawn
+function shmResSeatQ(m) { return shmResFrameQ(m, shmSeatQ).multiply(m.satQ); }
+function shmResPlugShape(m, i) { const B = shm.built && shm.built.rescue; return B ? mkSeatAt(B.plugs[i].geometry, shmResW(m, shmResSatL(m, shmResPlugInL(i, shmSeatA), shmSeatB), shmSeatA), shmResSeatQ(m), shScale()) : null; }
+function shmResDebrisShape(m) { const B = shm.built && shm.built.rescue; return B ? mkSeatAt(B.debris.geometry, shmShipW(shmResBagAt(m, shmSeatA), shmSeatB), sh.Q, shScale()) : null; }
+function shmResPatchShape(m) { const B = shm.built && shm.built.rescue; return B ? mkSeatAt(B.patch.geometry, shmResW(m, shmResPatchApp(m, shmSeatA), shmSeatB), shmResSeatQ(m), shScale()) : null; }
+function shmResBoostShape(m) { const B = shm.built && shm.built.rescue; return B ? mkSeatAt(B.booster.geometry, shmResW(m, shmResBoostSockApp(m, shmSeatA), shmSeatB), shmResSeatQ(m), shScale()) : null; }
 function shmResPlugSockApp(i, out) { const m = sh.m; return shmResSatL(m, shmResSockL(i, shrD).add(shrE.set(0, SHR.plugs.size * 0.6, 0)), out); }
 const shrBoostInL = new THREE.Vector3(0, 0, shrBD + SHRS.cone.len * 0.4 + SHR.booster.len / 2);
 function shmResBoostSockApp(m, out) { return shmResSatL(m, shrBoostInL, out); }
@@ -4465,7 +4485,7 @@ const shmResRows = [
     cue(m) {
       if (m.deIn || m.deSnap) return null;
       shmPx(shmResW(m, m.deP, shrA), shrPx); shmPx(shmResW(m, shmResBagAt(m, shrB), shrC), shrPx2);
-      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true };
+      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true, shape: shmResDebrisShape(m) };
     },
     assistTime() { return SHR.debris.assist + SHR.debris.snapT; } },
   { key: "probe", icon: SHR_ICON.probe, gesture: "drag", pay: SHR.probe.pay,
@@ -4526,7 +4546,7 @@ const shmResRows = [
     cue(m) {
       const i = m.plHeld >= 0 ? m.plHeld : shmResPlugNext(m); if (i < 0) return null;
       shmPx(shmResW(m, m.plP[i], shrA), shrPx); shmPx(shmResW(m, shmResPlugSockApp(i, shrB), shrC), shrPx2);
-      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true };
+      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true, shape: shmResPlugShape(m, i) };
     },
     assistTime() { return 3 * SHR.plugs.assist + SHR.plugs.snapT; } },
   { key: "antenna", icon: SHR_ICON.antenna, gesture: "drag", pay: SHR.antenna.pay,
@@ -4578,7 +4598,7 @@ const shmResRows = [
     cue(m) {
       if (m.paIn || m.paSnap) return null;
       shmPx(shmResW(m, m.paP, shrA), shrPx); shmPx(shmResW(m, shmResPatchApp(m, shrB), shrC), shrPx2);
-      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true };
+      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true, shape: shmResPatchShape(m) };
     },
     assistTime() { return SHR.patch.assist + SHR.patch.snapT; } },
   { key: "rivets", icon: SHR_ICON.rivets, gesture: "tap", pay: SHR.rivets.pay,
@@ -4690,7 +4710,7 @@ const shmResRows = [
       if (m.choice !== "boost") return shmDockPolyCue(shmDockPolyPx(shmResTowPts(m)), m.towU < 1 && m.towSnapT < 0);
       if (m.bIn || m.bSnap) return null;
       shmPx(shmResW(m, m.bP, shrA), shrPx); shmPx(shmResW(m, shmResBoostSockApp(m, shrB), shrC), shrPx2);
-      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true };
+      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true, shape: shmResBoostShape(m) };
     },
     assistTime(m) { return (m || sh.m) && (m || sh.m).choice === "boost" ? SHR.booster.assist + SHR.booster.snapT : SHR.tow.assist; } },
   { key: "ret", icon: SHR_ICON.ret, gesture: "drag", pay: SHR.ret.pay,
@@ -5081,8 +5101,11 @@ function shmResEnsure() {
     // (v242) the hole in its top (the patch's), dark in a grey rim
     { const H = SHR.patch.hole, hr = SHR.patch.size * 0.36; sp.push([place(new THREE.CircleGeometry(hr + 0.05, 14), H[0], bh + 0.012, H[1], -Math.PI / 2), SHR.patch.colors.rim]); sp.push([place(new THREE.CircleGeometry(hr, 7), H[0], bh + 0.02, H[1], -Math.PI / 2), SHR.patch.colors.hole]); }
     sp.push([place(new THREE.BoxGeometry(SHR.lid.w * 0.95, 0.03, SHR.lid.d * 0.95), 0, bh + 0.01, 0), K.plate]);
-    const sockGeo = [place(new THREE.CircleGeometry(sr, 16), 0, 0, 0, -Math.PI / 2), place(new THREE.PlaneGeometry(sr * 1.75, sr * 1.75), 0, 0, 0, -Math.PI / 2), place(new THREE.PlaneGeometry(sr * 1.4, sr * 2.1), 0, 0, 0, -Math.PI / 2)];
-    for (let i = 0; i < 3; i++) { const p = shmResSockL(i, new THREE.Vector3()); sp.push([sockGeo[i].translate(p.x, bh + 0.035, p.z), P.colors[i]]); }
+    // (v252, the parent: "the shape doesn't match the thing") each socket IS its plug's outline seen from above, as it
+    // goes in: same shape, same size (v242-v251: `sockR` shapes smaller than the plugs, a bar for an upright drum)
+    const sockGeo = [0, 1, 2].map(i => mkSeatFlat(shmResPlugGeo(i), 1));
+    B.satSock = [];
+    for (let i = 0; i < 3; i++) { const p = shmResSockL(i, new THREE.Vector3()); B.satSock.push(sp.length); sp.push([sockGeo[i].translate(p.x, bh + 0.035, p.z), P.colors[i]]); }
     B.bodyMat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 70, specular: 0x6a5a30, emissive: S.glow });
     B.satBody = new THREE.Mesh(shmDockMerge(sp), B.bodyMat); B.satBody.name = "shmResSatBody"; B.sat.add(B.satBody);
     // the wings: each from its mast's end outward (scaled along x to draw them in), blue with cyan cell lines
@@ -5178,8 +5201,7 @@ function shmResEnsure() {
       [place(new THREE.BoxGeometry(J.probe.jaw, 0.05, 0.05), 0, SHRA.chest, 0.25 + J.probe.len), KJ.probe], [place(new THREE.BoxGeometry(0.05, J.probe.jaw, 0.05), 0, SHRA.chest, 0.25 + J.probe.len), KJ.probe]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3a2c06 }));
     B.probe.name = "shmResProbe"; B.probe.visible = false; scene.add(B.probe);
     // THE PLUGS (a red ball, a blue cube, a yellow drum) and their cables (unit cylinders stretched each frame)
-    const pz = P.size, plGeo = [new THREE.SphereGeometry(pz * 0.55, 14, 10), new THREE.BoxGeometry(pz * 0.9, pz * 0.9, pz * 0.9), new THREE.CylinderGeometry(pz * 0.42, pz * 0.42, pz, 14)];
-    B.plugs = [0, 1, 2].map(i => { const o = new THREE.Mesh(plGeo[i], new THREE.MeshLambertMaterial({ color: P.colors[i], emissive: new THREE.Color(P.colors[i]).multiplyScalar(0.25) })); o.name = "shmResPlug" + i; o.visible = false; scene.add(o); return o; });
+    B.plugs = [0, 1, 2].map(i => { const o = new THREE.Mesh(shmResPlugGeo(i), new THREE.MeshLambertMaterial({ color: P.colors[i], emissive: new THREE.Color(P.colors[i]).multiplyScalar(0.25) })); o.name = "shmResPlug" + i; o.visible = false; scene.add(o); return o; });
     const cg = place(new THREE.CylinderGeometry(P.cable, P.cable, 1, 5, 1, true), 0, 0.5, 0);
     B.cables = [0, 1, 2].map(i => { const o = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: P.colors[i], fog: false })); o.name = "shmResCable" + i; o.visible = false; scene.add(o); return o; });
     // THE BOOSTER (along z, its nozzle at +z) and its flame (a cone, from the nozzle out along +z, scaled each frame)
@@ -5455,6 +5477,11 @@ const shjWinN = new THREE.Vector3(0, 1, 0).applyQuaternion(shjWinQ), shjPilot = 
 function shmJetToolHome(m, i, out) { return out.fromArray(SHJ.tools.homes[i]); }
 function shmJetToolDrawn(m, i, out) { out.copy(m.tlP[i]); if (!m.tlMoved[i] && !m.tlIn[i] && !m.tlSnap[i]) out.y += SHJ.tools.bob * Math.sin(m.t * 1.3 + i * 2.1); return out; }
 function shmJetSlot(i, out) { return out.fromArray(SHJ.tools.slots[i]).add(shjBox); }
+// (v252) tool i's outline where it goes: the tool lying in its slot in the box, turned and sized as drawn there
+function shmJetToolShape(m, i) { const B = shm.built && shm.built.jetride; return B ? mkSeatAt(B.tools[i].geometry, shmShipW(shmJetSlot(i, shmSeatA), shmSeatB), shmSeatQ.copy(sh.Q).multiply(shmJetToolLie(shmSeatQ2)), shScale()) : null; }
+// (v252) a tool in the box stands up in it, its head out of the top, side by side with the others (it lay flat along the
+// box: from the camera above, 11-16 px of it, its outline a sliver)
+function shmJetToolLie(out) { return out.identity(); }
 function shmJetSockApp(out) { return out.copy(shjBox).add(shjE.set(0, SHJ.tools.boxSize[1] / 2 + SHJ.tools.size * 0.8, 0)); }
 function shmJetToolNext(m) { for (let i = 0; i < 3; i++) if (!m.tlIn[i] && !m.tlSnap[i]) return i; return -1; }
 
@@ -5797,7 +5824,7 @@ const shmJetRows = [
     cue(m) {
       const i = m.tlHeld >= 0 ? m.tlHeld : shmJetToolNext(m); if (i < 0 || m.tlSnap[i]) return null;
       shmPx(shmShipW(shmJetToolDrawn(m, i, shjTa), shjA), shjPx); shmPx(shmShipW(shmJetSockApp(shjB), shjC), shjPx2);
-      return shjPx.off || shjPx2.off ? null : { kind: "to", handle: { x: shjPx.x, y: shjPx.y }, socket: { x: shjPx2.x, y: shjPx2.y }, ring: true };
+      return shjPx.off || shjPx2.off ? null : { kind: "to", handle: { x: shjPx.x, y: shjPx.y }, socket: { x: shjPx2.x, y: shjPx2.y }, ring: true, shape: shmJetToolShape(m, i) };
     },
     assistTime() { return 3 * SHJ.tools.assist + SHJ.tools.snapT; } },
   { key: "loop", icon: SHJ_ICON.loop, gesture: "drag", pay: SHJ.loop.pay,
@@ -6223,7 +6250,7 @@ function shmJetPose(m, g, seat) {
   for (let j = 0; j < 3; j++) {
     const o = B.tools[j], on = live && (m.tlIn[j] ? bay : !home && !m.away && !m.fin);
     o.visible = on;
-    if (on) { o.scale.setScalar(s * (m.tlHeld >= 0 && m.tlHeld !== j ? 0.85 : 1)); shmShipW(shmJetToolDrawn(m, j, shjTa), o.position); o.quaternion.copy(sh.Q).multiply(shjQ.setFromAxisAngle(shjZ, m.tlIn[j] ? Math.PI / 2 : 0.5 * Math.sin(m.t * 0.9 + j))); }
+    if (on) { o.scale.setScalar(s * (m.tlHeld >= 0 && m.tlHeld !== j ? 0.85 : 1)); shmShipW(shmJetToolDrawn(m, j, shjTa), o.position); o.quaternion.copy(sh.Q).multiply(m.tlIn[j] ? shmJetToolLie(shjQ) : shjQ.setFromAxisAngle(shjZ, 0.5 * Math.sin(m.t * 0.9 + j))); }
   }
   // THE SPARKLES (their step: waiting along the way, each popping as it is passed)
   for (let j = 0; j < 5; j++) {

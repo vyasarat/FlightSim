@@ -10,8 +10,10 @@ text_to_speech and voices_read permissions.
       pick from, written to reference/voice-samples/ (gitignored, never deployed).
   python3 scripts/voice_record.py --sat
       The satellite act's whole approved script in the chosen voice (Brian), to reference/voice-sat/.
-  python3 scripts/voice_record.py --acts [names dock telescope rescue jetride]
+  python3 scripts/voice_record.py --acts [names cheers dock telescope rescue jetride]
       Every `### act <key>` section of VOICE.md (the file is the script), to reference/voice-<key>/.
+      (v252) `cheers` is the cheers' section: every act's cheers, the general ones and "so proud", shared by the acts
+      (cockpit/audio/voice/cheers/). The satellite's old eight (sat/cheer1-8, below in SAT) are no longer used.
 """
 import json, os, sys, urllib.request, urllib.error
 

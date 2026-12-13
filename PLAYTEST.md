@@ -12,6 +12,7 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Sittings (newest first)
 
+- 2026-12-13, v250: played all five voiced missions; loved the voice. 'Mission Control is so proud' repeats too often; the drag-into-its-shape steps are janky (can't see where it goes, or the shape doesn't match). Wants voice on other vehicles, planes first.
 - 2026-12-12, v245: played the voiced satellite act; "the voice works: he and his dad both like it."
   Keep Brian, the same tone and amount of talking, on the other acts. The three satellite-looking
   mission cards can't be told apart.
@@ -48,3 +49,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   along with Mission Control, and in the dock, telescope, rescue or ride can say what he is doing and why.
 - v250: after picking his plane again from the menu in chase, he sees it waiting on the runway at once, never a
   swoop with it gone under the dials.
+- v252: he drops each bag, gyro, plug and tool into its shape without the ghost, never says "where?", and hears
+  a different cheer at each step, "so proud" only once at the very end.

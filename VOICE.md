@@ -23,12 +23,16 @@ he is doing or why. A spoken Mission Control tells each act as a little story.
   - Short sentences, real words, for a four-year-old.
   - Each step's line plays as the step starts.
   - A varied cheer plays when he does a step, never the same one twice in a row.
+    - (v252, the parent, after he played all five) the cheers are mostly SPECIFIC to what he just did ("Doors
+      open!", "Perfect catch!"), with a few general ones mixed in; never the same cheer twice in one mission; and
+      "Mission Control is so proud!" only once, at the very end, right before the celebration (see "The cheers" below).
   - If he stalls, a gentle spoken hint comes before the ghost hand.
 - **One act first, the satellite.** Ship it, then stop until the parent has watched him play.
   - Done (v245). The parent watched him play it on 2026-12-12; the other four acts and the mission names
     followed in v247, the same way (`cockpit/js/voice.js`, its table `VO_ACTS`, by each act's row keys).
-- **Memory** (v247, the iPad): only the chosen act's lines are decoded at a time, with the eight cheers and the
-  five names; choosing another act or leaving the shuttle drops them.
+- **Memory** (v247, the iPad): only the chosen act's lines are decoded at a time, with the five names; choosing
+  another act or leaving the shuttle drops them. (v252) The act's lines include its own cheers, the general ones and
+  "so proud"; no other act's cheers are decoded.
 
 ## The satellite act's script (APPROVED by the parent, 2026-12-12, with their three changes)
 
@@ -61,15 +65,8 @@ recordings of the opening line. Every line of every act is recorded in it (`VOIC
 10. Booster: "Time to light its rocket and send it up high! Hold your finger on it, for three, two,
     one."
 
-**Cheers**, one per finished step, varied, never the same twice running:
-- "Great job!"
-- "You did it!"
-- "Perfect!"
-- "Well done, pilot!"
-- "Wow, nice flying!"
-- "That's it!"
-- "Brilliant!"
-- "Mission Control is so proud!"
+**Cheers**, one per finished step: v245-v250's eight shared cheers ("Great job!" ... "Mission Control is so proud!")
+were replaced in v252 by the cheers below (`### act cheers`), most of them the step's own.
 
 **Hints**, if he stalls, before the ghost hand:
 1. Doors: "Put your finger down anywhere, and hold it there."
@@ -95,8 +92,8 @@ That is 31 lines in all, about 1,700 characters.
 
 The parent's brief: the same voice (Brian), the same tone and amount of talking as the satellite act. Each step gets one
 short line saying what is happening and WHY, with praise when he does it, and quiet while he works. The long acts (the
-rescue's 23 steps, the ride's 19) get one sentence a step, so the talking never runs on. The cheers are the satellite's
-eight, shared. When he taps a mission's card, Mission Control says its name (`names`).
+rescue's 23 steps, the ride's 19) get one sentence a step, so the talking never runs on. The cheers were the satellite's
+eight, shared (v252: see "The cheers"). When he taps a mission's card, Mission Control says its name (`names`).
 
 These lines are recorded straight from this file. `scripts/voice_record.py --acts` reads every `- id: "text"` line under
 a `### act <key>` heading, so this list IS the script. Change a line here and record again.
@@ -107,6 +104,106 @@ a `### act <key>` heading, so this list IS the script. Change a line here and re
 - telescope: "Fix the space telescope!"
 - rescue: "Rescue the spinning satellite!"
 - jetride: "Jetpack ride!"
+
+## The cheers (v252; the parent, 2026-12-13: "Mission Control is so proud" came up too often)
+
+He played all five voiced missions and loved the voice; the one complaint was the same cheer again and again. So:
+
+- **Specific first.** Each step has its own cheer (or two), saying what he just did: "Doors open!", "Perfect catch!",
+  "In the bag!". About one cheer in four is a general one instead ("Great job!"), for variety.
+- **Never twice in one mission**, and so never twice in a row. Within an act no two steps share a cheer, so every
+  step always has one left to say.
+- **"Mission Control is so proud!" once, at the very end:** it is no longer a step's cheer. It is said right before
+  the celebration (the satellite: between the celebration's two halves, as the first picture arrives).
+- Every step still gets a cheer (the act's last step gets the celebration instead, as before).
+- Same voice (Brian), same tone, short: one to five words.
+
+The map, by each act's row keys (`VO_ACTS[act].cheers` in `cockpit/js/voice.js`; `*` = the general pool):
+
+| act | row: cheer(s) |
+|---|---|
+| satellite | doors: doors_open; choose: good_choice; reach: right_there; capture: perfect_catch; lift: up_it_goes; antennas: antennas_out; wings: wings_open; release: its_free; back: nice_and_safe |
+| dock | approach: here_it_comes; lock: found_it; park: perfect_parking; flip: all_fixed; arc: round_we_go; cross: right_on_target; hooks: were_docked; hatch: door_open; bell: ding_dong; module: its_in; bags: all_packed |
+| telescope | star: here_it_comes; capture: got_it; lower: nice_and_gentle; astronaut: all_aboard; carry: right_there; bolts: bolts_out; camera: new_camera; wing: new_wing; gyros: all_in; release: back_to_work |
+| rescue | jetpack: strapped_in; fly: through_the_hoops; approach: nice_and_close; spin: no_more_spinning; thrusters: all_quiet; debris: in_the_bag; probe: got_it; fuel: full_tank; panel: lid_open; plugs: plugged_in; antenna: nice_and_straight; wipe: sparkly_clean; patch: hole_patched; rivets: nice_and_tight; dish: facing_home; crank: charged_up; wake: rise_and_shine; unplug: cables_free; photo: great_picture; choose: good_choice; carry: hooked_on (home) / rocket_on (boost); ret: welcome_back |
+| jetride | clip: clipped_on; go: off_we_go; hoops: through_the_hoops; wave: hello_camera; window: squeaky_clean; pilot: pilot_waved; tools: tools_away; loop: what_a_loop; sparkles: pop_pop; lights: lights_on; tail: up_at_tail; bell: ding_ding; slalom: zig_zag; earth: look_glow; stars: twinkle; comet: whoosh; swoop: home_again; land: soft_landing |
+| every act | `*`: great_job, you_did_it, perfect, well_done, brilliant, thats_it, nice_flying; at the end: so_proud |
+
+### act cheers
+- doors_open: "Doors open!"
+- good_choice: "Good choice!"
+- right_there: "Right there!"
+- perfect_catch: "Perfect catch!"
+- up_it_goes: "Up it goes!"
+- antennas_out: "Antennas out!"
+- wings_open: "Wings open!"
+- its_free: "It's floating free!"
+- nice_and_safe: "Nice and safe!"
+- here_it_comes: "Here it comes!"
+- found_it: "Found it!"
+- perfect_parking: "Perfect parking!"
+- all_fixed: "All fixed!"
+- round_we_go: "Round we go!"
+- right_on_target: "Right on target!"
+- were_docked: "We're docked!"
+- door_open: "The door is open!"
+- ding_dong: "Ding dong! Hello!"
+- its_in: "It's in!"
+- all_packed: "All packed away!"
+- got_it: "Got it!"
+- nice_and_gentle: "Nice and gentle!"
+- all_aboard: "All aboard!"
+- bolts_out: "Bolts out!"
+- new_camera: "New camera in!"
+- new_wing: "A shiny new wing!"
+- all_in: "All in!"
+- back_to_work: "Back to work, telescope!"
+- strapped_in: "Strapped in!"
+- through_the_hoops: "Through the hoops!"
+- nice_and_close: "Nice and close!"
+- no_more_spinning: "No more spinning!"
+- all_quiet: "All quiet!"
+- in_the_bag: "In the bag!"
+- full_tank: "Full tank!"
+- lid_open: "Lid open!"
+- plugged_in: "Plugged in!"
+- nice_and_straight: "Nice and straight!"
+- sparkly_clean: "Sparkly clean!"
+- hole_patched: "Hole patched!"
+- nice_and_tight: "Nice and tight!"
+- facing_home: "Facing home!"
+- charged_up: "All charged up!"
+- rise_and_shine: "Rise and shine!"
+- cables_free: "Cables free!"
+- great_picture: "Great picture!"
+- hooked_on: "Hooked on!"
+- rocket_on: "Rocket on!"
+- welcome_back: "Welcome back!"
+- clipped_on: "Clipped on!"
+- off_we_go: "Off we go!"
+- hello_camera: "Hello, camera!"
+- squeaky_clean: "Squeaky clean!"
+- pilot_waved: "The pilot waved back!"
+- tools_away: "Tools away!"
+- what_a_loop: "What a loop!"
+- pop_pop: "Pop, pop, pop!"
+- lights_on: "Lights on!"
+- up_at_tail: "Up at the tail!"
+- ding_ding: "Ding, ding, ding!"
+- zig_zag: "Zig, zag, zoom!"
+- look_glow: "Look at them glow!"
+- twinkle: "Twinkle, twinkle!"
+- whoosh: "Whoosh!"
+- home_again: "Home again!"
+- soft_landing: "Soft landing!"
+- great_job: "Great job!"
+- you_did_it: "You did it!"
+- perfect: "Perfect!"
+- well_done: "Well done, pilot!"
+- brilliant: "Brilliant!"
+- thats_it: "That's it!"
+- nice_flying: "Wow, nice flying!"
+- so_proud: "Mission Control is so proud!"
 
 ### act dock
 - open: "Hello again, pilot! This is Mission Control. Today we're flying to the space station, where astronauts live and work. They need new supplies, and we're bringing them. Let's go!"

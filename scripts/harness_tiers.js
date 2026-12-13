@@ -59,7 +59,7 @@ const FAST_SPLIT = {
 const FAST_COST = {
   shuttle_rescue_checks: 9.4, shuttle_ride_checks: 8.0, shuttle_mission_checks: 7.0, titan_checks: 8.6, shuttle_home_checks: 6.3, event_pool_checks: 5.0,
   frame_budget_checks: 5.5, race_track_checks: 5.5, shuttle_dock_checks: 5.0, race_checks: 4.7, shuttle_tele_checks: 4.5, shuttle_round2_checks: 4.2,
-  fireworksbarge_checks: 4.1, track_checks: 3.4, touch_reach_checks: 2.0, shuttle_sat_checks: 3.3, shuttle_picker_checks: 2.6, shuttle_checks: 2.5, cleanup_checks: 2.5,
+  fireworksbarge_checks: 4.1, track_checks: 3.4, touch_reach_checks: 2.0, drag_shape_checks: 1.5, shuttle_sat_checks: 3.3, shuttle_picker_checks: 2.6, shuttle_checks: 2.5, cleanup_checks: 2.5,
 };
 
 const tier = (env = process.env) => (env.HARNESS_TIER === "fast" ? "fast" : "full");

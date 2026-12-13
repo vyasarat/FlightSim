@@ -40,14 +40,18 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
      fetch leaves the previous one's in place (it then bounds two days of deploys). The moved torch still crosses
      the astronaut's legs as he rides past it to the ring (render-critic, v249); its steps as a target, the
      portrait and seat views at the hoops were not rendered.
-2. **Back to the missions**.
+2. **Mission Control's voice on his other vehicles, planes first** (the parent, 2026-12-13 sitting: "wants voice on
+   other vehicles, planes first"). What it says on a free flight (no steps to cheer) is a design question: ask the
+   parent in the next batch (take-off, landing, a ring, a bang's restore?). Brian, the same tone, short; recorded
+   offline like the acts' (`scripts/voice_record.py`), nothing calls the service at play time.
+3. **Back to the missions**.
    - **The big flight** (after the art sprint): it stays parked on branch `big-flight` until then. Its fix round
      is 3/4 done: BG12 still sees 0.28 of the orbiter hidden at the start of the leg after the
      satellite, a carried-over state still to find. It must pass `touch_reach_checks`.
    - **The voice on the big flight**, once it ships (the acts' lines are reused).
    - **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
      parent places them (ask then).
-3. **PARKED: rescues with his other vehicles** (the parent, 2026-12-12). Don't start until the
+4. **PARKED: rescues with his other vehicles** (the parent, 2026-12-12). Don't start until the
    parent says how the shuttle's satellite rescue (v242) went with him. Same act format: about
    2 minutes, about ten brisk steps, a big payoff, nobody ever hurt.
    - The helicopter winches a climber off a peak, or lifts a broken-down car.
@@ -90,6 +94,15 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - A short lift on the climb into the giant green loop may peel him off from up to 40 m.
 
 ## Polish (from reviews; small; take one when passing that file)
+
+- The drag-into-its-shape steps (v252): the outline on the screen is now each thing's own silhouette, but the dock's
+  shapes on the rack sit on the hatch's face while the bag stops in front of it, so from the seat the drawn outline and
+  the rack's shape are a little apart (the outline is where the bag will be). The tools in the toolbox (now standing,
+  1.0 m, floating low beside the box) and the debris (0.56 m) were grown to be seen: render-check their homes and
+  carries against the astronaut. The debris's bag (1.5x the debris) now reaches into the astronaut's side: moving it out
+  (bag x -0.8) shifted the rescue's timing so RS15 read 0.123 at the return, portrait chase (the cap 0.12, v250 0.107),
+  so it stayed at -0.5 -- RS15 there is a hair from its cap whatever moves the satellite's stopped angle.
+  The dock's and telescope's carries were not re-rendered mid-drag (drag_shape_checks looks at each step's start).
 
 - The spawn cut (v250 review): the new framing check flies the four planes only. The helicopter's cut, the eject's
   return, the after-landing and runway's-end respawns, London's spawns and leaving dad mode are cuts now but unchecked
