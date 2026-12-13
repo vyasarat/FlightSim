@@ -34,8 +34,6 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
        No sun glow is recognisable in any frame: render one looking towards the sun. Dusk weakens the green and
        yellow ring rims on pink. Night (before too): his plane is a dark blob on a dark runway, and the ring rims are
        lost. Never rendered: a landing approach under the new fog (day, dusk, night), and the seat view.
-     - The day take-off chase frame (look_checks' posed scene) shows only the plane's nose over the dash, before and
-       after: confirm his own game's take-off without `?look=new` frames the plane whole.
    - The 2026-12-13 nightly's fixes went into v249. Left over: JR15's tether over the astronaut runs 0.10-0.11 at the
      tail and the swoop (the cap 0.12), close enough that a small change to those steps could trip it; the nightly's
      rollback record (`evidence/nightly/deployed-at-last-run`) is written only by judged runs, so a run that dies at the
@@ -80,6 +78,9 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Bugs he could meet (any crash, stuck, text or unwarned bang goes to the top)
 
+- FIRST: in chase at the start of the take-off roll, only the plane's red nose shows over the dials (the game without
+  `?look=new` too: evidence/look-1/takeoff-chase-1024x768-before.png, also the v249 renders). Confirm whether his real
+  chase camera on the runway frames it so (or only the posed scene does), and if so frame the plane whole above the dials.
 - Air traffic within 13 m of the shuttle on final bangs it with no alarm, inherited from the plane
   (traffic.js:98-111). Announce it, or keep traffic off his path.
 - A held finger on a toy-track loop's lower climb at the slowest step can hang there for good.
