@@ -17,6 +17,19 @@
 //        the same stream, differs in at most 1% of its pixels (the polygon offsets kept off: look.js)
 //   LK5  without the param the renderer and the camera are exactly as today: log depth on, near 0.6, far 6000 low
 //        and 18000 in space, one pass, every object on layer 0, no light wrapped, nothing of look.js run
+// STEP 2 (v249, the sky; TUNE.look.sky):
+//   LK7  the distance fades into the sky: at take-off (chase), at day, dusk and night (lookTod), the dome just above the
+//        horizon and the fogged distance just below it match the fog's colour
+//   LK8  the gradient is real: turned away from the sun, the dome darkens going up (2 to 70 deg) at day, dusk and night,
+//        and at the edge of space its top is far darker than the day's
+//   LK9  the landing rings keep their contrast: the next ring (100 m) and the first from 1200 m, at each time of day,
+//        against today's (the page without the param)
+//   LK10 the sky costs no draw call (the take-off frame with the new sky and with today's, under the param)
+//   LK5  (its second row) without the param the sky's shader, uniforms, colours, fog and tone mapping are today's
+//   LK6 now draws its climb with TUNE.look.sky.on false: it is step 1's statement.
+// Proved red: LOOK_PLANT=greyfog (the fog a flat grey: LK7), =flatsky (the dome one colour: LK8), =fogring (the rings
+// fogged: LK9), =skycall (one more draw with the new sky: LK10); LK5's sky row against a build that runs lookSky without
+// the param.
 // Each was proved red: LOOK_PLANT=zfight (the near plane 0.0001, no precision left at distance: LK4),
 // =offsets (the code's polygon offsets back on: LK6, the beaches swallowed), =farold (far 18000 everywhere: LK2),
 // =noback (the back pass drawn empty: LK3), =logdepth (log depth back on under the param: LK1); LK5 against a
@@ -78,6 +91,21 @@ function lookScene(name, view) {
     for (let i = 0; i < 30; i++) { st.phase = "AIRBORNE"; st.x = -460; st.y = 200; st.z = 4700 - i; st.heading = 0; st.pitch = 0; st.roll = 0; st.speed = TUNE.cruiseSpeed; pump(1); }
     return { ok: st.phase === "AIRBORNE", phase: st.phase };
   }
+  if (name === "edge") {
+    // (v249) the edge of space: the rocket held at half the space blend (spaceF ~0.5), the camera behind him looking
+    // level along the take-off's line, at the horizon (the sky darkening overhead, the haze at the rim)
+    L.api.setVehicle("rocket"); L.api.setView(true); L.api.spawnAt(0, 0); pump(10);
+    const ap = AIRPORTS[0], at = [0, ap.elev + TUNE.spaceAltitude + TUNE.spaceBlendBand * 0.5, ap.cz];
+    st.phase = "AIRBORNE";
+    for (let i = 0; i < 240; i++) { [st.x, st.y, st.z] = at; L.rk.vx = L.rk.vy = L.rk.vz = 0; st.speed = 0; pump(1); }
+    const P = new THREE.Vector3(at[0], at[1], at[2]);
+    window.__lookCam = () => {
+      camera.position.copy(P).add(new THREE.Vector3(0, 14, 70));
+      camera.up.set(0, 1, 0); camera.lookAt(P.x, P.y - 40, P.z - 400); camera.updateMatrixWorld();
+    };
+    window.__lookCam();
+    return { ok: st.spaceF > 0.3 && st.spaceF < 0.75, spaceF: st.spaceF, phase: st.phase };
+  }
   if (name === "moon") {
     L.api.setVehicle("starship"); L.api.placeOnRunway();
     const b = L.BODIES[0], n0 = new THREE.Vector3(0, 1, 0);   // on its top: the chase camera behind and above him, outside it
@@ -89,6 +117,17 @@ function lookScene(name, view) {
     return { ok: !!L.rk.onBody, spaceF: st.spaceF };
   }
   return { ok: false };
+}
+
+// (v249) the time of day, set on the spot: the sky button's night mood (state.sky 3) at nightF 0 (day), 0.5 (dusk: the
+// game's own way from day to night, half through) or 1 (night); the sky, the fog, the lights and the sun posed for it
+// without moving him (updateSky / updateAtmosphere with dt 0, the stars as frameWorld sets them)
+function lookTod(tod) {
+  const st = window.__lp.state, f = tod === "night" ? 1 : tod === "dusk" ? 0.5 : 0;
+  st.sky = f > 0 ? 3 : 0; st.nightF = f; st.rainF = 0; st.snowF = 0;
+  stars.material.opacity = Math.max(st.spaceF, f);
+  updateSky(0); updateAtmosphere(0);
+  return f;
 }
 
 // one frame drawn as the game draws it (the param's two passes, or the plain one), its pixels read straight after
@@ -227,6 +266,72 @@ function lookFrame64() {
   return { W: a.W, H: a.H, b64: btoa(s) };
 }
 
+// (v249) LK7's measure: the horizon's colour against the fog's. The horizon's screen row (a level point ahead); in each
+// column of the frame's middle 60%, the median colour of a few rows just ABOVE it (3-6 px: the dome at the horizon)
+// and just BELOW it (1-3 px: from the chase's height, the ground 2 km and more off -- past fogFar, fully fogged, or
+// the sea or the dome beyond the land's edge), each against the fog colour (sum of |dRGB|, 0-765)
+function lookHorizon() {
+  const a = lookDrawRead(), W = a.W, H = a.H, fwd = new THREE.Vector3();
+  camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  const v = camera.position.clone().addScaledVector(fwd, 1000).project(camera), yh = Math.round((v.y + 1) / 2 * H);
+  const fc = scene.fog.color, F = [fc.r * 255, fc.g * 255, fc.b * 255];
+  const dist = (x, y) => { const i = (y * W + x) * 4; return Math.abs(a.px[i] - F[0]) + Math.abs(a.px[i + 1] - F[1]) + Math.abs(a.px[i + 2] - F[2]); };
+  const side = (rows) => {
+    const ds = [];
+    for (let x = Math.floor(W * 0.2); x < W * 0.8; x += 2) {
+      const col = rows.map(dy => dist(x, Math.min(H - 1, Math.max(0, yh + dy)))).sort((p, q) => p - q);
+      ds.push(col[col.length >> 1]);
+    }
+    ds.sort((p, q) => p - q);
+    return { med: ds[ds.length >> 1], ok: ds.filter(d => d <= LOOK_HOR_TOL).length / ds.length };
+  };
+  return { yh, H, fog: "#" + fc.getHexString(), above: side([3, 4, 5, 6]), below: side([-1, -2, -3]) };
+}
+
+// (v249) LK8's measure: the dome's brightness by height -- the camera turned away from the sun (and the city), aimed at
+// each elevation in turn, the median luminance of the frame's middle block (the back layer's dome as drawn)
+function lookGradient(elevs) {
+  const st = window.__lp.state, P = camera.position.clone(), az = Math.atan2(-sunDir.x, -sunDir.z);
+  const keep = window.__lookCam, out = [];
+  for (const e of elevs) {
+    const d = new THREE.Vector3(Math.sin(az) * Math.cos(e * Math.PI / 180), Math.sin(e * Math.PI / 180), Math.cos(az) * Math.cos(e * Math.PI / 180));
+    window.__lookCam = () => { camera.position.copy(P); camera.up.set(0, 1, 0); camera.lookAt(P.clone().add(d)); camera.updateMatrixWorld(); };
+    const a = lookDrawRead(), W = a.W, H = a.H, L = [];
+    for (let y = (H >> 1) - 6; y < (H >> 1) + 6; y += 2) for (let x = (W >> 1) - 40; x < (W >> 1) + 40; x += 4) {
+      const i = (y * W + x) * 4; L.push(0.2126 * a.px[i] + 0.7152 * a.px[i + 1] + 0.0722 * a.px[i + 2]);
+    }
+    L.sort((p, q) => p - q);
+    out.push(+L[L.length >> 1].toFixed(1));
+  }
+  window.__lookCam = keep;
+  return out;
+}
+
+// (v249) LK9's measure: a landing ring at its usual distance -- the rings placed at New York's threshold (placeRings),
+// the camera on the glide path `back` metres before ring `k`, looking at it; the ring hidden and shown: the pixels it
+// changes (sum |dRGB| > 60) and their mean change (its contrast against what is behind it: sky, horizon, fogged ground)
+function lookRing(k, back) {
+  const st = window.__lp.state;
+  st.destIdx = 0; st.dirIdx = 0; placeRings(); ringsGroup.visible = true;
+  const ring = rings[k], g = ringsGroup.position;
+  const R = new THREE.Vector3(g.x, g.y + ring.position.y, g.z + ring.position.z);
+  const C = new THREE.Vector3(R.x, R.y + back * TUNE.glideSlope, R.z + back);
+  window.__lookCam = () => { camera.position.copy(C); camera.up.set(0, 1, 0); camera.lookAt(R); camera.updateMatrixWorld(); };
+  const vis = rings.map(r => r.visible);
+  rings.forEach((r, i) => { r.visible = i === k; });
+  const a = lookDrawRead();
+  ring.visible = false;
+  const b = lookDrawRead().px;
+  rings.forEach((r, i) => { r.visible = vis[i]; });
+  window.__lookCam = null;
+  let n = 0, sum = 0;
+  for (let i = 0; i < b.length; i += 4) {
+    const d = Math.abs(a.px[i] - b[i]) + Math.abs(a.px[i + 1] - b[i + 1]) + Math.abs(a.px[i + 2] - b[i + 2]);
+    if (d > 60) { n++; sum += d; }
+  }
+  return { n, contrast: n ? +(sum / n).toFixed(1) : 0, dist: back, fog: [scene.fog.near, scene.fog.far] };
+}
+
 // the page's plants (proving each check red): run in the page after load
 function lookPlant(p) {
   if (p === "zfight") for (const k of ["ground", "flight", "space", "body"]) TUNE.look[k].near = [0.0001, 0.0001];
@@ -235,6 +340,15 @@ function lookPlant(p) {
     scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m._lookPO !== undefined) m.polygonOffset = m._lookPO; });
   }
   if (p === "farold") { const D = lookDepth; lookDepth = function () { D(); camera.far = 18000; camera.updateProjectionMatrix(); lookState.far = 18000; }; }
+  // (v249) greyfog: the fog not the horizon's colour (a flat grey); flatsky: the dome one colour, top to horizon;
+  // fogring: the rings fogged like any surface
+  if (p === "greyfog") { const U = updateSky; updateSky = function (dt) { U(dt); scene.fog.color.setHex(0x9a9ea6); }; }
+  if (p === "flatsky") { const S = lookSky; lookSky = function (top, hor, sf) { S(top, hor, sf); top.copy(hor); skyMat.uniforms.midColor.value.copy(hor); skyMat.uniforms.glowColor.value.setRGB(0, 0, 0); skyMat.uniforms.glowTightColor.value.setRGB(0, 0, 0); }; }
+  if (p === "skycall") {   // one more draw, only with the new sky
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial()); m.frustumCulled = false; scene.add(m);
+    const S = lookSky; lookSky = function (top, hor, sf) { S(top, hor, sf); m.visible = TUNE.look.sky.on; };
+  }
+  if (p === "fogring") for (const m of [ringsGroup.userData.matBase, ringsGroup.userData.matEaten]) { m.fog = true; m.needsUpdate = true; }
   if (p === "noback") { const R0 = renderer.render.bind(renderer); renderer.render = (s, c) => { if (c.layers.mask === (1 << TUNE.look.backLayer)) return; R0(s, c); }; }
 }
 
@@ -247,11 +361,19 @@ async function openAt(newPage, w, h, q) {
     await r.page.evaluate(() => window.__lp.api.skipScreens());
   }
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
-  await r.page.addScriptTag({ content: [lookScene, lookDrawRead, lookFlicker, lookPaint, lookFrame64, lookPlant].map(f => f.toString()).join("\n") });
+  await r.page.addScriptTag({ content: "const LOOK_HOR_TOL = " + LOOK_HOR_TOL + ";\n" + [lookScene, lookTod, lookDrawRead, lookFlicker, lookPaint, lookFrame64, lookHorizon, lookGradient, lookRing, lookPlant].map(f => f.toString()).join("\n") });
   return r;
 }
 
 const J = o => JSON.stringify(o).slice(0, 1400);
+// (v249) LK7: the horizon matches the fog within this (sum of |dRGB|) in at least this share of the columns
+const LOOK_HOR_TOL = 24, HOR_SHARE = 0.6;
+// LK8: the top (70 deg) at least this much darker than the horizon's band (2 deg), luminance 0-255, per time of day;
+// each step up never brighter by more than GRAD_SLACK; at the edge of space the top this much darker than the day's
+const GRAD_MIN = { day: 40, dusk: 40, night: 12 }, GRAD_SLACK = 4, EDGE_DARKER = 40;
+// LK9: a ring keeps at least this share of today's pixels and contrast, and this contrast at least (sum |dRGB|)
+const RING_KEEP = 0.8, RING_MIN = 120;
+const TODS = ["day", "dusk", "night"];
 // LK4's limits: in the flat areas of a spot, at most this many pixels, and this share of them, may flip under a
 // fraction-of-a-pixel turn (green: 0-9 pixels in every spot; the near plane at 0.0001: hundreds to thousands in each)
 const FLICK_MAX_PX = 40, FLICK_MAX = 0.01;
@@ -265,9 +387,11 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
   if (PLANT === "logdepth") await page.evaluate(() => { renderer.capabilities.logarithmicDepthBuffer = true; });
   if (PLANT && PLANT !== "logdepth") await page.evaluate(p => lookPlant(p), PLANT);
 
-  // the climb's frame and the paint, first things on a fresh page (the same history as the page without the param)
-  const climbNew = await page.evaluate(() => { lookScene("climb", "chase"); return lookFrame64(); });
+  // the climb's frame and the paint, first things on a fresh page (the same history as the page without the param);
+  // (v249) with the sky as today's (TUNE.look.sky.on false): LK6 is step 1's own statement
+  const climbNew = await page.evaluate(() => { TUNE.look.sky.on = false; lookScene("climb", "chase"); return lookFrame64(); });
   const paintNew = await page.evaluate(() => { lookScene("takeoff", "chase"); return lookPaint(); });
+  await page.evaluate(() => { TUNE.look.sky.on = true; });
   // ---- LK1 + LK2 (ground: take-off, seat and chase) ----
   const phases = [];
   for (const [scene, view, want] of [["takeoff", "seat", "ground"], ["takeoff", "chase", "ground"], ["climb", "chase", "flight"], ["city", "chase", "flight"], ["orbit", "chase", "space"], ["moon", "chase", "body"]]) {
@@ -381,6 +505,44 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
     check(`LK4: no z-fighting on the ${spot === "roof" ? "roofs (the hangars', New York's)" : spot === "shore" ? "shore" : "runway's markings"} -- the frame drawn twice, turned a fraction of a pixel: at most ${FLICK_MAX_PX} of its flat pixels (and ${FLICK_MAX * 100}%) flip, in every view that shows it`,
       rows.length >= 1 && !bad.length, J(rows.map(x => ({ k: x.k, flats: x.s.flats, flick: x.s.flick, frac: +x.s.frac.toFixed(4) }))));
   }
+  // ---- (v249) step 2: the sky ----
+  const sky = {};
+  for (const tod of TODS) {
+    sky[tod] = await page.evaluate(tod => {
+      lookScene("takeoff", "chase"); window.__lookCam = null; lookTod(tod);
+      const o = { hor: lookHorizon() };
+      o.grad = lookGradient([2, 10, 25, 45, 70]);
+      lookScene("takeoff", "chase"); window.__lookCam = null; lookTod(tod);
+      o.ringNext = lookRing(5, 100); o.ringFar = lookRing(0, 1200);
+      return o;
+    }, tod);
+  }
+  sky.edge = await page.evaluate(() => { const s = lookScene("edge"); lookTod("day"); window.__lookCam = null; return { s, grad: lookGradient([2, 10, 25, 45, 70]) }; });
+  const calls = await page.evaluate(() => {
+    // the SAME frame both ways (no step between: traffic and the city's own draws move from frame to frame)
+    lookScene("takeoff", "chase"); window.__lookCam = null;
+    const n = on => { TUNE.look.sky.on = on; lookTod("day"); renderer.info.autoReset = true; lookDrawRead(); return renderer.info.render.calls; };
+    const o = { today: n(false), look: n(true), today2: n(false) };
+    return o;
+  });
+  beat("sky");
+  for (const tod of TODS) {
+    const h = sky[tod].hor;
+    check(`LK7: the distance fades into the sky at ${tod} -- at take-off (chase) the horizon just above the line and the fogged distance just below it both match the fog's colour (within ${LOOK_HOR_TOL} of 765) in at least ${HOR_SHARE * 100}% of the columns`,
+      h.above.ok >= HOR_SHARE && h.below.ok >= HOR_SHARE, J(h));
+  }
+  for (const tod of TODS) {
+    const g = sky[tod].grad, steps = g.slice(1).every((l, i) => l <= g[i] + GRAD_SLACK);
+    check(`LK8: the sky's gradient is real at ${tod} -- turned away from the sun, the dome at 70 deg is at least ${GRAD_MIN[tod]} darker than at 2 deg, and never brighter going up (2/10/25/45/70 deg)`,
+      g[4] <= g[0] - GRAD_MIN[tod] && steps, J({ lum: g }));
+  }
+  {
+    const g = sky.edge.grad, d = sky.day.grad;
+    check(`LK8: at the edge of space the sky darkens -- its top at least ${EDGE_DARKER} darker than the day's at take-off, and darker than its own horizon`,
+      sky.edge.s.ok && g[4] <= d[4] - EDGE_DARKER && g[4] < g[0], J({ edge: g, day: d, s: sky.edge.s }));
+  }
+  check("LK10: the sky costs no draw call -- the take-off frame (day) draws as many with the new sky as with today's under the param",
+    calls.look === calls.today && calls.today2 === calls.today && calls.look > 0, J(calls));
   const errs = errors.filter(e => !/flatShading/.test(e));
   check("LK: no page error under ?look=new through every phase", !errs.length, J(errs.slice(0, 4)));
   await page.close();
@@ -429,11 +591,39 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
       r.space.length === 1 && r.space[0].near === 0.6 && r.space[0].far === 18000 && r.offLayer0 === 0 && !r.inited && r.lightsPlain;
     check("LK5: without the param the renderer and camera are exactly as today -- log depth on, one pass, near 0.6, far 6000 low and 18000 in space, every object on layer 0 (or race.js's culled 0 mask), no light wrapped, nothing of look.js run",
       ok && !e2.filter(e => !/flatShading/.test(e)).length, J(r));
+    // (v249) the sky without the param: today's shader and uniforms, today's colours and fog at day, dusk and night,
+    // today's tone mapping; and today's rings, to hold the param's against
+    const s5 = await p2.evaluate(TODS => {
+      const o = { shader: !/uLook|glow/.test(skyMat.fragmentShader), uniforms: Object.keys(skyMat.uniforms).sort().join(","), tods: {}, ring: {} };
+      o.tone = renderer.toneMapping === (TUNE.light.toneMap.on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping);
+      const hex = c => c.getHexString();
+      for (const tod of TODS) {
+        lookScene("takeoff", "chase"); window.__lookCam = null; const w = lookTod(tod);
+        const M = SKY_MOODS[3];
+        const wantTop = SKY_TOP_BASE.clone().lerp(M.top, w), wantHor = SKY_HOR_BASE.clone().lerp(M.hor, w);
+        const t = { top: hex(skyUniforms.topColor.value), hor: hex(skyUniforms.horizonColor.value), fog: hex(scene.fog.color), near: scene.fog.near, far: scene.fog.far, exp: skyUniforms.exponent.value };
+        t.ok = (w === 0 ? t.top === hex(SKY_TOP_BASE) && t.hor === hex(SKY_HOR_BASE) : t.top === hex(wantTop) && t.hor === hex(wantHor)) && t.fog === t.hor &&
+          Math.abs(t.near - lerp(TUNE.fogNear, M.fogNear, w)) < 1e-6 && Math.abs(t.far - lerp(TUNE.fogFar, M.fogFar, w)) < 1e-6 && t.exp === TUNE.skyCurveExponent;
+        o.tods[tod] = t;
+        lookScene("takeoff", "chase"); window.__lookCam = null; lookTod(tod);
+        o.ring[tod] = { next: lookRing(5, 100), far: lookRing(0, 1200) };
+      }
+      return o;
+    }, TODS);
+    check("LK5: without the param the sky and fog are exactly today's -- the dome's own shader and three uniforms, its colours, the fog's colour (the horizon's), near and far at day, dusk and night, and the tone mapping",
+      s5.shader && s5.uniforms === "exponent,horizonColor,topColor" && s5.tone && TODS.every(t => s5.tods[t].ok), J({ shader: s5.shader, uniforms: s5.uniforms, tone: s5.tone, tods: s5.tods }));
+    for (const tod of TODS) {
+      const rows = ["next", "far"].map(k => ({ k, look: sky[tod][k === "next" ? "ringNext" : "ringFar"], today: s5.ring[tod][k] }));
+      const bad = rows.filter(x => x.look.n < RING_KEEP * x.today.n || x.look.contrast < RING_KEEP * x.today.contrast || x.look.contrast < RING_MIN);
+      check(`LK9: the landing rings keep their contrast at ${tod} -- the next ring (100 m) and the first from 1200 m (inside the fog's reach): at least ${RING_KEEP * 100}% of today's pixels and contrast, and a contrast of ${RING_MIN} at least`,
+        !bad.length, J(rows));
+    }
     await p2.close();
   }
 };
 module.exports.lookScene = lookScene;
 module.exports.lookDrawRead = lookDrawRead;
+module.exports.lookTod = lookTod;
 module.exports.lookFlicker = lookFlicker;
 module.exports.lookPaint = lookPaint;
 module.exports.openAt = openAt;

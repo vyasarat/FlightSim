@@ -10,6 +10,23 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v249 (2026-12-13): the art slice's step 2, behind the hidden switch -- a sky that fades into the distance
+
+Still nothing changes in his game: this happens only on `/cockpit/?look=new`. The sky becomes a real gradient in three
+colours -- pale at the horizon, a soft middle band, a deeper blue overhead -- with the sun's glow painted into the sky
+itself, and the haze in the distance always takes the horizon's exact colour, held flat for the first degree above the
+line, so the far ground melts into the sky instead of stopping at a grey edge. It follows the game's own time of day: the
+sky button's night mood, eased in as it always was, now passes through a dusk on its way -- a warm orange horizon, a pink
+middle band and an indigo top -- before the night's deep blue. Climbing, the top darkens first and the horizon turns into
+a thin bright rim at the edge of space. Because the glow is part of the sky, a cloud now always sits in front of it, as
+in a real sky (the question step 1 left open). The haze's distances are today's, so nothing he must see is hidden any
+sooner, and the landing rings keep their contrast at every time of day. It costs no extra drawing: the same number of
+draw calls, only the sky's own pixels change. New checks (look_checks, each proved red by a planted fault): the horizon
+matches the haze at day, dusk and night; the sky really is darker overhead than at the horizon, and darker still at the
+edge of space; the next ring and the first ring from 1.2 km keep their contrast; no draw call added; and, without the
+switch, the sky, the haze and the renderer exactly as they were. Before and after pictures from the same spots (the
+take-off at day, dusk and night, the climb, the edge of space) on the iPad's two screen shapes are in `evidence/look-2/`. Also the fixes for the 2026-12-13 nightly: in the jetpack ride the floating torch moves 1.2 m toward the nose so it no longer hangs in front of the astronaut in the hoops; two checks were stale and are fixed (the voice's cache check pinned to v247, and the dock's shapes-while-carried read taken before the bags were drawn); and a failing nightly now rolls back only what was deployed since the previous night's run, never further, whatever the last green run was (tonight's walked the server back six releases).
+
 ## v248 (2026-12-13): the art slice's step 1, behind a hidden switch -- no logarithmic depth buffer
 
 Nothing changes in his game: everything here happens only on `/cockpit/?look=new`, the hidden switch the whole art

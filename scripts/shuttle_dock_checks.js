@@ -1043,7 +1043,10 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
       await resize(page, w, h);
       for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
         const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, V = THREE.Vector3, out = { vp, chase };
-        A.toOrbit({ chase }); shmDockStage(11); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); H.pose(); const m = sh.m;
+        // (2026-12-13, the nightly: since v244 a step's targets wait for its camera within reach.settleK of its distance as well as
+        // cam.settle -- waiting on cam.settle alone left every bag still undrawn here, so nothing was carried and `carried` was
+        // never written. EDITED staging: wait for the bags as DA6/DA19 do; a carry that cannot start is recorded, not skipped)
+        A.toOrbit({ chase }); shmDockStage(11); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.until(() => H.targets().some(t => !t.off), 6); H.tick(2); H.pose(); const m = sh.m;
         const gl = L.renderer.getContext(), dpr = gl.drawingBufferWidth / innerWidth;
         const grab = () => { const W = gl.drawingBufferWidth, Hh = gl.drawingBufferHeight, a = new Uint8Array(W * Hh * 4); L.renderer.render(L.scene, L.camera); gl.readPixels(0, 0, W, Hh, gl.RGBA, gl.UNSIGNED_BYTE, a); return { a, W, Hh }; };
         const dia = (o, r) => { const c = o.getWorldPosition(new V()), R = r * o.getWorldScale(new V()).x, q = H.px(c), u = new V().setFromMatrixColumn(L.camera.matrixWorld, 0).normalize(), p = H.px(c.clone().addScaledVector(u, R)); return q.off || p.off ? 0 : 2 * Math.hypot(p.x - q.x, p.y - q.y); };
@@ -1061,7 +1064,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
           // (staging, r3: the bag lifted 30 px AWAY from the rack -- moved +30 px across it lay over the square's middle on the
           // portrait phone, so the shape read as hidden by the bag in his hand, not as gone; changed after the run, in order to pass)
           const sc0 = B.slots.map(o => H.px(o.getWorldPosition(new V()))), mx = sc0.reduce((s, q) => s + q.x, 0) / 3, my = sc0.reduce((s, q) => s + q.y, 0) / 3, dl = Math.hypot(b.x - mx, b.y - my) || 1;
-          H.move(b.x + (b.x - mx) / dl * 30, b.y + (b.y - my) / dl * 30); H.tick(3); H.pose(); g = grab(); out.carried = B.slots.map((o, j) => ({ dim: +(B.slotMats[j].color.r + B.slotMats[j].color.g + B.slotMats[j].color.b).toFixed(2), share: share(g, o, disp(B.slotMats[j])) })); H.up(); H.tick(3); }
+          H.move(b.x + (b.x - mx) / dl * 30, b.y + (b.y - my) / dl * 30); H.tick(3); H.pose(); g = grab(); out.carried = B.slots.map((o, j) => ({ dim: +(B.slotMats[j].color.r + B.slotMats[j].color.g + B.slotMats[j].color.b).toFixed(2), share: share(g, o, disp(B.slotMats[j])) })); H.up(); H.tick(3); } else out.carried = [{ noBag: true, share: 0 }];
         // delivered: each bag released on its shape sits in its silhouette, out of the hull
         A.toOrbit({ chase }); shmDockStage(11); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); const m2 = sh.m;
         out.sits = [];

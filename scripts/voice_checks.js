@@ -5,7 +5,8 @@
 // line it starts is a log entry ({ n, id, file, kind, step, t0, t1, cut, why, at, stop } -- t on the GAME clock, at/stop
 // on the audio clock), and this module snapshots the act's state on the frame each one starts.
 //   VO1  the files: every line the table names (each act's, the cheers, the names) is in sw.js ASSETS and on disk, and
-//        nothing else under audio/voice/ is; voice.js wired in index.html and ASSETS; CACHE_NAME bumped
+//        nothing else under audio/voice/ is; voice.js wired in index.html and ASSETS; CACHE_NAME well formed, not older
+//        than the voice and the newest release's in CHANGELOG.md (judgeCache; the bump itself is gate 4's)
 //   VO1b the table matches the registry: every act registered has a row in voice.js's table, and every row of every act
 //        (by its KEY, in its order; the rescue's carry and finish both ways) has a step line and a hint, numbered as
 //        VOICE.md numbers them; the celebration's row is the act's last
@@ -32,7 +33,7 @@
 //   VO14 memory: only the current act's lines decoded (with the cheers and the names); another act chosen drops them;
 //        out of the shuttle, no act's lines
 //   VO0  the judges themselves: a planted overlap, repeated cheer, late hint, out-of-order line, wrong file, a table
-//        that misses a row, a celebration late or cut, and a name cut by the opening each found
+//        that misses a row, a celebration late or cut, a name cut by the opening, and a stale or malformed CACHE_NAME each found
 // The leaving rows (every way out of every act mid-line: the house, the menu, a bang, a vehicle switch, another
 // mission's card) are leave_matrix_checks' (its section 0g), with the matrix's tone probe asking after the voice in every
 // cell. The fast tier runs all of this module (its plays are one viewport each but the satellite's).
@@ -47,7 +48,21 @@ const { rsInstall } = require("./shuttle_rescue_checks.js");
 const { jrInstall } = require("./shuttle_ride_checks.js");
 
 const ROOT = path.resolve(__dirname, "..");
-const CACHE = "v247";
+// (2026-12-13, the nightly: VO1 pinned CACHE_NAME "v247", so every later release failed it.) VO1 now holds the cache that
+// carries these files to be well formed, no older than the release that first cached them all (VO_CACHED_SINCE), and the
+// release's own: its number the newest "## vN" in CHANGELOG.md. The bump itself (cockpit/ changed, CACHE_NAME new and
+// never reused) is gate 4's and deploy.sh's, measured against the base and the published rev, which this module cannot see.
+const VO_CACHED_SINCE = 247;
+function judgeCache(sw, changelog) {
+  const m = (sw.match(/const CACHE_NAME = "little-pilot-cockpit-v(\d+)"/) || [])[1], top = ((changelog || "").match(/^## v(\d+)\b/m) || [])[1];
+  const bad = [];
+  if (!m) bad.push("CACHE_NAME not little-pilot-cockpit-v<n>");
+  else {
+    if (+m < VO_CACHED_SINCE) bad.push(`CACHE_NAME v${m} older than v${VO_CACHED_SINCE}, the release that cached the voice`);
+    if (top !== m) bad.push(`CACHE_NAME v${m} but CHANGELOG.md's newest release is v${top}`);
+  }
+  return bad;
+}
 // the game's own table, read from voice.js (node-side, so the judges use exactly what the game uses)
 function readTable() {
   const p = path.join(ROOT, "cockpit/js/voice.js");
@@ -224,10 +239,10 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
     const onDisk = fs.existsSync(vdir) ? fs.readdirSync(vdir).flatMap(d => fs.statSync(path.join(vdir, d)).isDirectory() ? fs.readdirSync(path.join(vdir, d)).map(f => d + "/" + f.replace(/\.mp3$/, "")) : [d]) : [];
     const diskExtra = onDisk.filter(f => want.indexOf(f) < 0);
     const wired = /<script src="js\/voice\.js"><\/script>/.test(html) && sw.includes('"./js/voice.js"');
-    const cache = (sw.match(/CACHE_NAME = "little-pilot-cockpit-(v\d+)"/) || [])[1];
-    check(`voice VO1: every line the voice's table names -- each act's opening, step lines, hints and celebration(s), the satellite's count, the eight shared cheers and the five names (${want.length}) -- is in sw.js ASSETS (cached for offline) and on disk under cockpit/audio/voice/, and nothing else is listed or lying there; voice.js wired in index.html and ASSETS; CACHE_NAME ${CACHE}`,
-      !!T && want.length >= 175 && missing.length === 0 && unlisted.length === 0 && small.length === 0 && listedExtra.length === 0 && diskExtra.length === 0 && wired && cache === CACHE,
-      { table: !!T, n: want.length, missing, unlisted, small, listedExtra, diskExtra, wired, cache });
+    const cache = (sw.match(/CACHE_NAME = "little-pilot-cockpit-(v\d+)"/) || [])[1], cacheBad = judgeCache(sw, fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8"));
+    check(`voice VO1: every line the voice's table names -- each act's opening, step lines, hints and celebration(s), the satellite's count, the eight shared cheers and the five names (${want.length}) -- is in sw.js ASSETS (cached for offline) and on disk under cockpit/audio/voice/, and nothing else is listed or lying there; voice.js wired in index.html and ASSETS; CACHE_NAME well formed, v${VO_CACHED_SINCE} or later, and the newest release's in CHANGELOG.md (the bump itself is gate 4's)`,
+      !!T && want.length >= 175 && missing.length === 0 && unlisted.length === 0 && small.length === 0 && listedExtra.length === 0 && diskExtra.length === 0 && wired && cacheBad.length === 0,
+      { table: !!T, n: want.length, missing, unlisted, small, listedExtra, diskExtra, wired, cache, cacheBad });
   }
   // ---- VO1c. the table against the script (VOICE.md's `### act` sections; the satellite's lines are its own section) ---
   {
@@ -566,9 +581,13 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
       goodCeleb: !!T && !judgeCeleb(cel("dock/celebrate", "undock", "pay", 0.02), "dock", Tt).length,
       celebLate: judgeCeleb(cel("dock/celebrate", "undock", "pay", 1.5), "dock", Tt).length > 0, celebCut: judgeCeleb(cel("dock/celebrate", "undock", "pay", 0.02, 3), "dock", Tt).length > 0,
       celebWrongEnd: judgeCeleb(cel("rescue/celebrate_home", "finish", "pay", 0.02), "rescue", Tt, "boost").length > 0, celebNone: judgeCeleb([], "dock", Tt).length > 0,
+      goodCache: !judgeCache('const CACHE_NAME = "little-pilot-cockpit-v260";', "# x\n\n## v260 (a)\n## v259 (b)").length,
+      cacheOld: judgeCache('const CACHE_NAME = "little-pilot-cockpit-v246";', "## v246 (a)").length > 0,
+      cacheStale: judgeCache('const CACHE_NAME = "little-pilot-cockpit-v259";', "## v260 (a)\n## v259 (b)").length > 0,
+      cacheBadForm: judgeCache('const CACHE_NAME = "little-pilot-cockpit";', "## v260 (a)").length > 0,
       goodName: !judgeNameFirst(nm(null, 2.8), "dock").length, nameCut: judgeNameFirst(nm(1.0, 1.1), "dock").length > 0, openOver: judgeNameFirst(nm(null, 1.5), "dock").length > 0,
     };
-    check("voice VO0: the judges find a planted overlap (game clock and audio clock), a stale step line, a step line with no cheer before it, a cheer twice running, a hint late, early or missing, a line from the wrong file (the other ending's, the next row's, a step's line on another step), a table missing a row, out of order or missing an act, a celebration late, cut, of the other ending or missing, and a name cut or spoken over by the opening -- and pass good ones",
+    check("voice VO0: the judges find a planted overlap (game clock and audio clock), a stale step line, a step line with no cheer before it, a cheer twice running, a hint late, early or missing, a line from the wrong file (the other ending's, the next row's, a step's line on another step), a table missing a row, out of order or missing an act, a celebration late, cut, of the other ending or missing, a name cut or spoken over by the opening, and a CACHE_NAME older than the voice, not the newest release's or malformed -- and pass good ones",
       Object.values(r).every(Boolean), r);
   }
   check("voice: the audio running, and no page errors", audio === "running" && errors.length === 0, { audio, errors: errors.slice(0, 5) });

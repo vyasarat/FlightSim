@@ -2435,8 +2435,10 @@ const TUNE = {
         pilot: { r: 1.4, head: 0.34, out: 0.18, rate: 9, popT: 0.35, assist: 1.5, pay: 1.8, colors: { helmet: 0xf2f4f7, visor: 0xd4a72c, glove: 0xf2f4f7 } },
         // 7 THE TOOLS (three drags TO, one tool at a time): a wrench, a hammer and a torch (`size` m) floating at `homes`,
         // bobbing `bob` m; each dragged to the open toolbox in the bay (`box`, its middle; `boxSize`) and let go within
-        // `snapK` of a touch radius goes in over `snapT`, into its own slot (`slots`, from the box's middle)
-        tools: { astro: [0.4, 7.6, -6.5], homes: [[-2.4, 8.4, -4.0], [3.0, 9.2, -3.4], [-0.6, 10.4, -2.0]], size: 0.6, bob: 0.1, box: [-1.0, 2.6, -3.0], boxSize: [1.6, 0.8, 1.0],
+        // `snapK` of a touch radius goes in over `snapT`, into its own slot (`slots`, from the box's middle). (2026-12-13, the
+        // nightly's JR15: the torch at z -2.0 floated in front of the astronaut in the hoops, 13.2% of it hidden on the
+        // landscape iPad in chase; 1.2 m toward the nose it clears the hoops' line of sight)
+        tools: { astro: [0.4, 7.6, -6.5], homes: [[-2.4, 8.4, -4.0], [3.0, 9.2, -3.4], [-0.6, 10.4, -3.2]], size: 0.6, bob: 0.1, box: [-1.0, 2.6, -3.0], boxSize: [1.6, 0.8, 1.0],
                  slots: [[-0.5, 0.35, 0], [0, 0.35, 0], [0.5, 0.35, 0]], snapK: 1.1, snapT: 0.35, assist: 1.8, pay: 1.2,
                  colors: { wrench: 0xffd23e, hammer: 0xe0483e, handle: 0x7a5a08, torch: 0x2f6fd0, lamp: 0xfff4d0, box: 0xe0483e, rim: 0x5ff1ff } },
         // 8 THE LOOP (THE CIRCLE, v242's control): his finger round the astronaut the way the arrows go -- past `minR` px
@@ -4116,6 +4118,21 @@ const TUNE = {
     flight: { near: [0.6, 6], nearFrac: 0.25, far: 6000 },
     space:  { near: [0.6, 0.6], nearFrac: 0, far: 6000 },
     body:   { near: [0.6, 0.6], nearFrac: 0, far: 6000 },
+    // (v249) step 2, the sky (look.js lookSky): a three-colour dome and the sun's glow in it, per time of day (the
+    // sky button's night mood: nightF 0 day, 0.5 dusk, 1 night). The fog always takes `hor`; its distances are today's.
+    sky: {
+      on: true,                               // false: today's sky under the param (look_checks LK6)
+      day:   { top: 0x2c7bd4, mid: 0x74b3ec, hor: 0xd6ecf8, glow: 0xfff0d2, glowWide: 0.30, glowTight: 0.55 },
+      dusk:  { top: 0x2c3874, mid: 0xc48aa8, hor: 0xf4b07c, glow: 0xffb070, glowWide: 0.45, glowTight: 0.70 },
+      night: { top: 0x05080f, mid: 0x0f1733, hor: 0x1f2a4f, glow: 0x000000, glowWide: 0, glowTight: 0 },
+      exponent: 0.55,                         // the gradient's curve: pow of the height above the horizon (sin)
+      midAt: 0.30,                            // ... where the middle band sits along it (0 the horizon, 1 the top)
+      band: 0.02,                             // the horizon's colour held flat this far above the line (sin; ~1.1 deg)
+      glowExp: [7, 90],                       // the glow's spread: wide and tight (pow of the cosine to the sun)
+      // space: the horizon to a thin bright rim until spaceF `rimUntil`, then to space's own; the curve tighter; the
+      // glow this share of the day's
+      space: { rim: 0x6aa6e8, hor: 0x0b1024, top: 0x04050d, rimUntil: 0.6, exponent: 0.38, glow: 0.45 },
+    },
   },
   vehicleColors: {
     prop:             ["#e0483e", "#f2f4f7"],
