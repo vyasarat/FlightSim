@@ -146,7 +146,7 @@ function rsInstall() {
           let x = b.x + jit(0.3), y = b.y + jit(0.3);
           yield D(x, y); rec.touches++;
           for (let n = 0; left() && !over() && n < 60 * 20; n++) {
-            const s = H.px(key === "plugs" ? shmResW(m, shmResPlugSockApp(i, new V()), new V()) : key === "patch" ? shmResW(m, shmResPatchApp(m, new V()), new V()) : key === "debris" ? shmResW(m, shmResBagAt(m, new V()), new V()) : shmResW(m, shmResBoostSockApp(m, new V()), new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
+            const s = H.px(key === "plugs" ? shmResPlugSeatW(m, i, new V()) : key === "patch" ? shmResPatchSeatW(m, new V()) : key === "debris" ? shmResDebrisSeatW(m, new V()) : shmResBoostSeatW(m, new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
             if (dd < 6) break;
             const st = Math.min(o.speed, dd); x = cx(x + dx / dd * st + jit(0.3)); y = cy(y + dy / dd * st + jit(0.3));
             yield Mv(x, y);

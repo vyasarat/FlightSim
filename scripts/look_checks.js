@@ -30,7 +30,7 @@
 // Proved red: LOOK_PLANT=greyfog (the fog a flat grey: LK7), =flatsky (the dome one colour: LK8), =fogring (the rings
 // fogged: LK9), =skycall (one more draw with the new sky: LK10); LK5's sky row against a build that runs lookSky without
 // the param.
-// STEP 3 (v251, the lighting rig; TUNE.look.light) and step 2's seam:
+// STEP 3 (v253, the lighting rig; TUNE.look.light) and step 2's seam:
 //   LK11 no seam: the dome alone, each row's median luminance from the level line to 25 deg, no change of slope from
 //        one 3-row span to the next over SEAM_KINK, in the climb and at the edge (day); the stars fade in going up
 //   LK12 his plane (take-off, approach) and the runway read at day, dusk and night at least as well as today (the same
@@ -127,7 +127,7 @@ function lookScene(name, view) {
     return { ok: st.spaceF > 0.3 && st.spaceF < 0.75, spaceF: st.spaceF, phase: st.phase };
   }
   if (name === "approach") {
-    // (v251) a landing approach: the prop in chase, held on the rings' glide path `back` m (default 1000) short of New
+    // (v253) a landing approach: the prop in chase, held on the rings' glide path `back` m (default 1000) short of New
     // York's threshold at its take-off end, heading down the runway (-z), the rings placed and shown ahead of him
     const back = typeof view === "number" ? view : 1000;
     L.api.setVehicle("prop"); L.api.setView(true); L.api.spawnAt(0, 0); st.spaceF = 0; pump(5);
@@ -142,13 +142,13 @@ function lookScene(name, view) {
     return { ok: st.phase === "AIRBORNE", phase: st.phase, back };
   }
   if (name === "car" || name === "boat") {
-    // (v251) his car on its road and his speedboat on the sea, as they spawn, chase, settled
+    // (v253) his car on its road and his speedboat on the sea, as they spawn, chase, settled
     L.api.setVehicle(name === "car" ? "car" : "speedboat"); L.api.setView(true); L.api.spawnAt(0, 0); st.spaceF = 0;
     L.api.clearStick(); pump(120);
     return { ok: !!L.vehicleModel && L.vehicleModel.visible, phase: st.phase, at: [Math.round(st.x), Math.round(st.z)] };
   }
   if (name === "junction") {
-    // (v251) a junction's signals: the prop held 60 m over the first junction (its lamps awake), the camera 30 m out
+    // (v253) a junction's signals: the prop held 60 m over the first junction (its lamps awake), the camera 30 m out
     // from a main head's lamp, a metre up, looking at it (view: the junction's index)
     const ji = typeof view === "number" ? view : 0;
     L.api.setVehicle("prop"); L.api.setView(true); L.api.spawnAt(0, 0); st.spaceF = 0; pump(5);
@@ -182,7 +182,7 @@ function lookTod(tod) {
   const st = window.__lp.state, f = tod === "night" ? 1 : tod === "dusk" ? 0.5 : 0;
   st.sky = f > 0 ? 3 : 0; st.nightF = f; st.rainF = 0; st.snowF = 0;
   stars.material.opacity = Math.max(st.spaceF, f);
-  // (v251) the lights settled on the spot's own mood (the scene before may have been space: its light mood eases out
+  // (v253) the lights settled on the spot's own mood (the scene before may have been space: its light mood eases out
   // over seconds), then the sky again, its glow on the sun's direction the lights set
   // and the sun light put where sunDir now points (updateSunRig: the frame loop's; without it the light still came from
   // the spot's last frame -- a dusk measured under the day's high sun)
@@ -190,7 +190,7 @@ function lookTod(tod) {
   return f;
 }
 
-// (v251) the camera turned toward the sun from where it stands: level with it in bearing, aimed `below` deg under it
+// (v253) the camera turned toward the sun from where it stands: level with it in bearing, aimed `below` deg under it
 // (so the horizon is in the frame with the sun's glow above it)
 function lookAtSun(below) {
   const P = camera.position.clone(), el = Math.asin(sunDir.y) - (below || 0) * Math.PI / 180, az = Math.atan2(sunDir.x, sunDir.z);
@@ -358,14 +358,14 @@ function lookHorizon() {
 }
 
 // (v249) LK8's measure: the dome's brightness by height -- the camera turned away from the sun (and the city), aimed at
-// each elevation in turn, the median luminance of the frame's middle block (the back layer's dome as drawn; v251: the
+// each elevation in turn, the median luminance of the frame's middle block (the back layer's dome as drawn; v253: the
 // back layer alone)
 function lookGradient(elevs) {
   const st = window.__lp.state, P = camera.position.clone(), az = Math.atan2(-sunDir.x, -sunDir.z);
   const keep = window.__lookCam, out = [];
   for (const e of elevs) {
     const d = new THREE.Vector3(Math.sin(az) * Math.cos(e * Math.PI / 180), Math.sin(e * Math.PI / 180), Math.cos(az) * Math.cos(e * Math.PI / 180));
-    // (v251) the back layer alone (the world's pass draws nothing): the dome is what is measured, and with the rig's
+    // (v253) the back layer alone (the world's pass draws nothing): the dome is what is measured, and with the rig's
     // dusk sun swung round, the way away from it at 2 deg ran into the terminal
     const mask = camera.layers.mask;
     window.__lookCam = () => { camera.position.copy(P); camera.up.set(0, 1, 0); camera.lookAt(P.clone().add(d)); camera.updateMatrixWorld(); camera.layers.mask = 0; };
@@ -407,7 +407,7 @@ function lookRing(k, back) {
   return { n, contrast: n ? +(sum / n).toFixed(1) : 0, dist: back, fog: [scene.fog.near, scene.fog.far] };
 }
 
-// (v251) LK11's measure: the sky's seam. The back layer alone (the dome, its stars, the sun: the world's pass draws
+// (v253) LK11's measure: the sky's seam. The back layer alone (the dome, its stars, the sun: the world's pass draws
 // nothing), the camera where the scene left it; each row's median luminance over the frame's middle 40% of columns
 // (a median: a star or two never moves it), from the row of the level line (elevation 0) up to 25 deg. The seam is
 // a kink: the largest change of slope from one 3-row span to the next (|L[y+3] - 2 L[y] + L[y-3]|, 0-255), and the
@@ -458,7 +458,7 @@ function lookSeam() {
   return { kink: +kink.toFixed(2), kinkAt, step: +step.toFixed(2), rows: prof.length, starsLow, starsHigh };
 }
 
-// (v251) LK15's measures: what he must see, drawn and hidden (lookHide): the junction's signals (every lamp and its
+// (v253) LK15's measures: what he must see, drawn and hidden (lookHide): the junction's signals (every lamp and its
 // three glow fields), the runway's lights (the airport's instanced bars and lamps), the runway's paint against the
 // asphalt (the medians at the centreline dashes against the lane between them and the edge line: their contrast ratio)
 function lookHide(objs) {
@@ -499,7 +499,7 @@ function lookRunwayPaint() {
   } finally { m.visible = keep; }
 }
 
-// (v251) LK15's survey, in the page: each thing he must see, at day and at dusk on the same frame (nothing stepped
+// (v253) LK15's survey, in the page: each thing he must see, at day and at dusk on the same frame (nothing stepped
 // between), its contrast against what is behind it -- the plane (take-off, approach), the runway against the grass,
 // its paint against the asphalt and its lights, the rings (the next, 100 m; the first, 1200 m), his car, his boat, a
 // junction's signals
@@ -528,7 +528,7 @@ function lookDusk() {
   return o;
 }
 
-// (v251) LK12's measures. lookPlane: his plane against what is behind it -- drawn and hidden, the pixels it changes by
+// (v253) LK12's measures. lookPlane: his plane against what is behind it -- drawn and hidden, the pixels it changes by
 // more than 12 (its shape as drawn), how many of them stand out by more than 60 (sum |dRGB|), and their mean change.
 // lookRunway: at the approach, the runway's colour against the grass beside it (the medians of points on its surface,
 // between the centreline and the edge lines, and on the grass 30 m off its far side, from the threshold 600 m in; the
@@ -600,7 +600,7 @@ function lookPlant(p) {
     const S = lookSky; lookSky = function (top, hor, sf) { S(top, hor, sf); m.visible = TUNE.look.sky.on; };
   }
   if (p === "fogring") for (const m of [ringsGroup.userData.matBase, ringsGroup.userData.matEaten]) { m.fog = true; m.needsUpdate = true; }
-  // (v251) seam: the sky's curve as v249 drew it (no ease) and the stars as v250 (cut at their shell); nowarm: the dusk
+  // (v253) seam: the sky's curve as v249 drew it (no ease) and the stars as v250 (cut at their shell); nowarm: the dusk
   // rig the day's; darknight: the night rig a quarter as bright; lightcall: one more draw only with the rig on
   if (p === "seam") { TUNE.look.sky.soft = 0; TUNE.look.sky.starFade = [0, 0]; }
   if (p === "nowarm") TUNE.look.light.dusk = Object.assign({}, TUNE.look.light.day);
@@ -635,7 +635,7 @@ const LOOK_HOR_TOL = 24, HOR_SHARE = 0.6;
 const GRAD_MIN = { day: 40, dusk: 40, night: 12 }, GRAD_SLACK = 4, EDGE_DARKER = 40;
 // LK9: a ring keeps at least this share of today's pixels and contrast, and this contrast at least (sum |dRGB|)
 const RING_KEEP = 0.8, RING_MIN = 120;
-// (v251) LK11: the sky's largest change of slope between rows (luminance, 0-255; v249's seam: see the red proof), and
+// (v253) LK11: the sky's largest change of slope between rows (luminance, 0-255; v249's seam: see the red proof), and
 // the stars' share low against high; LK12: the plane and the runway keep this share of today's readability; LK13: the
 // rig's draw calls over today's lights; LK14: the dusk grass's red/blue over the day's
 const DUSK_KEEP = 0.97;   // LK15: dusk keeps this share of the day's readability, everything he must see
@@ -790,11 +790,11 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
     lookScene("takeoff", "chase"); window.__lookCam = null;
     const n = on => { TUNE.look.sky.on = on; lookTod("day"); renderer.info.autoReset = true; lookDrawRead(); return renderer.info.render.calls; };
     const o = { today: n(false), look: n(true), today2: n(false) };
-    TUNE.look.sky.on = true; lookTod("day");   // (v251) the new sky back on: the steps after measure it
+    TUNE.look.sky.on = true; lookTod("day");   // (v253) the new sky back on: the steps after measure it
     return o;
   });
   beat("sky");
-  // ---- (v251) step 3: the seam, the lighting rig ----
+  // ---- (v253) step 3: the seam, the lighting rig ----
   const rig = {};
   rig.seam = await page.evaluate(() => {
     const o = {};
@@ -864,7 +864,7 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
   }
   check(`LK14: the dusk ground reads as a warm low sun -- at take-off the grass beside the runway is warmer at dusk than at day (its red over blue up by ${WARM_MIN} at least), not the night mood's dimming`,
     rig.dusk.warm.n > 20 && rig.dusk.warm.warm >= rig.day.warm.warm + WARM_MIN, J({ day: rig.day.warm, dusk: rig.dusk.warm }));
-  // ---- (v251) LK15: dusk reads at least as well as day, the iPad both ways ----
+  // ---- (v253) LK15: dusk reads at least as well as day, the iPad both ways ----
   {
     const vps = [["1024x768", await page.evaluate(() => lookDusk())]];
     const { page: pp, errors: ep } = await openAt(newPage, 820, 1180, "?look=new");
@@ -959,7 +959,7 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
     }, TODS);
     check("LK5: without the param the sky and fog are exactly today's -- the dome's own shader and three uniforms, its colours, the fog's colour (the horizon's), near and far at day, dusk and night, and the tone mapping",
       s5.shader && s5.uniforms === "exponent,horizonColor,topColor" && s5.tone && TODS.every(t => s5.tods[t].ok), J({ shader: s5.shader, uniforms: s5.uniforms, tone: s5.tone, tods: s5.tods }));
-    // (v251) the lights without the param: the game's two, as its mood sets them (lightMood and the night mood's
+    // (v253) the lights without the param: the game's two, as its mood sets them (lightMood and the night mood's
     // dimming), the sun where lightMood's elevation puts it, nothing of the rig run
     const l5 = await p2.evaluate(TODS => {
       const o = { tods: {} };

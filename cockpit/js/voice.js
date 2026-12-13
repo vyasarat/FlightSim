@@ -12,15 +12,21 @@
 // its row order (the rescue's carry and finish split by his choice, sh.m.choice: home or boost). voice_checks VO1b
 // holds the table to the registry: every row of every act has a step line and a hint, and nothing else is listed.
 // Each act: its opening, a step line and a hint per row, its celebration (`end`: the row whose PAYOFF it plays at),
-// and the satellite alone its 3-2-1 (`count`) and its celebration in two halves (`halves`). The cheers are the
-// satellite's eight, shared by every act.
+// and the satellite alone its 3-2-1 (`count`) and its celebration in two halves (`halves`).
+// THE CHEERS (v252; the parent, 2026-12-13: "Mission Control is so proud" came up too often): each act's `cheers` maps
+// every row but its `end` to its OWN cheer(s) (VOICE.md's `### act cheers`, cockpit/audio/voice/cheers/), no two rows of
+// an act sharing one; VO_CHEER_ANY is the general pool. A cheer is the row's own (a general one about one time in
+// TUNE.voice.cheerAny), never one already said in this act -- so never twice running -- and every row has one left.
+// "Mission Control is so proud!" (VO_PROUD) is no row's cheer: it is said ONCE, right before the celebration (the
+// satellite's: before its second half, as the picture arrives), and nowhere else.
 //
 // THE FILES: cockpit/audio/voice/<dir>/<id>.mp3, each in sw.js ASSETS (cached for offline). Fetched and decoded through
 // the game's own audio context (audio.js audioCtx: made on his first touch, as iPad Safari unlocks audio). MEMORY (the
 // iPad): only ONE act's lines are decoded at a time -- his chosen act's (shm.chosen, or the act he is flying), from the
-// moment he is in the shuttle; choosing another drops the first, and leaving the shuttle drops it. The eight cheers and
-// the five names stay (small); the names are decoded when the mission screen opens (voLoadNames, input.js), so his tap
-// never misses. A line whose file is not decoded yet is dropped, not waited for.
+// moment he is in the shuttle; choosing another drops the first, and leaving the shuttle drops it. (v252) The act's
+// lines include its own cheers, the general pool and "so proud" (no other act's cheers). The five names stay (small);
+// they are decoded when the mission screen opens (voLoadNames, input.js), so his tap never misses. A line whose file
+// is not decoded yet is dropped, not waited for.
 //
 // THE CLOCK is the game's: vo.t advances by the frame's dt (voFrame, called at the top of update(), flight.js), never
 // by performance.now (the harness stubs rAF). A line speaks from t0 to t0 + its length; on the audio clock it is
@@ -28,15 +34,18 @@
 //
 // ONE LINE AT A TIME (vo.cur). A new line waits for the one speaking, or CUTS it (faded over TUNE.voice.cutFade, then
 // stopped; the next starts after) when it matters more:
-//   - he finishes a step: its step line or its hint is cut, and a CHEER plays (one of eight, never the same twice
-//     running, on the voice's own stream); a cheer that cannot start within cheerLate (the opening still speaking) is
-//     dropped
-//   - the act's PAYOFF (its `end` row done): the celebration, cutting whatever speaks, instead of a cheer -- the dock's
+//   - he finishes a step: its step line or its hint is cut, and a CHEER plays (the row's own, or one of the general
+//     pool; never one said before in this act; the voice's own stream); ONE cheer waits at most (v252 r2): the newest
+//     step's -- a step done before the last one's cheer could start takes its place, a step already moved past is not
+//     cheered -- dropped if it cannot start within cheerLate of his step (or of the opening's or the cheer's end it
+//     waits on), and never said where it would hold the step's line he is now on past lineLate
+//   - the act's PAYOFF (its `end` row done): "so proud", cutting whatever speaks, then at once the celebration, instead
+//     of a cheer -- the dock's
 //     as the goodbye loop and flash begin, the telescope's as the gallery's last picture (Saturn) shows, the rescue's
 //     home or boost line (his choice) as it is stowed or climbs to the star, the ride's as the sun rises
 //   - the satellite's booster: "Three", "two", "one" (three parts of count.mp3) each cut in under its own digit while
 //     his finger holds the count (he lets go: the count stands down and its voice is cut with it); it fires: the
-//     celebration's first half; the picture arrives: its second half
+//     celebration's first half; the picture arrives: "so proud", then its second half
 // THE ORDER: the opening as the act starts (only within openLate of it), a breath, then step 1's line. Each step's line
 // as its step starts (the kit's "do"), once, after the last line and a breath -- and DROPPED if he has already done the
 // step (stale). A step's HINT if he stalls: hintAt of no progress (the kit's own idle clock), hintGap since the voice
@@ -54,28 +63,53 @@
 // Every number is in TUNE.voice. Nothing of it is drawn: zero text.
 // ---------------------------------------------------------------------------
 const VO = TUNE.voice;
-const VO_CHEERS = 8;
 // each act: its folder, its rows' lines by KEY (the number in VOICE.md: stepN and hintN; { home, boost } by his choice),
 // the row whose payoff is its celebration, and the celebration's file (by his choice where it has two)
 const VO_ACTS = {
   satellite: { dir: "sat", end: "booster", celebrate: "celebrate", count: true, halves: true,
-    rows: { doors: "1", choose: "2", reach: "3", capture: "4", lift: "5", antennas: "6", wings: "7", release: "8", back: "9", booster: "10" } },
+    rows: { doors: "1", choose: "2", reach: "3", capture: "4", lift: "5", antennas: "6", wings: "7", release: "8", back: "9", booster: "10" },
+    cheers: { doors: ["doors_open"], choose: ["good_choice"], reach: ["right_there"], capture: ["perfect_catch"], lift: ["up_it_goes"],
+              antennas: ["antennas_out"], wings: ["wings_open"], release: ["its_free"], back: ["nice_and_safe"] } },
   dock: { dir: "dock", end: "undock", celebrate: "celebrate",
-    rows: { approach: "1", lock: "2", park: "3", flip: "4", arc: "5", cross: "6", hooks: "7", hatch: "8", bell: "9", module: "10", bags: "11", undock: "12" } },
+    rows: { approach: "1", lock: "2", park: "3", flip: "4", arc: "5", cross: "6", hooks: "7", hatch: "8", bell: "9", module: "10", bags: "11", undock: "12" },
+    cheers: { approach: ["here_it_comes"], lock: ["found_it"], park: ["perfect_parking"], flip: ["all_fixed"], arc: ["round_we_go"], cross: ["right_on_target"],
+              hooks: ["were_docked"], hatch: ["door_open"], bell: ["ding_dong"], module: ["its_in"], bags: ["all_packed"] } },
   telescope: { dir: "telescope", end: "gallery", celebrate: "celebrate",
-    rows: { star: "1", capture: "2", lower: "3", astronaut: "4", carry: "5", bolts: "6", camera: "7", wing: "8", gyros: "9", release: "10", gallery: "11" } },
+    rows: { star: "1", capture: "2", lower: "3", astronaut: "4", carry: "5", bolts: "6", camera: "7", wing: "8", gyros: "9", release: "10", gallery: "11" },
+    cheers: { star: ["here_it_comes"], capture: ["got_it"], lower: ["nice_and_gentle"], astronaut: ["all_aboard"], carry: ["right_there"], bolts: ["bolts_out"],
+              camera: ["new_camera"], wing: ["new_wing"], gyros: ["all_in"], release: ["back_to_work"] } },
   rescue: { dir: "rescue", end: "finish", celebrate: { home: "celebrate_home", boost: "celebrate_boost" },
     rows: { jetpack: "1", fly: "2", approach: "3", spin: "4", thrusters: "5", debris: "6", probe: "7", fuel: "8", panel: "9", plugs: "10",
             antenna: "11", wipe: "12", patch: "13", rivets: "14", dish: "15", crank: "16", wake: "17", unplug: "18", photo: "19", choose: "20",
-            carry: { home: "21home", boost: "21boost" }, ret: "22", finish: { home: "23home", boost: "23boost" } } },
+            carry: { home: "21home", boost: "21boost" }, ret: "22", finish: { home: "23home", boost: "23boost" } },
+    cheers: { jetpack: ["strapped_in"], fly: ["through_the_hoops"], approach: ["nice_and_close"], spin: ["no_more_spinning"], thrusters: ["all_quiet"],
+              debris: ["in_the_bag"], probe: ["got_it"], fuel: ["full_tank"], panel: ["lid_open"], plugs: ["plugged_in"], antenna: ["nice_and_straight"],
+              wipe: ["sparkly_clean"], patch: ["hole_patched"], rivets: ["nice_and_tight"], dish: ["facing_home"], crank: ["charged_up"], wake: ["rise_and_shine"],
+              unplug: ["cables_free"], photo: ["great_picture"], choose: ["good_choice"], carry: { home: ["hooked_on"], boost: ["rocket_on"] }, ret: ["welcome_back"] } },
   jetride: { dir: "jetride", end: "sunrise", celebrate: "celebrate",
     rows: { clip: "1", go: "2", hoops: "3", wave: "4", window: "5", pilot: "6", tools: "7", loop: "8", sparkles: "9", lights: "10",
-            tail: "11", bell: "12", slalom: "13", earth: "14", stars: "15", comet: "16", swoop: "17", land: "18", sunrise: "19" } },
+            tail: "11", bell: "12", slalom: "13", earth: "14", stars: "15", comet: "16", swoop: "17", land: "18", sunrise: "19" },
+    cheers: { clip: ["clipped_on"], go: ["off_we_go"], hoops: ["through_the_hoops"], wave: ["hello_camera"], window: ["squeaky_clean"], pilot: ["pilot_waved"],
+              tools: ["tools_away"], loop: ["what_a_loop"], sparkles: ["pop_pop"], lights: ["lights_on"], tail: ["up_at_tail"], bell: ["ding_ding"],
+              slalom: ["zig_zag"], earth: ["look_glow"], stars: ["twinkle"], comet: ["whoosh"], swoop: ["home_again"], land: ["soft_landing"] } },
 };
-const VO_CHEER_FILES = [1, 2, 3, 4, 5, 6, 7, 8].map(i => "sat/cheer" + i);
+// the general pool (every act), and the end's "so proud" (said once, right before the celebration)
+const VO_CHEER_ANY = ["great_job", "you_did_it", "perfect", "well_done", "brilliant", "thats_it", "nice_flying"];
+const VO_PROUD = "so_proud";
+const VO_CHEER_DIR = "cheers/";
+// every cheer one act may say (its rows' own, both ways where his choice splits a row; the pool; "so proud")
+function voActCheers(key) {
+  const A = VO_ACTS[key], out = [];
+  if (!A || !A.cheers) return out;
+  const add = (id) => { if (out.indexOf(id) < 0) out.push(id); };
+  for (const v of Object.values(A.cheers)) for (const l of (Array.isArray(v) ? [v] : Object.values(v))) for (const id of l) add(id);
+  for (const id of VO_CHEER_ANY) add(id);
+  add(VO_PROUD);
+  return out;
+}
 const VO_NAME_FILES = Object.keys(VO_ACTS).map(k => "names/" + k);
 // a table entry, by his choice where it has two
-function voPick(v, m) { return v && typeof v === "object" ? v[m && m.choice === "boost" ? "boost" : "home"] : v; }
+function voPick(v, m) { return v && typeof v === "object" && !Array.isArray(v) ? v[m && m.choice === "boost" ? "boost" : "home"] : v; }
 // every file of one act (its opening, a step line and a hint per row, its celebration(s), the satellite's count)
 function voActFiles(key) {
   const A = VO_ACTS[key];
@@ -86,19 +120,22 @@ function voActFiles(key) {
   for (const r of Object.values(A.rows)) for (const s of each(r)) out.push(A.dir + "/hint" + s);
   for (const c of each(A.celebrate)) out.push(A.dir + "/" + c);
   if (A.count) out.push(A.dir + "/count");
+  for (const id of voActCheers(key)) out.push(VO_CHEER_DIR + id);
   return out;
 }
 const vo = {
   off: false,             // HARNESS-ONLY: the voice off (nothing under cockpit/ sets it)
   bufs: {},               // "dir/id" -> decoded line: the cheers, the names, and ONE act's lines (vo.actKey)
-  actKey: null, gen: 0, cheersLoading: false, namesLoading: false, failed: 0,
+  actKey: null, gen: 0, namesLoading: false, failed: 0,
   t: 0,                   // the voice's clock: game time
   cur: null,              // the line speaking: { n, id, file, kind, step, t0, t1, cut, why, at, stop } + its nodes
   m: null,                // the act it is telling (sh.m, by identity)
   said: [], doneSeen: [], openDone: true, tAct: 0,
-  pend: { cheer: null, celeb1: null, celeb2: null },
+  pend: { cheer: null, celeb1: null, celeb2: null },   // (v252 r2: ONE cheer waits at most -- the newest step's)
+  doAt: [], lineFree: 0,   // (v252 r2) when each step's "do" began; when the last line not a cheer let the next one start
+  cheered: [], proudSaid: false,   // the cheers said in this act (none twice); "so proud" said (once, at the end)
   lastEnd: -1e9, breathUntil: 0, digit: 0, picSeen: false, hintArmed: true,
-  lastCheer: -1, seed: VO.seed >>> 0,
+  lastCheer: null, seed: VO.seed >>> 0,
   audioFree: 0,           // the audio clock's time the last line stops
   duck: 1,
   seq: 0, log: [], drops: [],
@@ -118,7 +155,6 @@ function voFetch(file, keep) {
     })
     .catch(() => { vo.failed++; });
 }
-function voLoadCheers() { if (vo.cheersLoading || !voCanLoad()) return; vo.cheersLoading = true; for (const f of VO_CHEER_FILES) voFetch(f, () => true); }
 // the five names (input.js, as the mission screen opens: decoded before his tap)
 function voLoadNames() { if (vo.namesLoading || !voCanLoad()) return; vo.namesLoading = true; for (const f of VO_NAME_FILES) voFetch(f, () => true); }
 // one act's lines decoded, every other act's dropped
@@ -134,24 +170,24 @@ function voDropAct() {
   if (vo.actKey) for (const f of voActFiles(vo.actKey)) delete vo.bufs[f];
   vo.actKey = null; vo.gen++;
 }
-// once a frame: in the shuttle, the cheers, the names and his act's lines (the act he flies, else the one he chose);
+// once a frame: in the shuttle, the names and his act's lines (its cheers among them) (the act he flies, else the one he chose);
 // out of it, no act's lines
 function voLoadFrame() {
   const inShuttle = typeof vehKind === "function" && vehKind() === "shuttle";
   if (!inShuttle) { if (vo.actKey) voDropAct(); return; }
   if (!voCanLoad()) return;
-  voLoadCheers(); voLoadNames();
+  voLoadNames();
   const want = typeof sh !== "undefined" && sh.m ? sh.m.key
     : typeof shm !== "undefined" && typeof shmValid === "function" && shmValid(shm.chosen) ? shm.chosen
     : typeof shmDefault === "function" ? shmDefault() : null;
   if (want && VO_ACTS[want] && want !== vo.actKey) voLoadAct(want);
 }
-// every file the act he is set for needs, decoded (with the cheers and the names)
-function voWanted() { return VO_CHEER_FILES.concat(VO_NAME_FILES, vo.actKey ? voActFiles(vo.actKey) : []); }
+// every file the act he is set for needs, decoded (its cheers among them; with the names)
+function voWanted() { return VO_NAME_FILES.concat(vo.actKey ? voActFiles(vo.actKey) : []); }
 function voReady() { return !!vo.actKey && voWanted().every(f => !!vo.bufs[f]); }
 
 // ---- one line -----------------------------------------------------------------------------------------------
-function voDrop(id, why) { vo.drops.push({ n: vo.seq, id, why, t: +vo.t.toFixed(3) }); if (vo.drops.length > 200) vo.drops.splice(0, vo.drops.length - 200); }
+function voDrop(id, why, step) { vo.drops.push({ n: vo.seq, id, why, t: +vo.t.toFixed(3), step: step === undefined ? null : step }); if (vo.drops.length > 200) vo.drops.splice(0, vo.drops.length - 200); }
 // start a line now (the file `file`, or the part `seg` = [offset, length] s of it); false if it cannot sound
 function voSay(id, kind, step, file, seg) {
   const b = vo.bufs[file];
@@ -184,7 +220,7 @@ function voCut(why) {
   }
   vo.audioFree = Math.min(vo.audioFree, stop);
   c.e.cut = vo.t; c.e.why = why; c.e.stop = stop;
-  vo.lastEnd = vo.t;
+  vo.lastEnd = vo.t; if (c.kind !== "cheer") vo.lineFree = vo.t;
   return c;
 }
 // everything quiet and nothing waiting; `pause`: the act goes on after (a step line or the opening cut is said again);
@@ -192,7 +228,7 @@ function voCut(why) {
 function voStop(why, pause, keepName) {
   const c = keepName && vo.cur && vo.cur.kind === "name" ? null : voCut(why);
   if (c && pause) { if (c.kind === "step") vo.said[c.step] = false; if (c.kind === "open") vo.openDone = false; }
-  vo.pend.cheer = vo.pend.celeb1 = vo.pend.celeb2 = null;
+  vo.pend.cheer = null; vo.pend.celeb1 = vo.pend.celeb2 = null;
   vo.digit = 0;
   voDuckSet();
 }
@@ -201,13 +237,16 @@ function voDuckSet() {
   if (typeof engVoiceDuck === "function") engVoiceDuck(vo.duck);
   if (typeof audioVoiceDuck === "function") audioVoiceDuck(vo.duck);
 }
-// a cheer: never the one just said (the voice's own stream, never the page's)
-function voCheerPick() {
-  vo.seed = (vo.seed * 1664525 + 1013904223) >>> 0;
-  const u = vo.seed / 4294967296, last = vo.lastCheer;
-  let i = Math.floor(u * (last >= 0 ? VO_CHEERS - 1 : VO_CHEERS));
-  if (last >= 0 && i >= last) i++;
-  return i;
+// a cheer for row i of act m: the row's own (or, about one time in cheerAny, one of the general pool), never one this
+// act has said, never the one just said (the voice's own stream, never the page's); null if none is left
+function voRnd() { vo.seed = (vo.seed * 1664525 + 1013904223) >>> 0; return vo.seed / 4294967296; }
+function voCheerPick(m, i) {
+  const A = VO_ACTS[m.key], own = (A.cheers && voPick(A.cheers[m.k.rows[i].key], m)) || [];
+  const fresh = (l) => l.filter(id => vo.cheered.indexOf(id) < 0 && id !== vo.lastCheer && id !== VO_PROUD);
+  const mine = fresh(own), any = fresh(VO_CHEER_ANY), u = voRnd();
+  const from = mine.length && (!any.length || u >= VO.cheerAny) ? mine : any.length ? any : null;
+  if (!from) return null;
+  return from[Math.floor(voRnd() * from.length) % from.length];
 }
 
 // ---- the name (input.js: the mission card's tap, after it closed the screen) ------------------------------------
@@ -248,16 +287,25 @@ function voBegin(m) {
   if (!m) return;
   vo.said = m.k.rows.map(() => false); vo.doneSeen = m.k.done.slice();
   vo.openDone = false; vo.tAct = vo.t; vo.digit = 0; vo.picSeen = m.pic > 0; vo.hintArmed = true;
-  vo.pend.cheer = vo.pend.celeb1 = vo.pend.celeb2 = null;
+  vo.pend.cheer = null; vo.pend.celeb1 = vo.pend.celeb2 = null;
   vo.breathUntil = vo.t;
+  vo.cheered = []; vo.proudSaid = false;
+  vo.doAt = []; vo.lineFree = vo.t;
 }
+// the newest step done (the kit's own), -1 none
+function voLastDone(k) { for (let i = k.done.length - 1; i >= 0; i--) if (k.done[i]) return i; return -1; }
 // he has just done step i (the kit's do->pay)
 function voDone(m, i) {
   const A = VO_ACTS[m.key];
   if (!vo.said[i]) { vo.said[i] = true; voDrop(voLineId(m, i, "step"), "stale"); }
-  if (m.k.rows[i].key === A.end) { voCut(A.halves ? "fired" : "payoff"); vo.pend.cheer = null; vo.pend.celeb1 = { exp: vo.t + VO.celebLate }; return; }
+  if (m.k.rows[i].key === A.end) { if (vo.pend.cheer) voDrop("cheer", "end", vo.pend.cheer.step); vo.pend.cheer = null; voCut(A.halves ? "fired" : "payoff"); vo.pend.celeb1 = { exp: vo.t + VO.celebLate, proud: !A.halves }; return; }
   if (vo.cur && (vo.cur.kind === "step" || vo.cur.kind === "hint")) voCut("done");
-  vo.pend.cheer = { exp: vo.t + VO.cheerLate, step: i };
+  // (v252, "every step gets a cheer") its lateness counted from the end of the opening or the cheer still speaking (the
+  // first steps are often done under the opening; a quick one under the last one's cheer). (v252 r2, the review) ONE
+  // waits at most: a newer step done before the last one's cheer could start takes its place (the older one is stale)
+  const P = vo.pend, base = Math.max(vo.t, vo.cur && (vo.cur.kind === "open" || vo.cur.kind === "cheer") ? vo.cur.t1 : 0);
+  if (P.cheer) voDrop("cheer", "newer", P.cheer.step);
+  P.cheer = { exp: base + VO.cheerLate, step: i };
 }
 // the name speaking out of an act: cut by any silence, or ended
 function voLoose() {
@@ -296,24 +344,45 @@ function voFrame(dt) {
     vo.digit = digit;
   }
   // (the satellite's) the picture arriving on the control screen
-  if (A.halves && !vo.picSeen && m.pic > 0) { vo.picSeen = true; vo.pend.celeb2 = { exp: vo.t + VO.celebLate }; }
+  if (A.halves && !vo.picSeen && m.pic > 0) { vo.picSeen = true; vo.pend.celeb2 = { exp: vo.t + VO.celebLate, proud: true }; }
   // the line speaking, ended
   if (vo.cur && vo.t >= vo.cur.t1 - 1e-9) {
     const c = vo.cur; vo.cur = null; vo.lastEnd = c.t1;
     vo.breathUntil = c.t1 + (c.kind === "open" ? VO.breathOpen : VO.breath);
+    if (c.kind !== "cheer") vo.lineFree = vo.breathUntil;
   }
+  if (!k.fin && k.phase === "do" && vo.doAt[k.i] === undefined) vo.doAt[k.i] = vo.t;
   if (k.idle < VO.hintAt) vo.hintArmed = true;
   // what comes next, if nothing speaks
   if (!vo.cur) {
     const P = vo.pend;
-    for (const key of ["celeb1", "celeb2", "cheer"]) if (P[key] && vo.t > P[key].exp) { voDrop(key, "late"); P[key] = null; }
+    for (const key of ["celeb1", "celeb2"]) if (P[key] && vo.t > P[key].exp) { voDrop(key, "late"); P[key] = null; }
+    if (P.cheer && vo.t > P.cheer.exp) { voDrop("cheer", "late", P.cheer.step); P.cheer = null; }
+    // (v252 r2) only the step just finished is cheered (the newest done; a step already moved past is not)
+    if (P.cheer && P.cheer.step !== voLastDone(k)) { voDrop("cheer", "stale", P.cheer.step); P.cheer = null; }
+    // ("so proud", once, right before the celebration: the celebration waits for it, its lateness counted from its end)
+    const proud = (Q) => {
+      if (!Q.proud || vo.proudSaid) return false;
+      Q.proud = false; vo.proudSaid = true;
+      if (!voSay(VO_PROUD, "proud", k.i, VO_CHEER_DIR + VO_PROUD)) return false;
+      Q.exp = vo.cur.t1 + VO.celebLate; return true;
+    };
     if (P.celeb1) {
-      P.celeb1 = null;
-      if (A.halves) voSay("celebrate1", "celebrate", k.i, A.dir + "/celebrate", VO.celebrate[0]);
-      else { const id = voPick(A.celebrate, m); voSay(id, "celebrate", k.i, A.dir + "/" + id); }
+      if (!proud(P.celeb1)) {
+        P.celeb1 = null;
+        if (A.halves) voSay("celebrate1", "celebrate", k.i, A.dir + "/celebrate", VO.celebrate[0]);
+        else { const id = voPick(A.celebrate, m); voSay(id, "celebrate", k.i, A.dir + "/" + id); }
+      }
     }
-    else if (P.celeb2 && vo.t >= vo.lastEnd) { P.celeb2 = null; voSay("celebrate2", "celebrate", k.i, A.dir + "/celebrate", VO.celebrate[1]); }
-    else if (P.cheer) { const c = voCheerPick(), s = P.cheer.step; P.cheer = null; if (voSay("cheer" + (c + 1), "cheer", s, VO_CHEER_FILES[c])) vo.lastCheer = c; }
+    else if (P.celeb2 && vo.t >= vo.lastEnd) { if (!proud(P.celeb2)) { P.celeb2 = null; voSay("celebrate2", "celebrate", k.i, A.dir + "/celebrate", VO.celebrate[1]); } }
+    else if (P.cheer) {
+      const s = P.cheer.step, c = voCheerPick(m, s), b = c && vo.bufs[VO_CHEER_DIR + c]; P.cheer = null;
+      // (v252 r2) never a cheer that would hold the step's line he is now on past lineLate of when it could have started
+      const lineWaits = !k.fin && k.phase === "do" && !vo.said[k.i] && vo.doAt[k.i] !== undefined;
+      if (!c) voDrop("cheer", "none", s);
+      else if (lineWaits && b && vo.t + b.duration + VO.breath > Math.max(vo.doAt[k.i], vo.lineFree) + VO.lineLate) voDrop("cheer", "line", s);
+      else if (voSay(c, "cheer", s, VO_CHEER_DIR + c)) { vo.cheered.push(c); vo.lastCheer = c; }
+    }
     else if (vo.t >= vo.breathUntil && !k.fin && !m.fin) {
       if (!vo.openDone) {
         vo.openDone = true;
