@@ -118,6 +118,18 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- v254 (art step 3, behind ?look=new) review notes, for step 4 or before dusk reaches him. Render-critic: at dusk the
+  whites clip to flat white (terminal, hangars, signal poles, barriers, trucks); the dusk horizon's orange band has a
+  visible upper edge against the pink; into-the-sun pairs are unusable (plane not in frame; dusk before/after from
+  different vantages) -- re-render plane and ring in line with the sun; night rings still dark outlines, day rings dark
+  maroon/olive; night car is the dimmest thing on screen (no tail lights); thin diagonal seam lines on the dusk water;
+  long dark plane shadow at dusk; a tiny far car-road sign glyph (1024x768 ~515,307) to close up. Not rendered: short
+  final at dusk/night, seat views, junction with his car, a bang under the rig, a mid-blend frame, shuttle/yacht/race/
+  London/streets. Law-reviewer: the runway glow list is built once (a later airport gets no dusk glow); the rig sets
+  sunDir after sunDirection() ran, so shadows may trail the sky glow; the rig overrides dad mode's night under the
+  param; the boat at 820x1180 dusk is 0.971 on LK15's 0.97 floor; the star shader's string replace fails silently if
+  sky.js changes; scene.js:261's comment says v251.
+
 - The place screen (v253): the globe button is still London's only (a vehicle that can start in London). A rocket
   switches between New York and California only through the menu. The helicopter started in London has no toy
   yard to face, so it faces down the runway.
