@@ -4149,6 +4149,28 @@ const TUNE = {
       // space: the horizon to a thin bright rim until spaceF `rimUntil`, then to space's own; the curve tighter; the
       // glow this share of the day's
       space: { rim: 0x6aa6e8, hor: 0x0b1024, top: 0x04050d, rimUntil: 0.6, exponent: 0.38, glow: 0.45 },
+      // (v254) the seam: the curve eased in over its first `soft` above the band (sin; 0 is v249's hard edge), and
+      // the stars faded in between these heights (sin; [0, 0] is v250's stars, cut at the bottom of their shell)
+      soft: 0.12,
+      starFade: [0.02, 0.22],
+    },
+    // (v254) step 3, one lighting rig (look.js lookLight): the game's sun and hemisphere fill, per time of day, on
+    // Earth. sun/sunI/elev/az the key (colour, intensity, height and bearing in deg: day's is the game's own 133, so its
+    // shadows still fall across the runway; dusk and night swing it round to his right at the take-off, so the low
+    // sun lights the faces of his plane he sees and its glow sits off the runway's line); sky/ground/hemiI the fill (above,
+    // below, intensity). Rain and snow still dim it by their own SKY_MOODS. on false: today's lights under the param.
+    light: {
+      on: true,
+      day:   { sun: 0xfff1d4, sunI: 1.02, elev: 44, az: 133, sky: 0xbfd9ff, ground: 0x6f8f57, hemiI: 0.50 },   // the game's own day (a warmer ground cost the runway some contrast on the approach)
+      // dusk: a golden key, low (20 deg) and strong: a flat face takes sin 20 deg of it, so the ground stays near the
+      // day's light, while the faces of his plane, car and boat turned to it read at least as well as by day (LK15).
+      // Its bearing (80) puts it at his right, off the take-off's line, behind and beside the chase camera's view
+      dusk:  { sun: 0xffcca0, sunI: 2.8, elev: 20, az: 80, sky: 0x9098c8, ground: 0x7a5c48, hemiI: 0.50 },
+      night: { sun: 0x9db4ec, sunI: 0.45, elev: 50, az: 80, sky: 0x5468a8, ground: 0x2c3244, hemiI: 0.50 },
+      // the junctions' signal glows this much bigger from dusk on (nightF 0.5 and up; eased in from day): against the
+      // warm dusk horizon the day's size stood out less than by day (LK15)
+      signalGlow: 1.3,
+      runwayGlow: 1.4,                        // ... and the runways' edge-light glows (landmarks.js)
     },
   },
   vehicleColors: {

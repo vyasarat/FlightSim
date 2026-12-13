@@ -28,6 +28,26 @@ VP0-VP7 (every card has its line, file, cache entry and script line; a tap says 
 delay; the mission name cuts the shuttle's line; a line not decoded yet is said when it is or dropped): red before
 (no picker voice), green after.
 
+## v254 (2026-12-13): the art slice's step 3, behind the hidden switch -- one lighting rig, a dusk that reads, and a smooth sky
+
+Behind `?look=new` only: without it his game is unchanged (look_checks LK5 holds the renderer, camera, sky, fog and now
+the lights to today's). First, step 2's sky: the gradient left the flat horizon band with an infinite slope (pow 0.55),
+the hard line the v249 critic saw in the climb and at the edge of space. Its first stretch is now eased in (a
+smoothstep, TUNE.look.sky.soft) and each leg of the three colours eased at both ends, and the stars fade in from the
+horizon instead of stopping dead at the bottom of their shell. A frame looking towards the sun now shows its glow (the
+critic's frames never looked that way). Then the rig: the game's own two lights, the sun and the hemisphere fill, set per
+time of day on Earth (TUNE.look.light). Day is his game's own. Dusk (the night mood halfway in) is a warm golden key low
+in the sky to his right at the take-off, over a mauve fill: the grass goes warm (red over blue 1.51 -> 1.90) instead of
+the night mood's grey dimming. Night is a cool moonlight key and a blue fill, so his plane stops being a dark blob on a
+dark runway. The junctions' signal glows and the runway's edge-light glows grow a little from dusk on. No light is added
+and no draw call (the take-off frame draws 476-477 calls with the rig on or off). The bar for dusk is the bar any held
+dusk would have to meet (the parent decides after seeing the pictures how dusk reaches his game; no sky button): at both
+iPad shapes everything he must see reads at least as well as by day -- his plane at take-off and on the approach, his
+car, his boat, the next and the first ring, the runway against the grass, its paint and its lights, and a junction's
+signals. New checks (look_checks LK11-LK15 and a light row in LK5), each proved red with a planted fault. Two fixes to the
+checks themselves: lookTod now moves the sun light where the new sun points (it had measured dusk under the day's sun),
+and LK10 no longer leaves the new sky switched off for the checks after it.
+
 ## v253 (2026-12-13): the picker's second screen shows only the places a vehicle can really start
 
 The parent: "After he picks a vehicle it usually offers California and New York even when that vehicle only ever starts
