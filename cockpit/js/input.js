@@ -327,7 +327,8 @@ document.querySelectorAll(".vehCard").forEach(card => {
     // screen: he starts there as if he had tapped its card. (v215's London branch -- a vehicle picked in London
     // started there with no screen, the screen's two cards being America's -- is gone: London is a card now.)
     const places = vehPlaces(card.dataset.v);
-    if (places.length <= 1) { placeChoose(places[0] || "ny"); return; }
+    // (a skip is no choice: it leaves the place memory as his last card left it -- vehicles.js placeStored)
+    if (places.length <= 1) { placeChoose(places[0] || "ny", true); return; }
     placeScreenOpen(places);
   });
 });
@@ -353,8 +354,8 @@ function placeScreenOpen(places) {
   el.screenDir.dataset.n = String(places.length);
   el.screenDir.classList.remove("hiddenS");
 }
-function placeChoose(p) {
-  placeStart(p);
+function placeChoose(p, skip) {
+  if (skip) placeSpawn(p); else placeStart(p);
   el.screenDir.classList.add("hiddenS");
   if (state.vp.rocket) el.screenDest.classList.remove("hiddenS");   // the rocket picks where it is going
   unlockAudio();

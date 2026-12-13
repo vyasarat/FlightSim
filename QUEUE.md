@@ -98,6 +98,9 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - The place screen (v253): the globe button is still London's only (a vehicle that can start in London). A rocket
   switches between New York and California only through the menu. The helicopter started in London has no toy
   yard to face, so it faces down the runway.
+- The vehicles' chase cameras (v253 review): every spawn is now a cut for the vehicles on the picker. The race's, the toy
+  track's, the rover's and the station's own cameras (race.js, track.js, rover.js, station.js) were not looked at:
+  check whether any of them eases in from far off after a teleport. PK10 walks only the picker's starts.
 
 - The spawn cut (v250 review): the new framing check flies the four planes only. The helicopter's cut, the eject's
   return, the after-landing and runway's-end respawns, London's spawns and leaving dad mode are cuts now but unchecked

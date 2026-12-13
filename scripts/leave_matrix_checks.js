@@ -1182,7 +1182,11 @@ async function install(cfg) {
       if (state.vehicleKey !== saved["lp.vehicle"]) why.push("vehicle not restored");
       // (v238) the shuttle has no direction: its mission is what is restored, and its start is the pad's airport
       const shut = !!(TUNE.vehicles[saved["lp.vehicle"]] && TUNE.vehicles[saved["lp.vehicle"]].shuttle);
-      if (!shut && String(state.dirIdx) !== saved["lp.dir"] && saved["lp.start"] !== "ldn") why.push("direction not restored");
+      // (v253 review) a one-place vehicle writes no place memory (its card is a skip): it is restored at its one place,
+      // whatever an earlier card left in lp.dir
+      const one = !shut && typeof vehPlaces === "function" && vehPlaces(saved["lp.vehicle"]).length === 1 ? vehPlaces(saved["lp.vehicle"])[0] : null;
+      if (one && state.originIdx !== PLACES[one].at) why.push("its one place not restored");
+      if (!shut && !one && String(state.dirIdx) !== saved["lp.dir"] && saved["lp.start"] !== "ldn") why.push("direction not restored");
       if (shut && (shm.chosen !== saved["lp.mission"] || state.originIdx !== shmPadAirport())) why.push("mission not restored");
       if (saved["lp.dest"] && state.dest !== saved["lp.dest"]) why.push("destination not restored");
       if (saved["lp.start"] === "ldn" && state.originIdx !== ldn.airportIdx) why.push("London not restored");

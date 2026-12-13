@@ -3,6 +3,7 @@
 //   <vp>-screen-<vehicle>   the second screen after that vehicle's card, tapped as he taps it
 //   <vp>-ldn-<vehicle>      a London start: the London card tapped (on a build without one, v252's globe's London card)
 //   <vp>-skip-<vehicle>     a one-place vehicle: what one tap on its card gives (v252: its two-card screen)
+//   <vp>-start-<v>-<place>-first|-1s   the start a card gives, its first frames and a second on (v253 review)
 //   node scripts/picker_renders.js [root] [tag]   -> evidence/v253/renders/<tag>/   (tag: before | after)
 const path = require("path"), fs = require("fs");
 const { launch, openGame, serve } = require("./art_rig.js");
@@ -35,6 +36,22 @@ const ONE = ["monster", "sled", "crane", "yacht", "heavy"];
       await tap(`.vehCard[data-v="${v}"]`); await settle(2);
       await shot((ONE.includes(v) ? "skip-" : "screen-") + v);
       await page.evaluate(() => window.__lp.api.skipScreens());
+    }
+    // (v253 review) the START each card gives, as he sees it: its first frames (2) and a second on (60), each start
+    // made from the last as he makes them -- the plane, the car, the speedboat by the New York and California cards
+    // (the speedboat has California's only: its New York card was the same marina), the rocket by a place card then
+    // the Moon, and the one-place vehicles (on a build with a direction screen, by the card of their place) with the
+    // crane right before the yacht, as the render-critic's dark yacht frame had it
+    const STARTS = [["prop", "0"], ["prop", "1"], ["car", "0"], ["car", "1"], ["speedboat", "1"], ["rocket", "0"], ["rocket", "1"],
+                    ["monster", "0"], ["sled", "1"], ["heavy", "1"], ["crane", "0"], ["yacht", "1"]];
+    for (const [v, d] of STARTS) {
+      await menu(); await settle(2);
+      await tap(`.vehCard[data-v="${v}"]`); await settle(1);
+      if (await page.evaluate(() => !document.getElementById("screenDir").classList.contains("hiddenS"))) await tap(`#screenDir .dirCard[data-d="${d}"]`);
+      if (await page.evaluate(() => !document.getElementById("screenDest").classList.contains("hiddenS"))) await tap('.destCard[data-dest="moon"]');
+      const name = `start-${v}-${d === "1" ? "ca" : "ny"}`;
+      await settle(2); await shot(name + "-first");
+      await settle(58); await shot(name + "-1s");
     }
     for (const v of LONDON) {
       await menu(); await settle(2);

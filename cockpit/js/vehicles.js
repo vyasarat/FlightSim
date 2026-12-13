@@ -362,8 +362,9 @@ function vehCrawl() { const k = vehKind(); return TUNE.solid.crawl[k] !== undefi
 // by each of the three starts and judged on its surface, moving, out of the sea, no bang; evidence/v253/places.md) --
 // a start that puts it on the same spot as another is not a second place, and one that does not work is no place.
 //
-//   - ONE PLACE: no screen. The vehicle's card starts it there at once, exactly as that card's tap would (placeChoose:
-//     the same spawn, the same relaunch memory). A set-piece vehicle's one place is the city whose airport is nearest
+//   - ONE PLACE: no screen. The vehicle's card starts it there at once, with the same spawn as that card's tap
+//     (placeChoose) but WRITING NO MEMORY: the place memory is his last real choice, so London plane -> monster truck
+//     -> plane still lights Big Ben (v253 review). A one-place vehicle's relaunch needs none: it has one. A set-piece vehicle's one place is the city whose airport is nearest
 //     its own start (its origin, as the shuttle's is the airport nearest its pad), and the order of a row is the order
 //     of its cards.
 //   - THE SHUTTLE HAS NO ROW: its second screen is its missions (input.js missionScreenOpen), unchanged.
@@ -425,13 +426,14 @@ function placeStore(p) {
     else { localStorage.removeItem("lp.start"); localStorage.setItem("lp.dir", PLACES[p].at === 1 ? "1" : "0"); }
   } catch (err) {}
 }
-// The place stored for this vehicle, if it is one of its own; otherwise the first of its own. null: nothing stored at
-// all (no lp.dir and no London), as v252's relaunch read it.
+// The place stored for this vehicle, if it is one of its own; otherwise the first of its own. A one-place vehicle's is
+// that place, stored or not. null: nothing stored at all (no lp.dir and no London), as v252's relaunch read it.
 function placeStored(key) {
   let d = null, s = null;
   try { d = localStorage.getItem("lp.dir"); s = localStorage.getItem("lp.start"); } catch (err) {}
-  if (d === null && s !== "ldn") return null;
   const own = vehPlaces(key);
+  if (own.length === 1) return own[0];
+  if (d === null && s !== "ldn") return null;
   for (const p of [s === "ldn" ? "ldn" : null, d === "1" ? "ca" : d === "0" ? "ny" : null]) if (p && own.includes(p)) return p;
   return own[0] || null;
 }

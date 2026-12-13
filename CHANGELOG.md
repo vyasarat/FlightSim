@@ -21,13 +21,27 @@ worked in London, but London was only on the in-game globe, never on this screen
 (vehicles.js VEHICLE_PLACES) owns it, and the screen, the globe and the relaunch all ask it. The planes, the helicopter and
 the cars get New York's skyline, the Golden Gate (new, in place of the palm) and Big Ben. The speedboat gets the Golden
 Gate and Big Ben. The rocket and the Starship get New York and California. A one-place vehicle has no screen: its card
-starts it there, the same spawn and memory as a tap on that card would give (the heavy goes straight on to its
-destinations). The shuttle keeps its missions. v215's no-screen London carry-on is gone, because London is a card now and
+starts it there, the same spawn as a tap on that card would give, and it leaves his place memory alone (the heavy goes
+straight on to its destinations). The shuttle keeps its missions. v215's no-screen London carry-on is gone, because London is a card now and
 his stored place is the lit one. A relaunch puts back the vehicle and the place. A stored place the vehicle no longer has
 falls back to its own first, and a London start with no stored direction now comes back too (v250 dropped it). Nothing
 was newly wired for London; what would need building there is queued for the parent. New picker_checks (PK0-PK8, by real
 touches, its truth surveyed rather than read from the table): red at v250 (7 of 11 failing: wrong cards, no skips, no
 London, the globe), green after, and a planted wrong card is found. shuttle_picker's SP5/SP8 now pin the place screen.
+
+The review round (render-critic BLOCK): the yacht's skip render was a near-black frame with the yacht a speck. That was the
+game, not the capture, and it was older than v253. v250 made a spawn a cut only for the plane's and the helicopter's
+chase cameras. The car's, the speedboat's, the yacht's, the rocket's and the heavy's still eased in from wherever the last
+vehicle was: the yacht after the crane swept 9 km for two seconds, with the camera outside the sky. Now every vehicle's own
+chase camera cuts on a spawn (vehicle.js camSpawnCut), and flying, driving and a bang's restore keep the ease. New
+picker_checks PK10 covers every start he can make, each from the last and both ways up on the iPad. Through its first
+second, his vehicle must be in the picture (at least half above the dials, no speck) and the picture must be daylight,
+not near-black. At the v253 commit 18 of 37 starts failed (frames as dark as 0.008 luminance); after the fix all 37 pass,
+and a planted bad camera is found. Also: a one-place skip no longer overwrites his place memory, so the plane in London,
+then the monster truck, then the plane again still lights Big Ben (PK4m). PK9 checks the lit card for New York,
+California and London stored, for the plane, a car, the speedboat and the rocket. The New York card is in colour (lit
+windows, a green Statue of Liberty, a yellow taxi). The three-card row has more side margin in portrait. The horn is
+dimmed behind the picker's screens.
 
 ## v250 (2026-12-13): a spawn is a cut for the chase camera -- no more sweep in that hid his plane under the dials
 

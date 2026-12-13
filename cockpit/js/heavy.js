@@ -236,7 +236,7 @@ function heavyCamera(dt) {
   const gy = Math.max(terrainEff(camDesired.x, camDesired.z), TUNE.waterLevel) + 8;
   if (camDesired.y < gy) camDesired.y = gy;
   // it SWINGS there from wherever it was (it was on him): quick, so the parting is in it
-  camera.position.lerp(camDesired, Math.min(1, HV.camLag * dt));
+  if (camSpawnCut) camera.position.copy(camDesired); else camera.position.lerp(camDesired, Math.min(1, HV.camLag * dt));   // (v253) a spawn is a cut
   camera.lookAt(hvMid);
 }
 

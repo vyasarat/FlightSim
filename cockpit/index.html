@@ -958,7 +958,7 @@
   /* v253: the place screen's three cards (New York, California, London) on one row both ways up: each no wider than a
      third of the row (at 820 wide, 30vmin made three too wide and they wrapped 2 + 1) -- the mission screen's rule */
   #screenDir[data-n="3"] .dirCard {
-    width: min(clamp(180px, 30vmin, 270px), calc((100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right) - 2 * clamp(16px, 3vmin, 34px)) / 3 - 1px));
+    width: min(clamp(180px, 30vmin, 270px), calc((100vw - 64px - env(safe-area-inset-left) - env(safe-area-inset-right) - 2 * clamp(16px, 3vmin, 34px)) / 3 - 1px));
   }
   .destCard { width: clamp(150px, 24vmin, 220px); height: clamp(150px, 24vmin, 220px); }
   /* v238: the shuttle's mission cards are the direction cards' size; four of them fit every screen without a scroll
@@ -1103,6 +1103,8 @@
   #hornBtn { position:fixed; right:calc(70px + env(safe-area-inset-right)); bottom:calc(2px + env(safe-area-inset-bottom)); width:56px; height:56px; padding:12px; border:0; background:transparent; color:#ffd23e; z-index:35; touch-action:none; }
   #hornBtn svg { width:32px; height:32px; pointer-events:none; }
   #hornBtn.hidden { display:none; }
+  /* (v253) behind a picker screen the horn is dimmed like the dash under it (it stands over the screens, z 35) */
+  body:has(.screen:not(.hiddenS)) #hornBtn { opacity:.3; }
   #hornBtn.pressed svg, #hornBtn:active svg { transform:scale(.92); filter:drop-shadow(0 0 6px #ffd23e); }
   #ejectBtn:active svg { transform:scale(.92); }
   /* The menu. The MIRROR of eject, in the other unused dashboard corner, and the
@@ -1774,10 +1776,17 @@
   <!-- v197: where to start. New York's skyline, California's palm by the sea, London's clock tower and bridge. -->
   <button class="card cityCard" data-city="ny">
     <svg viewBox="0 0 220 160">
-      <rect x="30" y="70" width="26" height="70" fill="#39404b"/><rect x="66" y="40" width="26" height="100" fill="#39404b"/>
-      <rect x="104" y="16" width="30" height="124" fill="#39404b"/><rect x="146" y="52" width="26" height="88" fill="#39404b"/>
-      <rect x="182" y="80" width="22" height="60" fill="#39404b"/><rect x="48" y="56" width="26" height="84" fill="#4a5260"/>
-      <line x1="10" y1="142" x2="212" y2="142" stroke="#57a344" stroke-width="8" stroke-linecap="round"/>
+      <!-- v253: New York in colour: the skyline with lit windows, the green Statue of Liberty, a yellow taxi -->
+      <path d="M6 136 Q40 130 80 136 T150 134 T214 136 L214 158 L6 158 Z" fill="#3f9bd8"/>
+      <rect x="86" y="44" width="26" height="92" fill="#6f87a8"/><rect x="118" y="16" width="30" height="120" fill="#8aa0bf"/>
+      <path d="M126 16 L133 2 L140 16 Z" fill="#8aa0bf"/><rect x="154" y="56" width="24" height="80" fill="#6f87a8"/><rect x="184" y="78" width="22" height="58" fill="#8aa0bf"/>
+      <path d="M92 54h6M102 54h6M92 70h6M102 70h6M92 86h6M102 86h6M124 30h6M136 30h6M124 48h6M136 48h6M124 66h6M136 66h6M124 84h6M136 84h6M160 68h5M170 68h5M160 86h5M170 86h5M190 90h5" stroke="#ffd23e" stroke-width="5"/>
+      <rect x="22" y="106" width="34" height="30" fill="#8f7a5c"/><rect x="28" y="96" width="22" height="12" fill="#a68d69"/>
+      <path d="M33 96 L31 56 Q39 48 47 56 L45 96 Z" fill="#4fb59a"/><circle cx="39" cy="46" r="7" fill="#4fb59a"/>
+      <path d="M33 40 L30 32 M39 38 L39 30 M45 40 L48 32" stroke="#4fb59a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 58 L54 26" stroke="#4fb59a" stroke-width="5" stroke-linecap="round"/><path d="M54 26 Q50 16 55 10 Q60 18 54 26 Z" fill="#ffb02e"/>
+      <rect x="64" y="118" width="58" height="16" rx="4" fill="#ffd23e"/><path d="M74 118 L80 106 L104 106 L112 118 Z" fill="#ffd23e"/>
+      <path d="M82 116 L85 109 L99 109 L104 116 Z" fill="#bfeaff"/><circle cx="76" cy="135" r="6" fill="#1f2328"/><circle cx="110" cy="135" r="6" fill="#1f2328"/>
     </svg>
   </button>
   <button class="card cityCard" data-city="ca">
@@ -1814,10 +1823,17 @@
        1 California), kept for what reads it. -->
   <button class="card dirCard" data-place="ny" data-d="0">
     <svg viewBox="0 0 220 160">
-      <rect x="30" y="70" width="26" height="70" fill="#39404b"/><rect x="66" y="40" width="26" height="100" fill="#39404b"/>
-      <rect x="104" y="16" width="30" height="124" fill="#39404b"/><rect x="146" y="52" width="26" height="88" fill="#39404b"/>
-      <rect x="182" y="80" width="22" height="60" fill="#39404b"/><rect x="48" y="56" width="26" height="84" fill="#4a5260"/>
-      <line x1="10" y1="142" x2="212" y2="142" stroke="#57a344" stroke-width="8" stroke-linecap="round"/>
+      <!-- v253: New York in colour: the skyline with lit windows, the green Statue of Liberty, a yellow taxi -->
+      <path d="M6 136 Q40 130 80 136 T150 134 T214 136 L214 158 L6 158 Z" fill="#3f9bd8"/>
+      <rect x="86" y="44" width="26" height="92" fill="#6f87a8"/><rect x="118" y="16" width="30" height="120" fill="#8aa0bf"/>
+      <path d="M126 16 L133 2 L140 16 Z" fill="#8aa0bf"/><rect x="154" y="56" width="24" height="80" fill="#6f87a8"/><rect x="184" y="78" width="22" height="58" fill="#8aa0bf"/>
+      <path d="M92 54h6M102 54h6M92 70h6M102 70h6M92 86h6M102 86h6M124 30h6M136 30h6M124 48h6M136 48h6M124 66h6M136 66h6M124 84h6M136 84h6M160 68h5M170 68h5M160 86h5M170 86h5M190 90h5" stroke="#ffd23e" stroke-width="5"/>
+      <rect x="22" y="106" width="34" height="30" fill="#8f7a5c"/><rect x="28" y="96" width="22" height="12" fill="#a68d69"/>
+      <path d="M33 96 L31 56 Q39 48 47 56 L45 96 Z" fill="#4fb59a"/><circle cx="39" cy="46" r="7" fill="#4fb59a"/>
+      <path d="M33 40 L30 32 M39 38 L39 30 M45 40 L48 32" stroke="#4fb59a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 58 L54 26" stroke="#4fb59a" stroke-width="5" stroke-linecap="round"/><path d="M54 26 Q50 16 55 10 Q60 18 54 26 Z" fill="#ffb02e"/>
+      <rect x="64" y="118" width="58" height="16" rx="4" fill="#ffd23e"/><path d="M74 118 L80 106 L104 106 L112 118 Z" fill="#ffd23e"/>
+      <path d="M82 116 L85 109 L99 109 L104 116 Z" fill="#bfeaff"/><circle cx="76" cy="135" r="6" fill="#1f2328"/><circle cx="110" cy="135" r="6" fill="#1f2328"/>
     </svg>
   </button>
   <button class="card dirCard" data-place="ca" data-d="1">

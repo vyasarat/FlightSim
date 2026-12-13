@@ -215,7 +215,7 @@ module.exports = async function pickerChecks({ newPage, check, beat }) {
   await sec("PK1", async () => {
     const out = {}, skips = {};
     for (const v of VEH) {
-      const r0 = await ev(page, () => flags.repositioned);
+      const r0 = await ev(page, () => flags.repositioned), mem0 = await ev(page, () => window.__pkH.store());
       const r = await pickVehicle(v);
       if (v === "shuttle") { out[v] = { ok: r.screens.join() === "screenMission", screens: r.screens }; continue; }
       const t = TRUTH[v];
@@ -224,7 +224,8 @@ module.exports = async function pickerChecks({ newPage, check, beat }) {
         if (r.screens.includes("screenDest")) await touch(await at(page, '.destCard[data-dest="moon"]'));   // a rocket: where it goes, as he picks it
         const j = r.screens.includes("screenDir") ? null : await ev(page, (s) => window.__pkH.judge(s), SECS);
         const ok = !!j && !r.screens.includes("screenDir") && r.rep > r0 && j.works && t.places[0] && Math.hypot(j.spot.x - t.places[0].spot.x, j.spot.z - t.places[0].spot.z) < 150 &&
-          (TUNE_ROCKET(v) ? r.screens.join() === "screenDest" : r.screens.length === 0) && r.store["lp.vehicle"] === v && (r.store["lp.dir"] !== null || r.store["lp.start"] === "ldn");
+          (TUNE_ROCKET(v) ? r.screens.join() === "screenDest" : r.screens.length === 0) && r.store["lp.vehicle"] === v &&
+          r.store["lp.dir"] === mem0["lp.dir"] && r.store["lp.start"] === mem0["lp.start"];   // (v253 review) a skip leaves the place memory alone
         skips[v] = { ok, screens: r.screens, judged: j, store: r.store };
         out[v] = { ok, one: true, screens: r.screens, shown: r.shown };
       } else {
@@ -236,7 +237,7 @@ module.exports = async function pickerChecks({ newPage, check, beat }) {
     beat("PK1");
     check("picker PK1: for every vehicle on the picker the cards shown ARE its places (surveyed): a card for every place it really starts, every card a working start, no two cards the same place; the shuttle its missions",
       Object.values(out).every(o => o.ok), Object.fromEntries(Object.entries(out).filter(([, o]) => !o.ok).concat(Object.entries(out).filter(([, o]) => o.ok).map(([k, o]) => [k, o.shown || o.screens]))));
-    check("picker PK3: a vehicle with one place skips the screen -- one tap on its card and he is in it at its place, working, the relaunch memory written (a rocket on to its destinations)",
+    check("picker PK3: a vehicle with one place skips the screen -- one tap on its card and he is in it at its place, working, its vehicle stored and the place memory (his last card) left as it was (a rocket on to its destinations)",
       Object.keys(skips).length >= 1 && Object.values(skips).every(o => o.ok), skips);
     if (!Object.keys(skips).length) console.log("INFO  picker PK3: no vehicle skipped the screen");
   });
@@ -294,6 +295,27 @@ module.exports = async function pickerChecks({ newPage, check, beat }) {
     beat("PK4 in-page");
     check("picker PK4: the relaunch restores -- every vehicle at every one of its cards (and a one-place vehicle at its place) comes back that vehicle at that place, working, on the vehicles screen, the second screen hidden",
       out.length >= 20 && out.every(o => o.ok), out.filter(o => !o.ok).concat([{ n: out.length }]));
+    // (v253 review) a one-place skip keeps his last card: the plane in London, then the monster truck (no screen), then
+    // the plane again -- Big Ben is the lit card; and a relaunch with the monster truck last is the monster truck
+    {
+      const seq = [];
+      await ev(page, () => localStorage.clear());
+      await pickVehicle("prop");
+      await ev(page, () => { const e = window.__pkH.shownCards().find(x => window.__pkH.placeOf(x) === "ldn"); if (e) e.setAttribute("data-pk", "1"); });
+      await touch(await at(page, '#screenDir .dirCard[data-pk="1"]'));
+      await ev(page, () => document.querySelectorAll("[data-pk]").forEach(e => e.removeAttribute("data-pk")));
+      seq.push({ after: "prop@ldn", store: await ev(page, () => window.__pkH.store()) });
+      const m = await pickVehicle("monster");
+      seq.push({ after: "monster", screens: m.screens, store: m.store });
+      const rl = await ev(page, () => { const L = window.__lp; L.api.skipScreens(); L.api.setVehicle("prop"); spawnForTakeoff(1, 1); L.lpRestoreChoice(); window.__pkH.step(1); L.api.skipScreens(); return { key: state.vehicleKey, ap: window.__pkH.nearAp(state.x, state.z) }; });
+      const p = await pickVehicle("prop");
+      const lit = await ev(page, () => window.__pkH.shownCards().filter(c => c.classList.contains("sel")).map(c => window.__pkH.placeOf(c)));
+      await ev(page, () => window.__lp.api.skipScreens());
+      seq.push({ after: "prop again", shown: p.shown, lit, relaunch: rl });
+      const ok = seq[0].store["lp.start"] === "ldn" && seq[1].store["lp.start"] === "ldn" && !m.screens.includes("screenDir") && rl.key === "monster" && lit.join() === "ldn";
+      check("picker PK4m: a one-place skip keeps his last card -- the plane in London, the monster truck (no screen), a relaunch (the monster truck at its arena), the plane again: Big Ben is the lit card",
+        ok, seq);
+    }
     // three REAL reloads: a one-place vehicle, a London start, a car in California
     const real = [];
     let reloadHooked = false;
@@ -430,7 +452,136 @@ module.exports = async function pickerChecks({ newPage, check, beat }) {
       Object.values(out).every(o => o.ok), Object.fromEntries(Object.entries(out).filter(([, o]) => !o.ok)));
   });
 
+  // ---- PK9. the lit card is his stored place (or, where his vehicle has not got it, the first of its own)
+  await sec("PK9", async () => {
+    const out = [];
+    const STORED = { ny: { "lp.dir": "0" }, ca: { "lp.dir": "1" }, ldn: { "lp.start": "ldn" } };
+    // what each should light: his place where the vehicle has it, else its first card
+    const WANT = {
+      prop:      { ny: "ny", ca: "ca", ldn: "ldn" },
+      car:       { ny: "ny", ca: "ca", ldn: "ldn" },
+      speedboat: { ny: "ca", ca: "ca", ldn: "ldn" },
+      rocket:    { ny: "ny", ca: "ca", ldn: "ny" },
+    };
+    for (const v of Object.keys(WANT)) for (const s of Object.keys(STORED)) {
+      await ev(page, (o) => { localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); }, STORED[s]);
+      const r = await pickVehicle(v);
+      const lit = await ev(page, () => window.__pkH.shownCards().filter(c => c.classList.contains("sel")).map(c => window.__pkH.placeOf(c)));
+      await ev(page, () => window.__lp.api.skipScreens());
+      out.push({ v, stored: s, lit, want: WANT[v][s], ok: r.screens.join() === "screenDir" && lit.join() === WANT[v][s] });
+    }
+    check("picker PK9: the lit card is his stored place -- New York, California and London stored, for the plane, the car, the speedboat and the rocket: exactly one card lit, his place where the vehicle has it, else its first",
+      out.length === 12 && out.every(o => o.ok), out.filter(o => !o.ok).concat([{ n: out.length }]));
+  });
+
+  // ---- PK10. after every start his vehicle is in the picture and the picture is daylight, not near-black
+  // (v253 render-critic: the yacht picked after the crane opened on a dark frame, the yacht a speck 9 km off -- her
+  // chase camera eased in from the crane's lot.) Every start he can make, walked as he walks it, one after the other
+  // (each from the last; the crane then the yacht again at the end), the iPad both ways: on the start's first frame
+  // and through its first second, in chase at least PK_FRAME.share of his vehicle's drawn box above the dials, and the
+  // picture above the dials no darker than PK_FRAME.lum (mean luminance, 0..1, in daylight). The measure is seen to
+  // work: a planted bad camera (left 3 km off, looking at him) IS found.
+  await sec("PK10", async () => {
+    const res = {};
+    for (const [w, h] of [[1024, 768], [820, 1180]]) {
+      await resize(page, w, h);
+      await ev(page, PK_FRAME, PK_FRAME_MIN);
+      const walk = [];
+      for (const v of VEH) {
+        if (v === "shuttle") continue;
+        for (const c of (SHOWN[v] || [null])) walk.push([v, c]);
+      }
+      walk.push(["crane", null], ["yacht", null]);
+      const bad = [], all = [];
+      const one = async (v, c, plant) => {
+        const r = await pickVehicle(v);
+        if (c) {
+          await ev(page, (c) => { const e = window.__pkH.shownCards().find(x => window.__pkH.placeOf(x) === c); if (e) e.setAttribute("data-pk", "1"); }, c);
+          await touch(await at(page, '#screenDir .dirCard[data-pk="1"]'));
+          await ev(page, () => document.querySelectorAll("[data-pk]").forEach(e => e.removeAttribute("data-pk")));
+        }
+        if (await ev(page, () => window.__pkH.up("screenDest"))) await touch(await at(page, '.destCard[data-dest="moon"]'));
+        const f = await ev(page, (plant) => window.__pkFrameWalk(plant), !!plant);
+        return { v, c: c || "(one)", first: r.screens.join(), ...f };
+      };
+      for (const [v, c] of walk) {
+        const f = await one(v, c, false);
+        all.push(f); if (!f.ok) bad.push(f);
+      }
+      // the planted bad camera, on three starts
+      const planted = [];
+      for (const [v, c] of [["yacht", null], ["car", "ca"], ["speedboat", "ldn"]]) planted.push(await one(v, c, true));
+      await ev(page, () => window.__lp.api.skipScreens());
+      res[`${w}x${h}`] = { n: all.length, bad, planted: planted.map(p => ({ v: p.v, c: p.c, ok: p.ok, min: p.min })), lows: all.map(f => `${f.v}/${f.c}:${f.min.share === null ? "seat" : f.min.share + "," + f.min.size}/${f.min.lum}`).join(" ") };
+      console.log(`INFO  picker PK10 ${w}x${h}: ` + res[`${w}x${h}`].lows);
+    }
+    await resize(page, 1024, 768);
+    const vals = Object.values(res);
+    check(`picker PK10: after every start (skips included, each from the last, the crane then the yacht), the iPad both ways, from its first frame through its first second his vehicle is in the picture (in chase at least ${PK_FRAME_MIN.share * 100}% of it above the dials, and no speck: at least ${PK_FRAME_MIN.size * 100}% of the screen's height) and the picture is daylight, not near-black (mean luminance above the dials at least ${PK_FRAME_MIN.lum})`,
+      vals.length === 2 && vals.every(r => r.n >= 30 && !r.bad.length), Object.fromEntries(Object.entries(res).map(([k, r]) => [k, { n: r.n, bad: r.bad.slice(0, 6) }])));
+    check("picker PK10: the measure works -- a planted bad camera (left 3 km off, looking at him) IS found on every start it is planted on, both ways",
+      vals.length === 2 && vals.every(r => r.planted.length === 3 && r.planted.every(p => !p.ok)), Object.fromEntries(Object.entries(res).map(([k, r]) => [k, r.planted])));
+  });
+
   check("picker: no page errors", errors.length === 0, errors.slice(0, 5));
   await page.close();
 };
+// PK10's floors: of his vehicle's drawn box, the share on screen above the dials (in chase); the picture's mean
+// luminance above the dials (0..1). A sunny frame is about 0.5 and more; the render-critic's dark yacht frame was well
+// under 0.15.
+const PK_FRAME_MIN = { share: 0.5, lum: 0.22, size: 0.04 };   // size: his box's height, of the screen's
+// In the page: window.__pkFrame(plant) draws the frame he sees and measures it; window.__pkFrameWalk(plant) measures
+// the start's first frame and on through its first second, and keeps the worst
+function PK_FRAME(MIN) {
+  const L = window.__lp;
+  const cv = document.createElement("canvas"); cv.width = 96; cv.height = 72;
+  const g = cv.getContext("2d", { willReadFrequently: true });
+  window.__pkFrame = (plant) => {
+    const m = L.vehicleModel;
+    if (plant) {   // the planted bad camera: 3 km off, looking at him
+      camera.position.set(state.x + 2100, state.y + 90, state.z + 2100); camera.lookAt(state.x, state.y, state.z); camera.updateMatrixWorld();
+    }
+    const W = innerWidth, Hh = innerHeight, dash = document.getElementById("dash");
+    const top = dash && getComputedStyle(dash).display !== "none" ? Math.min(Hh, dash.getBoundingClientRect().top) : Hh;
+    let share = null, size = null;
+    if (state.viewChase) {
+      share = 0; size = 0;
+      if (m && m.visible) {
+        m.updateMatrixWorld(true); camera.updateMatrixWorld();
+        const box = new THREE.Box3(), b = new THREE.Box3();
+        m.traverseVisible(o => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(b); } });
+        if (!box.isEmpty()) {
+          let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, behind = false;
+          for (let i = 0; i < 8; i++) {
+            const p = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+            if (p.z > 1) behind = true;
+            const sx = (p.x + 1) / 2 * W, sy = (1 - p.y) / 2 * Hh;
+            x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+          }
+          // (a box under 2 px across is a speck, not his vehicle)
+          const area = (x1 - x0) * (y1 - y0);
+          if (!behind) size = (y1 - y0) / Hh;
+          if (!behind && area > 4) share = Math.max(0, Math.min(x1, W) - Math.max(x0, 0)) * Math.max(0, Math.min(y1, top) - Math.max(y0, 0)) / area;
+        }
+      }
+    }
+    if (LOOK.isNew) lookRender(); else renderer.render(scene, camera);
+    const src = renderer.domElement, sh = src.height * (top / Hh);
+    g.drawImage(src, 0, 0, src.width, Math.max(1, sh), 0, 0, cv.width, cv.height);
+    const d = g.getImageData(0, 0, cv.width, cv.height).data;
+    let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    const lum = s / (d.length / 4);
+    return { share: share === null ? null : +share.toFixed(2), size: size === null ? null : +size.toFixed(3), lum: +lum.toFixed(3), night: +(state.nightF || 0).toFixed(2) };
+  };
+  window.__pkFrameWalk = (plant) => {
+    const H = window.__pkH, out = [];
+    for (const n of [1, 1, 9, 20, 30]) { H.step(n); out.push(window.__pkFrame(plant)); }
+    const seat = out.some(f => f.share === null);
+    const min = { share: seat ? null : Math.min(...out.map(f => f.share)), size: seat ? null : Math.min(...out.map(f => f.size)), lum: Math.min(...out.map(f => f.lum)) };
+    const ok = (seat || (min.share >= MIN.share && min.size >= MIN.size)) && min.lum >= MIN.lum && out.every(f => f.night === 0);
+    return { ok, min, frames: out };
+  };
+}
 module.exports.pkInstall = pkInstall;
+module.exports.PK_FRAME = PK_FRAME;

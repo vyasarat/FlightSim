@@ -33,7 +33,7 @@
 const V237_DIR = "fb715a42d0fa4f73", V237_DEST = "56f06eecbe96fcdb";
 // (v253) the direction screen became the place screen (New York, the Golden Gate, Big Ben: vehicles.js VEHICLE_PLACES), its
 // outerHTML read the same way after the same taps
-const V253_DIR = "10d20cacb3344719";
+const V253_DIR = "758b42d2566c99d0";   // (v253 review: the New York card in colour)
 const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock" || k === "telescope" || k === "rescue" || k === "jetride";   // (v241: the telescope; v242: the rescue; v243: the jetpack ride)
 
 function spInstall() {

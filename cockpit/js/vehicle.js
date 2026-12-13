@@ -382,10 +382,16 @@ function shakeNow() {
 // second (v249's posed take-off picture was that sweep). A bang's restore is no spawn -- he comes back where it
 // happened -- and keeps the ease; so does all flying. Read at the top, whatever the view, so a spawn in the seat is not
 // a cut later when he presses the view button (that eases out of the seat as ever).
-let camSpawnSeen = -1;
+// (v253) ... and so for every vehicle's OWN chase camera (the contract's camera slot): camSpawnCut is true for that one
+// frame, and the boat's, the yacht's, the car's, the rocket's and the heavy's put the camera straight on its spot. They
+// eased in from wherever the last vehicle was -- a yacht picked after the crane swept 3.4 km across the country for two
+// seconds, its first frames dark and the yacht a speck (v253 render-critic). (The monster truck, the sled, the crane and
+// the shuttle already snap on their own spawn.)
+let camSpawnSeen = -1, camSpawnCut = false;
 function applyCamera(dt) {
   const cut = flags.repositioned !== camSpawnSeen;
   camSpawnSeen = flags.repositioned;
+  camSpawnCut = cut;
   // The vehicle's own camera, from the contract (js/vehicles.js). It answers no
   // for the aircraft -- the plane's two views are the shared ones below, and the
   // helicopter's chase branch lives inside them.

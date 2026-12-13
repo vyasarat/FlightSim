@@ -889,7 +889,7 @@ function rocketCamera(dt) {
     const camGround = Math.max(terrainEff(camDesired.x, camDesired.z), TUNE.waterLevel) + 2.5;
     if (camDesired.y < camGround && state.y < RK.gravityFade) camDesired.y = camGround;
     if (rk.chute > 0) { camDesired.x -= fx * 14; camDesired.z -= fz * 14; camDesired.y += 6; }   // step back to fit the canopies
-    camera.position.lerp(camDesired, Math.min(1, 4 * dt));
+    if (camSpawnCut) camera.position.copy(camDesired); else camera.position.lerp(camDesired, Math.min(1, 4 * dt));   // (v253) a spawn is a cut
     const la = rk.chute > 0 ? 12 : 4;
     lookV.set(state.x + rkAxis.x * la, state.y + rkAxis.y * la, state.z + rkAxis.z * la);
     camera.lookAt(lookV);
