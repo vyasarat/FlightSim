@@ -68,6 +68,9 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   (a black screen, or the install failing). Add a gate rule for commit time: every ASSETS path
   and every script tag must be tracked or staged.
 
+- v252's gate --run took 28.9 min (rescue 18.0, ride 12.0, frame_budget timed out under load and passed alone).
+  Bring it back under 20.
+
 ## After his requests (only when nothing from him is waiting; the parent, 2026-12-12)
 
 - **REVIEW.md's structural fixes**, as pure refactors (the same check names pass, the stream is
@@ -94,6 +97,17 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - A short lift on the climb into the giant green loop may peel him off from up to 40 m.
 
 ## Polish (from reviews; small; take one when passing that file)
+
+- v252 review notes (render-critic): the telescope's seated gyros vanish into the dark wall after the drop (show them in
+  colour); the rescue patch and the navy plug still read dark on space (the glow is not visible); the ride's hammer is
+  dim red behind the tether; the debris drop's payoff is tiny; the hammer outline can read as "7" (820x1180 chase);
+  the debris target overlaps the astronaut's wire box; the booster outline crosses the astronaut (1024x768 seat); the
+  strip icons read as "0"; in 820x1180 chase after the tools the next ring is cut by the right edge (render the next
+  step). Not rendered: drops in 1024x768 chase / 820x1180 seat, mid-drag with the finger on.
+- v252 review notes (law-reviewer): the debris is carried in the act frame but its seat is in the ship frame (it may
+  glide beside the outline and jump in); voice.js:362 drops a cheer as stale unless its step is the highest done;
+  VO4b excuses "newer"/"line" drops with no cap; a cheer over 2.0 s is always dropped on a step with no pay phase;
+  mkSeatTake rebuilds the outline at let-go; nothing checks the three tool outlines never touch; RS15 at 0.107 of 0.12.
 
 - The drag-into-its-shape steps (v252): the outline on the screen is now each thing's own silhouette, but the dock's
   shapes on the rack sit on the hatch's face while the bag stops in front of it, so from the seat the drawn outline and
