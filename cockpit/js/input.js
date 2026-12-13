@@ -322,14 +322,19 @@ document.querySelectorAll(".vehCard").forEach(card => {
     el.screenVehicle.classList.add("hiddenS");
     // (v238) the space shuttle has no places: its missions instead -- behind them he is the shuttle applyVehicle'd,
     // not yet spawned, as behind the place screen
-    if (state.vp.shuttle) { missionScreenOpen(); return; }
-    // (v253) the place screen shows exactly his vehicle's places (vehicles.js VEHICLE_PLACES); with one, there is no
-    // screen: he starts there as if he had tapped its card. (v215's London branch -- a vehicle picked in London
-    // started there with no screen, the screen's two cards being America's -- is gone: London is a card now.)
-    const places = vehPlaces(card.dataset.v);
-    // (a skip is no choice: it leaves the place memory as his last card left it -- vehicles.js placeStored)
-    if (places.length <= 1) { placeChoose(places[0] || "ny", true); return; }
-    placeScreenOpen(places);
+    if (state.vp.shuttle) missionScreenOpen();
+    else {
+      // (v253) the place screen shows exactly his vehicle's places (vehicles.js VEHICLE_PLACES); with one, there is no
+      // screen: he starts there as if he had tapped its card. (v215's London branch -- a vehicle picked in London
+      // started there with no screen, the screen's two cards being America's -- is gone: London is a card now.)
+      const places = vehPlaces(card.dataset.v);
+      // (a skip is no choice: it leaves the place memory as his last card left it -- vehicles.js placeStored)
+      if (places.length <= 1) placeChoose(places[0] || "ny", true);
+      else placeScreenOpen(places);
+    }
+    // (v255) the vehicle's name, said over whatever the tap did (voice.js voCard: never before it, never waited for); a
+    // one-place vehicle has started already and says only its own name
+    if (typeof voCard === "function") voCard("veh", card.dataset.v);
   });
 });
 // ---------------------------------------------------------------------------
@@ -366,6 +371,7 @@ document.querySelectorAll(".dirCard").forEach(card => {
     e.stopPropagation();
     if (card.classList.contains("hiddenS") || !vehPlaces().includes(card.dataset.place)) return;   // never his: no start
     placeChoose(card.dataset.place);
+    if (typeof voCard === "function") voCard("place", card.dataset.place);   // (v255) the place's name, over the start
   });
 });
 // ---------------------------------------------------------------------------
@@ -384,7 +390,8 @@ document.querySelectorAll(".dirCard").forEach(card => {
 // cleared by the frame count (missionScreenTick, from update()), so a tap that does nothing looks like it does nothing.
 // Nothing is ever locked: every card is there every time.
 // (v247) Its tap is also Mission Control's cue: the mission's name is said as the screen closes (voice.js voName), and the
-// names are decoded as the screen opens (voLoadNames).
+// names are decoded as the screen opens (voLoadNames). (v255) The name cuts the shuttle card's own line ("Space
+// shuttle!"), the newest tap winning, as every picker card's line does (voice.js voCard).
 let missionScreenAt = -Infinity, missionReadyShown = true;
 function missionScreenReady() { return frameCount - missionScreenAt >= TUNE.shuttle.mission.picker.freshFrames; }
 function missionScreenOpen() {
@@ -425,6 +432,7 @@ document.querySelectorAll(".destCard").forEach(card => {
     eventsOnDest();   // the draw was made before he chose: redraw against where he is going
     el.screenDest.classList.add("hiddenS");
     unlockAudio();
+    if (typeof voCard === "function") voCard("dest", card.dataset.dest);   // (v255) where he is going, said over it
   });
 });
 

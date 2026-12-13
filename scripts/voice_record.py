@@ -14,6 +14,7 @@ text_to_speech and voices_read permissions.
       Every `### act <key>` section of VOICE.md (the file is the script), to reference/voice-<key>/.
       (v252) `cheers` is the cheers' section: every act's cheers, the general ones and "so proud", shared by the acts
       (cockpit/audio/voice/cheers/). (The satellite's own cheers are its cheers there, like every act's.)
+      (v255) `picker` is the picker's: every vehicle card's name, every place and destination (cockpit/audio/voice/picker/).
 """
 import json, os, sys, urllib.request, urllib.error
 

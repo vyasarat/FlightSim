@@ -22,6 +22,24 @@ if it cannot get it in 20 minutes it writes `SKIPPED` to LATEST and rolls nothin
 is gone). Gate 13 (files and the Bash hook) refuses any process-list wait and any browser launch without the lock;
 `scripts/testlock_checks.js` (10 checks, 2 s) runs as gate 13b.
 
+## v255 (2026-12-13): the picker speaks -- every card says its name as he taps it
+
+The parent: "Add voice to the picker. When he taps a vehicle, a voice says its name. When he taps a place, it says the
+place. One or two words each, bright and quick, and it never delays the start." Now every card he can tap on the picker
+says its name, in Brian's voice (the same as the mission names): the 17 vehicles ("Little plane!", "Helicopter!",
+"Big jet!", "Jumbo jet!", "Fighter jet!", "Car!", "Pickup truck!", "Race car!", "Monster truck!", "Rocket sled!",
+"Big crane!", "Speedboat!", "Big boat!", "Rocket!", "Silver rocket!", "Big rocket!", "Space shuttle!"), the places
+("New York!", "California!", "London!", on the place screen and the globe alike), the rocket's destinations ("The
+Moon!", "Mars!", "Space station!") and, as before, the shuttle's five missions. No brand names. The start happens at
+the tap exactly as before (the same frame, the same start, the same random draws, checked with the voice on and off);
+the line plays over it, behind the next screen and on into the game. Tapping quickly through several, the newest cuts
+the last off, so nothing piles up; a mission card's name cuts "Space shuttle!", and the act's opening still waits for
+the name. A vehicle with one place starts at once and says only its own name. The 23 lines were recorded once on this
+Mac (0.8-1.3 s each, 198 KB in all), are written in VOICE.md ("The picker") and are cached for offline. New voice_checks
+VP0-VP7 (every card has its line, file, cache entry and script line; a tap says it that frame; the newest wins; never a
+delay; the mission name cuts the shuttle's line; a line not decoded yet is said when it is or dropped): red before
+(no picker voice), green after.
+
 ## v254 (2026-12-13): the art slice's step 3, behind the hidden switch -- one lighting rig, a dusk that reads, and a smooth sky
 
 Behind `?look=new` only: without it his game is unchanged (look_checks LK5 holds the renderer, camera, sky, fog and now

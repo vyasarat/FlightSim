@@ -61,6 +61,19 @@
 // DUCKING: while a line speaks the engine (engines.js engVoiceDuck) and the roar (audio.js audioVoiceDuck) sit at
 // TUNE.voice.duck; back to 1 the frame it stops. The game has no sound-off state; the voice goes through the master gain.
 // Every number is in TUNE.voice. Nothing of it is drawn: zero text.
+//
+// (v255) THE PICKER (the parent, 2026-12-13: "Add voice to the picker"; VOICE.md "The picker"): every card he taps says
+// its name -- a vehicle's (input.js, the vehicle card), a place's (the place screen's and the globe's, london.js), the
+// rocket's destination's -- with voCard(kind, key), a `pick` line (VO_PICK, cockpit/audio/voice/picker/); a mission card
+// says its name as since v247. Each is called AFTER the tap's own work: the start never waits for it, and with the voice
+// off (vo.off) the tap is the same, frame, state and draws. THE NEWEST TAP WINS: a pick cuts whatever speaks (faded over
+// cutFade; a step line cut is said again, as behind the picker) and starts at once; a mission's name cuts a pick the same
+// way; nothing queues. A pick is the one line that plays BEHIND the cards (the next screen comes up under it) and on into
+// the game, in or out of the shuttle: only a newer tap, a bang, the page hidden or the voice off cut it (voPickCuts); an
+// act's lines wait for it to end, as for any line. THE FILES: fetched as the page loads (no audio context needed),
+// decoded the moment one exists (his first touch) and kept, small, for the session (vo.pickBufs). A pick not decoded (or
+// the audio not yet running) at its tap waits (vo.pickWant, one only: the newest) and is said the frame it can be, if
+// within pickLate of the tap; else dropped.
 // ---------------------------------------------------------------------------
 const VO = TUNE.voice;
 // each act: its folder, its rows' lines by KEY (the number in VOICE.md: stepN and hintN; { home, boost } by his choice),
@@ -108,6 +121,16 @@ function voActCheers(key) {
   return out;
 }
 const VO_NAME_FILES = Object.keys(VO_ACTS).map(k => "names/" + k);
+// (v255) the picker's lines, by the card's own key (index.html: a vehicle card's data-v, a place card's data-place and
+// the globe's data-city, a destination card's data-dest); VOICE.md `### act picker` holds their words
+const VO_PICK = {
+  veh: ["car", "cybertruck", "corvette", "monster", "sled", "crane", "speedboat", "yacht", "prop", "helicopter", "starship", "rocket", "heavy",
+        "shuttle", "airlinerDelta", "airlinerEmirates", "fighter"],
+  place: ["ny", "ca", "ldn"],
+  dest: ["moon", "mars", "station"],
+};
+const VO_PICK_DIR = "picker/";
+const VO_PICK_FILES = [].concat(VO_PICK.veh, VO_PICK.place, VO_PICK.dest).map(k => VO_PICK_DIR + k);
 // a table entry, by his choice where it has two
 function voPick(v, m) { return v && typeof v === "object" && !Array.isArray(v) ? v[m && m.choice === "boost" ? "boost" : "home"] : v; }
 // every file of one act (its opening, a step line and a hint per row, its celebration(s), the satellite's count)
@@ -139,6 +162,7 @@ const vo = {
   audioFree: 0,           // the audio clock's time the last line stops
   duck: 1,
   seq: 0, log: [], drops: [],
+  pickBytes: {}, pickBufs: {}, pickWant: null,   // (v255) the picker's lines: fetched, decoded; the one tap waiting to be said
 };
 
 // ---- the files ----------------------------------------------------------------------------------------------
@@ -182,6 +206,22 @@ function voLoadFrame() {
     : typeof shmDefault === "function" ? shmDefault() : null;
   if (want && VO_ACTS[want] && want !== vo.actKey) voLoadAct(want);
 }
+// (v255) the picker's lines: fetched as the page loads, decoded once the audio context exists (his first touch), kept
+function voPickFetch() {
+  if (typeof fetch !== "function") return;
+  for (const f of VO_PICK_FILES) {
+    fetch(VO.dir + f + ".mp3").then(r => (r.ok ? r.arrayBuffer() : null)).then(ab => { if (ab) { vo.pickBytes[f] = ab; voPickDecode(); } else vo.failed++; }).catch(() => { vo.failed++; });
+  }
+}
+function voPickDecode() {
+  if (!voCanLoad()) return;
+  for (const f of Object.keys(vo.pickBytes)) {
+    const ab = vo.pickBytes[f]; delete vo.pickBytes[f];
+    // (the callback form: older iPad Safari's decodeAudioData returns no promise)
+    const p = audioCtx.decodeAudioData(ab, b => { vo.pickBufs[f] = b; }, () => { vo.failed++; });
+    if (p && p.catch) p.catch(() => {});
+  }
+}
 // every file the act he is set for needs, decoded (its cheers among them; with the names)
 function voWanted() { return VO_NAME_FILES.concat(vo.actKey ? voActFiles(vo.actKey) : []); }
 function voReady() { return !!vo.actKey && voWanted().every(f => !!vo.bufs[f]); }
@@ -190,7 +230,7 @@ function voReady() { return !!vo.actKey && voWanted().every(f => !!vo.bufs[f]); 
 function voDrop(id, why, step) { vo.drops.push({ n: vo.seq, id, why, t: +vo.t.toFixed(3), step: step === undefined ? null : step }); if (vo.drops.length > 200) vo.drops.splice(0, vo.drops.length - 200); }
 // start a line now (the file `file`, or the part `seg` = [offset, length] s of it); false if it cannot sound
 function voSay(id, kind, step, file, seg) {
-  const b = vo.bufs[file];
+  const b = vo.bufs[file] || vo.pickBufs[file];
   if (!b || !audioCtx || audioCtx.state !== "running" || !masterGain) { voDrop(id, !b ? "unloaded" : "nosound"); return false; }
   const off = seg ? seg[0] : 0, dur = seg ? Math.max(0.05, Math.min(seg[1], b.duration - off)) : b.duration;
   const now = audioCtx.currentTime, at = Math.max(now, vo.audioFree);
@@ -225,8 +265,11 @@ function voCut(why) {
 }
 // everything quiet and nothing waiting; `pause`: the act goes on after (a step line or the opening cut is said again);
 // `keepName`: a mission's name speaking goes on (the act it named is only now beginning, or the last one ending)
+// (v255) a picker line goes on through all of that but what cuts it: a newer tap, a bang, the page hidden, the voice off
+function voPickCuts(why) { return why === "pick" || why === "name" || why === "bang" || why === "hidden" || why === "off"; }
 function voStop(why, pause, keepName) {
-  const c = keepName && vo.cur && vo.cur.kind === "name" ? null : voCut(why);
+  const k = vo.cur && vo.cur.kind;
+  const c = (keepName && k === "name") || (k === "pick" && !voPickCuts(why)) ? null : voCut(why);
   if (c && pause) { if (c.kind === "step") vo.said[c.step] = false; if (c.kind === "open") vo.openDone = false; }
   vo.pend.cheer = null; vo.pend.celeb1 = vo.pend.celeb2 = null;
   vo.digit = 0;
@@ -252,6 +295,7 @@ function voCheerPick(m, i) {
 // ---- the name (input.js: the mission card's tap, after it closed the screen) ------------------------------------
 function voName(key) {
   if (vo.off || !VO_ACTS[key]) return false;
+  vo.pickWant = null;   // (v255) the newest tap wins: a picker line still waiting is not said
   voStop("name", false);
   const ok = voSay("name:" + key, "name", -1, "names/" + key);
   voDuckSet();
@@ -265,6 +309,40 @@ function voNameQuiet() {
   if (typeof menuOpen === "function" && menuOpen()) return "picker";
   if (typeof document !== "undefined" && document.hidden) return "hidden";
   return "";
+}
+
+// ---- (v255) the picker: a card's line at its tap (input.js, london.js; after the tap's own work) ---------------------
+function voCard(kind, key) {
+  if (vo.off || !VO_PICK[kind] || VO_PICK[kind].indexOf(key) < 0) return false;
+  voPickDecode();
+  const id = "pick:" + key, file = VO_PICK_DIR + key;
+  vo.pickWant = null;
+  voStop("pick", true);   // the newest tap wins: whatever speaks is cut (a step line cut is said again)
+  const ok = !!vo.pickBufs[file] && voCanSound() && voSay(id, "pick", -1, file);
+  if (!ok) vo.pickWant = { id, file, exp: vo.t + VO.pickLate };   // not ready: said the frame it is, if soon
+  voDuckSet();
+  return ok;
+}
+function voCanSound() { return !!audioCtx && audioCtx.state === "running" && !!masterGain; }
+// why a picker line may not go on: "" if it may
+function voPickQuiet() {
+  if (vo.off) return "off";
+  if (state.exploding) return "bang";
+  if (typeof document !== "undefined" && document.hidden) return "hidden";
+  return "";
+}
+// every frame, first: the waiting pick said when it can be (or dropped, late); the pick speaking ended, or cut
+function voPickFrame() {
+  const W = vo.pickWant;
+  if (W) {
+    if (vo.off || vo.t > W.exp) { vo.pickWant = null; voDrop(W.id, vo.off ? "off" : "late"); }
+    else if (vo.pickBufs[W.file] && voCanSound() && !voPickQuiet()) { vo.pickWant = null; voStop("pick", true); voSay(W.id, "pick", -1, W.file); voDuckSet(); }
+  }
+  const c = vo.cur;
+  if (!c || c.kind !== "pick") return;
+  const why = voPickQuiet();
+  if (why) voStop(why, false);
+  else if (vo.t >= c.t1 - 1e-9) { vo.cur = null; vo.lastEnd = c.t1; vo.breathUntil = c.t1 + VO.breath; voDuckSet(); }
 }
 
 // ---- the act ------------------------------------------------------------------------------------------------
@@ -314,7 +392,7 @@ function voLoose() {
     const why = voNameQuiet();
     if (why) voStop(why, false);
     else if (vo.t >= c.t1 - 1e-9) { vo.cur = null; vo.lastEnd = c.t1; vo.breathUntil = c.t1 + VO.breath; }
-  } else if (c) voStop("left", false);
+  } else if (c && c.kind !== "pick") voStop("left", false);
   if (vo.cur || vo.duck !== 1) voDuckSet();
 }
 
@@ -322,6 +400,8 @@ function voLoose() {
 function voFrame(dt) {
   vo.t += dt;
   voLoadFrame();
+  voPickDecode();   // (v255) the picker's lines, the frame the audio context exists
+  voPickFrame();
   const m = voAct();
   if (m !== vo.m) { voStop("left", false, true); voBegin(m); }
   if (!m) { voLoose(); return; }
@@ -408,3 +488,5 @@ function voState() {
 }
 // the page hidden (the iPad's home button, the lock): quiet at once, not at the next frame (none runs while hidden)
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.hidden && vo.cur) voStop("hidden", true); });
+// (v255) the picker's lines fetched as the page loads: his first card's tap only has to decode them
+if (typeof document !== "undefined") voPickFetch();
