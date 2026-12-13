@@ -970,6 +970,10 @@ const TUNE = {
     satAlt: 1400,                   // satellite button above this height (as the capsule)
     pad: { dx: 200, dz: 0, mountH: 4 },   // launch complex on the far side of the runway; the rocket stands on the mount
     catch: { dz: -30, armY: 44 },         // the catch tower's arms: where a Super Heavy booster is caught (relative to the pad)
+    // (v253 review) the chase camera on an airport's pad looks from the pad's open side (+z), not from behind the
+    // strongback and the catch tower: within `near` m of the mount, held to holdH m above it, turned round to his
+    // heading's back by clearH m (above the 62 m catch tower)
+    padCam: { near: 60, holdH: 40, clearH: 160 },
     starship: { thrust: [32, 22], fuel: [70], stageAlt: [450] },   // Super Heavy + Ship: one drop
     moon: { x: 1500, y: 7000, z: -2500, r: 520, g: 2.2 },
     mars: { x: -2600, y: 10800, z: 3200, r: 680, g: 3.0 },
@@ -1165,7 +1169,8 @@ const TUNE = {
     // over the stem `ahead` metres before the fork's approach, an arrow each way
     // and the ride that way drawn on it (a loop, a jump, a corkscrew). Big, so
     // he sees the choice coming from far off.
-    sign: { ahead: 15, h: 9, panel: 9 },   // the chase rides the track behind him; the seat is the car's own
+    sign: { ahead: 15, h: 9, panel: 9,
+            coilAdvance: 0.34, coilLoop: 1.0, coilR: 1.5, coilLead: 0.8 },   // (v253) the corkscrew board's coil: metres per radian along, each loop's half-width, its half-height, the road in and out   // the chase rides the track behind him; the seat is the car's own
     net: { start: 5, len: 84, w: 48, drop: 7, farH: 17, flight: 3.6, arc: 48 },
     // v140: a toy car he is closing on, within `yieldR` ahead, OUTRUNS him by
     // `yieldMatch` -- the motorway's promise (fast is his; a held finger never
@@ -4143,12 +4148,12 @@ const TUNE = {
       // space: the horizon to a thin bright rim until spaceF `rimUntil`, then to space's own; the curve tighter; the
       // glow this share of the day's
       space: { rim: 0x6aa6e8, hor: 0x0b1024, top: 0x04050d, rimUntil: 0.6, exponent: 0.38, glow: 0.45 },
-      // (v253) the seam: the curve eased in over its first `soft` above the band (sin; 0 is v249's hard edge), and
+      // (v254) the seam: the curve eased in over its first `soft` above the band (sin; 0 is v249's hard edge), and
       // the stars faded in between these heights (sin; [0, 0] is v250's stars, cut at the bottom of their shell)
       soft: 0.12,
       starFade: [0.02, 0.22],
     },
-    // (v253) step 3, one lighting rig (look.js lookLight): the game's sun and hemisphere fill, per time of day, on
+    // (v254) step 3, one lighting rig (look.js lookLight): the game's sun and hemisphere fill, per time of day, on
     // Earth. sun/sunI/elev/az the key (colour, intensity, height and bearing in deg: day's is the game's own 133, so its
     // shadows still fall across the runway; dusk and night swing it round to his right at the take-off, so the low
     // sun lights the faces of his plane he sees and its glow sits off the runway's line); sky/ground/hemiI the fill (above,

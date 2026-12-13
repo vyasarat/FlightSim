@@ -944,7 +944,15 @@ function hwyIcon(parent, kind, mat, boardH) {
     box(1.6, 0.9, 0.3, 0, 0, 0); box(0.9, 5.2, 0.3, 0, 0, 0);
     box(6.4, 0.9, 0.3, 0, 0.6, 0); box(2.6, 0.7, 0.3, 0, -1.9, 0);
   } else if (kind === "wave") {
-    for (let i = 0; i < 3; i++) box(6.6, 0.75, 0.3, 0, -1.4 + i * 1.4, 0, i % 2 ? 0.12 : -0.12);
+    // (v253 review 2) three WAVY lines, each two full swells: the old three straight bars, tilted in turn, read as a
+    // white "Z" on the board seen from the road (the render-critic's close-up, the sled's start). Still three meshes
+    // and three geometries (a Curve draws no random number), so the page's random stream is unchanged.
+    for (let i = 0; i < 3; i++) {
+      const pts = [];
+      for (let k = 0; k <= 24; k++) { const t = k / 24; pts.push(new THREE.Vector3(-3.3 + 6.6 * t, -1.6 + i * 1.6 + 0.45 * Math.sin(t * Math.PI * 4), 0)); }
+      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.3, 6, false), mat);
+      G.add(m);
+    }
   } else if (kind === "road") {
     // the motorway: a road running away from him, its edges closing in and its
     // middle dashed

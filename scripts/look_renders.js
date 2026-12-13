@@ -6,7 +6,7 @@
 //   node scripts/look_renders.js look-2 [--root=DIR] [--tag=before|after]   (v249, step 2: the sky. Both sides drawn
 //        WITH ?look=new -- "before" served from DIR, a worktree of the step before; only that one side when --tag is
 //        given -- at day, dusk and night (lookTod) for the take-off, and the climb and the edge of space)
-//   node scripts/look_renders.js look-3 [--root=DIR] [--tag=before|after]   (v253, step 3: the lighting rig, and the
+//   node scripts/look_renders.js look-3 [--root=DIR] [--tag=before|after]   (v254, step 3: the lighting rig, and the
 //        sky's seam. The take-off, the climb, the edge and a landing approach at day, dusk and night; the sun)
 //
 // The spots are look_checks.js's own scenes (so a picture is a checked spot): take-off at the New York threshold
@@ -24,7 +24,7 @@ const SERVE = arg("root") ? path.resolve(arg("root")) : ROOT, ONLY = arg("tag");
 const PORT = 8193;
 const STEP2 = STEP !== "look-1";
 const TODS = ["day", "dusk", "night"];
-// (v253) look-3: the take-off, the climb, the edge of space and a landing approach (the runway and the rings from
+// (v254) look-3: the take-off, the climb, the edge of space and a landing approach (the runway and the rings from
 // about 1 km), a junction's signals, his car on its road and his boat on the sea at day, dusk and night, and the
 // take-off spot turned toward the sun at day and dusk ("sun")
 const SPOTS = STEP === "look-3"

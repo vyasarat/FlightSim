@@ -10,7 +10,7 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v253 (2026-12-13): the art slice's step 3, behind the hidden switch -- one lighting rig, a dusk that reads, and a smooth sky
+## v254 (2026-12-13): the art slice's step 3, behind the hidden switch -- one lighting rig, a dusk that reads, and a smooth sky
 
 Behind `?look=new` only: without it his game is unchanged (look_checks LK5 holds the renderer, camera, sky, fog and now
 the lights to today's). First, step 2's sky: the gradient left the flat horizon band with an infinite slope (pow 0.55),
@@ -29,6 +29,53 @@ car, his boat, the next and the first ring, the runway against the grass, its pa
 signals. New checks (look_checks LK11-LK15 and a light row in LK5), each proved red with a planted fault. Two fixes to the
 checks themselves: lookTod now moves the sun light where the new sun points (it had measured dusk under the day's sun),
 and LK10 no longer leaves the new sky switched off for the checks after it.
+
+## v253 (2026-12-13): the picker's second screen shows only the places a vehicle can really start
+
+The parent: "After he picks a vehicle it usually offers California and New York even when that vehicle only ever starts
+in one place, and London shows up for some and not others." Surveyed first: every vehicle was started at each of the three
+starts and judged on its surface, moving, out of the sea and with no bang (evidence/v253/places.md). Five vehicles
+ignored the card: the yacht, the monster truck, the rocket sled, the crane and the heavy each had one place behind two
+cards. The speedboat's New York card was California's marina again. Every plane, the helicopter and the three cars
+worked in London, but London was only on the in-game globe, never on this screen. Now one table
+(vehicles.js VEHICLE_PLACES) owns it, and the screen, the globe and the relaunch all ask it. The planes, the helicopter and
+the cars get New York's skyline, the Golden Gate (new, in place of the palm) and Big Ben. The speedboat gets the Golden
+Gate and Big Ben. The rocket and the Starship get New York and California. A one-place vehicle has no screen: its card
+starts it there, the same spawn as a tap on that card would give, and it leaves his place memory alone (the heavy goes
+straight on to its destinations). The shuttle keeps its missions. v215's no-screen London carry-on is gone, because London is a card now and
+his stored place is the lit one. A relaunch puts back the vehicle and the place. A stored place the vehicle no longer has
+falls back to its own first, and a London start with no stored direction now comes back too (v250 dropped it). Nothing
+was newly wired for London; what would need building there is queued for the parent. New picker_checks (PK0-PK8, by real
+touches, its truth surveyed rather than read from the table): red at v250 (7 of 11 failing: wrong cards, no skips, no
+London, the globe), green after, and a planted wrong card is found. shuttle_picker's SP5/SP8 now pin the place screen.
+
+The review round (render-critic BLOCK): the yacht's skip render was a near-black frame with the yacht a speck. That was the
+game, not the capture, and it was older than v253. v250 made a spawn a cut only for the plane's and the helicopter's
+chase cameras. The car's, the speedboat's, the yacht's, the rocket's and the heavy's still eased in from wherever the last
+vehicle was: the yacht after the crane swept 9 km for two seconds, with the camera outside the sky. Now every vehicle's own
+chase camera cuts on a spawn (vehicle.js camSpawnCut), and flying, driving and a bang's restore keep the ease. New
+picker_checks PK10 covers every start he can make, each from the last and both ways up on the iPad. Through its first
+second, his vehicle must be in the picture (at least half above the dials, no speck) and the picture must be daylight,
+not near-black. At the v253 commit 18 of 37 starts failed (frames as dark as 0.008 luminance); after the fix all 37 pass,
+and a planted bad camera is found. Also: a one-place skip no longer overwrites his place memory, so the plane in London,
+then the monster truck, then the plane again still lights Big Ben (PK4m). PK9 checks the lit card for New York,
+California and London stored, for the plane, a car, the speedboat and the rocket. The New York card is in colour (lit
+windows, a green Statue of Liberty, a yellow taxi). The three-card row has more side margin in portrait. The horn is
+dimmed behind the picker's screens.
+
+Review round 2 (render-critic BLOCK): with the cut, California's rocket rested with its chase camera inside the
+strongback. Behind a north-facing rocket is the pad's north side, where the strongback and the catch tower stand, and
+the old ease from far off had only hidden it. The Starship was the same. On an airport's pad the chase camera now looks
+from the pad's open side, as New York's always did, and turns round to his heading's back between 40 and 160 m up
+(TUNE.rocketTune.padCam). PK10 now also draws his vehicle as one flat colour, in the scene and alone, and needs 60% of
+it showing. At the review-1 commit it read 0% for the California rocket and 25% for the Starship, both ways up; after
+the fix, 100%. A planted wall in front of him is found. The lake and desert exit boards' wave icon, three tilted bars,
+read as a white "Z" in a close-up. It is now three wavy lines, with the same mesh count, so the stream is unchanged.
+
+Review round 3 (render-critic BLOCK): the toy track's corkscrew board, beside the big loop, showed three separate turned
+rings that read as the letters "CC". It is now one coil: a road comes in along the bottom, curls up into three joined
+loops and runs out again (TUNE.track.sign.coil*). It still has three meshes in the same order, so the stream is
+unchanged.
 ## v252 (2026-12-13): every step its own cheer, "so proud" once at the end; and every drag-into-its-shape step shows the thing's own shape
 
 His sitting of 2026-12-13 (all five voiced missions; he loved the voice): "Mission Control is so proud" came up too often,

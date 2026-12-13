@@ -31,7 +31,7 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
      - the sun's glow is in the dome, behind clouds; a cloud's own sunlit rim would be step 3's.
      - v249 render-critic: dusk weakens the green and yellow ring rims on pink. Night (before too): his plane is a dark blob on a dark runway, and the ring rims are
        lost. Never rendered: a landing approach under the new fog (day, dusk, night), and the seat view.
-   - Step 3 (the lighting rig, and step 2's seam) shipped in v253. Notes:
+   - Step 3 (the lighting rig, and step 2's seam) shipped in v254. Notes:
      - the parent sees step 3's day, dusk and night pictures next (evidence/look-3/) and decides then how dusk reaches
        his game; LK15 is the bar any held dusk must meet (everything he must see at least as readable as by day);
      - the dusk key is strong (2.8 at 20 deg) so the faces of his vehicles read; white faces turned to it can clip;
@@ -98,6 +98,10 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   and the noisy hand never comes last (0 of 144). Retune or leave?
 - Cloud runners for the nightly: is Linux an equal judge apart from the pixel and timing checks?
   It also needs `gh auth login` on the Mac.
+- London for more vehicles (v253 left these out: each needs building there, not wiring). The rocket and the
+  Starship need a launch mount, a booster landing zone and a recovery at London's airport. The heavy and the
+  shuttle have one launch site, in America. The yacht needs a berth, a lock and a garage on the Thames. The
+  monster truck's arena, the rocket sled's rail and the crane's lot are one each, in America. Build any of them?
 
 ## Bugs he could meet (any crash, stuck, text or unwarned bang goes to the top)
 
@@ -114,6 +118,34 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- The place screen (v253): the globe button is still London's only (a vehicle that can start in London). A rocket
+  switches between New York and California only through the menu. The helicopter started in London has no toy
+  yard to face, so it faces down the runway.
+- The vehicles' chase cameras (v253 review): every spawn is now a cut for the vehicles on the picker. The race's, the toy
+  track's, the rover's and the station's own cameras (race.js, track.js, rover.js, station.js) were not looked at:
+  check whether any of them eases in from far off after a teleport. PK10 walks only the picker's starts.
+- Start frames (v253 render-critic, round 2):
+  - Big olive and orange shapes stand at the top right of the yacht's start.
+  - Scenery pops in during the first second of a start.
+  - The speedboat's two-card place screen has no ringed card when nothing is stored.
+  - The default car, the truck and New York's rocket read grey on grey.
+  - The helicopter started in London is small in landscape.
+  - The London cars start on a lone strip of road.
+- The rocket's pad camera (v253 law-reviewer, round 2):
+  - Its side flips when the heading crosses pi inside the 40-160 m band; latch the side.
+  - The 60 m edge is a hard switch; blend it.
+  - New York's camera no longer follows yaw low over the pad.
+  - A California rocket drifting north of the catch tower below 40 m is seen through the tower.
+  - Nothing flies the turn in chase.
+- Start frames (v253 render-critic, round 3):
+  - The Starship's first frame is on bare grass, with the pad popping in.
+  - The Starship's black upper half is lost against the tower.
+  - The helicopter is small.
+  - The toy track's road board has thin lines.
+  - The ring-on-bar board is close to an omega.
+  - The city exit gantry's two down arrows (streets.js `stBuildGantry`, older than v253): seen close, their heads
+    splay out like an upside-down "Y" under the skyline. Make them read as arrow points.
+  - The robot button floats in the New York starts only.
 - v252 review notes (render-critic): the telescope's seated gyros vanish into the dark wall after the drop (show them in
   colour); the rescue patch and the navy plug still read dark on space (the glow is not visible); the ride's hammer is
   dim red behind the tether; the debris drop's payoff is tiny; the hammer outline can read as "7" (820x1180 chase);

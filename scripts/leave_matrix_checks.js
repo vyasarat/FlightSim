@@ -1034,7 +1034,7 @@ async function install(cfg) {
   function pickCard(key) {
     tap(document.querySelector(`.vehCard[data-v="${key}"]`));
     pickMission();
-    if (onScreen("screenDir")) press(document.querySelector('.dirCard[data-d="0"]'));
+    if (onScreen("screenDir")) press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)')));
     if (onScreen("screenDest")) press(document.querySelector(".destCard"));
   }
   // he carries on from the cards: the lit vehicle, the direction he had, the lit destination
@@ -1042,7 +1042,7 @@ async function install(cfg) {
     const card = document.querySelector(".vehCard.sel") || document.querySelector(`.vehCard[data-v="${state.vehicleKey}"]`);
     if (onScreen("screenVehicle")) tap(card);
     pickMission();
-    if (onScreen("screenDir")) press(document.querySelector(`.dirCard[data-d="${dir === "1" ? 1 : 0}"]`));
+    if (onScreen("screenDir")) press((document.querySelector(`.dirCard[data-d="${dir === "1" ? 1 : 0}"]:not(.hiddenS)`) || document.querySelector(".dirCard.sel:not(.hiddenS)") || document.querySelector(".dirCard:not(.hiddenS)")));
     if (onScreen("screenDest")) press(document.querySelector(".destCard.sel") || document.querySelector(".destCard"));
     step(SETTLE);
     return !menuOpen();
@@ -1161,7 +1161,7 @@ async function install(cfg) {
       tap(document.querySelector(`.vehCard[data-v="${row.card}"]`));
       // (v238) the shuttle: its mission's card -- the dock rows the dock's -- after the tap rule's frames
       if (onScreen("screenMission")) { step(TUNE.shuttle.mission.picker.freshFrames + 1); press(document.querySelector(`#screenMission .missionCard[data-m="${/^shuttleDock/.test(mode) ? "dock" : /^shuttleTel/.test(mode) ? "telescope" : /^shuttleRes/.test(mode) ? "rescue" : /^shuttleJet/.test(mode) ? "jetride" : "satellite"}"]`)); }
-      if (onScreen("screenDir")) press(document.querySelector('.dirCard[data-d="0"]'));
+      if (onScreen("screenDir")) press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)')));
       if (onScreen("screenDest")) press(document.querySelector(`.destCard[data-dest="${row.dest || "moon"}"]`));
       step(10);
       if (row.city === "ldn") { press(el.globeBtn); press(document.querySelector('.cityCard[data-city="ldn"]')); step(10); }
@@ -1182,10 +1182,14 @@ async function install(cfg) {
       if (state.vehicleKey !== saved["lp.vehicle"]) why.push("vehicle not restored");
       // (v238) the shuttle has no direction: its mission is what is restored, and its start is the pad's airport
       const shut = !!(TUNE.vehicles[saved["lp.vehicle"]] && TUNE.vehicles[saved["lp.vehicle"]].shuttle);
-      if (!shut && String(state.dirIdx) !== saved["lp.dir"] && saved["lp.start"] !== "ldn") why.push("direction not restored");
+      // (v253 review) a one-place vehicle writes no place memory (its card is a skip): it is restored at its one place,
+      // whatever an earlier card left in lp.dir
+      const one = !shut && typeof vehPlaces === "function" && vehPlaces(saved["lp.vehicle"]).length === 1 ? vehPlaces(saved["lp.vehicle"])[0] : null;
+      if (one && state.originIdx !== PLACES[one].at) why.push("its one place not restored");
+      if (!shut && !one && String(state.dirIdx) !== saved["lp.dir"] && saved["lp.start"] !== "ldn") why.push("direction not restored");
       if (shut && (shm.chosen !== saved["lp.mission"] || state.originIdx !== shmPadAirport())) why.push("mission not restored");
       if (saved["lp.dest"] && state.dest !== saved["lp.dest"]) why.push("destination not restored");
-      if (saved["lp.start"] === "ldn" && state.originIdx !== ldn.airportIdx) why.push("London not restored");
+      if (!one && saved["lp.start"] === "ldn" && state.originIdx !== ldn.airportIdx) why.push("London not restored");   // (a one-place vehicle: its own place, above)
       if (!((L.flags.repositioned || 0) > r0)) why.push("no fresh start");
       if (!onScreen("screenVehicle")) why.push("not on the vehicles");
       step(SETTLE);
@@ -1346,7 +1350,7 @@ function bodyLeaveInPage(arg) {
       press(el.menuBtn); const opened = onScreen("screenVehicle");
       step(30); tap(document.querySelector(`.vehCard[data-v="${to}"]`));
       step(30); const card = Object.assign(snap(), { dirUp: onScreen("screenDir") });
-      press(document.querySelector('.dirCard[data-d="0"]'));
+      press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)')));
       if (onScreen("screenDest")) press(document.querySelector(".destCard.sel") || document.querySelector(".destCard"));
       return { opened, card, away: snap(), up: ["screenVehicle", "screenDir", "screenDest", "screenMission"].filter(onScreen) };
     },
@@ -1387,7 +1391,7 @@ function bodyLeaveInPage(arg) {
       const before = putOn(where);
       press(el.menuBtn); step(30); tap(document.querySelector('.vehCard[data-v="rocket"]')); step(30);
       const card = snap();
-      press(document.querySelector('.dirCard[data-d="0"]'));
+      press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)')));
       if (onScreen("screenDest")) press(document.querySelector(".destCard.sel") || document.querySelector(".destCard"));
       step(60);
       const pad = rocketPad(0), dPad = Math.hypot(st.x - pad.x, st.z - pad.z);
@@ -1445,7 +1449,7 @@ function missionLeaveInPage(row) {
     step(30);
     press(el.menuBtn); step(2);
     out.proof.vehicles = onScreen("screenVehicle") && !onScreen("screenMission");
-    tap(document.querySelector('.vehCard[data-v="prop"]')); step(2); press(document.querySelector('.dirCard[data-d="0"]')); step(60);
+    tap(document.querySelector('.vehCard[data-v="prop"]')); step(2); press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)'))); step(60);
     out.proof.now = { key: state.vehicleKey, kind: vehKind(), menu: L.menuOpen() };
     out.after = LM.measure(true);
     out.pieces = pieces(null);
@@ -1583,7 +1587,7 @@ async function chaseMenuInPage() {
       // (v225, Q-28) opened and parked MEASURED on the press, as menuBehind does, never handed in as literals
       const f0 = frameCount, opened = onScreen("screenVehicle"), parked = vehParked(), behind = series(60 * 4), writes = writesSince(f0);
       tap(document.querySelector('.vehCard[data-v="car"]')); step(10);
-      press(document.querySelector('.dirCard[data-d="0"]'));
+      press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)')));
       const after = series(60 * 2);
       out.menu = { before, opened, parked, behind, writes, after, ended: (flags.policeEnded || 0) - e0, up: ["screenVehicle", "screenDir", "screenDest", "screenMission"].filter(onScreen) };
     }

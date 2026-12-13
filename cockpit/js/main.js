@@ -245,9 +245,9 @@ function updateHud() {
 // comes back as the shuttle on its pad, his mission chosen (or none, if that mission
 // has gone: no card lit), and the vehicles up.
 function lpRestoreChoice() {
-  let v = null, d = null;
+  let v = null;
   try {
-    v = localStorage.getItem("lp.vehicle"); d = localStorage.getItem("lp.dir");
+    v = localStorage.getItem("lp.vehicle");
     localStorage.removeItem("lp.sky");   // the sky button is gone; the sky is always the sunny one
   } catch (err) {}
   state.sky = 0;
@@ -267,16 +267,15 @@ function lpRestoreChoice() {
   // (v238, A3) the space shuttle has no direction (it starts from the airport nearest its pad): a shuttle stored with no
   // lp.dir -- his first pick ever was the shuttle -- comes back as the shuttle, never the prop
   const noDir = !!(v && TUNE.vehicles[v] && TUNE.vehicles[v].shuttle && typeof shmPadAirport === "function");
-  if (!v || (d === null && !noDir) || !TUNE.vehicles[v] || TUNE.vehicles[v].hidden) return;
-  const di = d === "1" ? 1 : 0;
+  // (v253) his place, as the place cards stored it (lp.dir, or lp.start for London -- v252 needed lp.dir even then),
+  // checked against the vehicle's own places (vehicles.js VEHICLE_PLACES): a stored place it does not have -- a card
+  // a release took away, London for a rocket, nonsense -- comes back as the first of its own
+  const place = v && TUNE.vehicles[v] && !noDir ? placeStored(v) : null;
+  if (!v || (place === null && !noDir) || !TUNE.vehicles[v] || TUNE.vehicles[v].hidden) return;
   applyVehicle(v);
   document.querySelectorAll(".vehCard").forEach(c2 => c2.classList.toggle("sel", c2.dataset.v === v));
-  // (v197) a London start, from the globe, comes back as London -- if this vehicle can start there
-  let start = null;
-  try { start = localStorage.getItem("lp.start"); } catch (err) {}
   if (noDir) spawnAtAirport(shmPadAirport());
-  else if (start === "ldn" && typeof ldCanStart === "function" && ldCanStart()) ldStart();
-  else spawnForTakeoff(di, di);
+  else placeSpawn(place);
   // the card he used last is already lit, so carrying on is a tap on the thing
   // that is already highlighted rather than a choice he has to make again
   el.screenVehicle.classList.remove("hiddenS");

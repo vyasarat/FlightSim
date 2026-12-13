@@ -43,12 +43,12 @@
 // - `TUNE.look.sky.on` false gives today's sky under the param (the shader's uLook 0): look_checks' LK6 uses it.
 // Without the param none of this runs: skyMat is today's shader, updateSky today's colours.
 //
-// (v253) The seam: pow(h, 0.55) leaves the flat horizon band with an infinite slope, a hard line in the climb and at
+// (v254) The seam: pow(h, 0.55) leaves the flat horizon band with an infinite slope, a hard line in the climb and at
 // the edge of space. The curve is eased in over its first `TUNE.look.sky.soft` (a smoothstep times the pow), and the
 // stars (sky.js's twinkle shader, its vertex shader swapped in place) fade in over `starFade` instead of stopping dead
 // at the bottom of their shell. soft 0 and starFade [0, 0] are v249/v250's (LOOK_PLANT=seam).
 //
-// Step 3 (v253): one lighting rig (TUNE.look.light, lookLight). The rig IS the game's two lights -- the sun and the
+// Step 3 (v254): one lighting rig (TUNE.look.light, lookLight). The rig IS the game's two lights -- the sun and the
 // hemisphere fill (scene.js) -- driven per time of day on Earth, after updateLightMood has set the game's mood: no light
 // added, no draw call (LK13). Day is the game's own; dusk a warm orange key low in the sky with a mauve fill and a warm
 // bounce (not the night mood's dimming: LK14); night a cool moonlight key and a blue fill bright enough that his plane
@@ -212,12 +212,12 @@ function lookSkyInit() {
       else {
         // the look: horizon -> middle band -> top, the horizon's own colour (the fog's) held flat for the first band
         // above the line so the fogged distance meets a sky of its own colour; the sun's glow worked into the dome
-        // (v253) the curve eased in over its first "soft" (sin): pow of an exponent under 1 leaves the line with an
+        // (v254) the curve eased in over its first "soft" (sin): pow of an exponent under 1 leaves the line with an
         // infinite slope, and that was the hard seam over the flat band in the climb and at the edge of space
         float u = clamp((h - band) / (1.0 - band), 0.0, 1.0);
         t = pow(u, exponent);
         if (soft > 0.0) t *= smoothstep(0.0, soft, u);
-        // (v253) each leg eased at both ends (smoothstep): the piecewise-linear legs met the middle band at a kink
+        // (v254) each leg eased at both ends (smoothstep): the piecewise-linear legs met the middle band at a kink
         if (soft > 0.0) col = mix(mix(horizonColor, midColor, smoothstep(0.0, midAt, t)), topColor, smoothstep(midAt, 1.0, t));
         else col = t < midAt ? mix(horizonColor, midColor, t / midAt) : mix(midColor, topColor, (t - midAt) / (1.0 - midAt));
         float g = max(dot(dir, sunDirV), 0.0);
@@ -227,7 +227,7 @@ function lookSkyInit() {
     }
   `;
   skyMat.needsUpdate = true;
-  // (v253) the stars fade in going up from the horizon, over starFade (sin of the height): they no longer stop dead
+  // (v254) the stars fade in going up from the horizon, over starFade (sin of the height): they no longer stop dead
   // in a line at the bottom of their shell. The same ShaderMaterial, its vertex shader swapped in place (uStarFade
   // [0, 0] is the v250 stars: lookStarsOn)
   const SU = starTwinkleMat.uniforms;
@@ -289,7 +289,7 @@ function lookSky(top, hor, sf) {
   U.glowTightColor.value.copy(C.glow).multiplyScalar(gTight * gs);
 }
 
-// ---- step 3 (v253): one lighting rig ---------------------------------------------------------------------------------
+// ---- step 3 (v254): one lighting rig ---------------------------------------------------------------------------------
 // The game's two lights (scene.js: the sun, a DirectionalLight, and the hemisphere fill) are the rig; nothing is added.
 // Under the param, on Earth, they take TUNE.look.light's palette for the time of day instead of the night mood's
 // dimming: day a warm sun at 44 deg over a sky fill cool above and warm below (shadows bluish, never black); dusk
