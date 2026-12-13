@@ -10,6 +10,23 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v250 (2026-12-13): a spawn is a cut for the chase camera -- no more sweep in that hid his plane under the dials
+
+The art slice's take-off picture (v248/v249, chase) showed only the plane's red nose over the dials. Played as he plays it
+-- the picker on the vehicles, the plane, a direction card, his view button, the throttle held, a full pull -- the chase
+camera frames the whole plane above the dials at the roll's start, through the roll and the rotation and into the climb, on
+the iPad both ways (evidence/v250/before/). The picture came from a real sweep: the chase camera eases in at 4/s from
+wherever it was, so after a re-pick from the menu in chase (the plane again, a direction card) it flew in along a straight
+line from where he had been, came in over him, and for up to half a second hid the plane under the dials (0% above them
+at both screens, the same coast and the other). Now every spawn -- a direction card, a re-pick, a relaunch, the eject's
+return, the runway's end (spawnForTakeoff's count) -- puts the chase camera (the plane's and the helicopter's) straight on
+its own spot behind him on that first frame; the world itself changes there. Flying keeps the ease untouched, and a bang's
+restore, which is no spawn, still eases (no frame's step over 3.5 m). The posed scene (look_checks.js lookScene) now gets
+there as he does, the seat first. New checks in audit_flight_checks (now also mapped to vehicle.js, whose other modules run
+only nightly): at least 80% of the plane's drawn box above the dials' top, read live, through the take-off for all four
+planes, and from the spawn on, every frame for 3 s, after a re-pick to either coast, the iPad both ways (red at v249: 0%);
+a bang and its restore in chase never jump the camera and leave him framed.
+
 ## v249 (2026-12-13): the art slice's step 2, behind the hidden switch -- a sky that fades into the distance
 
 Still nothing changes in his game: this happens only on `/cockpit/?look=new`. The sky becomes a real gradient in three

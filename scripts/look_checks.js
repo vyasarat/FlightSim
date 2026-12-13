@@ -47,8 +47,13 @@ function lookScene(name, view) {
   L.noRender = true;
   L.api.skipScreens();
   if (name === "takeoff" || name === "climb") {
-    L.api.setVehicle("prop"); L.api.setView(view !== "seat"); L.api.spawnAt(0, 0);
+    // (v250) as he gets there: the seat first (the camera ON the plane), then the view button. Set to chase before the
+    // first frame, the chase camera eased in from wherever the last scene (or the page's origin, 6.6 km off) left it and
+    // was still 16 m behind him at the picture, not 30: only his nose showed over the dials (v248/v249's renders). In
+    // his game the chase camera eases from the seat and frames the whole plane above the dials (aircraft_orientation AO5)
+    L.api.setVehicle("prop"); L.api.setView(false); L.api.spawnAt(0, 0);
     L.api.clearStick(); L.api.setThrottle(false);
+    pump(2); L.api.setView(view !== "seat");
     st.spaceF = 0;   // (a scene after the orbit: the sky's blend back to day is not what is measured)
     if (name === "climb") {
       L.api.setThrottle(true);

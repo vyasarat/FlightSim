@@ -78,9 +78,11 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Bugs he could meet (any crash, stuck, text or unwarned bang goes to the top)
 
-- FIRST: in chase at the start of the take-off roll, only the plane's red nose shows over the dials (the game without
-  `?look=new` too: evidence/look-1/takeoff-chase-1024x768-before.png, also the v249 renders). Confirm whether his real
-  chase camera on the runway frames it so (or only the posed scene does), and if so frame the plane whole above the dials.
+- After a bang in chase, at the frame he is whole again a big shard of his own bang covers most of the plane, with
+  the camera low and in front; behind-view only by 0.75 s (v250 render-critic, evidence/v250/bang b2-b3). Clear the
+  shards from around him at the restore, or ease the camera behind sooner.
+- A yellow tanker drives onto the runway beside the parked plane and, in portrait, parks behind the up-arrow button
+  (the button is drawn on top). The top progress strip runs through the hoops and birds in most runway frames.
 - Air traffic within 13 m of the shuttle on final bangs it with no alarm, inherited from the plane
   (traffic.js:98-111). Announce it, or keep traffic off his path.
 - A held finger on a toy-track loop's lower climb at the slowest step can hang there for good.
@@ -89,6 +91,9 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- The spawn cut (v250 review): the new framing check flies the four planes only. The helicopter's cut, the eject's
+  return, the after-landing and runway's-end respawns, London's spawns and leaving dad mode are cuts now but unchecked
+  for framing; the check's restore-jump limit (8 m) is looser than the CHANGELOG's 3.5 m.
 - Satellite act:
   - The flame should be bigger.
   - The capture knob's guard against a carried-in finger needs a deadzone.
