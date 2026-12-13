@@ -235,8 +235,9 @@ function heavyCamera(dt) {
   camDesired.set(hvMid.x - hvF.x * d, hvMid.y + d * HV.camUp, hvMid.z - hvF.z * d);
   const gy = Math.max(terrainEff(camDesired.x, camDesired.z), TUNE.waterLevel) + 8;
   if (camDesired.y < gy) camDesired.y = gy;
-  // it SWINGS there from wherever it was (it was on him): quick, so the parting is in it
-  camera.position.lerp(camDesired, Math.min(1, HV.camLag * dt));
+  // it swings there from wherever it was (it was on him), quick, so the parting is in it -- except on a spawn, where
+  // it is put straight on its spot (v253: a spawn is a cut)
+  if (camSpawnCut) camera.position.copy(camDesired); else camera.position.lerp(camDesired, Math.min(1, HV.camLag * dt));   // (v253) a spawn is a cut
   camera.lookAt(hvMid);
 }
 

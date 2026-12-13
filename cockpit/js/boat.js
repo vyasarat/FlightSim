@@ -599,7 +599,7 @@ function boatCamera(dt) {
   const fx = -Math.sin(state.heading), fz = -Math.cos(state.heading);
   if (state.viewChase) {
     camDesired.set(state.x - fx * BT.camChase[0], state.y + BT.camChase[1], state.z - fz * BT.camChase[0]);
-    camera.position.lerp(camDesired, Math.min(1, BT.camLag * dt));
+    if (camSpawnCut) camera.position.copy(camDesired); else camera.position.lerp(camDesired, Math.min(1, BT.camLag * dt));   // (v253) a spawn is a cut
     lookV.set(state.x + fx * 22, state.y + 1.4, state.z + fz * 22);
     camera.lookAt(lookV);
     camera.rotateZ(-state.bank * DEG * 0.35);
