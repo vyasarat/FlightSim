@@ -66,7 +66,7 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
 
 - Harness: `CHROME_HEADLESS_SHELL=… NODE_PATH=… node scripts/headless_test.js > file 2>&1`
   (the FULL tier, about 60 min, nightly; paths in memory). One module: `node scripts/run_module.js <name>`.
-- Long runs go in the background with output to a file; one browser job at a time.
+- Long runs in the background, output to a file. One browser job at a time: `scripts/testlock.js`.
 - Game code never times off `performance.now()` (the harness stubs rAF). A check that passes
   alone but fails in the full run is a harness bug: something carried over on the page.
 

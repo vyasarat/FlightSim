@@ -28,13 +28,16 @@ export NODE_PATH=/Users/viraj/.npm/_npx/e41f203b7505f1fb/node_modules
 [[ -d "$NODE_PATH/playwright-core" ]] || export NODE_PATH=/Users/viraj/Code/pomares-portal/node_modules
 mkdir -p "$LOG"
 
-# One browser job at a time: wait (up to 3 h) for a daytime harness to finish.
-for _ in $(seq 1 36); do
-  pgrep -f "node scripts/(headless_test|run_module|race_sweep|gate\.js --run)" >/dev/null || break
-  sleep 300
-done
-
-echo "$$ $(date)" > "$OUT/RUNNING"; trap 'rm -f "$OUT/RUNNING"' EXIT   # daytime runs wait while this exists
+# One browser job at a time: the test lock (scripts/testlock.js; never the process list, gate 13), taken for this
+# shell ($$) and held all night -- the harness, the sweep and the retries run under it (LP_TESTLOCK). If a daytime job
+# holds it, wait (saying so once a minute, in $LOG/testlock.txt) up to 20 min, then skip the night: LATEST says
+# SKIPPED and who held it, and nothing is judged or rolled back.
+if ! node "$REPO/scripts/testlock.js" acquire --for $$ --label "nightly $STAMP" 2> "$LOG/testlock.txt"; then
+  WHO=$(sed -n 's/.*: held by \(.*\)/test lock held by \1/p' "$LOG/testlock.txt" | tail -1)
+  echo "SKIPPED $STAMP: ${WHO:-test lock not taken: $(tail -1 "$LOG/testlock.txt")}; nothing run, nothing rolled back" > "$OUT/LATEST"
+  exit 0
+fi
+export LP_TESTLOCK=$$; trap 'node "$REPO/scripts/testlock.js" release --for $$' EXIT
 
 cd "$REPO" && git fetch -q origin main || { echo "FAIL $STAMP: git fetch failed" > "$OUT/LATEST"; exit 1; }
 REV=$(git rev-parse origin/main)

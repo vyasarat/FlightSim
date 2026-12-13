@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core'),{serve}=require('./polish_check'),{o
 (async()=>{
  const out=path.resolve(__dirname,'../docs/helicopter-polish/rescue-gameplay');fs.mkdirSync(out,{recursive:true});
  const server=serve(path.resolve(__dirname,'..'),0);await once(server,'listening');
- const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ require("./testlock.js").acquire("helicopter_rescue_realtime");const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
  const epoch=Date.now(),context=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,recordVideo:{dir:path.join(out,'video'),size:{width:844,height:390}}});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));

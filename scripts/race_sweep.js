@@ -38,6 +38,8 @@
 const fs = require("fs"), path = require("path"), crypto = require("crypto"), { spawnSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
+// (2026-12-13) one browser job at a time: the test lock, held for the whole sweep (its run_module runs under it)
+if (require.main === module) require("./testlock.js").acquire("race_sweep " + process.argv.slice(2).join(" "));
 const PIN_REL = "scripts/race_pin.json";
 // the race itself, and what drives each car in it -- its bodies and widths, its speed steps, the
 // contract that says what he is in (law-reviewer, v177: a car change reached the sweep's checks

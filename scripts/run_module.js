@@ -7,6 +7,9 @@
 //   node scripts/run_module.js solidity_checks [root] [--vp=1024x768,390x844] [--perf=only|skip]
 const path = require("path");
 const { launch, serve } = require("./art_rig.js");
+// (2026-12-13) one browser job at a time: the test lock, taken before anything starts (waits, saying so, up to 20 min;
+// a worker of gate --run or race_sweep runs under its parent's lock)
+require("./testlock.js").acquire("run_module " + process.argv.slice(2).join(" "));
 
 (async () => {
   const args = process.argv.slice(2);

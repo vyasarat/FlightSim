@@ -13,6 +13,8 @@
 // 38620; a later spawn moves with it), so each build runs up to three times and any exact match is SAME.
 const path = require("path");
 const { launch, serve } = require("./art_rig.js");
+// (2026-12-13) one browser job at a time: run as a script, it takes the test lock (gate.js only reads streamHash)
+if (require.main === module) require("./testlock.js").acquire("stream_compare " + process.argv.slice(2).join(" "));
 
 // (SPEED) STREAM_GL_A / STREAM_GL_B (swiftshader|metal, default swiftshader): the GL each side's Chrome runs on, so the
 // same tree can be compared against itself across backends (the stream must not depend on the GL)

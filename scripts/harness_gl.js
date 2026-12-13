@@ -80,6 +80,7 @@ function chromeKids() {
 }
 let launching = Promise.resolve();
 async function launchTracked(chromium, opts) {
+  require("./testlock.js").acquire();   // (2026-12-13) one browser job at a time: the test lock (the entry point took it already)
   // one launch at a time, so "the new child" is this launch's
   const run = launching.then(async () => {
     const before = chromeKids(), b = await chromium.launch(opts), after = chromeKids();
@@ -119,6 +120,7 @@ if (require.main === module && process.argv.includes("--selftest")) {
   const r = selftest(); for (const c of r) console.log(`${c.ok ? "ok  " : "BAD "} ${c.label}`); process.exit(r.every(c => c.ok) ? 0 : 1);
 } else if (require.main === module) (async () => {
   const { chromium } = require("playwright-core");
+  require("./testlock.js").acquire("harness_gl renderer probe");
   for (const mode of ["swiftshader", "metal"]) {
     const b = await chromium.launch({ executablePath: process.env.CHROME_HEADLESS_SHELL, args: glArgs(mode) });
     const p = await b.newPage();

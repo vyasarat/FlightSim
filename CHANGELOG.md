@@ -10,6 +10,18 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## Tooling (2026-12-13, no game change, no cache bump): the test lock
+
+Process. "Is another test running" was answered by searching the process list, and a waiter matched its own
+command line and waited on itself (v255 lost 3.5 hours to it). Now one lock file, `evidence/test.lock` in the main
+checkout (worktrees share it), holds the running job's pid: every browser entry point takes it (headless_test,
+run_module, `gate --run`, stream_compare, race_sweep, the art rig and every hand-run browser script), children run
+under their parent's, a dead holder's lock is taken over, and a job that waits prints who holds it once a minute
+and gives up after 20 minutes. `node scripts/testlock.js status|wait|run -- <cmd>`. The nightly holds it all night;
+if it cannot get it in 20 minutes it writes `SKIPPED` to LATEST and rolls nothing back (`evidence/nightly/RUNNING`
+is gone). Gate 13 (files and the Bash hook) refuses any process-list wait and any browser launch without the lock;
+`scripts/testlock_checks.js` (10 checks, 2 s) runs as gate 13b.
+
 ## v254 (2026-12-13): the art slice's step 3, behind the hidden switch -- one lighting rig, a dusk that reads, and a smooth sky
 
 Behind `?look=new` only: without it his game is unchanged (look_checks LK5 holds the renderer, camera, sky, fog and now

@@ -5,7 +5,7 @@ const fs=require('fs'),path=require('path');
 (async()=>{
  if(!process.env.LP_POLISH_ROOT)throw Error('LP_POLISH_ROOT must contain the released baseline cockpit/');
  const servers=[serve(process.env.LP_POLISH_ROOT,0),serve(path.resolve(__dirname,'..'),0)];await Promise.all(servers.map(s=>once(s,'listening')));
- const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ require("./testlock.js").acquire("helicopter_perf_pair");const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const rows=[];
  try{
  for(const [width,height] of [[1024,768],[390,844]]){

@@ -7,6 +7,7 @@ const path = require('path');
   const server = serve(path.resolve(__dirname, '..'), 8182); await once(server, 'listening');
   let browser;
   try {
+    require("./testlock.js").acquire("toyworld_test");
     browser = await chromium.launch({ executablePath: process.env.CHROME_HEADLESS_SHELL, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const results = [];
     const newPage = async (w, h) => {
