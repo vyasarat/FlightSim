@@ -1549,10 +1549,12 @@ function shCamera(dt) {
       // (v240, A1) the act's camera never moves under his finger: held where it is while it says so
       const held = shmCamHeld() && !first;
       sh.camOff.lerp(shV2, shmCamCut() ? 1 : held ? 0 : k);   // (v240 r2: the dock's first framing cut to)
+      sh.camLag = sh.camOff.distanceTo(shV2);   // (v244, the reach: how far this ease still has to go, asked by shmCamFar)
       camera.position.copy(sh.P).add(sh.camOff);
       shV3.copy(nose).multiplyScalar(C.orbitLook[0] * fit); shV3.y += C.orbitLook[1] * fit;
       shmCamChase(nose, shV3, "look");
       if (first || !sh.lookOff) sh.lookOff = shV3.clone(); else sh.lookOff.lerp(shV3, shmCamCut() ? 1 : held ? 0 : k);
+      sh.camLag = Math.max(sh.camLag, sh.lookOff.distanceTo(shV3));
       shV4.copy(sh.P).add(sh.lookOff);
       // (round 2) the tank going: from the side, the two of them in frame with clear sky growing between
       const tk = shTankHold();

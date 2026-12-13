@@ -243,7 +243,11 @@ function mkBandsKey() { return (mk.stripOn && mk.strip ? "S" + Math.round(mk.str
 function mkSightPlace(rect, size, sizePx) {
   const w = rect.x1 - rect.x0, h = rect.y1 - rect.y0, wide = w > h;
   const D = clamp(size * 2 * Math.min(w, h), sizePx[0], sizePx[1]), R = D / 2, p = MK.strip.pad;
-  return wide ? { cx: rect.x1 - p - R, cy: (rect.y0 + rect.y1) / 2, R, edge: "right" } : { cx: (rect.x0 + rect.x1) / 2, cy: rect.y1 - p - R, R, edge: "bottom" };
+  const o = wide ? { cx: rect.x1 - p - R, cy: (rect.y0 + rect.y1) / 2, R, edge: "right" } : { cx: (rect.x0 + rect.x1) / 2, cy: rect.y1 - p - R, R, edge: "bottom" };
+  // (v244, the reach) never nearer the screen's edge than the reach's margin
+  const M = MK.reach.margin + R;
+  o.cx = Math.max(M, Math.min(innerWidth - M, o.cx)); o.cy = Math.max(M, Math.min(innerHeight - M, o.cy));
+  return o;
 }
 function mkSightShow(on, place, mode) {
   const N = mkNodes();
@@ -324,9 +328,10 @@ function mkDraw(m, k, t) {
   mkStripShow(k, m);
   if (N.layer && !mk.layerOn) { N.layer.classList.remove("mkHidden"); mk.layerOn = true; }
   const row = k.rows[k.i];
-  const ts = k.phase === "do" && row.targets ? row.targets(m) : null;
+  // (v244 r2) `m.kitWait`: the act's camera is still coming -- nothing of the step drawn yet
+  const ts = k.phase === "do" && !m.kitWait && row.targets ? row.targets(m) : null;
   // (v239 r2, C5) the step's own cue: the plain ring is a TAP's only
-  const cue = k.phase === "do" && row.cue ? row.cue(m, ts) : null;
+  const cue = k.phase === "do" && !m.kitWait && row.cue ? row.cue(m, ts) : null;
   mk.cue = cue;
   mkRingsDraw(k, cue && cue.kind === "tap" ? ts : null, t);
   mkCuesDraw(k, cue, ts, t);
@@ -648,4 +653,144 @@ function mkTrackDrawPath(T, P, t) {
     c.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(p.a * 180 / Math.PI).toFixed(1)}) scale(${(Q.chev / 20).toFixed(3)})`);
     c.style.opacity = String(Math.min(1, u * 6, (1 - u) * 6).toFixed(2));
   }
+}
+
+// ---- (v244) THE REACH: everything he must touch is on the screen and clear (the parent, 2026-12-12, from his playtest:
+// "the thing to drag sat in the top right, off the edge or under the strip or the buttons; one was under the fly-home
+// button"). One owner for every act: the SAFE RECT (the screen less `reach.margin`, less every control shown, read from
+// the live page); THE FIT (a step's camera corrected -- turned where it stands and pulled back along its look --
+// until each target with its touch radius, the cue's track and where it goes sit in it); THE KEEP (a thing he carries
+// never leaves it). Checked by scripts/touch_reach_checks.js at every step of every act, through the whole gesture.
+const MKR = MK.reach;
+const mkRect = { f: -1, key: "", r: { x0: 0, y0: 0, x1: 0, y1: 0 } };
+// every control on the glass now (px boxes): the buttons, the strip and its band, the dials, the cockpit's frame
+function mkControls() {
+  const out = [], add = (e) => { if (!mkShown(e)) return; const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1) out.push({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }); };
+  for (const id in BUTTONS) add(el[id]);
+  const N = mkNodes();
+  if (N.strip && mk.stripOn && mk.strip) { const p = MK.strip.pad; out.push({ x0: mk.strip.x0 - p, y0: mk.strip.y0 - p, x1: mk.strip.x1 + p, y1: mk.strip.y1 + p }); const b = N.strip.querySelector(".mkBand"); if (b) add(b); }
+  add(el.dash || document.getElementById("dash"));
+  for (const id of ["brow", "pillarL", "pillarR"]) add(document.getElementById(id));
+  return out;
+}
+// the safe rect (px): the screen less the margin, then each control (the biggest first) cut away by whichever of its
+// four sides keeps the most of what is left -- a corner button takes a strip off one side, never a quarter of the screen
+function mkSafeRect() {
+  if (mkRect.f === frameCount && mkRect.key === innerWidth + "x" + innerHeight) return mkRect.r;
+  const W = innerWidth, H = innerHeight, M = MKR.margin, R = mkRect.r;
+  R.x0 = M; R.y0 = M; R.x1 = W - M; R.y1 = H - M;
+  const C = mkControls().sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0));
+  for (const c of C) {
+    if (c.x1 <= R.x0 || c.x0 >= R.x1 || c.y1 <= R.y0 || c.y0 >= R.y1) continue;
+    const opts = [[c.x1, R.y0, R.x1, R.y1], [R.x0, R.y0, c.x0, R.y1], [R.x0, c.y1, R.x1, R.y1], [R.x0, R.y0, R.x1, c.y0]];
+    let best = null, ba = -1;
+    for (const o of opts) { const a = Math.max(0, o[2] - o[0]) * Math.max(0, o[3] - o[1]); if (a > ba) { ba = a; best = o; } }
+    R.x0 = best[0]; R.y0 = best[1]; R.x1 = best[2]; R.y1 = best[3];
+  }
+  mkRect.f = frameCount; mkRect.key = W + "x" + H;
+  return R;
+}
+// the points a step needs this frame ({ x, y, r } px; `off` behind the camera): its targets with their touch radius, a
+// hold's ring, a drag-to's handle and socket, a bullseye, the cue's track every `step` px and its end
+const mkRP = []; for (let i = 0; i < 96; i++) mkRP.push({ x: 0, y: 0, r: 0, off: false });
+let mkRN = 0;
+function mkRPush(x, y, r, off) { if (mkRN >= mkRP.length || !isFinite(x) || !isFinite(y)) return; const p = mkRP[mkRN++]; p.x = x; p.y = y; p.r = r; p.off = !!off; }
+function mkReachPts(m, k) {
+  mkRN = 0;
+  if (!k || k.fin || k.phase !== "do") return mkRN;
+  const row = k.rows[k.i], R = mkHitR();
+  const ts = row.targets ? row.targets(m) : null;
+  if (ts) for (const t of ts) if (t && !t.off) mkRPush(t.x, t.y, mkTR(t));
+  const c = row.cue ? row.cue(m, ts) : null;
+  if (c) {
+    // (each cue ring at its DRAWN size, at the top of its pulse and with its line and edges, where that is wider than
+    // the touch radius -- mkCuesDraw's own sizes)
+    const w = MK.ring.width / 2 + MK.ring.edge, k = 1 + MK.pulse.strong, drawn = (r) => Math.max(R, (r - MK.ring.width / 2) * k + w);
+    if (c.kind === "hold") mkRPush(c.x, c.y, drawn(Math.max(R, c.r || 0)));
+    if (c.handle) mkRPush(c.handle.x, c.handle.y, Math.max(R, MK.cue.handle / 2 + w));
+    if (c.socket) mkRPush(c.socket.x, c.socket.y, drawn(R));
+    if (c.dest) mkRPush(c.dest.x, c.dest.y, Math.max(drawn(R * MK.cue.bull[0]), c.dest.r || 0));
+    if (c.reach) for (const q of c.reach) mkRPush(q.x, q.y, q.r || R, q.off);   // (where a moving end will get to: framed now)
+    const tr = c.track;
+    if (tr) {
+      const P = tr.pts && tr.pts.length > 1 ? tr.pts : [{ x: tr.x0, y: tr.y0 }, { x: tr.x1, y: tr.y1 }], len = mkPathLen(P);
+      if (isFinite(len)) { const n = Math.min(40, Math.max(1, Math.ceil(len / 24))); for (let i = 0; i <= n; i++) { const p = mkPathAt(P, i / n); mkRPush(p.x, p.y, MK.cue.chev / 2); } }
+    }
+  }
+  return mkRN;
+}
+// are the step's points (as the camera draws them now) all inside the safe rect?
+function mkReachOk(m, k) {
+  const n = mkReachPts(m, k), S = mkSafeRect();
+  for (let i = 0; i < n; i++) { const p = mkRP[i]; if (p.x - p.r < S.x0 || p.x + p.r > S.x1 || p.y - p.r < S.y0 || p.y + p.r > S.y1) return false; }
+  return true;
+}
+// THE FIT: the step's camera, at `o` + `tP` looking at `o` + `tL` (its up `up`), corrected in place until the step's
+// points sit inside the safe rect -- each try measured as the camera would draw it (the step's own targets and cue, its
+// camera taken as come), turned where it stands and pulled back along the look (never nearer); the camera itself put back after.
+// The act calls it once as a step is framed (and again only with no finger down): the camera never moves under his
+// finger. Returns false when no try fitted (too wide a spread: the act moves the thing instead), else true.
+const mkRF = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), up: new THREE.Vector3(), look: new THREE.Vector3(), f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), d: new THREE.Vector3(), p0: new THREE.Vector3() };
+function mkReachFit(m, k, o, tP, tL, up) {
+  if (!k || k.fin || k.phase !== "do") return true;
+  m.reachFitI = k.i;   // (the step it measured: a framing made in the step before's payoff is made again once this one is on)
+  const F = mkRF, W = innerWidth, H = innerHeight, tv = Math.tan(camera.fov * DEG / 2), th = tv * camera.aspect;
+  F.pos.copy(camera.position); F.q.copy(camera.quaternion); F.up.copy(camera.up);
+  const off0 = m.camOff, shown0 = m.tsShownI;   // (its measuring must not count as the step's targets first drawn)
+  let ok = false;
+  try {
+    for (let it = 0; it < MKR.passes; it++) {
+      camera.position.copy(o).add(tP); camera.up.copy(up); camera.lookAt(F.look.copy(o).add(tL)); camera.updateMatrixWorld();
+      m.camOff = 0;
+      const n = mkReachPts(m, k);
+      if (!n) { ok = true; break; }
+      const S = mkSafeRect();
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, cx0 = 1e9, cx1 = -1e9, cy0 = 1e9, cy1 = -1e9, rx = 0, behind = false;
+      for (let i = 0; i < n; i++) {
+        const p = mkRP[i]; if (p.off) { behind = true; continue; }
+        x0 = Math.min(x0, p.x - p.r); x1 = Math.max(x1, p.x + p.r); y0 = Math.min(y0, p.y - p.r); y1 = Math.max(y1, p.y + p.r);
+        cx0 = Math.min(cx0, p.x); cx1 = Math.max(cx1, p.x); cy0 = Math.min(cy0, p.y); cy1 = Math.max(cy1, p.y); rx = Math.max(rx, p.r);
+      }
+      const q = MKR.slack;   // (fitted a little further in than a refit asks: no refit on the next frame's px)
+      if (!behind && x0 >= S.x0 + q && x1 <= S.x1 - q && y0 >= S.y0 + q && y1 <= S.y1 - q) { ok = true; break; }
+      F.d.subVectors(tP, tL); const D = F.d.length(); if (!(D > 1e-6)) break;
+      F.f.copy(F.d).multiplyScalar(-1 / D); F.r.setFromMatrixColumn(camera.matrixWorld, 0); F.u.setFromMatrixColumn(camera.matrixWorld, 1);
+      // pulled back: the middles' spread into the rect less the widest radius (radii are px: they do not shrink)
+      let k1 = behind ? 1.5 : 1;
+      const sw = S.x1 - S.x0 - 2 * rx, sh_ = S.y1 - S.y0 - 2 * rx;
+      if (sw <= 1 || sh_ <= 1) break;
+      if (cx1 > cx0) k1 = Math.max(k1, (cx1 - cx0) / sw * MKR.grow);
+      if (cy1 > cy0) k1 = Math.max(k1, (cy1 - cy0) / sh_ * MKR.grow);
+      const D1 = D * Math.max(1, k1);
+      // turned: the points' box (its middles scaled about the screen's middle as the pull-back will, radii kept) brought
+      // just inside the rect -- by no more than it is out, so the act's framing is kept as near as it can be; a box wider
+      // than the rect, to its middle
+      const s = D / D1, bx0 = W / 2 + (cx0 - W / 2) * s - rx, bx1 = W / 2 + (cx1 - W / 2) * s + rx, by0 = H / 2 + (cy0 - H / 2) * s - rx, by1 = H / 2 + (cy1 - H / 2) * s + rx;
+      const g = q + MKR.slack;
+      const shift = (b0, b1, s0, s1) => b1 - b0 > s1 - s0 - 2 * g ? (s0 + s1) / 2 - (b0 + b1) / 2 : b0 < s0 + g ? s0 + g - b0 : b1 > s1 - g ? s1 - g - b1 : 0;
+      const dx = shift(bx0, bx1, S.x0, S.x1) / (W / 2), dy = shift(by0, by1, S.y0, S.y1) / (H / 2);
+      // (to move what is drawn right by dx, the camera turns left; down by dy (px down), it turns up -- turned where it
+      // stands, so what stands in front of what is as the act framed it: a slide would look past the hull another way)
+      F.d.copy(F.r).multiplyScalar(-dx * D * th).addScaledVector(F.u, dy * D * tv);
+      F.p0.copy(tP); tL.add(F.d);
+      F.f.subVectors(tL, F.p0).normalize();
+      tP.copy(tL).addScaledVector(F.f, -D1);
+    }
+  } finally {
+    m.camOff = off0; m.tsShownI = shown0;
+    camera.position.copy(F.pos); camera.quaternion.copy(F.q); camera.up.copy(F.up); camera.updateMatrixWorld();
+  }
+  return ok;
+}
+// THE KEEP: a thing he carries, drawn at world `w`, moved by his finger's (dx, dy) px this frame -- the move kept so its
+// middle stays a touch radius inside the safe rect (a thing already outside may come in, never go further out)
+const mkCK = { dx: 0, dy: 0 }, mkCKv = new THREE.Vector3();
+function mkCarryKeep(w, dx, dy) {
+  mkCK.dx = dx; mkCK.dy = dy;
+  mkCKv.copy(w).project(camera); if (!(mkCKv.z < 1)) return mkCK;
+  const x = (mkCKv.x + 1) / 2 * innerWidth, y = (1 - mkCKv.y) / 2 * innerHeight, S = mkSafeRect(), r = mkHitR() + MKR.keepPad;
+  const ax0 = S.x0 + r, ax1 = S.x1 - r, ay0 = S.y0 + r, ay1 = S.y1 - r;
+  if (ax1 > ax0) mkCK.dx = clamp(x + dx, Math.min(ax0, x), Math.max(ax1, x)) - x;
+  if (ay1 > ay0) mkCK.dy = clamp(y + dy, Math.min(ay0, y), Math.max(ay1, y)) - y;
+  return mkCK;
 }

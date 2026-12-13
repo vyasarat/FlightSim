@@ -22,6 +22,8 @@ Read the diff for what happens to HIM. A finding **blocks only** if it is one of
 3. **Visible text**: letters or words anywhere he can see.
 4. **A bang with no warning.**
 5. **His vehicle hidden**: something covers or loses the vehicle he is driving or flying.
+6. **A thing he must touch hidden or unreachable** (the parent, 2026-12-12): a target, or the place
+   it must go, off screen or under a button, the picture strip or the dials, at any moment of its step.
 
 Everything else is NOT BLOCKING: numbers outside `TUNE`, a check that measures the
 wrong thing, a thin margin, a missing check, polish. List those briefly (at most five);

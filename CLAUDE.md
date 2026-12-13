@@ -7,8 +7,8 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
 
 ## The kid rules (never break)
 
-- **Zero text** in the UI: icons, silhouettes, numerals for counts only. The parent's exception
-  (v138): the altimeter's digits.
+- **Zero text** in the UI: icons, silhouettes, numerals for counts only. The parent's exceptions:
+  the altimeter's digits (v138); a spoken voice is allowed and wanted (2026-12-12, `VOICE.md`).
 - **Nothing living is shot, hit or destroyed.** Whatever explodes is a machine. Living things
   appear only where nothing can happen to them (`noSolid`/`noShatter`).
 - **Nothing is taken away**: no score, timers, unlocks or failure. A crash bangs and reassembles
@@ -45,8 +45,8 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
    mapped modules' FAST tier, parallel, <20 min (`harness_tiers.js`; slow, noisy and unplayed: nightly).
 4. **One review round**: `law-reviewer` on the diff and `render-critic` on renders, together, iPad
    only (1024x768 and 820x1180). A finding **blocks only** if it is a crash or throw, a way to get
-   stuck, visible text, a bang with no warning, or something that hides his vehicle. Everything
-   else goes into `QUEUE.md` as polish, and the release ships.
+   stuck, visible text, a bang with no warning, something that hides his vehicle, or a thing he
+   must touch hidden or unreachable (2026-12-12). Everything else is `QUEUE.md` polish; it ships.
 5. **Ship**: push `cockpit-3d`, merge `--no-ff` into `main`, push, then
    `ssh root@138.197.80.104 'cd /root/flightsim && bash deploy/deploy.sh'`
    (`--rollback` undoes it). The iPad picks it up next launch.

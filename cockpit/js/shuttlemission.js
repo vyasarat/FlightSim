@@ -178,6 +178,44 @@ const shmCamV = new THREE.Vector3();
 // hold the cut back)
 // (v241) and the telescope's, the same way; (v242) and the rescue's
 function shmCamCut() { const m = sh.m; return !!(m && (m.key === "dock" || m.key === "telescope" || m.key === "rescue" || m.key === "jetride") && !m.skipped && m.step !== "home" && m.k && m.k.i === 0 && m.T < (m.key === "dock" ? SHD.cam.cutIn : m.key === "rescue" ? SHM.rescue.cam.cutIn : SHT.cam.cutIn) && (!state.touching || m.carried)); }
+// (v244, the reach) the act's camera not yet come to its framing, for its targets: further than `settle` (raw m) or, until
+// the step's targets are first drawn, than `reach.settleK` of its own distance to what it looks at -- a close framing's
+// half metre was a whole touch radius on the screen, and a finger down then held it there, a target under the dials.
+// (Once drawn in a step they stay drawn while it is within `settle`: a target never blinks out under his finger.)
+function shmCamFar(m, settle) {
+  if (m.camOff > settle) return true;
+  const k = m.k;
+  if (k && m.tsShownI === k.i) return false;
+  const D = m.tP && m.tL ? m.tP.distanceTo(m.tL) / shScale() : Infinity;
+  if (m.camOff > MK.reach.settleK * D) return true;
+  if (k) m.tsShownI = k.i;
+  return false;
+}
+// (v244 r2, the review) nothing of a step drawn for him -- its targets, its cue, the ring he slides the satellite into --
+// while its camera is still coming (shmCamFar): a cue drawn as the camera came round lay under the dials for a second
+function shmKitWait(m, settle) { const k = m.k; return !!(k && !k.fin && k.phase === "do" && m.step !== "home" && shmCamFar(m, settle)); }
+// (v244) the camera all but come, for a reframe: the act's own and, in chase, the chase view's ease after it, within
+// `reach.refitK` of its distance (a camera still a few px short is not a step out of the rect)
+function shmCamFarAll(m, settle) {
+  const off = Math.max(m.camOff, state.viewChase && shm.camW > 0 ? (sh.camLag || 0) / shScale() : 0);
+  const D = m.tP && m.tL ? m.tP.distanceTo(m.tL) / shScale() : Infinity;
+  return off > settle || off > MK.reach.refitK * D;
+}
+// (v244, the reach) a step whose points have moved out of the safe rect since it was framed (a second wing, the next
+// tool, a part that came round) is framed again -- only once its camera has come and with no finger down (the camera
+// never moves under his finger), at most `reach.refits` times a step. A thing he carried and let go of is framed again
+// at once, where he left it: the camera then eases between two framings that both hold it
+function shmReachRefit(m, settle) {
+  const k = m.k;
+  if (!k || k.fin || k.phase !== "do" || m.step === "home" || m.skipped) return;
+  if (m.reachI !== k.i) { m.reachI = k.i; m.reachN = 0; m.reachHeld = false; }
+  if (state.touching) { if (!m.reachHeld) { const row = k.rows[k.i], c = row.cue ? row.cue(m, row.targets ? row.targets(m) : null) : null; m.reachHeld = !!(c && c.handle); } return; }
+  if (m.reachHeld) { m.reachHeld = false; m.camKey = ""; return; }
+  // (framed in the payoff of the step before, before this step's things were there to measure: framed again at once)
+  if (m.reachFitI !== k.i) { m.camKey = ""; return; }
+  if (shmCamFarAll(m, settle) || m.reachN >= MK.reach.refits) return;
+  if (!mkReachOk(m, k)) { m.reachN++; m.camKey = ""; }
+}
 function shmCamChase(nose, v, what) {
   const M = shmMission();
   if (!M || shm.camW <= 0 || !M.chase) return;
@@ -521,7 +559,13 @@ const shmSatRows = [
       const j = shmWingCur(m); if (j < 0) return null;
       const t = ts && ts[j]; if (!t || t.off) return null;
       const ax = shmWingAxis(m, j);
-      if (shmSatPartsOf(m).skirt) { shmSkirtTrack(m, ax); return { kind: "along", run: true, track: { x0: shmSkT.x0, y0: shmSkT.y0, x1: shmSkT.x1, y1: shmSkT.y1 } }; }
+      if (shmSatPartsOf(m).skirt) {
+        shmSkirtTrack(m, ax);
+        // (v244, the reach: its track's end runs on past the half's own end by up to two chevrons as he pulls it home --
+        // that far end framed from the start: `reach`, measured by mkReachPts only)
+        const ex = shmSkT.x0 + ax.ux * (ax.len * (1 - m.wing[Math.max(0, j)]) + MK.cue.chev * 2), ey = shmSkT.y0 + ax.uy * (ax.len * (1 - m.wing[Math.max(0, j)]) + MK.cue.chev * 2);
+        return { kind: "along", run: true, track: { x0: shmSkT.x0, y0: shmSkT.y0, x1: shmSkT.x1, y1: shmSkT.y1 }, reach: [{ x: ex, y: ey, r: MK.cue.chev / 2 }] };
+      }
       return mkCueAlong(t, ax, (1 - shmWingStartU(m, j, ax)) * ax.len, m.wing[j] < 1);   // (v239 r5: to the wing's tip, no floor)
     },
     assistTime(kind) { return SHM_SAT_PARTS[SHM_SAT_KINDS.indexOf(kind)].wings.length * SHS.wings.assist; } },
@@ -551,9 +595,10 @@ const shmSatRows = [
     ghost(m) { shmPx(shmShipW(shmA.set(0, SHS.bay[0][1], 0), shmB), shmPxA); shmPx(shmWorld(shmA.set(0, SHS.bay[0][1], SHS.back.fore), shmB), shmPxB); return { kind: "drag", x: shmPxA.x, y: shmPxA.y, tx: shmPxB.x, ty: shmPxB.y }; },
     // (C5: a bullseye where the ship goes, a track to it from where it is, chevrons the way to drag)
     cue(m) {
+      if (!shmCamSettled(m)) return null;   // (v244 r2, the review: not while the camera is still coming -- it was drawn under the dials)
       shmPx(shmShipW(shmA.set(0, SHS.bay[0][1], 0), shmB), shmPxA); shmPx(shmWorld(shmA.set(0, SHS.bay[0][1], SHS.back.fore), shmB), shmPxB);
       if (shmPxA.off || shmPxB.off) return null;
-      return { kind: "dest", dest: { x: shmPxB.x, y: shmPxB.y }, track: { x0: shmPxA.x, y0: shmPxA.y, x1: shmPxB.x, y1: shmPxB.y } };
+      return { kind: "dest", dest: { x: shmPxB.x, y: shmPxB.y }, track: { x0: shmPxA.x, y0: shmPxA.y, x1: shmPxB.x, y1: shmPxB.y }, reach: shmBackRingReach() };
     },
     assistTime() { return SHS.back.assist; } },
   { key: "booster", icon: SHM_ICON.booster, gesture: "hold", pay: SHS.booster.pay,
@@ -832,6 +877,7 @@ function shmOffOut(m, dur) { if (m.lat === 0 && m.fore === 0) return; m.offFrom 
 function shmSatDraw(m) {
   if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
   mk.numAvoid = m.k.rows[m.k.i].key === "booster" && !m.k.fin ? shmNumAvoid(m) : null;
+  m.kitWait = shmKitWait(m, SHS.cam.settle);
   mkDraw(m, m.k, state.gameT || 0);
   const capt = m.k.rows[m.k.i].key === "capture" && !m.k.fin;
   mkSightShow(capt, capt ? mk.sight : null);
@@ -1151,10 +1197,45 @@ function shmSatCamFrame(m, dt) {
   // (v239 r5: a view may fill the picture further than the rest -- the skirt's, framed close)
   mkFitFill(shmCamFwd, pts, rect, shmCamPos, shmCamLook, SHS.cam.passes, (SV && SV.fill) || SHS.cam.fill, SHS.cam.near * shScale());
   shmCamPos.sub(sh.P); shmCamLook.sub(sh.P);
+  shmSatReach(m);
   if (m.cSnap || !m.cP) { m.cP = shmCamPos.clone(); m.cL = shmCamLook.clone(); m.cSnap = false; }
   else { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(shmCamPos, k); m.cL.lerp(shmCamLook, k); }
   // (v239 r5) how far the camera still has to come to its framing (raw m): a cue that must lie inside the picture waits
   m.camOff = Math.max(m.cP.distanceTo(shmCamPos), m.cL.distanceTo(shmCamLook)) / shScale();
+}
+// (v244, the reach) the satellite's framing is measured every frame: the kit's correction (pulled back, slid sideways)
+// measured with no finger down, and the same correction (its pull-back and its slide, in the look's own frame) kept
+// while his finger is down -- what he touches never jumps under it
+const shmRcR = new THREE.Vector3(), shmRcU = new THREE.Vector3(), shmRcF = new THREE.Vector3(), shmRcL = new THREE.Vector3(), shmRcP = new THREE.Vector3();
+function shmSatReach(m) {
+  shmRcF.subVectors(shmCamLook, shmCamPos); const D = shmRcF.length(); if (!(D > 1e-6)) return;
+  shmRcF.multiplyScalar(1 / D); shmRcR.crossVectors(shmRcF, shmCamUp).normalize(); shmRcU.crossVectors(shmRcR, shmRcF).normalize();
+  // (the correction kept in the base framing's own axes, both ends of the look, as a share of its length: under his
+  // finger the same correction is put back on the framing as it moves, so the camera does not jump)
+  const C = m.reachC || (m.reachC = { p: [0, 0, 0], l: [0, 0, 0] });
+  if (!state.touching || !m.reachSet) {
+    shmRcL.copy(shmCamLook); shmRcP.copy(shmCamPos);
+    mkReachFit(m, m.k, sh.P, shmCamPos, shmCamLook, shmCamUp);
+    shmRcP.subVectors(shmCamPos, shmRcP); shmRcL.subVectors(shmCamLook, shmRcL);
+    C.p[0] = shmRcP.dot(shmRcR) / D; C.p[1] = shmRcP.dot(shmRcU) / D; C.p[2] = shmRcP.dot(shmRcF) / D;
+    C.l[0] = shmRcL.dot(shmRcR) / D; C.l[1] = shmRcL.dot(shmRcU) / D; C.l[2] = shmRcL.dot(shmRcF) / D;
+    m.reachSet = true;
+  } else {
+    shmCamPos.addScaledVector(shmRcR, C.p[0] * D).addScaledVector(shmRcU, C.p[1] * D).addScaledVector(shmRcF, C.p[2] * D);
+    shmCamLook.addScaledVector(shmRcR, C.l[0] * D).addScaledVector(shmRcU, C.l[1] * D).addScaledVector(shmRcF, C.l[2] * D);
+  }
+}
+// (v244, the reach) the ring he slides it into as DRAWN (shmSatDraw: flat in the ship's plane, at the top of its pulse,
+// its rim and dark edge): `back.reachN` points round it, each its tube's width on the screen -- measured by the kit's fit
+const shmBackRP = [], shmBackRW = new THREE.Vector3();
+function shmBackRingReach() {
+  const K = SHS.back, y = SHS.bay[0][1], R = K.ringR * (1 + K.pulse), n = K.reachN, tube = (K.tube / 2 + K.edge) * shScale();
+  shmBackRP.length = 0;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2; shmWorld(shmA.set(Math.cos(a) * R, y, K.fore + Math.sin(a) * R), shmBackRW); shmPx(shmBackRW, shmPxA);
+    shmBackRP.push({ x: shmPxA.x, y: shmPxA.y, r: Math.max(MK.cue.chev / 2, tube / shmPxSize(shmBackRW, 1)), off: !!shmPxA.off });
+  }
+  return shmBackRP;
 }
 // the chase framing: the mission's camera, as an offset (`what` "off") or a look (`what` "look") from him
 function shmSatChase(m, nose, out, what) {
@@ -1464,7 +1545,7 @@ function shmSatPose(m, g, seat) {
     B.picMat.color.copy(shmTmpC.setHex(0x0b0e14)).lerp(shmTmpC.setHex(0xffffff), m.pic);
   }
   // the ring behind (step 9): yellow pulsing, green once he is in
-  const ringOn = !!m && !pieces && m.step === "back";
+  const ringOn = !!m && !pieces && m.step === "back" && !m.kitWait;   // (v244 r2: once its camera has come)
   B.ring.visible = B.ringEdge.visible = ringOn;
   if (ringOn) {
     const R = SHS.back.ringR * s * (m.inRing ? 1 : 1 + SHS.back.pulse * Math.sin(t * SHS.back.pulseRate));
@@ -1694,7 +1775,7 @@ const SHD_ICON = {
 function shmDockTs(m) { for (const t of m.ts) { t.off = true; t.green = false; } return m.ts; }
 // (v240, as the satellite's: a step's targets wait for its camera -- it eases only while no finger is down, and a finger
 // put down while it was still coming held it short of its framing, the bags' rings at the dash line)
-function shmDockTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (m.camOff > SHD.cam.settle) t.off = true; return t; }
+function shmDockTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (shmCamFar(m, SHD.cam.settle)) t.off = true; return t; }
 const shdPx = { x: 0, y: 0 }, shdPx2 = { x: 0, y: 0 };
 // a polyline of world points on the screen ({ x, y } px), into a pool; `null` if any point is behind the camera
 const shdPoly = []; for (let i = 0; i < 48; i++) shdPoly.push({ x: 0, y: 0 });
@@ -1934,7 +2015,12 @@ const shmDockRows = [
     targets(m) { const ts = shmDockTs(m); shmDockTsAt(m, 0, shmShipW(shmDockBerthTip(m, shdA), shdB)); return ts; },
     ghost(m) { const t = m.ts[0]; if (t.off) return null; const pp = shmDockPolyPx(shmDockModPts(m)); return pp ? shmDockPolyGhost(pp, (1 - m.modU) * shmDockModRouteLen(m) / SHD.module.rate) : null; },
     // (its route drawn from the module to the berth, chevrons the way to pull: it goes along it, round the station)
-    cue(m) { return shmDockPolyCue(shmDockPolyPx(shmDockModPts(m)), !m.berthed && m.modSnapT < 0); },
+    cue(m) {
+      if (m.ts[0].off) return null;   // (v244 r2, the review: as its target, not while the camera is still coming)
+      const c = shmDockPolyCue(shmDockPolyPx(shmDockModPts(m)), !m.berthed && m.modSnapT < 0);
+      if (c) c.reach = shmDockModReach(m);   // (v244, the reach: the hand and the module, at their size, all the way)
+      return c;
+    },
     assistTime() { return SHD.module.assist + SHD.module.snapT; } },
   { key: "bags", icon: SHD_ICON.bags, gesture: "drag", pay: SHD.bags.pay,
     enter(m) { m.bagHeld = -1; mkCarryBegin(m.k); },
@@ -2089,6 +2175,22 @@ function shmDockModRoute(m, u, out) {
   const S = m.modStart, B = shmDockBerthTip(m, shdMR1), C = shdMR2.set(B.x - SHD.module.h * 0.6, B.y, S.z), k = clamp(u, 0, 1);
   return out.copy(S).multiplyScalar((1 - k) * (1 - k)).addScaledVector(C, 2 * k * (1 - k)).addScaledVector(B, k * k);
 }
+// (v244, the reach) the module's whole route, start to berth, as DRAWN: at `module.reachN` points along it the hand
+// (the route is its grip) and the module hanging `grip` under it, each at its own size on the screen -- measured by the
+// kit's fit only, so the step is framed once for all of it
+const shdReachP = [], shdReachW = new THREE.Vector3(), shdReachL = new THREE.Vector3();
+function shmDockModReach(m) {
+  const P = SHD.module, n = P.reachN, s = shScale(), rMod = Math.hypot(P.r, P.h / 2) * s, rHand = P.handR * s;
+  shdReachP.length = 0;
+  for (let i = 0; i <= n; i++) {
+    shmDockModRoute(m, i / n, shdReachL);
+    shmShipW(shdReachL, shdReachW); shmPx(shdReachW, shdPx);
+    shdReachP.push({ x: shdPx.x, y: shdPx.y, r: rHand / shmPxSize(shdReachW, 1), off: !!shdPx.off });
+    shmShipW(shdReachL.addScaledVector(shmUp, -P.grip), shdReachW); shmPx(shdReachW, shdPx);
+    shdReachP.push({ x: shdPx.x, y: shdPx.y, r: rMod / shmPxSize(shdReachW, 1), off: !!shdPx.off });
+  }
+  return shdReachP;
+}
 function shmDockModRouteLen(m) { let L = 0; shmDockModRoute(m, 0, shdMRa); for (let i = 1; i <= 24; i++) { shmDockModRoute(m, i / 24, shdMRb); L += shdMRa.distanceTo(shdMRb); shdMRa.copy(shdMRb); } return L; }
 // the route on the screen, from where the module is now to the berth (the ghost's path)
 function shmDockModPts(m) { const out = shdWpts; let c = 0; for (let i = 0; i <= 16; i++) shmShipW(shmDockModRoute(m, m.modU + (1 - m.modU) * i / 16, shdMRa), out[c++]); return out.slice(0, c); }
@@ -2148,7 +2250,8 @@ function shmDockBagsFrame(m, g, dt) {
   camera.updateMatrixWorld();
   shdCamR.setFromMatrixColumn(camera.matrixWorld, 0); shdCamU.setFromMatrixColumn(camera.matrixWorld, 1);
   const w = shmStW(m, m.bagP[i], shdA), mpp = shmPxSize(w, 1) / shScale();
-  shdB.copy(shdCamR).multiplyScalar(g.dx * mpp).addScaledVector(shdCamU, -g.dy * mpp);
+  const K = mkCarryKeep(w, g.dx, g.dy);   // (v244, the reach: never carried off the screen or under a control)
+  shdB.copy(shdCamR).multiplyScalar(K.dx * mpp).addScaledVector(shdCamU, -K.dy * mpp);
   shdQ.copy(m.camQ).invert(); shdB.applyQuaternion(shdQ);
   m.bagP[i].add(shdB);
   return true;
@@ -2262,6 +2365,7 @@ function shmDockPoseOut(m, dur) {
 // the kit's displays for this frame (none in pieces, after the house or the end)
 function shmDockDraw(m) {
   if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  m.kitWait = shmKitWait(m, SHD.cam.settle);
   mkDraw(m, m.k, state.gameT || 0);
   const cr = m.k.rows[m.k.i].key === "cross" && m.k.phase === "do" && !m.k.fin;
   mkSightShow(cr, cr ? mk.sight : null, cr ? "dock" : null);
@@ -2487,12 +2591,15 @@ function shmDockCamFrame(m, dt) {
     // (kept in the act's frame, as offsets from his origin: the station's frame does not move with sh.P once frozen)
     const o = m.frameP || sh.P;
     m.tP.copy(shdPos).sub(o); m.tL.copy(shdLook).sub(o);
+    // (v244, the reach) corrected until every target with its touch radius, its track and where it goes sit in the safe rect
+    mkReachFit(m, m.k, o, m.tP, m.tL, shdUp);
     if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
   }
   if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
   // (A1) never under his finger: eased only while no finger is down
-  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / (SHM.cam.ease * (m.camOff > SHD.cam.settle ? 1 : MK.reach.tail))); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }   // (v244: its last half metre quicker)
   m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+  shmReachRefit(m, SHD.cam.settle);
 }
 function shmDockChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
 function shmDockSeat(m, dt) {
@@ -3048,7 +3155,7 @@ const SHT_ICON = {
 };
 function shmTelTs(m) { for (const t of m.ts) { t.off = true; t.green = false; } return m.ts; }
 // (as the dock's: a step's targets wait for its camera -- it eases only while no finger is down)
-function shmTelTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (m.camOff > SHT.cam.settle) t.off = true; return t; }
+function shmTelTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (shmCamFar(m, SHT.cam.settle)) t.off = true; return t; }
 // a straight way on the screen between two world points, as a kit axis
 function shmTelAxisW(wa, wb, out) {
   shmPx(wa, shmPxA); shmPx(wb, shmPxB);
@@ -3409,7 +3516,8 @@ function shmTelGyrosFrame(m, g, dt) {
   camera.updateMatrixWorld();
   shtCamR.setFromMatrixColumn(camera.matrixWorld, 0); shtCamU.setFromMatrixColumn(camera.matrixWorld, 1);
   const w = shmTelW(m, m.gyP[i], shtA), mpp = shmPxSize(w, 1) / shScale();
-  shtB.copy(shtCamR).multiplyScalar(g.dx * mpp).addScaledVector(shtCamU, -g.dy * mpp);
+  const K = mkCarryKeep(w, g.dx, g.dy);   // (v244, the reach: never carried off the screen or under a control)
+  shtB.copy(shtCamR).multiplyScalar(K.dx * mpp).addScaledVector(shtCamU, -K.dy * mpp);
   shtQ.copy(m.camQ).invert(); shtB.applyQuaternion(shtQ).applyQuaternion(shtYawQi);
   m.gyP[i].add(shtB);
   return true;
@@ -3508,6 +3616,7 @@ function shmTelBody(m, dt) {
 // the kit's displays for this frame (none in pieces, after the house or the end)
 function shmTelDraw(m) {
   if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  m.kitWait = shmKitWait(m, SHT.cam.settle);
   mkDraw(m, m.k, state.gameT || 0);
   const capt = m.k.rows[m.k.i].key === "capture" && m.k.phase === "do" && !m.k.fin;
   mkSightShow(capt, capt ? mk.sight : null);
@@ -3615,12 +3724,15 @@ function shmTelCamFrame(m, dt) {
     shmDockFit(shtFwd, shtUp, pts, shmTelRect(key), shtPos, shtLook, SHT.cam.passes, SHT.cam.fill, SHT.cam.near * shScale());
     const o = m.frameP || sh.P;
     m.tP.copy(shtPos).sub(o); m.tL.copy(shtLook).sub(o);
+    // (v244, the reach) corrected until every target with its touch radius, its track and where it goes sit in the safe rect
+    mkReachFit(m, m.k, o, m.tP, m.tL, shtUp);
     if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
   }
   if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
   // (A1) never under his finger: eased only while no finger is down
-  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / (SHM.cam.ease * (m.camOff > SHT.cam.settle ? 1 : MK.reach.tail))); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }   // (v244: its last half metre quicker)
   m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+  shmReachRefit(m, SHT.cam.settle);
 }
 function shmTelChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
 function shmTelSeat(m, dt) {
@@ -4176,7 +4288,7 @@ const SHR_ICON = {
   finishBoost: '<svg viewBox="0 0 40 40"><path d="M30 2 L31.6 6.6 L36.2 8 L31.6 9.4 L30 14 L28.4 9.4 L23.8 8 L28.4 6.6 Z" fill="#fff4d0"/><path d="M22 14 L27 10" stroke="#5ff1ff" stroke-width="2" stroke-dasharray="2 3"/><rect x="12" y="12" width="12" height="11" fill="#d4a72c" stroke="#7a5a08" stroke-width="1.4"/><path d="M6 17.5 H12 M24 17.5 H30" stroke="#2b4fb0" stroke-width="3.5" stroke-linecap="round"/><rect x="14" y="23" width="8" height="6" fill="#f2f4f7" stroke="#23282f" stroke-width="1.2"/><path d="M14.5 29 L18 39 L21.5 29 Z" fill="#ff7a1a" stroke="#ffd23e" stroke-width="1.2"/><circle cx="18" cy="31.5" r="1.6" fill="#ffe27a"/></svg>',
 };
 function shmResTs(m) { for (const t of m.ts) { t.off = true; t.green = false; } return m.ts; }
-function shmResTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (m.camOff > SHR.cam.settle) t.off = true; return t; }
+function shmResTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (shmCamFar(m, SHR.cam.settle)) t.off = true; return t; }
 // the dotted paths on the screen: the astronaut's chest from where it is to the hold place; the satellite from where it
 // is to over the bay
 // (v242: the way out in two legs -- to the hoop at `ring`, then on to the satellite: the current leg's rest)
@@ -4242,7 +4354,8 @@ function shmResCarry(m, p, g) {
   camera.updateMatrixWorld();
   shrCamR.setFromMatrixColumn(camera.matrixWorld, 0); shrCamU.setFromMatrixColumn(camera.matrixWorld, 1);
   const w = shmResW(m, p, shrA), mpp = shmPxSize(w, 1) / shScale();
-  shrB.copy(shrCamR).multiplyScalar(g.dx * mpp).addScaledVector(shrCamU, -g.dy * mpp);
+  const K = mkCarryKeep(w, g.dx, g.dy);   // (v244, the reach: never carried off the screen or under a control)
+  shrB.copy(shrCamR).multiplyScalar(K.dx * mpp).addScaledVector(shrCamU, -K.dy * mpp);
   shmResFrameQ(m, shrQ).invert(); shrB.applyQuaternion(shrQ);
   p.add(shrB);
   // (never carried into the astronaut: held off `keep` m from their chest)
@@ -4800,6 +4913,7 @@ function shmResBody(m, dt) {
 // the kit's displays for this frame (none in pieces, after the house or the end)
 function shmResDraw(m) {
   if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  m.kitWait = shmKitWait(m, SHR.cam.settle);
   mkDraw(m, m.k, state.gameT || 0);
   mkSightShow(false);
 }
@@ -4891,11 +5005,14 @@ function shmResCamFrame(m, dt) {
     shmDockFit(shrFwd, shrUp, shmResCamPts(m, key), shmResRect(), shrPos, shrLook, SHR.cam.passes, SHR.cam.fill, SHR.cam.near * shScale());
     const o = m.frameP || sh.P;
     m.tP.copy(shrPos).sub(o); m.tL.copy(shrLook).sub(o);
+    // (v244, the reach) corrected until every target with its touch radius, its track and where it goes sit in the safe rect
+    mkReachFit(m, m.k, o, m.tP, m.tL, shrUp);
     if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
   }
   if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
-  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / (SHM.cam.ease * (m.camOff > SHR.cam.settle ? 1 : MK.reach.tail))); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }   // (v244: its last half metre quicker)
   m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+  shmReachRefit(m, SHR.cam.settle);
 }
 function shmResChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
 function shmResSeat(m, dt) {
@@ -5389,7 +5506,7 @@ function shmJetTs(m) { for (const t of m.ts) { t.off = true; t.green = false; t.
 function shmJetTsAt(m, i, w, rr) {
   const t = m.ts[i]; shmPx(w, t); t.green = false;
   t.r = rr > 0 && !t.off ? (rr * shScale() / shmPxSize(w, 1) + MK.ring.width + MK.ring.edge) / (1 - MK.pulse.strong) : 0;
-  if (m.camOff > SHJ.cam.settle || shmJetDoors(m) < 1) t.off = true;   // (nothing to touch until the doors are open)
+  if (shmCamFar(m, SHJ.cam.settle) || shmJetDoors(m) < 1) t.off = true;   // (nothing to touch until the doors are open)
   return t;
 }
 // a thing on a path (at `u` of it) goes see-through as the astronaut comes close: never over them as they pass it
@@ -5404,7 +5521,19 @@ function shmJetPathW(key, u, out) { shmJetCurveAt(key, u, shjA); if (key !== "st
 function shmJetPathPts(m, key) { const C = SHJ[key], n = C.samples, out = shdWpts, p = m.P[key], e = shmJetLegEnd(m, key); let c = 0; for (let i = 0; i <= n; i++) shmJetPathW(key, p.u + (e - p.u) * i / n, out[c++]); return out.slice(0, c); }
 // (a pull's way as drawn -- the cue, the ghost -- is off, as its targets are, until the step's camera has come and the
 // doors are open; the pull itself (`raw`) works wherever his finger drags, so a finger down early still pulls)
-function shmJetAxisOn(m, ax) { if (m.camOff > SHJ.cam.settle || shmJetDoors(m) < 1) ax.off = true; return ax; }
+function shmJetAxisOn(m, ax) { if (shmCamFar(m, SHJ.cam.settle) || shmJetDoors(m) < 1) ax.off = true; return ax; }
+// (v244, the reach) the whole of a path still to go, every leg of it, as points with his touch radius (the thing he
+// pulls travels all of it): measured by the kit's fit only (mkReachPts), so the step is framed once for all its legs
+const shjReachW = [], shjReachP = [];
+function shmJetPathReach(m, key) {
+  const p = m.P[key], n = MK.reach.pathN, R = mkHitR(); shjReachP.length = 0;
+  for (let i = 0; i <= n; i++) {
+    const w = shjReachW[i] || (shjReachW[i] = new THREE.Vector3());
+    shmJetPathW(key, p.u + (1 - p.u) * i / n, w); shmPx(w, shdPx);
+    shjReachP.push({ x: shdPx.x, y: shdPx.y, r: R, off: !!shdPx.off });
+  }
+  return shjReachP;
+}
 function shmJetPathAxisRaw(m, key) { return shmDockPolyAxis(shmDockPolyPx(shmJetPathPts(m, key))); }
 function shmJetPathAxis(m, key) { return shmJetAxisOn(m, shmJetPathAxisRaw(m, key)); }
 // a pull along a path: `creep` of the whole way a second while his finger pulls along it; past `snapU` of the leg it
@@ -5439,7 +5568,12 @@ function shmJetPathRow(key, icon, extra) {
     end(m) { const p = m.P[key]; p.u = 1; p.snapT = -1; for (const r of shmJetLegs(key)) shmJetLeg(m, key, r, true); },
     targets(m) { const ts = shmJetTs(m); shmJetTsAt(m, 0, shmJetPathW(key, m.P[key].u, shjB), 0); return ts; },
     ghost(m) { if (m.ts[0].off) return null; return shmDockPolyGhost(shmDockPolyPx(shmJetPathPts(m, key)), (shmJetLegEnd(m, key) - m.P[key].u) / C.creep); },
-    cue(m) { if (m.ts[0].off) return null; return shmDockPolyCue(shmDockPolyPx(shmJetPathPts(m, key)), m.P[key].u < 1 && m.P[key].snapT < 0); },
+    cue(m) {
+      if (m.ts[0].off) return null;
+      const c = shmDockPolyCue(shmDockPolyPx(shmJetPathPts(m, key)), m.P[key].u < 1 && m.P[key].snapT < 0);
+      if (c) c.reach = shmJetPathReach(m, key);   // (v244, the reach: the whole way still to go, every leg, framed from the start)
+      return c;
+    },
     assistTime() { return C.assist; },
   };
   return Object.assign(row, extra || {});
@@ -5487,7 +5621,8 @@ function shmJetCarry(m, p, g) {
   camera.updateMatrixWorld();
   shjCamR.setFromMatrixColumn(camera.matrixWorld, 0); shjCamU.setFromMatrixColumn(camera.matrixWorld, 1);
   const w = shmShipW(p, shjA), mpp = shmPxSize(w, 1) / shScale();
-  shjB.copy(shjCamR).multiplyScalar(g.dx * mpp).addScaledVector(shjCamU, -g.dy * mpp);
+  const K = mkCarryKeep(w, g.dx, g.dy);   // (v244, the reach: never carried off the screen or under a control)
+  shjB.copy(shjCamR).multiplyScalar(K.dx * mpp).addScaledVector(shjCamU, -K.dy * mpp);
   shjQ.copy(sh.Q).invert(); shjB.applyQuaternion(shjQ);
   p.add(shjB);
   // (never carried into the astronaut: held off `keep` m from their chest)
@@ -5550,13 +5685,22 @@ function shmJetCities(m) {
   };
   // the candidates inside the picture, the nearest clear one to each city's own spot, apart from the others
   const R = shmResRect(), cand = [];
-  for (let nx = R.x0; nx <= R.x1 + 1e-9; nx += K.step) for (let ny = R.y0; ny <= R.y1 + 1e-9; ny += K.step) cand.push([nx, ny]);
   const px = (q) => [(q[0] + 1) / 2 * innerWidth, (1 - q[1]) / 2 * innerHeight];
-  // (the clearance steps down -- `pad`, half, none -- until all three find a clear sight; failing that, their own spots)
-  for (const pk of [1, 0.5, 0]) {
+  // (v244, the reach: only where a city with his touch radius sits inside the safe rect -- the camera then needs no turn)
+  const S = mkSafeRect(), sr = mkHitR() + MK.reach.slack;
+  const inS = (q) => { const p = px(q); return p[0] - sr >= S.x0 && p[0] + sr <= S.x1 && p[1] - sr >= S.y0 && p[1] + sr <= S.y1; };
+  for (let nx = R.x0; nx <= R.x1 + 1e-9; nx += K.step) for (let ny = R.y0; ny <= R.y1 + 1e-9; ny += K.step) cand.push([nx, ny]);
+  const candS = cand.filter(inS);
+  // (and each city's own spot, `ndc` of the screen, taken as that share of the safe rect: the same layout, inside it)
+  const qx0 = S.x0 / innerWidth * 2 - 1, qx1 = S.x1 / innerWidth * 2 - 1, qy0 = 1 - S.y1 / innerHeight * 2, qy1 = 1 - S.y0 / innerHeight * 2;
+  const wants = K.ndc.map(([x, y]) => [(qx0 + qx1) / 2 + x * (qx1 - qx0) / 2, (qy0 + qy1) / 2 + y * (qy1 - qy0) / 2]);
+  // (the clearance steps down -- `pad`, half, none -- until all three find a clear sight; failing that, their own spots.
+  // v244: at each clearance, first only where they sit in the safe rect, then anywhere in the picture, the fit turning
+  // the camera to bring them in: a clear sight comes before needing no turn)
+  for (const pk of [1, 0.5, 0]) for (const C of [candS, cand]) {
     pad = K.pad * pk; const chosen = [];
-    for (const want of K.ndc) {
-      const order = cand.slice().sort((a, b) => Math.hypot(a[0] - want[0], (a[1] - want[1]) / camera.aspect) - Math.hypot(b[0] - want[0], (b[1] - want[1]) / camera.aspect));
+    for (const want of wants) {
+      const order = C.slice().sort((a, b) => Math.hypot(a[0] - want[0], (a[1] - want[1]) / camera.aspect) - Math.hypot(b[0] - want[0], (b[1] - want[1]) / camera.aspect));
       for (const q of order) {
         const qp = px(q); if (chosen.some(c => Math.hypot(c.px[0] - qp[0], c.px[1] - qp[1]) < K.gap)) continue;
         const w = sight(q[0], q[1], true); if (w) { chosen.push({ w, px: qp }); break; }
@@ -5799,6 +5943,7 @@ function shmJetBody(m) {
 // the kit's displays for this frame (none in pieces, after the house or the end)
 function shmJetDraw(m) {
   if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  m.kitWait = shmKitWait(m, SHJ.cam.settle);
   mkDraw(m, m.k, state.gameT || 0);
   mkSightShow(false);
 }
@@ -5879,14 +6024,21 @@ function shmJetCamFrame(m, dt) {
     shmDockFit(shjFwd, shjUp, pts, shjRectN, shjPos, shjLook, SHJ.cam.passes, SHJ.cam.fill, SHJ.cam.near * shScale());
     const o = m.frameP || sh.P;
     m.tP.copy(shjPos).sub(o); m.tL.copy(shjLook).sub(o);
+    // (v244, the reach) corrected until every target with its touch radius, its track and where it goes sit in the safe
+    // rect. The cities are placed by the framed camera, so placed first (the fit then measures them), the fit made, and
+    // placed again from the camera as fitted (seen, and clear of the orbiter and the astronaut from there) and fitted again
+    if (key === "earth" && m.cP) m.cityW = shmJetCities(m) || m.cityW;
+    mkReachFit(m, m.k, o, m.tP, m.tL, shjUp);
+    if (key === "earth" && m.cP) { m.cityW = shmJetCities(m) || m.cityW; mkReachFit(m, m.k, o, m.tP, m.tL, shjUp); }
     if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
     // (what the step's camera decides: where the cities lie on the Earth, where the sun will rise)
     if (key === "earth") m.cityW = shmJetCities(m) || m.cityW;
     if (key === "sunrise") m.sunBase = shmJetSunBase(m) || m.sunBase;
   }
   if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
-  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / (SHM.cam.ease * (m.camOff > SHJ.cam.settle ? 1 : MK.reach.tail))); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }   // (v244: its last half metre quicker)
   m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+  shmReachRefit(m, SHJ.cam.settle);
 }
 function shmJetChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
 function shmJetSeat(m, dt) {

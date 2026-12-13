@@ -38,6 +38,7 @@ const FAST_SPLIT = {
   shuttle_tele_checks: "the act end to end (TE1: a competent whole play, the iPad both ways, seat and chase), its times, passive cap and briskS, each step by his gesture and nothing without it, the house at every step, the astronaut tethered and never hit, no text, the streams, the camera never moving under his finger, the card and the relaunch, briskS by touches, the touch law",
   shuttle_rescue_checks: "the act end to end (RS1: whole plays, both endings, the iPad both ways, seat and chase), its times, passive cap and briskS, each step by his gesture and nothing without it, the house at every step, the astronaut tethered and never hit, no text, the streams, the camera never moving under his finger, the card and the relaunch, briskS by touches, the touch law, nothing covering his orbiter or the satellite, the circle, the choice",
   shuttle_ride_checks: "the act end to end (JR1: whole plays, the iPad both ways, seat and chase), its times, passive cap and briskS, each step by his gesture and nothing without it, the house at every step, the astronaut tethered and never hit, no text, the streams, the camera never moving under his finger, the card and the relaunch, briskS by touches, the touch law, the tap's area and its ring, every target's own cue, nothing covering the orbiter or the astronaut, the astronaut in the picture (JR6 and JR15/16: two of the four screen-and-view plays; the nightly all four), the loop, the sunrise",
+  touch_reach_checks: "TR1 on each act's landscape play from the seat and portrait play in chase (the rescue's two endings one each), with the wander at every carry step; TR2 and the planted TR3 whole -- the other screen-and-view plays and endings nightly",
   shuttle_mission_checks: "every mission check; M10's never-blocks sweep flies the satellite (by real touches) and the newest act -- the other acts flown hands-off to their payoffs nightly (v243)",
   shuttle_home_checks: "the runway table and the ring paths, hands-off home to the pad at every airport both sides, a dive into the ground (one bang, the alarm first, back at the last ring), the buttons and zero text on the way home",
   shuttle_round2_checks: "the crash alarm as the landing test (L1), a bang forced in orbit and on the way home, the files late or never, the field's edge in a flare and a wall on it never unannounced",
@@ -58,7 +59,7 @@ const FAST_SPLIT = {
 const FAST_COST = {
   shuttle_rescue_checks: 9.4, shuttle_ride_checks: 8.0, shuttle_mission_checks: 7.0, titan_checks: 8.6, shuttle_home_checks: 6.3, event_pool_checks: 5.0,
   frame_budget_checks: 5.5, race_track_checks: 5.5, shuttle_dock_checks: 5.0, race_checks: 4.7, shuttle_tele_checks: 4.5, shuttle_round2_checks: 4.2,
-  fireworksbarge_checks: 4.1, track_checks: 3.4, shuttle_sat_checks: 3.3, shuttle_picker_checks: 2.6, shuttle_checks: 2.5, cleanup_checks: 2.5,
+  fireworksbarge_checks: 4.1, track_checks: 3.4, touch_reach_checks: 2.0, shuttle_sat_checks: 3.3, shuttle_picker_checks: 2.6, shuttle_checks: 2.5, cleanup_checks: 2.5,
 };
 
 const tier = (env = process.env) => (env.HARNESS_TIER === "fast" ? "fast" : "full");

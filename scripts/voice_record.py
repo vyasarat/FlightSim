@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Mission Control's voice: record lines with ElevenLabs, ONCE, on this Mac, at build time (VOICE.md).
+
+The key comes from the ELEVENLABS_API_KEY environment variable and nothing else. It is never written
+anywhere, never printed, and never reaches the repo, the game or the server. It needs the
+text_to_speech and voices_read permissions.
+
+  python3 scripts/voice_record.py --samples
+      The opening line in three voices (a warm woman, a warm man, a playful one), for the parent to
+      pick from, written to reference/voice-samples/ (gitignored, never deployed).
+  python3 scripts/voice_record.py --sat
+      The satellite act's whole approved script in the chosen voice (Brian), to reference/voice-sat/.
+"""
+import json, os, sys, urllib.request, urllib.error
+
+API = "https://api.elevenlabs.io/v1"
+OPENING = ("Hello, pilot! This is Mission Control. Today we're taking a new satellite up to space. "
+           "It will take pictures of the whole Earth, so people can see the clouds and the weather. Let's go!")
+# Premade voices, looked up by name when voices_read allows it; the ids are the fallback.
+SAMPLES = [  # (file name, voice name, fallback id, what it is)
+    ("1-warm-woman", "Matilda", "XrExE9yKIg1WjnnlVkGX", "a warm woman"),
+    ("2-warm-man", "Brian", "nPczCjzI2devNBz1zQrb", "a warm man"),
+    ("3-playful", "Jessica", "cgSgspJ2msm6clMCkdW9", "a playful voice"),
+]
+MODEL = "eleven_multilingual_v2"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def key():
+    k = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    if not k:
+        sys.exit("ELEVENLABS_API_KEY is not set (VOICE.md: the key lives only in the environment)")
+    return k
+
+
+def call(path, body=None):
+    req = urllib.request.Request(API + path, data=json.dumps(body).encode() if body else None,
+                                 headers={"xi-api-key": key(), "Content-Type": "application/json"})
+    try:
+        return urllib.request.urlopen(req, timeout=120).read()
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode()[:300]
+        raise SystemExit(f"ElevenLabs {path.split('?')[0]}: HTTP {e.code}: {detail}")
+
+
+def voice_ids():
+    try:
+        voices = json.loads(call("/voices"))["voices"]
+        return {v["name"].split(" ")[0]: v["voice_id"] for v in voices}
+    except SystemExit as e:
+        print(f"(could not list voices, using the fallback ids: {e})")
+        return {}
+
+
+def tts(voice_id, text, out):
+    audio = call(f"/text-to-speech/{voice_id}?output_format=mp3_44100_64",
+                 {"text": text, "model_id": MODEL,
+                  "voice_settings": {"stability": 0.5, "similarity_boost": 0.75, "style": 0.3}})
+    with open(out, "wb") as f:
+        f.write(audio)
+    return len(audio)
+
+
+# The chosen voice (the parent, 2026-12-12: "number 2, Brian"), used for every line of every act.
+VOICE = ("Brian", "nPczCjzI2devNBz1zQrb")
+
+# The satellite act's APPROVED script (VOICE.md, with the parent's three changes). Ids are the file names.
+SAT = [("open", OPENING)] + [(f"step{i + 1}", t) for i, t in enumerate([
+    "First, open the big doors, so the satellite can get out. Hold your finger down, and keep holding.",
+    "Look, three satellites! Which one shall we send? Tap the one you like.",
+    "Now move the robot arm over to the satellite. Bring its hand right to the top.",
+    "Look through the arm's camera. Put the mark in the circle, and the hand will grab on.",
+    "Got it! Now lift it up, up, out of the shuttle. Gently!",
+    "The satellite needs its antennas, so it can talk to us. Tap each one to pop it out.",
+    "Now its solar wings. They catch the sunshine to make power. Slide along each wing to open it.",
+    "It's ready! Hold the hand to let go, and it floats free.",
+    "Its rocket is about to fire, so let's give it room. Move the shuttle back into the ring, nice and safe.",
+    "Time to light its rocket and send it up high! Hold your finger on it, for three, two, one.",
+])] + [(f"cheer{i + 1}", t) for i, t in enumerate([
+    "Great job!", "You did it!", "Perfect!", "Well done, pilot!", "Wow, nice flying!", "That's it!", "Brilliant!",
+    "Mission Control is so proud!",
+])] + [(f"hint{i + 1}", t) for i, t in enumerate([
+    "Put your finger down anywhere, and hold it there.",
+    "Just tap a satellite. Any one you like.",
+    "Drag the arm's hand to the satellite.",
+    "Drag the mark into the big circle.",
+    "Drag up to lift it out.",
+    "Tap the folded antennas.",
+    "Slide your finger along the wing.",
+    "Hold your finger on the hand.",
+    "Drag the shuttle back into the ring.",
+    "Hold your finger on the satellite, and don't let go.",
+])] + [
+    ("count", "Three... two... one..."),
+    ("celebrate", "Lift off! Look at it go! Our satellite is in space. And look, it just sent us its very first "
+                  "picture of the Earth. You did that, pilot. Mission complete!"),
+]
+
+
+def record_act(name, lines):
+    """Every line of one act in the chosen voice, to reference/voice-<act>/ (gitignored) for listening first; the
+    build copies them into the game."""
+    out_dir = os.path.join(ROOT, "reference", f"voice-{name}")
+    os.makedirs(out_dir, exist_ok=True)
+    vid = voice_ids().get(VOICE[0], VOICE[1])
+    total = 0
+    for lid, text in lines:
+        n = tts(vid, text, os.path.join(out_dir, f"{lid}.mp3"))
+        total += n
+        print(f"{lid}: {n // 1024} KB")
+    print(f"{len(lines)} lines, {total // 1024} KB, voice {VOICE[0]}, in {out_dir}")
+
+
+def samples():
+    out_dir = os.path.join(ROOT, "reference", "voice-samples")
+    os.makedirs(out_dir, exist_ok=True)
+    ids = voice_ids()
+    for fname, name, fallback, what in SAMPLES:
+        vid = ids.get(name, fallback)
+        path = os.path.join(out_dir, f"{fname}-{name.lower()}.mp3")
+        n = tts(vid, OPENING, path)
+        print(f"{what}: {path} ({n // 1024} KB, voice {name})")
+
+
+if __name__ == "__main__":
+    if "--samples" in sys.argv:
+        samples()
+    elif "--sat" in sys.argv:
+        record_act("sat", SAT)
+    else:
+        print(__doc__)

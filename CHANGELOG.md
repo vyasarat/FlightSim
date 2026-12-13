@@ -10,6 +10,37 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v244 (2026-12-12): the touch-target release -- everything he must touch is on screen and clear
+
+Watching him play the shuttle acts on the iPad, the parent saw things he had to drag sitting in the top right, off the
+edge or under the picture strip or the buttons, and one under the fly-home button. The cause was two holes the kit left
+to each act. First, a thing he carries (a bag, a gyro, a plug, the debris, the patch, the booster, a tool) followed his
+finger anywhere: dragged astray and let go, it stayed under a button, the strip or off the screen, and in the rescue the
+competent player could not finish after that. Second, each act framed its camera on its own points rather than on what he
+touches, and a close framing drew its targets while the camera was still half a metre off. The fix is in the kit, for
+every act at once (`missionkit.js`, THE REACH). A safe rect is measured from the live page: the screen less 24 px, less
+every button, the strip, the dials and the cockpit's frame. Each step's camera is corrected until every target with its
+touch radius, its track and where it goes sits inside it: turned where it stands, only as far as needed (so nothing comes
+in front of anything else), and pulled back along its look. It is framed again with no finger down if they move out,
+once the camera has all but come, and at once where he let go of a carried thing. A carried thing is held inside it.
+Nothing of a step (its targets, its cue, the ring the satellite slides into) is drawn while its camera is still coming:
+in every act only once the camera is within its act's settle distance, and in the dock, telescope, rescue and ride also
+within 2% of its own distance (the fit's own measuring does not count as drawn), the last part of the ease quicker so the
+wait barely grows; once drawn they stay. The satellite reframes every frame with no finger down and keeps that correction under his finger. The sight
+is kept off the screen's edge. What is measured is what is drawn: each cue ring at the top of its pulse with its line and
+edges, and the act's own things at their size. Three acts frame what is still to come: the satellite's ring he slides it
+into, all of it, and the drum's skirt where its track's end runs on to as he pulls it home; the dock's module, its whole
+route from the bay to the berth with the hand and the module at their size; the ride's pulls (hoops, sparkles, tail,
+slalom, stars, swoop), the whole way still to go, every leg. The ride's three cities are placed inside the safe rect,
+still clear of the orbiter and the astronaut. No object or button had to move.
+
+A new check, `touch_reach_checks.js`, walks every step of every act in the registry (the big flight's legs too, once it
+is registered with a player) on the iPad both ways, seat and chase, each ending, at each step's start and through the
+whole gesture, measuring each target, track and destination and every cue and thing of the act as drawn. It drags every
+carried thing astray to each corner, the house, the camera and view buttons and the strip; its eager plays (nightly) put
+his finger down on each step's first target the frame it is drawn, so a target drawn before its camera has come is judged
+where the camera then stays. On the live acts it caught 14 steps across all five acts (evidence/v244-reach/red.txt).
+
 ## v243 (2026-12-12): the free jetpack ride -- the shuttle's fifth act
 
 A fifth card on the mission screen: the astronaut on a jetpack, tethered, looping over the bay toward a rising sun. The
