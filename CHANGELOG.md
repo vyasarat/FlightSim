@@ -10,6 +10,30 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v245 (2026-12-12): Mission Control speaks -- the satellite act told as a story
+
+From the parent's 2026-12-12 playtest: he followed the shuttle acts' steps without knowing what he was doing or why. The
+satellite act now has a spoken Mission Control (VOICE.md, the parent's approved script, word for word, in Brian's voice):
+the opening as the act starts ("Hello, pilot! This is Mission Control ..."), a short breath, then each step's line as the
+step starts; when he does a step a cheer of a second or two (eight of them, never the same twice running), a half-second
+breath, then the next step's line. If he stalls for 12 s, that step's gentle hint plays, always ending before the ghost
+hand shows at 24 s. "Three... two... one..." is spoken a word under each digit while his finger holds the booster's count
+(three parts of one recording, cut out of it in place), and goes quiet with the count if he lets go. The celebration
+comes in two halves: "Lift off! Look at it go! Our satellite is in space." as it fires, and "And look, it just sent us its
+very first picture of the Earth. You did that, pilot. Mission complete!" as the picture arrives. One voice at a time: a
+new line waits for the one speaking, or cuts it cleanly (a 40 ms fade) when it matters more, and a step's line he has
+already finished is dropped, never queued. The steps never wait for the voice: it only reads the act and writes nothing,
+and it is timed on the game's own clock. The engine and the roar duck under it and come back when it stops. It is silent
+behind the picker, in a bang, and from the frame he leaves the act (the house, the menu, another vehicle, another
+mission). Every other act stays silent. The 31 recordings (856 KB) ship in `cockpit/audio/voice/sat/`, are listed in the
+service worker so they work offline, and are decoded through the game's own audio context once he is in the shuttle. One
+owner, `js/voice.js`; every number in `TUNE.voice`. New `voice_checks` (VO0-VO11: the order, no overlap on either clock,
+the cheers, the hint before the ghost, the 3-2-1, the celebration, the picker, the duck, the other acts silent, nothing
+written of the game), each proved red first; the leaving matrix gains the voice row (0g, every way out mid-line) and hears
+the voice in its tone probe. Nothing on the screen changed.
+
+---
+
 ## v244 (2026-12-12): the touch-target release -- everything he must touch is on screen and clear
 
 Watching him play the shuttle acts on the iPad, the parent saw things he had to drag sitting in the top right, off the

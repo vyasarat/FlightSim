@@ -5,11 +5,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## His requests
 
-1. **Mission Control's voice on the satellite act** (playtest 2026-12-12; the script and rules are
-   in `VOICE.md`).
-   - The parent chose Brian. All 31 lines are recorded, in `reference/voice-sat/`.
-   - Ship it as its own release as v245. Then STOP until the parent has watched
-     him play it.
+1. **STOP: the parent watches him play the satellite act with Mission Control's voice (v245)**
+   before the voice goes on any other act or the big flight. Next after that: the art sprint.
 2. **The art sprint** (the whole brief is in `ART.md`).
    - First the `?bench=1` iPad measuring page, which the parent photographs.
    - Then the New York runway slice.
@@ -137,6 +134,17 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   - The ghost hand's trail is level while the rail climbs.
   - The way home from where a flight ends is unchecked.
   - The rescue's acts strip is clipped at the right in portrait.
+- Mission Control's voice (v245 review):
+  - A quick player misses the step 1-2 lines and the doors' cheer while the 9.7 s opening plays
+    (dropped as stale). Watch it at the sitting.
+  - Safari interrupting audio mid-line (Siri, a call) lets the rest play unducked and uncuttable.
+  - Back from the lock screen, the current step's line is dropped until his next touch.
+  - A failed fetch or decode leaves that line silent until relaunch (loaded once a session).
+  - The booster's roar is ducked to 0.35 under "Lift off!": the payoff's bang is quietest as it
+    fires.
+  - The count and celebration cut points are offsets into these recordings; a re-record must
+    re-measure them (ffmpeg silencedetect agreed on 2026-12-12).
+  - In the satellite act nothing audible is ducked (no engine in orbit).
 - The reach (v244 review):
   - No act acts on a failed `mkReachFit` (it returns false; "the act moves the thing instead" is
     not done). The ladder's assist still finishes the step.
