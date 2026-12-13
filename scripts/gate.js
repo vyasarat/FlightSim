@@ -75,6 +75,7 @@ const MODULES = {
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks", "touch_reach_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks", "voice_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks", "voice_checks"],
+  "look.js": ["look_checks"],   // (v248) the art slice's switch, ?look=new: its own module (nothing of it runs without the param; LK5 proves that)
   "bench.js": ["bench_checks"],   // (v246) the parent's measuring page, ?bench=1: its own module (it runs only on that param)
   // (v246) three.js r128's own post-processing, vendored unchanged: only bench.js loads them (its bloom setting)
   ...Object.fromEntries(["CopyShader", "LuminosityHighPassShader", "EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass"].map(n => [`vendor/three-r128/${n}.js`, ["bench_checks"]])),
@@ -191,6 +192,7 @@ const TUNE_MODULES = {
   "london.river": { add: ["london_thames_checks", "audit_london_checks", "london_race_checks"] },
   "london.drive": { add: ["london_drive_checks"] },
   vehicleColors: { partial: PICTURE },
+  look: { add: ["look_checks"] },   // (v248) TUNE.look: the art slice's depth per phase, read by look.js alone (?look=new)
 };
 const CITY_FILES = new Set(["car.js", "streets.js", "city.js", "citydata.js", "lights.js", "highway.js"]);
 // (v235) fireworksbarge_checks' numeral source check reads EVERY game file for these calls and the sky class: v235's

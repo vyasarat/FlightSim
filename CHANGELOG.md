@@ -10,6 +10,25 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v248 (2026-12-13): the art slice's step 1, behind a hidden switch -- no logarithmic depth buffer
+
+Nothing changes in his game: everything here happens only on `/cockpit/?look=new`, the hidden switch the whole art
+sprint's slice (ART.md: the New York runway at take-off, looking at the city and the sea) is built behind, one step at a
+time, until the parent has seen it. Its first step takes away the logarithmic depth buffer, which makes the iPad's GPU
+work out the depth of every pixel by hand and so turns off its fastest shortcut. To keep the picture clean without it,
+the camera's near and far distances are now set for where he is -- low over the airfield, the city or the sea; higher
+up; in orbit; standing on the Moon or Mars -- and the near one moves back when the camera is pulled back behind him, so
+the runway's paint, the roofs and the shore never flicker. The sky, the sun, the stars and the far-away Moon and Mars are
+drawn first, on their own, and the world over them, so no huge far distance is needed. Two things came to light: under
+the old depth buffer, none of the game's "this surface wins a tie" settings ever worked (with them switched on, the sea
+swallowed the beaches), so they stay off and the picture is the same; and from the seat at take-off, the first centre
+dash under the nose was half missing in his game -- with the switch it is whole. New checks (look_checks, each proved
+red by a planted fault) hold: no log depth and two passes with the switch, near and far inside their numbers in every
+place, the Moon, Mars, the stars and the day sky still drawn, no flicker at the runway's markings, the roofs and the
+shore, the paint all there, the climb's picture the same as today's to within 1%, and, without the switch, the game
+exactly as it was. Before and after pictures from the same spots on the iPad's two screen shapes are in
+`evidence/look-1/`.
+
 ## v247 (2026-12-13): Mission Control tells every act, and each mission card shows what he does
 
 The parent's request after he played the voiced satellite act and liked it ("the voice works: he and his dad both like
