@@ -17,7 +17,7 @@ he is doing or why. A spoken Mission Control tells each act as a little story.
 - **Playback:**
   - It never talks over itself: a new line waits for the last one, or cuts it cleanly.
   - The voice ducks the engine.
-  - Nothing plays behind the picker.
+  - Nothing plays behind the picker, but the picker's own lines (v255: a card's name, said at its tap).
   - It stops when he leaves; this is a row in the leaving matrix.
 - **The lines:**
   - Short sentences, real words, for a four-year-old.
@@ -104,6 +104,52 @@ a `### act <key>` heading, so this list IS the script. Change a line here and re
 - telescope: "Fix the space telescope!"
 - rescue: "Rescue the spinning satellite!"
 - jetride: "Jetpack ride!"
+
+## The picker (v255; the parent, 2026-12-13: "Add voice to the picker")
+
+The parent's brief: "When he taps a vehicle, a voice says its name ("Helicopter!", "Speedboat!", "Space shuttle!"). When
+he taps a place, it says the place ("New York!", "London!", "California!"). One or two words each, bright and quick, and
+it never delays the start: the game goes as fast as it does now and the voice plays over it. If he taps quickly through
+several, the newest one cuts off the last so they never pile up. Use the same voice as the mission names."
+
+- **Every card speaks.** Each vehicle card says its name; each place card says its place (the place screen's and the
+  globe's: New York, California, London); the rocket's destination cards say where it is going; the shuttle's mission
+  cards say the mission's name (`### act names`, as since v247). A vehicle with one place starts at once and says only
+  its own name.
+- **Plain words a four-year-old says**, no brand names; two cards that differ never say the same thing.
+- **Never in the way.** The start happens at the tap, the same frame as with no voice; the line plays over it, and keeps
+  playing behind the next screen and into the game. A line not decoded yet at the tap plays as soon as it is (within
+  `TUNE.voice.pickLate`), else it is dropped, never waited for.
+- **The newest tap wins.** A tap stops whatever picker line or mission name is speaking (faded over `cutFade`) and says
+  its own. Nothing queues. A mission card's name cuts the shuttle card's line, and the act's opening still waits for
+  the name (v247).
+- The lines live in `cockpit/audio/voice/picker/` (`VO_PICK` in `cockpit/js/voice.js`), are decoded once (they are
+  small) and are kept for the session.
+
+### act picker
+- car: "Car!"
+- cybertruck: "Pickup truck!"
+- corvette: "Race car!"
+- monster: "Monster truck!"
+- sled: "Rocket sled!"
+- crane: "Big crane!"
+- speedboat: "Speedboat!"
+- yacht: "Big boat!"
+- prop: "Little plane!"
+- helicopter: "Helicopter!"
+- starship: "Silver rocket!"
+- rocket: "Rocket!"
+- heavy: "Big rocket!"
+- shuttle: "Space shuttle!"
+- airlinerDelta: "Big jet!"
+- airlinerEmirates: "Jumbo jet!"
+- fighter: "Fighter jet!"
+- ny: "New York!"
+- ca: "California!"
+- ldn: "London!"
+- moon: "The Moon!"
+- mars: "Mars!"
+- station: "Space station!"
 
 ## The cheers (v252; the parent, 2026-12-13: "Mission Control is so proud" came up too often)
 

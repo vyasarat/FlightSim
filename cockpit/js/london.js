@@ -1643,6 +1643,7 @@ function ldGlobePick(city) {
   if (!vehPlaces().includes(city)) return;   // (v253) never his: no start (its card is hidden)
   placeStart(city);                          // (v253) the place card's own store and spawn (vehicles.js)
   flags.globeStarts = (flags.globeStarts || 0) + 1;
+  if (typeof voCard === "function") voCard("place", city);   // (v255) the city's name, said over the start (voice.js)
 }
 function ldGlobeWire() {
   el.globeBtn = document.getElementById("globeBtn");
