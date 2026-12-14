@@ -23,6 +23,11 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
        climb into space, the orbit seat, and the other phases' near/far (a car, a boat, the
        station, landing on the Moon);
      - faint ground marks still show through the Earth from orbit.
+   - Before the look's vehicle materials or environment go live (`TUNE.lookMat.live.veh` / `.env`): in a
+     building's shade on a New York street the grey SUV's body, lit by the sky's map, is the colour of the
+     shaded road ([63,77,90] on [73,79,89]); 2872 of its pixels stop standing out, and against today's game
+     it keeps 94.8% of them (12024 of 12685; `lookmat_checks` prints it, INFO LM8). LM8's street floor is
+     v259's game until this is decided: a darker body in shade, or less of the map on paint.
    - Step 2 (the sky) shipped in v249. Notes:
      - the game has no dusk of its own: "dusk" is the night mood halfway in (nightF 0.5), seen only for the few
        seconds the sky button's night eases in. 2026-12-13, the parent: no sky button; how dusk reaches his game is

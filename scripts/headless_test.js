@@ -22,6 +22,12 @@ const SHOTS = path.resolve(__dirname, "..", "qa-screenshots");
 // (v177) sharded: with no HARNESS_SHARD this process is the orchestrator and runs
 // HARNESS_SHARDS copies of itself (harness_shards.js); a shard serves on 8177 + k
 const SHARDING = require("./harness_shards.js");
+// (v261) UPDATE_VISUAL writes the picture baseline and makes NO check (visual_checks.js): in a whole run that is eight
+// pictures passed unseen. It is for the narrow run only -- UPDATE_VISUAL=1 node scripts/run_module.js visual_checks.
+if (process.env.UPDATE_VISUAL) {
+  console.error("HARNESS ERROR: UPDATE_VISUAL is set. The whole harness never writes the picture baseline (it would pass the pictures without looking): unset it, or run UPDATE_VISUAL=1 node scripts/run_module.js visual_checks");
+  process.exit(2);
+}
 // (SPEED, C3) six by default: on the same subset, alternated (4, 6, 6, 4), 17.5 / 15.1 / 14.4 / 17.2 min, the same
 // 230 checks passed every time, no boot retried or timed out (evidence/speed/c3-*.txt). HARNESS_SHARDS=4 is the old run.
 const SHARDS = Math.max(1, Math.floor(+(process.env.HARNESS_SHARDS || 6)));
@@ -57,7 +63,7 @@ let harnessTick = () => {};
 const T0 = Date.now(), modTimes = [];
 const modKey = (name, opts) => name.replace("./", "") + (opts && opts.airport ? " (airport)" : "");
 let expectedMods = null;     // every module after the inline checks, for the orchestrator to prove each ran once
-let curMod = null, lastAt = T0, modStartAt = null;   // (modStartAt: when curMod began, for the watchdog's ceiling)
+let curMod = null, lastAt = T0, modStartAt = null, inlineStartAt = null;   // (modStartAt: when curMod began, for the watchdog's ceiling)
 function check(name, ok, extra) {
   const now = Date.now();
   results.push({ name, ok, mod: curMod, s: (now - lastAt) / 1000 });
@@ -142,7 +148,7 @@ const harnessMain = async () => {
   let lastSignAt = Date.now();
   harnessTick = () => { lastSignAt = Date.now(); };
   const watchdog = setInterval(() => {
-    const line = SHARDING.stallVerdict({ now: Date.now(), lastSignAt, mod: curMod, modStartAt, lastCheck: results.length ? results[results.length - 1].name.slice(0, 120) : null });
+    const line = SHARDING.stallVerdict({ now: Date.now(), lastSignAt, mod: curMod, modStartAt, inlineStartAt, lastCheck: results.length ? results[results.length - 1].name.slice(0, 120) : null });
     if (!line) return;
     console.error(line);
     harnessTimes();
@@ -322,7 +328,7 @@ const harnessMain = async () => {
   }
 
   // (v177) the inline checks are shard 0's, in their order, one page reused as before
-  inlinePhase = true;
+  inlinePhase = true; inlineStartAt = Date.now();   // (the watchdog's INLINE_CEILING_MIN counts from here)
   // (SPEED) HARNESS_ONLY=a_checks,b_checks[,inline]: those modules (and the inline checks only if named) -- a subset
   // for MEASURING (the shard count, C3), weakening by definition (harness_shards.js SWITCHES): never a shipping run
   const ONLY = process.env.HARNESS_ONLY ? new Set(process.env.HARNESS_ONLY.split(",").map(x => x.trim()).filter(Boolean)) : null;
@@ -6104,7 +6110,7 @@ const harnessMain = async () => {
   }
 
   }
-  inlinePhase = false;
+  inlinePhase = false; inlineStartAt = null;
   // (with SHARD 0 of 1, SHARDS === 1: the serial run, everything in its old order)
 
   // Every module after the inline checks, in order. Serial (HARNESS_SHARDS=1) they run in this order;

@@ -81,5 +81,43 @@ run_case "k-max-steps"                      "230 231 232 233 234 235 236 237 238
 # and where the server is (two connections: the walk's, refused, and one read of the rev after a pause)
 export FAKE_REFUSE_AT=1; WANT_CONNS=2; WANT_SAYS="one ssh session failed or was cut before its result (rollback.txt) (the server now on 0248000)"
 run_case "j-connection-refused"             "242 243 244 245 246 247 248"  248      246   242        0       248
+
+# (v261) THE NIGHT'S WALL-CLOCK LIMIT (scripts/nightly.sh NIGHTLY_MAX_H), dry: nightly.sh itself, as it stands, in a
+# throwaway clone with its own test lock (LP_TESTLOCK_PATH) and a "harness" that never ends and has a child of its own
+# (NIGHTLY_HARNESS_CMD), under a limit of 3 s (NIGHTLY_MAX_S). It must: stop inside the limit and a kill's grace, leave
+# neither the step nor its child alive, write LATEST "FAIL ... timed out", free the lock, and ask the server nothing
+# (no connection: nothing rolled back, the record not written).
+limit_case() {
+  local W="$TMP/limit"; mkdir -p "$W/o/scripts" "$W/srv"; : > "$W/srv/calls"
+  cat > "$W/o/scripts/slow.sh" <<'SLOW'
+#!/usr/bin/env bash
+sleep 300 & echo $! > "$SLOW_PIDS.child"
+echo $$ > "$SLOW_PIDS.step"
+wait
+SLOW
+  ( cd "$W/o" && git init -q -b main . && git add -A && git -c user.name=dry -c user.email=dry@example.invalid commit -q -m dry ) || { echo "WRONG l-wall-clock-limit: no throwaway repo"; BAD=1; return; }
+  git clone -q "$W/o" "$W/FlightSim" && mkdir -p "$W/FlightSim/scripts"
+  cp "$REPO/scripts/nightly.sh" "$REPO/scripts/nightly_rollback.sh" "$REPO/scripts/testlock.js" "$W/FlightSim/scripts/"
+  local t0; t0=$(date +%s)
+  FAKE_SRV="$W/srv" SLOW_PIDS="$W/pid" LP_TESTLOCK_PATH="$W/lock.json" NIGHTLY_MAX_S=3 NIGHTLY_HARNESS_CMD="bash scripts/slow.sh" \
+    bash "$W/FlightSim/scripts/nightly.sh" > "$W/out.txt" 2>&1; local code=$?
+  local took=$(( $(date +%s) - t0 )) latest; latest=$(cat "$W/FlightSim/evidence/nightly/LATEST" 2>/dev/null)
+  sleep 1
+  local alive=0 f; for f in "$W/pid.step" "$W/pid.child"; do [[ -s "$f" ]] && kill -0 "$(cat "$f")" 2>/dev/null && alive=$((alive + 1)); done
+  local lock; lock=$(LP_TESTLOCK_PATH="$W/lock.json" node "$W/FlightSim/scripts/testlock.js" status 2>&1 | head -1)
+  local conns; conns=$(grep -c . "$W/srv/calls")
+  local ok=OK
+  [[ $code -eq 124 && $took -le 20 && -s "$W/pid.step" && -s "$W/pid.child" && $alive -eq 0 && "$latest" == "FAIL "*"timed out"*"nothing rolled back"* && "$lock" == free* \
+     && $conns -eq 0 && ! -e "$W/FlightSim/evidence/nightly/deployed-at-last-run" && ! -e "$W/FlightSim/evidence/nightly/last-good" ]] || { ok=WRONG; BAD=1; }
+  echo "$ok  l-wall-clock-limit: nightly.sh under a 3 s limit with a harness that never ends: exit $code (want 124) after $took s, $alive of its 2 processes left alive (want 0), the lock: $lock, $conns ssh connection(s) (want 0); LATEST: \"$latest\""
+  # ... and a night that ends in time goes through the same `step`s untouched: both steps run, exit 0, LATEST says PASS,
+  # the lock is free (NIGHTLY_NO_ROLLBACK: judge only, the server is asked nothing)
+  FAKE_SRV="$W/srv" LP_TESTLOCK_PATH="$W/lock.json" NIGHTLY_NO_ROLLBACK=1 NIGHTLY_HARNESS_CMD="touch $W/ran.harness" NIGHTLY_SWEEP_CMD="touch $W/ran.sweep" \
+    bash "$W/FlightSim/scripts/nightly.sh" > "$W/out2.txt" 2>&1; code=$?
+  latest=$(cat "$W/FlightSim/evidence/nightly/LATEST" 2>/dev/null); lock=$(LP_TESTLOCK_PATH="$W/lock.json" node "$W/FlightSim/scripts/testlock.js" status 2>&1 | head -1)
+  ok=OK; [[ $code -eq 0 && -e "$W/ran.harness" && -e "$W/ran.sweep" && "$latest" == "PASS "* && "$lock" == free* && $(grep -c . "$W/srv/calls") -eq 0 ]] || { ok=WRONG; BAD=1; }
+  echo "$ok  m-inside-the-limit: the same nightly.sh with a harness and a sweep that end: exit $code (want 0), the lock: ${lock%% *}; LATEST: \"${latest:0:60}...\""
+}
+limit_case
 [[ $BAD -eq 0 ]] && echo "dry run: all cases right" || echo "dry run: WRONG"
 exit $BAD

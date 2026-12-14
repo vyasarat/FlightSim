@@ -193,16 +193,20 @@ const switchesLine = set => set.map(x => `${x.k}=${x.v}${x.weak ? " (WEAKENING: 
 //                       those works through hundreds of page calls, every one of which came back.
 //   MODULE_CEILING_MIN  a module still running this long after it started is stopped whatever it says: one that
 //                       beats, or polls its page, for ever must still die. (The dearest module, shuttle_apron, is 25
-//                       minutes in a shard on a quiet night; three times that is 75.) The inline checks are not a
-//                       module and have no ceiling: the stall line alone holds them.
+//                       minutes in a shard on a quiet night; three times that is 75.)
+//   INLINE_CEILING_MIN  the inline checks (headless_test.js's own, before the modules: shard 0's) are stopped this long
+//                       after they began, whatever they say, as a module is. (The whole serial harness, inline checks
+//                       and every module, is about an hour on a quiet night; the inline checks are a part of it.)
 // It returns null (alive) or the line to print, which always starts `HARNESS STALLED` (the verdict reads that).
-const STALL_MIN = 20, MODULE_CEILING_MIN = 90;
-function stallVerdict({ now, lastSignAt, mod, modStartAt, lastCheck }) {
+const STALL_MIN = 20, MODULE_CEILING_MIN = 90, INLINE_CEILING_MIN = 120;
+function stallVerdict({ now, lastSignAt, mod, modStartAt, inlineStartAt, lastCheck }) {
   const last = lastCheck || "(none)";
   if (now - lastSignAt >= STALL_MIN * 60000)
     return `HARNESS STALLED: no sign of life (a check, a BEAT, a page call that came back) for ${STALL_MIN} minutes${mod ? " in " + mod : ""}; the last check was: ${last}`;
   if (mod && modStartAt != null && now - modStartAt >= MODULE_CEILING_MIN * 60000)
     return `HARNESS STALLED: ${mod} has run past its ceiling of ${MODULE_CEILING_MIN} minutes (still showing signs of life: stopped all the same); the last check was: ${last}`;
+  if (inlineStartAt != null && now - inlineStartAt >= INLINE_CEILING_MIN * 60000)
+    return `HARNESS STALLED: the inline checks have run past their ceiling of ${INLINE_CEILING_MIN} minutes (still showing signs of life: stopped all the same); the last check was: ${last}`;
   return null;
 }
 
@@ -293,8 +297,12 @@ function selftest() {
     { now: MODULE_CEILING_MIN * M, lastSignAt: MODULE_CEILING_MIN * M - 1000, mod: "x_checks", modStartAt: 0 }, /x_checks has run past its ceiling/);
   sv("a minute short of its ceiling, still beating, it is alive",
     { now: (MODULE_CEILING_MIN - 1) * M, lastSignAt: (MODULE_CEILING_MIN - 1) * M - 1000, mod: "x_checks", modStartAt: 0 }, "alive");
-  sv("the inline checks (no module) have no ceiling: three hours in, a check a minute ago, alive",
-    { now: 180 * M, lastSignAt: 179 * M, mod: null, modStartAt: null }, "alive");
+  sv("the modules after the inline checks (no module running, the inline phase over): three hours in, a check a minute ago, alive",
+    { now: 180 * M, lastSignAt: 179 * M, mod: null, modStartAt: null, inlineStartAt: null }, "alive");
+  sv("the inline checks are stopped at INLINE_CEILING_MIN, a check a second ago all the same",
+    { now: (5 + INLINE_CEILING_MIN) * M, lastSignAt: (5 + INLINE_CEILING_MIN) * M - 1000, mod: null, modStartAt: null, inlineStartAt: 5 * M }, /the inline checks have run past their ceiling/);
+  sv("... and a minute short of it, alive -- with a module of theirs (the picture comparison) running too",
+    { now: (4 + INLINE_CEILING_MIN) * M, lastSignAt: (4 + INLINE_CEILING_MIN) * M - 1000, mod: "visual_checks", modStartAt: (INLINE_CEILING_MIN - 2) * M, inlineStartAt: 5 * M }, "alive");
   sv("the inline checks stall like anything else",
     { now: 180 * M, lastSignAt: (180 - STALL_MIN) * M, mod: null, modStartAt: null }, /no sign of life/);
   run("a shard stopped at a module's ceiling is red (the line the watchdog prints is one the verdict reads)",
@@ -307,7 +315,8 @@ function selftest() {
     const ok = /harnessTick\(\);/.test(body("check")) && /harnessTick\(\);/.test(body("beat"))
       && /harnessTick = \(\) => \{ lastSignAt = Date\.now\(\); \};/.test(src)
       && /page\.evaluate = async \(\.\.\.a\) => \{ const r = await ev\(\.\.\.a\); harnessTick\(\); return r; \};/.test(src)
-      && /SHARDING\.stallVerdict\(\{ now: Date\.now\(\), lastSignAt, mod: curMod, modStartAt,/.test(src);
+      && /SHARDING\.stallVerdict\(\{ now: Date\.now\(\), lastSignAt, mod: curMod, modStartAt, inlineStartAt,/.test(src)
+      && /inlinePhase = true; inlineStartAt = Date\.now\(\);/.test(src) && /inlinePhase = false; inlineStartAt = null;/.test(src);
     cases.push({ label: "headless_test.js: a check, a BEAT and a page call that came back each feed the watchdog's clock, and the watchdog asks stallVerdict with the module and when it started", ok, code: ok ? 0 : "the wiring is not as the test reads it", problems: [] });
   }
   return cases;
@@ -388,4 +397,4 @@ if (require.main === module && process.argv.includes("--selftest")) (async () =>
   process.exit(cases.every(c => c.ok) ? 0 : 1);
 })();
 
-module.exports = { STALL_MIN, MODULE_CEILING_MIN, stallVerdict, SWITCHES, switchesSet, switchesLine, COST, DEFAULT, SOLO, PERF_PARTS, BASE_PORT, order, claim, orchestrate, verdict, selftest, selftestGuard, guardModule };
+module.exports = { STALL_MIN, MODULE_CEILING_MIN, INLINE_CEILING_MIN, stallVerdict, SWITCHES, switchesSet, switchesLine, COST, DEFAULT, SOLO, PERF_PARTS, BASE_PORT, order, claim, orchestrate, verdict, selftest, selftestGuard, guardModule };

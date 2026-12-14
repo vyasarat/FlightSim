@@ -32,6 +32,7 @@
 //        to fail only as the real scene compiles it, the frame after the first that DREW the look undoes the swap.
 //        Either way New York is city.js's own meshes, in the scene, drawn (its picture the old city's) and as solid
 //        as ever, and no page error but three.js's own shader log. What keeping the old city for that undo costs.
+//   LC16 (v261) measuring his vehicle for the fade writes nothing to it (=writes: Box3.setFromObject again)
 // Proved red (v261): =noprobe (the probe's answer ignored: LC15's first), =nolate (the second question never asked:
 // LC15's second), =underhim (the rule before v261, `not late, or the picker`: LC11).
 // Proved red: LOOKCITY_PLANT=noparam (lookcity.js and city.js's hook served with the param's test forced true: LC1),
@@ -281,7 +282,8 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
     return off;
   };
   const serveLook = [["lookcity.js", src => (PLANT === "nofade" || PLANT === "signal" ? src.replace("if (dd < lcFadeR", "if (false && dd < lcFadeR")
-    : PLANT === "stream" ? src.replace("vkQuiet(0, () => lcBuild(c, lcParse(buf)))", "lcBuild(c, lcParse(buf))") : src) + COUNT]];
+    : PLANT === "stream" ? src.replace("vkQuiet(0, () => lcBuild(c, lcParse(buf)))", "lcBuild(c, lcParse(buf))")
+    : PLANT === "writes" ? src.replace("lcMeasure(vm, lcBox).getSize(lcSize)", "lcBox.setFromObject(vm).getSize(lcSize)") : src) + COUNT]];
 
   // ================================ without the param =================================================================
   const A = await open(newPage, 1024, 768, "?look=old", { serve: serveNo });
@@ -604,6 +606,32 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
     console.log(`INFO  LC15 the old city kept for the undo: ${(k.kept / 1048576).toFixed(2)} MB of arrays (its GPU buffers are freed); the look's programs in the scene: ${k.look}`);
     check(`LC15: ... and on a device that links it nothing is undone -- after frames drawn high over the city and on the street the look is still on, each of its programs asked; the old city kept for the undo is arrays only, under ${KEPT_MAX / 1e6} MB`,
       k.state === "ready" && k.undo === "function" && k.kept > 0 && k.kept < KEPT_MAX && k.look >= 2, J(k));
+  }
+
+  // ---- LC16 (v261): measuring his vehicle writes nothing to it ----
+  // v260 measured it with Box3.setFromObject, which rewrites every part's matrixWorld and gives every geometry a
+  // boundingBox, every TUNE.lookCity.fadeEvery frames, anywhere in the world. On frames that are not drawn (the
+  // harness's) a hidden body's matrices are otherwise left alone, so three checks that cast rays at his vehicle read a
+  // different body: race_checks' start lamps from his seat ("blocked by Object_9@1.3": his own hidden body), track_checks'
+  // fork signs (0.65 -> 0.47 s). Here: every part's matrixWorld is set to a mark and every geometry's boundingBox
+  // cleared; after the look's own update has measured him twice over, each is as it was left.
+  {
+    const w = await B.page.evaluate(() => {
+      const L = window.__lp, T = TUNE.lookCity, parts = [], geos = new Set();
+      L.api.setVehicle("car"); L.api.spawnAt(0, 0); L.api.skipScreens();
+      const car = L.vehicleModel;
+      car.traverse(o => { parts.push(o); if (o.geometry) geos.add(o.geometry); });
+      for (const o of parts) o.matrixWorld.elements[12] = 12345.5;
+      for (const g of geos) g.boundingBox = null;
+      const r0 = lookCity.fadeR; lookCity.fadeR = -1; lookCity.fadeT = 0;
+      for (let i = 0; i < T.fadeEvery * 2 + 2; i++) lookCityUpdate(1 / 60);
+      const o = { parts: parts.length, geos: geos.size, state: lookCity.state, measured: lookCity.fadeR > 0, fadeR: +lookCity.fadeR.toFixed(2), was: +r0.toFixed(2),
+        moved: parts.filter(p => p.matrixWorld.elements[12] !== 12345.5).length, boxed: [...geos].filter(g => g.boundingBox !== null).length };
+      car.updateMatrixWorld(true);
+      return o;
+    });
+    check("LC16: measuring his vehicle for the fade's tube writes nothing to it -- every part's world matrix marked and every geometry's bounding box cleared, the look's update run through two measurements: the tube is measured, and not one matrix or box of his vehicle was written",
+      w.state === "ready" && w.parts > 3 && w.geos > 0 && w.measured && w.moved === 0 && w.boxed === 0, J(w));
   }
 
   // ---- LC13: the fade's tube is as wide as his vehicle ----

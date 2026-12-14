@@ -627,7 +627,7 @@ function lookCityUpdate(dt) {
   const vm = typeof window !== "undefined" && window.__lp && window.__lp.vehicleModel;
   if (lookCity.fadeT <= 0 && vm) {
     lookCity.fadeT = T.fadeEvery;
-    const sz = lcBox.setFromObject(vm).getSize(lcSize);
+    const sz = lcMeasure(vm, lcBox).getSize(lcSize);
     const r = isFinite(sz.x) ? Math.max(T.fadeSpan * 0.5 * Math.max(sz.x, sz.z), sz.y) : 0;
     lookCity.fadeR = Math.min(T.fadeMax, Math.max(T.fadeR, r));
   }
@@ -638,6 +638,32 @@ function lookCityUpdate(dt) {
   for (const m of lookCity.shadow) m.visible = !c.far;
 }
 const lcBox = new THREE.Box3(), lcSize = new THREE.Vector3();
+// (v261) his vehicle's world box, READ ONLY. v260 asked Box3.setFromObject, which WRITES: every part's matrixWorld
+// (updateWorldMatrix) and every geometry's boundingBox -- on every thirtieth frame, everywhere in the world, to a
+// vehicle this file does not own. A frame that is not drawn leaves a hidden body's matrices where they were, and
+// three checks that cast rays at his vehicle (the start lamps from his seat, the toy track's fork signs) read a body
+// that had been moved under them. So: the matrices are composed here, from the top of the scene down, into this
+// file's own; a geometry's box is worked out once and kept here. Nothing of the vehicle is written.
+const lcMats = [], lcLocal = new THREE.Matrix4(), lcGeoBox = new WeakMap(), lcPartBox = new THREE.Box3();
+function lcLocalOf(o, m) { return o.matrixAutoUpdate ? m.compose(o.position, o.quaternion, o.scale) : m.copy(o.matrix); }
+function lcMeasure(vm, box) {
+  const root = lcMats[0] || (lcMats[0] = new THREE.Matrix4());
+  root.identity();
+  for (let q = vm.parent; q; q = q.parent) root.premultiply(lcLocalOf(q, lcLocal));
+  box.makeEmpty();
+  lcMeasureWalk(vm, root, 1, box);
+  return box;
+}
+function lcMeasureWalk(o, pm, depth, box) {
+  const m = lcLocalOf(o, lcMats[depth] || (lcMats[depth] = new THREE.Matrix4())).premultiply(pm);
+  const g = o.geometry;
+  if (g && g.attributes && g.attributes.position) {
+    let b = lcGeoBox.get(g);
+    if (!b) lcGeoBox.set(g, b = new THREE.Box3().setFromBufferAttribute(g.attributes.position));
+    box.union(lcPartBox.copy(b).applyMatrix4(m));
+  }
+  for (const ch of o.children) lcMeasureWalk(ch, m, depth + 1, box);
+}
 
 // main.js artReady (the harness's and the bench's wait; nothing in his game calls it): a page is whole when New York's
 // look is ready, failed, or late

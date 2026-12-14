@@ -1257,6 +1257,8 @@ if (next.length) console.log("\nnext:\n- " + next.join("\n- "));
 // It prints its tier, its wall time and that the nightly run (the full tier) is the full judge.
 if (flag("run") && !fails.length) {
   if (!process.env.CHROME_HEADLESS_SHELL) { console.error("\n--run needs CHROME_HEADLESS_SHELL and NODE_PATH, as the harness does"); process.exit(1); }
+  // (v261) UPDATE_VISUAL writes the picture baseline and makes no check: here it would pass visual_checks unseen
+  if (process.env.UPDATE_VISUAL) { console.error("\n--run refuses UPDATE_VISUAL: it writes the picture baseline and checks nothing. It is for the narrow run only: UPDATE_VISUAL=1 node scripts/run_module.js visual_checks"); process.exit(1); }
   // (2026-12-13) one browser job at a time: the test lock, held for the whole fast tier (its run_module workers run under it)
   require("./testlock.js").acquire("gate --run");
   const SH = require("./harness_shards.js");
