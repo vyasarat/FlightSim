@@ -27,7 +27,8 @@ and dissolves round the line from the camera to whatever he is in (wider for a w
 frame waits for it (up to 8 s, then he starts in the old city and the swap waits for the picker, never under him).
 Without WebGL2, with a bad or missing file, or on any error, New York stays exactly as it was. Cost in the busiest
 views: at most +20 draw calls and +150k triangles a frame. `?look=old` shows the city as it was (the checks' and
-the pictures' "before"). Checks: `scripts/lookcity_checks.js` (LC1-LC14). Pictures: `node scripts/lookcity_renders.js`.
+the pictures' "before"). Checks: `scripts/lookcity_checks.js` (LC1-LC14). Pictures: `node scripts/lookcity_renders.js`. The nightly's picture baseline moves with it (`scripts/visual_baseline.json`, regenerated and looked at): `ny-skyline-chase` (the look's blocks under the plane) and `rocket-pad` (New York's far skyline behind the pad); `night-skyline`, `runway-ny-cockpit` and the other four scenes kept their hashes. The signals were measured against the old city at the same moment of their cycle (LC7, judged at 90% from his chase camera): they stand out 97 to 100% as much, with nothing added to the lamps.
+
 ## v259 (2026-12-13): the sea looks like water (and the rest of the new look waits behind `?look=new`)
 
 The parent: the game "looks cheap" next to browser games an AI builds in an hour, "this is more about quality", and:

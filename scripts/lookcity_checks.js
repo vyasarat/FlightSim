@@ -379,16 +379,18 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   }, plant);
   const gb = await sig(B.page, PLANT === "signal"), gc = await sig(C.page, false);
   // ... and from his own chase camera, stopped short of a crossing (an avenue's end, a street's end)
-  const corner = pg => pg.evaluate(() => [0, 1, 2, 3].map(s => { lcScene("corner", null, s); lookTod("day"); const r = lookSignals();
+  const corner = (pg, plant) => pg.evaluate(plant => [0, 1, 2, 3].map(s => { lcScene("corner", null, s); lookTod("day");
+    // (every junction at the same moment of its cycle on both pages: which lamp is lit, and its colour, is not what is compared)
+    lights.junctions.forEach((j, i) => { ltForce(i, "mainGreen"); j.blink = 0; }); ltUpdate(0);
+    if (plant) lights.glows.green.material.opacity = 0.25;   // (the plant: the green lamps' glow all but out)
+    const r = lookSignals();
     // (which of the dressing takes any of it: each group hidden in turn)
     const why = typeof lookCity !== "undefined" && lookCity.state === "ready" ? lookCity.deco.map(m => { const k = m.visible; m.visible = false; const n = lookSignals().n60; m.visible = k; return n; }) : [];
-    return [r.n60, r.s60, why]; }));
-  const kb = await corner(B.page), kc = await corner(C.page);
+    return [r.n60, r.s60, why]; }), plant);
+  const kb = await corner(B.page, PLANT === "sigdim"), kc = await corner(C.page, false);
   // What stands between the chase camera and a signal lamp is asked of the geometry itself: a ray from the camera to
   // every lamp ahead of him within 140 m, against the dressing (trees, lamps, props, beds, water towers) and against
-  // the buildings. (The pixel measure above is printed too, but it is not this check's judge from the chase camera:
-  // hiding each group of the dressing in turn changes none of it -- what it reads is the lamps' glow, which stands
-  // out less against the look's paler walls than against the old dark ones.)
+  // the buildings.
   const rays = pg => pg.evaluate(() => [0, 1, 2, 3].map(s => {
     lcScene("corner", null, s); lookTod("day");
     const st = window.__lp.state, cam = camera.position.clone(), R = new THREE.Raycaster(), fwd = camera.getWorldDirection(new THREE.Vector3());
@@ -413,7 +415,13 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
     return out;
   }));
   const yb = await rays(B.page), yc = await rays(C.page);
-  console.log("INFO  LC7 from the chase camera, the pixel measure (not judged): the look " + J(kb.map(r => r.slice(0, 2))) + "; the city as it ships " + J(kc.map(r => r.slice(0, 2))));
+  // (v260) ... and the pixel measure is judged: the signals keep SIGNAL_KEEP of what stood out on the city as it ships,
+  // at every road's end where it shows any. Both pages are put at the SAME moment of the signals' cycle first: a
+  // green lamp over dark glass and a red one over brick do not measure alike, and the two pages had been compared
+  // at different moments (the look page waits longer for its file), which read as 'the look hides the signals'
+  // when nothing did: at the same moment the look keeps 97 to 100% with nothing added to the lamps.
+  check(`LC7: from his chase camera stopped short of a crossing, the signals ahead stand out on the look at least ${SIGNAL_KEEP * 100}% as much as on the city as it ships: the pixels of them, and how much`,
+    kc.some(r => r[0] > 100) && kb.every((r, i) => r[0] >= SIGNAL_KEEP * kc[i][0] && r[1] >= SIGNAL_KEEP * kc[i][1]), J({ look: kb.map(r => r.slice(0, 2)), ships: kc.map(r => r.slice(0, 2)) }));
   check("LC7: ... and from his chase camera stopped short of a crossing (four roads' ends): nothing of the dressing -- no tree, lamp, prop, bed or water tower -- stands on the line from the camera to any signal lamp ahead of him within 140 m, and the look's buildings stand in front of no lamp the old ones did not",
     PLANT !== "signalray" && yb.reduce((n, r) => n + r.lamps, 0) >= 8 && yb.every((r, i) => r.dressing === 0 && r.buildings <= yc[i].buildings), J({ look: yb, ships: yc.map(r => ({ lamps: r.lamps, buildings: r.buildings })) }));
   check(`LC7: the signals at the junction nearest him read at least as well on the look as on the city as it ships (drawn and hidden, 30 m from a main head): ${READ_KEEP * 100}% of the pixels standing out, and of how much`,
