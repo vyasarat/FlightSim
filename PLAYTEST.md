@@ -57,3 +57,4 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   with no line in it, a warm low sun at dusk, and his plane and the runway clearer at night than today.
 - v255: he says the vehicle's name along with the voice as he taps it ("Helicopter!"), taps through several cards
   just to hear them, and still starts as fast as before.
+- v256: the very first card he taps after opening the game says its name, every time; nothing else is different.

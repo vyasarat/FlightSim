@@ -70,10 +70,21 @@
 // cutFade; a step line cut is said again, as behind the picker) and starts at once; a mission's name cuts a pick the same
 // way; nothing queues. A pick is the one line that plays BEHIND the cards (the next screen comes up under it) and on into
 // the game, in or out of the shuttle: only a newer tap, a bang, the page hidden or the voice off cut it (voPickCuts); an
-// act's lines wait for it to end, as for any line. THE FILES: fetched as the page loads (no audio context needed),
-// decoded the moment one exists (his first touch) and kept, small, for the session (vo.pickBufs). A pick not decoded (or
-// the audio not yet running) at its tap waits (vo.pickWant, one only: the newest) and is said the frame it can be, if
-// within pickLate of the tap; else dropped.
+// act's lines wait for it to end, as for any line.
+// (v256; the parent, 2026-12-13: "download and decode all of them while the game is loading, before his first touch, so
+// the only thing waiting on the touch is permission to play") THE PICKER'S FILES are fetched AND DECODED as the page
+// loads, all 23, before any touch, and kept, small, for the session (vo.pickBufs). The decode runs in a load-time
+// decoder of its own (voPickLoadCtx: an OfflineAudioContext, which makes no sound and so needs no touch) -- NOT in the
+// game's audio context: audio.js still makes and resumes that on his first touch, exactly as before, for everything.
+// Where that context then runs at another rate than TUNE.voice.pickRate, each line is decoded once more in it (till
+// then the first decode plays, resampled). A fetch or a decode that fails is tried pickRetry more time(s), then left.
+// Every later launch has the files from the service worker's cache (sw.js ASSETS, the very URL voPickUrl asks for;
+// voice_checks VP11) -- never add a query or a fetch option to that request.
+// A NAME NOT READY AT ITS TAP (not decoded, or the audio not yet running) waits (vo.pickWant, one only: the newest)
+// and is said the frame it can be, WITH NO TIME LIMIT, WHILE HE IS STILL ON THE PICKER (menuOpen). Once he has left
+// the picker (the game started) a name not decoded is dropped that frame: it never arrives late over the game. One
+// decoded and waiting only for the audio to run (his first touch) is said over the start if the audio runs within
+// pickUnlock of the tap. The page hidden drops whatever waits (the clock stands still while hidden). voPickWaits.
 // ---------------------------------------------------------------------------
 const VO = TUNE.voice;
 // each act: its folder, its rows' lines by KEY (the number in VOICE.md: stepN and hintN; { home, boost } by his choice),
@@ -162,7 +173,10 @@ const vo = {
   audioFree: 0,           // the audio clock's time the last line stops
   duck: 1,
   seq: 0, log: [], drops: [],
-  pickBytes: {}, pickBufs: {}, pickWant: null,   // (v255) the picker's lines: fetched, decoded; the one tap waiting to be said
+  // (v255, v256) the picker's lines: each one's bytes (kept: a second decode needs them) and its decoded line; the ones
+  // being decoded, how often each failed, the ones decoded in the game's own context; the load-time decoder (undefined:
+  // not asked for yet; null: this browser has none); the one tap waiting to be said ({ id, file, t })
+  pickBytes: {}, pickBufs: {}, pickBusy: {}, pickFails: {}, pickLive: {}, pickCtx: undefined, pickWant: null,
 };
 
 // ---- the files ----------------------------------------------------------------------------------------------
@@ -206,20 +220,52 @@ function voLoadFrame() {
     : typeof shmDefault === "function" ? shmDefault() : null;
   if (want && VO_ACTS[want] && want !== vo.actKey) voLoadAct(want);
 }
-// (v255) the picker's lines: fetched as the page loads, decoded once the audio context exists (his first touch), kept
+// (v256) THE PICKER'S LINES, READY BEFORE HIS FIRST TOUCH: fetched as the page loads (from the service worker's cache
+// on every launch after the first: each is in sw.js ASSETS under exactly this URL, voice_checks VP11) and DECODED then
+// too, in a load-time decoder of their own (an OfflineAudioContext: it makes no sound, so it needs no touch) -- never in
+// the game's audio context, which is still made and resumed on his first touch exactly as before (audio.js). A decoded
+// line is plain samples and plays in any context. A fetch or a decode that fails is tried pickRetry more time(s), then
+// left: nothing waits on it.
+function voPickUrl(f) { return VO.dir + f + ".mp3"; }
 function voPickFetch() {
   if (typeof fetch !== "function") return;
-  for (const f of VO_PICK_FILES) {
-    fetch(VO.dir + f + ".mp3").then(r => (r.ok ? r.arrayBuffer() : null)).then(ab => { if (ab) { vo.pickBytes[f] = ab; voPickDecode(); } else vo.failed++; }).catch(() => { vo.failed++; });
-  }
+  const get = (f, left) => {
+    const again = () => { if (left > 0) get(f, left - 1); else vo.failed++; };
+    fetch(voPickUrl(f)).then(r => (r.ok ? r.arrayBuffer() : null)).then(ab => { if (ab) { vo.pickBytes[f] = ab; voPickDecode(); } else again(); }).catch(again);
+  };
+  for (const f of VO_PICK_FILES) get(f, VO.pickRetry);
 }
+function voPickLoadCtx() {
+  if (vo.pickCtx === undefined) {
+    vo.pickCtx = null;
+    try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (OC) vo.pickCtx = new OC(1, 1, VO.pickRate); } catch (e) {}
+  }
+  return vo.pickCtx;
+}
+// whatever is fetched and wants decoding, decoded: in the game's context once it exists, till then in the load-time one
+// (a browser with neither yet: at his first touch, as v255 did). Wanted: a line not decoded (with a try left), and --
+// once the game's context exists -- a line decoded at another rate than it runs at, ONCE (till that is done the first
+// decode plays, resampled). Called as each file arrives, every frame and at every card's tap.
 function voPickDecode() {
-  if (!voCanLoad()) return;
-  for (const f of Object.keys(vo.pickBytes)) {
-    const ab = vo.pickBytes[f]; delete vo.pickBytes[f];
-    // (the callback form: older iPad Safari's decodeAudioData returns no promise)
-    const p = audioCtx.decodeAudioData(ab, b => { vo.pickBufs[f] = b; }, () => { vo.failed++; });
-    if (p && p.catch) p.catch(() => {});
+  const live = voCanLoad() ? audioCtx : null, ctx = live || voPickLoadCtx();
+  if (!ctx) return;
+  for (const f of VO_PICK_FILES) {
+    const ab = vo.pickBytes[f], b = vo.pickBufs[f];
+    if (!ab || vo.pickBusy[f]) continue;
+    const first = !b && (vo.pickFails[f] || 0) <= VO.pickRetry;
+    const again = !!b && !!live && !vo.pickLive[f] && b.sampleRate !== live.sampleRate;
+    if (!first && !again) continue;
+    vo.pickBusy[f] = true; if (live) vo.pickLive[f] = true;
+    let sync = true;
+    const done = (buf) => {
+      if (!vo.pickBusy[f]) return;
+      vo.pickBusy[f] = false;
+      if (buf) vo.pickBufs[f] = buf;
+      else { vo.failed++; vo.pickFails[f] = (vo.pickFails[f] || 0) + 1; if (!sync) voPickDecode(); }   // (its one more try, now)
+    };
+    // (the callback form: older iPad Safari's decodeAudioData returns no promise; a copy: decoding empties its bytes)
+    try { const p = ctx.decodeAudioData(ab.slice(0), x => done(x), () => done(null)); if (p && p.catch) p.catch(() => {}); } catch (e) { done(null); }
+    sync = false;
   }
 }
 // every file the act he is set for needs, decoded (its cheers among them; with the names)
@@ -295,7 +341,7 @@ function voCheerPick(m, i) {
 // ---- the name (input.js: the mission card's tap, after it closed the screen) ------------------------------------
 function voName(key) {
   if (vo.off || !VO_ACTS[key]) return false;
-  vo.pickWant = null;   // (v255) the newest tap wins: a picker line still waiting is not said
+  if (vo.pickWant) { voDrop(vo.pickWant.id, "newer"); vo.pickWant = null; }   // (v255) the newest tap wins: a picker line still waiting is not said
   voStop("name", false);
   const ok = voSay("name:" + key, "name", -1, "names/" + key);
   voDuckSet();
@@ -316,10 +362,10 @@ function voCard(kind, key) {
   if (vo.off || !VO_PICK[kind] || VO_PICK[kind].indexOf(key) < 0) return false;
   voPickDecode();
   const id = "pick:" + key, file = VO_PICK_DIR + key;
-  vo.pickWant = null;
+  if (vo.pickWant) { voDrop(vo.pickWant.id, "newer"); vo.pickWant = null; }   // the newest tap wins: one waits at most
   voStop("pick", true);   // the newest tap wins: whatever speaks is cut (a step line cut is said again)
   const ok = !!vo.pickBufs[file] && voCanSound() && voSay(id, "pick", -1, file);
-  if (!ok) vo.pickWant = { id, file, exp: vo.t + VO.pickLate };   // not ready: said the frame it is, if soon
+  if (!ok) vo.pickWant = { id, file, t: vo.t };   // not ready: said the frame it is (voPickFrame)
   voDuckSet();
   return ok;
 }
@@ -331,11 +377,24 @@ function voPickQuiet() {
   if (typeof document !== "undefined" && document.hidden) return "hidden";
   return "";
 }
-// every frame, first: the waiting pick said when it can be (or dropped, late); the pick speaking ended, or cut
+// (v256) the tap waiting to be said, and why it no longer is ("" while it still waits). ON THE PICKER (any of its
+// screens up) it waits as long as it takes -- for its decode or for the audio -- and is said the frame it can be. OFF
+// the picker (its tap started the game, or he put the cards away) a name not decoded is dropped at once: it never
+// arrives late over the game; one DECODED and waiting only for the audio to run (his first touch: the permission to
+// play is the one thing that waits on his finger) is still said if the audio runs within pickUnlock of the tap. The
+// page hidden drops it (the handler at the foot): the clock stands still while hidden, so nothing may wait across it.
+function voPickWaits(W) {
+  if (vo.off) return "off";
+  if (typeof menuOpen === "function" && menuOpen()) return "";
+  if (!vo.pickBufs[W.file]) return "left";
+  return vo.t > W.t + VO.pickUnlock ? "late" : "";
+}
+// every frame, first: the waiting pick said when it can be (or dropped); the pick speaking ended, or cut
 function voPickFrame() {
   const W = vo.pickWant;
   if (W) {
-    if (vo.off || vo.t > W.exp) { vo.pickWant = null; voDrop(W.id, vo.off ? "off" : "late"); }
+    const gone = voPickWaits(W);
+    if (gone) { vo.pickWant = null; voDrop(W.id, gone); }
     else if (vo.pickBufs[W.file] && voCanSound() && !voPickQuiet()) { vo.pickWant = null; voStop("pick", true); voSay(W.id, "pick", -1, W.file); voDuckSet(); }
   }
   const c = vo.cur;
@@ -400,7 +459,7 @@ function voLoose() {
 function voFrame(dt) {
   vo.t += dt;
   voLoadFrame();
-  voPickDecode();   // (v255) the picker's lines, the frame the audio context exists
+  voPickDecode();   // (v256) the picker's lines: a try left over, or the game's context just made (another rate: once more)
   voPickFrame();
   const m = voAct();
   if (m !== vo.m) { voStop("left", false, true); voBegin(m); }
@@ -487,6 +546,10 @@ function voState() {
            act: vo.m ? vo.m.key : null, actKey: vo.actKey, lines: vo.seq };
 }
 // the page hidden (the iPad's home button, the lock): quiet at once, not at the next frame (none runs while hidden)
-if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => { if (document.hidden && vo.cur) voStop("hidden", true); });
-// (v255) the picker's lines fetched as the page loads: his first card's tap only has to decode them
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  if (vo.pickWant) { voDrop(vo.pickWant.id, "hidden"); vo.pickWant = null; }   // (v256) a name still waiting is not said after
+  if (vo.cur) voStop("hidden", true);
+});
+// (v256) the picker's lines fetched AND decoded as the page loads: his first card's tap waits only for the audio to run
 if (typeof document !== "undefined") voPickFetch();
