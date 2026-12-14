@@ -118,6 +118,12 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- v256 (picker names decoded at load) law-review notes: a load-time decode that never calls back leaves pickBusy set, so
+  that name is silent for the session (v255 decoded live at first touch) -- give the load decode a time-out that hands
+  the file to the live context, and a check; a failed re-decode at the game's rate also counts in pickFails/vo.failed;
+  no check runs without OfflineAudioContext, or with a decodeAudioData that throws at once; a name waiting long on the
+  picker for the audio (not its decode) is said whenever the audio returns.
+
 - v255 (the picker's voice) law-review notes: leave_matrix's voiceMine accepts any pick line, not the card's own;
   voCard's voStop also clears a pending cheer (unreachable today); race-track cards are unvoiced. (Done in v256: the
   names decoded at load, a late name said when ready while still on the picker, the wait no longer on a clock that
