@@ -172,6 +172,7 @@ function shadowRadiusWanted() {
 }
 
 function updateSunRig() {
+  if (LOOK.isNew && lookMatShadow()) return;   // (v259) ?look=new: the box on HIM, sized to him (lookmat.js)
   const S = TUNE.light.shadow;
   const want = shadowRadiusWanted();
   if (Math.abs(want - shadowR) > 0.05) {
@@ -480,6 +481,7 @@ scene.add(waterMesh);
 // never reads as one sheet sliding past. Driven in updateWater below.
 let waterClock = 0;
 function updateWater(dt) {
+  if (!LOOK.isNew) lookMatFrame();   // (v259) the sea as his game now shows it (lookmat.js; TUNE.lookMat.live; `?look=old` is the sea before)
   if (!waterMesh.visible) return;
   waterClock += dt;
   const W = TUNE.water;

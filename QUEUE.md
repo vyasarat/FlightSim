@@ -118,6 +118,18 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- v259 (the new sea, live) review notes. Law: `waterSeen` latches on the second frame even if the sea was not drawn on
+  the first (relaunch in space), so the lit program's link is never checked -- latch only after a frame that drew it;
+  the whole shore bake plus two shader compiles land in one frame at first launch and after a far picker spawn
+  (measure on the iPad; spread the bake); the yacht gets the speedboat-sized shader wake under her hull AND keeps her
+  puffs (size it or drop one); `waterMesh.receiveShadow` is new (confirm wanted, costs a lookup per sea pixel); an
+  array allocated per frame for the lock's quads, and the lock water is now opaque; the shore texture stays stale
+  after a terrain change until he moves 320 m; no check renders the sea far from the origin or at a long clock.
+  Critic: a pale streak up mid-water in the shore frames could read as a sandbar; no wake visible in the harbour,
+  river and yacht frames (confirm he was moving); a white sliver under the right lock wall, dark dashes in the lock
+  basin at night; the night wake is grey-tan; from high the sea no longer sparkles; not rendered: portrait, with the
+  HUD, a buoy/ring close up, the seat view, the boat by the shore foam and in the lock, sea events, motion.
+
 - v256 (picker names decoded at load) law-review notes: a load-time decode that never calls back leaves pickBusy set, so
   that name is silent for the session (v255 decoded live at first touch) -- give the load decode a time-out that hands
   the file to the live context, and a check; a failed re-decode at the game's rate also counts in pickFails/vo.failed;
