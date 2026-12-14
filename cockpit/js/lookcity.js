@@ -7,7 +7,7 @@
 // the file): every wall a grid of real windows between piers and spandrels, a shopfront or a lobby at street level,
 // cornices, parapets, and a roof with something on it; pavement trees and lamps, and planted beds in the yards.
 //
-// WITHOUT THE PARAM NONE OF THIS RUNS: no fetch, no three.js object, no draw from the random stream. WITH it:
+// UNDER `?look=old` NONE OF THIS RUNS: no fetch, no three.js object, no draw from the random stream. Otherwise (his game):
 // - THE LOOK ONLY. The layout, every solid and every tier are citydata.js's, registered by city.js exactly as ever;
 //   his crashes, the streets, the traffic and the signals do not know this file exists. Everything added here (roof
 //   clutter, trees, lamps, beds) is drawn and is air: nothing is registered with solids.js.
@@ -27,6 +27,17 @@
 // - READABILITY: the trees, lamps and beds fade out (a dither) round the line from the camera to his vehicle
 //   (TUNE.lookCity.fadeR), so nothing added here ever stands between him and his car. Trees keep clear of the
 //   corners, where the signals stand (look_city.py CLEAR).
+// - WHEN (v261, one rule): the swap changes every building on his screen, so it happens only while the picker is open,
+//   or before the game's first frame out of the picker -- never under him while he drives or flies. A file that
+//   arrives after he has left the picker waits for the next time he opens it (lookCity.out).
+// - DOES THE SHADER LINK HERE? (v261; the sea's guard, lookmat.js.) A device that will not link the look's shader would
+//   draw no building and keep every solid: an invisible wall. So (1) before the swap each of the look's materials is
+//   drawn once into a 4-pixel target, the way the city will wear it (instanced or not), and the programs three.js made
+//   are asked whether they linked (lcProbe); (2) after every frame that DREW a mesh of the look, each of its programs
+//   not yet asked -- the real scene's own, with its lights, fog and shadows -- is asked once (lcLinked). A failure at
+//   either point gives him the city as city.js drew it, drawn and solid, for good (lookCity.undo: the swap undone).
+//   A lost context links nothing and is not the shader's fault. To undo after the swap, the old city's meshes are
+//   KEPT (their GPU buffers freed, their arrays held; lookCity.kept is the bytes, LC15 prints them).
 // Checks: scripts/lookcity_checks.js. Pictures: scripts/lookcity_renders.js.
 // ---------------------------------------------------------------------------
 // ON in his game (TUNE.lookCity.live) and under ?look=new; ?look=old is the switch that turns it off (the checks'
@@ -41,6 +52,9 @@ const lookCity = {
   waited: 0, late: false,             // seconds waited for the file; late: he has started in the city as it ships
   fadeR: 0, fadeT: 0, typeOf: [],
   buf: null, sets: null, deco: [], shadow: [], error: null,
+  out: false,                         // the game has run a frame out of the picker: from then on the swap waits for the picker
+  undo: null, kept: 0, drew: false, seen: null,   // the swap's undo and the bytes kept for it; a mesh of the look was drawn last frame; the programs already asked
+  forceBad: null, probing: false,     // lookcity_checks only: "probe" | "scene" breaks the shader there (LC15)
   uniforms: { lcCar: { value: new THREE.Vector3() }, lcFadeR: { value: 0 }, lcSkyGlow: { value: 0 }, lcLit: { value: new THREE.Vector3() },
               lcWarm: { value: new THREE.Color() }, lcBlind: { value: new THREE.Color() } },
 };
@@ -199,7 +213,10 @@ function lcOnBeforeCompile(shader) {
     .replace("#include <common>", "#include <common>\n" + LC_FRAG_PARS)
     .replace("#include <color_fragment>", LC_FRAG_COLOR)
     .replace("#include <specularmap_fragment>", "#include <specularmap_fragment>\nspecularStrength *= mix(0.1, 1.0, lcGlass);");
+  if (lcForced()) shader.fragmentShader += "\n#error lookcity_checks: the forced failure\n";
 }
+// (lookcity_checks LC15) the shader broken on purpose: in the probe ("probe"), or only as the real scene compiles it ("scene")
+function lcForced() { return lookCity.forceBad === "probe" || (lookCity.forceBad === "scene" && !lookCity.probing); }
 
 // the look's material: flat walls that take the building's tint, glass the shader works. defs: LC_MERGED (the far
 // mesh: the tint is a vertex attribute), LC_FADE (the street dressing: it fades round the line to his vehicle)
@@ -207,14 +224,55 @@ function lcMaterial(defs) {
   const m = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 50, specular: 0x4a525c });
   m.defines = Object.assign({}, defs || {});
   m.onBeforeCompile = lcOnBeforeCompile;
-  m.customProgramCacheKey = () => "lookcity:" + Object.keys(m.defines).join(",");
+  // (the forced failure has its own key, or three.js hands the material the good program it already has)
+  m.customProgramCacheKey = () => "lookcity:" + Object.keys(m.defines).join(",") + (lookCity.forceBad ? ":forced-" + lookCity.forceBad + (lookCity.probing ? "-probe" : "") : "");
   return m;
 }
 
-// THE SEA TAKES THE SKY (ART.md step 2.7's first part, under the param): at a glancing angle the water gives back the
-// sky's own colour there (the horizon's, far out; the top's, looking down), so the river by the city is the day's
-// colour and not one flat blue. The sea's own material, its shader extended once, before its first frame: no object,
-// no draw call. TUNE.lookCity.water is how much; with the new sky off (TUNE.look.sky.on false) it is none.
+// DOES IT LINK HERE, BEFORE THE CITY WEARS IT? Each [material, instanced?] drawn once into a 4-pixel target and the
+// programs three.js made for it asked whether they linked (lookmat.js lookMatWaterProbe, the same way). Called inside
+// vkQuiet (the scene, the meshes and the target each draw an id). The render target is put back whatever happens.
+function lcProbe(list) {
+  const gl = renderer.getContext(), had = new Set(renderer.info.programs || []);
+  const sc = new THREE.Scene(), cam = new THREE.Camera(), rt = new THREE.WebGLRenderTarget(4, 4);
+  const geo = lcGeometry({ pos: new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), nor: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    col: new Uint8Array(12).fill(255), att: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]) });
+  geo.setAttribute("lcTint", new THREE.BufferAttribute(new Float32Array(9).fill(1), 3));
+  const made = [];
+  for (const [mat, inst] of list) {
+    const m = inst ? new THREE.InstancedMesh(geo, mat, 1) : new THREE.Mesh(geo, mat);
+    if (inst) { m.setMatrixAt(0, cityM.identity()); m.setColorAt(0, cityCol.setHex(0xffffff)); }
+    m.frustumCulled = false; sc.add(m); made.push(m);
+  }
+  const prev = renderer.getRenderTarget(), err = console.error;
+  let ok = true;
+  lookCity.probing = true;
+  try {
+    console.error = () => {};   // (three.js prints the whole shader on a failure; the fallback is the answer)
+    renderer.setRenderTarget(rt); renderer.render(sc, cam);
+    for (const p of renderer.info.programs || []) if (!had.has(p) && p.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) ok = false;
+    if (gl.isContextLost && gl.isContextLost()) ok = true;   // (a lost context links nothing: not this shader's fault)
+  } catch (e) { ok = false; } finally {
+    lookCity.probing = false; console.error = err; renderer.setRenderTarget(prev);
+    rt.dispose(); geo.dispose(); for (const m of made) if (m.dispose) m.dispose();
+  }
+  return ok;
+}
+// The look's programs as the REAL scene compiled them (its lights, fog and shadows): each asked once whether it
+// linked. Called after a frame that drew a mesh of the look (lookCity.drew), so a program is there to ask.
+function lcLinked() {
+  const gl = renderer.getContext();
+  if (gl.isContextLost && gl.isContextLost()) return true;   // (not the shader's fault; its programs are asked when they are made again)
+  const seen = lookCity.seen || (lookCity.seen = new WeakSet());
+  let ok = true;
+  for (const p of renderer.info.programs || []) {
+    if (seen.has(p)) continue;
+    seen.add(p);
+    if (p.program && /lookcity:/.test(p.cacheKey || "") && gl.isProgram(p.program) && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) ok = false;
+  }
+  return ok;
+}
+function lcDrew() { lookCity.drew = true; }   // (every mesh of the look's onAfterRender: the main pass drew it)
 
 // ---- the file: a glTF binary read by hand (no loader: it makes no three.js object, so it draws nothing) ---------
 function lcParse(buf) {
@@ -472,6 +530,27 @@ function lcBuild(c, sets) {
   const GC = c.ground.geometry.attributes.color, GA = c.ground.geometry.attributes.artLayerA, oldCol = GC.array.slice();
   const typeOf = [];
   first.forEach((f, k) => { for (let v = 0; v < nvar[k]; v++) typeOf[f + v] = k; });
+  // the swap undone: New York exactly as city.js drew it (meshes, pavement, hooks), and the look's meshes let go.
+  // `late`: after frames have been drawn with the look (the far mesh shows by where he is now)
+  const restore = (late) => {
+    for (const m of fresh) g.remove(m);
+    for (const m of olds) g.add(m);
+    c.near = oldNear; c.farI = oldFarI; c.lod1 = oldLod;
+    c.lookKind = c.lookTint = c.nearDist = c.onAssign = undefined;
+    GC.array.set(oldCol); GC.needsUpdate = true;
+    if (late) oldLod.visible = !!c.far;
+    cityAssign(c);
+    for (const m of fresh) { m.geometry.dispose(); if (m.dispose) m.dispose(); }
+    for (const m of [mat, farMat, decoMat, shadowMat]) m.dispose();   // (and their programs: one that did not link is not kept)
+    lookCity.deco = []; lookCity.shadow = []; lookCity.undo = null; lookCity.kept = 0;
+  };
+  // (v261) does the shader link on this device? Asked before anything is swapped: if not, nothing was touched
+  if (typeof renderer !== "undefined" && !lcProbe([[mat, true], [farMat, false], [decoMat, false], [decoMat, true]])) {
+    for (const m of fresh) { m.geometry.dispose(); if (m.dispose) m.dispose(); }
+    for (const m of [mat, farMat, decoMat, shadowMat]) m.dispose();
+    throw new Error("lookcity: the look's shader did not link on this device (the probe)");
+  }
+  for (const m of fresh) if (m !== shadow) m.onAfterRender = lcDrew;
   try {
     // the pavement: the ground stays city.js's own mesh (the streets are his road); its sidewalks take the look's stone
     cityCol.setHex(T.palette.pavement);
@@ -484,17 +563,16 @@ function lcBuild(c, sets) {
     far.visible = !!c.far;
     cityAssign(c);   // the swap's last step
   } catch (e) {
-    for (const m of fresh) g.remove(m);
-    for (const m of olds) g.add(m);
-    c.near = oldNear; c.farI = oldFarI; c.lod1 = oldLod;
-    c.lookKind = c.lookTint = c.nearDist = c.onAssign = undefined;
-    GC.array.set(oldCol); GC.needsUpdate = true;
-    cityAssign(c);
-    for (const m of fresh) { m.geometry.dispose(); if (m.dispose) m.dispose(); }
+    restore(false);
     throw e;
   }
-  // only now is the old city let go: its geometry and its instance buffers
+  // only now is the old city let go -- from the GPU: its geometry's and its instances' buffers. The meshes and their
+  // arrays are KEPT (v261): if a program of the look turns out not to link in the real scene (lookCityUpdate), undo
+  // puts them back, and three.js uploads them again. (lookCity.kept: the bytes held for that.)
   for (const m of olds) { m.geometry.dispose(); if (m.dispose) m.dispose(); }
+  lookCity.undo = () => restore(true);
+  lookCity.kept = olds.reduce((n, m) => n + Object.values(m.geometry.attributes).reduce((a, t) => a + t.array.byteLength, 0) + (m.geometry.index ? m.geometry.index.array.byteLength : 0)
+    + (m.instanceMatrix ? m.instanceMatrix.array.byteLength : 0) + (m.instanceColor ? m.instanceColor.array.byteLength : 0), oldCol.byteLength);
   lookCity.shadow = [shadow];
   lookCity.deco = deco; lookCity.tris = tris; lookCity.sets = Object.keys(sets); lookCity.typeOf = typeOf;
   // the file's parsed arrays are in the meshes now: nothing the hooks keep alive holds them
@@ -511,11 +589,14 @@ function lookCityUpdate(dt) {
       // the shader needs WebGL2 (art.js artLoad's own guard): nothing is touched, the city stays as it ships
       lookCity.state = "failed"; lookCity.error = "no WebGL2"; lookCity.buf = null;
     } else {
-      // the game waits for the look (main.js artReady) up to waitS; past it he starts in the city as it ships, and
-      // the swap waits for the picker: never under him while he drives
+      // WHEN (the one rule): only while the picker is open, or before the game's first frame out of the picker --
+      // never under him while he drives or flies. (`late`: main.js artReady -- the harness's and the bench's wait
+      // for a page to be whole; nothing in his game calls it -- stops waiting for the file after waitS.)
       lookCity.waited += dt || 0;
       if (lookCity.waited > T.waitS) lookCity.late = true;
-      const may = !lookCity.late || (typeof menuOpen === "function" && menuOpen());
+      const open = typeof menuOpen === "function" && menuOpen();
+      if (!open && dt > 0) lookCity.out = true;
+      const may = open || !lookCity.out;
       if (lookCity.buf && c && c.ready && typeof vkQuiet === "function" && may) {
         const buf = lookCity.buf;
         lookCity.buf = null;
@@ -530,6 +611,16 @@ function lookCityUpdate(dt) {
     }
   }
   if (lookCity.state !== "ready") return;
+  // (v261) the frame before this drew a mesh of the look: do its programs, as the real scene compiled them, link?
+  if (lookCity.drew) {
+    lookCity.drew = false;
+    if (!lcLinked()) {
+      lookCity.undo();
+      lookCity.state = "failed"; lookCity.error = "the look's shader did not link on this device (the scene)";
+      console.warn("lookcity: " + lookCity.error + ", the city is back as it ships");
+      return;
+    }
+  }
   if (typeof state !== "undefined") U.lcCar.value.set(state.x, state.y, state.z);
   // the fade's tube is as wide as what he is in: a wing's half span, a monster truck's height (measured now and then)
   lookCity.fadeT -= 1;
@@ -548,7 +639,8 @@ function lookCityUpdate(dt) {
 }
 const lcBox = new THREE.Box3(), lcSize = new THREE.Vector3();
 
-// main.js artReady: the game's first frame waits for New York's look (ready, failed, or late)
+// main.js artReady (the harness's and the bench's wait; nothing in his game calls it): a page is whole when New York's
+// look is ready, failed, or late
 function lookCitySettled() {
   if (!lookCity.on) return true;
   lookCityUpdate(0);

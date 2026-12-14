@@ -31,6 +31,8 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v261: he notices nothing (a guard and tooling): New York looks as it did in v260, and the city never changes on his
+  screen while he is driving or flying -- only behind the picker.
 - v260: he will drive slower down a New York street and name things on the pavement ("a bench!", "a fire thing");
   the parent will say the city looks finished before he says anything about the runway.
 - v239: he does the satellite act himself, picks a satellite on purpose, and talks about the 3-2-1

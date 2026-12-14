@@ -10,6 +10,24 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v261 (2026-12-14): New York's new buildings can never be an invisible wall; the city never changes under him
+
+Nothing he will see. v260's buildings are drawn by their own shader, and nothing asked whether that shader works
+on his iPad: had it failed there, New York would have been undrawn and still solid. It now has the guard the sea
+has. Before the city is swapped, each of the look's materials is drawn once into a four-pixel target, the way the
+city will wear it, and the programs asked whether they linked; and after every frame that actually drew the look,
+each of its programs the real scene compiled (its lights, fog and shadows) is asked once. A failure at either
+point gives him the city as it shipped before v260, drawn and solid, for good; a lost context is not counted as the
+shader's failure. To undo a swap already made, the old city's meshes are kept: 1.2 MB of arrays (their GPU buffers
+are freed). The same second question for the sea used to be asked on its second frame whether or not the sea had
+been drawn (a relaunch restored in space draws none), so it could be asked of nothing; it now waits for a frame that
+drew the sea. And the swap has one rule: only while the picker is open, or before the game's first frame out of it
+-- before, a file that arrived in the first 8 seconds could change every building while he drove. Checks: LC11
+(by the game's own frames), LC15 (the shader forced to fail at each point), LW9. Tooling, no game change: the
+picture comparison is its own module (`visual_checks`) and runs in the fast tier for the files that decide the look;
+the harness's stall watchdog counts a page call that came back as a sign of life and stops any module at 90
+minutes; the nightly's rollback walks in one ssh session; the crane's and the sled's picker checks run per release.
+
 ## v260 (2026-12-14): New York looks finished -- worked buildings, shopfronts, street trees, in his game
 
 The parent: the game looks plain, "the blank box buildings"; New York should have "rows of windows, some lit warm

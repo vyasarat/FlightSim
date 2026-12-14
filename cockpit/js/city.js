@@ -177,7 +177,8 @@ function cityShowBuilding(c, i) {
 // Hand every standing building to its type's near or far set, by distance.
 // Seven hundred buildings, a few times a second: nothing.
 function cityAssign(c) {
-  // (v258, ?look=new: lookcity.js) the look's own near distance, its variant of a type, its tint -- unset without it
+  // (v258; live in his game since v260: lookcity.js) the look's own near distance, its variant of a type, its tint --
+  // unset under ?look=old, and when the look failed or was undone
   const D = c.data, p = camera.position, nd = c.nearDist || CITY.nearDist, nd2 = nd * nd;
   for (const m of c.near) m.count = 0;
   for (const m of c.farI) m.count = 0;

@@ -28,10 +28,15 @@
 //   LW6  the lock's chamber and dock wear the same water; TUNE.lookMat.live.water off gives everything back, and on again
 //   LW7  a shader that will not compile (forced) is found before the sea wears it: today's sea, pixel for pixel
 //   LW8  on WebGL1 (no webgl2 context given) the sea's shader compiles and links, and open water is blue and moves
+//   LW9  (v261) the second question -- does the sea's program link as the REAL scene compiled it -- waits for a frame
+//        that drew the sea: with the sea hidden for its first frames (a relaunch restored in space) and the shader
+//        forced to fail in the real scene only, nothing is latched while it is hidden, and the frame after the first
+//        that draws it he has today's sea back
 // Proved red: against the build before (node scripts/run_module.js lookmat_checks <a worktree of v256>): the module's
 // first row; LOOKMAT_PLANT=perframe (the map remade every frame: LM3), =wallclock (the sea timed off a counter of its
 // own, not the game's clock: LM5), =calls (a stray mesh under the look: LM7), =dim (his vehicle's body faded into the
-// grass: LM8), =lift (the sea's quad raised half a metre: LM5).
+// grass: LM8), =lift (the sea's quad raised half a metre: LM5), =latch (the sea said to have been drawn when it was
+// not, as before v261: LW9).
 const LK = require("./look_checks.js");
 const PLANT = process.env.LOOKMAT_PLANT || "";
 
@@ -238,6 +243,7 @@ function lmPlant(p) {
   if (p === "calls") { const g = new THREE.Group(), geo = new THREE.BoxGeometry(1, 1, 1), mat = new THREE.MeshBasicMaterial(); for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; g.add(m); } scene.add(g); const f = lookMatFrame; lookMatFrame = () => { g.visible = TUNE.lookMat.on; f(); }; }
   if (p === "dim") { const f = lookMatVehicle; lookMatVehicle = (g, on) => { const was = g.userData.lookMat; f(g, on); if (on && was !== on) g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.userData.lookMat || m.isMeshStandardMaterial) { m.transparent = true; m.opacity = 0.1; } }); }; }
   if (p === "lift") { const f = lookMatWater; lookMatWater = () => { f(); waterMesh.position.y = TUNE.waterLevel + 0.5; }; }
+  if (p === "latch") Object.defineProperty(lookMat, "waterDrew", { get: () => true, set() {} });
 }
 function lmFrame64() { const a = lookDrawRead(); let s = ""; for (let i = 0; i < a.px.length; i += 0x8000) s += String.fromCharCode.apply(null, a.px.subarray(i, i + 0x8000)); return btoa(s); }
 const PAGE_FNS = [lmScene, lmLive, lmDraw, lmPump, lmMats, lmVeh, lmCalls, lmSet, lmDiff, lmShadowState, lmSeaState, lmWorld, lmPlant, lmFrame64];
@@ -530,6 +536,35 @@ module.exports = async function lookmatChecks({ newPage, check }) {
     }
     const errs = e.filter(x => !/flatShading/.test(x));
     check("LW: no page error in his game through every spot and switch", !errs.length, J(errs.slice(0, 4)));
+    // ---- LW9: the second question waits for a frame that drew the sea ----
+    {
+      const n0 = e.length;
+      const r = await p.evaluate(() => {
+        const o = {}, snap = () => ({ seen: lookMat.waterSeen, bad: lookMat.waterBad, look: lmSeaState().look });
+        lmLive("harbour"); TUNE.lookMat.on = false; lmDraw(); const old = lookDrawRead().px;
+        TUNE.lookMat.on = true;
+        lookMat.forceBad = "scene"; lookMat.water = null; lookMat.waterPlain = null; lookMat.waterBad = false;   // built again: whole in the probe, broken as the scene compiles it
+        waterMesh.visible = false;   // the sea not drawn (a relaunch restored in space)
+        lmDraw(); lmDraw();          // four frames, four draws
+        o.hidden = snap();
+        waterMesh.visible = true;
+        lookMatFrame(); lookDrawRead();   // the first frame that draws it
+        o.drawn = snap();
+        lookMatFrame();                   // the next frame's update: asked now
+        o.after = snap(); o.sea = lmSeaState(); o.wants = lookMatWants("water");
+        o.differ = lmDiff(old, lookDrawRead().px, 0);
+        // (the broken materials let go, their programs with them: a program that did not link stays in three.js's list
+        // for as long as its material lives, and the next sea would be judged by it)
+        lookMat.water.dispose(); lookMat.waterPlain.dispose();
+        lookMat.forceBad = false; lookMat.water = null; lookMat.waterPlain = null; lookMat.waterBad = false; lmDraw();
+        o.again = lmSeaState().look;
+        return o;
+      });
+      const mine = e.slice(n0).filter(x => !/THREE\.WebGLProgram|THREE\.WebGLShader|forced failure|flatShading/.test(x));
+      check("LW9: the sea's second question (does its program link as the real scene compiled it) waits for a frame that DREW the sea -- hidden for its first four frames (a relaunch restored in space) and its shader forced to fail in the real scene only, nothing is latched while it is hidden; the frame after the first that draws it the material is found bad and the sea is the game's own, today's frame pixel for pixel; built whole again it is the look's; no page error but three.js's own shader log",
+        r.hidden.look && !r.hidden.seen && !r.hidden.bad && r.drawn.look && !r.drawn.bad && r.after.seen && r.after.bad && r.sea.isGame && !r.wants && r.differ === 0 && r.again && !mine.length,
+        J({ r, errors: mine.slice(0, 2).map(x => x.slice(0, 200)) }));
+    }
     await p.close();
     // ---- LW8: WebGL1 (an iPad before iOS 15) ----
     {
