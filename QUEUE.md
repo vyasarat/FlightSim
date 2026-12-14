@@ -118,6 +118,17 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- From the 2026-12-14 nightly (FAIL; server rolled back six releases to v252, then redeployed). (1) A look change that
+  reaches his game must run the picture comparison (headless_test.js T-V, `HARNESS_ONLY=inline`) BEFORE it ships: map
+  lookmat.js/lookcity.js/look.js/scene.js water and sky to it in `gate --run`, or make T-V its own FAST module.
+  (2) The stall watchdog (headless_test.js:144) counts finished checks only: a slow sweep that is still printing BEAT
+  lines is killed at 20 min (shuttle_apron, shuttle_field, titan, leave_matrix never ran). Count BEATs. (3) No builder
+  runs across 02:00: the run took 193 min against 110. (4) nightly_rollback.sh steps back one release per ssh call
+  with no pause; the server refused the seventh connection and the rollback stopped short of its target. One ssh
+  call for the whole rollback, and decide whether "back to the last green nightly" is really wanted when that is
+  several days old. (5) A check that only runs at night and taps the picker goes stale silently (crane, sled after
+  v253): input.js -> crane_checks/sledride_checks picker parts in the FAST tier.
+
 - v259 (the new sea, live) review notes. Law: `waterSeen` latches on the second frame even if the sea was not drawn on
   the first (relaunch in space), so the lit program's link is never checked -- latch only after a frame that drew it;
   the whole shore bake plus two shader compiles land in one frame at first launch and after a far picker spawn
