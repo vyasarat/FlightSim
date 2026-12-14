@@ -23,6 +23,11 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
        climb into space, the orbit seat, and the other phases' near/far (a car, a boat, the
        station, landing on the Moon);
      - faint ground marks still show through the Earth from orbit.
+   - Before the look's vehicle materials or environment go live (`TUNE.lookMat.live.veh` / `.env`): in a
+     building's shade on a New York street the grey SUV's body, lit by the sky's map, is the colour of the
+     shaded road ([63,77,90] on [73,79,89]); 2872 of its pixels stop standing out, and against today's game
+     it keeps 94.8% of them (12024 of 12685; `lookmat_checks` prints it, INFO LM8). LM8's street floor is
+     v259's game until this is decided: a darker body in shade, or less of the map on paint.
    - Step 2 (the sky) shipped in v249. Notes:
      - the game has no dusk of its own: "dusk" is the night mood halfway in (nightF 0.5), seen only for the few
        seconds the sky button's night eases in. 2026-12-13, the parent: no sky button; how dusk reaches his game is
@@ -117,6 +122,19 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - A short lift on the climb into the giant green loop may peel him off from up to 40 m.
 
 ## Polish (from reviews; small; take one when passing that file)
+
+- v261 review notes (law). The late shader question is asked only from cityUpdate (the full frame tail): during a
+  bang, an ejection or the picker's hold a failed variant stays undrawn and solid until the frame resumes (he is in
+  pieces or held, so nothing hits him). A file that lands after his first frame out needs the picker open AND the
+  vehicle parked to swap; otherwise he keeps the old city. nightly_rollback.sh: a session cut mid-walk can leave the
+  record naming a rev the walk then drops (one night without a rollback); the dry run has no cut-mid-walk case.
+  No check asserts render target/viewport/shadow state after lcProbe; none runs the late undo after a demolition or
+  mid set-piece; none covers a context lost and restored after the swap. race_checks filters a ray hit on the
+  object's own `visible`, not its ancestors', and it and track_checks lean on stale matrices under noRender: fix
+  the checks so a hidden body is never a hit. INLINE_CEILING_MIN 120 is a guess: measure the inline phase.
+  Lesson (2026-12-14): v260 passed its mapped modules and broke race/track through a per-frame hook that runs
+  everywhere; a file with a hook called from the frame loop outside its own place maps to race_checks and
+  track_checks too.
 
 - v260 (the New York look, live) review notes. FIRST: the look's building shader is never asked whether it linked on
   the device -- if it failed the buildings would be undrawn and still solid. Give it the sea's guard (lookmat.js: a

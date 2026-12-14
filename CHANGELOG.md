@@ -10,6 +10,39 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v261 (2026-12-14): New York's new buildings can never be an invisible wall; the city never changes under him
+
+Nothing he will see. v260's buildings are drawn by their own shader, and nothing asked whether that shader works
+on his iPad: had it failed there, New York would have been undrawn and still solid. It now has the guard the sea
+has. Before the city is swapped, each of the look's materials is drawn once into a four-pixel target, the way the
+city will wear it, and the programs asked whether they linked; and after every frame that actually drew the look,
+each of its programs the real scene compiled (its lights, fog and shadows) is asked once. A failure at either
+point gives him the city as it shipped before v260, drawn and solid, for good; a lost context is not counted as the
+shader's failure. To undo a swap already made, the old city's meshes are kept: 1.2 MB of arrays (their GPU buffers
+are freed). The same second question for the sea used to be asked on its second frame whether or not the sea had
+been drawn (a relaunch restored in space draws none), so it could be asked of nothing; it now waits for a frame that
+drew the sea. And the swap has one rule: only while the picker is open, or before the game's first frame out of it
+-- before, a file that arrived in the first 8 seconds could change every building while he drove. Checks: LC11
+(by the game's own frames), LC15 (the shader forced to fail at each point), LW9. Tooling, no game change: the
+picture comparison is its own module (`visual_checks`) and runs in the fast tier for the files that decide the look;
+the harness's stall watchdog counts a page call that came back as a sign of life and stops any module at 90
+minutes; the nightly's rollback walks in one ssh session; the crane's and the sled's picker checks run per release.
+
+v260 also went out with three checks red, and the server was rolled back to v259 for it. Two were one cause: to size
+the fade round his vehicle the look measured it with three.js's `Box3.setFromObject`, which rewrites the world
+matrix of every part and gives every geometry a bounding box -- every thirtieth frame, anywhere in the world, to a
+vehicle the file does not own. On frames that are not drawn, a hidden body's matrices are otherwise left where they
+were, so the race's check of the start lamps from his seat found his own hidden body in the way, and the toy
+track's check of its fork signs read 0.47 s for 0.65. In his game every drawn frame brings the matrices up to date
+anyway: nothing he saw changed. The look now works the box out in matrices and boxes of its own and writes nothing
+(LC16; `=writes` is v260's way). The third, LM8, compares his car on a New York street under `?look=new` with the
+look's materials on and off: in his game the car stands out MORE on v260 than on v259 (12668 pixels against 10457,
+contrast 151.9 against 130.8) and under `?look=new` the materials' reading did not move (12024 against 11965); the
+ratio fell because the picture it is divided by got better. Its street floor is now v259's game; the gap to today's
+is printed and queued for when those materials go live. Tooling: the nightly has one wall-clock limit of 5 hours
+(killed, LATEST says it timed out, the lock freed, nothing rolled back); the inline checks have a ceiling of 120
+minutes; `UPDATE_VISUAL` is refused by `gate --run` and by the whole harness.
+
 ## v260 (2026-12-14): New York looks finished -- worked buildings, shopfronts, street trees, in his game
 
 The parent: the game looks plain, "the blank box buildings"; New York should have "rows of windows, some lit warm

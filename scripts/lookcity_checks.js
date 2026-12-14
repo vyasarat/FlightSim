@@ -21,6 +21,20 @@
 //   LC8  the look's file missing: no throw, no page error; lookCity failed, and the city is drawn as it ships
 //   LC9  building the look draws nothing from the page's random stream (the next draw is the same with the look
 //        built and with its file withheld)
+//   LC10 without WebGL2 (forced) the look gives up before it touches anything
+//   LC11 (v261: by the game's own frames, nothing called by hand) the swap happens only behind the picker or before his
+//        first frame out of it: a file that arrives after he has left the picker -- inside the first seconds too --
+//        does not swap the city under him; it swaps when he next opens the picker. And with the picker never left, a
+//        file that arrives late swaps the moment it arrives
+//   LC12 a truncated file, a file of garbage, a throw in the swap: the city as it ships, whole
+//   LC13 the fade's tube is as wide as his vehicle; LC14 every model fills its solid tiers
+//   LC15 (v261) a device that will not link the look's shader: forced to fail in the probe, nothing is swapped; forced
+//        to fail only as the real scene compiles it, the frame after the first that DREW the look undoes the swap.
+//        Either way New York is city.js's own meshes, in the scene, drawn (its picture the old city's) and as solid
+//        as ever, and no page error but three.js's own shader log. What keeping the old city for that undo costs.
+//   LC16 (v261) measuring his vehicle for the fade writes nothing to it (=writes: Box3.setFromObject again)
+// Proved red (v261): =noprobe (the probe's answer ignored: LC15's first), =nolate (the second question never asked:
+// LC15's second), =underhim (the rule before v261, `not late, or the picker`: LC11).
 // Proved red: LOOKCITY_PLANT=noparam (lookcity.js and city.js's hook served with the param's test forced true: LC1),
 // =palette (one colour of LP read wrong: LC2), =nolook (the file withheld on the look's page: LC3), =calls (300 more
 // meshes in the city: LC4), =solid (a tree given a solid: LC5), =nofade (the fade served switched off: LC6's tree),
@@ -45,6 +59,8 @@ const SIGNAL_KEEP = 0.9;      // LC7: the signals from his chase camera at a cro
 const CITY_CALLS_MAX = 250, CALLS_MORE = 40, TRIS_MORE = 150000;
 // LC6 / LC7: the share of the shipped city's readability the look keeps
 const READ_KEEP = 0.95;
+// LC15: the old city's arrays kept for the undo, at most this (bytes)
+const KEPT_MAX = 4e6;
 
 // ---- the scenes, run in the page -------------------------------------------------------------------------------
 // His car on a New York street, settled, stopped. `spot`: which street (0: the avenue of the pictures).
@@ -249,8 +265,25 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   // wrapper added to the served file. (Comparing the next draw across pages is a race: models still loading draw ids.)
   const COUNT = "\n{ const u = lookCityUpdate; lookCityUpdate = function () { const r = Math.random; let n = 0; Math.random = function () { n++; return r(); };"
     + " try { return u.apply(this, arguments); } finally { Math.random = r; window.__lcDraws = (window.__lcDraws || 0) + n; } }; }\n";
+  // (v261) the guard's plants, on the pages that force a failure (LC15) or hold the file back (LC11)
+  const guardPlant = src => {
+    const swap = (a, b) => { if (!src.includes(a)) throw new Error("lookcity_checks: the plant's text is gone: " + a); return src.replace(a, b); };
+    return PLANT === "noprobe" ? swap("!lcProbe([", "false && !lcProbe([") : PLANT === "nolate" ? swap("if (lookCity.drew) {", "if (false) {")
+      : PLANT === "underhim" ? swap("const may = open || !lookCity.out;", "const may = !lookCity.late || open;") : src;
+  };
+  const sigOff = s => {
+    const B = a.sig, n = B.length / 3;
+    let off = 0;
+    for (let k = 0; k < n; k++) {
+      const p = B.substr(k * 3, 3), q = (s || "").substr(k * 3, 3);
+      if (p === q) continue;
+      if (p === "---" || q === "---" || q.length < 3 || [0, 1, 2].some(j => Math.abs(parseInt(p[j], 16) - parseInt(q[j], 16)) > SIG_TOL)) off++;
+    }
+    return off;
+  };
   const serveLook = [["lookcity.js", src => (PLANT === "nofade" || PLANT === "signal" ? src.replace("if (dd < lcFadeR", "if (false && dd < lcFadeR")
-    : PLANT === "stream" ? src.replace("vkQuiet(0, () => lcBuild(c, lcParse(buf)))", "lcBuild(c, lcParse(buf))") : src) + COUNT]];
+    : PLANT === "stream" ? src.replace("vkQuiet(0, () => lcBuild(c, lcParse(buf)))", "lcBuild(c, lcParse(buf))")
+    : PLANT === "writes" ? src.replace("lcMeasure(vm, lcBox).getSize(lcSize)", "lcBox.setFromObject(vm).getSize(lcSize)") : src) + COUNT]];
 
   // ================================ without the param =================================================================
   const A = await open(newPage, 1024, 768, "?look=old", { serve: serveNo });
@@ -460,33 +493,60 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   }
   beat();
 
-  // ---- LC11: the first frame waits for the look; a late file never swaps under him ----
+  // ---- LC11: the swap only behind the picker, or before his first frame out of it -- by the game's own frames ----
+  // (v261: nothing here calls lookCityUpdate. The page is his game as it launches: the picker open, the file on its way.
+  // Frames are the game's own frame(), pumped; he leaves the picker; the file arrives; he opens the picker.)
+  const glbBody = fs.readFileSync(path.resolve(__dirname, "..", "cockpit", "models", "city-ny-look.glb"));
+  const pumpFn = "const pump = n => { for (let i = 0; i < n; i++) { const q = window.__rafQueue; window.__rafQueue = []; window.__simTime += 1000 / 60; for (const cb of q) cb(window.__simTime); } };";
   {
     let held = null;
-    const G = await open(newPage, 1024, 768, "", { noWait: true, glb: rt => { held = rt; } });
+    const G = await open(newPage, 1024, 768, "", { noWait: true, glb: rt => { held = rt; }, serve: [["lookcity.js", guardPlant]] });
     await G.page.waitForFunction(() => (art.ready || art.failed) && citiesSettled() && !!cities.ny.ready, null, { timeout: 180000 });
-    const g1 = await G.page.evaluate(() => {
-      const L = window.__lp, out = { waiting: L.artReady(), state: lookCity.state };
-      lookCityUpdate(TUNE.lookCity.waitS + 1);
-      out.late = lookCity.late; out.goes = L.artReady(); out.old = cities.ny.lookKind === undefined;
-      L.api.skipScreens();
-      return out;
-    });
-    if (held) await held.fulfill({ contentType: "model/gltf-binary", body: fs.readFileSync(path.resolve(__dirname, "..", "cockpit", "models", "city-ny-look.glb")) });
+    const g1 = await G.page.evaluate(new Function(pumpFn + `
+      const L = window.__lp, out = { menu0: menuOpen(), state0: lookCity.state };
+      L.noRender = true;
+      pump(30);                       // the picker open: the world's frames run behind it
+      out.outBehindPicker = lookCity.out;
+      L.api.skipScreens();            // he has picked: the picker is gone
+      pump(30);
+      out.menu1 = menuOpen(); out.out = lookCity.out; out.state = lookCity.state; out.old = cities.ny.lookKind === undefined;
+      return out;`));
+    if (held) await held.fulfill({ contentType: "model/gltf-binary", body: glbBody });
     await G.page.waitForFunction(() => !!lookCity.buf || lookCity.state !== "loading", null, { timeout: 180000, polling: 250 }).catch(() => {});
-    const g2 = await G.page.evaluate(() => {
-      const L = window.__lp, out = { menu: menuOpen() };
-      for (let i = 0; i < 5; i++) lookCityUpdate(1 / 60);
-      out.driving = lookCity.state; out.stillOld = cities.ny.lookKind === undefined;
-      L.openPicker();
+    const g2 = await G.page.evaluate(new Function(pumpFn + `
+      const L = window.__lp, out = { arrived: !!lookCity.buf, onArrival: lookCity.state };
+      pump(90);                       // he drives on; well inside TUNE.lookCity.waitS
+      out.waited = +lookCity.waited.toFixed(2); out.late = lookCity.late; out.waitS = TUNE.lookCity.waitS;
+      out.driving = lookCity.state; out.stillOld = cities.ny.lookKind === undefined; out.menu = menuOpen();
+      L.openPickerAnywhere();         // the menu button
       out.picker = menuOpen();
-      lookCityUpdate(1 / 60);
-      out.after = lookCity.state; out.swapped = cities.ny.lookKind !== undefined;
-      return out;
-    });
-    check("LC11: the game's first frame waits for the look (artReady false while the file is on its way); past TUNE.lookCity.waitS he starts in the city as it ships, the file arriving does not swap it while he drives, and the swap happens when the picker is open",
-      !!held && g1.waiting === false && g1.state === "loading" && g1.late && g1.goes === true && g1.old
-        && g2.menu === false && g2.driving === "loading" && g2.stillOld && g2.picker === true && g2.after === "ready" && g2.swapped, J({ g1, g2 }));
+      pump(2);
+      out.after = lookCity.state; out.swapped = cities.ny.lookKind !== undefined; out.frameErrors = L.frameErrors || 0;
+      return out;`));
+    check("LC11: by the game's own frames -- the file still on its way when he leaves the picker, it arrives while he drives, inside the first TUNE.lookCity.waitS seconds: the city is NOT swapped under him (not on arrival, not in the 90 frames after); he opens the picker (the menu button) and within two frames New York is the look's",
+      !!held && g1.menu0 === true && g1.state0 === "loading" && g1.outBehindPicker === false && g1.menu1 === false && g1.out === true && g1.state === "loading" && g1.old
+        && g2.arrived && g2.onArrival === "loading" && g2.waited < g2.waitS && !g2.late && g2.menu === false && g2.driving === "loading" && g2.stillOld
+        && g2.picker === true && g2.after === "ready" && g2.swapped && g2.frameErrors === 0 && G.errors.length === 0, J({ g1, g2, errors: G.errors.slice(0, 2) }));
+    await G.ctx.close();
+  }
+  beat();
+  {
+    // the picker never left: the harness's wait (artReady) gives up after waitS of frames, and the file, when it comes, swaps at once
+    let held = null;
+    const G = await open(newPage, 1024, 768, "", { noWait: true, glb: rt => { held = rt; }, serve: [["lookcity.js", guardPlant]] });
+    await G.page.waitForFunction(() => (art.ready || art.failed) && citiesSettled() && !!cities.ny.ready, null, { timeout: 180000 });
+    const g1 = await G.page.evaluate(new Function(pumpFn + `
+      const L = window.__lp, out = { waiting: L.artReady() };
+      L.noRender = true;
+      pump(Math.round((TUNE.lookCity.waitS + 1) * 60));
+      out.late = lookCity.late; out.goes = L.artReady(); out.state = lookCity.state; out.old = cities.ny.lookKind === undefined; out.menu = menuOpen(); out.out = lookCity.out;
+      return out;`));
+    if (held) await held.fulfill({ contentType: "model/gltf-binary", body: glbBody });
+    await G.page.waitForFunction(() => lookCity.state !== "loading", null, { timeout: 60000, polling: 250 }).catch(() => {});
+    const g2 = await G.page.evaluate(() => ({ state: lookCity.state, swapped: cities.ny.lookKind !== undefined, menu: menuOpen(), out: lookCity.out }));
+    check("LC11: ... and with the picker never left -- artReady (the harness's wait for a whole page) false while the file is on its way and true once TUNE.lookCity.waitS of frames have passed, the city as it ships -- the file arriving swaps New York at once, behind the picker, with no frame and no call from the check",
+      !!held && g1.waiting === false && g1.late && g1.goes === true && g1.state === "loading" && g1.old && g1.menu === true && g1.out === false
+        && g2.state === "ready" && g2.swapped && g2.menu === true && g2.out === false && G.errors.length === 0, J({ g1, g2, errors: G.errors.slice(0, 2) }));
     await G.ctx.close();
   }
   beat();
@@ -509,6 +569,69 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
     }
     check("LC12: a truncated file, a file of garbage and a throw in the swap's last step each leave New York as city.js drew it -- its own meshes in the scene, drawn, as solid as ever, the look's hooks gone -- and no page error",
       out.every(o => o.ok && o.errors.length === 0), J(out.map(o => ({ name: o.name, ok: o.ok, state: o.h.state, error: o.h.error, near: o.h.near, calls: o.h.calls, errors: o.errors }))));
+  }
+
+  // ---- LC15: a device that will not link the look's shader ----
+  {
+    const force = where => src => { const s2 = guardPlant(src), a2 = "forceBad: null,"; if (!s2.includes(a2)) throw new Error("lookcity_checks: forceBad is gone"); return s2.replace(a2, `forceBad: "${where}",`); };
+    const quiet = errs => errs.filter(e => !/THREE\.WebGLProgram|THREE\.WebGLShader|forced failure|Failed to load resource/.test(e));
+    const oldSig = pg => pg.evaluate(() => { lcScene("city"); lookTod("day"); return lcSignature(); });
+    // (1) broken everywhere: the probe finds it, nothing is swapped
+    const P = await open(newPage, 1024, 768, "", { serve: [["lookcity.js", force("probe")]] });
+    const p1 = await old(P.page), ps = sigOff(await oldSig(P.page));
+    check(`LC15: the look's shader forced to fail (in the probe and everywhere): the probe finds it BEFORE anything is swapped -- New York is city.js's own meshes, in the scene, drawn, as solid as ever, its picture from the high spot the old city's (at most ${SIG_SHARE * 100}% of the cells off), and no page error but three.js's own shader log`,
+      isOld(p1) && /probe/.test(p1.error || "") && ps <= SIG_SHARE * 192 && quiet(P.errors).length === 0, J({ p1, cellsOff: ps, errors: quiet(P.errors).slice(0, 2) }));
+    await P.ctx.close();
+    beat();
+    // (2) whole in the probe, broken as the real scene compiles it: found after the first frame that drew it
+    const Q = await open(newPage, 1024, 768, "", { serve: [["lookcity.js", force("scene")]] });
+    const q0 = await Q.page.evaluate(new Function(pumpFn + `
+      const c = cities.ny, out = { swapped: lookCity.state, lookKind: c.lookKind !== undefined, kept: lookCity.kept };
+      lcScene("city"); lookTod("day");
+      out.beforeDraw = lookCity.state;          // 170 frames of the game with nothing drawn: nothing to ask yet
+      out.calls = lcCost().cityCalls;           // the first frames that DRAW the look
+      out.drew = lookCity.drew; out.afterDraw = lookCity.state;
+      pump(1);                                  // the game's next frame
+      out.next = lookCity.state; out.error = lookCity.error; out.frameErrors = window.__lp.frameErrors || 0;
+      return out;`));
+    const q1 = await old(Q.page), qs = sigOff(await oldSig(Q.page));
+    check(`LC15: ... forced to fail only as the REAL scene compiles it (the probe passes, the city is swapped): nothing is asked while nothing is drawn; the game's next frame after the first that DREW the look undoes the swap -- New York is city.js's own meshes again, in the scene, drawn, as solid as ever, its picture the old city's (at most ${SIG_SHARE * 100}% of the cells off), no frame threw, and no page error but three.js's own shader log`,
+      q0.swapped === "ready" && q0.lookKind && q0.beforeDraw === "ready" && q0.drew === true && q0.afterDraw === "ready" && q0.next === "failed" && /scene/.test(q0.error || "") && q0.frameErrors === 0
+        && isOld(q1) && qs <= SIG_SHARE * 192 && quiet(Q.errors).length === 0, J({ q0, q1, cellsOff: qs, errors: quiet(Q.errors).slice(0, 2) }));
+    await Q.ctx.close();
+    beat();
+    // (3) on a device that links it, nothing is undone, and what the undo costs to keep
+    const k = await B.page.evaluate(() => { lcScene("city"); lookTod("day"); lcCost(); cityUpdate(1 / 60); lcScene("street"); lcCost(); cityUpdate(1 / 60);
+      return { state: lookCity.state, kept: lookCity.kept, undo: typeof lookCity.undo, drew: lookCity.drew, look: [...(renderer.info.programs || [])].filter(p => /lookcity:/.test(p.cacheKey || "")).length }; });
+    console.log(`INFO  LC15 the old city kept for the undo: ${(k.kept / 1048576).toFixed(2)} MB of arrays (its GPU buffers are freed); the look's programs in the scene: ${k.look}`);
+    check(`LC15: ... and on a device that links it nothing is undone -- after frames drawn high over the city and on the street the look is still on, each of its programs asked; the old city kept for the undo is arrays only, under ${KEPT_MAX / 1e6} MB`,
+      k.state === "ready" && k.undo === "function" && k.kept > 0 && k.kept < KEPT_MAX && k.look >= 2, J(k));
+  }
+
+  // ---- LC16 (v261): measuring his vehicle writes nothing to it ----
+  // v260 measured it with Box3.setFromObject, which rewrites every part's matrixWorld and gives every geometry a
+  // boundingBox, every TUNE.lookCity.fadeEvery frames, anywhere in the world. On frames that are not drawn (the
+  // harness's) a hidden body's matrices are otherwise left alone, so three checks that cast rays at his vehicle read a
+  // different body: race_checks' start lamps from his seat ("blocked by Object_9@1.3": his own hidden body), track_checks'
+  // fork signs (0.65 -> 0.47 s). Here: every part's matrixWorld is set to a mark and every geometry's boundingBox
+  // cleared; after the look's own update has measured him twice over, each is as it was left.
+  {
+    const w = await B.page.evaluate(() => {
+      const L = window.__lp, T = TUNE.lookCity, parts = [], geos = new Set();
+      L.api.setVehicle("car"); L.api.spawnAt(0, 0); L.api.skipScreens();
+      const car = L.vehicleModel;
+      car.traverse(o => { parts.push(o); if (o.geometry) geos.add(o.geometry); });
+      for (const o of parts) o.matrixWorld.elements[12] = 12345.5;
+      for (const g of geos) g.boundingBox = null;
+      const r0 = lookCity.fadeR; lookCity.fadeR = -1; lookCity.fadeT = 0;
+      for (let i = 0; i < T.fadeEvery * 2 + 2; i++) lookCityUpdate(1 / 60);
+      const o = { parts: parts.length, geos: geos.size, state: lookCity.state, measured: lookCity.fadeR > 0, fadeR: +lookCity.fadeR.toFixed(2), was: +r0.toFixed(2),
+        moved: parts.filter(p => p.matrixWorld.elements[12] !== 12345.5).length, boxed: [...geos].filter(g => g.boundingBox !== null).length };
+      car.updateMatrixWorld(true);
+      return o;
+    });
+    check("LC16: measuring his vehicle for the fade's tube writes nothing to it -- every part's world matrix marked and every geometry's bounding box cleared, the look's update run through two measurements: the tube is measured, and not one matrix or box of his vehicle was written",
+      w.state === "ready" && w.parts > 3 && w.geos > 0 && w.measured && w.moved === 0 && w.boxed === 0, J(w));
   }
 
   // ---- LC13: the fade's tube is as wide as his vehicle ----

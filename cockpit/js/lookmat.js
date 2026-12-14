@@ -9,7 +9,8 @@
 // In his game the sea is stepped from scene.js's updateWater (the frame's update); under the param from lookRender.
 // A harness that sets a time of day and draws without flying a frame calls lookMatFrame itself (lookmat_checks lmDraw).
 // A DEVICE THAT WILL NOT COMPILE THE SEA'S SHADER KEEPS TODAY'S SEA: the material is drawn once into a 4-pixel
-// target before the sea ever wears it (lookMatWaterProbe), and asked again after its first real frame; a failure
+// target before the sea ever wears it (lookMatWaterProbe), and asked again after the first frame that DREW the sea
+// in the real scene (v261: not merely the second frame -- a relaunch restored in space draws no sea); a failure
 // sets `waterBad` for good. The shader is WebGL1's GLSL (no derivative, no loop, one 256 texture): an old iPad runs it.
 // THE LOCK's chamber and dock are their own quads (lock.js): they wear the same water (the `plain` material: no shore,
 // no polygon offset), or a flat blue slab would stand beside the new sea.
@@ -64,7 +65,7 @@
 const lookMat = {
   tone: false, tone0: null, env: false, envKey: null, envFrame: -1e9, envRT: null, pmrem: null, envScene: null, envMesh: null,
   veh: new WeakMap(), frame: 0, water: null, waterOn: false, shore: null, shadowOn: false, shadowR: 0, regen: 0,
-  waterU: null, waterPlain: null, waterBad: false, waterSeen: false, forceBad: false,
+  waterU: null, waterPlain: null, waterBad: false, waterSeen: false, waterDrew: false, forceBad: false, probing: false,
 };
 // `?look=old`: his game as it was before any of this went live (the kill switch: checks and before/after pictures)
 const lookMatOld = typeof location !== "undefined" && /[?&]look=old(&|$)/.test(location.search);
@@ -411,9 +412,12 @@ function lookMatWaterBuild(shared, plain) {
           foam = clamp( max( foam, max( crest, wake ) ), 0.0, 1.0 ) * ${f(W.foam)};
           col = mix( col, lmFoam * ( ${f(W.foamDark)} + ${f(1 - W.foamDark)} * min( lmLight, 1.0 ) ), foam );
           outgoingLight = col * shade;
-        }` + (lookMat.forceBad ? "\n#error lookmat_checks: the forced failure\n" : ""));
+        }` + (lookMat.forceBad === true || (lookMat.forceBad === "scene" && !lookMat.probing) ? "\n#error lookmat_checks: the forced failure\n" : ""));
   };
-  if (lookMat.forceBad) mat.customProgramCacheKey = () => "lookMatForcedBad";   // (or three.js hands it the good program it already has)
+  // (lookmat_checks: forceBad true breaks the shader everywhere, LW7; "scene" only as the real scene compiles it, LW9.
+  // Its own key, or three.js hands it the good program it already has. "scene"'s key holds "lmShoreRect", as the key
+  // three.js makes of this function's own text does: lookMatWaterLinked finds the sea's programs by that word)
+  if (lookMat.forceBad) mat.customProgramCacheKey = () => lookMat.forceBad === "scene" ? "lmShoreRect:lookMatForcedScene" + (lookMat.probing ? "-probe" : "") : "lookMatForcedBad";
   return mat;
 }
 // DOES IT COMPILE HERE? (an old iPad's WebGL1, a driver that will not have it.) The material is drawn once into a
@@ -425,15 +429,19 @@ function lookMatWaterProbe(mat) {
   const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; sc.add(m);
   const prev = renderer.getRenderTarget(), err = console.error;
   let ok = true;
+  lookMat.probing = true;
   try {
     console.error = () => {};   // (three.js prints the whole shader on a failure; the fallback is the answer)
     renderer.setRenderTarget(rt); renderer.render(sc, cam);
     for (const p of renderer.info.programs || []) if (!had.has(p) && p.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) ok = false;
     if (gl.isContextLost && gl.isContextLost()) ok = true;   // (a lost context links nothing: not this shader's fault)
-  } catch (e) { ok = false; } finally { console.error = err; renderer.setRenderTarget(prev); rt.dispose(); geo.dispose(); }
+  } catch (e) { ok = false; } finally { lookMat.probing = false; console.error = err; renderer.setRenderTarget(prev); rt.dispose(); geo.dispose(); }
   return ok;
 }
 // the sea's programs as the real scene compiled them (its lights, fog and shadows), asked once after the first frame
+// that DREW the sea (v261: lookMatWaterDrew, the sea's onAfterRender while that frame is awaited -- a relaunch restored
+// in space draws no sea, and the second frame used to latch `waterSeen` with no program there to ask)
+function lookMatWaterDrew() { lookMat.waterDrew = true; }
 function lookMatWaterLinked() {
   const gl = renderer.getContext();
   if (gl.isContextLost && gl.isContextLost()) return true;
@@ -505,7 +513,7 @@ function lookMatWaterMake() {
     S.waterU.lmShore.value = S.shore.tex;
     ok = lookMatWaterProbe(S.water) && lookMatWaterProbe(S.waterPlain);
   });
-  S.waterSeen = false;
+  S.waterSeen = false; S.waterDrew = false;
   if (!ok) { S.waterBad = true; lookMatWaterOff(); }
 }
 function lookMatWater() {
@@ -513,11 +521,15 @@ function lookMatWater() {
   if (!S.water) {
     lookMatWaterMake();
     if (S.waterBad) return;
-  } else if (S.waterOn && !S.waterSeen) {
-    S.waterSeen = true;   // drawn once in the real scene by now
+  } else if (S.waterOn && !S.waterSeen && S.waterDrew) {
+    S.waterSeen = true;   // a frame has drawn it in the real scene
+    delete waterMesh.onAfterRender;
     if (!lookMatWaterLinked()) { S.waterBad = true; lookMatWaterOff(); return; }
   }
-  if (waterMesh.material !== S.water) { waterMesh.material = S.water; S.waterOn = true; }
+  if (waterMesh.material !== S.water) {
+    waterMesh.material = S.water; S.waterOn = true;
+    if (!S.waterSeen) { S.waterDrew = false; waterMesh.onAfterRender = lookMatWaterDrew; }
+  }
   waterMesh.receiveShadow = true;
   // the lock's chamber and dock (lock.js: its own quads, at their own heights) wear the same water
   if (typeof lock !== "undefined" && lock.water) for (const m of [lock.water].concat(lock.dockWater || [])) {
@@ -549,6 +561,7 @@ function lookMatWaterOff() {
   const S = lookMat;
   if (!S.waterOn) return;
   S.waterOn = false;
+  if (Object.prototype.hasOwnProperty.call(waterMesh, "onAfterRender")) delete waterMesh.onAfterRender;
   if (waterMesh.material === S.water) waterMesh.material = waterMat;
   waterMesh.receiveShadow = false;
   if (typeof lock !== "undefined" && lock.water) for (const m of [lock.water].concat(lock.dockWater || [])) {
