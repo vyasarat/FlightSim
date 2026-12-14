@@ -118,13 +118,24 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
   its own name.
 - **Plain words a four-year-old says**, no brand names; two cards that differ never say the same thing.
 - **Never in the way.** The start happens at the tap, the same frame as with no voice; the line plays over it, and keeps
-  playing behind the next screen and into the game. A line not decoded yet at the tap plays as soon as it is (within
-  `TUNE.voice.pickLate`), else it is dropped, never waited for.
+  playing behind the next screen and into the game.
+- **Ready before his first touch** (v256; the parent, 2026-12-13: "Don't leave the silent-first-tap risk to chance.
+  The picker names are tiny: download and decode all of them while the game is loading, before his first touch, so the
+  only thing waiting on the touch is permission to play. Keep them in the service worker's cache so later launches have
+  them instantly. If a name still isn't ready when he taps, play it as soon as it is, as long as he's still on the
+  picker, instead of dropping it after a second."). All 23 are fetched and decoded while the page loads, with no
+  touch, in a decoder of their own; the game's audio is still switched on by his first touch, as ever. They are in the
+  service worker's cache (`sw.js` `ASSETS`), asked for at exactly that URL.
+- **A name not ready at his tap** plays the frame it is, with no time limit, **while he is still on the picker** (any
+  of its screens up). Once he has left the picker (the game started) it is dropped: a name never arrives late over the
+  game. The one exception is his very first touch: a name already decoded, waiting only for the audio to be allowed to
+  play, is said over the start if that comes within `TUNE.voice.pickUnlock`. The page hidden drops whatever waits. One
+  waits at most: the newest. A decode that fails is tried once more, then left; nothing waits on it.
 - **The newest tap wins.** A tap stops whatever picker line or mission name is speaking (faded over `cutFade`) and says
   its own. Nothing queues. A mission card's name cuts the shuttle card's line, and the act's opening still waits for
   the name (v247).
-- The lines live in `cockpit/audio/voice/picker/` (`VO_PICK` in `cockpit/js/voice.js`), are decoded once (they are
-  small) and are kept for the session.
+- The lines live in `cockpit/audio/voice/picker/` (`VO_PICK` in `cockpit/js/voice.js`), are decoded as the page
+  loads (they are small) and are kept for the session.
 
 ### act picker
 - car: "Car!"

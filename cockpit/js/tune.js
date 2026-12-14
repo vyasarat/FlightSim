@@ -182,7 +182,14 @@ const TUNE = {
     hintAt: 12,                  // s of no progress in a step before its spoken hint (the kit's ghost hand is at t3, 24)
     hintGap: 2.5,                // ... and at least this since the voice last spoke
     hintClear: 1.0,              // ... and the hint ends at least this before the ghost hand (else it is not said)
-    pickLate: 1.0,               // (v255) a picker card's line not decoded (or the audio not running) at his tap: said when it is, if within this; else dropped
+    // (v256) the picker card lines are decoded as the page loads, before any touch (voice.js voPickDecode), at
+    // `pickRate` Hz (the iPad output rate; where the real audio context turns out to run at another, they are decoded
+    // once more in it); a decode that fails is tried `pickRetry` more time(s), and a fetch the same
+    pickRate: 48000, pickRetry: 1,
+    // a name not ready at his tap is said the frame it is, with no time limit, while he is still on the picker. Off
+    // the picker (the game started) a name not decoded is dropped; one decoded and waiting only for the audio to run
+    // (his very first touch: the permission to play) is still said if the audio runs within this of the tap
+    pickUnlock: 1.0,
     seed: 245245,                // the cheers' own stream (never the page's)
     // the 3-2-1 in count.mp3, as [offset, length] s: "Three..." at the 3, "two..." at the 2, "one..." at the 1
     count: [[0.0, 0.64], [0.70, 0.70], [1.45, 0.83]],

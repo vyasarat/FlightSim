@@ -318,7 +318,18 @@ function voInstall() {
 //   VP5  never a delay: the same taps with the voice off -- the start the same frame, the same state, the same draws of the
 //        page's random stream
 //   VP6  the mission card: the shuttle's line cut by the mission's name, the name whole
-//   VP7  a line not decoded at the tap: said as soon as it is (within pickLate), else dropped, never waited for
+//   (v256; the parent, 2026-12-13: "download and decode all of them while the game is loading, before his first touch
+//   ... If a name still isn't ready when he taps, play it as soon as it is, as long as he's still on the picker")
+//   VP8  after the page loads and BEFORE any touch (no audio context yet): every picker line decoded
+//   VP7  one line's decode held back: tapped at t = 0, it is said the frame it is ready 3 s later, the picker still up
+//   VP9  the same, but he has left the picker (the game started): nothing is said -- a one-place vehicle, a place card,
+//        and a name that waited only on the audio's permission never said after the page was hidden and shown
+//   VP10 two taps while neither is ready: only the newest is said
+//   VP11 the cache: every picker line in sw.js ASSETS, the page's own requests for them exactly ASSETS' URLs (no query),
+//        the worker answering cache-first by the request -- and the judge finds a query, a line not cached, another path
+//   VP12 the first touch: a decoded name waits only for the audio's permission, over the start (within pickUnlock)
+//   VP13 a decode that fails is tried once more, and one that always fails is left: nothing waits on it
+//   VP14 the load-time decode at another rate than the game's audio runs at: each line decoded once more, in the game's
 //   VP0  the cards' judge finds a card with no line, a line with no file, one not cached, one not in VOICE.md, a long one
 //        and two vehicles saying the same thing -- and passes the real set
 function readCards() {
@@ -356,6 +367,50 @@ function judgePickCards(cards, P, F) {
   }
   return bad;
 }
+// (v256) the cache: `asked` the URLs the page really requested for the picker's lines, `assets` sw.js ASSETS' entries,
+// `files` the table's ("picker/car"), `base` the page's folder URL (sw.js's own: ASSETS are relative to it)
+function judgePickCache(asked, assets, files, base, swSrc) {
+  const bad = [], urls = new Set(assets.map(a => new URL(a, base).href));
+  for (const f of files) {
+    const want = new URL("./audio/voice/" + f + ".mp3", base).href;
+    if (assets.indexOf("./audio/voice/" + f + ".mp3") < 0) bad.push(f + ": not in ASSETS");
+    const got = asked.filter(u => u.split(/[?#]/)[0] === want);
+    if (!got.length) bad.push(f + ": the page never asked for " + want);
+    for (const u of got) if (u !== want) bad.push(f + ": asked as " + u + " (the cache holds " + want + ")");
+  }
+  for (const u of asked) if (!urls.has(u)) bad.push("asked for " + u + ", not an ASSETS entry");
+  // the worker: every GET answered from the cache first, matched by the request itself
+  if (!/caches\.match\(event\.request\)\.then\(\(cached\) => cached \|\| fetch\(event\.request\)/.test(swSrc)) bad.push("sw.js: the fetch handler is not cache-first by the request");
+  return bad;
+}
+function swAssets(swSrc) { const m = swSrc.match(/const ASSETS = \[([\s\S]*?)\];/); return m ? (m[1].match(/"[^"]+"/g) || []).map(x => x.slice(1, -1)) : []; }
+const fnv = (buf) => { let h = 2166136261; for (let i = 0; i < buf.length; i++) { h ^= buf[i]; h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+// (v256) a page whose decoder HOLDS some files' decoded audio back until released (known by the file's own bytes: no
+// seam in the game), fails some once, some always -- every audio context's decodeAudioData, the load-time one's and the
+// game's own
+function holdScript(cfg) {
+  const H = window.__vpHold = { cfg, held: {}, open: {}, calls: {}, failed: {} };
+  const fnv = (buf) => { let h = 2166136261; for (let i = 0; i < buf.length; i++) { h ^= buf[i]; h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+  H.release = (name) => { H.open[name] = true; const l = H.held[name] || []; H.held[name] = []; for (const f of l) f(); return l.length; };
+  const B = window.BaseAudioContext || window.AudioContext; if (!B) return;
+  // (the load-time decoder at cfg.rate, whatever the game asks: another rate than any audio output's)
+  const OC = window.OfflineAudioContext;
+  if (OC && cfg.rate) { window.OfflineAudioContext = function (c, l) { H.offline = (H.offline || 0) + 1; return new OC(c, l, cfg.rate); }; }
+  H.all = 0;
+  const count = B.prototype.decodeAudioData;
+  B.prototype.decodeAudioData = function (ab, ok, err) { if (ab && ab.byteLength < 20000) H.all++; return count.call(this, ab, ok, err); };
+  const orig = B.prototype.decodeAudioData;
+  B.prototype.decodeAudioData = function (ab, ok, err) {
+    const name = cfg.sums[fnv(new Uint8Array(ab))];
+    if (!name) return orig.call(this, ab, ok, err);
+    H.calls[name] = (H.calls[name] || 0) + 1;
+    if (cfg.failAlways.indexOf(name) >= 0 || (cfg.failOnce.indexOf(name) >= 0 && !H.failed[name])) {
+      H.failed[name] = (H.failed[name] || 0) + 1; setTimeout(() => err && err(null), 0); return undefined;
+    }
+    if (cfg.hold.indexOf(name) < 0 || H.open[name]) return orig.call(this, ab, ok, err);
+    return orig.call(this, ab, (b) => { if (H.open[name]) ok && ok(b); else (H.held[name] = H.held[name] || []).push(() => ok && ok(b)); }, err);
+  };
+}
 async function voicePickerChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
   const T = readTable();
@@ -386,9 +441,41 @@ async function voicePickerChecks({ newPage, check, beat }) {
       Object.values(r).every(Boolean), r);
   }
 
+  // ---- VP8 / VP11 (v256): a page nobody has touched ----
+  {
+    const { page: p0, errors: e0 } = await newPage(1024, 768);
+    await p0.waitForFunction(() => typeof VO_PICK_FILES !== "undefined" && VO_PICK_FILES.every(f => !!vo.pickBufs[f]), null, { timeout: 10000, polling: 100 }).catch(() => {});
+    const r = await p0.evaluate(() => ({
+      has: typeof VO_PICK_FILES !== "undefined", n: typeof VO_PICK_FILES !== "undefined" ? VO_PICK_FILES.length : 0,
+      decoded: typeof VO_PICK_FILES !== "undefined" ? VO_PICK_FILES.filter(f => { const b = vo.pickBufs[f]; return !!b && b.duration > 0.3 && b.length > 1000; }).length : 0,
+      ctx: typeof audioCtx === "undefined" ? "none" : audioCtx === null ? null : audioCtx.state, master: !!masterGain, failed: vo.failed,
+      asked: performance.getEntriesByType("resource").map(e => e.name).filter(u => /\/audio\/voice\/picker\//.test(u)), base: new URL("./", location.href).href,
+    }));
+    check("voice VP8 (v256): the picker's lines are all decoded while the game loads, BEFORE any touch -- a page just loaded and never touched: every one of the 23 decoded and ready to play, the game's own audio context not made yet (it is still made on his first touch, as ever), nothing failed, no page errors",
+      r.has && r.n >= 23 && r.decoded === r.n && r.ctx === null && !r.master && r.failed === 0 && e0.length === 0, { n: r.n, decoded: r.decoded, ctx: r.ctx, master: r.master, failed: r.failed, errors: e0.slice(0, 3) });
+    const assets = swAssets(sw), files = (T && T.pickFiles) || [], bad = judgePickCache(r.asked, assets, files, r.base, sw);
+    const A0 = ["./audio/voice/picker/car.mp3", "./audio/voice/picker/ny.mp3"], F0 = ["picker/car", "picker/ny"], B0 = "http://h/cockpit/", U0 = [B0 + "audio/voice/picker/car.mp3", B0 + "audio/voice/picker/ny.mp3"];
+    const SW0 = "caches.match(event.request).then((cached) => cached || fetch(event.request)";
+    const j = {
+      good: !judgePickCache(U0, A0, F0, B0, SW0).length,
+      query: judgePickCache([U0[0] + "?v=256", U0[1]], A0, F0, B0, SW0).length > 0,
+      notCached: judgePickCache(U0, A0.slice(0, 1), F0, B0, SW0).length > 0,
+      otherPath: judgePickCache([B0 + "audio/voice/Picker/car.mp3", U0[1]], A0, F0, B0, SW0).length > 0,
+      neverAsked: judgePickCache(U0.slice(0, 1), A0, F0, B0, SW0).length > 0,
+      extra: judgePickCache(U0.concat([B0 + "audio/voice/picker/zeppelin.mp3"]), A0, F0, B0, SW0).length > 0,
+      networkFirst: judgePickCache(U0, A0, F0, B0, "fetch(event.request).catch(() => caches.match(event.request))").length > 0,
+      realOneGone: judgePickCache(r.asked, assets.filter(a => a !== "./audio/voice/picker/ldn.mp3"), files, r.base, sw).length > 0,
+    };
+    check("voice VP11 (v256): the picker's lines come from the service worker's cache on every later launch -- each of the 23 is in sw.js ASSETS, the page asked for each at exactly its ASSETS URL (no query, nothing else asked for under picker/), and the worker answers cache-first by the request itself; the judge finds a query string, a line not in ASSETS, another path, one never asked for, one asked for and not cached, a network-first worker, and the real set with London's taken out of ASSETS -- and passes a good set",
+      files.length >= 23 && r.asked.length >= 23 && !bad.length && Object.values(j).every(Boolean), { bad: bad.slice(0, 6), asked: r.asked.length, files: files.length, judge: j });
+    await p0.close().catch(() => {});
+    beat("picker voice: before a touch");
+  }
+
   const { page, errors } = await newPage(1024, 768);
-  const audio = await page.evaluate(async () => { const L = window.__lp; try { await L.audio.unlock(); } catch (e) {} for (let i = 0; i < 40 && L.audio.ctxState() !== "running"; i++) await new Promise(r => setTimeout(r, 50)); return L.audio.ctxState(); });
-  await page.evaluate(() => {
+  const unlock = () => page.evaluate(async () => { const L = window.__lp; try { await L.audio.unlock(); } catch (e) {} for (let i = 0; i < 40 && L.audio.ctxState() !== "running"; i++) await new Promise(r => setTimeout(r, 50)); return L.audio.ctxState(); });
+  const audio = await unlock();
+  const rig = () => page.evaluate(() => {
     const L = window.__lp;
     // a real tap on a card: down and up at its middle
     const tap = (c) => { const b = c.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 31, pointerType: "touch", clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 };
@@ -405,8 +492,13 @@ async function voicePickerChecks({ newPage, check, beat }) {
       ent: (n0) => vo.log.filter(e => e.n >= n0).map(e => ({ n: e.n, id: e.id, kind: e.kind, file: e.file, t0: e.t0, t1: e.t1, cut: e.cut, why: e.why, at: e.at, stop: e.stop })),
       // frames until the voice is quiet (at most `s` s); the duck read while it speaks
       drain(s) { let f = 0, duckBad = 0, spoke = 0; while (vo.cur && f++ < 60 * (s || 4)) { L.update(1 / 60); if (vo.cur) { spoke++; if (Math.abs(engBus.vduck - TUNE.voice.duck) > 1e-9) duckBad++; } } return { frames: f, spoke, duckBad, quiet: !vo.cur }; },
+      // (v256) n frames, counting those with anything said; the drops since d0
+      quietFor(n) { let spoke = 0; for (let i = 0; i < n; i++) { L.update(1 / 60); if (vo.cur) spoke++; } return spoke; },
+      drops: (d0) => vo.drops.slice(d0).map(x => x.id + ":" + x.why),
+      ids: (n0) => vo.log.filter(e => e.n >= n0).map(e => e.id + (e.cut !== null && e.cut !== undefined ? "(cut:" + e.why + ")" : "")),
     };
   });
+  await rig();
   // (the game's frames run on: the first one after his first touch starts the picker lines' decode)
   const has = await page.evaluate(() => { window.__lp.update(1 / 60); return window.__vpH.has(); });
   await page.waitForFunction(() => typeof VO_PICK_FILES !== "undefined" && vo.pickBufs && VO_PICK_FILES.every(f => !!vo.pickBufs[f]), null, { timeout: 30000, polling: 100 }).catch(() => {});
@@ -534,28 +626,151 @@ async function voicePickerChecks({ newPage, check, beat }) {
       !r.none && r0.cur && r0.cur.id === "pick:shuttle" && r0.mission && r.mid && r.mid.id === "pick:shuttle" && r.at && r.at.id === "name:dock" &&
         sh0 && sh0.id === "pick:shuttle" && sh0.why === "name" && nm && nm.id === "name:dock" && nm.cut === null, { r0, r });
   }
-  // ---- VP7: a line not decoded at the tap ----
+  // ---- (v256) VP7 / VP9 / VP10 / VP12 / VP13: the same page loaded again, its decoder holding some lines back ----
   {
-    const r = await page.evaluate(() => {
-      const H = window.__vpH, L = window.__lp; if (!H.has()) return { none: true };
-      const out = {};
-      // decoded a moment after the tap: said then
-      H.menu(); let n0 = vo.seq; const b = vo.pickBufs["picker/yacht"]; delete vo.pickBufs["picker/yacht"];
-      H.tap(H.q('.vehCard[data-v="yacht"]'));
-      out.at = { cur: H.cur(), key: state.vehicleKey, menu: L.menuOpen() };
-      L.update(1 / 60); L.update(1 / 60); vo.pickBufs["picker/yacht"] = b; L.update(1 / 60);
-      out.soon = H.cur(); H.drain(4); out.soonLog = H.ent(n0).map(e => e.id);
-      // decoded too late: dropped, never said
-      H.menu(); n0 = vo.seq; const c = vo.pickBufs["picker/sled"]; delete vo.pickBufs["picker/sled"]; const d0 = vo.drops.length;
-      H.tap(H.q('.vehCard[data-v="sled"]'));
-      for (let i = 0; i < Math.ceil((TUNE.voice.pickLate + 0.3) * 60); i++) L.update(1 / 60);
-      vo.pickBufs["picker/sled"] = c; for (let i = 0; i < 30; i++) L.update(1 / 60);
-      out.late = { said: H.ent(n0).map(e => e.id), drops: vo.drops.slice(d0).map(x => x.id + ":" + x.why), key: state.vehicleKey };
-      return out;
-    });
-    check("voice VP7 (v255): a line not yet decoded at his tap never holds the start -- the yacht starts at the tap with nothing said, and its line is said the frame it is ready; one ready only after pickLate is dropped, never said late",
-      !r.none && r.at.cur === null && r.at.key === "yacht" && !r.at.menu && r.soon && r.soon.id === "pick:yacht" && r.soonLog.join() === "pick:yacht" &&
-        r.late.said.length === 0 && r.late.drops.includes("pick:sled:late") && r.late.key === "sled", r);
+    const HOLD = { hold: ["helicopter", "yacht", "ca", "rocket", "ny"], failOnce: ["mars"], failAlways: ["moon"], sums: {}, rate: 32000 };
+    for (const n of [].concat(HOLD.hold, HOLD.failOnce, HOLD.failAlways)) HOLD.sums[fnv(fs.readFileSync(path.join(ROOT, "cockpit/audio/voice/picker", n + ".mp3")))] = n;
+    await page.addInitScript(holdScript, HOLD);
+    await page.reload({ timeout: 120000 });
+    await page.waitForFunction(() => !!window.__lp, null, { timeout: 60000 });
+    await page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 60000 });
+    await page.evaluate(() => window.__lp.api.skipScreens());
+    // before any touch: everything not held is decoded (the one that failed once among them)
+    await page.waitForFunction(() => typeof VO_PICK_FILES !== "undefined" && VO_PICK_FILES.filter(f => !/\/(helicopter|yacht|ca|rocket|ny|moon)$/.test(f)).every(f => !!vo.pickBufs[f]), null, { timeout: 8000, polling: 100 }).catch(() => {});
+    const pre = await page.evaluate(() => ({ mars: !!vo.pickBufs["picker/mars"], moon: !!vo.pickBufs["picker/moon"], calls: Object.assign({}, window.__vpHold.calls), ctx: audioCtx === null ? null : audioCtx.state, failed: vo.failed,
+      rates: [...new Set(Object.values(vo.pickBufs).map(b => b.sampleRate))], n: Object.keys(vo.pickBufs).length, all: window.__vpHold.all, offline: window.__vpHold.offline || 0 }));
+    const audio2 = await unlock();
+    await rig();
+    await page.evaluate(() => { window.__lp.update(1 / 60); });
+    await page.waitForFunction(() => VO_PICK_FILES.filter(f => !/\/(helicopter|yacht|ca|rocket|ny|moon)$/.test(f)).every(f => !!vo.pickBufs[f]) &&
+      ["helicopter", "yacht", "ca", "rocket", "ny"].every(n => (window.__vpHold.held[n] || []).length > 0), null, { timeout: 30000, polling: 100 }).catch(() => {});
+    // ---- VP14: the load-time decoder ran at 32 kHz here; the game's audio at its own rate ----
+    {
+      await page.waitForFunction(() => Object.values(vo.pickBufs).every(b => b.sampleRate === audioCtx.sampleRate), null, { timeout: 8000, polling: 100 }).catch(() => {});
+      const r = await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__lp.update(1 / 60);
+        return { live: audioCtx.sampleRate, rates: [...new Set(Object.values(vo.pickBufs).map(b => b.sampleRate))], n: Object.keys(vo.pickBufs).length, all: window.__vpHold.all,
+                 lens: Object.values(vo.pickBufs).map(b => +b.duration.toFixed(2)).filter(d => d < 0.4 || d > 1.5).length }; });
+      check("voice VP14 (v256): where the game's audio runs at another rate than the load-time decode, each line is decoded once more in the game's own context, once -- a page whose load-time decoder runs at 32 kHz: before a touch its 17 free lines are decoded at 32 kHz (playable as they are); once the audio runs each is decoded again at the audio's own rate, once each and no more over the next frames, every line still 0.4-1.5 s long",
+        pre.offline === 1 && pre.n === 17 && pre.rates.join() === "32000" && r.live !== 32000 && r.n === 17 && r.rates.join() === String(r.live) && r.lens === 0 && r.all - pre.all === 17, { pre: { n: pre.n, rates: pre.rates, all: pre.all, offline: pre.offline }, r });
+    }
+    // ---- VP7: tapped at t = 0, ready 3 s later, the picker still up ----
+    {
+      const r = await page.evaluate(() => {
+        const H = window.__vpH, L = window.__lp, HO = window.__vpHold, out = {};
+        H.menu(); const n0 = vo.seq, d0 = vo.drops.length;
+        H.tap(H.q('.vehCard[data-v="helicopter"]'));
+        out.at = { cur: H.cur(), place: !el.screenDir.classList.contains("hiddenS"), key: state.vehicleKey, ready: !!vo.pickBufs["picker/helicopter"] };
+        out.spoke = H.quietFor(180); out.menu = L.menuOpen();
+        out.rel = HO.release("helicopter"); out.ready = !!vo.pickBufs["picker/helicopter"];
+        L.update(1 / 60); out.said = H.cur(); out.menuAt = L.menuOpen();
+        out.drain = H.drain(4); out.log = H.ids(n0); out.drops = H.drops(d0);
+        return out;
+      });
+      check("voice VP7 (v256): a name not ready at his tap is said the frame it is, however long, while he is still on the picker -- the helicopter's line held undecoded, its card tapped: the place screen comes up at once with nothing said; 3 s on (180 frames, silent, the picker still up) the line is ready and is said that very frame, whole, once",
+        r.at.cur === null && r.at.place && r.at.key === "helicopter" && !r.at.ready && r.spoke === 0 && r.menu && r.rel >= 1 && r.ready &&
+          !!r.said && r.said.id === "pick:helicopter" && r.menuAt && r.drain.quiet && r.log.join() === "pick:helicopter", r);
+    }
+    // ---- VP9: the same, but he has left the picker ----
+    {
+      const r = await page.evaluate(async () => {
+        const H = window.__vpH, L = window.__lp, HO = window.__vpHold, out = {};
+        const running = async () => { for (let i = 0; i < 80 && audioCtx.state !== "running"; i++) await new Promise(r => setTimeout(r, 25)); return audioCtx.state; };
+        // a one-place vehicle: the yacht starts at her tap; her line ready half a second on
+        H.menu(); let n0 = vo.seq, d0 = vo.drops.length;
+        H.tap(H.q('.vehCard[data-v="yacht"]'));
+        out.yacht = { cur: H.cur(), key: state.vehicleKey, menu: L.menuOpen(), ready: !!vo.pickBufs["picker/yacht"] };
+        out.yacht.before = H.quietFor(30); out.yacht.rel = HO.release("yacht"); out.yacht.readyNow = !!vo.pickBufs["picker/yacht"];
+        out.yacht.after = H.quietFor(240); out.yacht.log = H.ids(n0); out.yacht.drops = H.drops(d0);
+        // a place card: the plane's name said, California's held; the game starts at its tap
+        H.menu(); n0 = vo.seq; d0 = vo.drops.length;
+        H.tap(H.q('.vehCard[data-v="prop"]')); out.ca = { veh: H.cur() };
+        L.update(1 / 60);
+        H.tap(H.q('#screenDir .dirCard[data-place="ca"]'));
+        out.ca.cur = H.cur(); out.ca.menu = L.menuOpen(); out.ca.origin = state.originIdx;
+        out.ca.before = H.quietFor(180); out.ca.rel = HO.release("ca"); out.ca.readyNow = !!vo.pickBufs["picker/ca"];
+        out.ca.after = H.quietFor(240); out.ca.log = H.ids(n0); out.ca.drops = H.drops(d0);
+        // a decoded name waiting only for the audio (not yet running at the tap), the game started, the page hidden and
+        // shown again (the clock stands still while it is hidden): never said after
+        H.menu(); await audioCtx.suspend(); n0 = vo.seq; d0 = vo.drops.length;
+        H.tap(H.q('.vehCard[data-v="monster"]'));
+        out.hid = { cur: H.cur(), key: state.vehicleKey, menu: L.menuOpen(), ctx: audioCtx.state, ready: !!vo.pickBufs["picker/monster"] };
+        L.update(1 / 60); L.update(1 / 60);
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        document.dispatchEvent(new Event("visibilitychange"));
+        delete document.hidden;
+        document.dispatchEvent(new Event("visibilitychange"));
+        out.hid.shown = !document.hidden; out.hid.ctxBack = await running();
+        out.hid.after = H.quietFor(90); out.hid.log = H.ids(n0); out.hid.drops = H.drops(d0);
+        return out;
+      });
+      check("voice VP9 (v256): a name that was not ready is never said once he has left the picker -- the yacht (one place: the game starts at her tap) with her line ready half a second on; California's card (the plane's name said, then cut by the tap, the game started) with its line ready 3 s on; and the monster truck's, decoded but the audio not yet running at the tap, then the page hidden and shown: in each the start is at the tap and nothing at all is said after, for seconds",
+        r.yacht.cur === null && r.yacht.key === "yacht" && !r.yacht.menu && !r.yacht.ready && r.yacht.before === 0 && r.yacht.rel >= 1 && r.yacht.readyNow && r.yacht.after === 0 && r.yacht.log.length === 0 &&
+          !!r.ca.veh && r.ca.veh.id === "pick:prop" && r.ca.cur === null && !r.ca.menu && r.ca.before === 0 && r.ca.rel >= 1 && r.ca.readyNow && r.ca.after === 0 && r.ca.log.join() === "pick:prop(cut:pick)" &&
+          r.hid.cur === null && r.hid.key === "monster" && !r.hid.menu && r.hid.ctx !== "running" && r.hid.ready && r.hid.shown && r.hid.ctxBack === "running" && r.hid.after === 0 && r.hid.log.length === 0, r);
+    }
+    // ---- VP10: two taps while neither is ready ----
+    {
+      const r = await page.evaluate(() => {
+        const H = window.__vpH, L = window.__lp, HO = window.__vpHold, out = {};
+        H.menu(); const n0 = vo.seq, d0 = vo.drops.length;
+        H.tap(H.q('.vehCard[data-v="rocket"]')); out.a = { cur: H.cur(), place: !el.screenDir.classList.contains("hiddenS") };
+        L.update(1 / 60);
+        H.tap(H.q('#screenDir .dirCard[data-place="ny"]')); out.b = { cur: H.cur(), dest: !el.screenDest.classList.contains("hiddenS"), menu: L.menuOpen() };
+        out.spoke = H.quietFor(180); out.menu = L.menuOpen();
+        out.rel = [HO.release("rocket"), HO.release("ny")]; out.ready = !!vo.pickBufs["picker/rocket"] && !!vo.pickBufs["picker/ny"];
+        L.update(1 / 60); out.said = H.cur();
+        out.drain = H.drain(4); out.more = H.quietFor(120); out.log = H.ids(n0); out.drops = H.drops(d0);
+        L.api.skipScreens();   // (the destination screen put away: the next check starts from the game)
+        return out;
+      });
+      check("voice VP10 (v256): two taps while neither name is ready, and only the newest is said -- the rocket's card, then New York's (the destination screen up: still the picker), both lines held; 3 s on both are ready the same frame: New York's is said, whole, once, and the rocket's never",
+        r.a.cur === null && r.a.place && r.b.cur === null && r.b.dest && r.b.menu && r.spoke === 0 && r.menu && r.rel[0] >= 1 && r.rel[1] >= 1 && r.ready &&
+          !!r.said && r.said.id === "pick:ny" && r.drain.quiet && r.more === 0 && r.log.join() === "pick:ny" && r.drops.includes("pick:rocket:newer"), r);
+    }
+    // ---- VP12: his first touch -- decoded, waiting only for the audio's permission ----
+    {
+      const r = await page.evaluate(async () => {
+        const H = window.__vpH, L = window.__lp, out = {};
+        const running = async () => { for (let i = 0; i < 80 && audioCtx.state !== "running"; i++) await new Promise(r => setTimeout(r, 25)); return audioCtx.state; };
+        const late = TUNE.voice.pickUnlock || TUNE.voice.pickLate;
+        H.menu(); await audioCtx.suspend(); let n0 = vo.seq, d0 = vo.drops.length;
+        H.tap(H.q('.vehCard[data-v="monster"]'));
+        out.at = { cur: H.cur(), key: state.vehicleKey, menu: L.menuOpen(), ctx: audioCtx.state };
+        L.update(1 / 60); L.update(1 / 60); out.mid = H.cur();
+        out.ctx = await running(); L.update(1 / 60); out.said = H.cur();
+        out.drain = H.drain(4); out.log = H.ids(n0);
+        // the audio not running for longer than pickUnlock: the name is not said late, over the game
+        H.menu(); await audioCtx.suspend(); n0 = vo.seq; d0 = vo.drops.length;
+        H.tap(H.q('.vehCard[data-v="sled"]'));
+        out.late = { cur: H.cur(), key: state.vehicleKey, menu: L.menuOpen(), ctx: audioCtx.state };
+        out.late.before = H.quietFor(Math.ceil((late + 0.3) * 60));
+        out.late.ctxBack = await running(); out.late.after = H.quietFor(90); out.late.log = H.ids(n0); out.late.drops = H.drops(d0);
+        return out;
+      });
+      check("voice VP12 (v256): on his first touch the only thing a name waits for is the audio's permission -- the monster truck's card tapped with its line decoded and the audio not yet running: the truck starts at the tap, and its name is said the frame the audio runs, over the start, whole; the audio still not running pickUnlock later (the rocket sled's): its name is dropped, never said late over the game",
+        r.at.cur === null && r.at.key === "monster" && !r.at.menu && r.at.ctx !== "running" && r.mid === null && r.ctx === "running" && !!r.said && r.said.id === "pick:monster" && r.drain.quiet && r.log.join() === "pick:monster" &&
+          r.late.cur === null && r.late.key === "sled" && !r.late.menu && r.late.ctx !== "running" && r.late.before === 0 && r.late.ctxBack === "running" && r.late.after === 0 && r.late.log.length === 0 && r.late.drops.includes("pick:sled:late"), r);
+    }
+    // ---- VP13: a decode that fails ----
+    {
+      const r = await page.evaluate(() => {
+        const H = window.__vpH, L = window.__lp, HO = window.__vpHold, out = {};
+        for (let i = 0; i < 30; i++) L.update(1 / 60);
+        out.mars = !!vo.pickBufs["picker/mars"]; out.moon = !!vo.pickBufs["picker/moon"]; out.calls = Object.assign({}, HO.calls); out.fails = Object.assign({}, HO.failed); out.failed = vo.failed;
+        // the Moon's line never decodes: its card starts the flight all the same, with nothing said and nothing waiting
+        H.menu(); const n0 = vo.seq, d0 = vo.drops.length;
+        H.tap(H.q('.vehCard[data-v="rocket"]')); L.update(1 / 60);
+        H.tap(H.q('#screenDir .dirCard[data-place="ny"]')); out.ny = H.cur(); L.update(1 / 60);
+        H.tap(H.q('.destCard[data-dest="moon"]'));
+        out.at = { cur: H.cur(), menu: L.menuOpen(), dest: state.dest };
+        out.after = H.quietFor(180); out.log = H.ids(n0); out.drops = H.drops(d0); out.callsEnd = HO.calls.moon;
+        return out;
+      });
+      check("voice VP13 (v256): a line whose decode fails is tried once more, and one that never decodes is left alone -- Mars's (failing the first time) is decoded before any touch on its second try; the Moon's (failing every time) is tried twice and never again, and its card still starts the flight at the tap with nothing said and nothing waiting",
+        pre.ctx === null && pre.mars && !pre.moon && pre.calls.mars >= 2 && pre.calls.moon === 2 && r.mars && !r.moon && r.fails.mars === 1 && r.calls.moon === 2 && r.callsEnd === 2 &&
+          !!r.ny && r.ny.id === "pick:ny" && r.at.cur === null && !r.at.menu && r.at.dest === "moon" && r.after === 0 && r.log.join() === "pick:rocket(cut:pick),pick:ny(cut:pick)" && r.drops.includes("pick:moon:left"), { pre, r });
+    }
+    check("voice VP (v256): the audio running again on the page loaded twice", audio2 === "running", { audio2 });
   }
   check("voice VP (v255): the audio running for the picker's voice, and no page errors", has && audio === "running" && errors.length === 0, { has, audio, errors: errors.slice(0, 5) });
   await page.close().catch(() => {});
