@@ -31,7 +31,7 @@
 const lookCity = {
   state: LOOK.isNew ? "loading" : "off",   // off | loading | ready | failed
   buf: null, sets: null, deco: [], shadow: [], error: null,
-  uniforms: { lcWater: { value: 0 }, lcCar: { value: new THREE.Vector3() }, lcFadeR: { value: 0 }, lcLit: { value: new THREE.Vector3() },
+  uniforms: { lcWater: { value: 0 }, lcCar: { value: new THREE.Vector3() }, lcFadeR: { value: 0 }, lcSkyGlow: { value: 0 }, lcLit: { value: new THREE.Vector3() },
               lcWarm: { value: new THREE.Color() }, lcBlind: { value: new THREE.Color() } },
 };
 
@@ -81,6 +81,7 @@ uniform vec3 artSkyTop;
 uniform vec3 artSkyLow;
 uniform vec3 lcCar;
 uniform float lcFadeR;
+uniform float lcSkyGlow;
 uniform vec3 lcLit;
 uniform vec3 lcWarm;
 uniform vec3 lcBlind;
@@ -93,7 +94,7 @@ float lcHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) *
 `;
 // in place of three's <color_fragment>: the vertex colour (the building's tint already in it), then the glass
 const LC_FRAG_COLOR = `
-float lcGlass = 0.0;
+float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0;
 {
   #ifdef LC_FADE
   {
@@ -121,15 +122,27 @@ float lcGlass = 0.0;
     float aa = fwidth(c) * 2.0 + 1e-4;
     lcGlass = 1.0 - smoothstep(frac - aa, frac + aa, f);
     h = lcHash(vec3(floor(c), fl, vLcA.w * 61.0 + 3.0));
-    col = mix(st < 1.5 ? vLcTint * 0.96 : mix(vec3(0.72), vLcTint, 0.35), col, lcGlass);
+    // a far model's wall is one strip: the floors are cut here too (the detail slot says so, look_city.py D_ROWS)
+    float row = 1.0;
+    if (vLcA.y > 150.0) { float fr = fract(vLcP.y / 3.5); row = step(st > 0.5 && st < 1.5 ? 0.4 : 0.2857, fr) * (st < 0.5 ? 1.0 - step(0.8286, fr) : 1.0); }
+    vec3 wc = st < 1.5 ? vLcTint * 0.96 : mix(vec3(0.78), vLcTint, 0.35);
+    if (row < 0.5 && st > 2.5) wc = vLcTint;
+    lcGlass *= row;
+    col = mix(wc, col, lcGlass);
+    lcSt = st;
+    if (st < 0.5) {
+      float fv = fract(vLcP.y / 3.5);
+      lcFrame = lcGlass * max(max(smoothstep(frac - 0.11, frac - 0.09, f), 1.0 - step(0.014, abs(fv - 0.55))), max(step(fv, 0.3), step(0.795, fv)));
+    }
   } else if (kind > 0.5 && kind < 2.5) {
     lcGlass = 1.0;
     h = lcHash(vec3(vLcA.z, fl, vLcA.w * 61.0));
   }
   if (lcGlass > 0.0) {
     float h2 = fract(h * 7.31), h3 = fract(h * 23.7);
-    vec3 pane = col * (0.8 + 0.4 * h);
-    pane = mix(pane, lcBlind, step(0.82, h2) * 0.5);
+    float var = lcSt > 1.5 ? 0.12 : 0.26;
+    vec3 pane = col * (1.0 - var * 0.5 + var * h);
+    pane = mix(pane, lcBlind, step(lcSt > 1.5 ? 0.95 : 0.86, h2) * 0.45);
     float litP = kind > 1.5 && kind < 2.5 ? mix(lcLit.z, 0.9, artNight) : mix(lcLit.x, lcLit.y, artNight);
     float lit = step(1.0 - litP, h3);
     pane = mix(pane, lcWarm * (0.85 + 0.2 * h), lit * mix(0.7, 0.95, artNight));
@@ -137,9 +150,13 @@ float lcGlass = 0.0;
     vec3 rr = reflect(-av, an);
     float fres = 0.22 + 0.78 * pow(1.0 - abs(dot(av, an)), 3.0);
     vec3 sky = rr.y > 0.0 ? mix(artSkyLow, artSkyTop, sqrt(rr.y)) : artSkyLow * 0.55;
-    pane = mix(pane, sky, fres * 0.6 * (1.0 - lit) * (1.0 - artNight * 0.8));
+    float skyK = fres * (1.0 - lit) * (1.0 - artNight * 0.85);
+    pane = mix(pane, sky, skyK * 0.45);
+    totalEmissiveRadiance += sky * skyK * lcSkyGlow * lcGlass * (1.0 - lcFrame);
     totalEmissiveRadiance += lcWarm * lit * lcGlass * mix(0.1, 0.95, artNight);
     col = mix(col, pane, lcGlass);
+    col = mix(col, lcBlind * 0.97, lcFrame);
+    lcGlass *= 1.0 - lcFrame;
   }
   // the grain, close up (art.js's detail atlas): luminance only, never on glass
   if (artOn > 0.0 && vLcA.y < 20.0 && lcGlass < 0.5) {
@@ -282,7 +299,7 @@ function lcBuild(c, sets) {
   D.buildings.forEach(b => { counts[b[0]]++; });
   const mat = lcMaterial(), farMat = lcMaterial({ LC_MERGED: "" }), decoMat = lcMaterial({ LC_FADE: "" });
   const near = [], farI = [], first = [], nvar = [], tris = [], lod = [];
-  const SH_IN = 0.5, shadowI = [], old = c.near;
+  const SH_IN = 0.5, shLocal = [], old = c.near;
   const shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthFunc: THREE.NeverDepth, side: THREE.DoubleSide });
   D.types.forEach((T0, k) => {
     first[k] = near.length; nvar[k] = 0; tris[k] = [];
@@ -295,8 +312,9 @@ function lcBuild(c, sets) {
       near.push(im); nvar[k]++; tris[k].push(m.tris);
     }
     if (!nvar[k] || !sets["T" + k + "L"]) throw new Error("lookcity: the file has no model of type " + k);
-    lod[k] = lcMerge(sets["T" + k + "L"]);
-    const geo = lcGeometry(lod[k]);
+    const midM = lcMerge(sets["T" + k + "L"]);
+    lod[k] = sets["T" + k + "F"] ? lcMerge(sets["T" + k + "F"]) : midM;
+    const geo = lcGeometry(midM);
     geo.boundingSphere = sphere.clone();
     const im = new THREE.InstancedMesh(geo, mat, Math.max(1, counts[k]));
     im.castShadow = false; im.receiveShadow = false;
@@ -304,22 +322,20 @@ function lcBuild(c, sets) {
     farI[k] = im;
     // THE SHADOW a building casts is its tiers' and its crown's, as boxes drawn a little inside its walls (so its
     // own set-back windows are not in it): twelve triangles a tier in the shadow pass, where the full model would
-    // be drawn a second time. In the main pass the boxes fail the depth test at once and write nothing.
+    // be drawn a second time -- and every standing building's in ONE mesh (c.onAssign), one draw. In the main pass
+    // the boxes fail the depth test at once and write nothing.
     const sp = [];
-    for (const t of T0.tiers.concat(cityCrown(T0))) {
+    if (/^round/.test(T0.name)) {
+      // a round tower is not its box: its shadow is the shipped model's, drawn a little in
+      const og = old[k].geometry.index ? old[k].geometry.toNonIndexed() : old[k].geometry, P = og.attributes.position, f = 1 - SH_IN / T0.tiers[0][2];
+      for (let v = 0; v < P.count; v++) sp.push(P.getX(v) * f, P.getY(v), P.getZ(v) * f);
+    } else for (const t of T0.tiers.concat(cityCrown(T0))) {
       const x0 = t[0] - t[2] + SH_IN, x1 = t[0] + t[2] - SH_IN, z0 = t[1] - t[3] + SH_IN, z1 = t[1] + t[3] - SH_IN, y0 = t[4] <= 0 ? -6 : t[4], y1 = t[5] - 0.1;
       if (x1 <= x0 || z1 <= z0) continue;
       const P = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
       for (const f of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7], [3, 2, 1, 0]]) for (const i of [0, 1, 2, 0, 2, 3]) sp.push(...P[f[i]]);
     }
-    let sg = new THREE.BufferGeometry();
-    sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
-    // a round tower is not its box: its shadow is the shipped model's, drawn a little in
-    if (/^round/.test(T0.name)) { const w = T0.tiers[0][2]; sg = old[k].geometry.clone().scale(1 - SH_IN / w, 1, 1 - SH_IN / w); }
-    sg.boundingSphere = sphere.clone();
-    const sm = new THREE.InstancedMesh(sg, shadowMat, Math.max(1, counts[k]));
-    sm.castShadow = true; sm.count = 0;
-    shadowI[k] = sm;
+    shLocal[k] = new Float32Array(sp);
   });
   // which of its type's models a building is: the generator's choice (a house that ends a row has windows on its
   // sides, one inside a row has party walls), or by its index
@@ -351,7 +367,7 @@ function lcBuild(c, sets) {
   far.visible = false;
 
   // the street dressing, stood on the ground the chunks draw: the beds (one mesh), the trees and the lamps (instanced)
-  const deco = [];
+  const deco = [], groups = [];
   if (dn) {
     const [ox, oz] = dn.extras.origin, ground = (x, z) => terrainMeshY(x, z) + CITY.sidewalkLift - c.gy;
     const m = lcMerge(sets.deco);
@@ -363,37 +379,51 @@ function lcBuild(c, sets) {
     beds.geometry.computeBoundingSphere();
     beds.receiveShadow = true;
     deco.push(beds);
-    const leaves = dn.extras.leaves, tr = dn.extras.trees || [], lm = dn.extras.lamps || [];
-    const q = new THREE.Quaternion(), s = new THREE.Vector3(), mx = new THREE.Matrix4();
-    for (let v = 0; sets["tree" + v]; v++) {
-      let n = 0;
-      for (let j = 0; j < tr.length; j += 7) if (tr[j + 3] === v) n++;
-      if (!n) continue;
-      const geo = lcGeometry(lcMerge(sets["tree" + v]));
+    const X = dn.extras, leaves = X.leaves, tr = X.trees || [], lm = X.lamps || [], pr = X.props || [], tk = X.tanks || [];
+    const q = new THREE.Quaternion(), s = new THREE.Vector3(), mx = new THREE.Matrix4(), my = new THREE.Matrix4();
+    // a group: one model, an instance at every place; the ones within `dist` of the camera are drawn (c.onAssign)
+    const group = (name, items, dist) => {
+      if (!sets[name] || !items.length) return;
+      const geo = lcGeometry(lcMerge(sets[name])), n = items.length;
       geo.boundingSphere = sphere.clone();
       const im = new THREE.InstancedMesh(geo, decoMat, n);
-      let k = 0;
+      im.setColorAt(0, cityCol.setHex(0xffffff)); im.count = 0;
+      const G = { im, n, mats: new Float32Array(n * 16), cols: new Float32Array(n * 3), bi: new Int32Array(n), d2: dist * dist };
+      items.forEach((it, j) => { G.mats.set(it[0], j * 16); cityCol.setHex(it[1]); cityCol.toArray(G.cols, j * 3); G.bi[j] = it[2]; });
+      groups.push(G); deco.push(im);
+    };
+    for (let v = 0; sets["tree" + v]; v++) {
+      const items = [];
       for (let j = 0; j < tr.length; j += 7) {
         if (tr[j + 3] !== v) continue;
         const wx = tr[j] / 10 + ox, wz = tr[j + 1] / 10 + oz, sc = tr[j + 5] / 100;
         q.setFromAxisAngle(cityUp, tr[j + 6] * Math.PI / 2);
-        im.setMatrixAt(k, mx.compose(p.set(wx - c.ax, ground(wx, wz) + tr[j + 2] / 100, wz - c.az), q, s.set(sc, sc, sc)));
-        im.setColorAt(k, cityCol.setHex(leaves[tr[j + 4]]));
-        k++;
+        items.push([mx.compose(p.set(wx - c.ax, ground(wx, wz) + tr[j + 2] / 100, wz - c.az), q, s.set(sc, sc, sc)).toArray(), leaves[tr[j + 4]], -1]);
       }
-      deco.push(im);
+      group("tree" + v, items, T.decoDist);
     }
-    if (sets.lamp && lm.length) {
-      const geo = lcGeometry(lcMerge(sets.lamp));
-      geo.boundingSphere = sphere.clone();
-      const im = new THREE.InstancedMesh(geo, decoMat, lm.length / 3);
-      for (let j = 0, k = 0; j < lm.length; j += 3, k++) {
-        const wx = lm[j] / 10 + ox, wz = lm[j + 1] / 10 + oz;
-        q.setFromAxisAngle(cityUp, lm[j + 2] * Math.PI / 2);
-        im.setMatrixAt(k, mx.compose(p.set(wx - c.ax, ground(wx, wz), wz - c.az), q, s.set(1, 1, 1)));
-        im.setColorAt(k, cityCol.setHex(0xffffff));
+    const stood = (name, list, step, pick) => {
+      const items = [];
+      for (let j = 0; j < list.length; j += step) {
+        if (pick !== undefined && list[j + 2] !== pick) continue;
+        const wx = list[j] / 10 + ox, wz = list[j + 1] / 10 + oz;
+        q.setFromAxisAngle(cityUp, list[j + step - 1] * Math.PI / 2);
+        items.push([mx.compose(p.set(wx - c.ax, ground(wx, wz), wz - c.az), q, s.set(1, 1, 1)).toArray(), 0xffffff, -1]);
       }
-      deco.push(im);
+      group(name, items, T.decoDist);
+    };
+    stood("lamp", lm, 3);
+    for (let v = 0; sets["prop" + v]; v++) stood("prop" + v, pr, 4, v);
+    {
+      // the water towers: on the pad its type keeps for one, on about one roof in four; gone with its building
+      const items = [];
+      q.identity();
+      for (let j = 0; j < tk.length; j += 5) {
+        const sc = tk[j + 4] / 100;
+        cityMatrix(c, tk[j], cityM);
+        items.push([my.copy(cityM).multiply(mx.compose(p.set(tk[j + 1] / 10, tk[j + 2] / 10, tk[j + 3] / 10), q, s.set(sc, sc, sc))).toArray(), 0xffffff, tk[j]]);
+      }
+      group("tank", items, T.tankDist);
     }
   }
 
@@ -407,16 +437,47 @@ function lcBuild(c, sets) {
 
   // the swap: the old meshes out (and freed), the look's in
   for (const m of c.near.concat(c.farI, [c.lod1])) { g.remove(m); m.geometry.dispose(); }
-  for (const m of near.concat(farI, shadowI, [far], deco)) g.add(m);
+  const shadow = new THREE.Mesh(new THREE.BufferGeometry(), shadowMat);
+  shadow.castShadow = true; shadow.frustumCulled = false;
+  for (const m of near.concat(farI, [shadow, far], deco)) g.add(m);
   c.near = near; c.farI = farI; c.lod1 = far;
   c.lookKind = kind; c.lookTint = tint; c.nearDist = T.nearDist;
-  // every standing building's shadow box, whichever model it is drawn from (city.js cityAssign calls this)
+  // city.js cityAssign calls this (every CITY.reassign s while he is near): the shadow of every standing building,
+  // rebuilt when one falls or stands again; and the dressing near the camera
+  let shSig = null;
   c.onAssign = () => {
-    for (const m of shadowI) m.count = 0;
-    D.buildings.forEach((b, i) => { if (c.hidden[i]) return; const m = shadowI[b[0]]; m.setMatrixAt(m.count++, cityMatrix(c, i, cityM)); });
-    for (const m of shadowI) { m.instanceMatrix.needsUpdate = true; m.visible = !c.far && m.count > 0; }
+    let sig = 7, n = 0;
+    D.buildings.forEach((b, i) => { if (!c.hidden[i]) { sig = (sig * 31 + i + 1) | 0; n += shLocal[b[0]].length; } });
+    if (sig !== shSig) {
+      shSig = sig;
+      const a = new Float32Array(n);
+      let o = 0;
+      D.buildings.forEach((b, i) => {
+        if (c.hidden[i]) return;
+        const L = shLocal[b[0]];
+        cityMatrix(c, i, cityM);
+        for (let v = 0; v < L.length; v += 3, o += 3) p.fromArray(L, v).applyMatrix4(cityM).toArray(a, o);
+      });
+      shadow.geometry.dispose();
+      shadow.geometry.setAttribute("position", new THREE.BufferAttribute(a, 3));
+    }
+    shadow.visible = !c.far && n > 0;
+    const cx = camera.position.x - c.ax, cz = camera.position.z - c.az;
+    for (const G of groups) {
+      const M = G.im.instanceMatrix.array, C = G.im.instanceColor.array;
+      let k = 0;
+      for (let j = 0; j < G.n; j++) {
+        if (G.bi[j] >= 0 && c.hidden[G.bi[j]]) continue;
+        const dx = G.mats[j * 16 + 12] - cx, dz = G.mats[j * 16 + 14] - cz;
+        if (dx * dx + dz * dz > G.d2) continue;
+        for (let e = 0; e < 16; e++) M[k * 16 + e] = G.mats[j * 16 + e];
+        C[k * 3] = G.cols[j * 3]; C[k * 3 + 1] = G.cols[j * 3 + 1]; C[k * 3 + 2] = G.cols[j * 3 + 2];
+        k++;
+      }
+      G.im.count = k; G.im.instanceMatrix.needsUpdate = true; G.im.instanceColor.needsUpdate = true;
+    }
   };
-  lookCity.shadow = shadowI;
+  lookCity.shadow = [shadow];
   far.visible = !!c.far;
   lookCity.deco = deco; lookCity.tris = tris; lookCity.sets = Object.keys(sets);
   cityAssign(c);
@@ -439,11 +500,11 @@ function lookCityUpdate() {
   }
   if (lookCity.state !== "ready") return;
   if (typeof state !== "undefined") U.lcCar.value.set(state.x, state.y, state.z);
-  U.lcFadeR.value = T.fadeR;
+  U.lcFadeR.value = T.fadeR; U.lcSkyGlow.value = T.skyGlow;
   U.lcLit.value.set(T.lit.day, T.lit.night, T.lit.shop);
   U.lcWarm.value.setHex(T.palette[T.lit.warm]); U.lcBlind.value.setHex(T.palette[T.lit.blind]);
-  for (const m of lookCity.deco) m.visible = !c.far;
-  for (const m of lookCity.shadow) m.visible = !c.far && m.count > 0;
+  for (const m of lookCity.deco) m.visible = !c.far && (m.count === undefined || m.count > 0);
+  for (const m of lookCity.shadow) m.visible = !c.far;
 }
 
 if (LOOK.isNew && typeof fetch === "function") {

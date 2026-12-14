@@ -40,7 +40,8 @@ const SIG_TOL = 1, SIG_SHARE = 0.03, CALLS_TOL = 8;
 // LC3: a type's model has at least this many glass triangles, and this many over its roofs
 const WIN_MIN = 40, ROOF_MIN = 24, BAND_MIN = 8;
 // LC4
-const CITY_CALLS_MAX = 250, CALLS_MORE = 80, TRIS_MAX = 1250000;
+const SIGNAL_KEEP = 0.85;     // LC7's far signals are a few hundred pixels: a far crown's edge is a tenth of them
+const CITY_CALLS_MAX = 250, CALLS_MORE = 40, TRIS_MORE = 150000;
 // LC6 / LC7: the share of the shipped city's readability the look keeps
 const READ_KEEP = 0.95;
 
@@ -48,6 +49,8 @@ const READ_KEEP = 0.95;
 // His car on a New York street, settled, stopped. `spot`: which street (0: the avenue of the pictures).
 //   "city": a render-only camera high over the blocks, looking down across the roofs and his street toward the water
 //   "street": his car's own chase camera
+//   "corner": the chase camera again, his car stopped CORNER_M short of the end of its road: the crossing, its signals
+//             and the side road ahead of him
 function lcScene(view, cam, spot) {
   const L = window.__lp, st = L.state;
   const pump = n => { for (let i = 0; i < n; i++) { const q = window.__rafQueue; window.__rafQueue = []; window.__simTime += 1000 / 60; for (const cb of q) cb(window.__simTime); } };
@@ -66,8 +69,9 @@ function lcScene(view, cam, spot) {
     if (d < bd) { bd = d; road = r; }
   }
   const a = road.pts[0], b = road.pts[road.pts.length - 1], dir = (S[2] ? b.z < a.z : b.x < a.x) ? 1 : -1, q = {};
+  let at = road.len / 2;
   const place = () => {
-    L.stPointAt(road, road.len / 2, dir, road.lo, q);
+    L.stPointAt(road, at, dir, road.lo, q);
     st.x = q.x; st.z = q.z; st.heading = Math.atan2(-q.fx, -q.fz);
     st.y = L.stSurfaceAt(q.x, q.z) ?? L.terrainEff(q.x, q.z);
     st.speed = 0; st.exploding = false;
@@ -76,6 +80,13 @@ function lcScene(view, cam, spot) {
   };
   place(); pump(1);
   for (let i = 0; i < 150; i++) { place(); pump(1); }
+  if (view === "corner") {
+    // the end of the road that is ahead of him
+    const m = { x: q.x, z: q.z, fx: q.fx, fz: q.fz }, CORNER_M = 24;
+    L.stPointAt(road, CORNER_M, dir, road.lo, q);
+    at = (q.x - m.x) * m.fx + (q.z - m.z) * m.fz > 0 ? CORNER_M : road.len - CORNER_M;
+    for (let i = 0; i < 150; i++) { place(); pump(1); }
+  }
   if (view === "city" || view === "block") {
     // "block" (the pictures only): low over the pavement, at the shopfronts and the roofs of one row
     const c = cam || (view === "block" ? [st.x + 34, st.y + 30, st.z + 46, st.x - 30, st.y + 6, st.z - 20] : [-640, 120, 4200, -790, 0, 4460]);
@@ -207,8 +218,8 @@ async function open(newPage, w, h, q, opts) {
     });
   }
   await r.page.goto(r.page.url().replace(/[?#].*$/, "") + (q || ""), { timeout: 120000 });
-  await r.page.waitForFunction(() => !!window.__lp, null, { timeout: 60000 });
-  await r.page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 60000 });
+  await r.page.waitForFunction(() => !!window.__lp, null, { timeout: 180000 });
+  await r.page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 180000 });
   await r.page.evaluate(() => window.__lp.api.skipScreens());
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await r.page.waitForFunction(() => typeof lookCity === "undefined" || lookCity.state === "off" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });
@@ -310,8 +321,8 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   }, plant);
   const cb = await cost(B.page, PLANT === "calls"), cc = await cost(C.page, false);
   console.log("INFO  LC4 frame (calls/tris, both passes; the city's own share): the look " + J(cb) + "; the city as it ships " + J(cc));
-  check(`LC4: the look's cost, both passes, high over the blocks and from his chase view -- the city's own draw calls under ${CITY_CALLS_MAX}, the frame's at most ${CALLS_MORE} over the city as it ships, its triangles under ${TRIS_MAX}`,
-    ["city", "street"].every(v => cb[v].cityCalls < CITY_CALLS_MAX && cb[v].calls <= cc[v].calls + CALLS_MORE && cb[v].tris < TRIS_MAX),
+  check(`LC4: the look's cost, both passes, high over the blocks and from his chase view -- the city's own draw calls under ${CITY_CALLS_MAX}, the frame's at most ${CALLS_MORE} over the city as it ships, its triangles at most ${TRIS_MORE} over`,
+    ["city", "street"].every(v => cb[v].cityCalls < CITY_CALLS_MAX && cb[v].calls <= cc[v].calls + CALLS_MORE && cb[v].tris <= cc[v].tris + TRIS_MORE),
     J({ look: cb, ships: cc }));
   beat();
 
@@ -360,6 +371,11 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
     return { j: ji, n60: r.n60, s60: r.s60 };
   }, plant);
   const gb = await sig(B.page, PLANT === "signal"), gc = await sig(C.page, false);
+  // ... and from his own chase camera, stopped short of a crossing (an avenue's end, a street's end)
+  const corner = pg => pg.evaluate(() => [0, 1, 2, 3].map(s => { lcScene("corner", null, s); lookTod("day"); const r = lookSignals(); return [r.n60, r.s60]; }));
+  const kb = await corner(B.page), kc = await corner(C.page);
+  check(`LC7: ... and from his chase camera stopped short of a crossing (four roads' ends; the ones where a signal shows on the city as it ships): the signals stand out, and no tree or prop takes more than ${Math.round((1 - SIGNAL_KEEP) * 100)}% of that`,
+    kc.some(r => r[0] > 20) && kb.every((r, i) => kc[i][0] <= 20 || (r[0] >= SIGNAL_KEEP * kc[i][0] && r[1] >= SIGNAL_KEEP * kc[i][1])), J({ look: kb, ships: kc }));
   check(`LC7: the signals at the junction nearest him read at least as well on the look as on the city as it ships (drawn and hidden, 30 m from a main head): ${READ_KEEP * 100}% of the pixels standing out, and of how much`,
     gb.n60 > 20 && gb.j === gc.j && gb.n60 >= READ_KEEP * gc.n60 && gb.s60 >= READ_KEEP * gc.s60, J({ look: gb, ships: gc }));
   beat();

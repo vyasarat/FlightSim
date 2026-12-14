@@ -24,7 +24,12 @@ pavements. It is written by a small GLB writer of its own to `cockpit/models/cit
 under the param, not precached) and read by `cockpit/js/lookcity.js`, which swaps New York's meshes after the city
 as shipped has loaded: one draw call a model, instancing kept, the far city one merged mesh as before, shadows from
 plain boxes. Solids, roads, signals and the random stream are untouched; if the file is missing the city stays as it
-ships. Buildings between the camera and his car dissolve round the line of sight. Without the param nothing
+ships. Pass 2 (the street is the judge): a tall brick building's lowest five floors are framed windows with sills
+on every wall and shopfronts with bright awnings run round every wall a street can see; glass gives the sky back
+even in shade; benches, hydrants, bins, bus shelters and planters stand between slimmer pavement trees; a water
+tower stands on about one roof in four (an instance of its own); past 140 m a building is its far model wearing
+the same roof; the shadows are one draw and the dressing is drawn only near the camera (frame: at most +20 draw
+calls and +145k triangles over the city as it ships). The dressing dissolves round the line from the camera to his car. Without the param nothing
 changes. Checks: `scripts/lookcity_checks.js` (LC1-LC9). Pictures: `node scripts/lookcity_renders.js`.
 
 ## Tooling (2026-12-13, no game change, no cache bump): the test lock

@@ -38,10 +38,10 @@ LP = {  # the look's palette (TUNE.lookCity.palette): calm walls, the saturated 
     "roofA": 0x6d7078, "roofB": 0x7a6c63, "roofC": 0x8b8d90, "roofD": 0xa8a297, "roofE": 0xbcab90,
     "roofF": 0x94705e, "roofG": 0xd3d0c8, "roofH": 0x86a37c, "iron": 0x3b4048, "door": 0x4a3b33,
     "wood": 0x9a6f52, "woodDark": 0x6e4d3a, "metal": 0xb8bec4, "metalDark": 0x868d95,
-    "glass": 0x5c7893, "glassTower": 0x86b2cf, "shop": 0x9db4bf, "solar": 0x34507c, "copper": 0x74ad9f,
+    "glass": 0x7ea3c4, "glassTower": 0x9ccbe8, "shop": 0xb9d6e2, "solar": 0x34507c, "copper": 0x74ad9f,
     "brass": 0xb99658, "leafA": 0x6fae5c, "leafB": 0x5a9c56, "leafC": 0x8fc163, "leafD": 0x4a8a58,
     "blossom": 0xe8b0bb, "trunk": 0x735240, "bed": 0xa89b88, "lawn": 0x7cb562, "lamp": 0x444a52,
-    "awnRed": 0xc9604f, "awnGreen": 0x56967a, "awnBlue": 0x5578a8, "awnGold": 0xe0ad48,
+    "awnRed": 0xe2574a, "awnGreen": 0x3fae7e, "awnBlue": 0x3f86d6, "awnGold": 0xf5b83a,
     "white": 0xffffff,
 }
 # kinds (_A.x): what lookcity.js's shader does with a face
@@ -90,16 +90,20 @@ class LG:
     def __init__(self, q=100):
         self.groups, self.rep, self.cur, self.q, self.seed = [Grp()], [None], 0, q, 0
         self.parts, self.base = {"": 0}, 0
+        self.gpart, self.pname, self.tank = [""], "", None
 
     def part(self, name):
         """the faces that follow go in a group of their own: a part two models of a type can share (write_glb
         writes identical groups once), like a row house's side wall"""
         if name not in self.parts:
             self.groups.append(Grp()); self.rep.append(None); self.parts[name] = len(self.groups) - 1
+            self.gpart.append(name)
         self.base = self.cur = self.parts[name]
+        self.pname = name
 
     def begin(self, n, dy):
         self.groups.append(Grp()); self.rep.append((n, dy)); self.cur = len(self.groups) - 1
+        self.gpart.append(self.pname)
 
     def end(self):
         self.cur = self.base
@@ -249,9 +253,10 @@ def ao_foot(y0, depth=3.0, k=0.72):
 
 def style_punched(g, F, L, y, role, S, ao):
     """brick with punched windows: the wall is the piers and spandrels, the panes sit back in it"""
-    if role == "back" or (role[:4] == "side" and S.get("tall")):
+    tall = S.get("tall")
+    if S.get("flat") or (role == "back" and not tall):
         return style_flat(g, F, L, y, role, S, ao)
-    if role[:4] == "side" and role[4] not in S.get("open", "LR"):
+    if role[:4] == "side" and not tall and role[4] not in S.get("open", "LR"):
         # a party wall: the next house in the row stands against it; where it shows over a lower one it is bare brick
         return fq(g, F, 0, L, y, y + FLOOR, 0, sh(WHITE, 0.93), ao, tint=1.0, det=S["det"])
     nb = max(1, int(round(L / BAY)))
@@ -259,6 +264,7 @@ def style_punched(g, F, L, y, role, S, ao):
     WW, D = S.get("ww", 1.4), 0.3
     wall = dict(tint=1.0, det=S["det"])
     cols = [True] * nb
+    fr = role == "front" or tall            # the framed window, its sill and lintel: every wall a street can see
     ys, yh = y + 0.95, y + 2.9
     u = 0.0
     for i in range(nb):
@@ -268,7 +274,7 @@ def style_punched(g, F, L, y, role, S, ao):
         w1 = w0 + WW
         fq(g, F, u, w0, y, y + FLOOR, 0, WHITE, ao, **wall)               # the pier
         fq(g, F, w0, w1, y, ys, 0, WHITE, ao, **wall)                     # under the window
-        if role == "front":
+        if fr:
             fq(g, F, w0, w1, yh + 0.32, y + FLOOR, 0, WHITE, ao, **wall)
             fq(g, F, w0 - 0.1, w1 + 0.1, yh, yh + 0.32, 0.04, rgb("stone"), tint=0.25)     # the lintel
             fbox(g, F, w0 - 0.14, w1 + 0.14, ys - 0.16, ys, -D, 0.16, rgb("stone"), "ft", tint=0.25)  # the sill
@@ -279,7 +285,7 @@ def style_punched(g, F, L, y, role, S, ao):
         g.poly([F.p(w0, ys, -D), F.p(w0, ys, 0), F.p(w0, yh, 0), F.p(w0, yh, -D)], jc, F.T(1), **wall)
         g.poly([F.p(w1, ys, -D), F.p(w1, ys, 0), F.p(w1, yh, 0), F.p(w1, yh, -D)], jc, F.T(-1), **wall)
         sd = g.next_seed()
-        if role == "front":
+        if fr:
             fq(g, F, w0, w1, ys, yh + 0.55, -D, rgb("frame", 0.92), tint=0.1)   # the sash frame, the glass in it
             ym = (ys + yh) / 2
             if S.get("sash", True):
@@ -396,7 +402,7 @@ def shopfront(g, F, L, S, rnd):
             fbox(g, F, p0, p1, 0, 0.55, -0.3, 0.06, rgb("stoneDark"), "ft", ao=ao, tint=0.15)
             fq(g, F, p0, p1, 0.55, 2.72, -0.3, rgb("frame", 0.75), tint=0.1)
             fq(g, F, p0 + 0.1, p1 - 0.1, 0.62, 2.62, -0.26, rgb("shop"), kind=SHOP, seed=g.next_seed())
-            if rnd.random() < S.get("awn_p", 0.7):
+            if rnd.random() < S.get("awn_p", 0.85):
                 awning(g, F, p0 - 0.15, p1 + 0.15, 2.95, acol, rnd)
     fq(g, F, u, L, 0, 2.72, 0, WHITE, ao, **wall)
 
@@ -479,9 +485,12 @@ def cornice(g, w, d, y, S, big=False):
         fbox(g, F, -0.2, L + 0.2, y - 1.0, y - 0.55, 0, 0.2, sh(col, 0.9), "fb", tint=ct)
         if big and role == "front":
             nb = max(1, int(round(L / BAY)))
+            back = g.pname
+            g.part("small" if back == "roof" else back)
             for i in range(nb + 1):                    # the brackets under a walk-up's cornice
                 u = min(L - 0.18, max(0.18, i * L / nb))
                 fbox(g, F, u - 0.18, u + 0.18, y - 1.25, y - 0.55, 0.2, 0.6, sh(col, 0.82), "flrb", tint=ct)
+            g.part(back)
 
 
 def water_tower(g, cx, cz, y, rnd):
@@ -573,9 +582,9 @@ def mech_box(g, cx, cz, w, d, h, y, rnd):
     box3(g, x0 - 0.2, x1 + 0.2, y + h, y + h + 0.25, z0 - 0.2, z1 + 0.2, rgb("coping"), "xXzZtb")
 
 
-def clutter(g, rnd, w, d, y, S, keep=None, tank=False, tower=False):
+def clutter(g, rnd, w, d, y, S, keep=None, tank=False, tower=False, reserve=None):
     """fill a w x d roof (less the `keep` rectangle in its middle: the tier or crown that stands on it)"""
-    placed = []
+    placed = [(reserve[0], reserve[1], 5.2, 5.2)] if reserve else []
     kx, kz = (keep[0] / 2 + 0.6, keep[1] / 2 + 0.6) if keep else (0, 0)
 
     def spot(fw, fd, tries=30):
@@ -612,7 +621,9 @@ def clutter(g, rnd, w, d, y, S, keep=None, tank=False, tower=False):
         todo += rnd.choice([["sky"], ["plant", "plant"], ["solar"], ["plant", "sky"], ["plant", "plant", "plant"]])
     else:
         todo += rnd.choice([["solar", "solar"], ["ac", "ac"], ["plant", "plant"]])
+    back = g.pname
     for t in todo:
+        g.part("small" if (t == "vent" and back == "roof") else back)
         if t == "ac":
             s = spot(4.4, 4.4)
             if s:
@@ -633,6 +644,7 @@ def clutter(g, rnd, w, d, y, S, keep=None, tank=False, tower=False):
             s = spot(6.2, 5.2)
             if s:
                 solar(g, s[0], s[1], y, rnd)
+    g.part(back)
 
 
 # ---------------------------------------------------------------------------
@@ -677,7 +689,7 @@ ROOFS = ["roofA", "roofB", "roofC", "roofD", "roofE", "roofF", "roofG", "roofH",
 def style_of(spec, rnd):
     wall, name = spec["wall"], spec["name"]
     if wall == "brick" and name.startswith("loft"):
-        S = {"style": "piers", "det": D_BRICK, "spandrel": rgb(rnd.choice(["stoneDark", "iron", "copper"])), "span_tint": 0.3,
+        S = {"style": "piers", "det": D_BRICK, "spandrel": rgb(rnd.choice(["stoneDark", "stone", "copper", "brass"])), "span_tint": 0.3,
              "cornice": rgb(rnd.choice(["stone", "cream"])), "cornice_tint": 0.15, "roof": rgb(rnd.choice(ROOFS)), "pier": 1.1, "shop": True}
     elif wall == "brick":
         S = {"style": "punched", "sash": spec["tiers"][0][2] < 8, "det": D_BRICK,
@@ -694,6 +706,9 @@ def style_of(spec, rnd):
     return S
 
 
+REAL = 5        # a tall brick building's floors worked as geometry on every wall; above them the shader's grid
+
+
 def tiered_look(spec, vi, open_="LR"):
     """spec: build_city.py's recipe for a type (its tiers [(w, d, floors)], wall, crown, tank ...)"""
     rnd = random.Random(f"{spec['name']}/{vi}")
@@ -701,6 +716,8 @@ def tiered_look(spec, vi, open_="LR"):
     S = style_of(spec, rnd)
     S["open"] = open_
     S["tall"] = spec["tiers"][0][2] > 10
+    S0 = style_of(spec, random.Random(f"{spec['name']}/0"))      # the type's own colours: its roof's, in every model
+    rowh = is_row(spec)
     tiers = spec["tiers"]
     low = len(tiers) == 1 and tiers[0][2] <= 10 and spec["wall"] == "brick"      # a walk-up, a tenement
     y = 0.0
@@ -710,16 +727,22 @@ def tiered_look(spec, vi, open_="LR"):
             St.update({"style": "piers", "det": D_STONE, "spandrel": rgb("stoneDark"), "span_tint": 0.5})
         fn = STYLES[St["style"]]
         y1 = y + fl * FLOOR
+        shop_ok = St["style"] == "punched" or bool(St.get("shop"))
         for F, L, role in frames(w, d):
-            # each wall its own part and its own run of window seeds, so a wall is the same bytes in every model
+            # each wall its own part, its own run of window seeds and its own dice, so a wall is the same bytes in every model
             g.part(role if role[:4] == "side" else "")
             g.seed = {"front": 0, "back": 60, "sideR": 120, "sideL": 180}[role] + ti * 13
+            wr = random.Random(f"{spec['name']}/{vi}/{ti}/{role}")
             if ti == 0:
                 fq(g, F, 0, L, PLINTH, 0, 0, rgb("stoneDark", 0.6), tint=0.3)        # down into the ground
             first = y
-            if ti == 0 and role == "front":
-                if St["style"] == "punched" or St.get("shop"):
-                    shopfront(g, F, L, St, rnd)
+            # street level: the front, and every other wall a street can see (a tall building's, a row's open end)
+            street = ti == 0 and (role == "front" or (shop_ok and (S["tall"] or (role[:4] == "side" and (not rowh or role[4] in open_)))))
+            high = St["style"] == "punched" and S["tall"]
+            flat = lambda yy: dict(St, flat=True) if (high and yy >= REAL * FLOOR - 0.01) else St
+            if street:
+                if shop_ok:
+                    shopfront(g, F, L, St, wr)
                 else:
                     if St["style"] == "piers":
                         piers_of(g, F, L, 0, FLOOR, St, 0)
@@ -728,36 +751,49 @@ def tiered_look(spec, vi, open_="LR"):
                         fbox(g, F, 0, L, FLOOR - 0.3, FLOOR + 0.3, 0, 0.3, St["spandrel"], "ftb", tint=St.get("span_tint", 0.35))
                 first = y + FLOOR
             elif St["style"] != "curtain":
-                fn(g, F, L, y, role, St, ao_foot(y))                                   # the tier's first floor, its foot shaded
+                fn(g, F, L, y, role, flat(y), ao_foot(y))                              # the tier's first floor, its foot shaded
                 first = y + FLOOR
             if St["style"] == "piers":
-                piers_of(g, F, L, FLOOR if (ti == 0 and role == "front") else y, y1, St, y)
+                piers_of(g, F, L, FLOOR if street else y, y1, St, y)
             if St["style"] == "curtain":
                 mullions_of(g, F, L, first, y1, St)
             n = int(round((y1 - first) / FLOOR))
             if n > 0:
-                g.begin(n, FLOOR)
-                fn(g, F, L, first, role, St, None)
-                g.end()
-            if ti == 0 and role != "front" and St["style"] in ("punched", "ribbon"):
+                nr = max(0, min(n, int(round((REAL * FLOOR - first) / FLOOR)))) if high else n
+                if nr > 0:
+                    g.begin(nr, FLOOR)
+                    fn(g, F, L, first, role, St, None)
+                    g.end()
+                if n - nr > 0:
+                    g.begin(n - nr, FLOOR)
+                    fn(g, F, L, first + nr * FLOOR, role, dict(St, flat=True), None)
+                    g.end()
+            if ti == 0 and not street and St["style"] in ("punched", "ribbon"):
                 fbox(g, F, 0, L, 0, 0.6, 0, 0.08, rgb("stoneDark"), "ft", ao=ao_foot(0, 1.2, 0.6), tint=0.3)
             if low and role == "front" and fl >= 4 and vi % 2 == 0:
                 nb = int(round(L / BAY))
                 b0 = rnd.randrange(max(1, nb - 1))
                 fire_escape(g, F, b0 * BAY + 0.35, (b0 + 2) * BAY - 0.35 if nb > 1 else BAY - 0.2, fl)
-        g.part("")
+        # THE ROOF is a part of its own, the same in every model of the type (its dice and colours the type's): the
+        # type's far model wears it too, so the roofs do not change as he comes near
+        g.part("roof")
         g.seed = 200 + ti * 7
+        rr = random.Random(f"{spec['name']}/roof/{ti}")
+        Sr = dict(St)
+        for key in ("cornice", "cornice_tint", "roof", "spandrel"):
+            if key in S0:
+                Sr[key] = S0[key]
         last = ti == len(tiers) - 1
         if St["style"] == "curtain":
             for F, L, role in frames(w, d):
-                fbox(g, F, -0.1, L + 0.1, y1 - 0.5, y1 + 0.9, 0, 0.3, St["spandrel"], "ftb", tint=0.35)
+                fbox(g, F, -0.1, L + 0.1, y1 - 0.5, y1 + 0.9, 0, 0.3, Sr["spandrel"], "ftb", tint=0.35)
             parapet_h = 0.9
         else:
-            cornice(g, w, d, y1, St, big=low)
+            cornice(g, w, d, y1, Sr, big=low)
             parapet_h = 1.0
         parapet(g, w, d, y1, St["det"] if St["style"] != "curtain" else D_NONE, h=parapet_h,
                 wall_tint=1.0 if St["style"] != "curtain" else 0.5)
-        roof_deck(g, -w / 2 + 0.45, -d / 2 + 0.45, w / 2 - 0.45, d / 2 - 0.45, y1 + 0.02, St["roof"])
+        roof_deck(g, -w / 2 + 0.45, -d / 2 + 0.45, w / 2 - 0.45, d / 2 - 0.45, y1 + 0.02, Sr["roof"])
         keep = None
         if not last:
             keep = (tiers[ti + 1][0], tiers[ti + 1][1])
@@ -767,10 +803,19 @@ def tiered_look(spec, vi, open_="LR"):
             keep = (w * 0.5 + 0.4, d * 0.5 + 0.4)
         elif spec.get("crown") == "slope":
             keep = (w * 0.7 + 0.5, d * 0.7 + 0.5)
+        pad = None
+        if spec.get("tank") and last and not keep and w >= 9.5 and d >= 9.5:
+            pad = ((w - 0.9) / 2 - 3.7, (d - 0.9) / 2 - 3.7)
+            g.tank = (pad[0], y1 + 0.02, pad[1])
         if spec.get("rooftop", True) or not last:
-            clutter(g, rnd, w - 0.9, d - 0.9, y1 + 0.02, St, keep=keep, tank=bool(spec.get("tank")) and last,
-                    tower=not low and fl * w * d > 9000)
+            clutter(g, rr, w - 0.9, d - 0.9, y1 + 0.02, Sr, keep=keep, tank=False, tower=not low and fl * w * d > 9000, reserve=pad)
+        g.part("")
         y = y1
+    g.part("roof")
+    S = dict(S)
+    for key in ("cornice", "cornice_tint", "roof", "spandrel"):
+        if key in S0:
+            S[key] = S0[key]
     w, d, _ = tiers[-1]
     if spec.get("crown") == "spire":
         crown_spire(g, y, S)
@@ -781,7 +826,10 @@ def tiered_look(spec, vi, open_="LR"):
     return g
 
 
-def tiered_lod1(spec):
+D_ROWS = 200    # a band the shader cuts into floors as well as bays (lookcity.js): a far model's whole wall
+
+
+def tiered_lod1(spec, mid=False):
     """the tiers, each wall cut into bands: the shader draws the window grid on a band"""
     rnd = random.Random(f"{spec['name']}/0")
     g = LG()
@@ -799,10 +847,10 @@ def tiered_lod1(spec):
         for F, L, role in frames(w, d):
             nb = max(1, int(round(L / BAY)))
             fq(g, F, 0, L, PLINTH if ti == 0 else y, y + 1.0, 0, WHITE, ao_foot(y, 1.0, 0.7), tint=1.0)
-            g.begin(fl, FLOOR)
-            fq(g, F, 0, L, y + 1.0, y + (2.9 if St["style"] == "punched" else FLOOR), 0, glass, tint=gt, kind=BAND, seed=code + (nb % 2))
-            fq(g, F, 0, L, y + (2.9 if St["style"] == "punched" else FLOOR), y + FLOOR + 1.0, 0, WHITE if St["style"] != "curtain" else S["spandrel"], tint=1.0 if St["style"] != "curtain" else 0.35)
-            g.end()
+            fq(g, F, 0, L, y + 1.0, y1 if mid else y1 + 1.0, 0, glass, tint=gt, kind=BAND, seed=code + (nb % 2), det=D_ROWS)
+        if mid:
+            y = y1
+            continue
         c = S.get("cornice", rgb("stone"))
         box3(g, -w / 2 - 0.35, w / 2 + 0.35, y1 + 0.4, y1 + 1.2, -d / 2 - 0.35, d / 2 + 0.35, c, "xXzZb", tint=S.get("cornice_tint", 0.3))
         e = 0.5
@@ -813,6 +861,8 @@ def tiered_lod1(spec):
         y = y1
     w, d, _ = tiers[-1]
     cr = spec.get("crown")
+    if mid:
+        return g
     if cr == "spire":
         box3(g, -4.5, 4.5, y, y + 7, -4.5, 4.5, WHITE, "xXzZt", tint=1.0)
         box3(g, -3, 3, y + 7, y + 12, -3, 3, WHITE, "xXzZt", tint=1.0)
@@ -823,8 +873,6 @@ def tiered_lod1(spec):
     elif cr == "slope":
         box3(g, -w * 0.35, w * 0.35, y, y + 4, -d * 0.35, d * 0.35, rgb("glassTower"), "xXzZt", tint=0.55, kind=GLASS, seed=7)
         box3(g, -w * 0.2, w * 0.2, y + 4, y + 8, -d * 0.2, d * 0.2, rgb("glassTower"), "xXzZt", tint=0.55, kind=GLASS, seed=9)
-    elif spec.get("tank"):
-        cyl(g, w / 2 - 4, d / 2 - 4, 2.1, 2.1, y + 2.8, y + 6.2, 6, rgb("wood"), top=rgb("roofB"))
     return g
 
 
@@ -890,8 +938,8 @@ def type_look(spec, vi, open_="LR"):
     return round_look(spec, vi) if spec["kind"] == "round" else tiered_look(spec, vi, open_)
 
 
-def type_lod1(spec):
-    return round_lod1(spec) if spec["kind"] == "round" else tiered_lod1(spec)
+def type_lod1(spec, mid=False):
+    return round_lod1(spec) if spec["kind"] == "round" else tiered_lod1(spec, mid)
 
 
 # ---------------------------------------------------------------------------
@@ -906,13 +954,13 @@ def tree_model(v):
     th = (2.3, 2.6, 1.7)[v]
     cyl(g, 0, 0, 0.26, 0.17, 0, th + 0.3, 5, rgb("trunk"), kind=LEAF)
     if v == 0:
-        blob(g, 0, th + 1.3, 0, 1.8, 1.45, WHITE, seg=6, tint=1.0)
-        blob(g, 0.35, th + 2.55, -0.2, 1.15, 0.95, sh(WHITE, 1.06), seg=5, tint=1.0)
+        blob(g, 0, th + 1.3, 0, 1.8, 1.45, WHITE, seg=5, tint=1.0)
+        blob(g, 0.35, th + 2.55, -0.2, 1.15, 0.95, sh(WHITE, 1.06), seg=4, tint=1.0)
     elif v == 1:
-        blob(g, 0, th + 2.0, 0, 1.4, 2.3, WHITE, seg=6, tint=1.0)
+        blob(g, 0, th + 2.0, 0, 1.4, 2.3, WHITE, seg=5, tint=1.0)
     else:
         blob(g, -0.5, th + 1.0, 0.2, 1.5, 1.15, WHITE, seg=5, tint=1.0)
-        blob(g, 0.7, th + 1.25, -0.3, 1.35, 1.2, sh(WHITE, 1.05), seg=5, tint=1.0)
+        blob(g, 0.7, th + 1.25, -0.3, 1.35, 1.2, sh(WHITE, 1.05), seg=4, tint=1.0)
     return g
 
 
@@ -925,7 +973,42 @@ def lamp_model():
     return g
 
 
+PROPS = 5
+
+
+def prop_model(v):
+    """what stands on a pavement, a metre-scale model each, its front toward -z (the road): no words on any"""
+    g = LG()
+    kw = dict(kind=LEAF)
+    if v == 0:      # a bench
+        box3(g, -0.85, 0.85, 0.42, 0.5, -0.25, 0.22, rgb("wood"), "xXzZtb", **kw)
+        box3(g, -0.85, 0.85, 0.5, 0.95, 0.16, 0.24, rgb("wood", 0.9), "xXzZt", **kw)
+        for x in (-0.7, 0.7):
+            box3(g, x - 0.05, x + 0.05, 0, 0.42, -0.2, 0.22, rgb("iron"), "xXzZ", **kw)
+    elif v == 1:    # a hydrant
+        cyl(g, 0, 0, 0.17, 0.15, 0, 0.6, 6, rgb("awnRed"), **kw)
+        cyl(g, 0, 0, 0.2, 0.2, 0.6, 0.68, 6, rgb("awnRed", 0.85), **kw)
+        cyl(g, 0, 0, 0.14, 0.0, 0.68, 0.86, 6, rgb("awnRed", 1.1), **kw)
+        box3(g, -0.28, 0.28, 0.36, 0.5, -0.07, 0.07, rgb("awnRed", 0.9), "xXzZtb", **kw)
+    elif v == 2:    # a litter bin
+        cyl(g, 0, 0, 0.3, 0.34, 0, 0.9, 7, rgb("awnGreen", 0.8), top=rgb("iron"), **kw)
+        cyl(g, 0, 0, 0.37, 0.37, 0.9, 0.98, 7, rgb("awnGreen", 0.6), **kw)
+    elif v == 3:    # a bus shelter: a glass back, a roof, three posts, a bench
+        box3(g, -1.7, 1.7, 2.3, 2.45, -0.9, 0.55, rgb("awnBlue"), "xXzZtb", **kw)
+        box3(g, -1.6, 1.6, 0.25, 2.3, 0.42, 0.47, rgb("shop"), "zZ", **kw)
+        for x in (-1.62, 0.0, 1.62):
+            box3(g, x - 0.06, x + 0.06, 0, 2.3, 0.38, 0.5, rgb("metalDark"), "xXzZ", **kw)
+        box3(g, -1.1, 1.1, 0.42, 0.5, 0.05, 0.38, rgb("wood"), "xXzZtb", **kw)
+    else:           # a planter box
+        box3(g, -0.8, 0.8, 0, 0.55, -0.4, 0.4, rgb("stone", 0.92), "xXzZt", grad=0.75, **kw)
+        blob(g, -0.3, 0.85, 0, 0.5, 0.4, rgb("leafA"), seg=5)
+        blob(g, 0.35, 0.9, 0.05, 0.45, 0.42, rgb("leafC"), seg=5)
+    return g
+
+
 def deco(site, rects, placed, types, cfg, plaza, origin):
+    prnd = random.Random("props-ny")
+    props = []
     rnd = random.Random("deco-ny")
     g = LG(q=50)
     ox, oz = origin
@@ -937,10 +1020,15 @@ def deco(site, rects, placed, types, cfg, plaza, origin):
         foot.append((x - w / 2, z - d / 2, x + w / 2, z + d / 2))
     trees, lamps, n_bed = [], [], 0
 
-    def add_tree(x, z, up, big):
+    def add_tree(x, z, up, big, kerb=False):
         leaf = rnd.choice([0, 0, 1, 1, 2, 3] + ([4] if rnd.random() < 0.12 else []))
         sc = (1.3 if big else 1.0) * (0.85 + rnd.random() * 0.3)
-        trees.extend([int(round((x - ox) * 10)), int(round((z - oz) * 10)), int(up * 100), rnd.randrange(3), leaf,
+        v = rnd.randrange(3)
+        if kerb:
+            # a pavement tree is slim: its crown stays over the pavement, out of the line down the road to the signals
+            sc *= 0.72
+            v = 1 if v == 2 else v
+        trees.extend([int(round((x - ox) * 10)), int(round((z - oz) * 10)), int(up * 100), v, leaf,
                       int(sc * 100), rnd.randrange(4)])
 
     def P(pts, col, normal=None, **kw):
@@ -972,8 +1060,17 @@ def deco(site, rects, placed, types, cfg, plaza, origin):
                     continue
                 if rnd.random() < 0.1:
                     continue
-                add_tree(x, z, 0, False)
+                add_tree(x, z, 0, False, True)
                 bx(x - 0.75, x + 0.75, 0, 0.06, z - 0.75, z + 0.75, rgb("leafD", 0.55), "t")
+            # between the trees, what a pavement has: benches, hydrants, bins, a shelter, planters (clear of the corners too)
+            for k in range(n):
+                t = a0 + CLEAR + L * (k + 0.5) / n
+                x, z = (t, fixed) if horiz else (fixed, t)
+                v = prnd.choice([None, None, 0, 0, 1, 2, 2, 4, 4, 3 if L > 40 and k == n // 2 else 0])
+                if v is None or site.at(x, z) or site.at(x + 2, z) or site.at(x - 2, z) or site.at(x, z + 2) or site.at(x, z - 2):
+                    continue
+                q = (2 if sgn > 0 else 0) if horiz else (1 if sgn > 0 else 3)
+                props.extend([int(round((x - ox) * 10)), int(round((z - oz) * 10)), v, q])
         if is_plaza:
             continue
         # the yards: every 3 m cell of the block no building stands on, behind the pavement, becomes a planted bed
@@ -1014,8 +1111,8 @@ def deco(site, rects, placed, types, cfg, plaza, origin):
                 area = (x1 - x0) * (z1 - z0)
                 if area > 20 and rnd.random() < 0.8:
                     add_tree(x0 + 1.2 + rnd.random() * max(0.1, x1 - x0 - 2.4), z0 + 1.2 + rnd.random() * max(0.1, z1 - z0 - 2.4), 0.4, area > 45)
-    print(f"deco: {len(trees) // 7} trees, {len(lamps) // 3} lamps, {n_bed} beds, {g.tris()} tris")
-    return g, trees, lamps
+    print(f"deco: {len(trees) // 7} trees, {len(lamps) // 3} lamps, {len(props) // 4} props, {n_bed} beds, {g.tris()} tris")
+    return g, trees, lamps, props
 
 
 # ---------------------------------------------------------------------------
@@ -1105,6 +1202,7 @@ def build(out, site, types, placed, rects, cfg, plaza):
                 return True
         return False
     nodes, report, total0, total1, variant = [], [], 0, 0, [0] * len(placed)
+    tanks, trnd, totalm = [], random.Random("tanks-ny"), 0
     for k, rec in enumerate(types):
         spec = rec["spec"]
         # what each building of the type needs: which of its side walls (its own L, R) no neighbour stands against.
@@ -1139,15 +1237,40 @@ def build(out, site, types, placed, rects, cfg, plaza):
                 nodes.append((f"T{k}v{vi}", grp, 0.01, {"rep": list(g.rep[gi])} if g.rep[gi] else None))
         lo = type_lod1(spec)
         total1 += lo.tris() * count.get(k, 0)
-        for gi, grp in enumerate(lo.groups):
-            nodes.append((f"T{k}L", grp, 0.01, {"rep": list(lo.rep[gi])} if lo.rep[gi] else None))
-        report.append(f"{rec['name']}: {' '.join(tr)} lod1 {lo.tris()}")
+        mt = lo.tris()
+        if spec["kind"] == "round":
+            for gi, grp in enumerate(lo.groups):
+                nodes.append((f"T{k}L", grp, 0.01, {"rep": list(lo.rep[gi])} if lo.rep[gi] else None))
+        else:
+            # T<k>L: the type past nearDist, an instance each -- the walls as bands and the type's roof part.
+            # T<k>F: the plain one the far city's single mesh is made of.
+            for gi, grp in enumerate(lo.groups):
+                nodes.append((f"T{k}F", grp, 0.01, {"rep": list(lo.rep[gi])} if lo.rep[gi] else None))
+            mid, g0 = type_lod1(spec, True), type_look(spec, 0, "LR")
+            mt = mid.tris()
+            for gi, grp in enumerate(mid.groups):
+                nodes.append((f"T{k}L", grp, 0.01, {"rep": list(mid.rep[gi])} if mid.rep[gi] else None))
+            for gi, grp in enumerate(g0.groups):
+                if g0.gpart[gi] == "roof":
+                    mt += len(grp.idx) // 3 * (g0.rep[gi][0] if g0.rep[gi] else 1)
+                    nodes.append((f"T{k}L", grp, 0.01, {"rep": list(g0.rep[gi])} if g0.rep[gi] else None))
+            if g0.tank:
+                for i, pl in enumerate(placed):
+                    if pl[0] == k and trnd.random() < 0.27:
+                        tanks.extend([i] + [int(round(v * 10)) for v in g0.tank] + [int(70 + trnd.random() * 50)])
+        totalm += mt * count.get(k, 0)
+        report.append(f"{rec['name']}: {' '.join(tr)} mid {mt} far {lo.tris()}")
     xs = [p[1] for p in placed]
     zs = [p[2] for p in placed]
     origin = (round((min(xs) + max(xs)) / 2), round((min(zs) + max(zs)) / 2))
-    d, trees, lamps = deco(site, rects, placed, types, cfg, plaza, origin)
-    nodes.append(("deco", d.groups[0], 0.02, {"origin": list(origin), "trees": trees, "lamps": lamps,
+    d, trees, lamps, props = deco(site, rects, placed, types, cfg, plaza, origin)
+    nodes.append(("deco", d.groups[0], 0.02, {"origin": list(origin), "trees": trees, "lamps": lamps, "props": props, "tanks": tanks,
                                               "leaves": [LP[k] for k in LEAVES], "variant": variant}))
+    for v in range(PROPS):
+        nodes.append((f"prop{v}", prop_model(v).groups[0], 0.01, None))
+    tk = LG()
+    water_tower(tk, 0, 0, 0, random.Random("tank"))
+    nodes.append(("tank", tk.groups[0], 0.01, None))
     tt = 0
     for v in range(3):
         tm = tree_model(v)
@@ -1157,5 +1280,5 @@ def build(out, site, types, placed, rects, cfg, plaza):
     uniq = len({hash((tuple(n[1].pos), tuple(n[1].col), tuple(n[1].att), tuple(n[1].idx))): 0 for n in nodes})
     size = write_glb(out, nodes)
     print("\n".join(report))
-    print(f"look: {len(placed)} buildings, lod0 {int(total0)} tris if all near, lod1 {total1}, deco {d.tris()} + trees {len(trees) // 7} x ~{tt // 3}; "
+    print(f"look: {len(placed)} buildings, lod0 {int(total0)} tris if all near, mid {totalm}, far {total1}, tanks {len(tanks) // 5}, deco {d.tris()} + trees {len(trees) // 7} x ~{tt // 3}; "
           f"{uniq} meshes in the file; {out} {size} bytes")

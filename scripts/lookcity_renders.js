@@ -41,7 +41,7 @@ const PORT = 8197;
   console.log("look city: " + await pg.evaluate(() => typeof lookCity === "undefined" ? "none" : lookCity.state + (lookCity.error ? " " + lookCity.error : "")));
   await pg.addScriptTag({ content: [LK.lookDrawRead, LK.lookTod, LC.lcScene].map(f => f.toString()).join("\n") });
   await pg.addStyleTag({ content: "body *{visibility:hidden!important} canvas{visibility:visible!important}" });
-  for (const [view, name, cam] of [["city", "city", null], ["street", "street", null], ["block", "block", null], ...CAMS]) {
+  for (const [view, name, cam] of [["city", "city", null], ["street", "street", null], ["corner", "corner", null], ["block", "block", null], ...CAMS]) {
     if (ONLY ? !ONLY.includes(name) && !cam : name === "block") continue;
     const r = await pg.evaluate(([view, tod, cam, spot]) => {
       const s = lcScene(view, cam, spot);
