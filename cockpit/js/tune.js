@@ -4135,9 +4135,9 @@ const TUNE = {
     live: true,                           // New York's look is on in his game (?look=old switches it off; ?look=new has it too)
     glb: "models/city-ny-look.glb",
     waitS: 8,                             // the game's start waits this long for the look's file; past it he starts in the city as it ships and the swap waits for the picker
-    nearDist: 140,                        // a building nearer than this is its full model; past it, its LOD1 (CITY.nearDist is 650)
+    nearDist: 120,                        // a building nearer than this is its full model; past it, its LOD1 (CITY.nearDist is 650)
     water: 0.6,                           // how much of the sky the sea gives back at a glancing angle (0: the sea as it ships)
-    decoDist: 200, tankDist: 900,         // trees, lamps and props are drawn within this of the camera; the water towers within this
+    decoDist: 160, tankDist: 900,         // trees, lamps and props are drawn within this of the camera; the water towers within this
     skyGlow: 0.9,                         // glass gives back this much of the sky whether or not the sun is on its wall
     fadeSpan: 1.0, fadeMax: 9, fadeEvery: 30,   // the fade's tube is at least this share of his vehicle's half width (and its height), at most this; measured every so many frames
     fadeR: 3.0,                           // trees, lamps and beds fade within this of the line from the camera to his vehicle
