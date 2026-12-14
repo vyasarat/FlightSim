@@ -172,6 +172,7 @@ function shadowRadiusWanted() {
 }
 
 function updateSunRig() {
+  if (LOOK.isNew && lookMatShadow()) return;   // (v259) ?look=new: the box on HIM, sized to him (lookmat.js)
   const S = TUNE.light.shadow;
   const want = shadowRadiusWanted();
   if (Math.abs(want - shadowR) > 0.05) {

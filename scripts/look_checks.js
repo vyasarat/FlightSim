@@ -656,9 +656,9 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
 
   // the climb's frame and the paint, first things on a fresh page (the same history as the page without the param);
   // (v249) with the sky as today's (TUNE.look.sky.on false): LK6 is step 1's own statement
-  const climbNew = await page.evaluate(() => { TUNE.look.sky.on = false; TUNE.look.light.on = false; lookScene("climb", "chase"); return lookFrame64(); });
+  const climbNew = await page.evaluate(() => { TUNE.look.sky.on = false; TUNE.look.light.on = false; if (TUNE.lookMat) TUNE.lookMat.on = false; lookScene("climb", "chase"); return lookFrame64(); });   // (v259: and the materials, shadow and water off, lookmat.js)
   const paintNew = await page.evaluate(() => { lookScene("takeoff", "chase"); return lookPaint(); });
-  await page.evaluate(() => { TUNE.look.sky.on = true; TUNE.look.light.on = true; lookState.lightW = undefined; });   // (the rig back on at once)
+  await page.evaluate(() => { TUNE.look.sky.on = true; TUNE.look.light.on = true; if (TUNE.lookMat) TUNE.lookMat.on = true; lookState.lightW = undefined; });   // (the rig back on at once)
   // ---- LK1 + LK2 (ground: take-off, seat and chase) ----
   const phases = [];
   for (const [scene, view, want] of [["takeoff", "seat", "ground"], ["takeoff", "chase", "ground"], ["climb", "chase", "flight"], ["city", "chase", "flight"], ["orbit", "chase", "space"], ["moon", "chase", "body"]]) {
@@ -667,7 +667,7 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
       window.__lookCam = scene === "orbit" ? window.__lookCam : null;
       const calls = [];
       const R0 = renderer.render;
-      renderer.render = function (sc, c) { calls.push({ mask: c.layers.mask, near: c.near, far: c.far }); return R0.call(this, sc, c); };
+      renderer.render = function (sc, c) { if (c === camera) calls.push({ mask: c.layers.mask, near: c.near, far: c.far }); return R0.call(this, sc, c); };   // (v259) the game's camera: lookmat.js's environment map is its own small render, once
       lookDrawRead();
       renderer.render = R0;
       return { s, calls, phase: lookState.phase, near: lookState.near, far: lookState.far, log: !!renderer.capabilities.logarithmicDepthBuffer, T: TUNE.look };
@@ -828,7 +828,9 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
     lookScene("takeoff", "chase"); window.__lookCam = null;
     const lights = () => { let n = 0; scene.traverse(x => { if (x.isLight) n++; }); return n; };
     const n = (on, tod) => { TUNE.look.light.on = on; lookState.lightW = undefined; lookTod(tod); renderer.info.autoReset = true; lookDrawRead(); return { calls: renderer.info.render.calls, lights: lights() }; };
+    if (TUNE.lookMat) TUNE.lookMat.shadow.on = false;   // (v259) the rig alone: lookmat.js's shadow box lies along the sun, so what casts into it moves with the rig's sun (LM7 holds its cost)
     for (const tod of TODS) o[tod] = { today: n(false, tod), look: n(true, tod) };
+    if (TUNE.lookMat) TUNE.lookMat.shadow.on = true;
     TUNE.look.light.on = true; lookState.lightW = undefined; lookTod("day");
     return o;
   }, TODS);

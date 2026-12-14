@@ -145,6 +145,7 @@ function lookDepth() {
 // the frame's drawing under ?look=new: the back layer first, then the world over it
 function lookRender() {
   if (!lookState.inited) lookInit();
+  lookMatFrame();   // (v259) the look's materials, shadow and water (lookmat.js; TUNE.lookMat)
   lookDepth();
   const T = TUNE.look, R = renderer, info = R.info, autoReset = info.autoReset, autoClear = R.autoClear;
   const near = camera.near, far = camera.far, mask = camera.layers.mask, shadowAuto = R.shadowMap.autoUpdate;

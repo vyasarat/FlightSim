@@ -10,6 +10,24 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v259 (2026-12-13): the new look's materials, shadow and water (hidden, `?look=new`)
+
+The parent: the game "looks cheap" next to browser games an AI builds in an hour, and "this is more about quality".
+Four things those games have and this one did not, all behind the hidden `?look=new` (his game is unchanged without
+it), none of them a post-processing pass, each with its own off switch in `TUNE.lookMat` should the iPad struggle.
+**A film curve**: lit surfaces roll off to white instead of clipping, so a white wing in full sun keeps its shading; the
+palette's mid-tones are left exactly as they are, and the rings, lamps, signals and runway paint are not touched by it.
+**An environment**: one small map made from the look sky's own colours (remade only when the time of day or weather
+moves), so paint, glass and metal mirror the sky. His vehicle's built materials become glossy paint, glass, rubber and
+metal trim by a table, every colour kept; the GLB bodies (the car, the jet) were always that kind and were being lit as
+if under a black sky. **One real shadow on him**: the game's own shadow map, its box now centred on his vehicle and
+sized to it, so the plane throws a sharp shadow on the runway instead of a soft smudge; the pass draws less than it did.
+**A sea that looks like water**: the same flat quad at the same height (water is still `terrainEff < seaLevelAt`), but
+its surface is three drifting trains of ripple that mirror the sky by the angle, glitter under the sun, show a
+turquoise bed in the shallows, break into foam where they meet the land, and carry a wake behind his boat. It runs on
+the game's own clock. With the wake on the surface, the boat's own spray puffs are drawn at a third of their size
+under the param (`boat.js`, one line). No draw call is added (`lookmat_checks` LM1-LM11). New file `cockpit/js/lookmat.js`.
+
 ## v256 (2026-12-13): the picker's names are ready before his first touch
 
 The parent: "Don't leave the silent-first-tap risk to chance. The picker names are tiny: download and decode all of them
