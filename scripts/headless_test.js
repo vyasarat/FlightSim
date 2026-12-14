@@ -6211,6 +6211,7 @@ const harnessMain = async () => {
     ["./drag_shape_checks", { newPage, check, beat }],   // v252: every drag-a-thing-into-its-shape step -- the thing and its shape seen, the shape the thing's own outline at its size and turn (DS1-DS4)
     ["./shuttle_sat_checks", { newPage, check, beat }], // v239: the satellite rebuilt long -- the kit, the ten steps, the ladder, the house, the touch law, the sight
     ["./look_checks", { newPage, check, beat }],        // v248: the art slice behind ?look=new, step 1 -- no log depth, near/far per phase, the far sky's own pass, no z-fighting, nothing without the param (LK1-LK5)
+    ["./lookcity_checks", { newPage, check, beat }],    // v258: New York's new look behind ?look=new -- the model loads, every type has windows and a roof, solids and his car's readability as without it, nothing without the param (LC1-LC9)
     ["./bench_checks", { newPage, check, beat }],       // v246: the parent's measuring page, ?bench=1 -- every setting run and really applied, the bars, nothing of it without the param (BN1-BN4)
     ["./voice_checks", { newPage, check, beat }],       // v245: Mission Control's voice on the satellite act -- the order, no overlap, the cheers, the hint before the ghost, the 3-2-1, the celebration, the picker, the duck, the other acts silent (VO0-VO11)
     ["./picker_checks", { newPage, check }],          // v253: the picker's place screen is honest -- every vehicle's cards are its surveyed places; one place skips it; the relaunch

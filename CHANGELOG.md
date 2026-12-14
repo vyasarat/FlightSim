@@ -10,6 +10,23 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v258 (2026-12-13): behind `?look=new` only -- New York's blocks are worked buildings, not boxes
+
+The parent: the game looks plain, "the blank box buildings"; New York from above should have "rows of windows, some
+lit warm yellow; rooftops have clutter (water towers, vents, ledges)" and "no bare ground anywhere". Hidden behind
+the look param, so he sees nothing yet. The city generator gained a second output (`scripts/city/look_city.py`,
+run by `build_city.py -- --look`): for each of New York's 20 building types, one to eight models as real geometry
+with vertex colours -- recessed windows with sills and lintels on brick, piers and spandrels on lofts, curtain walls
+and ribbon windows on towers (the far sides a window grid cut in the shader), shopfronts with awnings, fire escapes,
+cornices, parapets, and roofs with water towers, stair huts, vents, skylights, planters and panels; row houses have
+bare party walls where a neighbour stands. Street trees (three models, instanced), lamps and planting beds fill the
+pavements. It is written by a small GLB writer of its own to `cockpit/models/city-ny-look.glb` (2.1 MB, fetched only
+under the param, not precached) and read by `cockpit/js/lookcity.js`, which swaps New York's meshes after the city
+as shipped has loaded: one draw call a model, instancing kept, the far city one merged mesh as before, shadows from
+plain boxes. Solids, roads, signals and the random stream are untouched; if the file is missing the city stays as it
+ships. Buildings between the camera and his car dissolve round the line of sight. Without the param nothing
+changes. Checks: `scripts/lookcity_checks.js` (LC1-LC9). Pictures: `node scripts/lookcity_renders.js`.
+
 ## Tooling (2026-12-13, no game change, no cache bump): the test lock
 
 Process. "Is another test running" was answered by searching the process list, and a waiter matched its own

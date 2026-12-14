@@ -26,6 +26,7 @@ const READS_PIXELS = {
   shuttle_dock_checks: "readPixels: the shapes on the rack judged by the frame drawn (DA30, v240 r3)",
   race_track_checks: "readPixels: the track's surfaces judged by pixel",
   toyworld_checks: "readPixels: the rainbow trail's visible pixels",
+  lookcity_checks: "readPixels: his car and the signals judged by the frame drawn, with the look and without (v258)",
   look_checks: "readPixels: z-fighting counted in the frame drawn twice, the sky and planets judged drawn by pixel (v248)",
 };
 const MS_INFO_ONLY = {

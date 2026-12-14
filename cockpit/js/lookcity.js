@@ -1,0 +1,453 @@
+"use strict";
+// WORKING RULES -- THE NEW LOOK'S NEW YORK (v258; ART.md steps 2.5 and 2.8, behind `?look=new` and nothing else)
+//
+// The parent, 2026-12-13: the blank box buildings. Under the param New York's blocks are drawn from their own model,
+// `models/city-ny-look.glb`, made by the city generator (scripts/city/look_city.py: read its header for what is in
+// the file): every wall a grid of real windows between piers and spandrels, a shopfront or a lobby at street level,
+// cornices, parapets, and a roof with something on it; pavement trees and lamps, and planted beds in the yards.
+//
+// WITHOUT THE PARAM NONE OF THIS RUNS: no fetch, no three.js object, no draw from the random stream. WITH it:
+// - THE LOOK ONLY. The layout, every solid and every tier are citydata.js's, registered by city.js exactly as ever;
+//   his crashes, the streets, the traffic and the signals do not know this file exists. Everything added here (roof
+//   clutter, trees, lamps, beds) is drawn and is air: nothing is registered with solids.js.
+// - city.js loads city-ny.glb and builds the city as it always does, on the stream as it always does. THEN this
+//   file swaps New York's meshes for the look's, built on the quiet stream (vkQuiet: three.js draws Math.random for
+//   every id). If the look's file is missing or will not parse, nothing is swapped: he has the city as it ships.
+// - One geometry, one material, one draw call per building type and variant, instanced, as ever (the row types
+//   come in up to three variants; a building takes one by its index). Past TUNE.lookCity.nearDist a building is
+//   drawn from its LOD1 -- the tiers, the window grid drawn by the shader on flat bands -- and from afar the whole
+//   city is the one merged LOD1 mesh, as in city.js.
+// - The file holds one floor of each tier; lcMerge stacks it (`rep`), so a 38-floor tower is a few kilobytes.
+// - A building's colour is its own tint from citydata.js, mapped to the look's calmer family
+//   (TUNE.lookCity.tints) and varied by its index. A vertex takes `lcCol.a` of the tint: walls all of it, trim a
+//   little, the roof clutter none. The brightest, most saturated colours stay his and the things he acts on.
+// - Glass is the shader's: each pane its own shade from a hash of its bay, its floor and its building; a few drawn
+//   blinds; a few lit warm by day, most by night (art.js's artNight), glowing then; the sky in it at a glancing angle.
+// - READABILITY: the trees, lamps and beds fade out (a dither) round the line from the camera to his vehicle
+//   (TUNE.lookCity.fadeR), so nothing added here ever stands between him and his car. Trees keep clear of the
+//   corners, where the signals stand (look_city.py CLEAR).
+// Checks: scripts/lookcity_checks.js. Pictures: scripts/lookcity_renders.js.
+// ---------------------------------------------------------------------------
+const lookCity = {
+  state: LOOK.isNew ? "loading" : "off",   // off | loading | ready | failed
+  buf: null, sets: null, deco: [], shadow: [], error: null,
+  uniforms: { lcWater: { value: 0 }, lcCar: { value: new THREE.Vector3() }, lcFadeR: { value: 0 }, lcLit: { value: new THREE.Vector3() },
+              lcWarm: { value: new THREE.Color() }, lcBlind: { value: new THREE.Color() } },
+};
+
+const LC_VERT_PARS = `
+attribute vec4 lcCol;
+attribute vec4 lcA;
+#ifdef LC_MERGED
+attribute vec3 lcTint;
+#endif
+varying vec3 vLcCol;
+varying vec3 vLcTint;
+varying vec3 vLcW;
+varying vec3 vLcP;
+flat varying vec4 vLcA;
+`;
+const LC_VERT_MAIN = `
+{
+  vec3 lt = vec3(1.0);
+  #ifdef USE_INSTANCING_COLOR
+    lt = instanceColor;
+  #endif
+  #ifdef LC_MERGED
+    lt = lcTint;
+  #endif
+  vLcTint = lt;
+  vLcCol = lcCol.rgb * mix(vec3(1.0), lt, lcCol.a);
+  vec4 aw = vec4(transformed, 1.0);
+  mat3 ar = mat3(modelMatrix);
+  float inst = 0.0;
+  #ifdef USE_INSTANCING
+    aw = instanceMatrix * aw;
+    ar = ar * mat3(instanceMatrix);
+    inst = fract(dot(instanceMatrix[3].xz, vec2(0.1731, 0.7193)));
+  #endif
+  vLcW = (modelMatrix * aw).xyz;
+  vLcP = ar * transformed;
+  vLcA = vec4(lcA.xyz, inst);
+}
+`;
+const LC_FRAG_PARS = `
+uniform highp sampler2DArray artDetail;
+uniform float artOn;
+uniform vec4 artDetailInfo[16];
+uniform vec2 artDetailFade;
+uniform float artNight;
+uniform vec3 artSkyTop;
+uniform vec3 artSkyLow;
+uniform vec3 lcCar;
+uniform float lcFadeR;
+uniform vec3 lcLit;
+uniform vec3 lcWarm;
+uniform vec3 lcBlind;
+varying vec3 vLcCol;
+varying vec3 vLcTint;
+varying vec3 vLcW;
+varying vec3 vLcP;
+flat varying vec4 vLcA;
+float lcHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+`;
+// in place of three's <color_fragment>: the vertex colour (the building's tint already in it), then the glass
+const LC_FRAG_COLOR = `
+float lcGlass = 0.0;
+{
+  #ifdef LC_FADE
+  {
+    vec3 pa = vLcW - cameraPosition, ba = lcCar - cameraPosition;
+    float hh = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-3), 0.0, 1.0);
+    float dd = length(pa - ba * hh);
+    float dz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (dd < lcFadeR * (1.0 + 0.4 * dz)) discard;
+  }
+  #endif
+  vec3 col = vLcCol;
+  float kind = vLcA.x;
+  vec3 an = normalize(cross(dFdx(vLcW), dFdy(vLcW)));
+  vec2 at = normalize(vec2(-an.z, an.x) + 1e-5);
+  float fl = floor(vLcP.y / 3.5 + 0.02);
+  float h = 0.0;
+  if (kind > 2.5 && kind < 3.5) {
+    // a band of glazing: the bays are cut here. code: the style (how much of a bay is window), and whether the
+    // bays' lines fall on the wall's middle (an even count) or half a bay off it
+    float code = vLcA.z - 240.0;
+    float odd = mod(code, 2.0), st = floor(code * 0.5);
+    float c = dot(vLcP.xz, at) / 3.0 + odd * 0.5;
+    float f = abs(fract(c) - 0.5) * 2.0;
+    float frac = st < 0.5 ? 0.47 : st < 1.5 ? 0.76 : st < 2.5 ? 0.93 : st < 3.5 ? 0.965 : 2.0;
+    float aa = fwidth(c) * 2.0 + 1e-4;
+    lcGlass = 1.0 - smoothstep(frac - aa, frac + aa, f);
+    h = lcHash(vec3(floor(c), fl, vLcA.w * 61.0 + 3.0));
+    col = mix(st < 1.5 ? vLcTint * 0.96 : mix(vec3(0.72), vLcTint, 0.35), col, lcGlass);
+  } else if (kind > 0.5 && kind < 2.5) {
+    lcGlass = 1.0;
+    h = lcHash(vec3(vLcA.z, fl, vLcA.w * 61.0));
+  }
+  if (lcGlass > 0.0) {
+    float h2 = fract(h * 7.31), h3 = fract(h * 23.7);
+    vec3 pane = col * (0.8 + 0.4 * h);
+    pane = mix(pane, lcBlind, step(0.82, h2) * 0.5);
+    float litP = kind > 1.5 && kind < 2.5 ? mix(lcLit.z, 0.9, artNight) : mix(lcLit.x, lcLit.y, artNight);
+    float lit = step(1.0 - litP, h3);
+    pane = mix(pane, lcWarm * (0.85 + 0.2 * h), lit * mix(0.7, 0.95, artNight));
+    vec3 av = normalize(cameraPosition - vLcW);
+    vec3 rr = reflect(-av, an);
+    float fres = 0.22 + 0.78 * pow(1.0 - abs(dot(av, an)), 3.0);
+    vec3 sky = rr.y > 0.0 ? mix(artSkyLow, artSkyTop, sqrt(rr.y)) : artSkyLow * 0.55;
+    pane = mix(pane, sky, fres * 0.6 * (1.0 - lit) * (1.0 - artNight * 0.8));
+    totalEmissiveRadiance += lcWarm * lit * lcGlass * mix(0.1, 0.95, artNight);
+    col = mix(col, pane, lcGlass);
+  }
+  // the grain, close up (art.js's detail atlas): luminance only, never on glass
+  if (artOn > 0.0 && vLcA.y < 20.0 && lcGlass < 0.5) {
+    vec4 dinf = artDetailInfo[int(vLcA.y + 0.5)];
+    vec2 mw = abs(an.y) > 0.7 ? vLcW.xz : vec2(dot(vLcP.xz, at), vLcP.y);
+    float dl = dot(texture(artDetail, vec3(mw / dinf.y, dinf.x)).rgb, vec3(0.299, 0.587, 0.114)) / max(dinf.w, 0.05);
+    float dk = artOn * dinf.z * (1.0 - smoothstep(artDetailFade.x, artDetailFade.y, distance(vLcW, cameraPosition)));
+    col *= max(0.0, 1.0 + (dl - 1.0) * dk);
+  }
+  diffuseColor.rgb *= col;
+}
+`;
+
+function lcOnBeforeCompile(shader) {
+  Object.assign(shader.uniforms, lookCity.uniforms, {
+    artDetail: art.shared.artDetail, artOn: art.shared.artOn, artDetailInfo: art.shared.artDetailInfo,
+    artDetailFade: art.shared.artDetailFade, artNight: art.shared.artNight, artSkyTop: art.shared.artSkyTop, artSkyLow: art.shared.artSkyLow,
+  });
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", "#include <common>\n" + LC_VERT_PARS)
+    .replace("#include <project_vertex>", "#include <project_vertex>\n" + LC_VERT_MAIN);
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\n" + LC_FRAG_PARS)
+    .replace("#include <color_fragment>", LC_FRAG_COLOR)
+    .replace("#include <specularmap_fragment>", "#include <specularmap_fragment>\nspecularStrength *= mix(0.1, 1.0, lcGlass);");
+}
+
+// the look's material: flat walls that take the building's tint, glass the shader works. defs: LC_MERGED (the far
+// mesh: the tint is a vertex attribute), LC_FADE (the street dressing: it fades round the line to his vehicle)
+function lcMaterial(defs) {
+  const m = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 50, specular: 0x4a525c });
+  m.defines = Object.assign({}, defs || {});
+  m.onBeforeCompile = lcOnBeforeCompile;
+  m.customProgramCacheKey = () => "lookcity:" + Object.keys(m.defines).join(",");
+  return m;
+}
+
+// THE SEA TAKES THE SKY (ART.md step 2.7's first part, under the param): at a glancing angle the water gives back the
+// sky's own colour there (the horizon's, far out; the top's, looking down), so the river by the city is the day's
+// colour and not one flat blue. The sea's own material, its shader extended once, before its first frame: no object,
+// no draw call. TUNE.lookCity.water is how much; with the new sky off (TUNE.look.sky.on false) it is none.
+if (LOOK.isNew && typeof waterMat !== "undefined") {
+  waterMat.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { lcWater: lookCity.uniforms.lcWater, artSkyTop: art.shared.artSkyTop, artSkyLow: art.shared.artSkyLow });
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLcW;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvLcW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLcW;\nuniform float lcWater;\nuniform vec3 artSkyTop;\nuniform vec3 artSkyLow;")
+      .replace("#include <specularmap_fragment>", `#include <specularmap_fragment>
+{
+  vec3 av = normalize(cameraPosition - vLcW);
+  float up = clamp(av.y, 0.0, 1.0);
+  float k = lcWater * (0.1 + 0.9 * pow(1.0 - up, 3.0));
+  totalEmissiveRadiance += mix(artSkyLow, artSkyTop, sqrt(up)) * k * 0.92;
+  diffuseColor.rgb *= 1.0 - k;
+}`);
+  };
+}
+
+// ---- the file: a glTF binary read by hand (no loader: it makes no three.js object, so it draws nothing) ---------
+function lcParse(buf) {
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x46546C67) throw new Error("lookcity: not a GLB");
+  const jl = dv.getUint32(12, true), bin0 = 20 + jl + 8;
+  const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl)));
+  const N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+  const acc = i => {
+    const a = doc.accessors[i], v = doc.bufferViews[a.bufferView], n = N[a.type], t = a.componentType;
+    const size = t === 5126 || t === 5125 ? 4 : t === 5122 || t === 5123 ? 2 : 1;
+    const stride = v.byteStride || n * size, off = bin0 + (v.byteOffset || 0) + (a.byteOffset || 0);
+    const out = new (t === 5126 ? Float32Array : t === 5125 ? Uint32Array : t === 5123 ? Uint16Array : t === 5122 ? Int16Array : Uint8Array)(a.count * n);
+    for (let j = 0; j < a.count; j++) for (let k = 0; k < n; k++) {
+      const o = off + j * stride + k * size;
+      out[j * n + k] = t === 5126 ? dv.getFloat32(o, true) : t === 5125 ? dv.getUint32(o, true) : t === 5123 ? dv.getUint16(o, true) : t === 5122 ? dv.getInt16(o, true) : dv.getUint8(o);
+    }
+    return out;
+  };
+  const sets = {};
+  for (const nd of doc.nodes) {
+    const p = doc.meshes[nd.mesh].primitives[0], A = p.attributes;
+    (sets[nd.name] = sets[nd.name] || []).push({
+      pos: acc(A.POSITION), col: acc(A.COLOR_0), att: acc(A._A), idx: acc(p.indices),
+      scale: nd.scale ? nd.scale[0] : 1, rep: nd.extras && nd.extras.rep, extras: nd.extras || {},
+    });
+  }
+  return sets;
+}
+
+// One set (a type's model: its base and its floors) as plain arrays: the floors stacked, normals from the faces.
+function lcMerge(parts) {
+  let nv = 0, ni = 0;
+  for (const p of parts) { const n = p.rep ? p.rep[0] : 1; nv += p.pos.length / 3 * n; ni += p.idx.length * n; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Uint8Array(nv * 4), att = new Uint8Array(nv * 4), idx = new Uint32Array(ni);
+  let v0 = 0, i0 = 0;
+  for (const p of parts) {
+    const n = p.rep ? p.rep[0] : 1, dy = p.rep ? p.rep[1] : 0, c = p.pos.length / 3;
+    for (let r = 0; r < n; r++) {
+      for (let j = 0; j < c; j++) {
+        pos[(v0 + j) * 3] = p.pos[j * 3] * p.scale; pos[(v0 + j) * 3 + 1] = p.pos[j * 3 + 1] * p.scale + r * dy; pos[(v0 + j) * 3 + 2] = p.pos[j * 3 + 2] * p.scale;
+      }
+      col.set(p.col, v0 * 4); att.set(p.att, v0 * 4);
+      for (let j = 0; j < p.idx.length; j++) idx[i0 + j] = p.idx[j] + v0;
+      v0 += c; i0 += p.idx.length;
+    }
+  }
+  for (let t = 0; t < ni; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+    const wx = pos[c] - pos[a], wy = pos[c + 1] - pos[a + 1], wz = pos[c + 2] - pos[a + 2];
+    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    for (const k of [a, b, c]) { nor[k] = nx; nor[k + 1] = ny; nor[k + 2] = nz; }
+  }
+  return { pos, nor, col, att, idx, tris: ni / 3 };
+}
+
+function lcGeometry(m) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(m.pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(m.nor, 3));
+  g.setAttribute("lcCol", new THREE.BufferAttribute(m.col, 4, true));
+  g.setAttribute("lcA", new THREE.BufferAttribute(m.att, 4));
+  g.setIndex(new THREE.BufferAttribute(m.idx, 1));
+  return g;
+}
+
+// a building's own look tint: its citydata tint's calmer family, one of it by the building's index
+function lcTintOf(hex, i) {
+  const fam = TUNE.lookCity.tints[hex];
+  if (!fam) return hex;
+  return TUNE.lookCity.palette[fam[(i * 7 + (i >> 3)) % fam.length]];
+}
+
+// Swap New York's meshes for the look's. Called once, with the city built (c.ready) and the file parsed.
+function lcBuild(c, sets) {
+  const D = c.data, g = c.group, T = TUNE.lookCity;
+  const sphere = c.near[0].geometry.boundingSphere.clone();
+  const counts = D.types.map(() => 0);
+  D.buildings.forEach(b => { counts[b[0]]++; });
+  const mat = lcMaterial(), farMat = lcMaterial({ LC_MERGED: "" }), decoMat = lcMaterial({ LC_FADE: "" });
+  const near = [], farI = [], first = [], nvar = [], tris = [], lod = [];
+  const SH_IN = 0.5, shadowI = [], old = c.near;
+  const shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthFunc: THREE.NeverDepth, side: THREE.DoubleSide });
+  D.types.forEach((T0, k) => {
+    first[k] = near.length; nvar[k] = 0; tris[k] = [];
+    for (let v = 0; sets["T" + k + "v" + v]; v++) {
+      const m = lcMerge(sets["T" + k + "v" + v]), geo = lcGeometry(m);
+      geo.boundingSphere = sphere.clone();
+      const im = new THREE.InstancedMesh(geo, mat, Math.max(1, counts[k]));
+      im.castShadow = false; im.receiveShadow = true;
+      im.setColorAt(0, cityCol.setHex(0xffffff)); im.count = 0;
+      near.push(im); nvar[k]++; tris[k].push(m.tris);
+    }
+    if (!nvar[k] || !sets["T" + k + "L"]) throw new Error("lookcity: the file has no model of type " + k);
+    lod[k] = lcMerge(sets["T" + k + "L"]);
+    const geo = lcGeometry(lod[k]);
+    geo.boundingSphere = sphere.clone();
+    const im = new THREE.InstancedMesh(geo, mat, Math.max(1, counts[k]));
+    im.castShadow = false; im.receiveShadow = false;
+    im.setColorAt(0, cityCol.setHex(0xffffff)); im.count = 0;
+    farI[k] = im;
+    // THE SHADOW a building casts is its tiers' and its crown's, as boxes drawn a little inside its walls (so its
+    // own set-back windows are not in it): twelve triangles a tier in the shadow pass, where the full model would
+    // be drawn a second time. In the main pass the boxes fail the depth test at once and write nothing.
+    const sp = [];
+    for (const t of T0.tiers.concat(cityCrown(T0))) {
+      const x0 = t[0] - t[2] + SH_IN, x1 = t[0] + t[2] - SH_IN, z0 = t[1] - t[3] + SH_IN, z1 = t[1] + t[3] - SH_IN, y0 = t[4] <= 0 ? -6 : t[4], y1 = t[5] - 0.1;
+      if (x1 <= x0 || z1 <= z0) continue;
+      const P = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+      for (const f of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7], [3, 2, 1, 0]]) for (const i of [0, 1, 2, 0, 2, 3]) sp.push(...P[f[i]]);
+    }
+    let sg = new THREE.BufferGeometry();
+    sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+    // a round tower is not its box: its shadow is the shipped model's, drawn a little in
+    if (/^round/.test(T0.name)) { const w = T0.tiers[0][2]; sg = old[k].geometry.clone().scale(1 - SH_IN / w, 1, 1 - SH_IN / w); }
+    sg.boundingSphere = sphere.clone();
+    const sm = new THREE.InstancedMesh(sg, shadowMat, Math.max(1, counts[k]));
+    sm.castShadow = true; sm.count = 0;
+    shadowI[k] = sm;
+  });
+  // which of its type's models a building is: the generator's choice (a house that ends a row has windows on its
+  // sides, one inside a row has party walls), or by its index
+  const dn = sets.deco && sets.deco[0], pick = dn && dn.extras.variant;
+  const kind = D.buildings.map((b, i) => first[b[0]] + (pick && pick[i] < nvar[b[0]] ? pick[i] : (i * 5 + (i >> 2)) % nvar[b[0]]));
+  const tint = D.buildings.map((b, i) => lcTintOf(b[4], i));
+
+  // the far city: every building's LOD1 in one mesh, its tint a vertex attribute
+  let nv = 0, ni = 0;
+  D.buildings.forEach(b => { nv += lod[b[0]].pos.length / 3; ni += lod[b[0]].idx.length; });
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Uint8Array(nv * 4), att = new Uint8Array(nv * 4);
+  const tin = new Float32Array(nv * 3), idx = new Uint32Array(ni), nm = new THREE.Matrix3(), p = new THREE.Vector3();
+  let v0 = 0, i0 = 0;
+  D.buildings.forEach((b, i) => {
+    const L = lod[b[0]], n = L.pos.length / 3;
+    cityMatrix(c, i, cityM); nm.getNormalMatrix(cityM); cityCol.setHex(tint[i]);
+    for (let v = 0; v < n; v++) {
+      p.fromArray(L.pos, v * 3).applyMatrix4(cityM).toArray(pos, (v0 + v) * 3);
+      p.fromArray(L.nor, v * 3).applyMatrix3(nm).normalize().toArray(nor, (v0 + v) * 3);
+      tin[(v0 + v) * 3] = cityCol.r; tin[(v0 + v) * 3 + 1] = cityCol.g; tin[(v0 + v) * 3 + 2] = cityCol.b;
+    }
+    col.set(L.col, v0 * 4); att.set(L.att, v0 * 4);
+    for (let j = 0; j < L.idx.length; j++) idx[i0 + j] = L.idx[j] + v0;
+    v0 += n; i0 += L.idx.length;
+  });
+  const fgeo = lcGeometry({ pos, nor, col, att, idx });
+  fgeo.setAttribute("lcTint", new THREE.BufferAttribute(tin, 3));
+  const far = new THREE.Mesh(fgeo, farMat);
+  far.visible = false;
+
+  // the street dressing, stood on the ground the chunks draw: the beds (one mesh), the trees and the lamps (instanced)
+  const deco = [];
+  if (dn) {
+    const [ox, oz] = dn.extras.origin, ground = (x, z) => terrainMeshY(x, z) + CITY.sidewalkLift - c.gy;
+    const m = lcMerge(sets.deco);
+    for (let v = 0; v < m.pos.length; v += 3) {
+      const wx = m.pos[v] + ox, wz = m.pos[v + 2] + oz;
+      m.pos[v] = wx - c.ax; m.pos[v + 1] += ground(wx, wz); m.pos[v + 2] = wz - c.az;
+    }
+    const beds = new THREE.Mesh(lcGeometry(m), decoMat);
+    beds.geometry.computeBoundingSphere();
+    beds.receiveShadow = true;
+    deco.push(beds);
+    const leaves = dn.extras.leaves, tr = dn.extras.trees || [], lm = dn.extras.lamps || [];
+    const q = new THREE.Quaternion(), s = new THREE.Vector3(), mx = new THREE.Matrix4();
+    for (let v = 0; sets["tree" + v]; v++) {
+      let n = 0;
+      for (let j = 0; j < tr.length; j += 7) if (tr[j + 3] === v) n++;
+      if (!n) continue;
+      const geo = lcGeometry(lcMerge(sets["tree" + v]));
+      geo.boundingSphere = sphere.clone();
+      const im = new THREE.InstancedMesh(geo, decoMat, n);
+      let k = 0;
+      for (let j = 0; j < tr.length; j += 7) {
+        if (tr[j + 3] !== v) continue;
+        const wx = tr[j] / 10 + ox, wz = tr[j + 1] / 10 + oz, sc = tr[j + 5] / 100;
+        q.setFromAxisAngle(cityUp, tr[j + 6] * Math.PI / 2);
+        im.setMatrixAt(k, mx.compose(p.set(wx - c.ax, ground(wx, wz) + tr[j + 2] / 100, wz - c.az), q, s.set(sc, sc, sc)));
+        im.setColorAt(k, cityCol.setHex(leaves[tr[j + 4]]));
+        k++;
+      }
+      deco.push(im);
+    }
+    if (sets.lamp && lm.length) {
+      const geo = lcGeometry(lcMerge(sets.lamp));
+      geo.boundingSphere = sphere.clone();
+      const im = new THREE.InstancedMesh(geo, decoMat, lm.length / 3);
+      for (let j = 0, k = 0; j < lm.length; j += 3, k++) {
+        const wx = lm[j] / 10 + ox, wz = lm[j + 1] / 10 + oz;
+        q.setFromAxisAngle(cityUp, lm[j + 2] * Math.PI / 2);
+        im.setMatrixAt(k, mx.compose(p.set(wx - c.ax, ground(wx, wz), wz - c.az), q, s.set(1, 1, 1)));
+        im.setColorAt(k, cityCol.setHex(0xffffff));
+      }
+      deco.push(im);
+    }
+  }
+
+  // the pavement: the ground stays city.js's own mesh (the streets are his road); its sidewalks take the look's stone
+  {
+    const A = c.ground.geometry.attributes.artLayerA, C = c.ground.geometry.attributes.color;
+    cityCol.setHex(T.palette.pavement);
+    for (let v = 0; v < A.count; v++) if (A.getX(v) === ART_LAYER.concrete) C.setXYZ(v, cityCol.r, cityCol.g, cityCol.b);
+    C.needsUpdate = true;
+  }
+
+  // the swap: the old meshes out (and freed), the look's in
+  for (const m of c.near.concat(c.farI, [c.lod1])) { g.remove(m); m.geometry.dispose(); }
+  for (const m of near.concat(farI, shadowI, [far], deco)) g.add(m);
+  c.near = near; c.farI = farI; c.lod1 = far;
+  c.lookKind = kind; c.lookTint = tint; c.nearDist = T.nearDist;
+  // every standing building's shadow box, whichever model it is drawn from (city.js cityAssign calls this)
+  c.onAssign = () => {
+    for (const m of shadowI) m.count = 0;
+    D.buildings.forEach((b, i) => { if (c.hidden[i]) return; const m = shadowI[b[0]]; m.setMatrixAt(m.count++, cityMatrix(c, i, cityM)); });
+    for (const m of shadowI) { m.instanceMatrix.needsUpdate = true; m.visible = !c.far && m.count > 0; }
+  };
+  lookCity.shadow = shadowI;
+  far.visible = !!c.far;
+  lookCity.deco = deco; lookCity.tris = tris; lookCity.sets = Object.keys(sets);
+  cityAssign(c);
+}
+
+// Every frame (city.js cityUpdate): build once both the city and the file are there; then the shader's few numbers.
+function lookCityUpdate() {
+  if (!LOOK.isNew) return;
+  const c = cities.ny, U = lookCity.uniforms, T = TUNE.lookCity;
+  U.lcWater.value = TUNE.look.sky && TUNE.look.sky.on ? T.water : 0;
+  if (lookCity.state === "loading" && lookCity.buf && c && c.ready && typeof vkQuiet === "function") {
+    try {
+      vkQuiet(0, () => lcBuild(c, lcParse(lookCity.buf)));
+      lookCity.state = "ready";
+    } catch (e) {
+      lookCity.state = "failed"; lookCity.error = String(e && e.message || e);
+      console.warn("lookcity: build failed, the city stays as it ships", e);
+    }
+    lookCity.buf = null;
+  }
+  if (lookCity.state !== "ready") return;
+  if (typeof state !== "undefined") U.lcCar.value.set(state.x, state.y, state.z);
+  U.lcFadeR.value = T.fadeR;
+  U.lcLit.value.set(T.lit.day, T.lit.night, T.lit.shop);
+  U.lcWarm.value.setHex(T.palette[T.lit.warm]); U.lcBlind.value.setHex(T.palette[T.lit.blind]);
+  for (const m of lookCity.deco) m.visible = !c.far;
+  for (const m of lookCity.shadow) m.visible = !c.far && m.count > 0;
+}
+
+if (LOOK.isNew && typeof fetch === "function") {
+  fetch(TUNE.lookCity.glb).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); })
+    .then(buf => { lookCity.buf = buf; if (typeof cities !== "undefined" && cities.ny && cities.ny.ready) lookCityUpdate(); })
+    .catch(e => { lookCity.state = "failed"; lookCity.error = String(e && e.message || e); });
+}

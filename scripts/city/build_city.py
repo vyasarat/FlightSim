@@ -197,7 +197,10 @@ def tiered(rnd, tiers, wall, name, crown=None, tank=False, rooftop=True, base_wa
         lo.box(0, 0, w * 0.7, d * 0.7, y, y + 8, GLASS, ROOF)
         top = y + 8
     return {"name": name, "lod0": g, "lod1": lo, "tiers": solids, "height": top,
-            "w": tiers[0][0], "d": tiers[0][1], "crown": crowns}
+            "w": tiers[0][0], "d": tiers[0][1], "crown": crowns,
+            # (v258) the recipe, for the new look's own model of this type (look_city.py); nothing here reads it
+            "spec": {"kind": "tiered", "tiers": tiers, "wall": wall, "crown": crown, "tank": tank,
+                     "rooftop": rooftop, "base_wall": base_wall}}
 
 
 def round_tower(rnd, r, floors, name):
@@ -209,7 +212,8 @@ def round_tower(rnd, r, floors, name):
     g.box(0, 0, 3, 3, h + 6, h + 9, CORR, CORR)
     lo.cyl(0, 0, r, PLINTH, h + 6, 8, GLASS, ROOF)
     return {"name": name, "lod0": g, "lod1": lo, "tiers": [(0, 0, r * 0.92, r * 0.92, 0, h + 6)],
-            "height": h + 9, "w": 2 * r, "d": 2 * r, "crown": [(0, 0, 1.5, 1.5, h + 6, h + 9)]}
+            "height": h + 9, "w": 2 * r, "d": 2 * r, "crown": [(0, 0, 1.5, 1.5, h + 6, h + 9)],
+            "spec": {"kind": "round", "r": r, "floors": floors}}
 
 
 def parking(rnd, w, d, floors, name):
@@ -636,6 +640,32 @@ LDN = {
     "inset": 3, "gap": 4, "tower_p": 0.55, "mix": 0.3, "pad_ring": 4, "sub": 18.0,
     "square_p": 0.22,                # a London square: a block left as garden, among the low ones
 }
+
+def build_look():
+    """(v258) `-- --look`: New York's new look, and nothing else. The city is laid out again on its own seeded
+    stream and every building checked against citydata.js -- the look must be OF the city he drives in -- and then
+    look_city.py models each type and the street dressing into cockpit/models/city-ny-look.glb."""
+    sys.path.insert(0, HERE)
+    import look_city
+    rnd = random.Random(1971)
+    site = Site(os.path.join(HERE, "site-ny.json"))
+    types = ny_types(rnd)
+    ground, placed, rects, plaza, squares = layout(site, types, NY, rnd)
+    used = sorted({p[0] for p in placed})
+    remap = {old: new for new, old in enumerate(used)}
+    for p in placed:
+        p[0] = remap[p[0]]
+    txt = open(os.path.join(ROOT, "cockpit", "js", "citydata.js")).read()
+    ny = json.loads(txt[txt.index("const CITY_DATA = ") + len("const CITY_DATA = "):txt.rindex(";")])["ny"]
+    if ny["buildings"] != placed or [t["name"] for t in ny["types"]] != [types[o][1]["name"] for o in used] or ny["blocks"] != rects:
+        raise SystemExit("--look: the layout no longer matches citydata.js; rebuild the cities first")
+    look_city.build(os.path.join(ROOT, "cockpit", "models", "city-ny-look.glb"), site, [types[o][1] for o in used],
+                    placed, rects, NY, plaza)
+
+
+if "--look" in sys.argv:
+    build_look()
+    sys.exit(0)
 
 # CITIES=ldn builds only London and keeps the other two exactly as they are in citydata.js
 # (their GLBs untouched): adding a city must not rebuild the ones he already knows.

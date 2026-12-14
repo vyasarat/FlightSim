@@ -4123,6 +4123,46 @@ const TUNE = {
     },
   },
 
+  // (v258) ?look=new: New York's blocks from their own model (lookcity.js; made by scripts/city/look_city.py).
+  lookCity: {
+    glb: "models/city-ny-look.glb",
+    nearDist: 280,                        // a building nearer than this is its full model; past it, its LOD1 (CITY.nearDist is 650)
+    water: 0.6,                           // how much of the sky the sea gives back at a glancing angle (0: the sea as it ships)
+    fadeR: 3.0,                           // trees, lamps and beds fade within this of the line from the camera to his vehicle
+    lit: { day: 0.035, night: 0.55, shop: 0.35, warm: "lit", blind: "cream" },   // the share of windows lit by day, by night; of shop windows by day
+    // The look's own palette: calm walls and soft greens. The brightest, most saturated colours stay TUNE.palette's --
+    // his vehicle's and the things he acts on. The generator's LP table (look_city.py) must match (lookcity_checks LC2).
+    palette: {
+      stone: 0xe0d9cb, stoneDark: 0x9d978f, coping: 0xd8d1c4, frame: 0xeee8da, cream: 0xf0e6cf,
+      roofA: 0x6d7078, roofB: 0x7a6c63, roofC: 0x8b8d90, roofD: 0xa8a297, roofE: 0xbcab90,
+      roofF: 0x94705e, roofG: 0xd3d0c8, roofH: 0x86a37c, iron: 0x3b4048, door: 0x4a3b33,
+      wood: 0x9a6f52, woodDark: 0x6e4d3a, metal: 0xb8bec4, metalDark: 0x868d95,
+      glass: 0x5c7893, glassTower: 0x86b2cf, shop: 0x9db4bf, solar: 0x34507c, copper: 0x74ad9f,
+      brass: 0xb99658, leafA: 0x6fae5c, leafB: 0x5a9c56, leafC: 0x8fc163, leafD: 0x4a8a58,
+      blossom: 0xe8b0bb, trunk: 0x735240, bed: 0xa89b88, lawn: 0x7cb562, lamp: 0x444a52,
+      awnRed: 0xc9604f, awnGreen: 0x56967a, awnBlue: 0x5578a8, awnGold: 0xe0ad48, white: 0xffffff,
+      lit: 0xf6d58e, pavement: 0xc4bcad,
+      // the walls: what each of citydata.js's tints becomes (tints, below)
+      brick: 0xb86a50, terracotta: 0xcc8a66, oxblood: 0x9a5646, brownstone: 0xa67f62,
+      warmGrey: 0xc4bbac, taupe: 0xb0a394, slateBlue: 0x93a0b0, ash: 0xaaa8a2,
+      ochre: 0xd2bb82, sage: 0xb3ba95, creamWall: 0xe8d9b4, buff: 0xdcc69c,
+      ivory: 0xece7dc, pale: 0xe0e3e4, mist: 0xc0ccd5, glassBlue: 0xa8bdcf,
+      teal: 0x6ea3be, azure: 0x7fafd2, duskBlue: 0x5d6e87, navy: 0x6a80a8, clay: 0xcf7a66,
+    },
+    tints: {                              // citydata's tint (a TUNE.palette colour) -> the look's family; a building takes one by its index
+      0xb5522e: ["brick", "terracotta", "oxblood", "brownstone", "brick", "clay"],   // rust
+      0x9a9ea6: ["warmGrey", "taupe", "ash"],                                        // concrete
+      0x8a93a0: ["slateBlue", "ash", "taupe"],                                       // grey
+      0xa8a06b: ["ochre", "sage", "buff"],                                           // grassHigh
+      0xd9c27e: ["creamWall", "buff", "ochre"],                                      // sand
+      0xf2f4f7: ["ivory", "pale", "creamWall"],                                      // white
+      0xc9ced6: ["mist", "glassBlue", "pale"],                                       // steel
+      0x2f74b8: ["teal", "azure"],                                                   // sea
+      0x2f3a48: ["duskBlue", "slateBlue"],                                           // night
+      0x2b4fb0: ["navy"], 0xe0483e: ["clay"], 0xd4a72c: ["ochre"], 0x3c4350: ["duskBlue"],   // blue, red, gold, slate
+    },
+  },
+
   // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
   // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).
   look: {

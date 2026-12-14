@@ -31,6 +31,8 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v258: he sees nothing (the New York look is behind `?look=new`); the parent, shown the two pictures, says
+  the after is the city he meant within two seconds.
 - v239: he does the satellite act himself, picks a satellite on purpose, and talks about the 3-2-1
   and the star.
 - v240: he says "it's coming!" as the station grows, puts the bags in their shapes unshown, and
