@@ -278,7 +278,8 @@ module.exports = async function craneChecks({ newPage, check }) {
     await page.evaluate(() => { const L = window.__lp; L.noRender = true; L.api.setThrottle(false); L.api.clearStick(); L.api.skipScreens(); for (let i = 0; i < 5; i++) L.update(1 / 60); });
     await page.click("#menuBtn", { timeout: 5000 });
     await page.click('.vehCard[data-v="crane"]', { timeout: 5000 });
-    await page.click('[data-d="0"]', { timeout: 5000 });
+    // (v253) a one-place vehicle has no place screen: he starts at once. Tap a place card only when one is shown.
+    if (await page.isVisible('[data-d="0"]')) await page.click('[data-d="0"]', { timeout: 5000 });
     picked = true;
   } catch (e) { picked = String(e && e.message || e).slice(0, 160); }
   const spawn = await page.evaluate(() => {
@@ -570,7 +571,8 @@ module.exports = async function craneChecks({ newPage, check }) {
   try {
     await page.click("#menuBtn", { timeout: 5000 });
     await page.click('.vehCard[data-v="car"]', { timeout: 5000 });
-    await page.click('[data-d="0"]', { timeout: 5000 });
+    // (v253) a one-place vehicle has no place screen: he starts at once. Tap a place card only when one is shown.
+    if (await page.isVisible('[data-d="0"]')) await page.click('[data-d="0"]', { timeout: 5000 });
     tapped = true;
   } catch (e) { tapped = String(e && e.message || e).slice(0, 160); }
   const left = await page.evaluate(() => {
@@ -747,7 +749,8 @@ module.exports = async function craneChecks({ newPage, check }) {
       relaunch.hasCard = !!(await p1.$('.vehCard[data-v="crane"]'));
       if (relaunch.hasCard) {
         await p1.click('.vehCard[data-v="crane"]', { timeout: 10000 });
-        await p1.click('[data-d="0"]', { timeout: 10000 });
+        // (v253) a one-place vehicle has no place screen: he starts at once. Tap a place card only when one is shown.
+        if (await p1.isVisible('[data-d="0"]')) await p1.click('[data-d="0"]', { timeout: 10000 });
         await p1.evaluate(() => { window.__lp.noRender = true; for (let i = 0; i < 10; i++) window.__lp.update(1 / 60); });
         const p2 = await ctx.newPage();
         await p2.addInitScript(stub);
