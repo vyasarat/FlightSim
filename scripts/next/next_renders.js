@@ -11,7 +11,7 @@
 //   (--sides also takes `oldlook`: his game's hidden ?look=new on r128, and `look`: the same on r187)
 // The views are the checked scenes of look_checks.js / lookcity_checks.js: `runway` the New York threshold behind his
 // plane (the look-4 camera), `street` his car on a New York avenue, `boat` his boat at sea, `city` New York from
-// above, `coast` the plane in the air 14 s after take-off. Each line printed carries the frame's draw calls and
+// above, `coast` the plane in the air 14 s after take-off; `chase` is the take-off again from his own chase camera. Each line printed carries the frame's draw calls and
 // triangles, the median milliseconds of 24 draws (each ended by a one-pixel read-back, so the GPU has finished) and
 // how well his vehicle stands out (look_checks' lookPlane: the pixels he changes and by how much).
 // --bench: the new side again with each part of the light alone and added one at a time, at the `runway` and
@@ -30,7 +30,7 @@ try { MAIN = path.dirname(path.resolve(ROOT, require("child_process").execFileSy
 const OUT = arg("out") ? path.resolve(arg("out")) : path.join(MAIN, "evidence", "next");
 const PORT = 8198, GL = arg("gl", "metal"), TAG = arg("tag", ""), TOD = arg("tod", "day");
 const NEWQ = arg("new", "lt=all");
-const VIEWS = arg("views", "runway,street,boat,city,coast").split(",");
+const VIEWS = arg("views", "runway,chase,street,boat,city,coast").split(",");
 const SIDES = arg("sides", "old,eng,new").split(",");
 const W = 1024, H = 768, DRAWS = 24;
 
@@ -38,12 +38,20 @@ const W = 1024, H = 768, DRAWS = 24;
 function nextView(view, tod) {
   window.__lookCam = null;
   let s;
-  if (view === "runway") s = lookScene("takeoff", "chase");
+  if (view === "runway" || view === "chase") {
+    s = lookScene("takeoff", "chase");
+    if (view === "runway") {
+      // the look-4 camera (the art sprint's picture A, by eye: that branch's script is not on this one): close behind
+      // his left wing and above, looking across his nose and the runway at the field
+      const st = window.__lp.state, C = [st.x - 6.5, st.y + 5.5, st.z + 8.5], A = [st.x + 5, st.y + 0.3, st.z - 9];
+      window.__lookCam = () => { camera.position.set(C[0], C[1], C[2]); camera.up.set(0, 1, 0); camera.lookAt(A[0], A[1], A[2]); camera.updateMatrixWorld(); };
+    }
+  }
   else if (view === "coast") s = lookScene("climb", "chase");
   else if (view === "boat") s = lookScene("boat", "chase");
   else if (view === "street") s = lcScene("street");
   else if (view === "city") s = lcScene("city");
-  if (view !== "city") window.__lookCam = null;
+  if (view !== "city" && view !== "runway") window.__lookCam = null;
   lookTod(tod || "day");
   if (window.__next && window.__next.settle) window.__next.settle();
   return s;
@@ -85,7 +93,7 @@ async function side(browser, name, q, views, rows) {
     } catch (e) { r = { err: String(e.message).slice(0, 300) }; }
     const base = path.join(OUT, `${TAG ? TAG + "-" : ""}${view}-${name}`);
     await pg.screenshot({ path: base + "-hud.png" });
-    await pg.addStyleTag({ content: "body > *:not(#gl) { opacity: 0 !important; }" }).then(async tag => { await pg.screenshot({ path: base + ".png" }); await tag.evaluate(n => n.remove()); });
+    await pg.addStyleTag({ content: "body > *:not(#gl), body > *:not(#gl) * { visibility: hidden !important; opacity: 0 !important; transition: none !important; animation: none !important; }" }).then(async tag => { await pg.screenshot({ path: base + ".png" }); await tag.evaluate(n => n.remove()); });
     rows.push(Object.assign({ view, side: name, q }, r));
     console.log(`${view}-${name}${q ? " [" + q + "]" : ""}: ${JSON.stringify(r)}`);
   }

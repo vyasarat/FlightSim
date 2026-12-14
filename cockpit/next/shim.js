@@ -81,7 +81,7 @@ export function legacyThree(T, GLTFLoader, on = SHIM) {
   // 1. colour
   if (on.colour) T.ColorManagement.enabled = false;
   L.WebGLRenderer = wrap(T.WebGLRenderer, (O, a) => {
-    const r = new O(...a);
+    const r = new O(Object.assign({}, a[0], on.rendererParams || null));
     if (on.colour) r.outputColorSpace = T.LinearSRGBColorSpace;
     report.renderers.push(r);
     return r;
@@ -103,7 +103,7 @@ export function legacyThree(T, GLTFLoader, on = SHIM) {
   // 3. Lambert
   if (on.lambert) {
     L.MeshLambertMaterial = wrap(T.MeshLambertMaterial, (O, a) => { const m = new O(...a); m.flatShading = false; return m; });
-    patchChunk(T, 'lights_fragment_maps', '#if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG )', '#if defined( STANDARD ) || defined( NEXT_ENV_ALL )');
+    if (on.envCut !== false) patchChunk(T, 'lights_fragment_maps', '#if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG )', '#if defined( STANDARD ) || defined( NEXT_ENV_ALL )');
   }
 
   // 4. geometry defaults

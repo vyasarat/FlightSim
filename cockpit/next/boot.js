@@ -18,6 +18,9 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SHIM, legacyThree, shimReport } from './shim.js';
+import { NEXT } from './tune.js';
+import { patchLight } from './chunks.js';
+import { makePost } from './post.js';
 
 const Q = new URLSearchParams(location.search);
 const lt = (Q.get('lt') || '').split(',').filter(Boolean);
@@ -30,9 +33,15 @@ if (anyLight && !/[?&]look=new(&|$)/.test(location.search)) {
 }
 const shim = Object.assign({}, SHIM);
 for (const k of (Q.get('shim') || '').split(',')) if (k.startsWith('-') && k.slice(1) in shim) shim[k.slice(1)] = false;
+if (parts.b) shim.envCut = false;                    // (b) the environment lights Lambert and Phong too, as r187 has it
+if (parts.d) shim.rendererParams = { antialias: false };   // (d) the frame is multisampled in its own target; the canvas need not be
 
-window.__next = { T, GLTFLoader, parts, anyLight, shim, report: shimReport(), q: Q.get('q') || 'med', fps: Q.get('fps') === '1', ready: false, error: null };
+const chunks0 = Object.assign({}, T.ShaderChunk);   // r187's chunks as shipped (light.js puts one back)
 window.THREE = legacyThree(T, GLTFLoader, shim);
+window.__next = {
+  T, GLTFLoader, NEXT, makePost, parts, anyLight, shim, chunks0, report: shimReport(), chunks: anyLight ? patchLight(T, parts, NEXT) : null,
+  q: Q.get('q') || 'med', fps: Q.get('fps') === '1', ready: false, error: null,
+};
 
 try {
   const res = await fetch('../index.html', { cache: 'no-store' });
