@@ -31,7 +31,7 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
-- v258: he will drive slower down a New York street and name things on the pavement ("a bench!", "a fire thing");
+- v260: he will drive slower down a New York street and name things on the pavement ("a bench!", "a fire thing");
   the parent will say the city looks finished before he says anything about the runway.
 - v239: he does the satellite act himself, picks a satellite on purpose, and talks about the 3-2-1
   and the star.
@@ -60,3 +60,5 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 - v255: he says the vehicle's name along with the voice as he taps it ("Helicopter!"), taps through several cards
   just to hear them, and still starts as fast as before.
 - v256: the very first card he taps after opening the game says its name, every time; nothing else is different.
+- v259: he notices the sea without being asked the first time he takes a boat out (points at the wake or the foam, or
+  says the water is "moving"); he does not ask where the white puffs went; nothing about steering the boat changes.

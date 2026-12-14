@@ -10,7 +10,7 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v258 (2026-12-13): New York looks finished -- worked buildings, shopfronts, street trees, in his game
+## v260 (2026-12-14): New York looks finished -- worked buildings, shopfronts, street trees, in his game
 
 The parent: the game looks plain, "the blank box buildings"; New York should have "rows of windows, some lit warm
 yellow; rooftops have clutter (water towers, vents, ledges)" and "no bare ground anywhere"; and "ship each place
@@ -28,6 +28,23 @@ frame waits for it (up to 8 s, then he starts in the old city and the swap waits
 Without WebGL2, with a bad or missing file, or on any error, New York stays exactly as it was. Cost in the busiest
 views: at most +20 draw calls and +150k triangles a frame. `?look=old` shows the city as it was (the checks' and
 the pictures' "before"). Checks: `scripts/lookcity_checks.js` (LC1-LC14). Pictures: `node scripts/lookcity_renders.js`.
+## v259 (2026-12-13): the sea looks like water (and the rest of the new look waits behind `?look=new`)
+
+The parent: the game "looks cheap" next to browser games an AI builds in an hour, "this is more about quality", and:
+ship each piece when it passes. **The sea passed, so he gets it now.** It is the same flat sheet at the same height
+(water is still `terrainEff < seaLevelAt`; nothing he bumps, floats on or lands in moved), but its surface is three
+drifting trains of ripple, each at its own angle, that mirror the sky he actually has (day, dusk or night) by the
+angle he looks at them, glitter under the sun, show a turquoise bed in the shallows, break into soft foam where they
+meet the land, carry his boat's shadow and a white wake behind it. The boat's octagon spray puffs are gone: the wake
+is on the water now. Round his own hull the mirror eases off, so a white boat still stands out against deep blue. The
+lock's chamber and dock wear the same water, so no flat blue slab stands beside it. It runs on the game's own clock,
+adds no draw call, and if an iPad's driver will not compile it (it is written for the old WebGL1 ones too) he keeps
+today's sea, never a missing one. `TUNE.lookMat.live` lists what is live (`water` only); `?look=old` in the address
+is his game without it. **Still behind the hidden `?look=new`**, each with its own switch, until each passes: a film
+curve (lit surfaces roll off to white instead of clipping), an environment made from the sky's colours that his
+vehicle's paint, glass and metal mirror (built bodies become glossy by a table, every colour kept), and the game's one
+shadow map centred on his vehicle. None of it is a post-processing pass. New file `cockpit/js/lookmat.js`;
+`lookmat_checks` LM1-LM11 (the param) and LW1-LW8 (his game).
 
 ## v256 (2026-12-13): the picker's names are ready before his first touch
 

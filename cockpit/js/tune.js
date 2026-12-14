@@ -826,6 +826,87 @@ const TUNE = {
     foamColor: 0xf2f4f7,
   },
 
+  // ---- (v259) The new look's materials, shadow and water (js/lookmat.js). THE SEA IS LIVE in his game (`live`
+  // below); the rest is `?look=new` only. Four parts, each with its own off switch (`on: false` gives that part back as the look had it
+  // before, at once, in the running game), should the iPad struggle; `on` is all four.
+  lookMat: {
+    on: true,
+    // WHAT IS LIVE IN HIS GAME (no param). The parent: ship each piece when it passes. Only the sea so far; the
+    // rest stays behind `?look=new` until it has passed too. `?look=old` in the address is his game with none of it.
+    live: { on: true, water: true, tone: false, env: false, veh: false, shadow: false },
+    // 1. the film curve, on LIT surfaces only (unlit things -- rings, lamps, glows, paint -- and the sky are never
+    // tone-mapped: scene.js). The palette is authored in display space, so the curve works there too: below `knee`
+    // a colour is left exactly as it is; above, it rolls off to 1 instead of clipping (a white wing in full sun keeps
+    // its shading). `whiten`: how far a clipping colour goes to white (0 keeps its hue, 1 per channel, as film does).
+    // `hot`: between these brightnesses (1 is white) it goes all the way: a glint of the sun on paint is white, not
+    // a paler red. `contrast`: a gentle S; `sat`: saturation. exposure 1 / contrast 0 / sat 1: mid-tones are the palette's own.
+    tone: { on: true, exposure: 1.0, knee: 0.85, whiten: 0.35, hot: [0.95, 1.8], contrast: 0.10, sat: 1.06 },
+    // 2. the environment: one small map of the look sky's own colours (the dome's gradient, the sun's glow, the
+    // ground's bounce below), remade only when the time of day, the weather or space moves by `step` (never more often
+    // than every `minFrames` frames). It lights every standard material in the scene (the GLB bodies), and his
+    // vehicle's built materials are moved to standard ones by `veh`.
+    env: {
+      on: true,
+      step: 0.1, minFrames: 30,
+      diffuse: 0.12,                         // the share of the map's own ambient light kept (the hemisphere fill is the game's ambient)
+      ground: 0x8a93a0, groundAmt: 0.55,     // below the horizon: the palette's grey, dimmed (a runway's bounce)
+      sun: 36, sunExp: 70,                   // the sun in the map: this many times its glow colour, this tight (HDR, wide as a softbox: the paint's hot spot)
+      glow: 0.55, glowExp: 6,                // ... and its wide glow
+      sigma: 0.03,                           // the map's own blur
+    },
+    // his vehicle's materials, by what the colour is (TUNE.palette names; the colour itself is never changed):
+    // rough / metal / env are MeshStandardMaterial's roughness, metalness and envMapIntensity
+    veh: {
+      on: true,
+      glass: { colors: [0xbfeaff, 0x1b2430, 0x2f74b8], rough: 0.12, metal: 0.55, env: 1.5 },   // (and anything transparent)
+      tyre:  { below: 0.2, rough: 0.92, metal: 0.0, env: 0.35 },                              // darker than this luminance: rubber, struts
+      metal: { colors: [0xc9ced6, 0x8a93a0, 0xb8bec9], rough: 0.32, metal: 0.8, env: 1.0 },   // steel, grey: trim
+      paint: { rough: 0.14, metal: 0.06, env: 1.6 },                                          // everything else: glossy paint
+      // the GLB bodies' own (already standard) materials: the environment's strength, and by the material's NAME in
+      // the file a class above (the car's body was built matte, roughness 0.44: paint); the rest keep their own
+      glbEnv: 1.0, glb: { body: "paint", paint: "paint", glass: "glass", window: "glass" },
+    },
+    // 3. the one real shadow, on HIM: the game's own shadow light and map (scene.js; TUNE.light.shadow's size and
+    // bias), its box centred on his vehicle and sized to it -- `fit` times the body's radius, held in [min, max] m
+    // (half-width) -- so the map's 1024 texels are spent on him and what stands next to him.
+    shadow: { on: true, fit: 3.2, min: 30, max: 64, rate: 2.5, soft: 2.4, farPad: 60, maxAgl: 400 },
+    // 4. the sea: the same one quad at the same height (nothing is displaced: the water is `terrainEff < seaLevelAt`,
+    // as ever), its shading replaced. Three trains of ripple (the sea's own normal map at three sizes, each drifting
+    // its own way with the game's clock), the look sky mirrored by the angle (fresnel), the sun's glitter, the bed
+    // showing through in the shallows, foam where it meets the land, a wake behind his boat.
+    water: {
+      on: true,
+      deep: 0x1f5a9e, shallow: 0x3fb6c8,           // the open sea (the palette's sea, a shade deeper) and the shallows
+      waves: [[53, 0.9, 0.35, 1.0, 0], [19, -1.3, 0.8, 0.7, 37], [6.1, 0.6, -1.7, 0.45, 71]],   // [metres per tile, drift x, drift z (m/s), strength, its angle (deg): no two on one grid]
+      // the ripple's tile: crossed swells [cycles across x, cycles across y, height, phase] (whole cycles: it wraps),
+      // `swellRes` texels a side; `slope`: its steepest slope as the shader reads it
+      swell: [[1, 2, 0.50, 0.3], [3, 1, 0.38, 2.1], [2, 3, 0.30, 4.0], [4, -1, 0.20, 1.1], [1, -5, 0.16, 5.0], [5, 3, 0.12, 2.9], [-3, 6, 0.08, 0.6]],
+      swellRes: 256, slope: 0.8,
+      trainFar: [9, 30],                           // the two smaller trains ease out between these many of their own tiles from the eye
+      ripple: 0.55,                                // how steep the summed ripple is, near the surface
+      rippleFar: [120, 1000],                      // ... easing to `rippleFarAmt` between these distances from the eye
+      rippleFarAmt: 0.12,
+      f0: 0.04, fresnelPow: 5, reflect: 0.9,       // the mirror: straight down, the curve, and its most
+      glitter: 0.8, glitterExp: 70, sunPath: 0.35, sunPathExp: 24,   // the sun: its tight glitter and the broad path under it
+      // the shore: how far out from the land a point of the sea is, baked from terrainEff into one small texture
+      // round him (`size` m across, `res` texels, `rows` of it a frame; rebaked when he has moved `move` m). Each
+      // texel is the bed's depth held to +-`range` m, then blurred over `blur` texels each way: so the field runs
+      // from land to open water over about `reach` m whatever the bank's slope (a steep bank's own depth gave a foam
+      // line too thin to see).
+      shore: { size: 2048, res: 256, rows: 12, move: 320, jump: 0.4, range: 2.5, blur: 2, reach: 26 },   // `jump`: moved this share of `size` at once (a spawn): baked whole, that frame
+      shallowWidth: 22,                            // the bed shows through this far out from the land (m)
+      foamWidth: 6, foam: 0.92,                    // foam from the waterline this far out, at most this opaque
+      lap: [5.5, 0.22, 0.5],                       // the lapping bands: metres between them, how fast they run in (bands per second), strength
+      crest: 0.10,                                 // the open sea's own whitecaps (0 none)
+      wake: { from: 6.5, len: 80, width: 1.6, spread: 0.2, amt: 0.9, full: 0.3 },   // `from`: it begins this far astern of his middle (never on the hull); `full`: all of it from this share of his cruise speed up   // behind his boat: metres, half-width at the stern, widening per metre
+      nightFloor: 0.4,                             // the sea's own colour is never darker than this share of the day's: a dark hull at night still stands on it (as on today's sea)
+      foamDark: 0.25,                              // foam's brightness in the dark, against the day's (it follows the light: a white line at night glowed)
+      calm: { amt: 0.85, r: [25, 90], big: 2.2 },          // round his boat the mirror and glitter are down by `amt`, back to full between these distances (m): his hull against deep water (`big`: the distances times this for the yacht)
+      shadow: 0.45,                                // how dark his shadow lies on the sea
+      puff: 0,                                     // the boat's own spray puffs (boat.js) at this share of their size: the wake is on the surface now
+    },
+  },
+
   // ---- Atmosphere (js/sky.js). Billboards and fog only: a full-screen bloom
   // costs more on an iPad than every glow in the game put together.
   sky: {
@@ -4136,7 +4217,6 @@ const TUNE = {
     glb: "models/city-ny-look.glb",
     waitS: 8,                             // the game's start waits this long for the look's file; past it he starts in the city as it ships and the swap waits for the picker
     nearDist: 120,                        // a building nearer than this is its full model; past it, its LOD1 (CITY.nearDist is 650)
-    water: 0.6,                           // how much of the sky the sea gives back at a glancing angle (0: the sea as it ships)
     decoDist: 160, tankDist: 900,         // trees, lamps and props are drawn within this of the camera; the water towers within this
     skyGlow: 0.9,                         // glass gives back this much of the sky whether or not the sun is on its wall
     fadeSpan: 1.0, fadeMax: 9, fadeEvery: 30,   // the fade's tube is at least this share of his vehicle's half width (and its height), at most this; measured every so many frames

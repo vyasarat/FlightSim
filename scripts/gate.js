@@ -93,7 +93,8 @@ const MODULES = {
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks", "touch_reach_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks", "voice_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks", "voice_checks"],
-  "lookcity.js": ["lookcity_checks", "look_checks"],   // (v258) New York's new look, ?look=new: its own module (LC1: nothing of it without the param)
+  "lookcity.js": ["lookcity_checks", "look_checks"],   // (v260) New York's look (live; ?look=old is the city as it was)
+  "lookmat.js": ["lookmat_checks", "look_checks", "frame_budget_checks"],   // (v259) the look's materials, shadow and water (?look=new only; LM11: nothing of it without the param)
   "look.js": ["look_checks"],   // (v248) the art slice's switch, ?look=new: its own module (nothing of it runs without the param; LK5 proves that)
   "bench.js": ["bench_checks"],   // (v246) the parent's measuring page, ?bench=1: its own module (it runs only on that param)
   // (v246) three.js r128's own post-processing, vendored unchanged: only bench.js loads them (its bloom setting)
@@ -211,7 +212,8 @@ const TUNE_MODULES = {
   "london.river": { add: ["london_thames_checks", "audit_london_checks", "london_race_checks"] },
   "london.drive": { add: ["london_drive_checks"] },
   vehicleColors: { partial: PICTURE },
-  lookCity: { add: ["lookcity_checks"] },   // (v258) TUNE.lookCity: New York's new look, read by lookcity.js alone (?look=new)
+  lookCity: { add: ["lookcity_checks"] },   // (v260) TUNE.lookCity: New York's look, read by lookcity.js alone
+  lookMat: { add: ["lookmat_checks", "look_checks"] },   // (v259) TUNE.lookMat: read by lookmat.js alone (?look=new)
   look: { add: ["look_checks"] },   // (v248) TUNE.look: the art slice's depth per phase, read by look.js alone (?look=new)
 };
 const CITY_FILES = new Set(["car.js", "streets.js", "city.js", "citydata.js", "lights.js", "highway.js"]);

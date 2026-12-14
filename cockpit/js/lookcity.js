@@ -40,7 +40,7 @@ const lookCity = {
   waited: 0, late: false,             // seconds waited for the file; late: he has started in the city as it ships
   fadeR: 0, fadeT: 0, typeOf: [],
   buf: null, sets: null, deco: [], shadow: [], error: null,
-  uniforms: { lcWater: { value: 0 }, lcCar: { value: new THREE.Vector3() }, lcFadeR: { value: 0 }, lcSkyGlow: { value: 0 }, lcLit: { value: new THREE.Vector3() },
+  uniforms: { lcCar: { value: new THREE.Vector3() }, lcFadeR: { value: 0 }, lcSkyGlow: { value: 0 }, lcLit: { value: new THREE.Vector3() },
               lcWarm: { value: new THREE.Color() }, lcBlind: { value: new THREE.Color() } },
 };
 
@@ -214,24 +214,6 @@ function lcMaterial(defs) {
 // sky's own colour there (the horizon's, far out; the top's, looking down), so the river by the city is the day's
 // colour and not one flat blue. The sea's own material, its shader extended once, before its first frame: no object,
 // no draw call. TUNE.lookCity.water is how much; with the new sky off (TUNE.look.sky.on false) it is none.
-if (LOOK.isNew && typeof waterMat !== "undefined") {
-  waterMat.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { lcWater: lookCity.uniforms.lcWater, artSkyTop: art.shared.artSkyTop, artSkyLow: art.shared.artSkyLow });
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLcW;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvLcW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLcW;\nuniform float lcWater;\nuniform vec3 artSkyTop;\nuniform vec3 artSkyLow;")
-      .replace("#include <specularmap_fragment>", `#include <specularmap_fragment>
-{
-  vec3 av = normalize(cameraPosition - vLcW);
-  float up = clamp(av.y, 0.0, 1.0);
-  float k = lcWater * (0.1 + 0.9 * pow(1.0 - up, 3.0));
-  totalEmissiveRadiance += mix(artSkyLow, artSkyTop, sqrt(up)) * k * 0.92;
-  diffuseColor.rgb *= 1.0 - k;
-}`);
-  };
-}
 
 // ---- the file: a glTF binary read by hand (no loader: it makes no three.js object, so it draws nothing) ---------
 function lcParse(buf) {
@@ -523,7 +505,6 @@ function lcBuild(c, sets) {
 function lookCityUpdate(dt) {
   if (!lookCity.on) return;
   const c = cities.ny, U = lookCity.uniforms, T = TUNE.lookCity;
-  U.lcWater.value = LOOK.isNew && TUNE.look.sky && TUNE.look.sky.on ? T.water : 0;
   if (lookCity.state === "loading") {
     if (typeof renderer !== "undefined" && !renderer.capabilities.isWebGL2) {
       // the shader needs WebGL2 (art.js artLoad's own guard): nothing is touched, the city stays as it ships

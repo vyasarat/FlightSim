@@ -27,6 +27,7 @@ const READS_PIXELS = {
   race_track_checks: "readPixels: the track's surfaces judged by pixel",
   toyworld_checks: "readPixels: the rainbow trail's visible pixels",
   lookcity_checks: "readPixels: his car and the signals judged by the frame drawn, with the look and without (v258)",
+  lookmat_checks: "readPixels: his vehicle, the ring, the signals and the sea judged by the frame drawn, two frames compared pixel for pixel (v259)",
   look_checks: "readPixels: z-fighting counted in the frame drawn twice, the sky and planets judged drawn by pixel (v248)",
 };
 const MS_INFO_ONLY = {
