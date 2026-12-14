@@ -40,7 +40,8 @@ const SIG_TOL = 1, SIG_SHARE = 0.03, CALLS_TOL = 8;
 // LC3: a type's model has at least this many glass triangles, and this many over its roofs
 const WIN_MIN = 40, ROOF_MIN = 24, BAND_MIN = 8;
 // LC4
-const SIGNAL_KEEP = 0.85;     // LC7's far signals are a few hundred pixels: a far crown's edge is a tenth of them
+const FILL_GAP = 0.6, FILL_OVER = 3.2;   // LC14
+const SIGNAL_KEEP = 0.9;      // LC7: the signals from his chase camera at a crossing keep this share
 const CITY_CALLS_MAX = 250, CALLS_MORE = 40, TRIS_MORE = 150000;
 // LC6 / LC7: the share of the shipped city's readability the look keeps
 const READ_KEEP = 0.95;
@@ -211,6 +212,7 @@ async function open(newPage, w, h, q, opts) {
   r.asked = [];
   r.page.on("request", rq => { if (/city-ny/.test(rq.url())) r.asked.push(rq.url().replace(/^.*\//, "")); });
   if (o.withhold) await r.page.route("**/models/city-ny-look.glb", rt => rt.abort());
+  if (o.glb) await r.page.route("**/models/city-ny-look.glb", rt => o.glb(rt, r));
   for (const [file, fn] of o.serve || []) {
     await r.page.route("**/js/" + file, async rt => {
       const src = fs.readFileSync(path.join(o.root || path.resolve(__dirname, ".."), "cockpit", "js", file), "utf8");
@@ -219,10 +221,15 @@ async function open(newPage, w, h, q, opts) {
   }
   await r.page.goto(r.page.url().replace(/[?#].*$/, "") + (q || ""), { timeout: 120000 });
   await r.page.waitForFunction(() => !!window.__lp, null, { timeout: 180000 });
+  if (o.noWait) return r;
   await r.page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 180000 });
   await r.page.evaluate(() => window.__lp.api.skipScreens());
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await r.page.waitForFunction(() => typeof lookCity === "undefined" || lookCity.state === "off" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });
+  if (!o.noWait) await inject(r);
+  return r;
+}
+async function inject(r) {
   await r.page.addScriptTag({ content: [LK.lookScene, LK.lookTod, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookSignals, lcScene, lcCost, lcSignature, lcStats, lcSolids, lcTreeOnLine, lcJunction].map(f => f.toString()).join("\n") });
   return r;
 }
@@ -237,17 +244,16 @@ function pyPalette() {
 
 module.exports = async function lookCityChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
-  const FORCE = src => src.replace(/LOOK\.isNew/g, "true");
-  const serveNo = PLANT === "noparam" ? [["lookcity.js", FORCE], ["city.js", src => src.replace('if (LOOK.isNew && typeof lookCityUpdate', 'if (true && typeof lookCityUpdate')]] : [];
+  const serveNo = PLANT === "noparam" ? [["lookcity.js", src => src.replace("return !/[?&]look=old(&|$)/.test(q) && (", "return (")]] : [];
   // LC9's count: every draw from the page's stream made inside lookCityUpdate (the build runs there), counted by a
   // wrapper added to the served file. (Comparing the next draw across pages is a race: models still loading draw ids.)
   const COUNT = "\n{ const u = lookCityUpdate; lookCityUpdate = function () { const r = Math.random; let n = 0; Math.random = function () { n++; return r(); };"
     + " try { return u.apply(this, arguments); } finally { Math.random = r; window.__lcDraws = (window.__lcDraws || 0) + n; } }; }\n";
   const serveLook = [["lookcity.js", src => (PLANT === "nofade" || PLANT === "signal" ? src.replace("if (dd < lcFadeR", "if (false && dd < lcFadeR")
-    : PLANT === "stream" ? src.replace("vkQuiet(0, () => lcBuild(c, lcParse(lookCity.buf)))", "lcBuild(c, lcParse(lookCity.buf))") : src) + COUNT]];
+    : PLANT === "stream" ? src.replace("vkQuiet(0, () => lcBuild(c, lcParse(buf)))", "lcBuild(c, lcParse(buf))") : src) + COUNT]];
 
   // ================================ without the param =================================================================
-  const A = await open(newPage, 1024, 768, "", { serve: serveNo });
+  const A = await open(newPage, 1024, 768, "?look=old", { serve: serveNo });
   const a = await A.page.evaluate(() => {
     const c = cities.ny;
     lcScene("city"); lookTod("day");
@@ -295,8 +301,8 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   await A.ctx.close();
 
   // ================================ with ?look=new: the look, and the city as it ships (the file withheld) ==============
-  const B = await open(newPage, 1024, 768, "?look=new", { serve: serveLook, withhold: PLANT === "nolook" });
-  const C = await open(newPage, 1024, 768, "?look=new", { withhold: true });
+  const B = await open(newPage, 1024, 768, "", { serve: serveLook, withhold: PLANT === "nolook" });
+  const C = await open(newPage, 1024, 768, "", { withhold: true });
   const st = await B.page.evaluate(() => ({
     state: typeof lookCity === "undefined" ? "none" : lookCity.state, error: typeof lookCity === "undefined" ? null : lookCity.error,
     lookKind: !!cities.ny.lookKind, stats: typeof lookCity !== "undefined" && lookCity.state === "ready" ? lcStats() : [],
@@ -338,7 +344,8 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   beat();
 
   // ---- LC6: his car, from the chase view, at four spots; and a tree on the line ----
-  const car = pg => pg.evaluate(() => [0, 1, 2, 3].map(s => { lcScene("street", null, s); lookTod("day"); return lookPlane(); }));
+  // (a first scene elsewhere: the chase camera has to have moved to his spot before it is measured)
+  const car = pg => pg.evaluate(() => { lcScene("street", null, 3); lookTod("day"); lookPlane(); return [0, 1, 2, 3].map(s => { lcScene("street", null, s); lookTod("day"); return lookPlane(); }); });
   const rb = await car(B.page), rc = await car(C.page);
   const carBad = rb.map((r, i) => ({ i, look: [r.n60, r.s60], ships: [rc[i].n60, rc[i].s60] })).filter(r => r.look[0] < READ_KEEP * r.ships[0] || r.look[1] < READ_KEEP * r.ships[1]);
   check(`LC6: his car reads at least as well on the look as on the city as it ships -- from the chase view at four spots (two avenues, two streets), drawn and hidden: at least ${READ_KEEP * 100}% of the pixels standing out by 60, and of how much they do`,
@@ -394,6 +401,119 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   const draws = await B.page.evaluate(() => window.__lcDraws);
   check("LC9: building the look draws nothing from the page's random stream -- no draw of Math.random reaches the page's stream from inside lookCityUpdate, the build included",
     st.state === "ready" && draws === 0, J({ draws, state: st.state }));
+
+  // ---- LC10: no WebGL2 -> the city as it ships, drawn and solid ----
+  const old = pg => pg.evaluate(() => {
+    const c = cities.ny;
+    lcScene("city"); lookTod("day");
+    return { state: lookCity.state, error: lookCity.error, lookKind: c.lookKind !== undefined, onAssign: !!c.onAssign, near: c.near.length, types: c.data.types.length,
+      cityMat: c.near.every(m => m.material === cityMat), inScene: c.near.every(m => !!m.parent) && !!c.lod1.parent, calls: lcCost().cityCalls, solids: lcSolids().n };
+  });
+  const isOld = r => r.state === "failed" && !r.lookKind && !r.onAssign && r.near === r.types && r.cityMat && r.inScene && r.calls > 20 && r.solids === a.solids.n;
+  {
+    const E = await open(newPage, 1024, 768, "", { serve: [["lookcity.js", src => src.replace("!renderer.capabilities.isWebGL2", "true")]] });
+    const e = await old(E.page);
+    check("LC10: without WebGL2 (the guard forced) the look gives up before it touches anything: New York is city.js's own meshes, in the scene, drawn, and as solid as ever",
+      PLANT !== "webgl1" && isOld(e) && /WebGL2/.test(e.error || ""), J(e));
+    await E.ctx.close();
+  }
+  beat();
+
+  // ---- LC11: the first frame waits for the look; a late file never swaps under him ----
+  {
+    let held = null;
+    const G = await open(newPage, 1024, 768, "", { noWait: true, glb: rt => { held = rt; } });
+    await G.page.waitForFunction(() => (art.ready || art.failed) && citiesSettled() && !!cities.ny.ready, null, { timeout: 180000 });
+    const g1 = await G.page.evaluate(() => {
+      const L = window.__lp, out = { waiting: L.artReady(), state: lookCity.state };
+      lookCityUpdate(TUNE.lookCity.waitS + 1);
+      out.late = lookCity.late; out.goes = L.artReady(); out.old = cities.ny.lookKind === undefined;
+      L.api.skipScreens();
+      return out;
+    });
+    if (held) await held.fulfill({ contentType: "model/gltf-binary", body: fs.readFileSync(path.resolve(__dirname, "..", "cockpit", "models", "city-ny-look.glb")) });
+    await G.page.waitForFunction(() => !!lookCity.buf || lookCity.state !== "loading", null, { timeout: 120000 });
+    const g2 = await G.page.evaluate(() => {
+      const L = window.__lp, out = { menu: menuOpen() };
+      for (let i = 0; i < 5; i++) lookCityUpdate(1 / 60);
+      out.driving = lookCity.state; out.stillOld = cities.ny.lookKind === undefined;
+      L.openPicker();
+      out.picker = menuOpen();
+      lookCityUpdate(1 / 60);
+      out.after = lookCity.state; out.swapped = cities.ny.lookKind !== undefined;
+      return out;
+    });
+    check("LC11: the game's first frame waits for the look (artReady false while the file is on its way); past TUNE.lookCity.waitS he starts in the city as it ships, the file arriving does not swap it while he drives, and the swap happens when the picker is open",
+      !!held && g1.waiting === false && g1.state === "loading" && g1.late && g1.goes === true && g1.old
+        && g2.menu === false && g2.driving === "loading" && g2.stillOld && g2.picker === true && g2.after === "ready" && g2.swapped, J({ g1, g2 }));
+    await G.ctx.close();
+  }
+  beat();
+
+  // ---- LC12: a bad file, a throw in the swap: the city as it ships, whole ----
+  {
+    const whole = fs.readFileSync(path.resolve(__dirname, "..", "cockpit", "models", "city-ny-look.glb"));
+    const cases = [
+      ["a truncated file", { glb: rt => rt.fulfill({ contentType: "model/gltf-binary", body: whole.subarray(0, Math.floor(whole.length * 0.4)) }) }],
+      ["a file of garbage", { glb: rt => rt.fulfill({ contentType: "model/gltf-binary", body: Buffer.alloc(50000, 0x5a) }) }],
+      ["a throw in the swap's last step", { serve: [["lookcity.js", src => src.replace("cityAssign(c);   // the swap's last step", "throw new Error('planted in the swap');")]] }],
+    ];
+    const out = [];
+    for (const [name, opt] of cases) {
+      const H = await open(newPage, 1024, 768, "", opt);
+      const h = await old(H.page);
+      out.push({ name, ok: isOld(h), h, errors: H.errors.filter(e => !/Failed to load resource|lookcity: build failed/.test(e)).slice(0, 2) });
+      await H.ctx.close();
+      beat();
+    }
+    check("LC12: a truncated file, a file of garbage and a throw in the swap's last step each leave New York as city.js drew it -- its own meshes in the scene, drawn, as solid as ever, the look's hooks gone -- and no page error",
+      out.every(o => o.ok && o.errors.length === 0), J(out.map(o => ({ name: o.name, ok: o.ok, state: o.h.state, error: o.h.error, near: o.h.near, calls: o.h.calls, errors: o.errors }))));
+  }
+
+  // ---- LC13: the fade's tube is as wide as his vehicle ----
+  {
+    const fd = await B.page.evaluate(() => {
+      const L = window.__lp, T = TUNE.lookCity, out = [];
+      const pump = n => { for (let i = 0; i < n; i++) { const q = window.__rafQueue; window.__rafQueue = []; window.__simTime += 1000 / 60; for (const cb of q) cb(window.__simTime); } };
+      for (const v of ["car", "prop", "monster"]) {
+        L.api.setVehicle(v); pump(T.fadeEvery * 2 + 5);
+        const sz = new THREE.Box3().setFromObject(L.vehicleModel).getSize(new THREE.Vector3());
+        const want = Math.min(T.fadeMax, Math.max(T.fadeR, 0.5 * Math.max(sz.x, sz.z), sz.y));
+        out.push({ v, size: [sz.x, sz.y, sz.z].map(n => +n.toFixed(1)), want: +want.toFixed(2), fadeR: +lookCity.fadeR.toFixed(2), uniform: +lookCity.uniforms.lcFadeR.value.toFixed(2) });
+      }
+      L.api.setVehicle("car");
+      return out;
+    });
+    check("LC13: the fade's tube round the line to his vehicle is as wide as the vehicle -- at least its half span and its height (the plane's wing, the monster truck's cab), never under TUNE.lookCity.fadeR, and the shader has that number",
+      PLANT !== "nofadewide" && fd.length === 3 && fd.every(f => Math.abs(f.fadeR - f.want) < 0.6 && f.uniform === f.fadeR) && fd[1].fadeR > fd[0].fadeR, J(fd));
+  }
+
+  // ---- LC14: a model fills its solid tiers ----
+  {
+    const fill = await B.page.evaluate(() => {
+      const c = cities.ny, out = [];
+      c.near.forEach((m, j) => {
+        const T = c.data.types[lookCity.typeOf[j]], P = m.geometry.attributes.position;
+        for (const t of T.tiers) {
+          if (t[5] - t[4] < 3) continue;
+          let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+          for (let v = 0; v < P.count; v++) {
+            const y = P.getY(v);
+            if (y < t[4] + 0.5 || y > t[5] - 0.5) continue;
+            const x = P.getX(v), z = P.getZ(v);
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+          }
+          const gap = Math.max(x0 - (t[0] - t[2]), (t[0] + t[2]) - x1, z0 - (t[1] - t[3]), (t[1] + t[3]) - z1);
+          const over = Math.max((t[0] - t[2]) - x0, x1 - (t[0] + t[2]), (t[1] - t[3]) - z0, z1 - (t[1] + t[3]));
+          out.push({ type: T.name, j, gap: +gap.toFixed(2), over: +over.toFixed(2) });
+        }
+      });
+      return out;
+    });
+    const worst = fill.slice().sort((p, q) => q.gap - p.gap).slice(0, 3), far = fill.slice().sort((p, q) => q.over - p.over).slice(0, 3);
+    check(`LC14: every model of the look fills its type's solid tiers -- at each tier's height its walls reach the solid box's sides to within ${FILL_GAP} m (no solid wall he cannot see), and nothing drawn stands more than ${FILL_OVER} m outside it (awnings, canopies, cornices)`,
+      fill.length >= 60 && fill.every(f => f.gap <= FILL_GAP && f.over <= FILL_OVER), J({ tiers: fill.length, worstGap: worst, worstOver: far }));
+  }
   await B.ctx.close(); await C.ctx.close();
 };
 module.exports.lcScene = lcScene;

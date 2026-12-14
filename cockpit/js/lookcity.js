@@ -28,8 +28,17 @@
 //   corners, where the signals stand (look_city.py CLEAR).
 // Checks: scripts/lookcity_checks.js. Pictures: scripts/lookcity_renders.js.
 // ---------------------------------------------------------------------------
+// ON in his game (TUNE.lookCity.live) and under ?look=new; ?look=old is the switch that turns it off (the checks'
+// and the pictures' "before": the city as city.js alone draws it).
+const LC_ON = (() => {
+  const q = typeof location !== "undefined" ? location.search : "";
+  return !/[?&]look=old(&|$)/.test(q) && (!!TUNE.lookCity.live || LOOK.isNew);
+})();
 const lookCity = {
-  state: LOOK.isNew ? "loading" : "off",   // off | loading | ready | failed
+  on: LC_ON,
+  state: LC_ON ? "loading" : "off",   // off | loading | ready | failed
+  waited: 0, late: false,             // seconds waited for the file; late: he has started in the city as it ships
+  fadeR: 0, fadeT: 0, typeOf: [],
   buf: null, sets: null, deco: [], shadow: [], error: null,
   uniforms: { lcWater: { value: 0 }, lcCar: { value: new THREE.Vector3() }, lcFadeR: { value: 0 }, lcSkyGlow: { value: 0 }, lcLit: { value: new THREE.Vector3() },
               lcWarm: { value: new THREE.Color() }, lcBlind: { value: new THREE.Color() } },
@@ -94,7 +103,7 @@ float lcHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) *
 `;
 // in place of three's <color_fragment>: the vertex colour (the building's tint already in it), then the glass
 const LC_FRAG_COLOR = `
-float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0;
+float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0, lcFar = 0.0;
 {
   #ifdef LC_FADE
   {
@@ -127,12 +136,20 @@ float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0;
     if (vLcA.y > 150.0) { float fr = fract(vLcP.y / 3.5); row = step(st > 0.5 && st < 1.5 ? 0.4 : 0.2857, fr) * (st < 0.5 ? 1.0 - step(0.8286, fr) : 1.0); }
     vec3 wc = st < 1.5 ? vLcTint * 0.96 : mix(vec3(0.78), vLcTint, 0.35);
     if (row < 0.5 && st > 2.5) wc = vLcTint;
+    // a tower's bands and piers are near its glass in tone: windows, not stripes or a checkerboard
+    if (st > 0.5) wc = mix(wc, col, st < 1.5 ? 0.35 : 0.5);
     lcGlass *= row;
+    // far off a bay is a pixel or less: the grid would shimmer, so it fades to the share of the wall that is glass
+    float rows = vLcA.y > 150.0 ? 1.0 : 0.0;
+    lcFar = smoothstep(0.2, 0.5, max(fwidth(c), fwidth(vLcP.y / 3.5) * rows));
+    float cover = min(frac, 1.0) * mix(1.0, st < 0.5 ? 0.543 : st < 1.5 ? 0.6 : 0.714, rows);
+    lcGlass = mix(lcGlass, cover, lcFar);
+    h = mix(h, 0.5, lcFar);
     col = mix(wc, col, lcGlass);
     lcSt = st;
     if (st < 0.5) {
       float fv = fract(vLcP.y / 3.5);
-      lcFrame = lcGlass * max(max(smoothstep(frac - 0.11, frac - 0.09, f), 1.0 - step(0.014, abs(fv - 0.55))), max(step(fv, 0.3), step(0.795, fv)));
+      lcFrame = (1.0 - lcFar) * lcGlass * max(max(smoothstep(frac - 0.11, frac - 0.09, f), 1.0 - step(0.014, abs(fv - 0.55))), max(step(fv, 0.3), step(0.795, fv)));
     }
   } else if (kind > 0.5 && kind < 2.5) {
     lcGlass = 1.0;
@@ -142,9 +159,9 @@ float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0;
     float h2 = fract(h * 7.31), h3 = fract(h * 23.7);
     float var = lcSt > 1.5 ? 0.12 : 0.26;
     vec3 pane = col * (1.0 - var * 0.5 + var * h);
-    pane = mix(pane, lcBlind, step(lcSt > 1.5 ? 0.95 : 0.86, h2) * 0.45);
+    pane = mix(pane, lcBlind, step(lcSt > 1.5 ? 0.95 : 0.86, h2) * 0.45 * (1.0 - lcFar));
     float litP = kind > 1.5 && kind < 2.5 ? mix(lcLit.z, 0.9, artNight) : mix(lcLit.x, lcLit.y, artNight);
-    float lit = step(1.0 - litP, h3);
+    float lit = mix(step(1.0 - litP, h3), litP, lcFar);
     pane = mix(pane, lcWarm * (0.85 + 0.2 * h), lit * mix(0.7, 0.95, artNight));
     vec3 av = normalize(cameraPosition - vLcW);
     vec3 rr = reflect(-av, an);
@@ -153,10 +170,9 @@ float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0;
     float skyK = fres * (1.0 - lit) * (1.0 - artNight * 0.85);
     pane = mix(pane, sky, skyK * 0.45);
     totalEmissiveRadiance += sky * skyK * lcSkyGlow * lcGlass * (1.0 - lcFrame);
-    totalEmissiveRadiance += lcWarm * lit * lcGlass * mix(0.1, 0.95, artNight);
+    totalEmissiveRadiance += lcWarm * lit * lcGlass * (1.0 - lcFrame) * mix(0.1, 0.95, artNight);
     col = mix(col, pane, lcGlass);
     col = mix(col, lcBlind * 0.97, lcFrame);
-    lcGlass *= 1.0 - lcFrame;
   }
   // the grain, close up (art.js's detail atlas): luminance only, never on glass
   if (artOn > 0.0 && vLcA.y < 20.0 && lcGlass < 0.5) {
@@ -427,25 +443,12 @@ function lcBuild(c, sets) {
     }
   }
 
-  // the pavement: the ground stays city.js's own mesh (the streets are his road); its sidewalks take the look's stone
-  {
-    const A = c.ground.geometry.attributes.artLayerA, C = c.ground.geometry.attributes.color;
-    cityCol.setHex(T.palette.pavement);
-    for (let v = 0; v < A.count; v++) if (A.getX(v) === ART_LAYER.concrete) C.setXYZ(v, cityCol.r, cityCol.g, cityCol.b);
-    C.needsUpdate = true;
-  }
-
-  // the swap: the old meshes out (and freed), the look's in
-  for (const m of c.near.concat(c.farI, [c.lod1])) { g.remove(m); m.geometry.dispose(); }
   const shadow = new THREE.Mesh(new THREE.BufferGeometry(), shadowMat);
   shadow.castShadow = true; shadow.frustumCulled = false;
-  for (const m of near.concat(farI, [shadow, far], deco)) g.add(m);
-  c.near = near; c.farI = farI; c.lod1 = far;
-  c.lookKind = kind; c.lookTint = tint; c.nearDist = T.nearDist;
-  // city.js cityAssign calls this (every CITY.reassign s while he is near): the shadow of every standing building,
-  // rebuilt when one falls or stands again; and the dressing near the camera
+  // city.js cityAssign calls onAssign (every CITY.reassign s while he is near): the shadow of every standing
+  // building, rebuilt when one falls or stands again; and the dressing near the camera
   let shSig = null;
-  c.onAssign = () => {
+  const onAssign = () => {
     let sig = 7, n = 0;
     D.buildings.forEach((b, i) => { if (!c.hidden[i]) { sig = (sig * 31 + i + 1) | 0; n += shLocal[b[0]].length; } });
     if (sig !== shSig) {
@@ -477,37 +480,100 @@ function lcBuild(c, sets) {
       G.im.count = k; G.im.instanceMatrix.needsUpdate = true; G.im.instanceColor.needsUpdate = true;
     }
   };
+
+  // THE SWAP, last and in one step: everything above only built things. If any of it throws, the city is put back
+  // exactly as city.js drew it (meshes, pavement, hooks) and the error goes on to lookCityUpdate: never a city
+  // that is solid and not drawn.
+  const oldNear = c.near, oldFarI = c.farI, oldLod = c.lod1, olds = oldNear.concat(oldFarI, [oldLod]);
+  const fresh = near.concat(farI, [shadow, far], deco);
+  const GC = c.ground.geometry.attributes.color, GA = c.ground.geometry.attributes.artLayerA, oldCol = GC.array.slice();
+  const typeOf = [];
+  first.forEach((f, k) => { for (let v = 0; v < nvar[k]; v++) typeOf[f + v] = k; });
+  try {
+    // the pavement: the ground stays city.js's own mesh (the streets are his road); its sidewalks take the look's stone
+    cityCol.setHex(T.palette.pavement);
+    for (let v = 0; v < GA.count; v++) if (GA.getX(v) === ART_LAYER.concrete) GC.setXYZ(v, cityCol.r, cityCol.g, cityCol.b);
+    GC.needsUpdate = true;
+    for (const m of olds) g.remove(m);
+    for (const m of fresh) g.add(m);
+    c.near = near; c.farI = farI; c.lod1 = far;
+    c.lookKind = kind; c.lookTint = tint; c.nearDist = T.nearDist; c.onAssign = onAssign;
+    far.visible = !!c.far;
+    cityAssign(c);   // the swap's last step
+  } catch (e) {
+    for (const m of fresh) g.remove(m);
+    for (const m of olds) g.add(m);
+    c.near = oldNear; c.farI = oldFarI; c.lod1 = oldLod;
+    c.lookKind = c.lookTint = c.nearDist = c.onAssign = undefined;
+    GC.array.set(oldCol); GC.needsUpdate = true;
+    cityAssign(c);
+    for (const m of fresh) { m.geometry.dispose(); if (m.dispose) m.dispose(); }
+    throw e;
+  }
+  // only now is the old city let go: its geometry and its instance buffers
+  for (const m of olds) { m.geometry.dispose(); if (m.dispose) m.dispose(); }
   lookCity.shadow = [shadow];
-  far.visible = !!c.far;
-  lookCity.deco = deco; lookCity.tris = tris; lookCity.sets = Object.keys(sets);
-  cityAssign(c);
+  lookCity.deco = deco; lookCity.tris = tris; lookCity.sets = Object.keys(sets); lookCity.typeOf = typeOf;
+  // the file's parsed arrays are in the meshes now: nothing the hooks keep alive holds them
+  for (const k of Object.keys(sets)) delete sets[k];
+  lod.length = 0;
 }
 
 // Every frame (city.js cityUpdate): build once both the city and the file are there; then the shader's few numbers.
-function lookCityUpdate() {
-  if (!LOOK.isNew) return;
+function lookCityUpdate(dt) {
+  if (!lookCity.on) return;
   const c = cities.ny, U = lookCity.uniforms, T = TUNE.lookCity;
-  U.lcWater.value = TUNE.look.sky && TUNE.look.sky.on ? T.water : 0;
-  if (lookCity.state === "loading" && lookCity.buf && c && c.ready && typeof vkQuiet === "function") {
-    try {
-      vkQuiet(0, () => lcBuild(c, lcParse(lookCity.buf)));
-      lookCity.state = "ready";
-    } catch (e) {
-      lookCity.state = "failed"; lookCity.error = String(e && e.message || e);
-      console.warn("lookcity: build failed, the city stays as it ships", e);
+  U.lcWater.value = LOOK.isNew && TUNE.look.sky && TUNE.look.sky.on ? T.water : 0;
+  if (lookCity.state === "loading") {
+    if (typeof renderer !== "undefined" && !renderer.capabilities.isWebGL2) {
+      // the shader needs WebGL2 (art.js artLoad's own guard): nothing is touched, the city stays as it ships
+      lookCity.state = "failed"; lookCity.error = "no WebGL2"; lookCity.buf = null;
+    } else {
+      // the game waits for the look (main.js artReady) up to waitS; past it he starts in the city as it ships, and
+      // the swap waits for the picker: never under him while he drives
+      lookCity.waited += dt || 0;
+      if (lookCity.waited > T.waitS) lookCity.late = true;
+      const may = !lookCity.late || (typeof menuOpen === "function" && menuOpen());
+      if (lookCity.buf && c && c.ready && typeof vkQuiet === "function" && may) {
+        const buf = lookCity.buf;
+        lookCity.buf = null;
+        try {
+          vkQuiet(0, () => lcBuild(c, lcParse(buf)));
+          lookCity.state = "ready";
+        } catch (e) {
+          lookCity.state = "failed"; lookCity.error = String(e && e.message || e);
+          console.warn("lookcity: build failed, the city stays as it ships", e);
+        }
+      }
     }
-    lookCity.buf = null;
   }
   if (lookCity.state !== "ready") return;
   if (typeof state !== "undefined") U.lcCar.value.set(state.x, state.y, state.z);
-  U.lcFadeR.value = T.fadeR; U.lcSkyGlow.value = T.skyGlow;
+  // the fade's tube is as wide as what he is in: a wing's half span, a monster truck's height (measured now and then)
+  lookCity.fadeT -= 1;
+  const vm = typeof window !== "undefined" && window.__lp && window.__lp.vehicleModel;
+  if (lookCity.fadeT <= 0 && vm) {
+    lookCity.fadeT = T.fadeEvery;
+    const sz = lcBox.setFromObject(vm).getSize(lcSize);
+    const r = isFinite(sz.x) ? Math.max(T.fadeSpan * 0.5 * Math.max(sz.x, sz.z), sz.y) : 0;
+    lookCity.fadeR = Math.min(T.fadeMax, Math.max(T.fadeR, r));
+  }
+  U.lcFadeR.value = lookCity.fadeR || T.fadeR; U.lcSkyGlow.value = T.skyGlow;
   U.lcLit.value.set(T.lit.day, T.lit.night, T.lit.shop);
   U.lcWarm.value.setHex(T.palette[T.lit.warm]); U.lcBlind.value.setHex(T.palette[T.lit.blind]);
   for (const m of lookCity.deco) m.visible = !c.far && (m.count === undefined || m.count > 0);
   for (const m of lookCity.shadow) m.visible = !c.far;
 }
+const lcBox = new THREE.Box3(), lcSize = new THREE.Vector3();
 
-if (LOOK.isNew && typeof fetch === "function") {
+// main.js artReady: the game's first frame waits for New York's look (ready, failed, or late)
+function lookCitySettled() {
+  if (!lookCity.on) return true;
+  lookCityUpdate(0);
+  return lookCity.state !== "loading" || lookCity.late;
+}
+
+if (lookCity.on && typeof fetch === "function") {
   fetch(TUNE.lookCity.glb).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); })
     .then(buf => { lookCity.buf = buf; if (typeof cities !== "undefined" && cities.ny && cities.ny.ready) lookCityUpdate(); })
     .catch(e => { lookCity.state = "failed"; lookCity.error = String(e && e.message || e); });

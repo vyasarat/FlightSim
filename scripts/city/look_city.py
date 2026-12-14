@@ -696,7 +696,7 @@ def style_of(spec, rnd):
              "cornice": rgb(rnd.choice(["stone", "cream", "copper", "stoneDark", "cream"])),
              "cornice_tint": 0.15, "roof": rgb(rnd.choice(ROOFS)), "ww": rnd.choice([1.3, 1.45, 1.6])}
     elif wall == "glass":
-        S = {"style": "curtain", "det": D_NONE, "spandrel": rgb(rnd.choice(["frame", "stone", "metal"])),
+        S = {"style": "curtain", "det": D_NONE, "spandrel": rgb(rnd.choice(["frame", "stone", "metal"])), "span_tint": 0.6,
              "roof": rgb(rnd.choice(["roofC", "roofD", "roofG"])), "cornice": rgb("metal"), "cornice_tint": 0.3}
     else:
         ribbon = name.startswith("slab") or name.startswith("office")
@@ -1021,12 +1021,12 @@ def deco(site, rects, placed, types, cfg, plaza, origin):
     trees, lamps, n_bed = [], [], 0
 
     def add_tree(x, z, up, big, kerb=False):
-        leaf = rnd.choice([0, 0, 1, 1, 2, 3] + ([4] if rnd.random() < 0.12 else []))
+        leaf = rnd.choice([0, 0, 1, 1, 2, 3] + ([2] if rnd.random() < 0.12 else []))     # (no blossom: pink is not the city's)
         sc = (1.3 if big else 1.0) * (0.85 + rnd.random() * 0.3)
         v = rnd.randrange(3)
         if kerb:
             # a pavement tree is slim: its crown stays over the pavement, out of the line down the road to the signals
-            sc *= 0.72
+            sc *= 0.6
             v = 1 if v == 2 else v
         trees.extend([int(round((x - ox) * 10)), int(round((z - oz) * 10)), int(up * 100), v, leaf,
                       int(sc * 100), rnd.randrange(4)])
@@ -1041,7 +1041,7 @@ def deco(site, rects, placed, types, cfg, plaza, origin):
         bx0, bz0, bx1, bz1 = r[0] + aw / 2, r[1] + sw / 2, r[2] - aw / 2, r[3] - sw / 2
         is_plaza = plaza and abs(bx0 - plaza[0]) < 1 and abs(bz0 - plaza[1]) < 1
         # the pavement trees: just inside the kerb, clear of the corners (the signals stand there)
-        CLEAR, STEP = 15.0, 11.0
+        CLEAR, STEP, PCLEAR = 22.0, 11.0, 15.0     # a tree keeps this far from a block's corner (the side road's mouth, the signals); a prop this far
         for (a0, a1, fixed, horiz, sgn) in ((bx0, bx1, bz0 + 1.15, True, 1), (bx0, bx1, bz1 - 1.15, True, -1),
                                             (bz0, bz1, bx0 + 1.15, False, 1), (bz0, bz1, bx1 - 1.15, False, -1)):
             L = a1 - a0 - 2 * CLEAR
@@ -1063,8 +1063,10 @@ def deco(site, rects, placed, types, cfg, plaza, origin):
                 add_tree(x, z, 0, False, True)
                 bx(x - 0.75, x + 0.75, 0, 0.06, z - 0.75, z + 0.75, rgb("leafD", 0.55), "t")
             # between the trees, what a pavement has: benches, hydrants, bins, a shelter, planters (clear of the corners too)
+            Lp = a1 - a0 - 2 * PCLEAR
+            n = max(1, int(Lp // STEP))
             for k in range(n):
-                t = a0 + CLEAR + L * (k + 0.5) / n
+                t = a0 + PCLEAR + Lp * (k + 0.5) / n
                 x, z = (t, fixed) if horiz else (fixed, t)
                 v = prnd.choice([None, None, 0, 0, 1, 2, 2, 4, 4, 3 if L > 40 and k == n // 2 else 0])
                 if v is None or site.at(x, z) or site.at(x + 2, z) or site.at(x - 2, z) or site.at(x, z + 2) or site.at(x, z - 2):
@@ -1109,7 +1111,8 @@ def deco(site, rects, placed, types, cfg, plaza, origin):
                 P([(x0, 0.4, z0), (x1, 0.4, z0), (x1, 0.4, z1), (x0, 0.4, z1)], lawn, (0, 1, 0))
                 n_bed += 1
                 area = (x1 - x0) * (z1 - z0)
-                if area > 20 and rnd.random() < 0.8:
+                corner = min(abs(x0 - bx0), abs(x1 - bx1)) < 16 and min(abs(z0 - bz0), abs(z1 - bz1)) < 16
+                if area > 20 and rnd.random() < 0.8 and not corner:
                     add_tree(x0 + 1.2 + rnd.random() * max(0.1, x1 - x0 - 2.4), z0 + 1.2 + rnd.random() * max(0.1, z1 - z0 - 2.4), 0.4, area > 45)
     print(f"deco: {len(trees) // 7} trees, {len(lamps) // 3} lamps, {len(props) // 4} props, {n_bed} beds, {g.tris()} tris")
     return g, trees, lamps, props

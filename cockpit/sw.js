@@ -31,6 +31,7 @@ const ASSETS = [
   "./js/city.js",
   "./js/lookcity.js",
   "./models/city-ny.glb",
+  "./models/city-ny-look.glb",
   "./models/city-ca.glb",
   "./models/city-ldn.glb",
   "./js/traffic.js",

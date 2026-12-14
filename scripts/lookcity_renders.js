@@ -34,7 +34,7 @@ const PORT = 8197;
     window.__rafQueue = []; window.__simTime = 0;
     window.requestAnimationFrame = cb => { window.__rafQueue.push(cb); return window.__rafQueue.length; };
   });
-  await pg.goto(`http://127.0.0.1:${PORT}/cockpit/index.html?rig=1&look=new${arg("q") ? "&" + arg("q") : ""}`, { timeout: 120000 });
+  await pg.goto(`http://127.0.0.1:${PORT}/cockpit/index.html?rig=1${arg("q") ? "&" + arg("q") : ""}`, { timeout: 120000 });
   await pg.waitForFunction(() => window.__lp && window.__lp.state && (!window.__lp.artReady || window.__lp.artReady()), null, { timeout: 120000 });
   await pg.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await pg.waitForFunction(() => typeof lookCity === "undefined" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });

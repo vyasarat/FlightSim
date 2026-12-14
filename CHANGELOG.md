@@ -10,27 +10,25 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v258 (2026-12-13): behind `?look=new` only -- New York's blocks are worked buildings, not boxes
+## v258 (2026-12-13): New York looks finished -- worked buildings, shopfronts, street trees, in his game
 
-The parent: the game looks plain, "the blank box buildings"; New York from above should have "rows of windows, some
-lit warm yellow; rooftops have clutter (water towers, vents, ledges)" and "no bare ground anywhere". Hidden behind
-the look param, so he sees nothing yet. The city generator gained a second output (`scripts/city/look_city.py`,
-run by `build_city.py -- --look`): for each of New York's 20 building types, one to eight models as real geometry
-with vertex colours -- recessed windows with sills and lintels on brick, piers and spandrels on lofts, curtain walls
-and ribbon windows on towers (the far sides a window grid cut in the shader), shopfronts with awnings, fire escapes,
-cornices, parapets, and roofs with water towers, stair huts, vents, skylights, planters and panels; row houses have
-bare party walls where a neighbour stands. Street trees (three models, instanced), lamps and planting beds fill the
-pavements. It is written by a small GLB writer of its own to `cockpit/models/city-ny-look.glb` (2.1 MB, fetched only
-under the param, not precached) and read by `cockpit/js/lookcity.js`, which swaps New York's meshes after the city
-as shipped has loaded: one draw call a model, instancing kept, the far city one merged mesh as before, shadows from
-plain boxes. Solids, roads, signals and the random stream are untouched; if the file is missing the city stays as it
-ships. Pass 2 (the street is the judge): a tall brick building's lowest five floors are framed windows with sills
-on every wall and shopfronts with bright awnings run round every wall a street can see; glass gives the sky back
-even in shade; benches, hydrants, bins, bus shelters and planters stand between slimmer pavement trees; a water
-tower stands on about one roof in four (an instance of its own); past 140 m a building is its far model wearing
-the same roof; the shadows are one draw and the dressing is drawn only near the camera (frame: at most +20 draw
-calls and +145k triangles over the city as it ships). The dressing dissolves round the line from the camera to his car. Without the param nothing
-changes. Checks: `scripts/lookcity_checks.js` (LC1-LC9). Pictures: `node scripts/lookcity_renders.js`.
+The parent: the game looks plain, "the blank box buildings"; New York should have "rows of windows, some lit warm
+yellow; rooftops have clutter (water towers, vents, ledges)" and "no bare ground anywhere"; and "ship each place
+when it passes". New York's blocks are now drawn from a second model the city generator makes
+(`scripts/city/look_city.py`, run by `build_city.py -- --look`; `cockpit/models/city-ny-look.glb`, 2.1 MB,
+precached): brick buildings with framed windows, sills and lintels on their lowest floors, shopfronts with striped
+awnings, doors and steps, fire escapes, cornices and parapets; towers of glass that give the sky back; roofs with
+stair huts, vents, skylights, planters and a water tower on about one in four; and on the pavements trees, lawns,
+lamps, benches, hydrants, bins and bus shelters (no words on anything). Nothing he drives on or into changed: the
+streets, the signals, every solid and the random stream are the city's as before, and everything added is
+non-solid, kept 22 m (trees) or 15 m (props) clear of every corner so a side road's mouth and the signals show,
+and dissolves round the line from the camera to whatever he is in (wider for a wing or a monster truck).
+`cockpit/js/lookcity.js` swaps the meshes in one step after the city as it shipped has loaded; the game's first
+frame waits for it (up to 8 s, then he starts in the old city and the swap waits for the picker, never under him).
+Without WebGL2, with a bad or missing file, or on any error, New York stays exactly as it was. Cost in the busiest
+views: at most +20 draw calls and +150k triangles a frame. `?look=old` shows the city as it was (the checks' and
+the pictures' "before"). Checks: `scripts/lookcity_checks.js` (LC1-LC14). Pictures: `node scripts/lookcity_renders.js`.
+
 ## v256 (2026-12-13): the picker's names are ready before his first touch
 
 The parent: "Don't leave the silent-first-tap risk to chance. The picker names are tiny: download and decode all of them

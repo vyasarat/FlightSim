@@ -318,7 +318,7 @@ function cityLoadAll() {
 // Within lodDist of the district's edge: the instanced sets, re-sorted near/far
 // every so often. Beyond it: the one merged mesh.
 function cityUpdate(dt) {
-  if (LOOK.isNew && typeof lookCityUpdate === "function") lookCityUpdate();   // (v258) New York's new look, behind the param
+  if (typeof lookCity !== "undefined" && lookCity.on) lookCityUpdate(dt);   // (v258) New York's look (lookcity.js)
   for (const k in cities) {
     const c = cities[k];
     if (!c.ready || !c.group.visible) continue;
