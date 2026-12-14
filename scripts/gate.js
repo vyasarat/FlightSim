@@ -83,7 +83,7 @@ const MODULES = {
   "corvette.js": ["corvette_checks", "slot_checks", "engine_sound_checks"],
   "highway.js": ["road_checks", "car_feel_checks"],
   "streets.js": ["city_checks", "road_checks", "solidity_checks", "corvette_checks", "london_drive_checks"],
-  "city.js": ["city_checks", "lookcity_checks"], "citydata.js": ["city_checks", "solidity_checks"],
+  "city.js": ["city_checks", "lookcity_checks", "visual_checks"], "citydata.js": ["city_checks", "solidity_checks"],
   "lights.js": ["lights_police_checks", "road_checks"], "police.js": ["lights_police_checks", "cybertruck_checks", "corvette_checks"],
   "vehiclekit.js": ["road_checks", "city_checks", "london_drive_checks"],
   "solids.js": ["solidity_checks", "corner_cam_checks"], "collision.js": ["solidity_checks"],
@@ -93,9 +93,14 @@ const MODULES = {
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks", "touch_reach_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks", "voice_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks", "voice_checks"],
-  "lookcity.js": ["lookcity_checks", "look_checks"],   // (v260) New York's look (live; ?look=old is the city as it was)
-  "lookmat.js": ["lookmat_checks", "look_checks", "frame_budget_checks"],   // (v259) the look's materials, shadow and water (?look=new only; LM11: nothing of it without the param)
-  "look.js": ["look_checks"],   // (v248) the art slice's switch, ?look=new: its own module (nothing of it runs without the param; LK5 proves that)
+  // (v261) visual_checks: the picture comparison (eight fixed scenes of his game against scripts/visual_baseline.json),
+  // on every file that decides how his game looks -- v259's sea shipped with a stale baseline the nightly met a day late
+  // (v261) lookcity.js answers to lookmat_checks too: LM8 measures his car on a New York street -- v260's buildings moved
+  // it under its line (94.8% of 97%) and no module the change ran said so
+  "lookcity.js": ["lookcity_checks", "look_checks", "lookmat_checks", "visual_checks"],   // (v260) New York's look (live; ?look=old is the city as it was)
+  "lookmat.js": ["lookmat_checks", "look_checks", "frame_budget_checks", "visual_checks"],   // (v259) the look's materials, shadow and water (the sea is live in his game; the rest ?look=new only)
+  "sky.js": ["visual_checks"], "art.js": ["visual_checks"],   // (v261) PARTIAL, below: the pictures only
+  "look.js": ["look_checks", "visual_checks"],   // (v248) the art slice's switch, ?look=new: its own module (nothing of it runs without the param; LK5 proves that)
   "bench.js": ["bench_checks"],   // (v246) the parent's measuring page, ?bench=1: its own module (it runs only on that param)
   // (v246) three.js r128's own post-processing, vendored unchanged: only bench.js loads them (its bloom setting)
   ...Object.fromEntries(["CopyShader", "LuminosityHighPassShader", "EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass"].map(n => [`vendor/three-r128/${n}.js`, ["bench_checks"]])),
@@ -103,18 +108,20 @@ const MODULES = {
   "missionkit.js": ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
   "shuttlemission.js": ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
   "eventpool.js": ["event_pool_checks", "shuttle_picker_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
-  "vehicles.js": ["picker_checks", "vehicle_contract_checks", "state_semantics_checks", "solidity_checks", "cybertruck_checks", "corvette_checks", "leave_matrix_checks"],
+  // (v261) crane_checks and sledride_checks: each picks its vehicle through the picker (the menu, its card, a place card)
+  // and relaunches onto it -- v253's place screen left both stale for a day, seen only by the nightly
+  "vehicles.js": ["picker_checks", "crane_checks", "sledride_checks", "vehicle_contract_checks", "state_semantics_checks", "solidity_checks", "cybertruck_checks", "corvette_checks", "leave_matrix_checks"],
   "state.js": ["state_semantics_checks", "vehicle_contract_checks", "audit_hud_checks", "audit_cars_checks", "leave_matrix_checks"], "setpieces.js": ["audit_hud_checks"],
   "vehicle.js": ["aircraft_orientation_checks", "cybertruck_checks", "corvette_checks", "audit_flight_checks"], "models.js": ["aircraft_orientation_checks", "cybertruck_checks", "corvette_checks"],   // (v250) audit_flight: the chase camera (applyCamera) framing the plane above the dials on the runway; the other three are nightly-only
   "eject.js": ["eject_framing_checks", "audit_cars_checks", "audit_flight_checks", "leave_matrix_checks"], "toyfinish.js": ["toyfinish_checks"],
   "toyworld.js": ["toyworld_checks", "audit_race_checks"], "workshop.js": ["workshop_checks", "workshop_play_checks"],
   "marsbase.js": ["robot_checks", "robot_play_checks", "audit_space_checks"], "rover.js": ["robot_play_checks", "audit_space_checks"],
-  "input.js": ["picker_checks", "shuttle_picker_checks", "hardening_checks", "slot_checks", "london_checks", "audit_flight_checks", "audit_harness_checks", "audit_london_checks", "audit_hud_checks"],
+  "input.js": ["picker_checks", "crane_checks", "sledride_checks", "shuttle_picker_checks", "hardening_checks", "slot_checks", "london_checks", "audit_flight_checks", "audit_harness_checks", "audit_london_checks", "audit_hud_checks"],
   "london.js": ["picker_checks", "audit_london_checks", "london_checks", "shuttle_dock_checks", "london_drive_checks", "london_thames_checks", "london_race_checks", "city_checks", "slot_checks", "solidity_checks", "frame_budget_checks", "dadmissions_checks", "sea_checks"],
   // the world's shape and what stands on it: v197 moved them and only the full harness saw the
   // Doolittle carrier land in Britain (dadmissions) and a runway drawn from every venue (frame budget)
-  "terrain.js": ["dadmissions_checks", "sea_checks", "frame_budget_checks", "london_checks"],
-  "scene.js": ["frame_budget_checks", "london_checks"], "landmarks.js": ["frame_budget_checks", "london_checks", "toyworld_checks"],
+  "terrain.js": ["dadmissions_checks", "sea_checks", "frame_budget_checks", "london_checks", "visual_checks"],
+  "scene.js": ["frame_budget_checks", "london_checks", "visual_checks"], "landmarks.js": ["frame_budget_checks", "london_checks", "toyworld_checks"],
   // (A3) the plane model and the frame loop: the modules that put him in a plane and fly, land, eject, bang
   // and leave it (audit_flight, eject_framing, aircraft_orientation, cleanup), pin each vehicle's numbers
   // (vehicle_contract), and run every mode through update() -- its buttons, solids, engines, events, sounds
@@ -132,6 +139,8 @@ const MODULES = {
 // (A3) Files whose map above is knowingly a subset: --run runs it, and still says the full harness is the
 // only complete judge for them -- a partial map must not read as "covered".
 const PARTIAL = {
+  "sky.js": "the picture comparison alone (visual_checks: eight fixed scenes) -- the sky's colours by hour, its stars, moon and weather are inline T- sections of headless_test.js and other modules' own scenes",
+  "art.js": "the picture comparison alone (visual_checks: eight fixed scenes) -- the atlas, the detail textures and every material that wears them are judged across the full harness",
   "flight.js": "flight.js is the plane AND the frame loop every mode runs through; the plane's take-off, landing rings, the go-around and the rocket's recovery are inline T- sections of headless_test.js (v212's own find, the fairing never reaching the net boat, was one)",
   "rocket.js": "the rocket's ascent, its three drops, the droneship and net-boat recovery and the tower catch are inline T- sections of headless_test.js",
   "hud.js": "headless_test.js checks the HUD inline, where no module runs it: the three dials fully on-screen in every viewport, \"view: chase active, frame hidden, dials kept\", the zero-text audit and the #bigNum numerals",

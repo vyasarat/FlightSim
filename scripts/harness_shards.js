@@ -181,6 +181,31 @@ function switchesSet(env = process.env) {
 }
 const switchesLine = set => set.map(x => `${x.k}=${x.v}${x.weak ? " (WEAKENING: " + x.why + ")" : ""}`).join(", ");
 
+// THE STALL WATCHDOG'S RULE (v261), as a function so a test can drive it (headless_test.js asks it once a minute).
+// Two lines, each a named number:
+//   STALL_MIN           no SIGN OF LIFE for this long is a hang. A sign of life is a finished check, a module's BEAT,
+//                       or a call into the page that came back (page.evaluate: the harness wraps it on every page it
+//                       boots). A check and a BEAT always counted; the page call is new: on 2026-12-14 the machine ran
+//                       three times slower than usual and four shards were stopped as "stalled" while their sweeps
+//                       were working -- shuttle_apron's and shuttle_field's third airport (12 minutes between two
+//                       BEATs on a quiet machine, so over 30 that night), titan's real route, leave_matrix's chase
+//                       rows -- and shuttle_apron, shuttle_field, titan and leave_matrix never finished. Each of
+//                       those works through hundreds of page calls, every one of which came back.
+//   MODULE_CEILING_MIN  a module still running this long after it started is stopped whatever it says: one that
+//                       beats, or polls its page, for ever must still die. (The dearest module, shuttle_apron, is 25
+//                       minutes in a shard on a quiet night; three times that is 75.) The inline checks are not a
+//                       module and have no ceiling: the stall line alone holds them.
+// It returns null (alive) or the line to print, which always starts `HARNESS STALLED` (the verdict reads that).
+const STALL_MIN = 20, MODULE_CEILING_MIN = 90;
+function stallVerdict({ now, lastSignAt, mod, modStartAt, lastCheck }) {
+  const last = lastCheck || "(none)";
+  if (now - lastSignAt >= STALL_MIN * 60000)
+    return `HARNESS STALLED: no sign of life (a check, a BEAT, a page call that came back) for ${STALL_MIN} minutes${mod ? " in " + mod : ""}; the last check was: ${last}`;
+  if (mod && modStartAt != null && now - modStartAt >= MODULE_CEILING_MIN * 60000)
+    return `HARNESS STALLED: ${mod} has run past its ceiling of ${MODULE_CEILING_MIN} minutes (still showing signs of life: stopped all the same); the last check was: ${last}`;
+  return null;
+}
+
 // A MODULE THAT THROWS (A1). Every module, in every way one runs -- serial, a shard, the solo
 // phase, run_module.js -- runs through here: a throw out of it is ONE failed check,
 // `<module>: module threw`, with the error's first line and where it came from, and the run goes
@@ -254,6 +279,37 @@ function selftest() {
   run("a module run twice is red", r => { r.jsons[1] = done(1, ["b_checks", "a_checks"]); }, "red");
   run("a solo phase missing a timing part is red", r => { r.jsons[2] = done(2, soloMods.slice(1)); }, "red");
   run("a stalled shard is red", r => { r.texts[0] += "HARNESS STALLED: no check for 20 minutes\n"; }, "red");
+  // (v261) the watchdog's rule: what is alive, what is stalled, what is past its ceiling
+  const M = 60000;
+  const sv = (label, a, want) => {
+    const line = stallVerdict(a);
+    cases.push({ label, ok: want === "alive" ? line === null : !!line && line.startsWith("HARNESS STALLED") && want.test(line), code: line ? 3 : 0, problems: line ? [line] : [] });
+  };
+  sv("a slow sweep 60 minutes into its module whose last sign of life (a BEAT, a page call) was 19 minutes ago is alive",
+    { now: 60 * M, lastSignAt: 41 * M, mod: "shuttle_apron_checks", modStartAt: 0 }, "alive");
+  sv("no sign of life for STALL_MIN minutes is stalled, and the line names the module and the last check",
+    { now: 30 * M, lastSignAt: (30 - STALL_MIN) * M, mod: "titan_checks", modStartAt: 5 * M, lastCheck: "titan: the last one" }, /no sign of life.*in titan_checks.*titan: the last one/);
+  sv("a module that beats for ever is stopped at MODULE_CEILING_MIN, a second after its last BEAT",
+    { now: MODULE_CEILING_MIN * M, lastSignAt: MODULE_CEILING_MIN * M - 1000, mod: "x_checks", modStartAt: 0 }, /x_checks has run past its ceiling/);
+  sv("a minute short of its ceiling, still beating, it is alive",
+    { now: (MODULE_CEILING_MIN - 1) * M, lastSignAt: (MODULE_CEILING_MIN - 1) * M - 1000, mod: "x_checks", modStartAt: 0 }, "alive");
+  sv("the inline checks (no module) have no ceiling: three hours in, a check a minute ago, alive",
+    { now: 180 * M, lastSignAt: 179 * M, mod: null, modStartAt: null }, "alive");
+  sv("the inline checks stall like anything else",
+    { now: 180 * M, lastSignAt: (180 - STALL_MIN) * M, mod: null, modStartAt: null }, /no sign of life/);
+  run("a shard stopped at a module's ceiling is red (the line the watchdog prints is one the verdict reads)",
+    r => { r.texts[0] += stallVerdict({ now: MODULE_CEILING_MIN * M, lastSignAt: MODULE_CEILING_MIN * M, mod: "x_checks", modStartAt: 0 }) + "\n"; }, "red");
+  {
+    // the wiring, from the file (the watchdog itself needs a browser's run to drive): a check, a BEAT and a page call
+    // that came back each move the one clock the watchdog reads, and the watchdog asks stallVerdict
+    let src = ""; try { src = fs.readFileSync(path.join(__dirname, "headless_test.js"), "utf8"); } catch (e) {}
+    const body = name => { const m = new RegExp("\\nfunction " + name + "\\([^)]*\\) \\{\\n([^]*?)\\n\\}").exec(src); return m ? m[1] : ""; };
+    const ok = /harnessTick\(\);/.test(body("check")) && /harnessTick\(\);/.test(body("beat"))
+      && /harnessTick = \(\) => \{ lastSignAt = Date\.now\(\); \};/.test(src)
+      && /page\.evaluate = async \(\.\.\.a\) => \{ const r = await ev\(\.\.\.a\); harnessTick\(\); return r; \};/.test(src)
+      && /SHARDING\.stallVerdict\(\{ now: Date\.now\(\), lastSignAt, mod: curMod, modStartAt,/.test(src);
+    cases.push({ label: "headless_test.js: a check, a BEAT and a page call that came back each feed the watchdog's clock, and the watchdog asks stallVerdict with the module and when it started", ok, code: ok ? 0 : "the wiring is not as the test reads it", problems: [] });
+  }
   return cases;
 }
 
@@ -332,4 +388,4 @@ if (require.main === module && process.argv.includes("--selftest")) (async () =>
   process.exit(cases.every(c => c.ok) ? 0 : 1);
 })();
 
-module.exports = { SWITCHES, switchesSet, switchesLine, COST, DEFAULT, SOLO, PERF_PARTS, BASE_PORT, order, claim, orchestrate, verdict, selftest, selftestGuard, guardModule };
+module.exports = { STALL_MIN, MODULE_CEILING_MIN, stallVerdict, SWITCHES, switchesSet, switchesLine, COST, DEFAULT, SOLO, PERF_PARTS, BASE_PORT, order, claim, orchestrate, verdict, selftest, selftestGuard, guardModule };

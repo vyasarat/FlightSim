@@ -26,7 +26,10 @@ const NIGHTLY_ONLY = {
   robot_play_checks: UNPLAYED, toyworld_checks: UNPLAYED, toyfinish_checks: UNPLAYED, workshop_offline_check: UNPLAYED,
   heli_play_checks: UNPLAYED, aircraft_orientation_checks: UNPLAYED,
   boat_checks: UNPLAYED, sea_checks: UNPLAYED, yacht_checks: UNPLAYED, lock_checks: UNPLAYED, speed_horn_checks: UNPLAYED,
-  lights_police_checks: UNPLAYED, city_checks: UNPLAYED, corner_cam_checks: UNPLAYED, crane_checks: UNPLAYED,
+  lights_police_checks: UNPLAYED, city_checks: UNPLAYED, corner_cam_checks: UNPLAYED,
+  // (v261) crane_checks is NOT here, unplayed though the crane is: it is 40 s alone, and its two picker checks (the
+  // menu, the crane's card, a place card; the relaunch) are the picker's -- gate.js maps input.js and vehicles.js to it,
+  // after v253's place screen left them stale for a day with only the nightly to say so
   cybertruck_checks: UNPLAYED, corvette_checks: UNPLAYED, payoff_size_checks: UNPLAYED,
 };
 

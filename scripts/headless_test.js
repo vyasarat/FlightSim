@@ -57,7 +57,7 @@ let harnessTick = () => {};
 const T0 = Date.now(), modTimes = [];
 const modKey = (name, opts) => name.replace("./", "") + (opts && opts.airport ? " (airport)" : "");
 let expectedMods = null;     // every module after the inline checks, for the orchestrator to prove each ran once
-let curMod = null, lastAt = T0;
+let curMod = null, lastAt = T0, modStartAt = null;   // (modStartAt: when curMod began, for the watchdog's ceiling)
 function check(name, ok, extra) {
   const now = Date.now();
   results.push({ name, ok, mod: curMod, s: (now - lastAt) / 1000 });
@@ -66,7 +66,9 @@ function check(name, ok, extra) {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`);
 }
 // (v235) a module's HEARTBEAT: a long stretch of work between two checks (one noisy flight, one airport's sweep) says
-// it is alive, so the stall watchdog below -- 20 minutes without a check is a hang -- reads it as progress, not a hang.
+// it is alive, so the stall watchdog below -- STALL_MIN minutes with no sign of life is a hang -- reads it as progress.
+// (v261: so does every page call that comes back, newPageOnce; and a module is stopped at MODULE_CEILING_MIN whatever
+// it says -- harness_shards.js stallVerdict holds both numbers and the rule.)
 // It feeds the watchdog and prints one `BEAT  ` line; it is not a check (the count reads PASS/FAIL lines only) and
 // moves no check's clock. Every module is handed it as `beat` (run_module.js hands the same).
 function beat(label) {
@@ -135,13 +137,14 @@ const harnessMain = async () => {
   startServer();
   await new Promise(r => setTimeout(r, 500));
   await waitForServer(URL);
-  // the stall watchdog: no check for 20 minutes is a hang, not a slow module
-  let lastCheckAt = Date.now();
-  harnessTick = () => { lastCheckAt = Date.now(); };
+  // the stall watchdog (harness_shards.js stallVerdict: STALL_MIN with no sign of life -- a check, a BEAT, a page call
+  // that came back -- is a hang; a module past MODULE_CEILING_MIN is stopped though it still shows them)
+  let lastSignAt = Date.now();
+  harnessTick = () => { lastSignAt = Date.now(); };
   const watchdog = setInterval(() => {
-    if (Date.now() - lastCheckAt < 20 * 60 * 1000) return;
-    const last = results.length ? results[results.length - 1].name.slice(0, 120) : "(none)";
-    console.error(`HARNESS STALLED: no check for 20 minutes; the last was: ${last}`);
+    const line = SHARDING.stallVerdict({ now: Date.now(), lastSignAt, mod: curMod, modStartAt, lastCheck: results.length ? results[results.length - 1].name.slice(0, 120) : null });
+    if (!line) return;
+    console.error(line);
     harnessTimes();
     console.log(`\n${results.filter(r => r.ok).length}/${results.length} checks passed (STALLED -- incomplete)`);
     killAll();
@@ -205,7 +208,7 @@ const harnessMain = async () => {
     if (!browsers[gl] || !browsers[gl].isConnected()) browsers[gl] = await launchBrowser(gl);
     browser = browsers[gl];
     const before = new Set(liveCtxs), t = Date.now(), n0 = results.length;
-    curMod = key;
+    curMod = key; modStartAt = t;
     opts = { ...opts, beat };
     if (process.env.HARNESS_TRACE) console.log(`TRACE ${key} at ${((t - T0) / 1000).toFixed(0)} s`);
     lastAt = t;
@@ -239,7 +242,7 @@ const harnessMain = async () => {
       }
       browser = browsers.swiftshader;
       modTimes.push({ mod: curMod, s: (Date.now() - t) / 1000, checks: results.length - n0, at: (t - T0) / 1000 });
-      curMod = null; lastAt = Date.now();
+      curMod = null; modStartAt = null; lastAt = Date.now();
     }
   }
   // Booting a page is retried: a load that times out restarts the server (if it
@@ -287,6 +290,10 @@ const harnessMain = async () => {
     // the atlas and the two city GLBs arrive after load (art.js, city.js)
     await page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 30000 });
     await page.evaluate(() => window.__lp.api.skipScreens());
+    // (v261) a call into the page that CAME BACK is a sign of life for the stall watchdog: a sweep that is slow but
+    // working (hundreds of slabs, each a page call) is not a hang. A page that never answers still is.
+    const ev = page.evaluate.bind(page);
+    page.evaluate = async (...a) => { const r = await ev(...a); harnessTick(); return r; };
     return { ctx, page, errors };
   }
 
@@ -2252,68 +2259,9 @@ const harnessMain = async () => {
   }
 
   // ---------- T-V visual regression (perceptual hashes of fixed scenes) ----------
-  {
-    const fs = require("fs");
-    const baselinePath = path.resolve(__dirname, "visual_baseline.json");
-    const update = !!process.env.UPDATE_VISUAL;
-    let baseline = {};
-    try { const raw = JSON.parse(fs.readFileSync(baselinePath, "utf8")); baseline = raw.hashes || raw; } catch (e) {}
-    const { page } = await newPage(1180, 820);
-    await page.evaluate(() => {
-      // Ring pulses and heat shimmer read this clock directly. Freeze them to
-      // the simulated frame time so machine load cannot change visual hashes.
-      performance.now = () => window.__simTime;
-      window.__lp.api.skipScreens(); for (const t of window.__lp.traffic) t.mesh.visible = false;
-    });
-    const scenes = {
-      "runway-ny-cockpit": () => { window.__lp.api.placeOnRunway(); window.__lp.api.setView(false); },
-      "chase-canyon": () => { const T = window.__lp.TUNE; window.__lp.api.setView(true); const st = window.__lp.state; st.phase = "AIRBORNE"; st.x = 0; st.z = -3800 * (T.routeLength / 12000) + 420; st.y = T.waterLevel + 140; st.heading = 0; st.pitch = 0; st.bank = 0; st.speed = 0; },
-      "approach-rings": () => { const T = window.__lp.TUNE; window.__lp.api.setView(false); window.__lp.api.teleportAirborne(700, 0, 3 + 700 * T.glideSlope, 0); window.__lp.state.speed = 0; },
-      "ny-skyline-chase": () => { const T = window.__lp.TUNE; window.__lp.api.setView(true); const st = window.__lp.state; st.phase = "AIRBORNE"; st.x = 0; st.z = T.routeLength / 2 - 1900; st.y = 160; st.heading = 0; st.pitch = 0; st.bank = 0; st.speed = 0; },
-      "night-skyline": () => { const L = window.__lp, T = L.TUNE, st = L.state; st.sky = 3; L.api.setView(true); st.phase = "AIRBORNE"; st.x = -60; st.z = T.routeLength / 2 - 1650; st.y = 90; st.heading = 0; st.pitch = -4; st.bank = 0; st.speed = 0; for (let i = 0; i < 60 * 8; i++) L.update(1 / 60); },
-      "rocket-pad": () => { const L = window.__lp, st = L.state; st.sky = 0; L.api.setVehicle("rocket"); L.api.placeOnRunway(); L.api.setView(true); for (let i = 0; i < 60 * 8; i++) L.update(1 / 60); },
-      "space-capsule": () => { const L = window.__lp, st = L.state, m = L.BODIES[0]; L.api.setView(true); st.phase = "AIRBORNE"; L.rk.stage = 3; L.rk.fuel = [0, 0, Infinity]; if (L.vehicleModel) rocketApplyStages(L.vehicleModel); st.x = m.x; st.y = m.y - m.r - 260; st.z = m.z + 120; st.pitch = 70; st.heading = 0; st.speed = 0; L.rk.vx = L.rk.vy = L.rk.vz = 0; for (let i = 0; i < 60 * 6; i++) L.update(1 / 60); L.rk.vx = L.rk.vy = L.rk.vz = 0; },
-      "ca-airport-chase": () => { const L = window.__lp, T = L.TUNE, st = L.state; L.api.setVehicle("prop"); st.sky = 0; L.api.setView(true); st.phase = "AIRBORNE"; const ap = L.AIRPORTS[1]; st.x = -120; st.z = ap.cz + 620; st.y = ap.elev + 95; st.heading = 0; st.pitch = -22; st.bank = 0; st.speed = 0; for (let i = 0; i < 60 * 6; i++) L.update(1 / 60); },
-    };
-    const got = {};
-    for (const [name, setup] of Object.entries(scenes)) {
-      got[name] = await page.evaluate(async (src) => {
-        const L = window.__lp;
-        L.noRender = true;
-        (new Function(src))();
-        // let the chase camera finish its lerp and scenery stream in before hashing
-        for (let i = 0; i < 150; i++) { const q = window.__rafQueue.splice(0); if (q.length) q[q.length - 1](window.__simTime += 1000 / 60); }
-        L.noRender = false;
-        const q = window.__rafQueue.splice(0); if (q.length) q[q.length - 1](window.__simTime += 1000 / 60);
-        const gl = document.getElementById("gl");
-        const c = document.createElement("canvas"); c.width = 96; c.height = 54;
-        const cx = c.getContext("2d");
-        cx.drawImage(gl, 0, 0, 96, 54);
-        const d = cx.getImageData(0, 0, 96, 54).data;
-        const out = [];
-        for (let i = 0; i < d.length; i += 4) out.push(Math.round((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11)));
-        return out;
-      }, "(" + setup.toString() + ")()");
-      await page.screenshot({ path: path.join(SHOTS, `visual-${name}.png`) });
-    }
-    if (update) {
-      const meta = { rev: require("child_process").execSync("git rev-parse --short HEAD", { cwd: path.resolve(__dirname, "..") }).toString().trim(), date: new Date().toISOString().slice(0, 10), size: "96x54", scenes: Object.keys(got) };
-      fs.writeFileSync(baselinePath, "{\n  \"meta\": " + JSON.stringify(meta) + ",\n  \"hashes\": {\n" + Object.entries(got).map(([k, v]) => "    " + JSON.stringify(k) + ": " + JSON.stringify(v)).join(",\n") + "\n  }\n}\n");
-      console.log("INFO  visual: baseline written to scripts/visual_baseline.json");
-    } else {
-      for (const [name, hash] of Object.entries(got)) {
-        const ref = baseline[name];
-        if (!ref) { check(`visual: ${name} has a baseline`, false, "no baseline: run with UPDATE_VISUAL=1"); continue; }
-        const mean0 = hash.reduce((a, b) => a + b, 0) / hash.length;
-        const sd = Math.sqrt(hash.reduce((a, b) => a + (b - mean0) * (b - mean0), 0) / hash.length);
-        let sum = 0, blank = sd < 8;   // a real scene has contrast; a lost context or bare sky does not
-        for (let i = 0; i < hash.length; i++) sum += Math.abs(hash[i] - ref[i]);
-        const mean = sum / hash.length;
-        check(`visual: ${name} matches baseline`, mean < 6 && !blank, `mean |diff| ${mean.toFixed(1)}/255${blank ? " BLANK FRAME" : ""}`);
-      }
-    }
-    await page.close();
-  }
+  // (v261) its own module now (scripts/visual_checks.js: the look files' fast tier runs it too), still run HERE, inline,
+  // in its old place and order: the same page, the same check names, the same baseline
+  await runModule("./visual_checks", { newPage, check, shots: SHOTS });
 
   // ---------- T-K rocket: staging, booster landing, Moon and Mars ----------
   {
