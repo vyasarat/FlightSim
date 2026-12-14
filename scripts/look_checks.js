@@ -667,7 +667,7 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
       window.__lookCam = scene === "orbit" ? window.__lookCam : null;
       const calls = [];
       const R0 = renderer.render;
-      renderer.render = function (sc, c) { if (c === camera) calls.push({ mask: c.layers.mask, near: c.near, far: c.far }); return R0.call(this, sc, c); };   // (v259) the game's camera: lookmat.js's environment map is its own small render, once
+      renderer.render = function (sc, c) { calls.push({ mask: c.layers.mask, near: c.near, far: c.far }); return R0.call(this, sc, c); };
       lookDrawRead();
       renderer.render = R0;
       return { s, calls, phase: lookState.phase, near: lookState.near, far: lookState.far, log: !!renderer.capabilities.logarithmicDepthBuffer, T: TUNE.look };

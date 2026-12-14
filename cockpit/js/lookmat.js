@@ -1,15 +1,31 @@
 "use strict";
-// WORKING RULES -- THE NEW LOOK'S MATERIALS, SHADOW AND WATER (v259; behind `?look=new`, like all of look.js)
+// WORKING RULES -- THE NEW LOOK'S MATERIALS, SHADOW AND WATER (v259)
+//
+// WHAT HE SEES. The parent: ship each piece when it passes. TUNE.lookMat.live lists what is LIVE IN HIS GAME (no
+// param): so far THE SEA (part 4), and with it the boat's spray puffs gone (the wake is on the surface). The film
+// curve, the environment, the materials and the shadow stay behind `?look=new` until each has passed. `?look=old` is
+// his game with none of it (the kill switch: checks, and the "before" of a before/after picture). lookMatWants(k)
+// is the one question: under the param a part's own switch; in his game, what `live` lists.
+// In his game the sea is stepped from scene.js's updateWater (the frame's update); under the param from lookRender.
+// A harness that sets a time of day and draws without flying a frame calls lookMatFrame itself (lookmat_checks lmDraw).
+// A DEVICE THAT WILL NOT COMPILE THE SEA'S SHADER KEEPS TODAY'S SEA: the material is drawn once into a 4-pixel
+// target before the sea ever wears it (lookMatWaterProbe), and asked again after its first real frame; a failure
+// sets `waterBad` for good. The shader is WebGL1's GLSL (no derivative, no loop, one 256 texture): an old iPad runs it.
+// THE LOCK's chamber and dock are their own quads (lock.js): they wear the same water (the `plain` material: no shore,
+// no polygon offset), or a flat blue slab would stand beside the new sea.
 //
 // Four things a good browser game has and this one did not, none of them a post-processing pass (CLAUDE.md): a film
 // curve, an environment the paint and glass can mirror, one sharp shadow on HIM, and a sea that looks like water.
 // Every number is TUNE.lookMat, and each part has its own off switch there (`tone`, `env`, `shadow`, `water`; `on` is
 // all four): turned off -- in the file, or in the running game -- that part is the look as it was before this file.
 //
-// WITHOUT THE PARAM NOTHING HERE RUNS: no three.js object is built (the random stream is shared), no shader chunk is
-// touched, no program compiled. Everything is reached from three hooks, each behind LOOK.isNew: lookRender (look.js)
-// calls lookMatFrame once per drawn frame; updateSunRig (scene.js) asks lookMatShadow; and this file's own first lines
-// set the film curve before the first program is compiled. Whatever is built is built on the quiet stream (vkQuiet).
+// WITH `?look=old` NOTHING HERE RUNS, and without the param only the sea: no shader chunk is touched (the curve and
+// the environment's chunks are the param's). The hooks: lookRender (look.js) calls lookMatFrame once per drawn frame
+// under the param, updateWater (scene.js) without it; updateSunRig (scene.js) asks lookMatShadow under the param (the
+// environment's upkeep rides there too: PMREM draws its own small renders, and they belong to the update, not to a
+// drawn frame); boat.js asks lookMatWants("water") for its puffs; and this file's own first lines set the film curve
+// before the first program is compiled. Whatever is built is built on the quiet stream (vkQuiet): the random stream
+// is shared, and scripts/stream_compare.js must say SAME.
 //
 // NOTHING GAMEPLAY READS CHANGES. The sea is the same one quad at TUNE.waterLevel -- no vertex moves; water is still
 // `terrainEff < seaLevelAt` and nothing else. No solid, height or collision is asked anything new.
@@ -34,20 +50,32 @@
 //    round him in the light's own frame holds his shadow whatever his height; the far plane reaches the ground. Fewer
 //    casters fall in the smaller box, so the shadow pass draws less than it did.
 // 4. THE SEA (water). The quad's material is one Phong material whose shading is replaced (onBeforeCompile): it keeps
-//    three.js's fog, tone curve, depth and the shadow lookup, and writes its own colour. Ripple is the sea's own
-//    generated normal map (scene.js's crossed swells: smooth, tileable) sampled three times in WORLD space (so nothing slides with him), each train drifting by the game's
+//    three.js's fog, tone curve, depth and the shadow lookup, and writes its own colour. Ripple is its own map of
+//    crossed swells (lookMatWaveTex: slopes at 16 bits; the game's 8-bit normal map showed as blocks) sampled three times in WORLD space (so nothing slides with him), each train drifting by the game's
 //    water clock (waterClock, scene.js: advanced by the frame's dt -- never the wall clock). The shore comes from a
 //    small texture baked round him (how far out from the land each point of the sea is: the depth of the ground AS
 //    THE CHUNKS DRAW IT, clamped and blurred), a few rows a frame, rebaked as he moves.
+//    Each train lies at its own angle (three copies of one tile on one grid read as a chequerboard from a height).
+//    Round HIS boat the mirror and the glitter ease off (`calm`): a white hull on a sky-bright sea must stand out.
+//    The sky it mirrors is the sky he has: skyMat's own colours as they stand (the old dome or the look's).
 //    Readability: foam and glitter are on the SURFACE only; a boat, a buoy and the shore are solid things drawn over
 //    it. The ripple and glitter ease off with distance and height (the sea must not turn to static from the air).
 
 const lookMat = {
   tone: false, tone0: null, env: false, envKey: null, envFrame: -1e9, envRT: null, pmrem: null, envScene: null, envMesh: null,
   veh: new WeakMap(), frame: 0, water: null, waterOn: false, shore: null, shadowOn: false, shadowR: 0, regen: 0,
+  waterU: null, waterPlain: null, waterBad: false, waterSeen: false, forceBad: false,
 };
+// `?look=old`: his game as it was before any of this went live (the kill switch: checks and before/after pictures)
+const lookMatOld = typeof location !== "undefined" && /[?&]look=old(&|$)/.test(location.search);
 
-function lookMatWants(k) { const T = TUNE.lookMat; return !!(LOOK.isNew && T.on && T[k].on); }
+// Does this part run? Under `?look=new`: its own switch. In HIS GAME (no param): only what TUNE.lookMat.live lists.
+function lookMatWants(k) {
+  const T = TUNE.lookMat;
+  if (!T.on || !T[k].on || lookMatOld) return false;
+  if (k === "water" && lookMat.waterBad) return false;   // its shader did not compile on this device: today's sea, for good
+  return LOOK.isNew || !!(T.live.on && T.live[k]);
+}
 
 // ---- 1. the film curve --------------------------------------------------------------------------------------------
 // three.js's own hook for a custom curve: CustomToneMapping in its tone-mapping chunk. The chunk is only compiled into
@@ -87,7 +115,7 @@ function lookMatRecompile() {
 }
 
 // ---- 2. the environment -------------------------------------------------------------------------------------------
-const lookMatC = LOOK.isNew ? { a: new THREE.Color(), b: new THREE.Color(), c: new THREE.Color(), v: new THREE.Vector3() } : null;
+const lookMatC = { a: new THREE.Color(), b: new THREE.Color(), c: new THREE.Color(), v: new THREE.Vector3() };   // (plain values: no ids, nothing drawn from the stream)
 // the look sky's colour in a direction, as the dome's shader draws it (look.js lookSkyInit), plus the map's own sun
 function lookMatSkyAt(dir, out) {
   const U = skyMat.uniforms, E = TUNE.lookMat.env, C = lookMatC;
@@ -206,7 +234,10 @@ function lookMatVehicle(g, on) {
 // (from scene.js updateSunRig, under the param) true: the box is set here, on him. false: the game's own rig runs.
 const lookMatBox = LOOK.isNew ? new THREE.Box3() : null;
 function lookMatShadow() {
-  const on = lookMatWants("shadow"), S = lookMat, T = TUNE.lookMat.shadow, G = TUNE.light.shadow;
+  // (the environment's upkeep rides here: this is the frame's UPDATE, before anything is drawn -- PMREM draws its own
+  // small renders, and a drawn frame stays the look's two passes)
+  if (LOOK.isNew) { if (lookMatWants("env")) lookMatEnv(); else lookMatEnvOff(); if (lookMatWants("water")) lookMatWaterMake(); }
+  const on = LOOK.isNew && lookMatWants("shadow"), S = lookMat, T = TUNE.lookMat.shadow, G = TUNE.light.shadow;
   if (!on) {
     if (S.shadowOn) {   // (switched off in the running game: the game's own box, at once, as updateSunRig sizes it)
       S.shadowOn = false; S.shadowR = 0;
@@ -260,24 +291,57 @@ function lookMatShadow() {
 }
 
 // ---- 4. the sea -----------------------------------------------------------------------------------------------------
-function lookMatWaterBuild() {
-  const W = TUNE.lookMat.water, H = W.shore, f = v => (+v).toFixed(4);
-  const U = {
-    lmTime: { value: 0 }, lmWN: { value: waterNormalTex },
+// THE RIPPLE'S MAP. A tileable field of crossed swells (TUNE.lookMat.water.swell: whole cycles per tile, so it wraps),
+// kept as its two SLOPES at 16 bits each: x in the red and green bytes, y in the blue and alpha. The game's own normal
+// map (scene.js) is 8 bits, and a smooth swell magnified over 50 m of sea showed its 8-bit steps as blocks -- every
+// glint a little rectangle. Filtering and mipmapping are linear, so the two bytes of a number blend to the blend of
+// the number: any WebGL1 device reads it (no float texture). Far off the mipmaps average it to flat water.
+function lookMatWaveTex() {
+  const W = TUNE.lookMat.water, N = W.swellRes, data = new Uint8Array(N * N * 4), sl = new Float32Array(N * N * 2);
+  let max = 1e-6;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N * Math.PI * 2, v = y / N * Math.PI * 2;
+    let sx = 0, sy = 0;
+    for (const [fx, fy, amp, ph] of W.swell) { const c = Math.cos(u * fx + v * fy + ph) * amp; sx += c * fx; sy += c * fy; }
+    const i = (y * N + x) * 2; sl[i] = sx; sl[i + 1] = sy; max = Math.max(max, Math.abs(sx), Math.abs(sy));
+  }
+  for (let i = 0; i < N * N; i++) for (let k = 0; k < 2; k++) {
+    const q = Math.round((sl[i * 2 + k] / max * 0.5 + 0.5) * 65535);
+    data[i * 4 + k * 2] = q >> 8; data[i * 4 + k * 2 + 1] = q & 255;
+  }
+  const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.anisotropy = Math.min(TUNE.water.anisotropy, renderer.capabilities.getMaxAnisotropy());
+  t.needsUpdate = true;
+  return t;
+}
+function lookMatWaterUniforms() {
+  const W = TUNE.lookMat.water;
+  return {
+    lmTime: { value: 0 }, lmWN: { value: null },
     lmHor: { value: new THREE.Color() }, lmMid: { value: new THREE.Color() }, lmTop: { value: new THREE.Color() },
     lmSkyP: { value: new THREE.Vector4(0.55, 0.3, 0, 0) },            // the dome's exponent and middle
     lmSunDir: { value: new THREE.Vector3(0, 1, 0) }, lmSunCol: { value: new THREE.Color() },
     lmDeep: { value: new THREE.Color() }, lmShallow: { value: new THREE.Color() }, lmFoam: { value: new THREE.Color() },
     lmRipple: { value: W.ripple }, lmLight: { value: 1 },
     lmShore: { value: null }, lmShoreRect: { value: new THREE.Vector4(0, 0, 1, 0) },   // centre x, z, 1/size, on
-    lmBoat: { value: new THREE.Vector4() }, lmWake: { value: 0 },
+    lmBoat: { value: new THREE.Vector4() }, lmWake: { value: 0 }, lmCalm: { value: new THREE.Vector2(0, 1) },   // lmCalm: how much, and his boat's size against the speedboat's
   };
-  const mat = new THREE.MeshPhongMaterial({ color: TUNE.water.color, flatShading: false, shininess: 0, specular: 0x000000,
-    polygonOffset: waterMat.polygonOffset, polygonOffsetFactor: waterMat.polygonOffsetFactor, polygonOffsetUnits: waterMat.polygonOffsetUnits });   // the game's sea, to the depth buffer
-  mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -2;   // (the sea's own; look.js keeps them off)
+}
+// `plain`: the lock's own quads (lock.js) -- the same water, no shore (their banks are walls) and no polygon offset
+// (they sit 3 cm proud of the sea instead, as lock.js made them)
+function lookMatWaterBuild(shared, plain) {
+  const W = TUNE.lookMat.water, H = W.shore, f = v => (+v).toFixed(4);
+  const U = plain ? Object.assign({}, shared, { lmShoreRect: { value: new THREE.Vector4(0, 0, 1, 0) } }) : shared;
+  const mat = new THREE.MeshPhongMaterial({ color: TUNE.water.color, flatShading: false, shininess: 0, specular: 0x000000 });
+  if (!plain) { mat.polygonOffset = waterMat.polygonOffset; mat.polygonOffsetFactor = waterMat.polygonOffsetFactor; mat.polygonOffsetUnits = waterMat.polygonOffsetUnits; }   // the game's sea, to the depth buffer
   mat.userData.lookMatWater = true;
   mat.userData.uniforms = U;
-  const wave = (i) => `texture2D( lmWN, p * ${f(1 / W.waves[i][0])} + lmTime * vec2( ${f(W.waves[i][1] / W.waves[i][0])}, ${f(W.waves[i][2] / W.waves[i][0])} ) ).xyz * 2.0 - 1.0`;
+  // each train lies at its own angle (waves[i][4], degrees): three copies of one tile on one grid read as a
+  // chequerboard from a height. The tile is sampled in the turned frame and its slope turned back.
+  const cs = i => { const a = (W.waves[i][4] || 0) * Math.PI / 180; return [Math.cos(a), Math.sin(a)]; };
+  const wave = (i) => { const [c, s] = cs(i); return `vec3( ${f(W.slope)} * lmSlope( vec2( ${f(c)} * p.x - ${f(s)} * p.y, ${f(s)} * p.x + ${f(c)} * p.y ) * ${f(1 / W.waves[i][0])} + lmTime * vec2( ${f(W.waves[i][1] / W.waves[i][0])}, ${f(W.waves[i][2] / W.waves[i][0])} ) ), 0.0 )`; };
+  const back = (i, n) => { const [c, s] = cs(i); return `${n}.xy = vec2( ${f(c)} * ${n}.x + ${f(s)} * ${n}.y, ${f(c)} * ${n}.y - ${f(s)} * ${n}.x );`; };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
@@ -289,7 +353,8 @@ function lookMatWaterBuild() {
         uniform float lmTime; uniform sampler2D lmWN; uniform sampler2D lmShore; uniform vec4 lmShoreRect;
         uniform vec3 lmHor; uniform vec3 lmMid; uniform vec3 lmTop; uniform vec4 lmSkyP;
         uniform vec3 lmSunDir; uniform vec3 lmSunCol; uniform vec3 lmDeep; uniform vec3 lmShallow; uniform vec3 lmFoam;
-        uniform float lmRipple; uniform float lmLight; uniform vec4 lmBoat; uniform float lmWake;`)
+        uniform float lmRipple; uniform float lmLight; uniform vec4 lmBoat; uniform float lmWake; uniform vec2 lmCalm;
+        vec2 lmSlope( vec2 uv ) { vec4 t = texture2D( lmWN, uv ); return ( vec2( t.r * 65280.0 + t.g * 255.0, t.b * 65280.0 + t.a * 255.0 ) / 65535.0 ) * 2.0 - 1.0; }`)
       .replace("#include <shadowmap_pars_fragment>", "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>")
       .replace("#include <envmap_fragment>", `
         {
@@ -301,8 +366,12 @@ function lookMatWaterBuild() {
           vec3 n1 = ${wave(0)};
           vec3 n2 = ${wave(1)};
           vec3 n3 = ${wave(2)};
+          ${back(0, "n1")} ${back(1, "n2")} ${back(2, "n3")}
           float farF = mix( 1.0, ${f(W.rippleFarAmt)}, smoothstep( ${f(W.rippleFar[0])}, ${f(W.rippleFar[1])}, dist ) );
-          vec2 slope = ( n1.xy * ${f(W.waves[0][3])} + n2.xy * ${f(W.waves[1][3])} + n3.xy * ${f(W.waves[2][3])} * farF ) * lmRipple * farF;
+          float far2 = 1.0 - smoothstep( ${f(W.waves[1][0] * W.trainFar[0])}, ${f(W.waves[1][0] * W.trainFar[1])}, dist );
+          float far3 = 1.0 - smoothstep( ${f(W.waves[2][0] * W.trainFar[0])}, ${f(W.waves[2][0] * W.trainFar[1])}, dist );
+          n2 *= far2; n3 *= far3;
+          vec2 slope = ( n1.xy * ${f(W.waves[0][3])} + n2.xy * ${f(W.waves[1][3])} + n3.xy * ${f(W.waves[2][3])} ) * lmRipple * farF;
           vec3 N = normalize( vec3( slope.x, 1.0, slope.y ) );
           float ndv = max( dot( N, V ), 0.0 );
           float fres = ${f(W.f0)} + ${f(1 - W.f0)} * pow( 1.0 - ndv, ${f(W.fresnelPow)} );
@@ -316,20 +385,22 @@ function lookMatWaterBuild() {
           float inS = lmShoreRect.w * smoothstep( 0.0, 0.08, min( edge.x, edge.y ) );
           float depth = mix( ${f(H.reach)}, ( texture2D( lmShore, suv ).r - 0.5 ) * ${f(2 * H.reach)}, inS );   // metres out from the land
           float shallow = 1.0 - smoothstep( 0.0, ${f(W.shallowWidth)}, depth );
-          vec3 body = mix( lmDeep, lmShallow, shallow * shallow ) * lmLight;
-          vec3 col = mix( body, sky, fres * ${f(W.reflect)} );
+          vec3 body = mix( lmDeep, lmShallow, shallow * shallow ) * max( lmLight, ${f(W.nightFloor)} );
+          // round HIS hull the mirror and the glitter ease off: the water he is seen against stays the deep colour
+          float calm = 1.0 - lmCalm.x * ( 1.0 - smoothstep( ${f(W.calm.r[0])}, ${f(W.calm.r[1])}, length( p - lmBoat.xy ) / lmCalm.y ) );
+          vec3 col = mix( body, sky, fres * ${f(W.reflect)} * calm );
           // his shadow on the sea
           float shade = mix( 1.0, getShadowMask(), ${f(W.shadow)} );
           // the sun: a tight glitter off the ripple, and the broad path under it
           float sd = max( dot( R, lmSunDir ), 0.0 );
-          col += lmSunCol * ( ${f(W.glitter)} * pow( sd, ${f(W.glitterExp)} ) + ${f(W.sunPath)} * pow( sd, ${f(W.sunPathExp)} ) ) * shade;
+          col += lmSunCol * ( ${f(W.glitter)} * pow( sd, ${f(W.glitterExp)} ) + ${f(W.sunPath)} * pow( sd, ${f(W.sunPathExp)} ) ) * shade * calm;
           // foam: at the shore (a soft edge and a lapping band running in), the open sea's whitecaps, his wake
           float grain = n3.x * 0.5 + 0.5, lump = n2.y * 0.5 + 0.5;
           float shoreF = ( 1.0 - smoothstep( ${f(W.foamWidth * 0.35)}, ${f(W.foamWidth)}, depth + ( lump - 0.5 ) * ${f(W.foamWidth * 0.8)} ) ) * inS;
           float lap = smoothstep( 0.62, 0.97, sin( depth * ${f(6.2832 / W.lap[0])} + lmTime * ${f(6.2832 * W.lap[1])} + lump * 5.0 ) * 0.5 + 0.5 ) * ${f(W.lap[2])}
                     * ( 1.0 - smoothstep( ${f(W.foamWidth)}, ${f(W.foamWidth + W.lap[0] * 2.2)}, depth ) ) * inS;
           float foam = clamp( shoreF * ( 0.7 + 0.6 * grain ) + lap * ( 0.35 + 0.65 * grain ), 0.0, 1.0 );
-          float crest = smoothstep( 0.62, 0.9, n1.x * 0.5 + 0.5 + ( n2.y * 0.5 ) * 0.6 ) * smoothstep( 0.5, 0.8, grain ) * ${f(W.crest)} * farF;
+          float crest = smoothstep( 0.62, 0.9, n1.x * 0.5 + 0.5 + ( n2.y * 0.5 ) * 0.6 ) * smoothstep( 0.5, 0.8, grain ) * ${f(W.crest)} * farF * far3 * calm;
           vec2 rel = p - lmBoat.xy;
           float along = -dot( rel, lmBoat.zw ), lat = abs( dot( rel, vec2( -lmBoat.w, lmBoat.z ) ) );
           float ww = ${f(W.wake.width)} + max( along, 0.0 ) * ${f(W.wake.spread)};
@@ -338,11 +409,36 @@ function lookMatWaterBuild() {
           float churn = ( 1.0 - smoothstep( 0.0, ww * 0.6, lat ) ) * ( 1.0 - smoothstep( ${f(W.wake.from + 4)}, ${f(W.wake.len * 0.45)}, along ) );
           float wake = wfade * clamp( arms * ( 0.25 + 1.2 * grain ) + churn * smoothstep( 0.35, 0.75, grain * 0.6 + lump * 0.5 ), 0.0, 1.0 ) * lmWake;
           foam = clamp( max( foam, max( crest, wake ) ), 0.0, 1.0 ) * ${f(W.foam)};
-          col = mix( col, lmFoam * ( 0.55 + 0.45 * lmLight ), foam );
+          col = mix( col, lmFoam * ( ${f(W.foamDark)} + ${f(1 - W.foamDark)} * min( lmLight, 1.0 ) ), foam );
           outgoingLight = col * shade;
-        }`);
+        }` + (lookMat.forceBad ? "\n#error lookmat_checks: the forced failure\n" : ""));
   };
+  if (lookMat.forceBad) mat.customProgramCacheKey = () => "lookMatForcedBad";   // (or three.js hands it the good program it already has)
   return mat;
+}
+// DOES IT COMPILE HERE? (an old iPad's WebGL1, a driver that will not have it.) The material is drawn once into a
+// 4-pixel target before the sea ever wears it, and the programs three.js made for it are asked whether they linked.
+// If not, `waterBad` is set and he keeps today's sea for good -- never a missing or a black one.
+function lookMatWaterProbe(mat) {
+  const gl = renderer.getContext(), had = new Set(renderer.info.programs || []);
+  const sc = new THREE.Scene(), cam = new THREE.Camera(), geo = new THREE.PlaneGeometry(2, 2), rt = new THREE.WebGLRenderTarget(4, 4);
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; sc.add(m);
+  const prev = renderer.getRenderTarget(), err = console.error;
+  let ok = true;
+  try {
+    console.error = () => {};   // (three.js prints the whole shader on a failure; the fallback is the answer)
+    renderer.setRenderTarget(rt); renderer.render(sc, cam);
+    for (const p of renderer.info.programs || []) if (!had.has(p) && p.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) ok = false;
+    if (gl.isContextLost && gl.isContextLost()) ok = true;   // (a lost context links nothing: not this shader's fault)
+  } catch (e) { ok = false; } finally { console.error = err; renderer.setRenderTarget(prev); rt.dispose(); geo.dispose(); }
+  return ok;
+}
+// the sea's programs as the real scene compiled them (its lights, fog and shadows), asked once after the first frame
+function lookMatWaterLinked() {
+  const gl = renderer.getContext();
+  if (gl.isContextLost && gl.isContextLost()) return true;
+  for (const p of renderer.info.programs || []) if (p.program && /lmShoreRect/.test(p.cacheKey || "") && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) return false;
+  return true;
 }
 function lookMatShoreBuild() {
   const H = TUNE.lookMat.water.shore, n = H.res;
@@ -398,11 +494,35 @@ function lookMatShoreStep(all) {
     S.tex.needsUpdate = true; S.cx = S.bx; S.cz = S.bz; S.has = true; S.row = -1;
   }
 }
+// built and probed once, in the frame's UPDATE (the probe is two tiny renders: a drawn frame stays the frame's own passes)
+function lookMatWaterMake() {
+  const S = lookMat;
+  if (S.water || S.waterBad) return;
+  let ok = true;
+  vkQuiet(0, () => {
+    S.waterU = lookMatWaterUniforms(); S.waterU.lmWN.value = lookMatWaveTex();
+    S.water = lookMatWaterBuild(S.waterU, false); S.waterPlain = lookMatWaterBuild(S.waterU, true); S.shore = lookMatShoreBuild();
+    S.waterU.lmShore.value = S.shore.tex;
+    ok = lookMatWaterProbe(S.water) && lookMatWaterProbe(S.waterPlain);
+  });
+  S.waterSeen = false;
+  if (!ok) { S.waterBad = true; lookMatWaterOff(); }
+}
 function lookMatWater() {
   const S = lookMat, W = TUNE.lookMat.water;
-  if (!S.water) vkQuiet(0, () => { S.water = lookMatWaterBuild(); S.shore = lookMatShoreBuild(); });
+  if (!S.water) {
+    lookMatWaterMake();
+    if (S.waterBad) return;
+  } else if (S.waterOn && !S.waterSeen) {
+    S.waterSeen = true;   // drawn once in the real scene by now
+    if (!lookMatWaterLinked()) { S.waterBad = true; lookMatWaterOff(); return; }
+  }
   if (waterMesh.material !== S.water) { waterMesh.material = S.water; S.waterOn = true; }
   waterMesh.receiveShadow = true;
+  // the lock's chamber and dock (lock.js: its own quads, at their own heights) wear the same water
+  if (typeof lock !== "undefined" && lock.water) for (const m of [lock.water].concat(lock.dockWater || [])) {
+    if (m.material !== S.waterPlain) { m.userData.lookMatOld = m.material; m.material = S.waterPlain; }
+  }
   if (!waterMesh.visible) return;
   lookMatShoreStep(false);
   const U = S.water.userData.uniforms, K = skyMat.uniforms, H = W.shore;
@@ -422,6 +542,7 @@ function lookMatWater() {
   U.lmShoreRect.value.set(S.shore.cx, S.shore.cz, 1 / H.size, S.shore.has ? 1 : 0);
   const boatOn = state.vp && state.vp.boat && !state.exploding;
   U.lmBoat.value.set(state.x, state.z, -Math.sin(state.heading), -Math.cos(state.heading));
+  U.lmCalm.value.set(boatOn ? W.calm.amt : 0, state.vp && state.vp.bigBoat ? W.calm.big : 1);
   U.lmWake.value = boatOn ? W.wake.amt * clamp(state.speed / ((TUNE.boat.cruise || 30) * W.wake.full), 0, 1) : 0;
 }
 function lookMatWaterOff() {
@@ -430,21 +551,26 @@ function lookMatWaterOff() {
   S.waterOn = false;
   if (waterMesh.material === S.water) waterMesh.material = waterMat;
   waterMesh.receiveShadow = false;
+  if (typeof lock !== "undefined" && lock.water) for (const m of [lock.water].concat(lock.dockWater || [])) {
+    if (m.material === S.waterPlain && m.userData.lookMatOld) { m.material = m.userData.lookMatOld; m.userData.lookMatOld = null; }
+  }
 }
 
 // ---- the frame (from look.js lookRender, before anything is drawn) ---------------------------------------------------
 function lookMatFrame() {
   const S = lookMat;
   S.frame++;
-  const tone = lookMatWants("tone");
-  if (tone !== S.tone) {
-    S.tone = tone;
-    renderer.toneMapping = tone ? THREE.CustomToneMapping : S.tone0[0];
-    lookMatRecompile();
+  if (LOOK.isNew) {   // (the curve, the environment and the materials: behind the param until each has passed)
+    const tone = lookMatWants("tone");
+    if (tone !== S.tone) {
+      S.tone = tone;
+      renderer.toneMapping = tone ? THREE.CustomToneMapping : S.tone0[0];
+      lookMatRecompile();
+    }
+    renderer.toneMappingExposure = tone ? TUNE.lookMat.tone.exposure : S.tone0[1];
+    const env = lookMatWants("env");
+    if (!env) lookMatEnvOff(); else if (!S.envRT) lookMatEnv();   // (kept up in the update: lookMatShadow; here only if no update has run yet)
+    if (typeof vehicleModel !== "undefined" && vehicleModel) lookMatVehicle(vehicleModel, env && !!TUNE.lookMat.veh.on);
   }
-  renderer.toneMappingExposure = tone ? TUNE.lookMat.tone.exposure : S.tone0[1];
-  const env = lookMatWants("env");
-  if (env) lookMatEnv(); else lookMatEnvOff();
-  if (typeof vehicleModel !== "undefined" && vehicleModel) lookMatVehicle(vehicleModel, env && !!TUNE.lookMat.veh.on);
   if (lookMatWants("water")) lookMatWater(); else lookMatWaterOff();
 }

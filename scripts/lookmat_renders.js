@@ -12,9 +12,13 @@ const LK = require("./look_checks.js"), LM = require("./lookmat_checks.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const arg = k => { const a = process.argv.find(x => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : null; };
-const SERVE = arg("root") ? path.resolve(arg("root")) : ROOT, TAG = arg("tag") || (arg("root") ? "before" : "after");
+const SERVE = arg("root") ? path.resolve(arg("root")) : ROOT, TAG = arg("tag") || (arg("root") || process.argv.includes("--old") ? "before" : "after");
 const OUT = path.resolve(arg("out") || path.join(ROOT, "evidence", "look-mat"));
-const ONLY = (arg("only") || "plane,car,boat").split(","), TOD = arg("tod") || "day";
+// --live: HIS GAME's sea (no param) against `?look=old`, the same tree: live-<spot>-<tod>-<before|after>.png
+const LIVE = process.argv.includes("--live"), OLD = process.argv.includes("--old");
+const ONLY = (arg("only") || (LIVE ? "boat,shore,harbour,lock,river,high,yacht0" : "plane,car,boat")).split(",");
+const TODS = (arg("tod") || (LIVE ? "day,dusk,night" : "day")).split(",");
+const QUERY = LIVE ? (OLD ? "?rig=1&look=old" : "?rig=1") : "?rig=1&look=new";
 const PORT = 8197;
 
 (async () => {
@@ -31,21 +35,21 @@ const PORT = 8197;
     window.__rafQueue = []; window.__simTime = 0;
     window.requestAnimationFrame = cb => { window.__rafQueue.push(cb); return window.__rafQueue.length; };
   });
-  await pg.goto(`http://127.0.0.1:${PORT}/cockpit/index.html?rig=1&look=new`, { timeout: 120000 });
+  await pg.goto(`http://127.0.0.1:${PORT}/cockpit/index.html${QUERY}`, { timeout: 120000 });
   await pg.waitForFunction(() => window.__lp && window.__lp.state && (!window.__lp.artReady || window.__lp.artReady()), null, { timeout: 120000 });
   await pg.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await pg.waitForFunction(() => typeof modelState === "undefined" || ["car"].every(k => modelState[k] === "ready" || modelState[k] === "failed"), null, { timeout: 120000 });
-  await pg.addStyleTag({ content: "body > *:not(#gl) { visibility: hidden !important; }" });   // the picture is the 3D frame alone
-  await pg.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookTod, LM.lmScene].map(f => f.toString()).join("\n") });
-  for (const spot of ONLY) {
-    const r = await pg.evaluate(([spot, tod]) => {
-      const s = lmScene(spot);
+  await pg.addStyleTag({ content: "body > *:not(#gl), body > *:not(#gl) * { visibility: hidden !important; opacity: 0 !important; }" });   // the picture is the 3D frame alone
+  await pg.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookTod, LM.lmScene, LM.lmLive, LM.lmDraw].map(f => f.toString()).join("\n") });
+  for (const spot of ONLY) for (const TOD of TODS) {
+    const r = await pg.evaluate(([spot, tod, live]) => {
+      const s = live ? lmLive(spot) : lmScene(spot);
       lookTod(tod);
       const info = renderer.info; info.autoReset = true;
-      lookDrawRead(); lookDrawRead();
-      return { s, calls: info.render.calls, tris: info.render.triangles, programs: info.programs.length };
-    }, [spot, TOD]);
-    const file = path.join(OUT, `${spot}-${TOD}-${TAG}.png`);
+      lmDraw();
+      return { s, calls: info.render.calls, tris: info.render.triangles, programs: info.programs.length, sea: waterMesh.material.userData.lookMatWater ? "look" : "game", bad: typeof lookMat !== "undefined" && lookMat.waterBad };
+    }, [spot, TOD, LIVE]);
+    const file = path.join(OUT, `${LIVE ? "live-" : ""}${spot}-${TOD}-${TAG}.png`);
     await pg.screenshot({ path: file });
     console.log(`${file}  ${JSON.stringify(r)}`);
   }

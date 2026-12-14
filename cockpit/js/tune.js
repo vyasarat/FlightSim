@@ -826,11 +826,14 @@ const TUNE = {
     foamColor: 0xf2f4f7,
   },
 
-  // ---- (v259) The new look's materials, shadow and water (js/lookmat.js; `?look=new` ONLY: without the param nothing
-  // here is read). Four parts, each with its own off switch (`on: false` gives that part back as the look had it
+  // ---- (v259) The new look's materials, shadow and water (js/lookmat.js). THE SEA IS LIVE in his game (`live`
+  // below); the rest is `?look=new` only. Four parts, each with its own off switch (`on: false` gives that part back as the look had it
   // before, at once, in the running game), should the iPad struggle; `on` is all four.
   lookMat: {
     on: true,
+    // WHAT IS LIVE IN HIS GAME (no param). The parent: ship each piece when it passes. Only the sea so far; the
+    // rest stays behind `?look=new` until it has passed too. `?look=old` in the address is his game with none of it.
+    live: { on: true, water: true, tone: false, env: false, veh: false, shadow: false },
     // 1. the film curve, on LIT surfaces only (unlit things -- rings, lamps, glows, paint -- and the sky are never
     // tone-mapped: scene.js). The palette is authored in display space, so the curve works there too: below `knee`
     // a colour is left exactly as it is; above, it rolls off to 1 instead of clipping (a white wing in full sun keeps
@@ -874,12 +877,17 @@ const TUNE = {
     water: {
       on: true,
       deep: 0x1f5a9e, shallow: 0x3fb6c8,           // the open sea (the palette's sea, a shade deeper) and the shallows
-      waves: [[46, 0.9, 0.35, 1.0], [17, -1.3, 0.8, 0.7], [6.1, 0.6, -1.7, 0.45]],   // [metres per tile, drift x, drift z (m/s), strength]
+      waves: [[53, 0.9, 0.35, 1.0, 0], [19, -1.3, 0.8, 0.7, 37], [6.1, 0.6, -1.7, 0.45, 71]],   // [metres per tile, drift x, drift z (m/s), strength, its angle (deg): no two on one grid]
+      // the ripple's tile: crossed swells [cycles across x, cycles across y, height, phase] (whole cycles: it wraps),
+      // `swellRes` texels a side; `slope`: its steepest slope as the shader reads it
+      swell: [[1, 2, 0.50, 0.3], [3, 1, 0.38, 2.1], [2, 3, 0.30, 4.0], [4, -1, 0.20, 1.1], [1, -5, 0.16, 5.0], [5, 3, 0.12, 2.9], [-3, 6, 0.08, 0.6]],
+      swellRes: 256, slope: 0.8,
+      trainFar: [9, 30],                           // the two smaller trains ease out between these many of their own tiles from the eye
       ripple: 0.55,                                // how steep the summed ripple is, near the surface
-      rippleFar: [250, 1800],                      // ... easing to `rippleFarAmt` between these distances from the eye
-      rippleFarAmt: 0.25,
+      rippleFar: [120, 1000],                      // ... easing to `rippleFarAmt` between these distances from the eye
+      rippleFarAmt: 0.12,
       f0: 0.04, fresnelPow: 5, reflect: 0.9,       // the mirror: straight down, the curve, and its most
-      glitter: 1.6, glitterExp: 260, sunPath: 0.35, sunPathExp: 24,   // the sun: its tight glitter and the broad path under it
+      glitter: 0.8, glitterExp: 70, sunPath: 0.35, sunPathExp: 24,   // the sun: its tight glitter and the broad path under it
       // the shore: how far out from the land a point of the sea is, baked from terrainEff into one small texture
       // round him (`size` m across, `res` texels, `rows` of it a frame; rebaked when he has moved `move` m). Each
       // texel is the bed's depth held to +-`range` m, then blurred over `blur` texels each way: so the field runs
@@ -891,8 +899,11 @@ const TUNE = {
       lap: [5.5, 0.22, 0.5],                       // the lapping bands: metres between them, how fast they run in (bands per second), strength
       crest: 0.10,                                 // the open sea's own whitecaps (0 none)
       wake: { from: 6.5, len: 80, width: 1.6, spread: 0.2, amt: 0.9, full: 0.3 },   // `from`: it begins this far astern of his middle (never on the hull); `full`: all of it from this share of his cruise speed up   // behind his boat: metres, half-width at the stern, widening per metre
+      nightFloor: 0.4,                             // the sea's own colour is never darker than this share of the day's: a dark hull at night still stands on it (as on today's sea)
+      foamDark: 0.25,                              // foam's brightness in the dark, against the day's (it follows the light: a white line at night glowed)
+      calm: { amt: 0.85, r: [25, 90], big: 2.2 },          // round his boat the mirror and glitter are down by `amt`, back to full between these distances (m): his hull against deep water (`big`: the distances times this for the yacht)
       shadow: 0.45,                                // how dark his shadow lies on the sea
-      puff: 0.3,                                   // the boat's own spray puffs (boat.js) at this share of their size: the wake is on the surface now
+      puff: 0,                                     // the boat's own spray puffs (boat.js) at this share of their size: the wake is on the surface now
     },
   },
 

@@ -481,6 +481,7 @@ scene.add(waterMesh);
 // never reads as one sheet sliding past. Driven in updateWater below.
 let waterClock = 0;
 function updateWater(dt) {
+  if (!LOOK.isNew) lookMatFrame();   // (v259) the sea as his game now shows it (lookmat.js; TUNE.lookMat.live; `?look=old` is the sea before)
   if (!waterMesh.visible) return;
   waterClock += dt;
   const W = TUNE.water;
