@@ -123,6 +123,19 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- v261 review notes (law). The late shader question is asked only from cityUpdate (the full frame tail): during a
+  bang, an ejection or the picker's hold a failed variant stays undrawn and solid until the frame resumes (he is in
+  pieces or held, so nothing hits him). A file that lands after his first frame out needs the picker open AND the
+  vehicle parked to swap; otherwise he keeps the old city. nightly_rollback.sh: a session cut mid-walk can leave the
+  record naming a rev the walk then drops (one night without a rollback); the dry run has no cut-mid-walk case.
+  No check asserts render target/viewport/shadow state after lcProbe; none runs the late undo after a demolition or
+  mid set-piece; none covers a context lost and restored after the swap. race_checks filters a ray hit on the
+  object's own `visible`, not its ancestors', and it and track_checks lean on stale matrices under noRender: fix
+  the checks so a hidden body is never a hit. INLINE_CEILING_MIN 120 is a guess: measure the inline phase.
+  Lesson (2026-12-14): v260 passed its mapped modules and broke race/track through a per-frame hook that runs
+  everywhere; a file with a hook called from the frame loop outside its own place maps to race_checks and
+  track_checks too.
+
 - v260 (the New York look, live) review notes. FIRST: the look's building shader is never asked whether it linked on
   the device -- if it failed the buildings would be undrawn and still solid. Give it the sea's guard (lookmat.js: a
   test render before the swap, a check after the first real frame, the old city back on failure). Then, law: in his
