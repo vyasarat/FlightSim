@@ -33,7 +33,8 @@
 //  8. THE RANDOM STREAM is not here but in the build (build_three187.js, PATCHES): the engine's uuids come from a
 //     generator of its own, so the engine draws nothing from Math.random, the stream the game's traffic, spawns and
 //     events share. (THREE.MathUtils.randFloat and the like still draw from Math.random: those are the caller's draws.)
-// Further blocks (9 on) are differences the harness found; each says which check found it.
+//  9. A TRANSPARENT, DOUBLE-SIDED MESH is drawn once, as r128 drew it (r148+: twice, back then front). Also in the
+//     build (PATCHES, onepass). Found by frame_budget_checks (the mission's own draw calls: 60 against a cap of 58).
 // Not shimmed, on purpose: the shadow filter (r187's PCF is a 5-tap rotated disk on a hardware compare; softer edges
 // than r128's), ConeGeometry no longer emits its degenerate tip triangles, Lathe and Extrude normals/uvs changed.
 

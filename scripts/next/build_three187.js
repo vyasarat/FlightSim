@@ -20,6 +20,9 @@
 //          differ from each other, not from run to run), so it draws NOTHING from Math.random. RANDOM_LEFT counts the
 //          Math.random calls that stay, all in helpers a caller asks for (randFloat, Vector3.random...): the caller's
 //          draws, as on r128. The build stops if a file's count is not the one written here.
+//   onepass  r148+ draws a transparent, double-sided mesh TWICE (back faces, then front) unless its material says
+//          forceSinglePass; r128 drew it once. Twice is more draw calls (frame_budget_checks' cap on the mission's own
+//          things: 60 against 58) and a different blend where the two sides overlap. The default is r128's: once.
 //
 // THE GATE (scripts/gate.js, rule "engine") calls checkFast(): the header of the committed file names a hash of every
 // input (the vendored files, the shim, the entry, this script, the esbuild version) and a hash of its own body; both
@@ -41,6 +44,8 @@ const PATCHES = [
     to: "\tconst d0 = _lpEngineRandom32();\n\tconst d1 = _lpEngineRandom32();\n\tconst d2 = _lpEngineRandom32();\n\tconst d3 = _lpEngineRandom32();\n",
     // the engine's own stream: xorshift128 (Marsaglia), period 2^128 - 1, so no two ids repeat
     append: "\nlet _lpX = 0x2F6E2B1 | 0, _lpY = 0x9E3779B9 | 0, _lpZ = 0x243F6A88 | 0, _lpW = 0xB7E15162 | 0;\nfunction _lpEngineRandom32() {\n\tconst t = _lpX ^ ( _lpX << 11 );\n\t_lpX = _lpY; _lpY = _lpZ; _lpZ = _lpW;\n\t_lpW = ( _lpW ^ ( _lpW >>> 19 ) ^ t ^ ( t >>> 8 ) ) | 0;\n\treturn _lpW;\n}\n" },
+  { file: VENDOR + "/three.core.js", why: "onepass",
+    from: "\t\tthis.forceSinglePass = false;\n", to: "\t\tthis.forceSinglePass = true;\n" },
 ];
 // Math.random calls left in each file after the patches (the helpers a caller asks for)
 const RANDOM_LEFT = { "three.core.js": 17, "three.module.js": 0, "GLTFLoader.js": 0, "BufferGeometryUtils.js": 0, "SkeletonUtils.js": 0 };

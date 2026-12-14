@@ -58,7 +58,7 @@ function serve(root = ROOT, port = PORT) {
       if (p.includes("\0") || p.includes("\\")) return end(400);
     } catch (_) { return end(400); }
     if (HARNESS_ENGINE && req.headers["sec-fetch-mode"] === "navigate" && /^\/cockpit\/(index\.html)?$/.test(p) && !/[?&]engine=/.test(req.url)) {
-      res.writeHead(302, { Location: req.url + (req.url.includes("?") ? "&" : "?") + "engine=new", "Cache-Control": "no-store" });
+      res.writeHead(302, { Location: req.url + (req.url.includes("?") ? "&" : "?") + "engine=new", "Cache-Control": "no-store", "Content-Length": "0" });
       return res.end();
     }
     if (p.endsWith("/")) p += "index.html";

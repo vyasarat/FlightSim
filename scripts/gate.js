@@ -1256,6 +1256,9 @@ for (const f of changedList) {
 // (v262) --all: every module the harness runs, whatever changed -- an ENGINE answers to all of them (with --run: the
 // whole fast tier; with HARNESS_ENGINE=187, the whole fast tier on r187)
 if (flag("all")) for (const n of HARNESS_MODS) mods.add(n);
+// --only=a_checks,b_checks: just those modules, whatever changed (for measuring one engine against the other; with
+// --run it exits 4 like any run that is not the change's own fast tier)
+if (opt("only")) { mods.clear(); for (const n of opt("only").split(",").filter(Boolean)) mods.add(n); }
 const ENGINE_FILES = /^(cockpit\/three187\.js|scripts\/next\/(three187_shim|three187_entry|build_three187)\.js|cockpit\/look\/vendor\/three\/.*)$/;
 const engineChanged = changedList.some(f => ENGINE_FILES.test(f));
 // only what the harness runs as a module: a hand-run tool that matches _check.js (polish_check ...) is not one
@@ -1307,8 +1310,8 @@ if (flag("run") && !fails.length) {
   const SH = require("./harness_shards.js");
   // (v262) a weakening switch that changes what every page IS (the engine, the stream) is said at the start and the
   // end, and such a run exits 4 whatever it found: it is a measurement, never the release's fast tier
-  const ODD = ["HARNESS_ENGINE", "HARNESS_STREAM"].filter(k => process.env[k]).map(k => `${k}=${process.env[k]}`).join(", ");
-  if (ODD) console.log(`\n--run: ${ODD} is set -- every page of this run is NOT the game as it ships. A measurement: it exits 4 and is never a shipping verdict.`);
+  const ODD = ["HARNESS_ENGINE", "HARNESS_STREAM"].filter(k => process.env[k]).map(k => `${k}=${process.env[k]}`).concat(opt("only") ? ["--only (a subset)"] : []).join(", ");
+  if (ODD) console.log(`\n--run: ${ODD} -- this run is NOT the change's own fast tier on the game as it ships. A measurement: it exits 4 and is never a shipping verdict.`);
   const fastList = modList.filter(n => !TIERS.NIGHTLY_ONLY[n]), nightlyOnly = modList.filter(n => TIERS.NIGHTLY_ONLY[n]);
   const W = Math.max(1, Math.floor(+(process.env.GATE_RUN_WORKERS || 6)));
   console.log(`\n--run: the FAST tier -- ${fastList.length} module(s) in ${Math.min(W, fastList.length) || 0} worker(s)${nightlyOnly.length ? `; nightly only (not run here): ${nightlyOnly.join(", ")}` : ""}`);
@@ -1316,7 +1319,7 @@ if (flag("run") && !fails.length) {
   const cost = n => (TIERS.FAST_COST && TIERS.FAST_COST[n]) || SH.COST[n] || SH.DEFAULT;
   const pool = fastList.filter(n => !SH.SOLO.includes(n)).sort((x, y) => cost(y) - cost(x) || (x < y ? -1 : 1));
   const solo = fastList.filter(n => SH.SOLO.includes(n));
-  const LOGS = path.join(ROOT, "evidence", process.env.HARNESS_ENGINE ? "gate-run-r" + process.env.HARNESS_ENGINE : "gate-run"); fs.mkdirSync(LOGS, { recursive: true });
+  const LOGS = path.join(ROOT, "evidence", "gate-run" + (process.env.HARNESS_ENGINE ? "-r" + process.env.HARNESS_ENGINE : "") + (process.env.HARNESS_STREAM ? "-stream-" + process.env.HARNESS_STREAM : "")); fs.mkdirSync(LOGS, { recursive: true });
   const { spawn } = require("child_process");
   const T0 = Date.now(), results = [];
   const runOne = (n, port) => new Promise(resolve => {

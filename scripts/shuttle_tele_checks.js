@@ -432,13 +432,17 @@ module.exports = async function shuttleTeleChecks({ newPage, check, beat }) {
       Math.random = R; window.rnd = Rn; window.shRnd = Rs;
       const seed1 = shmSeed; shmSeeded(() => { shmTelEnsure(); }); const buildMoved = shmSeed !== seed1;
       const seed2 = shmSeed; window.shmTelSeeded = (fn) => shmSeeded(fn); shmTelEnsure(); window.shmTelSeeded = keepS; const plantMoved = shmSeed !== seed2;
-      return { key, fin, flight, sees, buildMoved, plantMoved, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
+      // (v262, ENGINE-AWARE) the plant below works through an ENGINE INTERNAL: on r128 every mesh the build makes draws
+      // four numbers from Math.random (three's uuids), which is how a build off its own stream is SEEN. three.js r187 as
+      // built here (cockpit/three187.js) draws nothing from Math.random, so there the plant has nothing to show and the
+      // hazard it stands for does not exist: `engineQuiet` excuses the plant's half only, never the flight's zeros.
+      return { key, fin, flight, sees, buildMoved, plantMoved, engineQuiet: !!THREE.__engine, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
     });
     await p2.page.close();
     check("shuttle tele TE8: a whole act played draws nothing from the page's stream, the game's rnd() or the shuttle's shRnd (a sound's noise counted apart and printed); the counter IS seen to count the act's build with its own stream taken away",
-      d.landed === "ready/ready" && d.key === "telescope" && d.fin && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && d.sees > 0, JSON.stringify(d));
+      d.landed === "ready/ready" && d.key === "telescope" && d.fin && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && (d.sees > 0 || d.engineQuiet), JSON.stringify(d));
     check("shuttle tele TE8: the act's build draws nothing of the missions' own stream shmRnd; the same build put on shmRnd IS seen to move it",
-      !d.buildMoved && d.plantMoved, JSON.stringify(d));
+      !d.buildMoved && (d.plantMoved || d.engineQuiet), JSON.stringify(d));
   });
 
   // ---- TE9. (A1) the camera never moves under his finger -------------------------------------------------------------

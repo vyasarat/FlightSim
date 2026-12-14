@@ -335,4 +335,62 @@ module.exports = async function hardeningChecks({ newPage, check, viewports }) {
       list.length > 40 && missing.length === 0 && uncached.length === 0,
       JSON.stringify({ listed: list.length, missing, uncached }));
   }
+
+  // ---- 8. the engine switch (v262; cockpit/index.html) ------------------------
+  // By default the page is the page it was: r128 by its two tags, no key written. A device told to (`?engine=new`,
+  // which sets lp.engine) runs the same game on r187 from ONE file, stays on it, and `?engine=old` puts it back. If
+  // the new engine's file does not load, or loads and does not bring THREE up, the page goes back to r128 BY ITSELF
+  // and clears the key: a switched device can never be a dead page.
+  // Its own context: the harness's clears localStorage at every load, and the key is the thing judged.
+  // (Under HARNESS_ENGINE the server sends every bare address to ?engine=new, so "bare" cannot be judged there.)
+  {
+    const { page: p0 } = await newPage(1024, 768);
+    const base = p0.url().split("?")[0], browser = p0.context().browser(), forced = !!process.env.HARNESS_ENGINE;
+    await p0.close();
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 1 });
+    await ctx.addInitScript("window.__rafQueue = []; window.requestAnimationFrame = cb => { __rafQueue.push(cb); return __rafQueue.length; };");
+    const page = await ctx.newPage(), errors = [];
+    page.on("pageerror", e => errors.push(String(e.message).slice(0, 200)));
+    const open = async (q, bounce) => {
+      // (bounce: the page is expected to leave for ?engine=old by itself, which can interrupt this navigation)
+      await page.goto(base + q, { timeout: 120000 }).catch(e => { if (!bounce) throw e; });
+      if (bounce) await page.waitForURL(/engine=old/, { timeout: 60000 });
+      await page.waitForFunction(() => !!window.__lp && !!window.__lp.state, null, { timeout: 60000 });
+      return page.evaluate(() => ({
+        rev: THREE.REVISION, key: localStorage.getItem("lp.engine"), loader: typeof THREE.GLTFLoader, one: window.__THREE__,
+        tags: [...document.querySelectorAll("script[src]")].slice(0, 3).map(s => s.getAttribute("src") + (s.getAttribute("type") ? " [" + s.getAttribute("type") + "]" : "")).join(" | "),
+        search: location.search, canvas: !!document.querySelector("canvas#gl"),
+      }));
+    };
+    const PLAIN = "three.min.js | js/nozoom.js | GLTFLoader.js";
+    if (forced) console.log("SKIP  hardening_checks: the engine switch's bare address (ES1, ES4's second half) -- HARNESS_ENGINE sends every bare address to ?engine=new");
+    else {
+      const a = await open("");
+      check("ES1: by default the page is the page it was -- three.js r128 by its own two tags, untouched, and no engine key written",
+        a.rev === "128" && a.key === null && a.tags === PLAIN && a.loader === "function" && a.one === "128", JSON.stringify(a));
+    }
+    const b = await open("?engine=new");
+    check("ES2: ?engine=new runs the same game on three.js r187 from the one file -- r128 never runs, THREE.GLTFLoader is there, the key is set",
+      b.rev === "187" && b.key === "187" && b.loader === "function" && b.one === "187" && b.tags === "three187.js | js/nozoom.js | GLTFLoader.js [lp/engine-off]" && b.canvas, JSON.stringify(b));
+    const c = await open("");
+    check("ES3: the device stays on the new engine at its next launch (the key, no query)", c.rev === "187" && c.key === "187" && c.one === "187", JSON.stringify(c));
+    const d = await open("?engine=old"), d2 = forced ? null : await open("");
+    check("ES4: ?engine=old puts the device back on r128 and clears the key" + (forced ? "" : ", and it stays there"),
+      d.rev === "128" && d.key === null && d.tags === PLAIN && (forced || (d2.rev === "128" && d2.key === null)), JSON.stringify({ d, d2 }));
+    const clean = errors.slice();
+    // the new engine's file is missing (a deploy without it, a cache that lost it)
+    await page.route("**/three187.js", r => r.abort());
+    const e = await open("?engine=new", true);
+    await page.unroute("**/three187.js");
+    check("ES5: the new engine's file does not load -- the page comes back on r128 by itself, the key cleared, the game up",
+      e.rev === "128" && e.key === null && e.tags === PLAIN && /engine=old/.test(e.search) && e.canvas, JSON.stringify(e));
+    // ... or it loads and does not bring THREE up (a browser that cannot run it)
+    await page.route("**/three187.js", r => r.fulfill({ contentType: "text/javascript", body: "void 0;" }));
+    const f = await open("?engine=new", true);
+    await page.unroute("**/three187.js");
+    check("ES6: the new engine's file loads and brings no THREE up -- the page comes back on r128 by itself, the key cleared, the game up",
+      f.rev === "128" && f.key === null && f.tags === PLAIN && /engine=old/.test(f.search) && f.canvas, JSON.stringify(f));
+    check("ES7: no page error on either engine through the switch", clean.length === 0, JSON.stringify(clean.slice(0, 4)));
+    await ctx.close();
+  }
 };
