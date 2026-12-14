@@ -1,21 +1,20 @@
 "use strict";
-// The engine spike's pictures and costs (cockpit/next/): the same five views drawn by his game as it ships (r128),
-// by the same game on r187 with nothing else changed, and by r187 with the new light; into evidence/next/ of the
-// MAIN checkout (never committed).
+// The new engine's pictures and costs: the same views drawn by his game as it ships (r128) and by the same game on
+// r187 (cockpit/three187.js, `?engine=new`) with nothing else changed; into evidence/next/ of the MAIN checkout
+// (never committed). scripts/next/next_diff.py says how far apart the two sides are.
 //
-//   node scripts/next/next_renders.js [--gl=metal|swiftshader] [--sides=old,eng,new] [--views=runway,street,...]
-//        [--new=<query for the new side, default lt=all>] [--tag=name] [--bench] [--out=DIR] [--tod=day|dusk]
+//   node scripts/next/next_renders.js [--gl=metal|swiftshader] [--sides=old,eng] [--views=runway,street,...]
+//        [--tag=name] [--out=DIR] [--tod=day|dusk]
 //
-//   <view>-old.png  his game (cockpit/index.html)            <view>-eng.png  r187, the r128 shim, no new light
-//   <view>-new.png  r187 with the new light (lt=all)         ...-hud.png     the same frame with the HUD on it
+//   <view>-old.png  his game on r128             <view>-eng.png  his game on r187, the r128 shim
+//   ...-hud.png     the same frame with the HUD on it
 //   (--sides also takes `oldlook`: his game's hidden ?look=new on r128, and `look`: the same on r187)
 // The views are the checked scenes of look_checks.js / lookcity_checks.js: `runway` the New York threshold behind his
 // plane (the look-4 camera), `street` his car on a New York avenue, `boat` his boat at sea, `city` New York from
 // above, `coast` the plane in the air 14 s after take-off; `chase` is the take-off again from his own chase camera. Each line printed carries the frame's draw calls and
 // triangles, the median milliseconds of 24 draws (each ended by a one-pixel read-back, so the GPU has finished) and
 // how well his vehicle stands out (look_checks' lookPlane: the pixels he changes and by how much).
-// --bench: the new side again with each part of the light alone and added one at a time, at the `runway` and
-// `street` views. The GPU is printed: SwiftShader's milliseconds are only relative.
+// The GPU is printed: SwiftShader's milliseconds are only relative.
 const fs = require("fs"), path = require("path");
 require("../testlock.js").acquire("next_renders");
 const { launch, serve } = require("../art_rig.js");
@@ -29,9 +28,8 @@ let MAIN = ROOT;
 try { MAIN = path.dirname(path.resolve(ROOT, require("child_process").execFileSync("git", ["rev-parse", "--git-common-dir"], { cwd: ROOT }).toString().trim())); } catch (e) {}
 const OUT = arg("out") ? path.resolve(arg("out")) : path.join(MAIN, "evidence", "next");
 const PORT = 8198, GL = arg("gl", "metal"), TAG = arg("tag", ""), TOD = arg("tod", "day");
-const NEWQ = arg("new", "lt=all");
 const VIEWS = arg("views", "runway,chase,street,boat,city,coast").split(",");
-const SIDES = arg("sides", "old,eng,new").split(",");
+const SIDES = arg("sides", "old,eng").split(",");
 const W = 1024, H = 768, DRAWS = 24;
 
 // in the page: set a view up (the game's own scene setters), settle, and leave it ready to draw
@@ -53,7 +51,6 @@ function nextView(view, tod) {
   else if (view === "city") s = lcScene("city");
   if (view !== "city" && view !== "runway") window.__lookCam = null;
   lookTod(tod || "day");
-  if (window.__next && window.__next.settle) window.__next.settle();
   return s;
 }
 function nextMeasure(draws) {
@@ -107,14 +104,8 @@ async function side(browser, name, q, views, rows) {
   const rows = [];
   let code = 0;
   try {
-    if (process.argv.includes("--bench")) {
-      const steps = [["eng", ""], ["look", "look=new"], ["a", "lt=a"], ["ab", "lt=a,b"], ["abc", "lt=a,b,c"], ["abcd-low", "lt=all&q=low"], ["abcd-med", "lt=all&q=med"], ["abcd-high", "lt=all&q=high"], ["d-only", "lt=d"], ["c-only", "lt=c"], ["b-only", "lt=b"]];
-      await side(browser, "old", "", ["runway", "street"], rows);
-      for (const [n, q] of steps) await side(browser, "bench-" + n, q, ["runway", "street"], rows);
-    } else {
-      for (const s of SIDES) await side(browser, s, s === "new" ? NEWQ : s === "look" || s === "oldlook" ? "look=new" : "", VIEWS, rows);
-    }
-    fs.writeFileSync(path.join(OUT, `${TAG ? TAG + "-" : ""}${process.argv.includes("--bench") ? "bench" : "renders"}.json`), JSON.stringify({ gl: rows.gl, rows }, null, 1));
+    for (const s of SIDES) await side(browser, s, s === "look" || s === "oldlook" ? "look=new" : "", VIEWS, rows);
+    fs.writeFileSync(path.join(OUT, `${TAG ? TAG + "-" : ""}renders.json`), JSON.stringify({ gl: rows.gl, rows }, null, 1));
   } catch (e) { console.error(e); code = 1; }
   await browser.close(); srv.close();
   process.exit(code);

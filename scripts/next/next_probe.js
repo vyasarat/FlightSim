@@ -1,11 +1,12 @@
 "use strict";
-// The engine spike's probe (cockpit/next/): does his game boot on r187, and what does the console say?
+// The new engine's probe: does his game boot on r187 (cockpit/three187.js, through the page's own engine switch,
+// `?engine=new`), and what does the console say?
 //
-//   node scripts/next/next_probe.js [--gl=metal|swiftshader] [--q=<query for the next page>] [--old] [--frames=N] [--shot=file.png]
+//   node scripts/next/next_probe.js [--gl=metal|swiftshader] [--q=<more query>] [--old] [--frames=N] [--shot=file.png]
 //
 // Opens the page with the harness's rAF stub and seeded Math.random (art_rig.openGame's), steps N frames, prints
-// every console warning and error once with its count, the shim's report and renderer.info. --old opens his game
-// (cockpit/index.html) the same way, for the same numbers. Under the test lock (art_rig.launch).
+// every console warning and error once with its count, the shim's report, renderer.info and the draws made from
+// Math.random. --old opens the same page on r128 (`?engine=old`), for the same numbers. Under the test lock.
 const path = require("path");
 const { launch, serve } = require("../art_rig.js");
 const { rendererString } = require("../harness_gl.js");
@@ -29,11 +30,11 @@ async function openPage(browser, port, { old = false, q = "", width = 1024, heig
     window.__rafQueue = []; window.__simTime = 0;
     window.requestAnimationFrame = cb => { window.__rafQueue.push(cb); return window.__rafQueue.length; };
   });
-  const url = `http://127.0.0.1:${port}/cockpit/${old ? "" : "next/"}index.html${q ? "?" + q : ""}`;
+  const url = `http://127.0.0.1:${port}/cockpit/index.html?engine=${old ? "old" : "new"}${q ? "&" + q : ""}`;
   await pg.goto(url, { timeout: 120000 });
-  await pg.waitForFunction(() => (window.__next && window.__next.error) || (window.__lp && window.__lp.state), null, { timeout: 120000, polling: 250 });
-  const err = await pg.evaluate(() => window.__next && window.__next.error);
-  if (err) throw new Error("next: " + err);
+  await pg.waitForFunction(() => window.__lp && window.__lp.state, null, { timeout: 120000, polling: 250 });
+  const rev = await pg.evaluate(() => THREE.REVISION);
+  if (rev !== (old ? "128" : "187")) throw new Error(`asked for ${old ? "r128" : "r187"}, the page runs r${rev}`);
   try { await pg.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 60000, polling: 250 }); }
   catch (e) {
     const d = await pg.evaluate(() => ({ art: [art.ready, art.failed], cities: typeof cities === "undefined" ? null : Object.fromEntries(Object.entries(cities).map(([k, c]) => [k, [!!c.ready, !!c.failed]])), settled: typeof citiesSettled === "function" && citiesSettled(), lookCity: typeof lookCitySettled === "function" ? lookCitySettled() : null, models: typeof modelState === "undefined" ? null : modelState }));
@@ -74,7 +75,7 @@ if (require.main === module) (async () => {
       return {
         rev: THREE.REVISION, drawsAtBoot: d0, drawsAfter: window.__draws(), frameErrors: window.__lp.frameErrors || 0,
         calls: info.render.calls, tris: info.render.triangles, programs: (info.programs || []).length, geometries: info.memory.geometries, textures: info.memory.textures,
-        phase: state.phase, shim: window.__next ? window.__next.report : null, next: window.__next ? { parts: window.__next.parts, ready: window.__next.ready } : null,
+        phase: state.phase, shim: THREE.__engine ? { patched: THREE.__engine.report.patched, missed: THREE.__engine.report.missed, uv2: THREE.__engine.report.uv2 } : null,
         log: !!renderer.capabilities.logarithmicDepthBuffer,
       };
     }, FRAMES);
@@ -82,7 +83,7 @@ if (require.main === module) (async () => {
     console.log(JSON.stringify(r));
     if (arg("shot")) { await pg.screenshot({ path: arg("shot") }); console.log("wrote", arg("shot")); }
     for (const [k, n] of seen) console.log(`x${n}  ${k}`);
-    if (r.frameErrors || [...seen.keys()].some(k => /^PAGEERROR|^ERROR/.test(k))) code = 1;
+    if (r.frameErrors || (r.shimMissed && r.shimMissed.length) || [...seen.keys()].some(k => /^PAGEERROR|^ERROR/.test(k))) code = 1;
   } catch (e) { console.error(String(e && e.message || e).slice(0, 400)); for (const [k, n] of seen) console.log(`x${n}  ${k}`); code = 1; }
   await browser.close(); srv.close();
   process.exit(code);

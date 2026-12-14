@@ -1,9 +1,9 @@
 "use strict";
-// The engine spike's tour (cockpit/next/): what boots on r187 and what does not. Every vehicle of the picker spawned
+// The new engine's tour (cockpit/three187.js, `?engine=new`): what boots on r187 and what does not. Every vehicle of the picker spawned
 // at New York (a few at California and London too), driven for a few seconds with frames DRAWN, then the checked
 // scenes of look_checks.js (orbit, the edge of space, the Moon, an approach, a junction, the city) and dusk and night.
 //
-//   node scripts/next/next_tour.js [--gl=metal|swiftshader] [--q=<query for the next page>] [--old] [--secs=3]
+//   node scripts/next/next_tour.js [--gl=metal|swiftshader] [--q=<more query>] [--old] [--secs=3]
 //
 // For each stop: frame errors (main.js counts a throw in the frame), console errors and warnings, programs that did
 // not link, GL errors, and whether the frame drawn is a picture (not one flat colour). Exit 1 if any stop is bad.
@@ -46,7 +46,6 @@ function nextStop(kind, a, b, secs) {
     } else if (kind === "scene") { note = JSON.stringify(lookScene(a, b)).slice(0, 80); lookTod("day"); }
     else if (kind === "lc") { lcScene(a); lookTod("day"); }
     else if (kind === "tod") { lookScene(a, "chase"); lookTod(b); }
-    if (window.__next && window.__next.settle) window.__next.settle();
     lookDrawRead();
   } catch (e) { note = "THROW " + String(e && e.stack || e).slice(0, 300); }
   const r = lookDrawRead();
@@ -55,7 +54,7 @@ function nextStop(kind, a, b, secs) {
   for (let y = 0; y < 24; y++) for (let x = 0; x < 32; x++) { const i = (Math.floor((y + 0.5) * r.H / 24) * r.W + Math.floor((x + 0.5) * r.W / 32)) * 4; seen.add((r.px[i] >> 3) + "," + (r.px[i + 1] >> 3) + "," + (r.px[i + 2] >> 3)); }
   let bad = 0;
   for (const p of renderer.info.programs || []) if (p.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) bad++;
-  return { note, frameErrors: (L.frameErrors || 0) - e0, colours: seen.size, badPrograms: bad, glError: gl.getError(), programs: (renderer.info.programs || []).length, nextErrors: window.__next && window.__next.state && window.__next.state.errors ? window.__next.state.errors.length : 0 };
+  return { note, frameErrors: (L.frameErrors || 0) - e0, colours: seen.size, badPrograms: bad, glError: gl.getError(), programs: (renderer.info.programs || []).length };
 }
 
 (async () => {
@@ -64,14 +63,14 @@ function nextStop(kind, a, b, secs) {
   const seen = new Map();
   try {
     const { pg } = await openPage(browser, PORT, { old: OLD, q: "rig=1" + (Q ? "&" + Q : ""), log: seen });
-    console.log("GL:", await rendererString(pg), OLD ? "(his game, r128)" : "(next, r187" + (Q ? ", " + Q : "") + ")");
+    console.log("GL:", await rendererString(pg), OLD ? "(his game, r128)" : "(his game, r187" + (Q ? ", " + Q : "") + ")");
     await pg.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookTod, LC.lcScene, nextStop].map(f => f.toString()).join("\n") });
     for (const [kind, a, b] of STOPS) {
       const before = new Map(seen);
       let r;
       try { r = await pg.evaluate(([k, a, b, s]) => nextStop(k, a, b, s), [kind, a, b, SECS]); } catch (e) { r = { note: "EVALUATE " + String(e.message).slice(0, 200), frameErrors: 1 }; }
       const fresh = [...seen.keys()].filter(k => !before.has(k) && !/flatShading/.test(k));
-      const bad = r.frameErrors || r.badPrograms || r.glError || r.nextErrors || r.colours < 6 || fresh.some(k => /^(PAGEERROR|ERROR)/.test(k)) || /^(THROW|EVALUATE)/.test(r.note || "");
+      const bad = r.frameErrors || r.badPrograms || r.glError || r.colours < 6 || fresh.some(k => /^(PAGEERROR|ERROR)/.test(k)) || /^(THROW|EVALUATE)/.test(r.note || "");
       if (bad) badStops++;
       console.log(`${bad ? "BAD " : "ok  "} ${kind} ${a}${b == null ? "" : " " + b}: ${JSON.stringify(r)}`);
       for (const k of fresh) console.log("      " + k.slice(0, 700));

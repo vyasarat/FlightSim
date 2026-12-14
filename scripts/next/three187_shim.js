@@ -1,17 +1,17 @@
-// WORKING RULES -- THE r128 SHIM (cockpit/next/, the engine spike; nothing in his game loads this)
+// WORKING RULES -- THE r128 SHIM (a build input of cockpit/three187.js; scripts/next/build_three187.js bundles it)
 //
 // The game is classic scripts written against three.js r128: a global THREE it may write to (scene.js wraps the
 // material classes, look.js the lights) and a global THREE.GLTFLoader. r187 is ES modules whose namespace is frozen.
 // legacyThree() returns a plain, writable copy of the r187 namespace with every difference the game can see between
-// r128 and r187 put back to r128's behaviour, so the game's files run UNEDITED. Each difference is one numbered
-// block below, each behind its own switch in SHIM (all on = "his game on the new engine, looking as it does today");
-// light.js turns some off again when it switches the new lighting on.
+// r128 and r187 put back to r128's behaviour, so the game's files run UNEDITED on either engine. Each difference is
+// one numbered block below. Nothing of a new look lives here: on this file the game must look and move as on r128.
+// After a change here: `node scripts/next/build_three187.js` (the gate holds the built file to these inputs).
 //
 // What changed between r128 and r187 that this game touches (found by reading both engines and by running it):
 //  1. COLOUR. r152+ converts every hex/CSS colour to linear and encodes the frame to sRGB. r128 did neither: the
 //     palette is authored as display colours and lit as they are. -> ColorManagement off, output colour space linear.
 //  2. LIGHT UNITS. r155+ removed the legacy light mode. In r128 (physicallyCorrectLights false) a light's colour was
-//     multiplied by PI in the shader and a point light fell off as pow(1 - d/cutoff, decay). -> the four places in
+//     multiplied by PI in the shader and a point light fell off as pow(1 - d/cutoff, decay). -> the six places in
 //     the lights_pars_begin chunk, and PointLight's default decay (1, now 2).
 //  3. LAMBERT. r128's Lambert lit per VERTEX and so ignored `flatShading` (scene.js asks for it on every Lambert
 //     material; only split-normal geometry showed facets). r187's Lambert lights per fragment and honours it: every
@@ -30,19 +30,14 @@
 //  7. GLTFLoader is a module export. -> THREE.GLTFLoader. It now names a GLB's second uv set `uv1` (r152+; r128:
 //     `uv2`): city.js reads the atlas slot of every city-ground vertex from uv2, and without it every road in New
 //     York, California and London was drawn as pavement. -> uv1 renamed uv2 on everything a GLB brings.
-// Not shimmed, on purpose (recorded in the handback): the shadow filter (r187's PCF is a 5-tap rotated disk on a
-// hardware compare; softer edges than r128's), ConeGeometry no longer emits its degenerate tip triangles, Lathe and
-// Extrude normals/uvs changed, a Texture now draws eight numbers from Math.random where it drew four (its Source has
-// an id of its own), and the renderer's own start-up draws a different count: the shared random stream is NOT r128's.
+//  8. THE RANDOM STREAM is not here but in the build (build_three187.js, PATCHES): the engine's uuids come from a
+//     generator of its own, so the engine draws nothing from Math.random, the stream the game's traffic, spawns and
+//     events share. (THREE.MathUtils.randFloat and the like still draw from Math.random: those are the caller's draws.)
+// Further blocks (9 on) are differences the harness found; each says which check found it.
+// Not shimmed, on purpose: the shadow filter (r187's PCF is a 5-tap rotated disk on a hardware compare; softer edges
+// than r128's), ConeGeometry no longer emits its degenerate tip triangles, Lathe and Extrude normals/uvs changed.
 
 export const SHIM = {
-  colour: true,        // 1
-  lightUnits: true,    // 2
-  lambert: true,       // 3
-  geometry: true,      // 4
-  dataTexture: true,   // 5
-  instanced: true,     // 6
-  gltf: true,          // 7
   legacyGeo: { CylinderGeometry: [1, 1, 1, 8], ConeGeometry: [1, 1, 8], SphereGeometry: [1, 8, 6], CircleGeometry: [1, 8], RingGeometry: [0.5, 1, 8], TorusGeometry: [1, 0.4, 8, 6] },
   pointDecay: 1,
 };
@@ -63,10 +58,10 @@ function wrap(Orig, make) {
   return W;
 }
 
-export function legacyThree(T, GLTFLoader, on = SHIM) {
+export function legacyThree(T, GLTFLoader) {
   const L = Object.assign({}, T);   // the game's THREE: writable
   // 7. the loader; a GLB's second uv set under r128's name
-  L.GLTFLoader = !on.gltf ? GLTFLoader : class extends GLTFLoader {
+  L.GLTFLoader = class extends GLTFLoader {
     parse(data, path, onLoad, onError) {
       return super.parse(data, path, (gltf) => {
         for (const s of gltf.scenes || []) s.traverse(o => {
@@ -79,48 +74,44 @@ export function legacyThree(T, GLTFLoader, on = SHIM) {
   };
 
   // 1. colour
-  if (on.colour) T.ColorManagement.enabled = false;
+  T.ColorManagement.enabled = false;
   L.WebGLRenderer = wrap(T.WebGLRenderer, (O, a) => {
-    const r = new O(Object.assign({}, a[0], on.rendererParams || null));
-    if (on.colour) r.outputColorSpace = T.LinearSRGBColorSpace;
+    const r = new O(...a);
+    r.outputColorSpace = T.LinearSRGBColorSpace;
     report.renderers.push(r);
     return r;
   });
 
   // 2. light units
-  if (on.lightUnits) {
-    patchChunk(T, 'lights_pars_begin', 'light.color = directionalLight.color;', 'light.color = directionalLight.color * PI;');
-    patchChunk(T, 'lights_pars_begin', 'light.color = pointLight.color;', 'light.color = pointLight.color * PI;');
-    patchChunk(T, 'lights_pars_begin', 'light.color = spotLight.color * spotAttenuation;', 'light.color = spotLight.color * spotAttenuation * PI;');
-    patchChunk(T, 'lights_pars_begin', 'vec3 irradiance = ambientLightColor;', 'vec3 irradiance = ambientLightColor * PI;');
-    patchChunk(T, 'lights_pars_begin', 'vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight );', 'vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight ) * PI;');
-    patchChunk(T, 'lights_pars_begin',
-      'float distanceFalloff = 1.0 / max( pow( lightDistance, decayExponent ), 0.01 );\n\tif ( cutoffDistance > 0.0 ) {\n\t\tdistanceFalloff *= pow2( saturate( 1.0 - pow4( lightDistance / cutoffDistance ) ) );\n\t}\n\treturn distanceFalloff;',
-      'if ( cutoffDistance > 0.0 && decayExponent > 0.0 ) return pow( saturate( - lightDistance / cutoffDistance + 1.0 ), decayExponent );\n\treturn 1.0;');
-    L.PointLight = wrap(T.PointLight, (O, a) => new O(a[0], a[1], a[2], a[3] === undefined ? on.pointDecay : a[3]));
-  }
+  patchChunk(T, 'lights_pars_begin', 'light.color = directionalLight.color;', 'light.color = directionalLight.color * PI;');
+  patchChunk(T, 'lights_pars_begin', 'light.color = pointLight.color;', 'light.color = pointLight.color * PI;');
+  patchChunk(T, 'lights_pars_begin', 'light.color = spotLight.color * spotAttenuation;', 'light.color = spotLight.color * spotAttenuation * PI;');
+  patchChunk(T, 'lights_pars_begin', 'vec3 irradiance = ambientLightColor;', 'vec3 irradiance = ambientLightColor * PI;');
+  patchChunk(T, 'lights_pars_begin', 'vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight );', 'vec3 irradiance = mix( hemiLight.groundColor, hemiLight.skyColor, hemiDiffuseWeight ) * PI;');
+  patchChunk(T, 'lights_pars_begin',
+    'float distanceFalloff = 1.0 / max( pow( lightDistance, decayExponent ), 0.01 );\n\tif ( cutoffDistance > 0.0 ) {\n\t\tdistanceFalloff *= pow2( saturate( 1.0 - pow4( lightDistance / cutoffDistance ) ) );\n\t}\n\treturn distanceFalloff;',
+    'if ( cutoffDistance > 0.0 && decayExponent > 0.0 ) return pow( saturate( - lightDistance / cutoffDistance + 1.0 ), decayExponent );\n\treturn 1.0;');
+  L.PointLight = wrap(T.PointLight, (O, a) => new O(a[0], a[1], a[2], a[3] === undefined ? SHIM.pointDecay : a[3]));
 
   // 3. Lambert
-  if (on.lambert) {
-    L.MeshLambertMaterial = wrap(T.MeshLambertMaterial, (O, a) => { const m = new O(...a); m.flatShading = false; return m; });
-    if (on.envCut !== false) patchChunk(T, 'lights_fragment_maps', '#if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG )', '#if defined( STANDARD ) || defined( NEXT_ENV_ALL )');
-  }
+  L.MeshLambertMaterial = wrap(T.MeshLambertMaterial, (O, a) => { const m = new O(...a); m.flatShading = false; return m; });
+  patchChunk(T, 'lights_fragment_maps', '#if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG )', '#if defined( STANDARD )');
 
   // 4. geometry defaults
-  if (on.geometry) for (const k in on.legacyGeo) {
-    const d = on.legacyGeo[k];
+  for (const k in SHIM.legacyGeo) {
+    const d = SHIM.legacyGeo[k];
     L[k] = wrap(T[k], (O, a) => { const b = a.slice(); for (let i = 0; i < d.length; i++) if (b[i] === undefined) b[i] = d[i]; return new O(...b); });
   }
 
   // 5. data textures
   L.DataTexture2DArray = T.DataArrayTexture;
   L.LuminanceFormat = T.RedFormat;
-  if (on.dataTexture) for (const k of ['DataTexture', 'DataTexture2DArray']) {
+  for (const k of ['DataTexture', 'DataTexture2DArray']) {
     L[k] = wrap(L[k], (O, a) => { const t = new O(...a); t.needsUpdate = true; return t; });
   }
 
   // 6. instanced meshes: r128's culling
-  if (on.instanced) {
+  {
     const P = T.InstancedMesh.prototype, ray0 = P.raycast, far = new T.Sphere(new T.Vector3(), Infinity);
     P.computeBoundingSphere = function () {
       const g = this.geometry;

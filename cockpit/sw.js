@@ -1,8 +1,9 @@
-const CACHE_NAME = "little-pilot-cockpit-v261";
+const CACHE_NAME = "little-pilot-cockpit-v262";
 const ASSETS = [
   "./",
   "./index.html",
   "./three.min.js",
+  "./three187.js",
   "./js/nozoom.js",
   "./GLTFLoader.js",
   "./models/airliner-delta.glb",

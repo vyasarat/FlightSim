@@ -31,6 +31,8 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v262: he will notice nothing (a second engine beside the game, switched off): every vehicle, city and mission is
+  as in v261.
 - v261: he notices nothing (a guard and tooling): New York looks as it did in v260, and the city never changes on his
   screen while he is driving or flying -- only behind the picker.
 - v260: he will drive slower down a New York street and name things on the pavement ("a bench!", "a fire thing");

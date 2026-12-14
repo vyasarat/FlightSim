@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The engine spike's picture arithmetic (cockpit/next/): how far apart are two sides' pictures of the same view?
+"""The new engine's picture arithmetic (scripts/next/next_renders.js): how far apart are two sides' pictures of the same view?
 
   python3 scripts/next/next_diff.py DIR [a=old] [b=eng] [--sheet]
 

@@ -8,7 +8,8 @@
 //
 // - It exists ONLY behind `?bench=1`: main.js injects this file on that param and on nothing else, and this file
 //   injects its vendored post-processing (js/vendor/three-r128/, three.js r128's own examples/js, MIT, CREDITS.md)
-//   only when the run reaches bloom. Without the param no byte of it is parsed. Like dad mode it is the parent's:
+//   only when the run reaches bloom (v262: on the game's own engine, r128, only -- on r187, index.html's engine
+//   switch, the bloom setting is left out and none of those files is fetched). Without the param no byte of it is parsed. Like dad mode it is the parent's:
 //   it shows TEXT (he cannot reach it, and the parent must be able to read the photo).
 // - It owns the frame while it runs (main.js hands it each rAF through window.__benchFrame), so the time is fixed:
 //   the game is stepped at BENCH.dt per frame and the input is scripted, so every setting sees the same frames
@@ -48,6 +49,7 @@ const BENCH = {
   quick: { pathS: 0.4, warm: 2, block: 4, blockSkip: 1, refreshFrames: 4, syncEvery: 5, capS: 60 },   // &quick=1: the harness
   vendor: ["CopyShader", "LuminosityHighPassShader", "EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass"],
   vendorDir: "js/vendor/three-r128/",
+  vendorRevision: "128",     // the three.js those files are written for; on another engine (index.html's engine switch) there is no bloom setting
   colours: { green: "#2fbf4f", amber: "#f0a020", red: "#e0483e", track: "#2a313b", bg: "#12161c", ink: "#f2f4f7", dim: "#9aa4b2" },
 };
 
@@ -145,7 +147,8 @@ function benchSettings() {
       apply() { bench.R.shadowMap.enabled = true; benchShadowSize(n); benchRecompile(); },
       undo() { bench.R.shadowMap.enabled = B.shadow; benchShadowSize(B.mapSize); benchRecompile(); } });
   }
-  S.push({ id: "bloom", name: "bloom ON", info: "UnrealBloomPass, half resolution", expect: { bloom: true },
+  // (v262) the vendored bloom is r128's own (js/vendor/three-r128/): on any other engine the setting is left out
+  if (THREE.REVISION === BENCH.vendorRevision) S.push({ id: "bloom", name: "bloom ON", info: "UnrealBloomPass, half resolution", expect: { bloom: true },
     apply() { benchBloom(true); }, undo() { benchBloom(false); } });
   if (B.tone !== THREE.ACESFilmicToneMapping) S.push({ id: "aces", name: "tone map ACES", info: "ACESFilmic (the base has none)", expect: { tone: THREE.ACESFilmicToneMapping },
     apply() { bench.R.toneMapping = THREE.ACESFilmicToneMapping; bench.R.toneMappingExposure = BENCH.toneExposure; benchRecompile(); },

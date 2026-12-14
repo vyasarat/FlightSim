@@ -149,6 +149,8 @@ async function orchestrate(file, shards) {
 const SWITCHES = {
   HARNESS_ONLY: { weak: true, why: "a subset of the modules" },
   HARNESS_TIER: { weak: v => v === "fast", why: "=fast: the fast tier (gate.js --run's), which leaves slow groups to the nightly" },
+  HARNESS_ENGINE: { weak: true, why: "=187: every page on three.js r187 (cockpit/three187.js) through the page's engine switch, not the engine the game ships on" },
+  HARNESS_STREAM: { weak: true, why: "=game: the engine's own draws served from a second generator (run_module.js), so r128 deals the game the numbers r187 does" },
   HARNESS_GL_FORCE: { weak: true, why: "puts the pixel and timing modules on the GPU" },
   HARNESS_CHROME_EXTRA: { weak: true, why: "unproved Chrome flags" },
   SHM_ONLY: { weak: true, why: "runs a subset of shuttle_mission_checks' sections" },

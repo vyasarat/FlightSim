@@ -1894,6 +1894,45 @@
     </svg>
   </button>
 </div>
+<!-- WORKING RULES: THE ENGINE SWITCH (v262). The game runs on three.js r128 (the two tags below: three.min.js and
+     GLTFLoader.js), and by default this script does NOTHING: the page is the page it was. A device that has been told
+     to (the key ENGINE_KEY set to ENGINE_NEW in localStorage; `?engine=new` sets it, `?engine=old` clears it) runs
+     the same game on three.js r187 instead: three187.js, ONE classic file that defines the same global THREE with
+     THREE.GLTFLoader, shimmed to behave as r128 does (scripts/next/build_three187.js builds it). No game file knows.
+     HOW: the two tags stay as they are. A parser hands every element it inserts to a MutationObserver before it
+     prepares a script, so on the new engine the first tag is pointed at three187.js (still a parser-blocking classic
+     script, in the same place, at the same time) and the second is made a no-op. No document.write, no module.
+     NEVER BROKEN: the new engine is refused where there is no WebGL2; and if three187.js did not load or did not
+     run (THREE is not r187 by the time the second tag arrives), the key is cleared and the page reloads on r128.
+     If the observer is not asked in time (an old browser), both tags simply run: r128, as ever.
+     It draws nothing from Math.random and adds nothing to the page he can see. -->
+<script>
+(function () {
+  var ENGINE_KEY = "lp.engine", ENGINE_NEW = "187", ENGINE_FILE = "three187.js";
+  var q = /[?&]engine=(new|old)(&|$)/.exec(location.search), want = q && q[1] === "new" ? ENGINE_NEW : null;
+  try {
+    if (q && q[1] === "new") localStorage.setItem(ENGINE_KEY, ENGINE_NEW);
+    if (q && q[1] === "old") localStorage.removeItem(ENGINE_KEY);
+    if (!q) want = localStorage.getItem(ENGINE_KEY);
+  } catch (e) {}
+  if (want !== ENGINE_NEW || typeof MutationObserver !== "function" || typeof WebGL2RenderingContext === "undefined") return;
+  function back() {   // the new engine did not come up: this device goes back to r128, now
+    try { localStorage.removeItem(ENGINE_KEY); } catch (e) {}
+    location.replace(location.pathname + location.search.replace(/([?&])engine=new(&|$)/, "$1engine=old$2") + location.hash);
+  }
+  var mo = new MutationObserver(function (recs) {
+    for (var i = 0; i < recs.length; i++) for (var j = 0; j < recs[i].addedNodes.length; j++) {
+      var n = recs[i].addedNodes[j], src = n.nodeName === "SCRIPT" ? n.getAttribute("src") : null;
+      if (src === "three.min.js") { n.onerror = back; n.setAttribute("src", ENGINE_FILE); }
+      else if (src === "GLTFLoader.js") {
+        mo.disconnect();
+        if (window.THREE && window.THREE.REVISION === ENGINE_NEW) n.setAttribute("type", "lp/engine-off"); else back();
+      }
+    }
+  });
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
 <script src="three.min.js"></script>
 <script src="js/nozoom.js"></script>
 <script src="GLTFLoader.js"></script>
