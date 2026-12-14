@@ -304,7 +304,7 @@ window.__lp = {
   feel, cameraPunch, cameraHitStop, cameraNod, updateFeel, shakeNow, speedLines, triggerExplosion,
   nozoom, NOZOOM,
   art, ART_LAYER, cities, citiesSettled, terrainMeshY, cityCovers, CITY,
-  artReady() { return (art.ready || art.failed) && citiesSettled(); },
+  artReady() { return (art.ready || art.failed) && citiesSettled() && (typeof lookCitySettled !== "function" || lookCitySettled()); },
   MODELS, modelStore, modelState, modelInstance, modelPrototype, modelsPreload,
   highway, HW, hwyNearest, hwySampleAt, hwyBuild, updateHighway, hwyTrafficNear, hwyKnockTraffic, hwyPlaceTraffic,
   hwyInCorridor, hwyCorridorDist, inCorridor, hwyBoreCut, hwyBoreCeiling, hwyBores,

@@ -83,7 +83,7 @@ const MODULES = {
   "corvette.js": ["corvette_checks", "slot_checks", "engine_sound_checks"],
   "highway.js": ["road_checks", "car_feel_checks"],
   "streets.js": ["city_checks", "road_checks", "solidity_checks", "corvette_checks", "london_drive_checks"],
-  "city.js": ["city_checks"], "citydata.js": ["city_checks", "solidity_checks"],
+  "city.js": ["city_checks", "lookcity_checks"], "citydata.js": ["city_checks", "solidity_checks"],
   "lights.js": ["lights_police_checks", "road_checks"], "police.js": ["lights_police_checks", "cybertruck_checks", "corvette_checks"],
   "vehiclekit.js": ["road_checks", "city_checks", "london_drive_checks"],
   "solids.js": ["solidity_checks", "corner_cam_checks"], "collision.js": ["solidity_checks"],
@@ -93,6 +93,7 @@ const MODULES = {
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks", "touch_reach_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks", "voice_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks", "voice_checks"],
+  "lookcity.js": ["lookcity_checks", "look_checks"],   // (v260) New York's look (live; ?look=old is the city as it was)
   "lookmat.js": ["lookmat_checks", "look_checks", "frame_budget_checks"],   // (v259) the look's materials, shadow and water (?look=new only; LM11: nothing of it without the param)
   "look.js": ["look_checks"],   // (v248) the art slice's switch, ?look=new: its own module (nothing of it runs without the param; LK5 proves that)
   "bench.js": ["bench_checks"],   // (v246) the parent's measuring page, ?bench=1: its own module (it runs only on that param)
@@ -211,6 +212,7 @@ const TUNE_MODULES = {
   "london.river": { add: ["london_thames_checks", "audit_london_checks", "london_race_checks"] },
   "london.drive": { add: ["london_drive_checks"] },
   vehicleColors: { partial: PICTURE },
+  lookCity: { add: ["lookcity_checks"] },   // (v260) TUNE.lookCity: New York's look, read by lookcity.js alone
   lookMat: { add: ["lookmat_checks", "look_checks"] },   // (v259) TUNE.lookMat: read by lookmat.js alone (?look=new)
   look: { add: ["look_checks"] },   // (v248) TUNE.look: the art slice's depth per phase, read by look.js alone (?look=new)
 };

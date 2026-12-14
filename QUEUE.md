@@ -118,6 +118,21 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- v260 (the New York look, live) review notes. FIRST: the look's building shader is never asked whether it linked on
+  the device -- if it failed the buildings would be undrawn and still solid. Give it the sea's guard (lookmat.js: a
+  test render before the swap, a check after the first real frame, the old city back on failure). Then, law: in his
+  game nothing calls artReady(), so inside the first 8 s the swap can land after he has left the picker (once);
+  the whole build and swap is one synchronous frame, untimed; a building falling rebuilds the shadow mesh for all of
+  New York in the bang's frame; the fade tube runs to state.x/y/z, so in a set-piece where he is elsewhere a tree
+  would not fade; lookcity.js:10 and city.js:181 still say "without the param none of this runs". Critic: the brick
+  tower's windows above the fifth floor have speckled, static-like edges and fine streaks close up (looks broken:
+  fix first of the picture notes); the city lost its bright red and orange roofs; striped awnings read a little like
+  kerbs; a kerb tree near the right turn in the corner frame; the bridge is still a blank brown box. Not rendered:
+  ANY traffic signal (before/after with a tree near it), the driving seat on a tree-lined street, the real HUD in
+  the city, portrait, the bridge close up, the brick tower in motion, night, a chase or race on these streets.
+- The v259 sea moved the nightly's pictures chase-canyon and approach-rings (baseline regenerated 2026-12-14, 958a8de);
+  ny-skyline-chase and ca-airport-chase moved 5.1, under the floor.
+
 - From the 2026-12-14 nightly (FAIL; server rolled back six releases to v252, then redeployed). (1) A look change that
   reaches his game must run the picture comparison (headless_test.js T-V, `HARNESS_ONLY=inline`) BEFORE it ships: map
   lookmat.js/lookcity.js/look.js/scene.js water and sky to it in `gate --run`, or make T-V its own FAST module.
