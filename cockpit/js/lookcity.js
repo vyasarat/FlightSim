@@ -1,5 +1,6 @@
 "use strict";
-// WORKING RULES -- THE NEW LOOK'S NEW YORK (v258; ART.md steps 2.5 and 2.8, behind `?look=new` and nothing else)
+// WORKING RULES -- NEW YORK'S LOOK (v260; ART.md steps 2.5 and 2.8). LIVE in his game (TUNE.lookCity.live) and under
+// `?look=new`; `?look=old` is the city as city.js alone draws it. (Where a line below says "behind the param": that.)
 //
 // The parent, 2026-12-13: the blank box buildings. Under the param New York's blocks are drawn from their own model,
 // `models/city-ny-look.glb`, made by the city generator (scripts/city/look_city.py: read its header for what is in

@@ -1,5 +1,5 @@
 "use strict";
-// NEW YORK'S NEW LOOK (v258; behind `?look=new`; cockpit/js/lookcity.js, the model by scripts/city/look_city.py).
+// NEW YORK'S LOOK (v260; live in his game, `?look=old` switches it off: LC1; cockpit/js/lookcity.js, the model by scripts/city/look_city.py).
 //   LC1  without the param nothing of it runs: lookCity is off, the look's file is never asked for, New York is drawn
 //        from models/city-ny.glb by city.js's own meshes, the sea's shader is the game's; and the city's own picture
 //        from the high spot (its buildings' pixels, in a 16 x 12 grid) and its draw calls are the build's before it
