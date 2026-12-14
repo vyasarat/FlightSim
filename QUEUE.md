@@ -118,10 +118,19 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
-- v255 (the picker's voice) law-review notes: the pending pick expires on vo.t, which stops while the page is hidden;
-  a failed decode is never retried; leave_matrix's voiceMine accepts any pick line, not the card's own; voCard's
-  voStop also clears a pending cheer (unreachable today); race-track cards are unvoiced. (The first-tap decode is
-  v256: decode at load, play a late name when ready while still on the picker.)
+- v256 (picker names decoded at load) law-review notes: a load-time decode that never calls back leaves pickBusy set, so
+  that name is silent for the session (v255 decoded live at first touch) -- give the load decode a time-out that hands
+  the file to the live context, and a check; a failed re-decode at the game's rate also counts in pickFails/vo.failed;
+  no check runs without OfflineAudioContext, or with a decodeAudioData that throws at once; a name waiting long on the
+  picker for the audio (not its decode) is said whenever the audio returns.
+
+- v255 (the picker's voice) law-review notes: leave_matrix's voiceMine accepts any pick line, not the card's own;
+  voCard's voStop also clears a pending cheer (unreachable today); race-track cards are unvoiced. (Done in v256: the
+  names decoded at load, a late name said when ready while still on the picker, the wait no longer on a clock that
+  stops while hidden, a failed decode tried once more.)
+- v256: decoding the picker's names with no touch is proven in headless Chrome only. On the iPad, check once that the
+  first card tapped after a cold launch speaks (if it ever does not, WebKit refused the load-time decoder and the
+  names fell back to decoding at the first touch, as v255).
 
 - v254 (art step 3, behind ?look=new) review notes, for step 4 or before dusk reaches him. Render-critic: at dusk the
   whites clip to flat white (terminal, hangars, signal poles, barriers, trucks); the dusk horizon's orange band has a

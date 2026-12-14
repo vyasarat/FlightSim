@@ -31,6 +31,29 @@ tower stands on about one roof in four (an instance of its own); past 140 m a bu
 the same roof; the shadows are one draw and the dressing is drawn only near the camera (frame: at most +20 draw
 calls and +145k triangles over the city as it ships). The dressing dissolves round the line from the camera to his car. Without the param nothing
 changes. Checks: `scripts/lookcity_checks.js` (LC1-LC9). Pictures: `node scripts/lookcity_renders.js`.
+## v256 (2026-12-13): the picker's names are ready before his first touch
+
+The parent: "Don't leave the silent-first-tap risk to chance. The picker names are tiny: download and decode all of them
+while the game is loading, before his first touch, so the only thing waiting on the touch is permission to play. Keep
+them in the service worker's cache so later launches have them instantly. If a name still isn't ready when he taps, play
+it as soon as it is, as long as he's still on the picker, instead of dropping it after a second." Until now the 23
+names were downloaded as the page loaded but only decoded at his first touch, and a name not ready within a second of
+its tap was dropped, so his very first tap could be silent. Now all 23 are downloaded and decoded while the game loads,
+with no touch, in a small decoder of their own (an `OfflineAudioContext`: it makes no sound, so the iPad needs no
+touch for it); the game's own audio is made and switched on by his first touch exactly as before, for every other
+sound. If the iPad's audio then runs at another rate than the names were decoded at, each is decoded once more in the
+background (till then the first decode plays). The files were already in the service worker's cache and asked for at
+exactly the cached address, so every launch after the first has them at once; a check now holds that. A name not ready
+at his tap is said the frame it is, with no time limit, as long as a picker screen is still up; once the game has
+started it is dropped, so a name never arrives late over the game. On his very first touch a name that is decoded and
+waiting only for the audio to be allowed to play is said over the start (within `TUNE.voice.pickUnlock`, 1 s). The
+newest tap still wins (one waits at most), a decode that fails is tried once more and then left, and the page hidden
+drops whatever waits (v255's review notes: the wait ran on a clock that stops while hidden; no retry). `pickLate` is
+gone. Checks (voice VP7-VP14, each red on v255 first but the cache one, which v255 already met): decoded before any
+touch; a held-back name said 3 s on while the picker is up; never said once he has left; two taps, only the newest;
+the cache and the address; the first touch; the retry; the second decode at the audio's rate. Proven in headless
+Chrome; on a real iPad the decode-without-a-touch is reasoned (WebKit decodes without a gesture; where it has no
+such decoder the names decode at his first touch, as in v255), not measured.
 
 ## Tooling (2026-12-13, no game change, no cache bump): the test lock
 
