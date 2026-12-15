@@ -206,6 +206,50 @@ function updateCloudWhoosh(dt) {
 // will hit terrain, water or a structure within crashWarnTime at its current
 // velocity. Silent on a proper approach over the runway (that's a landing).
 const warnP = { x: 0, y: 0, z: 0 };
+// "Structure ahead": is any point of his path over the next crashWarnTime (one every 0.4 s) inside a solid that is
+// there, its box and 3 m? As it was asked until v263, a walk of the whole registry for every point (kept: the
+// reference perf_checks holds the fast one to, and the fallback past 30 points).
+function crashWarnStructureEach(vx, vy, vz) {
+  let warn = false;
+  for (let t = 0.4; t <= TUNE.crashWarnTime && !warn; t += 0.4) {
+    warnP.x = state.x + vx * t; warnP.y = state.y + vy * t; warnP.z = state.z + vz * t;
+    forEachSolid(b => {
+      if (warn || isSolidHidden(b)) return;
+      if (warnP.x > b.x - b.hw - 3 && warnP.x < b.x + b.hw + 3 &&
+          warnP.z > b.z - b.hd - 3 && warnP.z < b.z + b.hd + 3 &&
+          warnP.y > b.y0 - 3 && warnP.y < b.y1 + 3) warn = true;
+    }, warnP.x, warnP.z, 4);
+  }
+  return warn;
+}
+// (v263) The same question in ONE walk (solids.js forEachSolidNear): a record whose box (and 3 m) the points' own box
+// does not touch is passed at once; else each point is asked exactly as above, where its own walk would have reached
+// the record, and only a record a point is inside is asked whether it is hidden. The answer is the same one, always
+// (it is a yes or a no, and no question in it changes anything): a fifth of the work in the frame's dearest loop.
+const warnXs = new Float64Array(32), warnYs = new Float64Array(32), warnZs = new Float64Array(32);
+let crashWarnEach = false;   // (the bench page's row: the walk as it was)
+function crashWarnStructure(vx, vy, vz) {
+  if (!TUNE.perf.on || !TUNE.perf.warnOneWalk || crashWarnEach) return crashWarnStructureEach(vx, vy, vz);
+  let n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let t = 0.4; t <= TUNE.crashWarnTime; t += 0.4) {
+    if (n >= 30) return crashWarnStructureEach(vx, vy, vz);
+    const x = state.x + vx * t, y = state.y + vy * t, z = state.z + vz * t;
+    warnXs[n] = x; warnYs[n] = y; warnZs[n] = z; n++;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  let hit = false;
+  forEachSolidNear(b => {
+    if (hit) return;
+    if (!(x1 > b.x - b.hw - 3 && x0 < b.x + b.hw + 3 && z1 > b.z - b.hd - 3 && z0 < b.z + b.hd + 3 && y1 > b.y0 - 3 && y0 < b.y1 + 3)) return;
+    const mask = solidNearMask;
+    for (let i = 0; i < n; i++) {
+      if ((mask >> i & 1) && warnXs[i] > b.x - b.hw - 3 && warnXs[i] < b.x + b.hw + 3 &&
+          warnZs[i] > b.z - b.hd - 3 && warnZs[i] < b.z + b.hd + 3 &&
+          warnYs[i] > b.y0 - 3 && warnYs[i] < b.y1 + 3) { if (!isSolidHidden(b)) hit = true; return; }
+    }
+  }, warnXs, warnZs, n, 4);
+  return hit;
+}
 function updateCrashWarning(dt) {
   let warn = false;
   // Over the demolition block the alarm stays quiet: flying straight at those towers
@@ -249,17 +293,7 @@ function updateCrashWarning(dt) {
         }
       }
       // structure ahead
-      if (!warn) {
-        for (let t = 0.4; t <= TUNE.crashWarnTime && !warn; t += 0.4) {
-          warnP.x = state.x + vx * t; warnP.y = state.y + vy * t; warnP.z = state.z + vz * t;
-          forEachSolid(b => {
-            if (warn || isSolidHidden(b)) return;
-            if (warnP.x > b.x - b.hw - 3 && warnP.x < b.x + b.hw + 3 &&
-                warnP.z > b.z - b.hd - 3 && warnP.z < b.z + b.hd + 3 &&
-                warnP.y > b.y0 - 3 && warnP.y < b.y1 + 3) warn = true;
-          }, warnP.x, warnP.z, 4);
-        }
-      }
+      if (!warn) warn = crashWarnStructure(vx, vy, vz);
     }
   }
   if (warn !== state.alarmOn) {
@@ -539,6 +573,7 @@ function frameControls(tail) {
 
 function update(dt) {
   frameCount++;
+  if (typeof PERF !== "undefined") PERF.idle();   // (v263) no draw is under way: a batch's originals answer every question again, whatever became of the last draw (perf.js)
   missionScreenTick();   // (v238) the shuttle's mission cards come up full once the tap rule's frames have passed (input.js)
   state.gameT += dt;   // (v203) the game's own clock: every bob and pulse times off it
   // (v245) Mission Control's voice (voice.js): first, on every frame of every path below -- the picker's hold, a bang,
