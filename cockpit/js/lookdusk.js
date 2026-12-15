@@ -71,8 +71,8 @@ if (LOOK.isNew) {
   const C = THREE.ShaderChunk, f = v => (+v).toFixed(4);
   C.fog_pars_vertex += "\n#ifdef USE_FOG\n  varying vec2 lkFogDir;\n#endif\n";
   C.fog_vertex += "\n#ifdef USE_FOG\n  lkFogDir = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xz;\n#endif\n";
-  C.fog_pars_fragment += "\n#ifdef USE_FOG\n  varying vec2 lkFogDir;\n" + LK_ATMO_GLSL + "\n#endif\n";
-  C.fog_fragment = C.fog_fragment.replace("fogColor, fogFactor", `lkGlow( fogColor, lkFogDir, ${f(TUNE.dusk.fog.h)}, lkAtmo.w ), fogFactor`);
+  C.fog_pars_fragment += "\n#ifdef USE_FOG\n  varying vec2 lkFogDir;\n" + LK_ATMO_GLSL + "\n#endif\n#ifndef LK_FOG_CAP\n#define LK_FOG_CAP 1.0\n#endif\n";   // LK_FOG_CAP: a material's own most haze (the city's buildings: a far skyline is a shape in the haze, never gone)
+  C.fog_fragment = C.fog_fragment.replace("fogColor, fogFactor", `lkGlow( fogColor, lkFogDir, ${f(TUNE.dusk.fog.h)}, lkAtmo.w ), fogFactor * LK_FOG_CAP`);
   for (const k of Object.keys(THREE.ShaderLib)) { const U = THREE.ShaderLib[k].uniforms; if (U && U.fogColor) U.lkAtmo = lookAtmo.u; }
   THREE.UniformsLib.fog.lkAtmo = lookAtmo.u;
 }
@@ -86,6 +86,13 @@ function lookDuskFog(sf) {
   const A = lookAtmo.u.value, hx = sunDir.x, hz = sunDir.z, hl = Math.hypot(hx, hz) || 1;
   A[0] = hx / hl; A[1] = hz / hl; A[2] = dEnv ? 0 : w; A[3] = D.fog.warm;
   if (typeof cirrus !== "undefined") cirrus.material.color.setHex(0xffffff).lerp(lookAtmo.c.setHex(D.cirrus), w);
+}
+
+// (landmarks.js cullLandmarks, under the param) THE FAR SKYLINE: New York itself (its one merged far mesh: one draw) is
+// drawn from `skylineFar`, well past the haze's end, and its buildings never take more than `cityCap` of the haze
+// (LK_FOG_CAP): from the runway's approach the city is a violet shape on the afterglow with its windows lit.
+function lookDuskCullR2(L, maxD2) {
+  return TUNE.dusk.on && typeof cities !== "undefined" && cities.ny && L.g === cities.ny.group ? Math.max(maxD2, TUNE.dusk.fog.skylineFar * TUNE.dusk.fog.skylineFar) : maxD2;
 }
 
 // 3. THE CITY'S WINDOWS AND GLASS AT DUSK (lookcity.js's shader, `#define LC_DUSK`: under the param only). The macros
@@ -390,6 +397,38 @@ function lookDuskStreetLamps(roads) {
   lookAtmo.near.push([posts, posts.geometry.boundingSphere, K.postFar], [glow, glow.geometry.boundingSphere, K.far]);
 }
 
+// 8a. THE LAND ROUND NEW YORK. From the air at dusk open land is not an empty dark field: it is sprinkled with the
+//     lamps of lanes and yards. Over the land within `box` (never the airfield, the city, the water, a steep slope, a
+//     landmark's ground or anything solid), a grid of `cell` m: hamlets by a slow hash, and inside one the lamps stand
+//     in rows (every `lane`th row or column: a lane), each a thin post (one merged mesh: drawn, air, like the street
+//     lamps) with its glow and the pool at its foot (one Points). No draw from the random stream: a hash of the cell.
+function lookDuskLandLamps() {
+  const K = TUNE.dusk.land, acc = { pos: [], nor: [], col: [] }, pts = [];
+  const hash = (i, j, k) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const cb = typeof cities !== "undefined" && cities.ny && cities.ny.data ? cities.ny.data.bounds : null;
+  for (let i = Math.ceil(K.box[0] / K.cell); i * K.cell <= K.box[2]; i++) for (let j = Math.ceil(K.box[1] / K.cell); j * K.cell <= K.box[3]; j++) {
+    const ham = hash(Math.floor(i * K.cell / K.hamlet), Math.floor(j * K.cell / K.hamlet), 1) < K.hamletShare;
+    const lane = i % K.lane === 0 || j % K.lane === 0;
+    if (hash(i, j, 2) > (ham ? (lane ? K.share[2] : K.share[1]) : K.share[0])) continue;
+    const x = (i + (hash(i, j, 3) - 0.5) * 0.5) * K.cell, z = (j + (hash(i, j, 4) - 0.5) * 0.5) * K.cell;
+    if (Math.abs(x) < K.airfield[0] && Math.abs(z - AIRPORTS[0].cz) < K.airfield[1]) continue;
+    if (cb && x > cb[0] - K.clear && x < cb[2] + K.clear && z > cb[1] - K.clear && z < cb[3] + K.clear) continue;
+    const h = terrainEff(x, z);
+    if (h < seaLevelAt(x, z) + 0.6 || Math.abs(terrainEff(x + 8, z) - h) > 2.2 || Math.abs(terrainEff(x, z + 8) - h) > 2.2) continue;
+    let bad = false;
+    for (const L of ROUTE_LANDMARKS) if (L.name !== "skyline" && Math.hypot(L.x - x, L.z - z) < K.landmark) { bad = true; break; }
+    if (bad || solidCol(x, z, h - 1, h + 14, K.solid, SOLID.ALL)) continue;
+    const c = hash(i, j, 5) < K.whiteShare ? K.white : K.lamp, sz = K.lampSize * (0.75 + 0.5 * hash(i, j, 6));
+    lookDuskBox(acc, K.post, K.h, K.post, x, h + K.h / 2, z, K.iron);
+    lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, z, K.iron);
+    pts.push([x, h + K.h - 0.3, z, c, sz], [x, h + 0.9, z, K.pool, K.poolSize]);
+  }
+  if (!pts.length) return;
+  const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  scene.add(posts);
+  lookDuskGlows(scene, pts);
+}
+
 // 8b. NEW YORK'S ROOFS. One Points for the city (drawn from within `far` of it), from citydata.js's own buildings:
 //     a red beacon on every building of `beaconFrom` m or more (and on each setback of the tallest); on the lower
 //     roofs a bulkhead lamp by the roof door (`lampShare` of them: it is what shows the water tower and the vents
@@ -628,7 +667,7 @@ function lookDuskFrame() {
   if (S.built && !S.cityLamps && typeof streets !== "undefined" && streets.cities && streets.cities.ny && streets.cities.ny.roads && streets.cities.ny.roads.length
       && (typeof lookCity === "undefined" || lookCity.state !== "loading")) {
     S.cityLamps = true;
-    vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); if (typeof cities !== "undefined" && cities.ny && cities.ny.ready && cities.ny.base) lookDuskRoofs(cities.ny); });
+    vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); lookDuskLandLamps(); if (typeof cities !== "undefined" && cities.ny && cities.ny.ready && cities.ny.base) lookDuskRoofs(cities.ny); });
   }
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = w;

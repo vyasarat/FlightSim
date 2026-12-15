@@ -124,6 +124,7 @@ async function side(browser, name, views, rows) {
       if (process.argv.includes("--breakdown")) await pg.evaluate(() => { window.__duskBreak = true; });
       r = await pg.evaluate(([d, v]) => duskMeasure(d, v), [DRAWS, view]);
       r.at = s.at; r.cam = s.cam;
+      if (arg("eval", "")) console.log("EVAL " + view + "-" + name + ": " + JSON.stringify(await pg.evaluate(arg("eval", ""))));
     } catch (e) { r = { err: String(e.message).slice(0, 400) }; }
     const base = path.join(OUT, `${view}-${name}`);
     const tag = await pg.addStyleTag({ content: "body > *:not(#gl), body > *:not(#gl) * { visibility: hidden !important; opacity: 0 !important; transition: none !important; animation: none !important; }" });
