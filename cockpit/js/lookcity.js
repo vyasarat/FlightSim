@@ -367,7 +367,7 @@ function lcBuild(c, sets) {
   const counts = D.types.map(() => 0);
   D.buildings.forEach(b => { counts[b[0]]++; });
   const mat = lcMaterial(), farMat = lcMaterial({ LC_MERGED: "" }), decoMat = lcMaterial({ LC_FADE: "" });
-  if (LOOK.isNew) mat.defines.LK_FOG_CAP = farMat.defines.LK_FOG_CAP = TUNE.dusk.fog.cityCap.toFixed(3);   // (lookdusk.js) the far skyline stays a shape in the haze
+  if (LOOK.isNew) mat.defines.LK_FOG_CAP = farMat.defines.LK_FOG_CAP = "mix( 1.0, " + TUNE.dusk.fog.cityCap.toFixed(3) + ", lkAtmo.z )";   // (lookdusk.js) the far skyline stays a shape in the haze
   const near = [], farI = [], first = [], nvar = [], tris = [], lod = [];
   const SH_IN = 0.5, shLocal = [], old = c.near;
   const shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthFunc: THREE.NeverDepth, side: THREE.DoubleSide });

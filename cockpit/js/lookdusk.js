@@ -121,7 +121,7 @@ function lookDuskCloudGLSL() {
 // drawn from `skylineFar`, well past the haze's end, and its buildings never take more than `cityCap` of the haze
 // (LK_FOG_CAP): from the runway's approach the city is a violet shape on the afterglow with its windows lit.
 function lookDuskCullR2(L, maxD2) {
-  if (!TUNE.dusk.on) return maxD2;
+  if (!TUNE.dusk.on || lookAtmo.w < 0.5) return maxD2;   // at dusk only: by day and at night the day's own radius
   const F = TUNE.dusk.fog;
   if (typeof cities !== "undefined" && cities.ny && L.g === cities.ny.group) return Math.max(maxD2, F.skylineFar * F.skylineFar);
   // every other landmark: not drawn once the haze has all but taken it (`landmarkFar`: about 95% hazed) -- the day's
@@ -568,6 +568,19 @@ function lookDuskLandLamps() {
     lookDuskBox(acc, K.post, K.h, K.post, x, h + K.h / 2, z, K.iron);
     lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, z, K.iron);
     pts.push([x, h + K.h - 0.3, z, c, sz], [x, h + 0.9, z, K.pool, K.poolSize]);
+  }
+  // the airfield's sea wall: a row of lamps along the shore he crosses on the approach (never on his own line)
+  const S = K.shore, z0 = AIRPORTS[0].cz + TUNE.runwayLength / 2 + 40;
+  for (let x = -S.half; x <= S.half; x += S.every) {
+    if (Math.abs(x) < S.clear) continue;
+    let z = z0;
+    while (z < z0 + 600 && terrainEff(x, z) > seaLevelAt(x, z) + 0.5) z += 4;
+    if (z <= z0 + 8 || z >= z0 + 600) continue;
+    const lz = z - S.inland, h = terrainEff(x, lz);
+    if (solidCol(x, lz, h - 1, h + 14, K.solid, SOLID.ALL)) continue;
+    lookDuskBox(acc, K.post, K.h, K.post, x, h + K.h / 2, lz, K.iron);
+    lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, lz, K.iron);
+    pts.push([x, h + K.h - 0.3, lz, S.lamp, S.lampSize], [x, h + 0.9, lz, K.pool, K.poolSize]);
   }
   if (!pts.length) return;
   const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true }));
