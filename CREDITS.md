@@ -14,6 +14,17 @@ authors; the licence text ships beside them as `LICENSE`. Loaded only by the par
 
 `cockpit/three.min.js` and `cockpit/GLTFLoader.js`: three.js r128, MIT licence, copyright 2010-2021 three.js authors.
 
+## three.js r187, the second engine (v262)
+
+`cockpit/three187.js`: three.js r187 (`three@0.187.0` on npm) and its `GLTFLoader` (with the `BufferGeometryUtils`
+and `SkeletonUtils` it imports), bundled and minified into one classic script by `scripts/next/build_three187.js`
+from the unchanged copies under `cockpit/look/vendor/three/`, together with this project's own r128 shim
+(`scripts/next/three187_shim.js`). Two build-time changes to three's source, both named in the build script: its
+ids come from a generator of its own instead of `Math.random`. MIT licence, copyright 2010-2026 three.js authors,
+https://threejs.org; the whole licence text is the header of the built file, and ships beside the sources as
+`cockpit/look/vendor/three/LICENSE`. Loaded only on a device switched to it (`cockpit/index.html`, the engine
+switch); the bundler (esbuild, MIT) runs at build time only and nothing of it ships.
+
 ## The showpiece (`cockpit/look/`)
 
 A separate page the game neither loads nor links to.

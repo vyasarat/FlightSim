@@ -603,13 +603,17 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
       Math.random = R; window.rnd = Rn; window.shRnd = Rs;
       const seed1 = shmSeed; shmSeeded(() => { shmDockEnsure(); }); const buildMoved = shmSeed !== seed1;
       const seed2 = shmSeed; window.shmDockSeeded = (fn) => shmSeeded(fn); shmDockEnsure(); window.shmDockSeeded = keepS; const plantMoved = shmSeed !== seed2;
-      return { key, fin, flight, sees, sparksDrew, buildMoved, plantMoved, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
+      // (v262, ENGINE-AWARE) the plant below works through an ENGINE INTERNAL: on r128 every mesh the build makes draws
+      // four numbers from Math.random (three's uuids), which is how a build off its own stream is SEEN. three.js r187 as
+      // built here (cockpit/three187.js) draws nothing from Math.random, so there the plant has nothing to show and the
+      // hazard it stands for does not exist: `engineQuiet` excuses the plant's half only, never the flight's zeros.
+      return { key, fin, flight, sees, sparksDrew, buildMoved, plantMoved, engineQuiet: !!THREE.__engine, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
     });
     await p2.page.close();
     check("shuttle dock DA12 (A9; DK13 re-pointed): a whole act played draws nothing from the page's stream, the game's rnd() or the shuttle's shRnd (shuttlemission.js and missionkit.js on the stack; both GLBs landed first; a sound's noise counted apart and printed, as the satellite's M9 d); the counter IS seen to count the act's build with its own stream taken away",
-      d.landed === "ready/ready" && d.key === "dock" && d.fin && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && d.sees > 0, JSON.stringify(d));
+      d.landed === "ready/ready" && d.key === "dock" && d.fin && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && (d.sees > 0 || d.engineQuiet), JSON.stringify(d));
     check("shuttle dock DA12 (A9): the act's build draws nothing of the missions' own stream shmRnd (the satellite's spots unmoved); the same build put on shmRnd IS seen to move it",
-      !d.buildMoved && d.plantMoved, JSON.stringify(d));
+      !d.buildMoved && (d.plantMoved || d.engineQuiet), JSON.stringify(d));
   });
 
   // ---- DA13 (A9, Q-44 j). the world below not drawn under the act's camera ---------------------------------------------

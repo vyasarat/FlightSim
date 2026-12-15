@@ -35,6 +35,13 @@ const W = 1180, H = 760;
 
 const MIME = { ".js": "application/javascript", ".html": "text/html", ".json": "application/json", ".css": "text/css", ".png": "image/png" };
 
+// HARNESS_ENGINE=187 (v262; a WEAKENING switch, harness_shards.js SWITCHES: never a shipping or nightly run): every
+// NAVIGATION to the game's page that does not name an engine itself is redirected to the same address with
+// `engine=new`, so the page's own engine switch (cockpit/index.html) loads three.js r187 (cockpit/three187.js) --
+// every page of every module, tool and render that this server serves, through the same door a device would use.
+// Only navigations: a service worker's precache of ./index.html gets the page itself, never a redirect.
+const HARNESS_ENGINE = process.env.HARNESS_ENGINE || "";
+if (HARNESS_ENGINE && HARNESS_ENGINE !== "187") throw new Error(`HARNESS_ENGINE=${HARNESS_ENGINE}: only 187 (three.js r187, cockpit/three187.js); unset, the game's own engine`);
 function serve(root = ROOT, port = PORT) {
   const realRoot = fs.realpathSync(root);
   const contained = f => {
@@ -50,6 +57,10 @@ function serve(root = ROOT, port = PORT) {
       p = decodeURIComponent(req.url.split("?")[0]);
       if (p.includes("\0") || p.includes("\\")) return end(400);
     } catch (_) { return end(400); }
+    if (HARNESS_ENGINE && req.headers["sec-fetch-mode"] === "navigate" && /^\/cockpit\/(index\.html)?$/.test(p) && !/[?&]engine=/.test(req.url)) {
+      res.writeHead(302, { Location: req.url + (req.url.includes("?") ? "&" : "?") + "engine=new", "Cache-Control": "no-store", "Content-Length": "0" });
+      return res.end();
+    }
     if (p.endsWith("/")) p += "index.html";
     const f = path.resolve(realRoot, "." + p);
     if (!contained(f)) return end(403);

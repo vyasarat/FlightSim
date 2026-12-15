@@ -196,7 +196,9 @@ function lmMats() {
     });
   });
   const e = scene.environment;
-  o.env = e ? { mapping: e.mapping, pmrem: e.mapping === THREE.CubeUVReflectionMapping } : null;
+  // (v262, ENGINE-AWARE) what a PMREM map IS is the engine's own: r128's is a CubeUV atlas (that mapping), r187's a
+  // prefiltered cube with mips (PMREMGenerator rewritten) -- there, the map must be the one lookMat's generator made
+  o.env = e ? { mapping: e.mapping, pmrem: THREE.REVISION === "128" ? e.mapping === THREE.CubeUVReflectionMapping : !!(lookMat.pmrem && lookMat.envRT && e === lookMat.envRT.texture) } : null;
   return o;
 }
 // his vehicle alone against what is behind it (lookPlane), its shadow left out of the count: a body hidden casts

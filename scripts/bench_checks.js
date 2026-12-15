@@ -110,22 +110,28 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
       final: b.final, gameCanvas: renderer.domElement.style.display !== "none" && document.body.contains(renderer.domElement),
       stray: document.getElementById("benchGl") ? 1 : 0,
       vendorTags: document.querySelectorAll('script[data-bench="vendor"]').length, composer: typeof THREE.EffectComposer, bloom: typeof THREE.UnrealBloomPass,
+      rev: THREE.REVISION,
     };
   });
-  const want = EXPECT_IDS(out ? out.dpr : 1);
+  // (v262, ENGINE-AWARE) the bloom setting is three.js r128's own vendored pass (cockpit/js/vendor/three-r128/): on
+  // another engine (HARNESS_ENGINE=187) bench.js leaves that setting out, and here its row, its files and its BN2 line
+  // are not expected -- everything else is asked as on r128.
+  const r128 = !out || out.rev === "128";
+  const want = EXPECT_IDS(out ? out.dpr : 1).filter(id => r128 || id !== "bloom");
   const errs = errors.filter(e => !/flatShading/.test(e));
   const ran = !!out && out.done && !out.error && out.quick && JSON.stringify(out.ids) === JSON.stringify(want) &&
     out.results.length === want.length && out.results.every((r, i) => r.id === want[i] && r.segs.length === 3 && r.segs.every(s => s.frames > 0 && s.calls > 0));
   check("BN1: ?bench=1&quick=1 runs every setting to the result screen -- no throw, no page error, each measured at 1x, 2x and 4x",
     ran && !errs.length, JSON.stringify({ finished, error: out && out.error, ids: out && out.ids, want, errs: errs.slice(0, 4), segs: out && out.results.map(r => r.id + ":" + r.segs.map(s => s.frames + "/" + s.calls).join(",")) }));
   check("BN1: the vendored post-processing (three.js r128's examples/js) is loaded for the bloom setting and not before",
-    !!before && before.composer === "undefined" && before.vendorTags === 0 && !!out && out.vendorTags === 6 && out.composer === "function" && out.bloom === "function",
+    !!before && before.composer === "undefined" && before.vendorTags === 0 && !!out && (r128 ? out.vendorTags === 6 && out.composer === "function" && out.bloom === "function" : out.vendorTags === 0 && out.composer === "undefined"),
     JSON.stringify({ before, after: out && { tags: out.vendorTags, composer: out.composer, bloom: out.bloom } }));
 
   // ---- BN2: every setting really applied -------------------------------------------------------------------------------
   const byKind = { "pixel ratio": /^(base|px)/, "log depth (a rebuilt renderer)": /^logOff$/, "shadows (the map's own size, or none)": /^sh/, "bloom (the pass, at half resolution)": /^bloom$/,
     "tone mapping (the constant)": /^(aces|toneNone)$/, "props (instanced: an InstancedMesh a shape; merged: a plain mesh a shape; the same props)": /^props/ };
   for (const [kind, re] of Object.entries(byKind)) {
+    if (!r128 && /^bloom/.test(kind)) { console.log(`SKIP  bench_checks: BN2 ${kind} -- three.js r${out.rev}: the bloom is r128's own, bench.js leaves the setting out`); continue; }
     const rs = out ? out.results.filter(r => re.test(r.id)) : [];
     const bad = rs.map(r => ({ id: r.id, bad: judgeProbe(r, out.base, out.dpr) })).filter(x => x.bad.length);
     check(`BN2: ${kind} is really applied, read off the renderer and the scene on the setting's first measured frame`,

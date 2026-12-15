@@ -10,6 +10,23 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v262 (2026-12-14): a second engine sits beside the game, switched off
+
+Nothing he will see, and nothing changes: his game loads the same two engine files in the same order and plays as it
+did in v261. What is new is a way to try a newer engine without touching his game. The whole game can now run,
+unedited, on three.js r187 (today's is r128, from 2021) -- the first step towards the new look, which needs it. The
+new engine is one extra file (`cockpit/three187.js`, 0.8 MB, cached for offline with the rest) that only a device
+told to will load: open the game once with `?engine=new` and that browser stays on it; `?engine=old` puts it back.
+If the new engine cannot start on a device (no WebGL2, or the file did not load or run), the page clears the
+setting and reloads on today's engine by itself. On the new engine the game is made to look and behave as it does
+today (colours, light, the shapes' roundness, the cities' roads); the differences that remain are small and listed
+in `scripts/next/three187_shim.js`. The file is built from the vendored r187 by `scripts/next/build_three187.js`,
+and the gate refuses a copy that is not what its sources build. The new engine also stops drawing from the game's
+shared random numbers (it has its own for its ids), so on it one mesh more or less no longer moves the traffic.
+For the harness: `HARNESS_ENGINE=187` runs any module, or the whole fast tier (`gate.js --run --all`), on the new
+engine; such a run is a measurement and never a shipping verdict, and the nightly unsets it. The parent's
+measuring page (`?bench=1`) leaves its bloom setting out on the new engine (that bloom is r128's own).
+
 ## v261 (2026-12-14): New York's new buildings can never be an invisible wall; the city never changes under him
 
 Nothing he will see. v260's buildings are drawn by their own shader, and nothing asked whether that shader works

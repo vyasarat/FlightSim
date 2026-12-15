@@ -34,6 +34,8 @@ require("./testlock.js").acquire("run_module " + process.argv.slice(2).join(" ")
   if (gl !== "swiftshader") console.log(`INFO  GL: ${gl} (HARNESS_GL)`);
   // (2026-12-12) HARNESS_TIER=fast: the module's fast tier (harness_tiers.js), as gate.js --run runs it
   if (require("./harness_tiers.js").tier() === "fast") console.log("INFO  tier: FAST (HARNESS_TIER=fast) -- the groups it leaves to the nightly print SKIP lines");
+  if (process.env.HARNESS_ENGINE) console.log(`INFO  engine: three.js r${process.env.HARNESS_ENGINE} (HARNESS_ENGINE) -- NOT the engine the game ships on; never a shipping verdict`);
+  if (process.env.HARNESS_STREAM) console.log(`INFO  stream: ${process.env.HARNESS_STREAM} (HARNESS_STREAM) -- the engine's draws apart; never a shipping verdict`);
   const port = +(process.env.PORT || 8191), srv = serve(root, port), browser = await launch(gl);
   // (SPEED, step A) HARNESS_PROFILE=1: where the wall clock goes (harness_profile.js); nothing the module sees changes
   const PROF = process.env.HARNESS_PROFILE ? require("./harness_profile.js") : null, prof = PROF && PROF.makeProfile();
@@ -61,6 +63,18 @@ require("./testlock.js").acquire("run_module " + process.argv.slice(2).join(" ")
       let seed = s0;
       Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     }, process.env.SEED ? (0x2F6E2B1 ^ (+process.env.SEED * 2654435761)) >>> 0 : 0x2F6E2B1);
+    // (v262) HARNESS_STREAM=game, for telling a stream difference from an engine difference: a draw whose caller is the
+    // engine's own file is served from a second generator, so r128 (which draws four numbers per object from the page's
+    // Math.random) deals the game exactly the numbers r187 does (cockpit/three187.js draws none). A check that fails on
+    // r187 and fails the same way on r128 under this switch failed on the NUMBERS, not on the engine.
+    if (process.env.HARNESS_STREAM === "game") await ctx.addInitScript(() => {
+      let seedE = 0x51ED270B;
+      const game = Math.random, NL = String.fromCharCode(10), ENGINE = /\/(three\.min|GLTFLoader|three187)\.js/;
+      Math.random = function () {
+        if (ENGINE.test(new Error().stack.split(NL)[2] || "")) { seedE = (seedE * 1664525 + 1013904223) >>> 0; return seedE / 4294967296; }
+        return game();
+      };
+    });
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", e => errors.push("pageerror: " + e.message));
@@ -71,6 +85,8 @@ require("./testlock.js").acquire("run_module " + process.argv.slice(2).join(" ")
     await page.waitForFunction(() => !!window.__lp, null, { timeout: 60000 });
     await page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 60000 });
     await page.evaluate(() => window.__lp.api.skipScreens());
+    // (v262) HARNESS_ENGINE=187 (polish_check.js serve()): a page that came up on another engine is no evidence of r187
+    if (process.env.HARNESS_ENGINE) { const rev = await page.evaluate(() => THREE.REVISION); if (rev !== process.env.HARNESS_ENGINE) throw new Error(`HARNESS_ENGINE=${process.env.HARNESS_ENGINE}, and the page runs three.js r${rev}`); }
     return { ctx, page, errors };
   }
   let pass = 0, fail = 0;

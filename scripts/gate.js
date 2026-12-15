@@ -1185,6 +1185,43 @@ const TIERS = require("./harness_tiers.js");
   for (const [label, ok] of cases) if (!ok) fail("gate", `gate 22: ${label} -- the tiers' reader went blind`);
 }
 
+// ---------- 23. the new engine's file is what its inputs build, and its harness switch can never ship (v262) ----------
+// cockpit/three187.js (three.js r187 behind the r128 shim; index.html's engine switch loads it on a device told to)
+// is a BUILT file: scripts/next/build_three187.js names in its header a hash of every input and a hash of its own
+// body. A hand edit, a change to the shim or to the vendored three without a rebuild, or another esbuild, is found
+// here in milliseconds (the whole rebuild: node scripts/next/build_three187.js --check). And HARNESS_ENGINE, which
+// puts every harness page on r187, must stay a weakening switch (a run with it set exits 4) that the nightly unsets.
+function gateEngineProblems(fastProblems, switches, nightlySh, html, assets) {
+  const out = fastProblems.slice();
+  for (const k of ["HARNESS_ENGINE", "HARNESS_STREAM"]) {
+    if (!switches[k] || switches[k].weak !== true) out.push(`scripts/harness_shards.js SWITCHES does not hold ${k} as weakening -- a whole run on the other engine (or the other stream) could be taken for a run that ships`);
+    if (!new RegExp(`^\\s*unset\\s+${k}\\b`, "m").test(nightlySh)) out.push(`scripts/nightly.sh does not \`unset ${k}\` -- the nightly judges the engine the game ships on, whatever the shell it starts from`);
+  }
+  if (!/<script src="three\.min\.js"><\/script>\s*<script src="js\/nozoom\.js"><\/script>\s*<script src="GLTFLoader\.js"><\/script>/.test(html)) out.push("cockpit/index.html no longer loads three.min.js, js/nozoom.js, GLTFLoader.js as three plain tags in that order -- the default engine must load exactly as it always has (the engine switch retargets those tags; it never writes them)");
+  if (/document\.write\s*\(/.test(html)) out.push("cockpit/index.html calls document.write -- the engine switch retargets the two engine tags through a MutationObserver; nothing in the page is written");
+  if (!assets.includes("three187.js") || !assets.includes("three.min.js") || !assets.includes("GLTFLoader.js")) out.push("cockpit/sw.js ASSETS must hold three.min.js, GLTFLoader.js AND three187.js -- offline must work on either engine");
+  return out;
+}
+{
+  let fast = [], nightly = "";
+  try { fast = require("./next/build_three187.js").checkFast(ROOT); } catch (e) { fast = ["scripts/next/build_three187.js: " + String(e && e.message || e)]; }
+  try { nightly = read("scripts/nightly.sh"); } catch (e) {}
+  const SW0 = require("./harness_shards.js").SWITCHES || {};
+  for (const p of gateEngineProblems(fast, SW0, nightly, gateStripComments(read("cockpit/index.html")), gateAssetsOf(read("cockpit/sw.js")))) fail("engine", p);
+  // its own cases: the reader turns red on each mistake it exists for
+  const W = { HARNESS_ENGINE: { weak: true }, HARNESS_STREAM: { weak: true } }, NS = "unset HARNESS_ENGINE\nunset HARNESS_STREAM\n";
+  const H = '<script src="three.min.js"></script>\n<script src="js/nozoom.js"></script>\n<script src="GLTFLoader.js"></script>', A = ["three.min.js", "GLTFLoader.js", "three187.js"];
+  const cases = [
+    ["a clean tree passes", gateEngineProblems([], W, NS, H, A).length === 0],
+    ["a stale or hand-edited bundle is passed on", gateEngineProblems(["x"], W, NS, H, A).length === 1],
+    ["a switch that is not weakening is found", gateEngineProblems([], { ...W, HARNESS_ENGINE: { weak: false } }, NS, H, A).length === 1 && gateEngineProblems([], { HARNESS_STREAM: { weak: true } }, NS, H, A).length === 1],
+    ["a nightly.sh that does not unset the switch is found", gateEngineProblems([], W, "unset HARNESS_STREAM\n", H, A).length === 1],
+    ["engine tags moved or written by script are found", gateEngineProblems([], W, NS, H.replace("three.min.js", "three187.js"), A).length === 1 && gateEngineProblems([], W, NS, H + "<script>document.write('x')</script>", A).length === 1],
+    ["an engine file missing from ASSETS is found", gateEngineProblems([], W, NS, H, A.slice(0, 2)).length === 1],
+  ];
+  for (const [label, ok] of cases) if (!ok) fail("gate", `gate 23: ${label} -- the engine's reader went blind`);
+}
+
 // ---------- which modules the change answers to ----------
 const mods = new Set(), fullFiles = [], partNotes = [], TUNE_NOISY = new Set(["city", "car", "highway", "lights"]);
 let tuneNoisy = false;
@@ -1216,6 +1253,14 @@ for (const f of changedList) {
   if (h) for (const n of HARNESS_MODS) if (n !== h[1] && new RegExp(`require\\(\\s*["']\\./${h[1].replace(/[.-]/g, "\\$&")}(\\.js)?["']`).test(modSrc(n))) mods.add(n);
   if (f === "cockpit/index.html" || f === "cockpit/sw.js") mods.add("hardening_checks");
 }
+// (v262) --all: every module the harness runs, whatever changed -- an ENGINE answers to all of them (with --run: the
+// whole fast tier; with HARNESS_ENGINE=187, the whole fast tier on r187)
+if (flag("all")) for (const n of HARNESS_MODS) mods.add(n);
+// --only=a_checks,b_checks: just those modules, whatever changed (for measuring one engine against the other; with
+// --run it exits 4 like any run that is not the change's own fast tier)
+if (opt("only")) { mods.clear(); for (const n of opt("only").split(",").filter(Boolean)) mods.add(n); }
+const ENGINE_FILES = /^(cockpit\/three187\.js|scripts\/next\/(three187_shim|three187_entry|build_three187)\.js|cockpit\/look\/vendor\/three\/.*)$/;
+const engineChanged = changedList.some(f => ENGINE_FILES.test(f));
 // only what the harness runs as a module: a hand-run tool that matches _check.js (polish_check ...) is not one
 const modList = [...mods].filter(n => HARNESS_MODS_READ ? HARNESS_MODS.has(n) : fs.existsSync(path.join(ROOT, "scripts", n + ".js"))).sort();
 const noisy = tuneNoisy || changedList.some(f => CITY_FILES.has(path.basename(f)) && /^cockpit\/js\//.test(f));
@@ -1236,6 +1281,7 @@ for (const w of warns) out.push(`WARN ${w.rule}: ${w.detail}`);
 const next = [];
 if (modList.length) next.push(`modules this change answers to: ${modList.map(n => `node scripts/run_module.js ${n}`).join(" ; ")}`);
 if (noisy) next.push("city or car code changed: the noisy drive (noisy_drive.js) runs nightly, in the full tier -- by hand, node scripts/noisy_drive.js 300 <seed> on more than one seed");
+if (engineChanged) next.push("the new engine (cockpit/three187.js or what it is built from) changed: no module runs on it by default -- HARNESS_ENGINE=187 node scripts/gate.js --run --all runs the whole fast tier on it (never a shipping verdict), and node scripts/next/next_tour.js tours it");
 if (fullFiles.length) next.push(`shared code changed (no module owns it: ${fullFiles.join(", ")}): only the full harness says anything about it`);
 for (const n of partNotes) next.push(n);
 
@@ -1262,6 +1308,10 @@ if (flag("run") && !fails.length) {
   // (2026-12-13) one browser job at a time: the test lock, held for the whole fast tier (its run_module workers run under it)
   require("./testlock.js").acquire("gate --run");
   const SH = require("./harness_shards.js");
+  // (v262) a weakening switch that changes what every page IS (the engine, the stream) is said at the start and the
+  // end, and such a run exits 4 whatever it found: it is a measurement, never the release's fast tier
+  const ODD = ["HARNESS_ENGINE", "HARNESS_STREAM"].filter(k => process.env[k]).map(k => `${k}=${process.env[k]}`).concat(opt("only") ? ["--only (a subset)"] : []).join(", ");
+  if (ODD) console.log(`\n--run: ${ODD} -- this run is NOT the change's own fast tier on the game as it ships. A measurement: it exits 4 and is never a shipping verdict.`);
   const fastList = modList.filter(n => !TIERS.NIGHTLY_ONLY[n]), nightlyOnly = modList.filter(n => TIERS.NIGHTLY_ONLY[n]);
   const W = Math.max(1, Math.floor(+(process.env.GATE_RUN_WORKERS || 6)));
   console.log(`\n--run: the FAST tier -- ${fastList.length} module(s) in ${Math.min(W, fastList.length) || 0} worker(s)${nightlyOnly.length ? `; nightly only (not run here): ${nightlyOnly.join(", ")}` : ""}`);
@@ -1269,7 +1319,7 @@ if (flag("run") && !fails.length) {
   const cost = n => (TIERS.FAST_COST && TIERS.FAST_COST[n]) || SH.COST[n] || SH.DEFAULT;
   const pool = fastList.filter(n => !SH.SOLO.includes(n)).sort((x, y) => cost(y) - cost(x) || (x < y ? -1 : 1));
   const solo = fastList.filter(n => SH.SOLO.includes(n));
-  const LOGS = path.join(ROOT, "evidence", "gate-run"); fs.mkdirSync(LOGS, { recursive: true });
+  const LOGS = path.join(ROOT, "evidence", "gate-run" + (process.env.HARNESS_ENGINE ? "-r" + process.env.HARNESS_ENGINE : "") + (process.env.HARNESS_STREAM ? "-stream-" + process.env.HARNESS_STREAM : "")); fs.mkdirSync(LOGS, { recursive: true });
   const { spawn } = require("child_process");
   const T0 = Date.now(), results = [];
   const runOne = (n, port) => new Promise(resolve => {
@@ -1304,9 +1354,9 @@ if (flag("run") && !fails.length) {
     }
     const wall = (Date.now() - T0) / 60000, bad = results.filter(r => r.code || r.fail || r.none);
     const P = results.reduce((a, r) => a + r.pass, 0), F = results.reduce((a, r) => a + r.fail, 0), S = results.reduce((a, r) => a + r.skips, 0);
-    console.log(`\nTIME  ${wall.toFixed(1)} min wall, ${results.length} module(s) in ${Math.min(W, pool.length)} worker(s)${solo.length ? ` then ${solo.length} alone` : ""}; slowest: ${results.slice().sort((x, y) => y.s - x.s).slice(0, 5).map(r => `${r.n} ${(r.s / 60).toFixed(1)}`).join(", ")} (logs evidence/gate-run/)`);
-    console.log(`--run (FAST tier): ${P}/${P + F} checks passed in ${results.length} module(s), ${S} slow group(s) left to the nightly${nightlyOnly.length ? `, ${nightlyOnly.length} module(s) nightly only` : ""}${bad.length ? ` -- ${bad.length} module(s) red: ${bad.map(r => r.n).join(", ")}` : ""}`);
+    console.log(`\nTIME  ${wall.toFixed(1)} min wall, ${results.length} module(s) in ${Math.min(W, pool.length)} worker(s)${solo.length ? ` then ${solo.length} alone` : ""}; slowest: ${results.slice().sort((x, y) => y.s - x.s).slice(0, 5).map(r => `${r.n} ${(r.s / 60).toFixed(1)}`).join(", ")} (logs ${path.relative(ROOT, LOGS)}/)`);
+    console.log(`--run (FAST tier${ODD ? ", " + ODD + ": NOT A SHIPPING RUN" : ""}): ${P}/${P + F} checks passed in ${results.length} module(s), ${S} slow group(s) left to the nightly${nightlyOnly.length ? `, ${nightlyOnly.length} module(s) nightly only` : ""}${bad.length ? ` -- ${bad.length} module(s) red: ${bad.map(r => r.n).join(", ")}` : ""}`);
     console.log("--run is the fast tier only: the nightly run (scripts/nightly.sh: the full harness and the race sweep on main) is the full judge.");
-    process.exit(bad.length ? 1 : 0);
+    process.exit(ODD ? 4 : bad.length ? 1 : 0);
   })();
 } else process.exit(fails.length ? 1 : 0);

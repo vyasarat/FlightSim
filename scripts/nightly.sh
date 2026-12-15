@@ -30,6 +30,9 @@ export PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
 unset HARNESS_TIER
 # (v261) ... and never writes the picture baseline (the harness refuses a run with it set)
 unset UPDATE_VISUAL
+# (v262) ... and judges the engine the game ships on, never r187 by a switch left set
+unset HARNESS_ENGINE
+unset HARNESS_STREAM
 export CHROME_HEADLESS_SHELL=/Users/viraj/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell
 export NODE_PATH=/Users/viraj/.npm/_npx/e41f203b7505f1fb/node_modules
 [[ -d "$NODE_PATH/playwright-core" ]] || export NODE_PATH=/Users/viraj/Code/pomares-portal/node_modules
