@@ -4331,6 +4331,13 @@ const TUNE = {
     land: { box: [-1700, 2900, 1500, 7000], cell: 46, hamlet: 380, hamletShare: 0.5, lane: 3, share: [0.02, 0.06, 0.6],
             airfield: [330, 1150], clear: 90, landmark: 170, solid: 16, h: 5.5, post: 0.22, iron: 0x2e3038,
             lamp: 0xffb868, white: 0xfff0dc, whiteShare: 0.2, lampSize: 5.0, pool: 0x6a4a30, poolSize: 22 },
+    // New York's furniture seen from afar (lookDuskFurniture): roofs up to `tankMax` m get a cornice [how far out, how
+    // deep] and `tankShare` of them a water tower (`tank`: its size, 1 is 2.1 m across); `escapeShare` of the walk-ups
+    // and tenements a fire escape standing `escapeOut` m off the front. Painted once with the dusk's light: `amb` on
+    // every face, `warm` toward the afterglow, `cool` away from it, `up` toward the sky. `night`: its share at night.
+    furn: { tankMax: 75, tankShare: 0.62, tank: 1.25, escapeShare: 0.6, escapeOut: 1.1, cornice: [0.5, 0.7], far: 1500, night: 0.4,
+            wood: 0xb07a52, woodLight: 0xc48e60, cap: 0x8a6e62, iron: 0x4a4c5a, escape: 0x6c6e84, stone: 0xb8a8a8, planter: 0x8a7868, leafA: 0x4f8a50, leafB: 0x6a9a4a,
+            amb: 0.42, warm: 0xff9a58, cool: 0x30407a, up: 0x5a4a8a },
     signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk

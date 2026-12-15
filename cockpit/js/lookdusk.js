@@ -34,7 +34,7 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, starsHid: false,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, starsHid: false,
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
@@ -514,6 +514,95 @@ function lookDuskRoofs(c) {
   lookAtmo.near.push([m, m.geometry.boundingSphere, K.far]);
   lookAtmo.roofs = { c, m, own, size0: m.geometry.attributes.gSize.array.slice(), sig: "" };
 }
+// 8d. NEW YORK'S ROOF AND WALL FURNITURE, SEEN FROM AFAR (TUNE.dusk.furn). The city's own model has a water tower, a
+//     fire escape, a garden only on some types and (the walls' share) only within 120 m: from the plane the blocks were
+//     plain boxes. So, for the whole city, ONE merged mesh (one draw; drawn, air, like the model's own roof clutter):
+//     - a wooden water tower on iron legs on `tankShare` of the roofs up to `tankMax` m (beside the roof's lamp);
+//     - a roof garden on the roofs that have the lamp strings: a pergola, planters, shrubs;
+//     - an iron fire escape down the street front of `escapeShare` of the walk-ups and tenements: a landing and a rail
+//       at every floor, a stair between;
+//     - a cornice: a pale ledge round the top of every roof up to `tankMax`.
+//     It is not lit by the scene (a basic material): each face is painted once with the dusk's own light -- warm toward
+//     the afterglow, slate away from it, lighter where it faces the sky -- so it reads against a wall in shade.
+//     Which roof gets what is a hash of its index. A building knocked down takes its furniture with it (lookDuskRoofsStep).
+function lookDuskCyl(acc, r0, r1, h, seg, x, y, z, hex) {
+  const geo = new THREE.CylinderGeometry(r1, r0, h, seg, 1, false).toNonIndexed(), c = new THREE.Color(hex);
+  geo.translate(x, y + h / 2, z);
+  const p = geo.attributes.position.array, n = geo.attributes.normal.array;
+  for (let i = 0; i < p.length; i++) { acc.pos.push(p[i]); acc.nor.push(n[i]); }
+  for (let i = 0; i < p.length; i += 3) acc.col.push(c.r, c.g, c.b);
+  geo.dispose();
+}
+function lookDuskFurniture(c) {
+  const K = TUNE.dusk.furn, R = TUNE.dusk.roofs, D = c.data, all = { pos: [], nor: [], col: [] }, own = [];
+  const hash = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const sl = Math.hypot(sunDir.x, sunDir.z) || 1, sx = sunDir.x / sl, sz = sunDir.z / sl;
+  const warm = new THREE.Color(K.warm), cool = new THREE.Color(K.cool), up = new THREE.Color(K.up);
+  D.buildings.forEach((b, i) => {
+    const T = D.types[b[0]], tiers = T.tiers, top = tiers[tiers.length - 1], t0 = tiers[0], y0 = c.base[i], from = all.pos.length / 3;
+    const acc = { pos: [], nor: [], col: [] };
+    const hw = top[2], hd = top[3], ry = top[5];
+    if (T.height <= K.tankMax) {
+      // the cornice: a pale ledge standing out round the roof's edge
+      lookDuskBox(acc, hw * 2 + K.cornice[0] * 2, K.cornice[1], hd * 2 + K.cornice[0] * 2, top[0], ry - K.cornice[1] / 2 - 0.2, top[1], K.stone);
+      if (hash(i, 1) < R.gardenShare) {
+        // a roof garden: a pergola, planters along the parapet, shrubs in them
+        const px = top[0] + (hash(i, 21) - 0.5) * Math.max(0, hw - 3.5), pz = top[1] + (hash(i, 22) - 0.5) * Math.max(0, hd - 3.5);
+        for (const [dx, dz] of [[-2, -1.5], [2, -1.5], [-2, 1.5], [2, 1.5]]) lookDuskBox(acc, 0.2, 2.6, 0.2, px + dx, ry + 1.3, pz + dz, K.wood);
+        for (let k = -2; k <= 2; k++) lookDuskBox(acc, 0.14, 0.14, 3.8, px + k, ry + 2.7, pz, K.wood);
+        for (const dz of [-1.5, 1.5]) lookDuskBox(acc, 4.6, 0.18, 0.18, px, ry + 2.6, pz + dz, K.wood);
+        const n = Math.max(2, Math.floor(hw * 2 / 3.2));
+        for (let k = 0; k < n; k++) for (const e of [-1, 1]) {
+          if (hash(i, 30 + k * 2 + e) < 0.3) continue;
+          const gx = top[0] - hw + 1.6 + k * (hw * 2 - 3.2) / Math.max(1, n - 1), gz = top[1] + e * (hd - 1.1);
+          lookDuskBox(acc, 2.2, 0.7, 0.9, gx, ry + 0.35, gz, K.planter);
+          lookDuskBox(acc, 1.8, 1.1 + hash(i, 50 + k) * 0.9, 0.8, gx, ry + 1.2, gz, hash(i, 60 + k) < 0.5 ? K.leafA : K.leafB);
+        }
+      } else if (hash(i, 11) < K.tankShare) {
+        // the water tower: four iron legs and a deck, a wooden tank with two iron hoops, a pointed cap
+        const s = K.tank * (0.85 + 0.35 * hash(i, 12)), r = 2.1 * s, lh = 3.2 * s, th = 3.6 * s;
+        const tx = clamp(top[0] + (hash(i, 3) - 0.5) * hw + 3.2, top[0] - hw + r + 0.8, top[0] + hw - r - 0.8), tz = clamp(top[1] + (hash(i, 4) - 0.5) * hd, top[1] - hd + r + 0.8, top[1] + hd - r - 0.8);
+        if (hw > r + 1 && hd > r + 1) {
+          for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lookDuskBox(acc, 0.26, lh, 0.26, tx + dx * r * 0.62, ry + lh / 2, tz + dz * r * 0.62, K.iron);
+          lookDuskBox(acc, r * 1.7, 0.26, r * 1.7, tx, ry + lh, tz, K.iron);
+          lookDuskCyl(acc, r, r, th * 0.44, 8, tx, ry + lh + 0.13, tz, K.wood);
+          lookDuskCyl(acc, r * 1.03, r * 1.03, th * 0.07, 8, tx, ry + lh + 0.13 + th * 0.44, tz, K.iron);
+          lookDuskCyl(acc, r, r, th * 0.42, 8, tx, ry + lh + 0.13 + th * 0.51, tz, K.woodLight);
+          lookDuskCyl(acc, r * 1.03, r * 1.03, th * 0.07, 8, tx, ry + lh + 0.13 + th * 0.93, tz, K.iron);
+          lookDuskCyl(acc, r * 1.14, 0.02, 1.5 * s, 8, tx, ry + lh + 0.13 + th, tz, K.cap);
+        }
+      }
+    }
+    if (/^(walkup|tenement)/.test(T.name) && hash(i, 13) < K.escapeShare && t0[2] > 2.4) {
+      const floors = Math.round(T.height / 3.5), w = 2.7, x0 = t0[0] - t0[2] + 0.5 + hash(i, 14) * Math.max(0, t0[2] * 2 - w - 1), zf = t0[1] + t0[3], o = K.escapeOut;
+      for (let k = 1; k < floors; k++) {
+        const y = 3.5 * k + 0.75;
+        lookDuskBox(acc, w, 0.12, o, x0 + w / 2, y, zf + o / 2, K.escape);
+        lookDuskBox(acc, w, 0.09, 0.07, x0 + w / 2, y + 0.95, zf + o, K.escape);
+        if (k < floors - 1) lookDuskBox(acc, Math.hypot(w - 0.8, 3.5), 0.13, o * 0.45, x0 + w / 2, y + 1.75, zf + o * 0.5, K.escape, (k % 2 ? 1 : -1) * Math.atan2(3.5, w - 0.8));
+      }
+      lookDuskBox(acc, 0.09, 3.0, 0.09, x0 + 0.3, 3.5 + 0.75 - 1.5, zf + o - 0.1, K.escape);   // the drop ladder
+    }
+    // into the world: the building's quarter turn, its place, the dusk's light painted on each face
+    const cs = Math.cos(b[3] * Math.PI / 2), sn = Math.sin(b[3] * Math.PI / 2);
+    for (let v = 0; v < acc.pos.length; v += 3) {
+      const lx = acc.pos[v], lz = acc.pos[v + 2], nx = acc.nor[v], ny = acc.nor[v + 1], nz = acc.nor[v + 2];
+      const wnx = nx * cs + nz * sn, wnz = -nx * sn + nz * cs;
+      all.pos.push(b[1] + lx * cs + lz * sn, y0 + acc.pos[v + 1], b[2] - lx * sn + lz * cs);
+      all.nor.push(wnx, ny, wnz);
+      const toSun = wnx * sx + wnz * sz, kw = Math.max(0, toSun), kc = Math.max(0, -toSun), ku = Math.max(0, ny);
+      const lr = K.amb + warm.r * kw + cool.r * kc + up.r * ku, lg = K.amb + warm.g * kw + cool.g * kc + up.g * ku, lb = K.amb + warm.b * kw + cool.b * kc + up.b * ku;
+      all.col.push(acc.col[v] * lr, acc.col[v + 1] * lg, acc.col[v + 2] * lb);
+    }
+    own.push(from, all.pos.length / 3);
+  });
+  if (!all.pos.length) return;
+  const m = lookDuskMesh(all, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  scene.add(m);
+  lookAtmo.near.push([m, m.geometry.boundingSphere, K.far]);
+  lookAtmo.furn = { m, own, pos0: m.geometry.attributes.position.array.slice() };
+}
+
 function lookDuskRoofsStep() {
   const R = lookAtmo.roofs;
   if (!R || lookAtmo.frame % TUNE.dusk.roofs.every) return;
@@ -525,6 +614,13 @@ function lookDuskRoofsStep() {
   A.array.set(R.size0);
   for (let i = 0; i < R.c.hidden.length; i++) if (R.c.hidden[i]) for (let k = R.own[i * 2]; k < R.own[i * 2 + 1]; k++) A.array[k] = 0;
   A.needsUpdate = true;
+  const F = lookAtmo.furn;
+  if (F) {
+    const P = F.m.geometry.attributes.position;
+    P.array.set(F.pos0);
+    for (let i = 0; i < R.c.hidden.length; i++) if (R.c.hidden[i]) P.array.fill(0, F.own[i * 2] * 3, F.own[i * 2 + 1] * 3);
+    P.needsUpdate = true;
+  }
 }
 
 // 8c. THE STREETS' TRAFFIC (streets.js stTraffic.list: the cars, taxis, buses and vans that drive the city he is in).
@@ -717,7 +813,7 @@ function lookDuskFrame() {
   if (S.built && !S.cityLamps && typeof streets !== "undefined" && streets.cities && streets.cities.ny && streets.cities.ny.roads && streets.cities.ny.roads.length
       && (typeof lookCity === "undefined" || lookCity.state !== "loading")) {
     S.cityLamps = true;
-    vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); lookDuskLandLamps(); if (typeof cities !== "undefined" && cities.ny && cities.ny.ready && cities.ny.base) lookDuskRoofs(cities.ny); });
+    vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); lookDuskLandLamps(); if (typeof cities !== "undefined" && cities.ny && cities.ny.ready && cities.ny.base) { lookDuskRoofs(cities.ny); lookDuskFurniture(cities.ny); } });
   }
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = w;
@@ -726,6 +822,7 @@ function lookDuskFrame() {
   }
   // the city's own (its posts and lamps) are drawn only from within their distance of it: the runway's views do not pay for them
   for (const [o, sph, far] of S.near) o.visible = (o.isPoints ? w > 0.02 : true) && camera.position.distanceTo(sph.center) < sph.radius + far;
+  if (S.furn) S.furn.m.material.color.setScalar(lerp(TUNE.dusk.furn.night, 1, w));
   S.frame++;
   lookDuskRoofsStep();
   lookDuskBoatsStep(w);
