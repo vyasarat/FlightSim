@@ -4349,7 +4349,8 @@ const TUNE = {
     // brick close up (the city's shader): a brick [long, high] m, the joint's share [across, up], each brick's tone
     // [floor, span], the mortar's tone
     brick: { size: [0.46, 0.17], joint: [0.05, 0.14], tone: [0.78, 0.44], mortar: 1.3 },
-    signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
+    crown: { from: 100, over: 70, col: 0xffa860, k: 0.7 },   // a tall tower's stone above `from` m is floodlit, fully `over` m higher
+    signalGlow: 1.8,                      // a lit signal lamp's glow, this many times the day's size at dusk
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
     veh: { lift: 0.62 },

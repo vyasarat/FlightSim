@@ -139,7 +139,7 @@ function lookDuskCullR2(L, maxD2) {
 //    - a wall's lowest storeys are in the street's shade (`canyon`: the share of light at the pavement, the height
 //      over which it comes back): the streets are canyons already in shadow.
 function lookDuskCityGLSL() {
-  const W = TUNE.dusk.win, RF = TUNE.dusk.roofs, BR = TUNE.dusk.brick, f = v => (+v).toFixed(4);
+  const W = TUNE.dusk.win, RF = TUNE.dusk.roofs, BR = TUNE.dusk.brick, CR = TUNE.dusk.crown, f = v => (+v).toFixed(4);
   const c = h => { const k = new THREE.Color(h); return `vec3( ${f(k.r)}, ${f(k.g)}, ${f(k.b)} )`; };
   return { LC_DUSK_WINDOWS: `{
   float dW = smoothstep( 0.1, 0.4, artNight ) * ( 1.0 - smoothstep( 0.6, 0.9, artNight ) );
@@ -216,6 +216,12 @@ function lookDuskCityGLSL() {
     col = mix( col, ${c(RF.bed)} * ( 0.7 + 0.6 * fract( rh * 11.3 ) ), bed * rn );
     float skyl = step( ${f(1 - RF.skylightShare)}, rh ) * ( 1.0 - bed ) * step( rf.x, 0.3 ) * step( rf.y, 0.17 );
     totalEmissiveRadiance += ${c(RF.skylight)} * skyl * rn * ${f(RF.skylightGlow)} * ( 0.5 + 0.5 * fract( rh * 9.7 ) );
+  }
+  // THE CROWNS ARE FLOODLIT (TUNE.dusk.crown): the stone and metal of a tall tower above its from height is washed with
+  // warm light from below, stronger toward its top -- the lit crowns a skyline has at dusk. Never the glass, never a roof.
+  {
+    float crown = smoothstep( ${f(CR.from)}, ${f(CR.from + CR.over)}, vLcP.y ) * ( 1.0 - lcGlass ) * step( an.y, 0.5 ) * dW2;
+    totalEmissiveRadiance += col * ${c(CR.col)} * crown * ${f(CR.k)};
   }
   // BRICK IS BRICKS, close up (TUNE.dusk.brick; the faces the model marks as brick): courses in running bond, each
   // brick its own tone, the mortar paler; gone where a course is under a pixel or two
