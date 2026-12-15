@@ -4286,6 +4286,7 @@ const TUNE = {
     // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
     runway: { edge: 0xffe2a8, edgeSize: 11, centre: 0xfff4dc, centreSize: 5, centreEvery: 25, threshold: 0x58ff9a, thresholdSize: 8,
               approach: 0xfff0d0, approachSize: 8, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x30343f,
+              pierN: 24, pierBar: 4, pierH: 3.2, pierRed: 0xff4a3a, pierSize: 4.6,   // over water the approach lights go on, on piles: to the `pierN`th, a wide bar every `pierBar`th, `pierH` m over the sea
               // the apron: flood masts at `mastX` m to the airport's side, at these z; lamp, pool; the terminal's lit hall; the tower's cab
               apron: { mastX: 122, mastH: 22, masts: [-330, -165, 0, 165, 330], iron: 0x3a3d46, flood: 0xfff2d8, floodSize: 15, pool: 0x5a5444, poolSize: 70,
                        hall: 0xffd9a0, hallSize: 7, hallEvery: 7, cab: 0xc8ffe0, cabSize: 9 },

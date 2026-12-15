@@ -256,16 +256,27 @@ function lookDuskRunways() {
   const R = TUNE.dusk.runway, halfW = TUNE.runwayWidth / 2, halfL = TUNE.runwayLength / 2;
   for (const a of airports) {
     if (!a.runwayLights || !a.runwayLights[0] || !a.runwayLights[0].parent) continue;
-    const g = a.runwayLights[0].parent, pts = [];
+    const g = a.runwayLights[0].parent, pts = [], pierAcc = [];
     const n = Math.floor(TUNE.runwayLength / 50);
     for (let i = 0; i < n; i++) for (const sx of [-1, 1]) pts.push([sx * (halfW + 2.5), 0.9, -halfL + 25 + i * 50, R.edge, R.edgeSize]);
     for (let z = -halfL + 30; z <= halfL - 30; z += R.centreEvery) pts.push([0, 0.5, z, R.centre, R.centreSize]);
     for (const end of [-1, 1]) {
       for (let k = 0; k < 12; k++) pts.push([-halfW + 2.5 + k * (TUNE.runwayWidth - 5) / 11, 0.9, end * (halfL + 3), R.threshold, R.thresholdSize]);
-      for (let k = 1; k <= R.approachN; k++) {
+      for (let k = 1; k <= Math.max(R.approachN, R.pierN); k++) {
+        if (k > R.approachN && !(terrainEff(g.position.x, g.position.z + end * (halfL + k * R.approachEvery)) < seaLevelAt(g.position.x, g.position.z + end * (halfL + k * R.approachEvery)) + 0.3)) continue;
         const lz = end * (halfL + k * R.approachEvery), wx = g.position.x, wz = g.position.z + lz;
         const h = terrainEff(wx, wz);
-        if (h < seaLevelAt(wx, wz) + 0.3 || Math.abs(h - g.position.y) > 6) continue;
+        const sea = seaLevelAt(wx, wz);
+        if (h < sea + 0.3) {
+          // over the water the approach lights stand on piles (drawn, air): two short bars either side of his line every one (never on it: nothing bright sits behind his plane), wider at
+          // every `pierBar`th, out to `pierN` -- the lit pier a runway by the sea leads in with
+          if (k > R.pierN) continue;
+          const wide = k % R.pierBar === 0, xs = wide ? [-23, -20, -17, -14, 14, 17, 20, 23] : [-17, -15, 15, 17], ly = sea - g.position.y + R.pierH;
+          for (const bx of xs) pts.push([bx, ly + 0.5, lz, k <= 3 ? R.pierRed : R.approach, R.pierSize * (wide ? 1.15 : 1)]);
+          pierAcc.push([xs[0], xs[xs.length - 1], ly, lz]);
+          continue;
+        }
+        if (Math.abs(h - g.position.y) > 6) continue;
         const bar = k === R.approachBar ? [-12, -6, 0, 6, 12] : [0];
         for (const bx of bar) pts.push([bx, h - g.position.y + 1.2, lz, R.approach, R.approachSize]);
       }
@@ -278,6 +289,10 @@ function lookDuskRunways() {
     // air: one merged mesh), each with its lamp and the pool it throws; the terminal's glass lit along its length;
     // the tower's cab lit all round
     const A = R.apron, acc = { pos: [], nor: [], col: [] };
+    for (const [x0, x1, ly, lz] of pierAcc) {
+      lookDuskBox(acc, x1 - x0 + 1.2, 0.3, 0.5, (x0 + x1) / 2, ly, lz, A.iron);
+      for (const px of [x0, x1]) lookDuskBox(acc, 0.35, R.pierH + 3, 0.35, px, ly - (R.pierH + 3) / 2, lz, A.iron);
+    }
     for (const z of A.masts) {
       lookDuskBox(acc, 0.5, A.mastH, 0.5, side * A.mastX, A.mastH / 2, z, A.iron);
       lookDuskBox(acc, 3.2, 0.6, 1.2, side * (A.mastX + 1.2), A.mastH, z, A.iron);
