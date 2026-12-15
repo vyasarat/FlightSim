@@ -34,7 +34,7 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, his: null, bridgeCars: [], starsHid: false,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, his: null, bridgeCars: [], bridgeCarsM: null, starsHid: false,
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
@@ -533,28 +533,37 @@ function lookDuskBridges() {
     // THE BRIDGE'S TRAFFIC, FROM AFAR (B.cars): head and tail lamps crossing the deck both ways, lights only (one Points,
     // moved by the water clock). They are the far look of a busy bridge and nothing else: they fade out as the camera
     // comes within `hide` m of the deck, so he never drives or flies among lamps with no car under them.
-    const cp = [];
-    for (let i = 0; i < B.cars.n; i++) cp.push([0, 0, 0, B.cars.head, 0], [0, 0, 0, B.cars.tail, 0]);
-    const cm = lookDuskGlows(g, cp);
-    cm.frustumCulled = false;
-    lookAtmo.bridgeCars.push({ m: cm, g, len, deckY, deckW, p: new THREE.Vector3() });
+    lookAtmo.bridgeCars.push({ g, len, deckY, deckW, p: new THREE.Vector3() });
   }
+  // (one Points for every bridge's cars, in the world's frame: one draw)
+  const cp = [];
+  for (let i = 0; i < B.cars.n * lookAtmo.bridgeCars.length; i++) cp.push([0, 0, 0, B.cars.head, 0], [0, 0, 0, B.cars.tail, 0]);
+  if (cp.length) { lookAtmo.bridgeCarsM = lookDuskGlows(scene, cp); lookAtmo.bridgeCarsM.frustumCulled = false; }
 }
 function lookDuskBridgeCarsStep(w) {
   const K = TUNE.dusk.bridge.cars, t = typeof waterClock !== "undefined" ? waterClock : 0;
+  const M = lookAtmo.bridgeCarsM;
+  if (!M) return;
+  const P = M.geometry.attributes.position, Z = M.geometry.attributes.gSize;
+  let any = false, at = 0;
   for (const C of lookAtmo.bridgeCars) {
-    if (!C.g.visible || w < 0.02) continue;
+    const o = at; at += K.n * 2;
+    if (!C.g.visible || w < 0.02) { Z.array.fill(0, o, o + K.n * 2); continue; }
+    any = true;
+    C.g.updateMatrixWorld();
     const p = C.g.worldToLocal(C.p.copy(camera.position));
     const d = Math.hypot(Math.max(Math.abs(p.x) - C.len / 2, 0), p.y - C.deckY, Math.max(-p.z, 0, p.z - C.deckW));
-    const k = clamp((d - K.hide[0]) / (K.hide[1] - K.hide[0]), 0, 1), P = C.m.geometry.attributes.position, Z = C.m.geometry.attributes.gSize;
+    const k = clamp((d - K.hide[0]) / (K.hide[1] - K.hide[0]), 0, 1);
     for (let i = 0; i < K.n; i++) {
       const dir = i % 2 ? 1 : -1, h = Math.sin(i * 12.9898) * 43758.5453, u = (h - Math.floor(h)) + dir * t * K.v * (0.85 + 0.3 * ((i * 7) % 5) / 5) / C.len;
       const x = (u - Math.floor(u) - 0.5) * (C.len - 30), z = C.deckW * (dir > 0 ? 0.3 : 0.7);
-      P.setXYZ(i * 2, x + dir * 2.2, C.deckY + 1.0, z); P.setXYZ(i * 2 + 1, x - dir * 2.2, C.deckY + 1.0, z);
-      Z.array[i * 2] = K.headSize * k; Z.array[i * 2 + 1] = K.tailSize * k;
+      C.p.set(x + dir * 2.2, C.deckY + 1.0, z).applyMatrix4(C.g.matrixWorld); P.setXYZ(o + i * 2, C.p.x, C.p.y, C.p.z);
+      C.p.set(x - dir * 2.2, C.deckY + 1.0, z).applyMatrix4(C.g.matrixWorld); P.setXYZ(o + i * 2 + 1, C.p.x, C.p.y, C.p.z);
+      Z.array[o + i * 2] = K.headSize * k; Z.array[o + i * 2 + 1] = K.tailSize * k;
     }
-    P.needsUpdate = true; Z.needsUpdate = true;
   }
+  M.visible = any;
+  P.needsUpdate = true; Z.needsUpdate = true;
 }
 
 // 8. NEW YORK'S STREET LAMPS. Along every street of the city (streets.js's own roads; not the bridge's deck, which
@@ -588,7 +597,7 @@ function lookDuskStreetLamps(roads) {
   if (!pts.length) return;
   const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true })), glow = lookDuskGlows(scene, pts);
   scene.add(posts);
-  lookAtmo.near.push([posts, posts.geometry.boundingSphere, K.postFar], [glow, glow.geometry.boundingSphere, K.far]);
+  lookAtmo.near.push([posts, posts.geometry.boundingSphere, K.postFar, posts.geometry.boundingSphere.center.y + K.postTop], [glow, glow.geometry.boundingSphere, K.far]);   // (the posts: not from `postTop` m above them either -- a post is under a pixel from there)
 }
 
 // 8a. THE LAND ROUND NEW YORK. From the air at dusk open land is not an empty dark field: it is sprinkled with the
@@ -634,6 +643,7 @@ function lookDuskLandLamps() {
   const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true }));
   scene.add(posts);
   lookDuskGlows(scene, pts);
+  lookAtmo.near.push([posts, posts.geometry.boundingSphere, 1e6, posts.geometry.boundingSphere.center.y + TUNE.dusk.street.postTop]);
 }
 
 // 8b. NEW YORK'S ROOFS. One Points for the city (drawn from within `far` of it), from citydata.js's own buildings:
@@ -987,7 +997,7 @@ function lookDuskFrame() {
     for (const g of S.glows) if (g !== S.boatGlow) g.visible = lw > 0.02;
   }
   // the city's own (its posts and lamps) are drawn only from within their distance of it: the runway's views do not pay for them
-  for (const [o, sph, far] of S.near) o.visible = (o.isPoints ? lw > 0.02 : true) && camera.position.distanceTo(sph.center) < sph.radius + far;
+  for (const [o, sph, far, top] of S.near) o.visible = (o.isPoints ? lw > 0.02 : true) && camera.position.distanceTo(sph.center) < sph.radius + far && (top === undefined || camera.position.y < top);
   if (S.furn) S.furn.m.material.color.setScalar(lerp(TUNE.dusk.furn.night, 1, w));
   S.frame++;
   lookDuskRoofsStep();

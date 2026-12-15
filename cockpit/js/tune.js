@@ -4287,7 +4287,7 @@ const TUNE = {
     // (`h` tall, `post` thick, an `arm` over the road); the glow at its head and the pool of light at its foot
     // (`far`, `postFar`: the lamps and the posts are drawn from within this of the city)
     street: { every: 22, inset: 1.4, clear: 30, h: 7.2, post: 0.24, arm: 2.4, lift: 0.1, iron: 0x2e3038, head: 0xffe2b0,
-              lamp: 0xffe9c4, lampSize: 6.0, pool: 0x8a6a48, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500 },
+              lamp: 0xffe9c4, lampSize: 6.0, pool: 0x8a6a48, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500, postTop: 130 },
     // the runways: the edge lamps' glow, the centreline's, the thresholds' green and the approach lights' (colour,
     // size in m); a centreline lamp every `centreEvery` m; `approachN` approach lamps `approachEvery` m apart with a
     // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
@@ -4323,7 +4323,7 @@ const TUNE = {
     // the bloom (lookDuskBloomTarget): what is brighter than threshold[0] (all of it from threshold[1]) glows; taken at
     // 1/`down` of the size, blurred at these radii (texels of the small target), added back at `strength`; `samples`: the
     // target's multisampling (the screen's own antialiasing is lost to a target otherwise). on false: no bloom, no target.
-    bloom: { on: true, down: 4, threshold: [0.5, 0.9], radius: [1, 2.2, 4], strength: 1.15, samples: 4 },
+    bloom: { on: true, down: 4, threshold: [0.5, 0.9], radius: [1.3, 3.6], strength: 1.15, samples: 4 },   // (two blurs each way, not three: two draws saved)
     // New York's roofs (lookDuskRoofs)
     roofs: { beaconFrom: 70, beacon: 0xff3a2a, beaconSize: 7, lampShare: 0.55, lamp: 0xffc98a, lampSize: 4.5,
              gardenShare: 0.15, garden: 0xffdc9a, gardenSize: 2.4, gardenEvery: 3.2, far: 2400, every: 30,
