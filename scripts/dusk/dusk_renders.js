@@ -249,7 +249,7 @@ async function pairs(browser, views) {
   // sheet.png: the five NEW pictures at half size on one sheet (the loop's own look at a round)
   const cells = views.map(v => path.join(OUT, `${v}-new.png`)).filter(f => fs.existsSync(f));
   if (cells.length) {
-    await pg.setViewportSize({ width: W / 2 * 3 + 8, height: H + 4 });
+    await pg.setViewportSize({ width: W / 2 * 3 + 8, height: Math.ceil(cells.length / 3) * (H / 2 + 4) });
     await pg.setContent(`<body style="margin:0;background:#101014;display:flex;flex-wrap:wrap;gap:4px">${cells.map(f => `<img width="${W / 2}" height="${H / 2}" src="data:image/png;base64,${fs.readFileSync(f).toString("base64")}">`).join("")}</body>`);
     await pg.waitForFunction(() => [...document.images].every(i => i.complete));
     await pg.screenshot({ path: path.join(OUT, "sheet.png") });

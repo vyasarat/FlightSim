@@ -481,6 +481,35 @@ function lookDuskHisLamps(lw) {
 //     is not drawn, so under the param his vehicle -- any vehicle -- throws a soft dark disc straight down onto the
 //     ground or the sea beneath it, laid along the slope: one mesh, one draw. It is small and dark when he is low and
 //     wider and fainter as he climbs, and it meets him when he touches down. Not in space, not in dad mode's sky.
+// THE SIGNALS' BACKING (round 56; the parent: "if the look and the signal ever conflict, the signal wins"). At dusk a
+// lit window or the afterglow stands right behind a signal lamp and the lamp's glow is added to it: less of a
+// difference than against a day wall. So behind every LIT lamp a soft dark disc is drawn first (a real head's back
+// plate, in light: one Points for all three colours, no mesh, nothing to run into), and the glow goes on top of it.
+// Not drawn from high up (K.above m over the junctions: nobody reads a signal from there, and the roofs' view has no
+// draw call to spare).
+function lookDuskSignalBack(lw) {
+  const S = lookAtmo, K = TUNE.dusk.signalBack;
+  if (typeof lights === "undefined" || !lights.glows || !lights.glows.red) return;
+  const F = [lights.glows.red, lights.glows.amber, lights.glows.green], n = F[0].geometry.attributes.position.count;
+  if (!S.sigBack || S.sigBack.n !== n || S.sigBack.m.parent !== F[0].parent) {
+    if (S.sigBack && S.sigBack.m.parent) S.sigBack.m.parent.remove(S.sigBack.m);
+    vkQuiet(0, () => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 9), 3));
+      const m = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowTex, color: K.col, size: 1, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: true, fog: false }));
+      m.frustumCulled = false; m.renderOrder = F[0].renderOrder - 1; m.userData.lookDusk = true;
+      F[0].parent.add(m);
+      S.sigBack = { m, n };
+    });
+  }
+  const B = S.sigBack.m, on = K.on && lw > 0.02 && camera.position.y < F[0].parent.position.y + K.above;
+  B.visible = on;
+  if (!on) return;
+  const P = B.geometry.attributes.position.array;
+  for (let k = 0; k < 3; k++) P.set(F[k].geometry.attributes.position.array, k * n * 3);
+  B.geometry.attributes.position.needsUpdate = true;
+  B.material.size = F[0].material.size * K.size; B.material.opacity = K.op * lw;
+}
 // what is straight under a point, below `yMax`: the top of the highest solid there (solids.js: a roof, a bridge's deck,
 // a parked car), or `g` (the ground, street or sea) if there is none. Plain and turned boxes; a ramp or a capsule is not asked.
 function lookDuskTop(x, z, g, yMax) {
@@ -1201,6 +1230,7 @@ function lookDuskFrame() {
   if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(lw);
   // the signals' own glows (lights.js): bigger at dusk, so the lit lamp is the brightest saturated thing at a crossing
   if (typeof lights !== "undefined" && lights.glows) for (const k in lights.glows) lights.glows[k].material.size = TUNE.lights.glow * lerp(1, TUNE.dusk.signalGlow, lw);
+  lookDuskSignalBack(lw);
   // a signal head from behind: by day a dark box in daylight, at dusk a black hole in the picture; a little slate of its own
   if (typeof lights !== "undefined" && lights.headMesh) lights.headMesh.material.emissive.setHex(TUNE.dusk.signalHead).multiplyScalar(lw);
   if (typeof terrainMat !== "undefined") terrainMat.color.setHex(0xffffff).lerp(S.c.setHex(TUNE.dusk.ground), lw);   // the land at dusk loses its green
