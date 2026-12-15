@@ -98,6 +98,7 @@ const MODULES = {
   // (v261) lookcity.js answers to lookmat_checks too: LM8 measures his car on a New York street -- v260's buildings moved
   // it under its line (94.8% of 97%) and no module the change ran said so
   "lookcity.js": ["lookcity_checks", "look_checks", "lookmat_checks", "visual_checks"],   // (v260) New York's look (live; ?look=old is the city as it was)
+  "lookdusk.js": ["look_checks", "lookcity_checks", "lookmat_checks", "visual_checks"],   // (v263) the dusk (?look=new only)
   "lookmat.js": ["lookmat_checks", "look_checks", "frame_budget_checks", "visual_checks"],   // (v259) the look's materials, shadow and water (the sea is live in his game; the rest ?look=new only)
   "sky.js": ["visual_checks"], "art.js": ["visual_checks"],   // (v261) PARTIAL, below: the pictures only
   "look.js": ["look_checks", "visual_checks"],   // (v248) the art slice's switch, ?look=new: its own module (nothing of it runs without the param; LK5 proves that)
@@ -223,6 +224,7 @@ const TUNE_MODULES = {
   vehicleColors: { partial: PICTURE },
   lookCity: { add: ["lookcity_checks"] },   // (v260) TUNE.lookCity: New York's look, read by lookcity.js alone
   lookMat: { add: ["lookmat_checks", "look_checks"] },   // (v259) TUNE.lookMat: read by lookmat.js alone (?look=new)
+  dusk: { add: ["look_checks", "lookcity_checks", "lookmat_checks"] },   // (v263) TUNE.dusk: the dusk under ?look=new, read by lookdusk.js (and the shaders it splices into)
   look: { add: ["look_checks"] },   // (v248) TUNE.look: the art slice's depth per phase, read by look.js alone (?look=new)
 };
 const CITY_FILES = new Set(["car.js", "streets.js", "city.js", "citydata.js", "lights.js", "highway.js"]);
