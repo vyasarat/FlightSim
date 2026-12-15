@@ -53,6 +53,7 @@ function duskView(view) {
   else if (view === "approach") s = lookScene("approach", 330);
   else if (view === "approachLow") s = lookScene("approach", 60);   // the same approach, 60 m out and low: where he judges his height by his shadow
   else if (view === "street") s = lcScene("corner", null, 1);
+  else if (view === "seat") { s = lcScene("corner", null, 1); L.api.setView(false); pump(40); }   // the same crossing from the driving seat
   if (typeof cityUpdate === "function") cityUpdate(1);
   return Object.assign({ at: [Math.round(st.x), Math.round(st.y), Math.round(st.z)], phase: st.phase, cam: camera.position.toArray().map(Math.round) }, s);
 }
@@ -137,6 +138,34 @@ function duskSignals3() {
   L.api.setView(true); pump(40);
   return out;
 }
+// WHAT ELSE LOOKS LIKE A SIGNAL (round 50): from where he is, each colour forced in turn; the signal's own pixels are
+// those that change by 60 when the signals are hidden. Of the REST of the picture, how many pixels are bright,
+// saturated and within `hueTol` degrees of that signal colour's hue: all of them, and those in the rows the signals occupy.
+function duskLookalike() {
+  const pump = n => { for (let i = 0; i < n; i++) { const q = window.__rafQueue; window.__rafQueue = []; window.__simTime += 1000 / 60; for (const cb of q) cb(window.__simTime); } };
+  const hsv = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d > 0) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, mx ? d / mx : 0, mx]; };
+  const out = {}, C = TUNE.lights.colors, objs = [lights.lampMesh, lights.glows.red, lights.glows.amber, lights.glows.green];
+  for (const [col, ph] of [["green", "mainGreen"], ["amber", "mainAmber"], ["red", "allRedA"]]) {
+    for (let i = 0; i < lights.junctions.length; i++) ltForce(i, ph);
+    pump(2); duskSettle();
+    const A = lookDrawRead(), a = A.px, W = A.W, H = A.H;
+    objs.forEach(o => { o.visible = false; });
+    let b; try { b = lookDrawRead().px; } finally { objs.forEach(o => { o.visible = true; }); }
+    const hex = C[col], h0 = hsv(hex >> 16 & 255, hex >> 8 & 255, hex & 255)[0];
+    let sig = 0, y0 = H, y1 = 0, all = 0, band = 0;
+    const like = new Uint8Array(W * H), cells = {};   // cells: where they are, in 64 px squares (column,row from the top left)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+      if (d > 60) { sig++; if (y < y0) y0 = y; if (y > y1) y1 = y; continue; }
+      const q = hsv(b[i], b[i + 1], b[i + 2]); let dh = Math.abs(q[0] - h0); if (dh > 180) dh = 360 - dh;
+      if (q[2] > 165 && q[1] > 0.5 && dh < 16) { all++; like[y * W + x] = 1; const cx = x >> 6, cy = (H - 1 - y) >> 6, k = cx + "," + cy; cells[k] = (cells[k] || 0) + 1; }
+    }
+    for (let y = y0; y <= y1; y++) for (let x = 0; x < W; x++) band += like[y * W + x];
+    out[col] = { signal: sig, like: all, likeInRows: band, where: Object.entries(cells).sort((p, q) => q[1] - p[1]).slice(0, 5).map(e => e[0] + ":" + e[1]).join(" ") };
+  }
+  lookDrawRead();
+  return out;
+}
 // THE SHADOW UNDER HIM: today's (the sun's shadow pass) and the dusk's disc, each against the same frame without it
 function duskShadow() {
   const diff = (off, on) => {
@@ -156,7 +185,7 @@ async function side(browser, name, views, rows) {
   const seen = new Map();
   const { pg } = await openPage(browser, PORT, { old: true, q: "rig=1" + (name === "new" ? "&look=new" : ""), width: W, height: H, log: seen });
   if (!rows.gl) { rows.gl = await rendererString(pg); console.log("GL:", rows.gl); }
-  await pg.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookPlane, LK.lookPts, LK.lookRunway, LK.lookHide, LK.lookSignals, LC.lcScene, duskView, duskSettle, duskMeasure, duskSignals3, duskShadow].map(f => f.toString()).join("\n") });
+  await pg.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookPlane, LK.lookPts, LK.lookRunway, LK.lookHide, LK.lookSignals, LC.lcScene, duskView, duskSettle, duskMeasure, duskSignals3, duskShadow, duskLookalike].map(f => f.toString()).join("\n") });
   for (const view of views) {
     let r;
     try {
@@ -173,6 +202,7 @@ async function side(browser, name, views, rows) {
     const tag = await pg.addStyleTag({ content: "body > *:not(#gl), body > *:not(#gl) * { visibility: hidden !important; opacity: 0 !important; transition: none !important; animation: none !important; }" });
     await pg.screenshot({ path: base + ".png" });
     await tag.evaluate(n => n.remove());
+    if (view === "seat" && !r.err) { try { r.alike = await pg.evaluate(() => duskLookalike()); } catch (e) { r.alike = String(e.message).slice(0, 200); } }
     if (view === "street" && !r.err) { try { r.sig3 = await pg.evaluate(() => duskSignals3()); } catch (e) { r.sig3 = String(e.message).slice(0, 200); } }
     rows.push(Object.assign({ view, side: name }, r));
     console.log(`${view}-${name}: ${JSON.stringify(r)}`);

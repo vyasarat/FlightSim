@@ -268,21 +268,29 @@ function lookDuskSplice(src) {
 //    draw call, culled with its place), each point its own colour and size (m), never smaller on the screen than
 //    `minPx` (a string of lamps a kilometre off is still a string of lamps) nor bigger than `maxPx`. They are light,
 //    not things: nothing is registered with solids.js, they write no depth, and they fade in with the dusk.
-function lookDuskGlowMat() {
-  if (lookAtmo.glowMat) return lookAtmo.glowMat;
-  const G = TUNE.dusk.glow;
-  lookAtmo.glowMat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: glowTex }, uScale: { value: 400 }, uAmt: { value: 0 }, uPx: { value: new THREE.Vector2(G.minPx, G.maxPx) } },
+function lookDuskGlowMat(street) {
+  const key = street ? "glowMatStreet" : "glowMat";
+  if (lookAtmo[key]) return lookAtmo[key];
+  const G = TUNE.dusk.glow, base = street ? lookDuskGlowMat(false) : null;
+  // (the street's own lamps, `street`: seen from down in the street they stack up along it into one blaze at its far end
+  // and bury the far signals, so from low down a far one gives up most of its light; from above nothing changes)
+  lookAtmo[key] = new THREE.ShaderMaterial({
+    uniforms: { map: { value: glowTex }, uScale: base ? base.uniforms.uScale : { value: 400 }, uAmt: base ? base.uniforms.uAmt : { value: 0 }, uPx: { value: new THREE.Vector2(G.minPx, G.maxPx) },
+                uFar: { value: new THREE.Vector4(G.streetFar[0], G.streetFar[1], street ? G.streetFar[2] : 0, G.streetFar[3]) } },
     vertexShader: `
       attribute vec3 gCol; attribute float gSize;
-      uniform float uScale; uniform float uAmt; uniform vec2 uPx;
+      uniform float uScale; uniform float uAmt; uniform vec2 uPx; uniform vec4 uFar;
       varying vec3 vCol;
       void main() {
-        vec4 mv = modelViewMatrix * vec4( position, 1.0 );
+        vec4 wp = modelMatrix * vec4( position, 1.0 );
+        vec4 mv = viewMatrix * wp;
         float px = gSize * uScale / max( -mv.z, 0.1 );
         // a lamp too far to fill its smallest size keeps the size and gives up brightness instead
         vCol = gCol * uAmt * clamp( px / uPx.x, 0.25, 1.0 );
-        gl_PointSize = gSize > 0.0 ? clamp( px, uPx.x, uPx.y ) : 0.0;
+        float low = 1.0 - smoothstep( uFar.w, uFar.w * 3.0, cameraPosition.y - wp.y );
+        float farK = 1.0 - uFar.z * low * smoothstep( uFar.x, uFar.y, -mv.z );
+        vCol *= farK;
+        gl_PointSize = gSize > 0.0 ? clamp( px * mix( 1.0, farK, 0.5 ), uPx.x, uPx.y ) : 0.0;
         if ( gSize <= 0.0 ) vCol = vec3( 0.0 );
         gl_Position = projectionMatrix * mv;
         // its depth is taken half its size nearer the eye: the ground or the deck it stands on never cuts it in half
@@ -294,10 +302,10 @@ function lookDuskGlowMat() {
       void main() { float t = texture2D( map, gl_PointCoord ).a; gl_FragColor = vec4( vCol * t * ( 0.6 + t ), 1.0 ); }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
   });
-  return lookAtmo.glowMat;
+  return lookAtmo[key];
 }
 // pts: [x, y, z, colour (hex), size (m)] in the parent's own frame
-function lookDuskGlows(parent, pts) {
+function lookDuskGlows(parent, pts, street) {
   const n = pts.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), c = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const p = pts[i];
@@ -309,7 +317,7 @@ function lookDuskGlows(parent, pts) {
   geo.setAttribute("gCol", new THREE.BufferAttribute(col, 3));
   geo.setAttribute("gSize", new THREE.BufferAttribute(size, 1));
   geo.computeBoundingSphere(); geo.boundingSphere.radius += 12;
-  const m = new THREE.Points(geo, lookDuskGlowMat());
+  const m = new THREE.Points(geo, lookDuskGlowMat(!!street));
   m.renderOrder = 3; m.userData.lookDusk = true;
   parent.add(m); lookAtmo.glows.push(m);
   return m;
@@ -675,7 +683,7 @@ function lookDuskStreetLamps(roads) {
     }
   }
   if (!pts.length) return;
-  const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true })), glow = lookDuskGlows(scene, pts);
+  const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true })), glow = lookDuskGlows(scene, pts, true);
   scene.add(posts);
   lookAtmo.near.push([posts, posts.geometry.boundingSphere, K.postFar, posts.geometry.boundingSphere.center.y + K.postTop], [glow, glow.geometry.boundingSphere, K.far]);   // (the posts: not from `postTop` m above them either -- a post is under a pixel from there)
 }
@@ -899,7 +907,7 @@ function lookDuskTrafficStep(w) {
   if (!S.traffic) {
     const pts = [];
     for (let i = 0; i < L.length; i++) pts.push([0, 0, 0, K.head, 0], [0, 0, 0, K.pool, 0], [0, 0, 0, K.tail, 0]);
-    vkQuiet(0, () => { S.traffic = lookDuskGlows(scene, pts); });
+    vkQuiet(0, () => { S.traffic = lookDuskGlows(scene, pts, true); });
     S.traffic.frustumCulled = false;
   }
   const m = S.traffic, P = m.geometry.attributes.position, Z = m.geometry.attributes.gSize;
@@ -1113,5 +1121,7 @@ function lookDuskFrame() {
   if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(lw);
   // the signals' own glows (lights.js): bigger at dusk, so the lit lamp is the brightest saturated thing at a crossing
   if (typeof lights !== "undefined" && lights.glows) for (const k in lights.glows) lights.glows[k].material.size = TUNE.lights.glow * lerp(1, TUNE.dusk.signalGlow, lw);
+  // a signal head from behind: by day a dark box in daylight, at dusk a black hole in the picture; a little slate of its own
+  if (typeof lights !== "undefined" && lights.headMesh) lights.headMesh.material.emissive.setHex(TUNE.dusk.signalHead).multiplyScalar(lw);
   if (typeof terrainMat !== "undefined") terrainMat.color.setHex(0xffffff).lerp(S.c.setHex(TUNE.dusk.ground), lw);   // the land at dusk loses its green
 }

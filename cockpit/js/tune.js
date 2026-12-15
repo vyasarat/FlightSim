@@ -4281,13 +4281,13 @@ const TUNE = {
     // (`squeeze`: the mirrored height pulled toward the horizon: the ripple's tilt still finds the band)
     water: { deep: 0x1b1f4a, shallow: 0x3a4a78, ripple: 0.4, mirror: 0.62, squeeze: 0.36 },
     // the lamps (lookDuskGlows): no smaller on the screen than minPx, no bigger than maxPx
-    glow: { minPx: 4, maxPx: 90 },
+    glow: { minPx: 4, maxPx: 90, streetFar: [70, 240, 0.8, 14] },   // streetFar: a street-level lamp seen from within [3] m above it (none of this from 3x that) gives up [2] of its light between [0] and [1] m away
     // the city's street lamps: the glow at the lamp's head (colour, size in m, height) and the pool at its foot
     // (lookDuskStreetLamps) one every `every` m, `inset` m outside the carriageway, `clear` m short of a road's ends; the post
     // (`h` tall, `post` thick, an `arm` over the road); the glow at its head and the pool of light at its foot
     // (`far`, `postFar`: the lamps and the posts are drawn from within this of the city)
     street: { every: 22, inset: 1.4, clear: 30, h: 7.2, post: 0.24, arm: 2.4, lift: 0.1, iron: 0x2e3038, head: 0xffe2b0,
-              lamp: 0xffe9c4, lampSize: 6.0, pool: 0x8a6a48, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500, postTop: 130 },
+              lamp: 0xffe9c4, lampSize: 6.0, pool: 0x8a7458, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500, postTop: 130 },
     // the runways: the edge lamps' glow, the centreline's, the thresholds' green and the approach lights' (colour,
     // size in m); a centreline lamp every `centreEvery` m; `approachN` approach lamps `approachEvery` m apart with a
     // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
@@ -4329,7 +4329,7 @@ const TUNE = {
              gardenShare: 0.15, garden: 0xffdc9a, gardenSize: 2.4, gardenEvery: 3.2, far: 2400, every: 30,
              // the street front: a pool of shop light on the pavement every `shopEvery` m of frontage, `shopOut` m out
              // (`shopCool` of them a cooler white); a lamp over a door
-             shopEvery: 9, shopOut: 2.4, shopY: 0.9, shop: 0x9a6a36, shopCoolCol: 0x6a7890, shopCool: 0.18, shopSize: 13, door: 0xffcf90, doorY: 3.1, doorSize: 2.2,
+             shopEvery: 9, shopOut: 2.4, shopY: 0.9, shop: 0x8c7658, shopCoolCol: 0x6a7890, shopCool: 0.18, shopSize: 13, door: 0xffe2c0, doorY: 3.1, doorSize: 2.2,
              // the roof's own surface (lookcity.js's shader at dusk): patches `cell` m across, each tone[0] + tone[1] x its hash;
              // this share of patches a lit skylight; on this share of buildings, beds of planting
              cell: 4.5, tone: [0.6, 0.75], skylightShare: 0.12, skylight: 0xffc47a, skylightGlow: 1.7, bedShare: 0.22, bed: 0x2c4a30,
@@ -4357,6 +4357,7 @@ const TUNE = {
     // [floor, span], the mortar's tone
     brick: { size: [0.46, 0.17], joint: [0.05, 0.14], tone: [0.78, 0.44], mortar: 1.3 },
     crown: { from: 100, over: 70, col: 0xffa860, k: 0.7 },   // a tall tower's stone above `from` m is floodlit, fully `over` m higher
+    signalHead: 0x1d2030,                 // a signal head's own slate at dusk (emissive): seen from behind it is a box, not a hole
     signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     // the land falls into dusk (lookDuskFall): each kind's colour goes this share of the way to `col` at its own
     // lightness times `gain` (the runway's paint and every lamp are unlit materials: they never ask)
@@ -4375,7 +4376,7 @@ const TUNE = {
     his: { nav: { port: 0xff3028, star: 0x30ff70, tail: 0xffffff, tailSize: 0, size: 1.0, wingY: 0.5 },
            car: { head: 0xfff2d0, headSize: 1.5, pool: 0x7a6a48, poolSize: 15, throw: 8, tail: 0xff2010, tailSize: 1.2 } },
     // (lookDuskTrafficStep: each driving car's headlamp glow `y` m up at its nose, the pool `throw` m ahead, the tail's red)
-    traffic: { lamps: 2.4, head: 0xfff0d0, headSize: 6.2, pool: 0x7a6848, poolSize: 19, tail: 0xff2418, tailSize: 4.4, y: 0.75, throw: 7 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
+    traffic: { lamps: 2.4, head: 0xfff0d0, headSize: 6.2, pool: 0x7a6848, poolSize: 19, tail: 0x9c1a14, tailSize: 2.8, y: 0.75, throw: 7 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
     // lights by the floor -- `floors` of them on, a lit floor `floorOn` of its bays, a dark one `floorOff`; `shop` the
     // shopfronts; `coolFloors` of the lit office floors are a cool white; `tv_share` of the homes' lit windows are a
@@ -4385,7 +4386,7 @@ const TUNE = {
     // low: a pane looking level at it shows it); `faceBias`: how much the wall's own facing counts over the eye's angle.
     // `canyon`: a wall's light at the pavement, and the height (m) over which it comes back to full.
     win: { home: 0.38, floors: 0.5, floorOn: 0.64, floorOff: 0.17, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
-           warm: 0xffd58a, amber: 0xffa94a, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.38, 0.8], busy: [0.35, 1.5], floorDim: [0.55, 0.6], glow: 1.0,   // busy: a building's lit share times this, by its hash; floorDim: a lit office floor's own brightness
+           warm: 0xffd58a, amber: 0xffc47c, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.38, 0.8], busy: [0.35, 1.5], floorDim: [0.55, 0.6], glow: 1.0,   // busy: a building's lit share times this, by its hash; floorDim: a lit office floor's own brightness
           
            mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.38, 30],
            // close up: a tower bay's mullion (half-width, in bays of 1.5 m) and transom [height up the floor, half-thickness], how dark;

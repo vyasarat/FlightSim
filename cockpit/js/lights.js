@@ -284,7 +284,7 @@ function ltBuild() {
 
   if (masts.length) g.add(new THREE.Mesh(mergeBoxes(masts), steel));
   if (arms.length) g.add(new THREE.Mesh(mergeBoxes(arms), steel));
-  if (boxes.length) g.add(new THREE.Mesh(mergeBoxes(boxes), mattMat(LT.colors.dark)));
+  if (boxes.length) { const hm = new THREE.Mesh(mergeBoxes(boxes), mattMat(LT.colors.dark)); g.add(hm); if (LOOK.isNew) lights.headMesh = hm; }   // (headMesh: the dusk look lifts it, lookdusk.js)
   // (v163) the heads hang at the chase camera's height over every junction, and
   // swinging round a corner it went INTO one: the picture a black slab. They are
   // not solid to anything he drives; the camera alone keeps out of them.
