@@ -4270,6 +4270,17 @@ const TUNE = {
     cirrus: 0xff8a6a, cirrusOpacity: 0.9,   // the high cloud, lit from under by the afterglow
     // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
     water: { deep: 0x1b1f4a, shallow: 0x3a4a78, ripple: 0.6, sunPath: 1.0 },
+    // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
+    // lights by the floor -- `floors` of them on, a lit floor `floorOn` of its bays, a dark one `floorOff`; `shop` the
+    // shopfronts; `coolFloors` of the lit office floors are a cool white; `tv_share` of the homes' lit windows are a
+    // television's blue; `vary`: each pane's own brightness [floor, span]; `glow`: how bright a lit pane is.
+    // Unlit glass mirrors the sky at its bearing: `mirror` its share, towers `towerMirror` times that, `mirrorPaint`
+    // how much of it is painted into the pane; `mirrorH`: the mirrored height squeezed toward the horizon (the band is
+    // low: a pane looking level at it shows it); `faceBias`: how much the wall's own facing counts over the eye's angle.
+    // `canyon`: a wall's light at the pavement, and the height (m) over which it comes back to full.
+    win: { home: 0.46, floors: 0.55, floorOn: 0.84, floorOff: 0.06, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
+           warm: 0xffd58a, amber: 0xffa94a, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.6, 0.5], glow: 1.0,
+           mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.5, 26] },
   },
   // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
   // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).

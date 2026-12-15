@@ -82,3 +82,40 @@ function lookDuskFog(sf) {
   A[0] = hx / hl; A[1] = hz / hl; A[2] = dEnv ? 0 : w; A[3] = D.fog.warm;
   if (typeof cirrus !== "undefined") cirrus.material.color.setHex(0xffffff).lerp(lookAtmo.c.setHex(D.cirrus), w);
 }
+
+// 3. THE CITY'S WINDOWS AND GLASS AT DUSK (lookcity.js's shader, `#define LC_DUSK`: under the param only). The macros
+//    the building shader's three marked places (spliced in by lookDuskSplice): LC_DUSK_WINDOWS (which panes are lit, and their colour),
+//    LC_DUSK_GLASS (what an unlit pane mirrors), LC_DUSK_WALL (the street's own shade). TUNE.dusk.win:
+//    - an office tower lights BY THE FLOOR (a floor is on or off; on a lit floor most bays are lit, on a dark one a
+//      few), and a lit floor is warm or a cool white, the whole floor one lamp colour;
+//    - a house lights by the room: `home` of its windows, each its own amber, and `tv` of those a cool blue;
+//    - unlit glass mirrors the sky at its own bearing (lkGlow): orange on the west faces, slate on the east;
+//    - a wall's lowest storeys are in the street's shade (`canyon`: the share of light at the pavement, the height
+//      over which it comes back): the streets are canyons already in shadow.
+function lookDuskCityGLSL() {
+  const W = TUNE.dusk.win, f = v => (+v).toFixed(4);
+  const c = h => { const k = new THREE.Color(h); return `vec3( ${f(k.r)}, ${f(k.g)}, ${f(k.b)} )`; };
+  return { LC_DUSK_WINDOWS: `{
+  float dW = smoothstep( 0.1, 0.4, artNight ) * ( 1.0 - smoothstep( 0.6, 0.9, artNight ) );
+  float office = step( 1.5, lcSt ) * step( 2.5, kind );
+  float fh = lcHash( vec3( fl, vLcA.w * 17.0, 5.0 ) ), fh2 = fract( fh * 13.7 );
+  float fOn = step( ${f(1 - W.floors)}, fh );
+  float shop = step( 1.5, kind ) * step( kind, 2.5 );
+  float pWin = mix( mix( ${f(W.home)}, mix( ${f(W.floorOff)}, ${f(W.floorOn)}, fOn ), office ), ${f(W.shop)}, shop );
+  float litN = mix( step( 1.0 - pWin, h3 ), pWin, lcFar );
+  vec3 wOff = mix( ${c(W.warm)}, ${c(W.coolWhite)}, step( ${f(1 - W.coolFloors)}, fh2 ) );
+  vec3 wHome = mix( mix( ${c(W.amber)}, ${c(W.warm)}, h ), ${c(W.tv)}, step( ${f(1 - W.tv_share)}, h2 ) * ( 1.0 - lcFar ) );
+  vec3 wN = mix( wHome, wOff, office ) * ( ${f(W.vary[0])} + ${f(W.vary[1])} * fract( h * 3.7 ) );
+  lit = mix( lit, litN, dW ); lcWin = mix( lcWin, wN, dW ); lcWinE = mix( lcWinE, ${f(W.glow)}, dW );
+  lcSkyD = mix( lcSkyD, ${f(W.mirror)} * mix( 1.0, ${f(W.towerMirror)}, office ), dW ); lcSkyP = mix( lcSkyP, ${f(W.mirrorPaint)}, dW );
+}`, LC_DUSK_GLASS: `{ sky = lkGlow( sky, rr.xz + an.xz * ${f(W.faceBias)}, max( rr.y, 0.0 ) * ${f(W.mirrorH)}, 1.0 ); }`, LC_DUSK_WALL: `{
+  float dW2 = smoothstep( 0.1, 0.4, artNight );
+  col *= mix( 1.0, mix( ${f(W.canyon[0])}, 1.0, smoothstep( 0.0, ${f(W.canyon[1])}, vLcP.y ) ), dW2 * ( 1.0 - lcGlass ) );
+}
+` };
+}
+function lookDuskSplice(src) {
+  const G = lookDuskCityGLSL();
+  for (const k of Object.keys(G)) src = src.replace(k, G[k]);
+  return src;
+}

@@ -95,7 +95,7 @@ const LC_VERT_MAIN = `
   vLcA = vec4(lcA.xyz, inst);
 }
 `;
-const LC_FRAG_PARS = `
+const LC_FRAG_PARS = (LOOK.isNew ? "#define LC_DUSK\n" + LK_ATMO_GLSL : "") + `
 uniform highp sampler2DArray artDetail;
 uniform float artOn;
 uniform vec4 artDetailInfo[16];
@@ -117,7 +117,7 @@ flat varying vec4 vLcA;
 float lcHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 `;
 // in place of three's <color_fragment>: the vertex colour (the building's tint already in it), then the glass
-const LC_FRAG_COLOR = `
+const LC_FRAG_COLOR_SRC = `
 float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0, lcFar = 0.0;
 {
   #ifdef LC_FADE
@@ -177,15 +177,23 @@ float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0, lcFar = 0.0;
     pane = mix(pane, lcBlind, step(lcSt > 1.5 ? 0.95 : 0.86, h2) * 0.45 * (1.0 - lcFar));
     float litP = kind > 1.5 && kind < 2.5 ? mix(lcLit.z, 0.9, artNight) : mix(lcLit.x, lcLit.y, artNight);
     float lit = mix(step(1.0 - litP, h3), litP, lcFar);
-    pane = mix(pane, lcWarm * (0.85 + 0.2 * h), lit * mix(0.7, 0.95, artNight));
+    vec3 lcWin = lcWarm * (0.85 + 0.2 * h);
+    float lcWinE = mix(0.1, 0.95, artNight), lcSkyD = 1.0 - artNight * 0.85, lcSkyP = 0.45;
+    #ifdef LC_DUSK
+      LC_DUSK_WINDOWS
+    #endif
+    pane = mix(pane, lcWin, lit * mix(0.7, 0.95, artNight));
     vec3 av = normalize(cameraPosition - vLcW);
     vec3 rr = reflect(-av, an);
     float fres = 0.22 + 0.78 * pow(1.0 - abs(dot(av, an)), 3.0);
     vec3 sky = rr.y > 0.0 ? mix(artSkyLow, artSkyTop, sqrt(rr.y)) : artSkyLow * 0.55;
-    float skyK = fres * (1.0 - lit) * (1.0 - artNight * 0.85);
-    pane = mix(pane, sky, skyK * 0.45);
+    #ifdef LC_DUSK
+      LC_DUSK_GLASS
+    #endif
+    float skyK = fres * (1.0 - lit) * lcSkyD;
+    pane = mix(pane, sky, skyK * lcSkyP);
     totalEmissiveRadiance += sky * skyK * lcSkyGlow * lcGlass * (1.0 - lcFrame);
-    totalEmissiveRadiance += lcWarm * lit * lcGlass * (1.0 - lcFrame) * mix(0.1, 0.95, artNight);
+    totalEmissiveRadiance += lcWin * lit * lcGlass * (1.0 - lcFrame) * lcWinE;
     col = mix(col, pane, lcGlass);
     col = mix(col, lcBlind * 0.97, lcFrame);
   }
@@ -197,9 +205,13 @@ float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0, lcFar = 0.0;
     float dk = artOn * dinf.z * (1.0 - smoothstep(artDetailFade.x, artDetailFade.y, distance(vLcW, cameraPosition)));
     col *= max(0.0, 1.0 + (dl - 1.0) * dk);
   }
+  #ifdef LC_DUSK
+    LC_DUSK_WALL
+  #endif
   diffuseColor.rgb *= col;
 }
 `;
+const LC_FRAG_COLOR = LOOK.isNew ? lookDuskSplice(LC_FRAG_COLOR_SRC) : LC_FRAG_COLOR_SRC;   // (v263) ?look=new: the dusk's windows (lookdusk.js); else the marked places are inside `#ifdef LC_DUSK`, never compiled
 
 function lcOnBeforeCompile(shader) {
   Object.assign(shader.uniforms, lookCity.uniforms, {
