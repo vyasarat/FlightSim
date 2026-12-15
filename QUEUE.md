@@ -137,6 +137,16 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- v263 (perf.js; `evidence/perf/profile.md` has the numbers). Open: (a) the merged draws are untested under
+  `?look=new` and on the r187 engine (the switch is off; PERF is on in both). (b) The bench page: a run stopped in the
+  middle of the dusk row calls `undo()` but does not put the vehicle back. (c) Tried and left out: skipping the
+  matrices of things that did not move (the walk over 4,600 objects is the cost, not the arithmetic; a per-object
+  question cost what it saved). (d) Would save more, but each needs its own proof or changes a pixel: the art-painted
+  pieces (about 110 draws at an airfield; their shader reads the mesh's own origin, so merging needs the origin per
+  vertex), the race venues' pieces (race.js writes their layers every frame, so they never merge), a place index for
+  the solids registry, `homeArrowRadius` reading `offsetWidth` every frame, shadow casters, and log depth off (it is
+  NOT invisible on today's look: the sea's foam band, the runway dashes under the seat; needs look.js's two passes).
+
 - v261 review notes (law). The late shader question is asked only from cityUpdate (the full frame tail): during a
   bang, an ejection or the picker's hold a failed variant stays undrawn and solid until the frame resumes (he is in
   pieces or held, so nothing hits him). A file that lands after his first frame out needs the picker open AND the

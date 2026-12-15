@@ -205,8 +205,8 @@ module.exports = async function perfChecks({ newPage, check }) {
     names.every(n => PIN[n] > 0 && res.places[n].on <= Math.ceil(PIN[n] * PIN_MARGIN)), names.map(n => `${n} ${res.places[n].on} (pin ${PIN[n]})`).join(", "));
   check("perf: switched off, no batch is left and no original is left on the hidden layer",
     names.every(n => res.places[n].offBatches === 0 && res.places[n].stuck === 0), names.map(n => `${n} ${res.places[n].offBatches}/${res.places[n].stuck}`).join(", "));
-  check("perf: a batch stands where its originals stand -- hundreds of batches of over a thousand meshes at every place, and left to itself (no flush) the game forms them within " + res.natural.frames + " drawn frames of standing on the runway",
-    names.every(n => res.places[n].stats.batches > 150 && res.places[n].stats.sources > 800) && res.natural.batches > 150, JSON.stringify(res.natural));
+  check("perf: a batch stands where its originals stand -- hundreds of batches of over a thousand meshes at every place, and left to itself (no flush) the game forms them within 600 drawn frames of standing on the runway",
+    names.every(n => res.places[n].stats.batches > 150 && res.places[n].stats.sources > 800) && res.natural.batches > 150 && res.natural.frames < 600, JSON.stringify(res.natural));
   const D = res.disturb;
   check("perf: a piece of a batch hidden (a bang) dissolves its batch before the next draw -- the others are back on the camera's layer and the frame is the frame without the wins; reassembled, the rest re-form without it; a piece moved, the same",
     D.had && D.hiddenLayer && D.gone && D.othersBack && D.d.mean <= TOL.mean && D.victimOut && D.d2.mean <= TOL.mean && D.moveGone && D.d3.mean <= TOL.mean, JSON.stringify(D));

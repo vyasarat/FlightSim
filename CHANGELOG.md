@@ -19,12 +19,12 @@ it without touching a single builder. (1) Draws: an airfield, a bridge or a venu
 each; boxes that hang off the same parent, wear the same plain paint and have stood still for a second and a half are
 now drawn as one. The originals stay where they are for the walls, the bangs and everything that looks them up, and
 the moment the game touches one (a bang hides it, a door opens, a truck drives off) the merged draw is dropped before
-that frame is drawn. A frame at the New York airfield goes from 594 draws to 374, over the city 661 to 481, at street
-level in the car 704 to 505, on the approach 596 to 378, in the bench's climb 626 to 395 (the harbour view was 161 and
-is 158). (2) The crash alarm asked all ten thousand solid things "is his path about to hit you?" five times a frame while he
+that frame is drawn. A frame at the New York airfield goes from 610 draws to 383, over the city 654 to 477, at street
+level in the car 694 to 499, on the approach 596 to 379, in the bench's climb 660 to 448 (the harbour view was 165 and
+is 162). (2) The crash alarm asked all ten thousand solid things "is his path about to hit you?" five times a frame while he
 flew, the dearest thing in the frame besides drawing; it now asks once, and asks "are you anywhere near?" first. The
-answer is the same one. The logarithmic depth buffer stays on: without it the runway paint and the far shore flicker,
-and that cannot be made invisible everywhere yet (`evidence/perf/profile.md` has the list). The measuring page
+answer is the same one. The logarithmic depth buffer stays on: without it the sea's foam band spreads over the sand and the
+runway's dashes under his seat change, so it cannot be called invisible (`evidence/perf/profile.md` has the list). The measuring page
 (`?bench=1`) now warms up for four seconds before it measures and for a second after each setting, runs BASE first
 and again last and states the drift between the two, shows the processor's time per row split into the game's update
 and the drawing, and has one row per win of this release with that win switched off, so before and after are on one
