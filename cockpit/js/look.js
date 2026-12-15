@@ -154,6 +154,7 @@ function lookRender() {
   info.autoReset = false;
   const bloomRT = lookDuskBloomTarget();   // (v263) the dusk's bloom: the frame is drawn into its target first (lookdusk.js); null: straight to the screen
   try {
+    lookDuskCullDraw(true);   // (v263) what the dusk's cull has found too small or out of the picture: hidden for these two draws alone
     if (bloomRT) R.setRenderTarget(bloomRT);
     // 1. the back layer, on its own wide range; the shadow map is the world's pass's to draw
     camera.near = T.back.near; camera.far = T.back.far; camera.updateProjectionMatrix();
@@ -171,6 +172,7 @@ function lookRender() {
     R.render(scene, camera);
     if (bloomRT) lookDuskBloomDraw(bloomRT);
   } finally {
+    lookDuskCullDraw(false);
     if (bloomRT) R.setRenderTarget(null);
     camera.near = near; camera.far = far; camera.updateProjectionMatrix();
     camera.layers.mask = mask;

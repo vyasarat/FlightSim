@@ -58,8 +58,10 @@ function dkCullHidden() {
   const hid = [], inst = [];
   scene.traverse(o => { if (!o.isMesh) return; const off = C.off ? C.off.has(o) : o.layers.mask === (1 << (TUNE.dusk.cull.layer || 7)); if (off) (o.isInstancedMesh ? inst : hid).push(o); });
   out.hidden = hid.length; out.hiddenInst = inst.length;
-  // (a) between frames every object is on the layer it was built on, with a Layers of its own
-  let odd = 0; scene.traverse(o => { if (!(o.layers instanceof THREE.Layers) || (o.layers.mask !== 1 && o.layers.mask !== (1 << TUNE.look.backLayer))) odd++; });
+  // (a) between frames: what the cull holds hidden is on the world's layer with a Layers of its own, and a drawn frame
+  // leaves every object in the scene with the very `layers` it had
+  let odd = 0; for (const o of hid.concat(inst)) if (!(o.layers instanceof THREE.Layers) || o.layers.mask !== 1) odd++;
+  { const was = new Map(); scene.traverse(o => was.set(o, [o.layers, o.layers.mask])); lookDrawRead(); scene.traverse(o => { const w = was.get(o); if (w && (w[0] !== o.layers || w[1] !== o.layers.mask)) odd++; }); }
   out.oddLayers = odd;
   // (e) the hidden are not drawn
   const info = renderer.info, calls = () => { info.autoReset = false; info.reset(); lookDrawRead(); const c = info.render.calls; info.autoReset = true; return c; };
@@ -118,7 +120,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
     const c = await r.page.evaluate(() => dkCullHidden());
     check("DK2: the cull has work to do over the river (it hides meshes and instanced fields), and while the picture is drawn they are not (fewer draw calls than with the cull off, and the same again when it is back on)",
       c.hidden > 20 && c.hiddenInst > 5 && c.calls < c.callsNoCull - 40 && Math.abs(c.callsAgain - c.calls) <= 12, J(c));
-    check("DK2: between frames the cull leaves nothing changed -- every object's `layers` is a THREE.Layers of its own on the layer it was built on (the world's or the look's back layer)", c.oddLayers === 0, J(c));
+    check("DK2: between frames the cull leaves nothing changed -- what it holds hidden is on the world's layer with a THREE.Layers of its own, and a drawn frame leaves every object's `layers` the very one it had", c.oddLayers === 0, J(c));
     check("DK2: a clone of a mesh the cull has hidden is drawn when it is put in front of him (heavy.js's boosters, rocket.js's stage)", c.cloneMask === 1 && c.clonePx > 200, J(c));
     check("DK2: a THREE.Raycaster finds a mesh the cull has hidden (heli.js heliPick, marsbase.js marsDronePick)", c.rayHits > 0, J(c));
     check("DK2: a clone of an instanced field the cull has measured does not throw in the frames after", c.instClone === "ok" && c.frameErrors === 0, J(c));

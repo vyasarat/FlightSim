@@ -530,7 +530,7 @@ function lookDuskSignalBack(lw) {
 // of its own colour, readable from the driving seat at the stop line and from a block away, with the glow kept small
 // enough that it never smears one colour into another"). By day a lit lamp reads at range by a 13 m additive halo
 // (lights.js); at dusk that halo is a haze that eats the head and the lamp beside it. From dusk on the three halo fields
-// are not drawn (moved to the layer no camera looks at; `visible` stays their owner's) and ONE Points draws every lit
+// are not drawn (hidden for the draw alone, lookDuskCullDraw; `visible` stays their owner's) and ONE Points draws every lit
 // lamp instead: a hard-edged disc the size of the lens in the signal's pure colour, a faint rim that ends short of the
 // next lens, never smaller than `minPx` of the picture's height out to `far` (so a block away it is still a disc).
 // Light only: nothing to run into. A field somebody has hidden (a check) gives no discs.
@@ -538,8 +538,8 @@ function lookDuskSignalDisc(lw) {
   const S = lookAtmo, K = TUNE.dusk.signal;
   if (typeof lights === "undefined" || !lights.glows || !lights.glows.red) return;
   const F = [lights.glows.red, lights.glows.amber, lights.glows.green], n = F[0].geometry.attributes.position.count;
-  const on = K.on && lw > 0.5, L = TUNE.dusk.cull.layer, bit = 1 << L;
-  for (const f of F) { if (on && f.layers.mask === 1) f.layers.set(L); else if (!on && f.layers.mask === bit) f.layers.set(0); }
+  const on = K.on && lw > 0.5, more = lookDuskCullState().more;
+  for (const f of F) { if (on) more.add(f); else more.delete(f); }   // (not drawn at dusk: hidden for the draw alone, lookDuskCullDraw)
   // the lens itself goes dark glass (lit or not): the disc is the light, and a disc is seen from the front only, so a
   // cross street's red is not a red ball on the side of its head
   if (lights.lampMesh) lights.lampMesh.material.color.setScalar(on ? K.lens : 1);
@@ -1276,25 +1276,48 @@ function lookDuskBloomDraw(rt) {
 // (from lookRender, once per drawn frame, before anything is drawn)
 // 9. WHAT IS TOO SMALL TO SEE IS NOT DRAWN (TUNE.dusk.cull; the parent, 2026-12-14: the draw count is the budget on his
 //    iPad). A lit mesh whose whole bounding sphere is under `px` pixels across (on a 768-high picture) is a speck in the
-//    haze at dusk and costs a draw call like any other. It is moved to a layer no camera looks at, and back when it
-//    grows (`back`: hysteresis). `visible` is never touched (its owners keep it), nor a solid (solids.js is asked by
-//    position, not by mesh). NEVER: anything unlit or glowing (lamps, rings, signals, paint), points, lines, instanced
-//    fields, anything not frustum-culled, the look's back layer, his own vehicle. The list is rebuilt every `rescan`
-//    frames and a share of it (`per`) looked at each frame; lookDuskCull(true) looks at all of it (the render tool).
+//    haze at dusk and costs a draw call like any other: it is put on the cull's own list (`off`), and taken off it when
+//    it grows (`back`: hysteresis). NEVER: anything unlit or glowing (lamps, rings, signals, paint), points, lines,
+//    anything not frustum-culled, the look's back layer, his own vehicle, THE SIGNALS' HEADS, LENSES AND DISCS. The
+//    list is rebuilt every `rescan` frames and a share of it (`per`) looked at each frame; lookDuskCull(true) looks at
+//    all of it (the render tool).
 // An instanced field (three.js never culls one rightly: it knows the one shape's sphere, not where its copies stand):
 // the sphere round all its copies is measured once (again when its matrices change; a field that keeps changing --
-// the traffic, the signals' lamps -- is left alone for good), and a field wholly outside the picture's four sides, or
-// with nothing in it, is not drawn. Looked at every frame: the test is exact, so nothing pops in.
-function lookDuskCullInst(C, K, bit) {
+// the traffic -- is left alone for good), and a field wholly outside the picture's four sides, or with nothing in
+// it, is not drawn. Looked at every frame: the test is exact, so nothing pops in.
+//
+// HIDDEN ONLY WHILE THE PICTURE IS DRAWN (round 64). What is on the list is hidden by lookRender for the length of its
+// two draws and put back straight after (lookDuskCullDraw): for those draws its `layers` is one shared stand-in that
+// no camera sees (LK_CULL_OFF), and afterwards its own again. Between frames NOTHING about the object is changed --
+// not `visible` (its owner's), not `layers`, not `userData` -- so a `.clone()` of it is drawn (heavy.js's dropped
+// boosters, rocket.js's stage, shuttle.js, events.js), a THREE.Raycaster finds it (heli.js heliPick, marsbase.js
+// marsDronePick), and a solid is a solid (solids.js is asked by position). What the cull knows about an object is in
+// its own WeakMaps, never on the object. `o.layers` is read at the moment it is needed and never kept across frames:
+// somebody else (a batching pass) may hand an object a stand-in of its own for its draw; the swaps nest, each
+// putting back what it found.
+const LK_CULL_OFF = LOOK.isNew ? { mask: 0, test() { return false; }, isLookDuskOff: true } : null;
+function lookDuskCullState() {
+  const S = lookAtmo;
+  return S.cull || (S.cull = { list: [], inst: [], i: 0, age: 1e9, v: new THREE.Vector3(), fr: new THREE.Frustum(), m: new THREE.Matrix4(),
+                               off: new Set(), more: new Set(), B: new WeakMap(), drawn: [], kept: [], never: new Set() });
+}
+// what the cull never touches, whatever its size or place: the signals (the parent: "signal heads, lenses and lit
+// discs are never culled")
+function lookDuskCullNever(C) {
+  C.never.clear();
+  if (typeof lights === "undefined" || !lights.g) return;
+  lights.g.traverse(o => C.never.add(o));
+}
+function lookDuskCullInst(C, K) {
   if (!C.inst.length) return;
   camera.updateMatrixWorld();
   C.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);   // (a camera's updateMatrixWorld keeps its inverse)
   if (C.fr.setFromProjectionMatrix) C.fr.setFromProjectionMatrix(C.m); else C.fr.setFromMatrix(C.m);
   const P = C.fr.planes;
   for (const o of C.inst) {
-    let B = o.userData.lkCullB;
+    let B = C.B.get(o);
     const ver = o.instanceMatrix.version;
-    if (!B) B = o.userData.lkCullB = { ver: -1, n: -1, moves: 0, c: new THREE.Vector3(), r: 0 };
+    if (!B) C.B.set(o, B = { ver: -1, n: -1, moves: 0, c: new THREE.Vector3(), r: 0 });
     let show = true;
     if (o.count === 0) show = false;
     else if (B.moves <= K.instMoves) {
@@ -1321,30 +1344,32 @@ function lookDuskCullInst(C, K, bit) {
         }
       }
     }
-    if (show) { if (o.layers.mask === bit) o.layers.set(0); } else if (o.layers.mask === 1) o.layers.set(K.layer);
+    if (show) C.off.delete(o); else C.off.add(o);
   }
 }
 function lookDuskCull(all) {
-  const S = lookAtmo, K = TUNE.dusk.cull;
-  if (!K.on) return;
-  const C = S.cull || (S.cull = { list: [], inst: [], i: 0, age: 1e9, v: new THREE.Vector3(), fr: new THREE.Frustum(), m: new THREE.Matrix4(), mi: new THREE.Matrix4() }), bit = 1 << K.layer;
+  const K = TUNE.dusk.cull, C = lookDuskCullState();
+  if (!K.on) { C.off.clear(); return; }
   if (++C.age > K.rescan || (all && C.age > 1)) {
     C.age = 0; C.list.length = 0; C.inst.length = 0; C.i = 0;
-    const his = typeof vehicleModel !== "undefined" ? vehicleModel : null;
-    const sig = typeof lights !== "undefined" && lights.g ? lights.g : null;   // the signals (heads, lenses, the lit discs): never the cull's
+    lookDuskCullNever(C);
+    const his = typeof vehicleModel !== "undefined" ? vehicleModel : null, was = C.off, now = new Set();
     const walk = o => {
-      if (o === his || o === sig || (o.userData && o.userData.lookDusk)) return;
-      if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry && (o.layers.mask === 1 || o.layers.mask === bit)) {
-        let ok = true;
-        for (const m of [].concat(o.material)) if (!m || !m.isMeshBasicMaterial && (!m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial || !m.emissive || (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity) > K.glow)) { ok = false; break; }
-        if (ok) C.list.push(o); else if (o.layers.mask === bit) o.layers.set(0);
-      } else if (o.isInstancedMesh && o.geometry && o.instanceMatrix && (o.layers.mask === 1 || o.layers.mask === bit)) C.inst.push(o);
+      if (o === his || (o.userData && o.userData.lookDusk)) return;
+      if (!C.never.has(o) && o.layers.mask === 1) {
+        if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry) {
+          let ok = true;
+          for (const m of [].concat(o.material)) if (!m || !m.isMeshBasicMaterial && (!m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial || !m.emissive || (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity) > K.glow)) { ok = false; break; }
+          if (ok) { C.list.push(o); if (was.has(o)) now.add(o); }
+        } else if (o.isInstancedMesh && o.geometry && o.instanceMatrix) { C.inst.push(o); if (was.has(o)) now.add(o); }
+      }
       for (let i = 0; i < o.children.length; i++) walk(o.children[i]);
     };
     walk(scene);
+    C.off = now;   // (what has left the scene, or is no longer the cull's to hide, is off the list)
     all = all || K.per >= 1;
   }
-  lookDuskCullInst(C, K, bit);
+  lookDuskCullInst(C, K);
   const n = C.list.length; if (!n) return;
   const k = 384 / Math.tan(camera.fov * Math.PI / 360), cp = camera.position;
   for (let j = all ? n : Math.ceil(n * K.per); j > 0; j--) {
@@ -1352,11 +1377,25 @@ function lookDuskCull(all) {
     if (!g.boundingSphere) g.computeBoundingSphere();
     const e = o.matrixWorld.elements, bs = g.boundingSphere, sc = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
     const d = C.v.copy(bs.center).applyMatrix4(o.matrixWorld).distanceTo(cp), px = 2 * bs.radius * sc / Math.max(d, 1e-3) * k;
-    const off = o.layers.mask === bit;
+    const off = C.off.has(o);
     // (an unlit speck is a lamp: it stays longer; a lit one deep in the haze goes sooner: `far` [from m, to m, times])
     const lim = (Array.isArray(o.material) ? o.material[0] : o.material).isMeshBasicMaterial ? K.pxUnlit : K.px * (1 + (K.far[2] - 1) * clamp((d - K.far[0]) / (K.far[1] - K.far[0]), 0, 1));
-    if (!off && px < lim && o.layers.mask === 1) o.layers.set(K.layer);
-    else if (off && px > lim * K.back) o.layers.set(0);
+    if (!off && px < lim) C.off.add(o);
+    else if (off && px > lim * K.back) C.off.delete(o);
+  }
+}
+// lookRender, round its two draws: lookDuskCullDraw(true) just before, lookDuskCullDraw(false) straight after (in its
+// `finally`). `more`: what else is not drawn at dusk (the signals' three halo fields, lookDuskSignalDisc).
+function lookDuskCullDraw(hide) {
+  const S = lookAtmo, C = S && S.cull;
+  if (!C) return;
+  const D = C.drawn, Kp = C.kept;
+  if (hide) {
+    if (D.length) lookDuskCullDraw(false);   // (never twice over: a draw that threw before its `finally`)
+    for (const set of [C.off, C.more]) for (const o of set) { if (C.never.has(o) && set === C.off) continue; D.push(o); Kp.push(o.layers); o.layers = LK_CULL_OFF; }
+  } else {
+    for (let i = D.length - 1; i >= 0; i--) if (D[i].layers === LK_CULL_OFF) D[i].layers = Kp[i];   // (somebody's own stand-in put there since: theirs to put back)
+    D.length = 0; Kp.length = 0;
   }
 }
 
