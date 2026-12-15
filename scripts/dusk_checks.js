@@ -224,7 +224,7 @@ async function open(newPage, w, h) {
   await r.page.evaluate(() => window.__lp.api.skipScreens());
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await r.page.waitForFunction(() => typeof lookCity === "undefined" || lookCity.state === "off" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });
-  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo, dkCullPlace, dkBlob].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
+  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo, dkCullPlace, dkBlob, dkTable].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
   return r;
 }
 
@@ -258,6 +258,71 @@ async function dk6({ newPage, check, beat }) {
   }
 }
 
+// ---- DK8 (v265): THE SIGNALS TABLE. The parent: "At dusk he must read green, amber and red at least as easily as by
+// day, from the driving seat." Each lit lamp's contrast (the mean change of the pixels it changes, against the same
+// frame with the signals' lamps hidden: dusk_renders.js duskLookalike) at the stop line and one block back, the three
+// colours, the iPad both ways -- his game by day (no param) against the look at each share of the way from
+// California's day to New York's dusk (BLENDS). At dusk's own (1) the lit lamp is also a crisp disc of its colour
+// (CORE_MIN pixels of the pure colour at the stop line, CORE_FAR one block back).
+const CORE_MIN = 250, CORE_FAR = 90;
+function dkTable(view, blends) {
+  const out = {};
+  for (const b of blends) {
+    if (b === null) delete window.__duskBlend; else window.__duskBlend = b;
+    duskView(view); duskSettle();
+    const r = duskLookalike(), row = {};
+    if (b === 1 && view === "seat" && typeof lookAtmo !== "undefined" && lookAtmo && lookAtmo.sigDisc) {
+      // the lenses' own glass, and the lit lamps of his approach from the two kerb lanes (3.5 m either side)
+      const c = lights.lampMesh.material.color, D = lookAtmo.sigDisc, K = TUNE.dusk.signal, st = window.__lp.state;
+      out.lens = [c.r, c.g, c.b].map(v => +v.toFixed(3));
+      out.orders = [lookAtmo.sigBack.m.renderOrder, D.m.renderOrder, Math.max.apply(null, lookAtmo.glows.map(g => g.renderOrder))];
+      out.streetGlow = lookAtmo.glowMatStreet ? +lookAtmo.glowMatStreet.uniforms.uSeatW.value.toFixed(2) : null;
+      const rx = Math.cos(st.heading), rz = -Math.sin(st.heading); let seen = 0, whole = 0;
+      for (const side of [-3.5, 0, 3.5]) { const cx = camera.position.x + rx * side, cz = camera.position.z + rz * side;
+        for (const j of lights.junctions) if (j.awake) for (const l of j.lamps) { const f = D.face.get(D.key(l.x, l.z)); if (!f) continue;
+          const dx = cx - l.x, dz = cz - l.z, d = Math.hypot(dx, dz); if (d > 45 || d < 4) continue;
+          const cs = (dx * f[0] + dz * f[1]) / d; if (cs < Math.cos(50 * Math.PI / 180)) continue;   // within 50 degrees of the head's axis: its normal viewing cone
+          seen++; const t = Math.min(1, Math.max(0, (cs - K.cone[0]) / (K.cone[1] - K.cone[0]))); if (t * t * (3 - 2 * t) >= 0.95) whole++; } }
+      out.kerb = [seen, whole];
+    }
+    for (const c of ["green", "amber", "red"]) row[c] = r[c] ? [r[c].contrast, r[c].core, r[c].lit] : null;
+    out[b === null ? "day" : b] = row;
+  }
+  delete window.__duskBlend;
+  out.frameErrors = window.__lp.frameErrors || 0;
+  return out;
+}
+async function dk8({ newPage, check, beat, blends, sizes }) {
+  const BL = blends || [1], T = {};
+  for (const [w, h] of sizes || [[1024, 768], [820, 1180]]) {
+    const tag = w + "x" + h; T[tag] = {};
+    const d = await newPage(w, h);
+    await d.page.evaluate(() => window.__lp.api.skipScreens());
+    await d.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
+    await d.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskLookalike, dkTable].map(f => f.toString()).join("\n") });
+    const n = await open(newPage, w, h);
+    await n.page.addScriptTag({ content: [DR.duskLookalike, dkTable].map(f => f.toString()).join("\n") });
+    for (const view of ["seat", "seatFar"]) {
+      const day = (await d.page.evaluate(v => dkTable(v, [null]), view)).day, dusk = await n.page.evaluate(([v, b]) => dkTable(v, b), [view, BL]);
+      T[tag][view] = { day, dusk };
+      for (const b of BL) {
+        const bad = ["green", "amber", "red"].filter(c => !(day[c] && dusk[b] && dusk[b][c] && dusk[b][c][0] >= day[c][0] && (b !== 1 || dusk[b][c][1] >= (view === "seat" ? CORE_MIN : CORE_FAR))));
+        check(`DK8 ${tag}: the signals from the driving seat ${view === "seat" ? "at the stop line" : "one block back"}, ${b === 1 ? "New York's dusk" : b === 0 ? "the look by day (California)" : "the light " + b + " of the way from day to dusk"} -- green, amber and red each stand out at least as much as in his game by day${b === 1 ? ", each a crisp disc of its own colour (" + (view === "seat" ? CORE_MIN : CORE_FAR) + " pixels of it or more)" : ""}`,
+          bad.length === 0 && dusk.frameErrors === 0, J({ bad, day, look: dusk[b] }));
+      }
+      if (view === "seat" && BL.includes(1)) {
+        const pure = ["green", "amber", "red"].map(c => +(dusk[1][c][1] / Math.max(1, dusk[1][c][2])).toFixed(2));
+        check(`DK8 ${tag}: at the stop line no other light is on the lit lens -- the signals' backing and disc are drawn after every lamp glow the dusk adds, the street's own lamps are tamed from the seat, and at least 0.75 of each lit lamp's pixels are its pure colour (the rest its own rim)`,
+          dusk.orders && dusk.orders[0] > dusk.orders[2] && dusk.orders[1] > dusk.orders[0] && dusk.streetGlow > 0.2 && pure.every(p => p >= 0.75), J({ orders: dusk.orders, streetGlow: dusk.streetGlow, pure }));
+        check(`DK8 ${tag}: an unlit lens is neutral dark glass (no tint of its own colour, nothing coloured edge-on), and from either kerb lane at the stop line every lamp of a head within 50 degrees of its axis is drawn whole`,
+          dusk.lens && dusk.lens.every(v => v <= 0.02) && dusk.kerb && dusk.kerb[0] >= 6 && dusk.kerb[1] === dusk.kerb[0], J({ lens: dusk.lens, kerb: dusk.kerb }));
+      }
+    }
+    await d.ctx.close(); await n.ctx.close();
+    beat("DK8 " + tag);
+  }
+  console.log("INFO  DK8 table [contrast, pure-colour pixels, lit pixels]: " + JSON.stringify(T));
+}
 // ---- DK7 (v265): the shadow under him -- his height cue near the ground, never a black hole from altitude ----
 function dkBlob() {
   const out = { alt: {} }, B = () => lookAtmo.blob;
@@ -374,6 +439,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   await dk6({ newPage, check, beat });
   await dk5({ newPage, check, beat });
   await dk7({ newPage, check, beat });
+  await dk8({ newPage, check, beat });
   // ---- DK4: the bench's hook ----
   {
     const r = await open(newPage, 1024, 768);
@@ -393,7 +459,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   }
 };
 module.exports.open = open;
-module.exports.dk5 = dk5; module.exports.dk7 = dk7; module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
+module.exports.dk5 = dk5; module.exports.dk7 = dk7; module.exports.dk8 = dk8; module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
 module.exports.dk2b = async ({ newPage, check }) => { const r = await open(newPage, 1024, 768); await dk2b(r.page, check); await r.ctx.close(); };   // (RUN_EXPORT=dk2b)
 { const SOL = require("./dusk/dusk_solids.js"); module.exports.parts = [ctx => SOL(Object.assign({ J,
     // (the fast tier drives one New York street in 8; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)

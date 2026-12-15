@@ -345,11 +345,11 @@ function lookDuskGlowMat(street) {
   // (the street's own lamps, `street`: seen from down in the street they stack up along it into one blaze at its far end
   // and bury the far signals, so from low down a far one gives up most of its light; from above nothing changes)
   lookAtmo[key] = new THREE.ShaderMaterial({
-    uniforms: { map: { value: glowTex }, uScale: base ? base.uniforms.uScale : { value: 400 }, uAmt: base ? base.uniforms.uAmt : { value: 0 }, uSeat: base ? base.uniforms.uSeat : { value: 0 }, uPx: { value: new THREE.Vector2(G.minPx, G.maxPx) },
+    uniforms: { map: { value: glowTex }, uScale: base ? base.uniforms.uScale : { value: 400 }, uAmt: base ? base.uniforms.uAmt : { value: 0 }, uSeat: base ? base.uniforms.uSeat : { value: 0 }, uSeatW: { value: 0 }, uPx: { value: new THREE.Vector2(G.minPx, G.maxPx) },
                 uFar: { value: new THREE.Vector4(G.streetFar[0], G.streetFar[1], street ? G.streetFar[2] : 0, G.streetFar[3]) } },
     vertexShader: `
       attribute vec3 gCol; attribute float gSize;
-      uniform float uScale; uniform float uAmt; uniform float uSeat; uniform vec2 uPx; uniform vec4 uFar;
+      uniform float uScale; uniform float uAmt; uniform float uSeat; uniform float uSeatW; uniform vec2 uPx; uniform vec4 uFar;
       varying vec3 vCol;
       void main() {
         vec4 wp = modelMatrix * vec4( position, 1.0 );
@@ -361,7 +361,8 @@ function lookDuskGlowMat(street) {
         float farK = 1.0 - uFar.z * low * smoothstep( uFar.x, uFar.y, -mv.z );
         vCol *= farK;
         vCol *= 1.0 - uSeat * max( step( max( gCol.g, gCol.b ) * 2.0, gCol.r ), step( max( gCol.r, gCol.b ) * 1.8, gCol.g ) );   // (the signal wins: a red or green lamp that is no signal, from the driving seat)
-        gl_PointSize = gSize > 0.0 ? clamp( px * mix( 1.0, farK, 0.5 ), uPx.x, uPx.y ) : 0.0;
+        vCol *= 1.0 - uSeatW;   // (v265) the street's own lamps from the driving seat: tamed, the signal is the brightest thing at the crossing
+        gl_PointSize = gSize > 0.0 ? clamp( px * mix( 1.0, farK, 0.5 ) * ( 1.0 - 0.5 * uSeatW ), uPx.x, uPx.y ) : 0.0;
         if ( gSize <= 0.0 ) vCol = vec3( 0.0 );
         gl_Position = projectionMatrix * mv;
         // its depth is taken half its size nearer the eye: the ground or the deck it stands on never cuts it in half
@@ -543,7 +544,7 @@ function lookDuskSignalBack(lw) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 9), 3));
       const m = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowTex, color: K.col, size: 1, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: true, fog: false }));
-      m.frustumCulled = false; m.renderOrder = F[0].renderOrder - 1; m.userData.lookDusk = true;
+      m.frustumCulled = false; m.renderOrder = TUNE.dusk.signal.order; m.userData.lookDusk = true;   // (v265) after every lamp's glow the dusk adds (theirs is 3): a white street lamp behind a signal is under its backing, never on its lens
       F[0].parent.add(m);
       S.sigBack = { m, n };
     });
@@ -583,13 +584,13 @@ function lookDuskSignalDisc(lw) {
       geo.setAttribute("aCol", new THREE.BufferAttribute(col, 3));
       geo.setAttribute("aN", new THREE.BufferAttribute(new Float32Array(n * 6), 2));
       const mat = new THREE.ShaderMaterial({
-        uniforms: { uSize: { value: 1 }, uH: { value: 768 }, uMin: { value: 0 }, uPush: { value: 0 }, uFar: { value: new THREE.Vector2(1, 2) }, uK: { value: new THREE.Vector2(0.6, 0.3) } },
-        vertexShader: `attribute vec3 aCol; attribute vec2 aN; uniform float uSize, uH, uMin, uPush; uniform vec2 uFar; varying vec3 vC;
+        uniforms: { uSize: { value: 1 }, uH: { value: 768 }, uMin: { value: 0 }, uPush: { value: 0 }, uFar: { value: new THREE.Vector2(1, 2) }, uK: { value: new THREE.Vector2(0.6, 0.3) }, uCone: { value: new THREE.Vector2(0.45, 0.7) } },
+        vertexShader: `attribute vec3 aCol; attribute vec2 aN; uniform float uSize, uH, uMin, uPush; uniform vec2 uFar, uCone; varying vec3 vC;
           void main() { vC = aCol; vec4 mv = modelViewMatrix * vec4( position, 1.0 ); float d = length( mv.xyz );
             mv.xyz -= normalize( mv.xyz ) * min( uPush, d * 0.5 );
             gl_Position = projectionMatrix * mv;
             vec3 wp = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
-            float face = dot( aN, aN ) < 0.5 ? 1.0 : smoothstep( 0.45, 0.7, dot( normalize( cameraPosition.xz - wp.xz ), aN ) );   // a lamp is seen from its front only
+            float face = dot( aN, aN ) < 0.5 ? 1.0 : smoothstep( uCone.x, uCone.y, dot( normalize( cameraPosition.xz - wp.xz ), aN ) );   // a lamp is seen from its front only: whole within its cone (K.cone, cosines: a kerb lane at the stop line is inside it), nothing edge-on
             gl_PointSize = face * max( uSize * projectionMatrix[1][1] * uH * 0.5 / max( -mv.z, 0.01 ), uH * uMin * ( 1.0 - smoothstep( uFar.x, uFar.y, d ) ) ); }`,
         fragmentShader: `uniform vec2 uK; varying vec3 vC;
           void main() { float r = length( gl_PointCoord * 2.0 - 1.0 );
@@ -598,7 +599,7 @@ function lookDuskSignalDisc(lw) {
             gl_FragColor = vec4( vC, a ); }`,
         transparent: true, depthWrite: false, fog: false, toneMapped: false });
       const m = new THREE.Points(geo, mat);
-      m.frustumCulled = false; m.renderOrder = F[0].renderOrder + 1; m.userData.lookDusk = true;
+      m.frustumCulled = false; m.renderOrder = TUNE.dusk.signal.order + 1; m.userData.lookDusk = true;
       F[0].parent.add(m);
       // which way each lamp faces: out of its head (the nearest head box), by where it stands
       const face = new Map(), key = (x, z) => Math.round(x * 4) * 200003 + Math.round(z * 4);
@@ -621,7 +622,7 @@ function lookDuskSignalDisc(lw) {
   }
   D.m.geometry.attributes.position.needsUpdate = true; D.m.geometry.attributes.aN.needsUpdate = true; D.m.visible = true;
   U.uSize.value = 2 * TUNE.lights.lampR * K.disc / K.edge; U.uH.value = renderer.getDrawingBufferSize(D.v).y; U.uMin.value = K.minPx / K.edge;
-  U.uPush.value = K.push; U.uFar.value.set(K.far[0], K.far[1]); U.uK.value.set(K.edge, K.halo);
+  U.uPush.value = K.push; U.uFar.value.set(K.far[0], K.far[1]); U.uK.value.set(K.edge, K.halo); U.uCone.value.set(K.cone[0], K.cone[1]);
 }
 // what is straight under a point, below `yMax`: the top of the highest solid there (solids.js: a roof, a bridge's deck,
 // a parked car), or `g` (the ground, street or sea) if there is none. Plain and turned boxes; a ramp or a capsule is not asked.
@@ -1512,6 +1513,7 @@ function lookDuskFrame() {
   lookDuskBuild();
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = lw; S.glowMat.uniforms.uSeat.value = (S.seat || 0) * TUNE.dusk.signal.seatLamps;
+    if (S.glowMatStreet) S.glowMatStreet.uniforms.uSeatW.value = (S.seat || 0) * TUNE.dusk.signal.seatWhite;
     S.glowMat.uniforms.uScale.value = renderer.domElement.height * 0.5 / Math.tan(camera.fov * 0.5 * DEG);
     for (const g of S.glows) if (g !== S.boatGlow) g.visible = lw > 0.02;
   }

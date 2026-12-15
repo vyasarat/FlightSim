@@ -4368,7 +4368,11 @@ const TUNE = {
     // `disc`: the disc's radius in lens radii; `edge`: the disc's share of the sprite (the rest is the rim, `halo` strong
     // at the disc's edge); `minPx`: the disc's radius is never under this share of the picture's height, out to `far` m
     // (fading: [from, gone]); `push`: m toward the camera, clear of the lens; `back`: the dark backing's size in m
-    signal: { on: true, colors: { red: 0xff2218, amber: 0xffb000, green: 0x10e85c }, disc: 1.04, edge: 0.66, halo: 0.3, minPx: 0.011, far: [240, 420], push: 0.75, back: 6, lens: 0.1, seatEase: 0.04, seatLamps: 0.9, seatGlass: 0.9, seatWin: 1 },   // seatEase: the driving seat's share, a frame; seatLamps: a red or green lamp that is no signal gives up this much from the seat;   // lens: the lens sphere's own colour times this (dark glass)
+    // (v265) minPx 0.017 (was 0.011: 8 px one block back, out-shone by the street's lamps); `lens` 0: every lens is
+    // neutral dark glass, no tint of its own colour; `cone`: the disc is whole from within acos(cone[1]) of its head's
+    // axis (52 degrees: a kerb lane at the stop line) and gone by acos(cone[0]) (63, as it was: nothing edge-on, and a cross street's red is never a red ball beside his green); `order`: drawn
+    // after the dusk's lamp glows; `seatWhite`: the street's own lamps give up this much from the driving seat
+    signal: { on: true, colors: { red: 0xff2218, amber: 0xffb000, green: 0x10e85c }, disc: 1.04, edge: 0.66, halo: 0.3, minPx: 0.017, far: [240, 420], push: 0.75, back: 6, lens: 0, cone: [0.45, 0.62], order: 4, seatWhite: 0.45, seatEase: 0.04, seatLamps: 0.9, seatGlass: 0.9, seatWin: 1 },   // seatEase: the driving seat's share, a frame; seatLamps: a red or green lamp that is no signal gives up this much from the seat;   // lens: the lens sphere's own colour times this (dark glass)
     signalAmber: 1.12,                    // the amber glow's own gain at dusk (its mean stood a hair under the day's, upright)
     signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     // the land falls into dusk (lookDuskFall): each kind's colour goes this share of the way to `col` at its own

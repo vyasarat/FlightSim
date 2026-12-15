@@ -92,7 +92,8 @@ function duskSettle() {
   const st = window.__lp.state;
   if (typeof waterClock !== "undefined") waterClock = 40;   // the sea, and the look's boats on it, at the same moment in every picture
   if (typeof LOOK !== "undefined" && LOOK.isNew) {
-    st.nightF = window.__duskNight ? 1 : typeof lookDuskF === "function" ? lookDuskF() : 0.5; st.rainF = 0; st.snowF = 0;
+    // (v265) __duskBlend: the light of a place part-way between California's day (0) and New York's dusk (1), wherever he is put
+    st.nightF = window.__duskNight ? 1 : typeof window.__duskBlend === "number" ? TUNE.dusk.f * window.__duskBlend : typeof lookDuskF === "function" ? lookDuskF() : 0.5; st.rainF = 0; st.snowF = 0;
     if (typeof lookAtmo !== "undefined" && lookAtmo) { lookAtmo.frame = Math.max(lookAtmo.frame, 60 * 120); lookAtmo.seat = typeof vehIsCar === "function" && vehIsCar() ? 1 : 0; }   // two minutes into the evening: most of the windows are on
     stars.material.opacity = Math.max(st.spaceF, lookDuskStars(st.nightF));
     updateSky(0); updateLightMood(10, st.nightF, SKY_MOODS[st.sky]); updateSky(0); updateAtmosphere(0); updateSunRig();
@@ -215,6 +216,7 @@ function duskLookalike(only) {
   for (const [col, ph] of [["green", "mainGreen"], ["amber", "mainAmber"], ["red", "allRedA"]]) {
     if (only && col !== only) continue;
     for (let i = 0; i < lights.junctions.length; i++) ltForce(i, ph);
+    for (const j of lights.junctions) j.blink = 0.15;   // (v265) the amber blinks (lights.js, 3.2 Hz): measured lit, never at a dark moment (v264's "amber one block back" was one)
     pump(2); duskSettle();
     const A = lookDrawRead(), a = A.px, W = A.W, H = A.H;
     let nS = 0, hx = 0, hy = 0, sS = 0, vS = 0, dS = 0, core = 0;
@@ -314,7 +316,7 @@ async function pairs(browser, views) {
   await pg.close();
 }
 
-module.exports = { duskView, duskSettle, duskMeasure };
+module.exports = { duskView, duskSettle, duskMeasure, duskLookalike };
 if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const srv = serve(ROOT, PORT), browser = await launch(GL);
