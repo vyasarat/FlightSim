@@ -1,0 +1,374 @@
+"use strict";
+// DK3 -- EVERYTHING THE DUSK ADDED IS SOLID, OUT OF REACH, OR GONE (part of scripts/dusk_checks.js; `?look=new`).
+// The parent, 2026-12-15: "Everything he can see is solid or out of reach (bridge cables and piers, lamp posts, boats),
+// registered the normal way." and "Nothing he can see and pass through."
+//
+//   DK3a THE SWEEP. Every triangle of every mesh the dusk added (userData.lookDusk), put into the world: one with an
+//        edge of SMALL m or more must lie within TOL m of a record of the one registry that blocks aircraft (its centre
+//        and three points toward its corners), or its mesh must be on the listed exemptions (EXEMPT, each with its
+//        reason). What was taken out of the picture instead (lkSol.removed) is reported.
+//   DK3b EACH KIND IS MET. For every kind of dusk solid (lkSol.n) the plane is flown level into one at cruise through
+//        its own update: the alarm sounds before the bang (for a rod: the rods' own sweep, lookDuskThinAhead, at least
+//        half a second ahead), the bang is against that kind, he is whole again within the usual time near where it
+//        happened, and flies on with no second bang. The car into a street lamp post and a lane's; the boat into a
+//        pier, the ferry and the tug: a bang against it, back where it happened, and off again under a held finger.
+//   DK3c THE CAR'S NEW YORK. Every street, both ways, a finger held: straight, and with a full steer held left and held
+//        right. Straight: not one bang against anything the dusk added. A full steer held between junctions takes him
+//        off the street into the wall today (a bang); with the posts it may be the post beside that wall instead, but
+//        NEVER while his car's middle is on the carriageway (the record the wall law hit is read, and where he was).
+//        And three minutes round the city from the first avenue, a full steer held (he turns at every junction): none.
+const SMALL = 1.5, TOL = 0.75;
+// meshes of the dusk that need no solid, and why (by what lookAtmo calls them)
+const EXEMPT = { blob: "the shadow under him: a flat disc on the ground, no height" };
+
+function dk3Install() {
+  const L = window.__lp, st = L.state, K = window.dk3 = {};
+  L.noRender = true;
+  const RV = { plane: TUNE.solid.r.plane !== undefined ? TUNE.solid.r.plane : 3 };
+  const upd = n => { for (let i = 0; i < n; i++) L.update(1 / 60); };
+  const sea = (x, z) => seaLevelAt(x, z), gnd = (x, z) => Math.max(terrainEff(x, z), seaLevelAt(x, z));
+  const bangs = () => { const f = L.flags; return (f.exploded || 0) + (f.carCrashes || 0) + (f.boatCrashes || 0) + (f.yachtCrashes || 0); };
+  K.recs = what => { const out = []; forEachSolid(b => { if (b.dusk === what) out.push(b); }); return out; };
+  K.kinds = () => Object.assign({}, lkSol.n);
+  const mid = b => b.cap ? [(b.cap.a[0] + b.cap.b[0]) / 2, (b.cap.a[1] + b.cap.b[1]) / 2, (b.cap.a[2] + b.cap.b[2]) / 2] : b.o3 ? b.o3.c.slice() : [b.x, (b.y0 + b.y1) / 2, b.z];
+  const near = (what, x, y, z, r) => { let hit = false; forEachSolid(b => { if (!hit && b.dusk === what && solidTest(b, x, y, z, r)) hit = true; }, x, z, r + 2); return hit; };
+  // the record his vehicle's wall hit is against, this frame (collision.js hands every hit to vehWallHit)
+  K.lastHit = null;
+  { const orig = vehWallHit; vehWallHit = function (push, hit) { K.lastHit = hit && hit.b ? hit.b : null; return orig.apply(this, arguments); }; }
+  K.anyDuskNear = (x, y, z, r) => { let w = null; forEachSolid(b => { if (!w && b.dusk && solidTest(b, x, y, z, r)) w = b.dusk; }, x, z, r + 2); return w; };
+
+  // ---- DK3a ----
+  K.sweep = (SMALL, TOL, EXEMPT) => {
+    if (typeof lookDrawRead === "function") lookDrawRead();   // (a frame drawn: the two boats' meshes are where the water clock has them, as their boxes are)
+    const cell = 40, G = new Map(), key = (i, j) => i * 65537 + j;
+    let nrec = 0;
+    forEachSolid(b => {
+      if (!solidBlocks(b, SOLID.AIR)) return;
+      nrec++;
+      for (let i = Math.floor((b.x - b.hw - TOL) / cell); i <= Math.floor((b.x + b.hw + TOL) / cell); i++) for (let j = Math.floor((b.z - b.hd - TOL) / cell); j <= Math.floor((b.z + b.hd + TOL) / cell); j++) {
+        const k = key(i, j); let A = G.get(k); if (!A) G.set(k, A = []); A.push(b);
+      }
+    });
+    const covered = (x, y, z) => { const A = G.get(key(Math.floor(x / cell), Math.floor(z / cell))); if (!A) return false; for (const b of A) if (solidTest(b, x, y, z, TOL)) return true; return false; };
+    const S = lookAtmo, name = o => {
+      if (S.blob && (o === S.blob || o === S.blob.m || o === S.blob.mesh)) return "blob";
+      if (S.furn && o === S.furn.m) return "roofFurniture";
+      for (const b of S.boats) if (b.mesh === o) return b.d.kind === 0 ? "ferry" : "tug";
+      for (const C of S.bridgeCars) if (o.parent === C.g) return "bridge";
+      for (const a of airports) if (a.runwayLights && a.runwayLights[0] && o.parent === a.runwayLights[0].parent) return "airfield" + a.idx;
+      return o.parent === scene ? "posts" : "other";
+    };
+    const out = { records: nrec, meshes: [], instanced: 0, removed: Object.assign({}, lkSol.removed), counts: Object.assign({}, lkSol.n) };
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), seen = {};
+    scene.updateMatrixWorld(true);
+    scene.traverse(o => {
+      if (!o.userData || !o.userData.lookDusk) return;
+      if (o.isInstancedMesh) { out.instanced++; return; }
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      let nm = name(o); seen[nm] = (seen[nm] || 0) + 1; if (nm === "posts" || nm === "other") nm += seen[nm];
+      const row = { name: nm, tris: 0, small: 0, tested: 0, uncovered: 0, samples: [] };
+      out.meshes.push(row);
+      if (EXEMPT[nm.replace(/\d+$/, "")] || EXEMPT[nm]) { row.exempt = EXEMPT[nm.replace(/\d+$/, "")] || EXEMPT[nm]; return; }
+      const P = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : P.count, M = o.matrixWorld;
+      for (let i = 0; i + 2 < n; i += 3) {
+        va.fromBufferAttribute(P, I ? I.getX(i) : i).applyMatrix4(M); vb.fromBufferAttribute(P, I ? I.getX(i + 1) : i + 1).applyMatrix4(M); vc.fromBufferAttribute(P, I ? I.getX(i + 2) : i + 2).applyMatrix4(M);
+        row.tris++;
+        const e = Math.max(va.distanceTo(vb), vb.distanceTo(vc), vc.distanceTo(va));
+        if (e < SMALL) { row.small++; continue; }
+        row.tested++;
+        const cx = (va.x + vb.x + vc.x) / 3, cy = (va.y + vb.y + vc.y) / 3, cz = (va.z + vb.z + vc.z) / 3;
+        let ok = covered(cx, cy, cz);
+        for (const v of [va, vb, vc]) if (ok) ok = covered(v.x * 0.8 + cx * 0.2, v.y * 0.8 + cy * 0.2, v.z * 0.8 + cz * 0.2);
+        if (!ok) { row.uncovered++; if (row.samples.length < 4) row.samples.push([Math.round(cx), +cy.toFixed(1), Math.round(cz), +e.toFixed(1)]); }
+      }
+    });
+    return out;
+  };
+
+  // ---- DK3b: an aircraft into one of a kind ----
+  // a clear level run at record b for a body of radius R that the ground bangs below `agl` m: [heading, height, the point], or null
+  const approach = (b, what, R, agl) => {
+    const m = mid(b), g = gnd(m[0], m[2]), Re = Math.max(0.3, R + (b.pad || 0));
+    const tall = b.y1 - b.y0 > 3 && b.hw < 3 && b.hd < 3;
+    let ty = tall ? b.y1 - 1.5 : m[1];
+    ty = Math.max(ty, g + agl);
+    if (ty > b.y1 + Re - 0.5) return null;                           // only by touching the ground or the water first
+    for (let k = 0; k < 16; k++) {
+      const h = k * Math.PI / 8, fx = -Math.sin(h), fz = -Math.cos(h);
+      let ok = true;
+      for (let s = 210; s >= 0 && ok; s -= 2) {
+        const x = m[0] - fx * s, z = m[2] - fz * s;
+        if (gnd(x, z) > ty - agl + 0.2) ok = false;
+        else if (s > R + 1.5) { const q = solidQuery(x, ty, z, s > 24 ? R + 3 : R + 0.5, SOLID.AIR); if (q && q.b !== b && !(q.b.dusk === what && s < 40)) ok = false; }
+      }
+      if (ok) return [h, ty, m];
+    }
+    return null;
+  };
+  K.fly = (what, moving) => {
+    const list = K.recs(what), r = { what, n: list.length };
+    if (L.restoreShattered) L.restoreShattered();
+    let pick = null, veh = null;
+    // the plane first (his game bangs it under TUNE.terrainClearance of the ground); what stands lower than it can
+    // reach, the helicopter (it lands anywhere, so it flies at lamp-post height)
+    for (const [card, agl] of [["prop", TUNE.terrainClearance + 0.6], ["helicopter", 3]]) {
+      L.api.setVehicle(card); L.api.spawnAt(0, 0); upd(20);
+      const R = vehSolidR();
+      for (let i = 0; i < list.length && !pick; i += Math.max(1, Math.floor(list.length / 60))) { const a = approach(list[i], what, R, agl); if (a) pick = [list[i], a]; }
+      if (pick) { veh = card; break; }
+    }
+    if (!pick) return Object.assign(r, { out: "unreachable" });
+    const b = pick[0], D = 190, R = vehSolidR(), H = veh === "helicopter", v = H ? 40 : TUNE.cruiseSpeed;
+    r.veh = veh; r.thin = !!b.thin;
+    let [h, ty, m] = pick[1];
+    r.agl = +(ty - gnd(m[0], m[2])).toFixed(1);
+    L.api.clearStick(); L.api.setThrottle(true);
+    const force = () => {
+      if (moving) { m = mid(b); h = Math.atan2(-(m[0] - st.x), -(m[2] - st.z)); }
+      st.phase = "AIRBORNE"; st.heading = h; st.pitch = 0; st.bank = 0; st.roll = 0; st.speed = v; st.y = ty;
+      if (H) { heli.vx = -Math.sin(h) * v; heli.vz = -Math.cos(h) * v; heli.vy = 0; heli.altitude = ty; heli.target = null; heli.vertical = 0; }
+      else { st.engaged = false; st.approachData = null; st.liftoffTimer = 0; st.gearDown = false; }
+    };
+    const put = () => { st.x = m[0] + Math.sin(h) * D; st.z = m[2] + Math.cos(h) * D; };
+    st.exploding = false; put(); force();
+    for (let i = 0; i < 30; i++) { put(); force(); if (H) { heli.vx = 0; heli.vz = 0; } L.update(1 / 60); st.exploding = false; }
+    put();
+    let warn = 0, thin = 0, bang = false, f = 0;
+    for (; f < 480; f++) {
+      force();
+      if (typeof lookDuskThinAhead === "function" && lookDuskThinAhead()) thin++;
+      L.update(1 / 60);
+      if (st.exploding) { bang = true; break; }
+      if (st.alarmOn) warn++;
+    }
+    r.bang = bang; r.warn = warn; r.thinWarn = thin; r.frames = f;
+    if (!bang) { r.endDist = +Math.hypot(st.x - mid(b)[0], st.z - mid(b)[2]).toFixed(1); return r; }
+    const bx = st.x, by = st.y, bz = st.z;
+    r.against = near(what, bx, by, bz, R + 2.5) ? what : (K.anyDuskNear(bx, by, bz, R + 2.5) || "other");
+    L.api.clearStick();
+    let back = 0; for (; back < 900 && st.exploding; back++) L.update(1 / 60);
+    r.backFrames = back; r.whole = !st.exploding;
+    r.backDist = Math.round(Math.hypot(st.x - bx, st.z - bz)); r.backUp = Math.round(st.y - by);
+    const b1 = bangs(); upd(150);
+    r.again = bangs() - b1; r.flying = !st.exploding;
+    r.frameErrors = L.frameErrors || 0;
+    return r;
+  };
+
+  // ---- the car into a post ----
+  K.carInto = what => {
+    const list = K.recs(what), r = { what, n: list.length };
+    L.api.setVehicle("car"); L.api.spawnAt(0, 0); upd(20);
+    let pick = null;
+    for (let i = 0; i < list.length && !pick; i += Math.max(1, Math.floor(list.length / 60))) {
+      const b = list[i], m = mid(b);
+      for (let k = 0; k < 8 && !pick; k++) {
+        const h = k * Math.PI / 4, fx = -Math.sin(h), fz = -Math.cos(h); let ok = true;
+        for (let s = 26; s >= 5 && ok; s -= 2) { const x = m[0] - fx * s, z = m[2] - fz * s; if (terrainEff(x, z) < seaLevelAt(x, z) + 0.3 || solidQuery(x, gnd(x, z) + 1, z, 3.4, SOLID.CAR)) ok = false; }
+        if (ok) pick = [b, h, m];
+      }
+    }
+    if (!pick) return Object.assign(r, { out: "unreachable" });
+    const [b, h, m] = pick, D = 24;
+    const put = () => { st.x = m[0] + Math.sin(h) * D; st.z = m[2] + Math.cos(h) * D; st.y = (typeof stSurfaceAt === "function" ? stSurfaceAt(st.x, st.z) : null) ?? terrainEff(st.x, st.z); };
+    const force = () => { st.heading = h; st.speed = 20; car.steer = 0; };
+    st.exploding = false; car.crashCool = 0; car.boost = 0; put();
+    for (let i = 0; i < 20; i++) { put(); st.speed = 0; st.heading = h; L.update(1 / 60); st.exploding = false; }
+    put(); car.crashCool = 0;
+    const b0 = bangs(); let bang = false;
+    for (let f = 0; f < 150; f++) { force(); L.update(1 / 60); if (st.exploding || bangs() > b0) { bang = true; break; } }
+    r.bang = bang; if (!bang) { r.endDist = +Math.hypot(st.x - m[0], st.z - m[2]).toFixed(1); return r; }
+    const bx = st.x, bz = st.z;
+    r.against = near(what, bx, st.y + 1, bz, 3 + 2.5) ? what : "other";
+    L.api.clearStick();
+    let back = 0; for (; back < 900 && st.exploding; back++) L.update(1 / 60);
+    r.whole = !st.exploding; r.backFrames = back; r.backDist = Math.round(Math.hypot(st.x - bx, st.z - bz));
+    const x1 = st.x, z1 = st.z, b1 = bangs();
+    for (let f = 0; f < 240; f++) { L.api.setStick(0, 0); L.update(1 / 60); }
+    L.api.clearStick();
+    r.moved = Math.round(Math.hypot(st.x - x1, st.z - z1)); r.again = bangs() - b1; r.frameErrors = L.frameErrors || 0;
+    return r;
+  };
+
+  // ---- the boat into a pier or one of the two boats ----
+  K.boatInto = (what, moving) => {
+    const list = K.recs(what), r = { what, n: list.length };
+    L.api.setVehicle("speedboat"); L.api.spawnAt(0, 0); upd(20);
+    const water = (x, z) => terrainEff(x, z) < seaLevelAt(x, z) - 0.8;
+    let pick = null;
+    for (const b of list) {
+      const m = mid(b);
+      if (b.y0 > seaLevelAt(m[0], m[2]) + 2 || b.y1 < seaLevelAt(m[0], m[2])) continue;
+      for (let k = 0; k < 16 && !pick; k++) {
+        const h = k * Math.PI / 8, fx = -Math.sin(h), fz = -Math.cos(h); let ok = true;
+        for (let s = 90; s >= 0 && ok; s -= 3) { const x = m[0] - fx * s, z = m[2] - fz * s; if (!water(x, z)) ok = false; else if (s > 22) { const q = solidCol(x, z, TUNE.waterLevel - 0.5, TUNE.waterLevel + 2.5, 6, SOLID.BOAT); if (q && q.b.dusk !== what) ok = false; } }
+        if (ok) pick = [b, h, m];
+      }
+      if (pick) break;
+    }
+    if (!pick) return Object.assign(r, { out: "unreachable" });
+    let [b, h, m] = pick; const D = 80, V = vehCrawl() + 8;   // (over the boat's crawl: at or under it a touch is a bump, the one wall law)
+    const put = () => { st.x = m[0] + Math.sin(h) * D; st.z = m[2] + Math.cos(h) * D; };
+    const force = () => { if (moving) { m = mid(b); h = Math.atan2(-(m[0] - st.x), -(m[2] - st.z)); } st.heading = h; st.speed = V; };
+    st.exploding = false; put();
+    if (typeof boat !== "undefined") { boat.air = 0; boat.crashCool = 0; boat.beach = 0; }
+    for (let i = 0; i < 20; i++) { if (!moving) put(); st.speed = 0; st.heading = h; L.update(1 / 60); st.exploding = false; }
+    if (typeof boat !== "undefined") boat.crashCool = 0;
+    const b0 = bangs(); let bang = false;
+    let qx = st.x, qz = st.z;   // (where he was the frame before the bang: the boat's own bang may move him at once)
+    for (let f = 0; f < 600; f++) { force(); qx = st.x; qz = st.z; L.update(1 / 60); if (st.exploding || bangs() > b0) { bang = true; break; } }
+    r.bang = bang; if (!bang) { r.endDist = +Math.hypot(st.x - mid(b)[0], st.z - mid(b)[2]).toFixed(1); r.at = [Math.round(st.x), Math.round(st.z)]; r.target = mid(b).map(Math.round); r.speed = +st.speed.toFixed(1); r.shoves = L.flags.solidHits; return r; }
+    const bx = qx, bz = qz, mm = mid(b);
+    r.against = Math.max(Math.abs(bx - b.x) - b.hw, Math.abs(bz - b.z) - b.hd) < 9 ? what : "other";
+    if (r.against === "other") {
+      // what he met instead: if it is an older solid of the same structure (its box overlaps this one's: a bridge's own
+      // tower base round the dusk's pier), the pier is met as part of it
+      const q = solidCol(bx, bz, TUNE.waterLevel - 0.5, TUNE.waterLevel + 2.5, vehSolidR() + 3, SOLID.BOAT);
+      if (q) { const c = q.b; r.met = q.kind + (c.dusk ? ":" + c.dusk : ""); r.metBox = [c.x, c.z, c.hw, c.hd].map(Math.round);
+        if (c.dusk === what) r.against = what;   // (another of the same kind stood nearer on his line: this bridge's other pier)
+        else if (Math.abs(c.x - b.x) < c.hw + b.hw + 1 && Math.abs(c.z - b.z) < c.hd + b.hd + 1) { r.against = what; r.within = true; } }
+      r.dist = Math.round(Math.hypot(bx - b.x, bz - b.z));
+    }
+    L.api.clearStick();
+    let back = 0; for (; back < 900 && st.exploding; back++) L.update(1 / 60);
+    r.whole = !st.exploding; r.backFrames = back; r.backDist = Math.round(Math.hypot(st.x - bx, st.z - bz)); r.afloat = water(st.x, st.z);
+    const x1 = st.x, z1 = st.z, b1 = bangs();
+    // off again, a finger held, steering away from it
+    st.heading = Math.atan2(-(st.x - mm[0]), -(st.z - mm[2]));
+    for (let f = 0; f < 200; f++) { L.api.setStick(0, 0); L.update(1 / 60); }
+    L.api.clearStick();
+    r.moved = Math.round(Math.hypot(st.x - x1, st.z - z1)); r.again = bangs() - b1; r.frameErrors = L.frameErrors || 0;
+    return r;
+  };
+
+  // ---- DK3c: the car's New York ----
+  const placeOn = (road, dir, back) => {
+    const s = dir > 0 ? road.len - back : back, q = {};
+    L.stPointAt(road, s, dir, road.lo, q);
+    st.x = q.x; st.z = q.z; st.heading = Math.atan2(-q.fx, -q.fz);
+    st.y = L.stSurfaceAt(q.x, q.z) ?? L.terrainEff(q.x, q.z);
+    st.speed = 0; st.exploding = false;
+    L.car.yield = 1; L.car.steer = 0; L.car.crashCool = 0; L.car.assistOff = 0;
+    L.stPlan.road = road; L.stPlan.dir = dir; L.stPlan.turn = null;
+    L.stTrail.pts.length = 0; L.stTrail.lastX = null;
+  };
+  const stick = frac => frac * L.CAR.dragRangeX * innerWidth / (L.TUNE.dragRangeX * Math.min(innerWidth, innerHeight));
+  // how far his car's middle is from the middle line of the street he is on, less that street's half width: under
+  // zero he is on the carriageway
+  const offRoad = () => {
+    const r = L.stPlan.road; if (!r || !r.pts) return null;
+    const a = r.pts[0], b = r.pts[r.pts.length - 1], len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return +(Math.abs((st.x - a.x) * (b.z - a.z) - (st.z - a.z) * (b.x - a.x)) / len - r.halfW).toFixed(2);
+  };
+  // frames with a finger held and a steer; every bang: against the dusk (the record the wall law hit) or not, and
+  // if against the dusk, whether his car's middle was still on the carriageway
+  const drive = (frames, steer, tally) => {
+    let dist = 0, px = st.x, pz = st.z;
+    for (let f = 0; f < frames; f++) {
+      const c0 = L.flags.carCrashes || 0;
+      K.lastHit = null;
+      const off0 = offRoad();
+      L.api.setStick(steer, 0);
+      L.update(1 / 60);
+      const d = Math.hypot(st.x - px, st.z - pz); if (d < 30) dist += d; px = st.x; pz = st.z;
+      if ((L.flags.carCrashes || 0) > c0 || st.exploding) {
+        tally.bangs++;
+        const w = K.lastHit && K.lastHit.dusk;
+        if (w) {
+          tally.dusk++; if (!steer) tally.straight++;
+          if (off0 === null || off0 < -0.3) { tally.onRoad++; if (tally.where.length < 6) tally.where.push([w, Math.round(st.x), Math.round(st.z), steer ? (steer > 0 ? "R" : "L") : "S", off0]); }
+        }
+        st.explodeTimer = 0; L.api.setStick(0, 0); for (let i = 0; i < 40; i++) L.update(1 / 60);
+        px = st.x; pz = st.z;
+      }
+    }
+    return dist;
+  };
+  K.carStart = () => { L.api.setVehicle("car"); L.api.spawnAt(0, 0); upd(20); if (L.spdReset) L.spdReset(); if (L.policeStop) L.policeStop(false); return L.streets.cities.ny.roads.length; };
+  // roads [from, to): each both ways, straight and with a full steer held either way
+  K.carRoads = (from, to, secs) => {
+    const roads = L.streets.cities.ny.roads, tally = { bangs: 0, dusk: 0, straight: 0, onRoad: 0, where: [], runs: 0, m: 0 };
+    for (let i = from; i < Math.min(to, roads.length); i++) {
+      const road = roads[i];
+      if (!road.pts || road.len < 40) continue;
+      for (const dir of [1, -1]) for (const s of [0, -1, 1]) {
+        placeOn(road, dir, dir > 0 ? road.len - 8 : 8);
+        upd(1);
+        tally.m += drive(Math.round(secs * 60), s ? stick(s) : 0, tally); tally.runs++;
+      }
+    }
+    tally.m = Math.round(tally.m); tally.frameErrors = L.frameErrors || 0;
+    return tally;
+  };
+  K.carLoop = secs => {
+    const roads = L.streets.cities.ny.roads, tally = { bangs: 0, dusk: 0, straight: 0, onRoad: 0, where: [], m: 0 };
+    const road = roads.find(r => r.pts && r.len > 150 && Math.abs(r.pts[0].x - r.pts[r.pts.length - 1].x) < 1) || roads[0];
+    placeOn(road, 1, road.len - 8); upd(1);
+    tally.m = Math.round(drive(Math.round(secs * 60), stick(1), tally));
+    tally.frameErrors = L.frameErrors || 0;
+    return tally;
+  };
+  return true;
+}
+
+module.exports = async function duskSolids({ newPage, check, beat, open, J, streetsEvery }) {
+  const r = await open(newPage, 1024, 768);
+  const page = r.page;
+  await page.evaluate(() => dk3Install());
+  // the look builds once New York's streets are laid: a few frames of the sim
+  await page.evaluate(() => { const L = window.__lp; L.api.setVehicle("car"); L.api.spawnAt(0, 0); for (let i = 0; i < 90; i++) L.update(1 / 60); });
+  const kinds = await page.evaluate(() => dk3.kinds());
+  const WANT = ["course", "cap", "pier", "pierFoot", "portal", "arch", "cable", "hanger", "truss", "mast", "mastArm", "streetPost", "streetArm", "landPost", "shorePost", "quayPost", "pergola", "planter", "tank", "escape", "ferry", "tug"];
+  check(`DK3: under ?look=new every kind of thing the dusk draws has records in the one registry (${WANT.join(", ")})`, WANT.every(k => kinds[k] > 0), J(kinds));
+
+  // ---- DK3a ----
+  const sw = await page.evaluate(([s, t, e]) => dk3.sweep(s, t, e), [SMALL, TOL, EXEMPT]);
+  const bad = sw.meshes.filter(m => !m.exempt && m.uncovered > 0), tested = sw.meshes.reduce((a, m) => a + m.tested, 0);
+  for (const m of sw.meshes) console.log(`INFO  DK3a ${m.name}: ${m.tris} triangles, ${m.tested} tested, ${m.small} small, ${m.uncovered} uncovered${m.exempt ? " -- EXEMPT: " + m.exempt : ""}${m.samples.length ? " " + JSON.stringify(m.samples) : ""}`);
+  console.log(`INFO  DK3a removed from the picture: ${JSON.stringify(sw.removed)}; records blocking aircraft: ${sw.records}`);
+  check(`DK3a: every triangle the dusk added with an edge of ${SMALL} m or more lies within ${TOL} m of a solid that blocks aircraft, or its mesh is listed as needing none (${Object.keys(EXEMPT).join(", ")}); no instanced mesh of the dusk goes unswept`,
+    sw.meshes.length >= 6 && tested > 5000 && bad.length === 0 && sw.instanced === 0, J({ meshes: sw.meshes.length, tested, instanced: sw.instanced, bad: bad.map(m => [m.name, m.uncovered, m.samples]) }));
+  beat("DK3a");
+
+  // ---- DK3b ----
+  const BOATS = ["ferry", "tug"];   // (the two share one harbour: flown at one, he may meet the other first -- a dusk boat met either way)
+  const TERR = await page.evaluate(() => TUNE.terrainClearance);
+  for (const what of WANT) {
+    if (!kinds[what]) continue;
+    const f = await page.evaluate(([w, mv]) => dk3.fly(w, mv), [what, what === "ferry" || what === "tug"]);
+    if (f.out === "unreachable") { console.log(`INFO  DK3b ${what}: no level run at it for the plane or the helicopter clear of the ground, the water and everything else (${f.n} records) -- not flown at`); continue; }
+    check(`DK3b: ${f.veh === "helicopter" ? "the helicopter (the plane's own floor, " + TERR + " m over the ground, is above it)" : "the plane"} flown level into the dusk's ${what} -- the alarm first${f.thin ? " (the rods' sweep at least half a second ahead)" : ""}, a bang against it, whole again near where it happened, and on with no second bang`,
+      f.bang && (f.against === what || (BOATS.includes(what) && BOATS.includes(f.against))) && f.warn >= 20 && (!f.thin || f.thinWarn >= 30) && f.whole && f.backDist <= 150 && f.again === 0 && f.flying && f.frameErrors === 0, J(f));
+  }
+  beat("DK3b plane");
+  for (const what of ["streetPost", "landPost"]) {
+    const c = await page.evaluate(w => dk3.carInto(w), what);
+    check(`DK3b: the car driven at a ${what} at speed -- a bang against it, whole again where it happened, and off under a held finger with no second bang`,
+      c.bang && c.against === what && c.whole && c.backDist <= 60 && c.moved >= 8 && c.again === 0 && c.frameErrors === 0, J(c));
+  }
+  for (const what of ["pier", "ferry", "tug"]) {
+    const b = await page.evaluate(([w, mv]) => dk3.boatInto(w, mv), [what, what !== "pier"]);
+    check(`DK3b: the speedboat driven at the dusk's ${what} -- a bang against it, whole again and afloat where it happened, and off under a held finger with no second bang`,
+      b.bang && b.against === what && b.whole && b.afloat && b.backDist <= 80 && b.moved >= 8 && b.again === 0 && b.frameErrors === 0, J(b));
+  }
+  beat("DK3b car and boat");
+
+  // ---- DK3c ----
+  const n = await page.evaluate(() => dk3.carStart());
+  // (the fast tier drives every EVERY-th street; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)
+  const EVERY = streetsEvery || 1;
+  const tot = { bangs: 0, dusk: 0, straight: 0, onRoad: 0, where: [], runs: 0, m: 0, frameErrors: 0 };
+  for (let i = 0; i < n; i += EVERY) {
+    const t = await page.evaluate(([a, b]) => dk3.carRoads(a, b, 9), [i, i + 1]);
+    tot.bangs += t.bangs; tot.dusk += t.dusk; tot.straight += t.straight; tot.onRoad += t.onRoad; tot.runs += t.runs; tot.m += t.m; tot.frameErrors = t.frameErrors; tot.where = tot.where.concat(t.where).slice(0, 8);
+    if (i % 24 === 0) beat("DK3c streets " + i + "/" + n);
+  }
+  check(`DK3c: New York's streets (${EVERY === 1 ? "every one" : "one in " + EVERY}), both ways, a finger held -- straight, a full steer held left, a full steer held right (${tot.runs} drives of 9 s, ${tot.m} m): driving straight not one bang against anything the dusk added; with a full steer held (it takes him off the street between junctions, into the wall as today) never one while his car's middle is on the carriageway`,
+    tot.runs >= 30 && tot.m > 3000 && tot.straight === 0 && tot.onRoad === 0 && tot.frameErrors === 0, J(tot));
+  const lp = await page.evaluate(() => dk3.carLoop(180));
+  check("DK3c: three minutes round New York from the first avenue, a finger and a full steer held (he turns at every junction): he keeps moving, and not one bang against anything the dusk added",
+    lp.m > 600 && lp.dusk === 0 && lp.frameErrors === 0, J(lp));
+  beat("DK3c");
+  await r.ctx.close();
+};
+module.exports.pageFns = [dk3Install];

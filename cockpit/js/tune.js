@@ -4382,6 +4382,13 @@ const TUNE = {
     // the draw count is the budget on his iPad (the parent, 2026-12-14): a lit mesh under `px` pixels across (of a
     // 768-high picture) is not drawn (lookDuskCull): back at px*back; never a material glowing over `glow`; a share
     // `per` of the list a frame, the list rebuilt every `rescan` frames; `layer`: the layer no camera looks at
+    // THE DUSK'S SOLIDS (lookdusksolids.js): `tile` m: each tile of the world's dusk solids is a region of the registry;
+    // `cell` m: the grid the alarm sweeps for rods; `warnPad` m past his own radius; a post's, a mast's and a hanger's
+    // radius; `postPad`: a street post trims the ball the registry asks with (his car is 1.9 m wide, as for a parked
+    // car's flank); each boat's boxes in her own metres: [from y, to y, half beam, from z, to z]
+    solid: { tile: 600, cell: 48, warnPad: 1.5, postR: 0.2, postPad: -1.8, mastR: 0.4, hangerR: 0.25,
+             ferry: [[-0.8, 5.0, 4.7, -21, 15.2], [5.0, 12.8, 3.3, -7.2, 6.2]], tug: [[-0.6, 2.4, 2.7, -9.8, 7.2], [1.95, 9.1, 1.85, -4.2, 2.1]],
+             safeR: 45, safeStep: 15, safeMax: 240 },
     cull: { on: true, px: 6, far: [250, 1100, 2.2], pxUnlit: 2.5, back: 1.3, glow: 0.3, per: 0.25, rescan: 240, instMoves: 6, instPad: 1.05 },   // pxUnlit: an unlit mesh (a lamp's bulb) under this; an instanced field outside the picture is not drawn (instPad: its sphere, padded), one that has moved more than instMoves times is left alone
     pixelRatio: 2,                        // sharper for free (the parent: pixels are nearly free on his iPad): the cap under the param (TUNE.maxPixelRatio by day)
     veh: { lift: 0.84 },

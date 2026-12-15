@@ -35,6 +35,7 @@ const NIGHTLY_ONLY = {
 
 // Modules that run a FAST TIER: what that tier keeps (each skipped group is named, with why, at its fastSkip() call).
 const FAST_SPLIT = {
+  dusk_checks: "the signals' lenses and disc, the cull between frames, the sweep of every triangle the dusk added, every kind of dusk solid met by an aircraft, the car and the boat, the bench's hook, and the car's three-minute loop of New York with one street in 8 driven six ways (the nightly drives every street)",
   event_pool_checks: "every event made to happen on its own and the three rules asked of each; of the shuttle's acts flown hands-off, the satellite and the newest (the nightly all five)",
   shuttle_sat_checks: "the act end to end (SAT1: a competent whole play per satellite, the iPad both ways, seat and chase), each gesture's law, the house at every step, the picker and the view button mid-step, his drag never turning the ship, zero text, the 3-2-1 clear of every button, the reach's ring on the chosen one",
   shuttle_dock_checks: "the act end to end (DA1: a competent whole play, the iPad both ways, seat and chase), its times and passive cap, each gesture, the house at every step, the ship's path untouched, the camera never moving under his finger, the backflip, the cross, the bags, the streams, the view button, no text, the card, briskS by touches",

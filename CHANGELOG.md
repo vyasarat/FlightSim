@@ -26,6 +26,20 @@ and the two boats are drawn, not solid; under the param there is no day. Owed be
 the look's own checks still expect the old dusk (shadows, stars, two passes, a warm sunlit ground) and fail under it;
 nobody has run it on the iPad. The loop's pictures are made by `scripts/dusk/dusk_renders.js`.
 
+**The dusk is solid (2026-12-15, still behind `?look=new`).** The parent's rule: everything he can see is solid or out
+of reach, registered the normal way. Everything the dusk drew and nothing else had now has records in `solids.js`'s one
+registry (`lookdusksolids.js`; 2,334 records in tiles that the registry skips when he is far): the bridges' stone
+courses, caps, piers, portals, arches, main cables, hangers and deck truss; the apron's flood masts; every lamp post
+(streets, embankment, sea wall, quay); the roofs' water tanks, pergolas, planters and fire escapes; and the ferry and
+the tug, whose boxes move with them. Two things were removed instead: the approach lights' piles in the water (the
+lights stay, as glows) and the fire escapes' drop ladders to the pavement. A lamp post stands off the carriageway and
+is thinner for the car than for aircraft, so a held finger drives every street and turns every corner with no bang.
+The crash alarm sweeps thin rods (cables, hangers, masts, posts) along his path, since they slip between its samples;
+after a bang the plane is put back clear of the cables. The signals' dark lenses are drawn again after a flight, and
+the cull hides things only while the picture is drawn (a clone of a hidden mesh shows; a Raycaster finds it).
+`window.lookDuskBench` gives the bench its dusk row on `?bench=1&look=new`. Without the param nothing is built,
+registered or changed (stream SAME).
+
 ## v262 (2026-12-14): a second engine sits beside the game, switched off
 
 Nothing he will see, and nothing changes: his game loads the same two engine files in the same order and plays as it

@@ -99,6 +99,7 @@ const MODULES = {
   // it under its line (94.8% of 97%) and no module the change ran said so
   "lookcity.js": ["lookcity_checks", "look_checks", "lookmat_checks", "visual_checks"],   // (v260) New York's look (live; ?look=old is the city as it was)
   "lookdusk.js": ["dusk_checks", "look_checks", "lookcity_checks", "lookmat_checks", "visual_checks"],   // (v263) the dusk (?look=new only)
+  "lookdusksolids.js": ["dusk_checks", "solidity_checks", "visual_checks"],   // (v263) the dusk's solids (?look=new only; nothing registered without the param)
   "lookmat.js": ["lookmat_checks", "look_checks", "frame_budget_checks", "visual_checks"],   // (v259) the look's materials, shadow and water (the sea is live in his game; the rest ?look=new only)
   "sky.js": ["visual_checks"], "art.js": ["visual_checks"],   // (v261) PARTIAL, below: the pictures only
   "look.js": ["look_checks", "visual_checks"],   // (v248) the art slice's switch, ?look=new: its own module (nothing of it runs without the param; LK5 proves that)

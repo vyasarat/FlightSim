@@ -407,13 +407,16 @@ function lookDuskRunways() {
     // air: one merged mesh), each with its lamp and the pool it throws; the terminal's glass lit along its length;
     // the tower's cab lit all round
     const A = R.apron, acc = { pos: [], nor: [], col: [] };
-    for (const [x0, x1, ly, lz] of pierAcc) {
-      lookDuskBox(acc, x1 - x0 + 1.2, 0.3, 0.5, (x0 + x1) / 2, ly, lz, A.iron);
-      for (const px of [x0, x1]) lookDuskBox(acc, 0.35, R.pierH + 3, 0.35, px, ly - (R.pierH + 3) / 2, lz, A.iron);
-    }
+    // (the approach lights' piles are NOT DRAWN any more -- the parent, 2026-12-15: nothing he can see and pass through,
+    // and a pile on his own glide path, where the alarm is quiet for a landing, could only be an unwarned bang. The
+    // lights stay, over the water.)
+    lkSol.removed.piles = (lkSol.removed.piles || 0) + pierAcc.length;
     for (const z of A.masts) {
       lookDuskBox(acc, 0.5, A.mastH, 0.5, side * A.mastX, A.mastH / 2, z, A.iron);
       lookDuskBox(acc, 3.2, 0.6, 1.2, side * (A.mastX + 1.2), A.mastH, z, A.iron);
+      { const P = g.position;   // SOLID: the mast a rod, its lamp arm a box
+        lkSolRod("mast", P.x + side * A.mastX, P.y - 0.5, P.z + z, P.x + side * A.mastX, P.y + A.mastH, P.z + z, TUNE.dusk.solid.mastR, "pillar");
+        lkSolBox("mastArm", P.x + side * (A.mastX + 1.2), P.y + A.mastH - 0.3, P.z + z, 1.6, 0.6, P.y + A.mastH + 0.3, "pillar"); }
       pts.push([side * (A.mastX + 1.4), A.mastH - 0.8, z, A.flood, A.floodSize], [side * (A.mastX + 26), 2.0, z, A.pool, A.poolSize]);
     }
     for (let z = -105; z <= 105; z += A.hallEvery) pts.push([side * 210.6, 8, z, A.hall, A.hallSize]);
@@ -717,8 +720,8 @@ function lookDuskFall() {
 //    beams (never solid) are hidden, and one merged mesh is added to each -- main cables hung in a curve from anchor
 //    to tower top to mid-span, suspenders down to the deck, string courses and a stepped cap on each stone leg, a
 //    pointed arch under the portal beam, girders under the deck's edges, and the legs carried down to the water as
-//    piers. The legs themselves are re-painted stone. THE PIERS, THE ARCH AND THE CABLES ARE DRAWN, NOT SOLID (air, as
-//    the roof clutter is): a decision the parent may reverse. Along each cable a string of lamps, lamps along the
+//    piers. The legs themselves are re-painted stone. EVERY SHAPE ADDED IS SOLID (the parent, 2026-12-15; lookdusksolids.js:
+//    the cables and hangers rods, the rest boxes, kind "bridge"). Along each cable a string of lamps, lamps along the
 //    deck, and a red beacon on each leg (lookDuskGlows: one Points). Net cost per bridge: two draws added, four removed.
 function lookDuskBox(acc, w, h, d, x, y, z, hex, rz) {
   const geo = new THREE.BoxGeometry(w, h, d).toNonIndexed(), m = new THREE.Matrix4(), c = new THREE.Color(hex);
@@ -747,6 +750,7 @@ function lookDuskBridges() {
     const g = L.g, U = g.userData;
     if (!U.bridgeDeckY || !/^bridgeNY/.test(L.name || "")) continue;
     const len = U.bridgeLen, deckY = U.bridgeDeckY, deckW = U.bridgeDeckW;
+    const gx = g.position.x, gy = g.position.y, gz = g.position.z;   // (the bridge stands square to the world: its solids are its own shapes, moved)
     let towerH = 0, tz0 = 0, tz1 = deckW;
     for (const o of g.children) {
       const P = o.isMesh && o.geometry && o.geometry.parameters;
@@ -766,14 +770,21 @@ function lookDuskBridges() {
         lookDuskBox(acc, 14.5, deckY + B.pierDown, 12.5, sx, (deckY - B.pierDown) / 2 - 1, sz, B.stone);   // the pier, down into the water
         lookDuskBox(acc, 17.5, 4, 15.5, sx, B.pierFoot, sz, B.stoneLight);
         pts.push([sx, top + 6, sz, B.beacon, B.beaconSize]);
+        // SOLID (lookdusksolids.js): the string courses, the stepped cap, the pier down into the water, its footing
+        for (const f of B.courses) lkSolBox("course", gx + sx, gy + deckY + towerH * f - B.course[1] / 2, gz + sz, B.course[0] / 2, B.course[2] / 2, gy + deckY + towerH * f + B.course[1] / 2, "bridge");
+        lkSolBox("cap", gx + sx, gy + top, gz + sz, 7.7, 6.7, gy + top + 4.6, "bridge");
+        lkSolBox("pier", gx + sx, gy - B.pierDown - 1, gz + sz, 7.25, 6.25, gy + deckY, "bridge");
+        lkSolBox("pierFoot", gx + sx, gy + B.pierFoot - 2, gz + sz, 8.75, 7.75, gy + B.pierFoot + 2, "bridge");
       }
       // the portal: a beam where the bridge has none, and a pointed arch under it
       if (gap > 3) {
         lookDuskBox(acc, 12.6, 5.6, gap + 2, sx, top - 2.5, zc, B.stone);
+        lkSolBox("portal", gx + sx, gy + top - 5.3, gz + zc, 6.3, gap / 2 + 1, gy + top + 0.3, "bridge");
         const n = B.archSteps;
         for (let i = 0; i < n; i++) {
           const u = (i + 0.5) / n * 2 - 1, dep = B.arch[0] + (B.arch[1] - B.arch[0]) * Math.pow(Math.abs(u), B.arch[2]);
           lookDuskBox(acc, 11.6, dep, gap / n + 0.05, sx, top - 5 - dep / 2, zc + u * gap / 2, B.stone);
+          lkSolBox("arch", gx + sx, gy + top - 5 - dep, gz + zc + u * gap / 2, 5.8, gap / n / 2 + 0.03, gy + top - 5, "bridge");
         }
       }
     }
@@ -788,11 +799,12 @@ function lookDuskBridges() {
       for (let i = 0; i < B.segs; i++) {
         const x0 = -len / 2 + i * step, x1 = x0 + step, y0 = yAt(x0), y1 = yAt(x1);
         lookDuskBox(acc, Math.hypot(x1 - x0, y1 - y0) + 0.3, B.cable, B.cable, (x0 + x1) / 2, (y0 + y1) / 2, sz, B.cableCol, Math.atan2(y1 - y0, x1 - x0));
+        lkSolRod("cable", gx + x0, gy + y0, gz + sz, gx + x1, gy + y1, gz + sz, B.cable / 2 + 0.1, "bridge");
       }
       for (let x = -len / 2 + B.hangEvery; x < len / 2; x += B.hangEvery) {
         if (Math.abs(Math.abs(x) - tx) < 8) continue;
         const y = yAt(x);
-        if (y - deckY > 2.5) lookDuskBox(acc, B.hanger, y - deckY - 1, B.hanger, x, (y + deckY + 1) / 2, sz, B.cableCol);
+        if (y - deckY > 2.5) { lookDuskBox(acc, B.hanger, y - deckY - 1, B.hanger, x, (y + deckY + 1) / 2, sz, B.cableCol); lkSolRod("hanger", gx + x, gy + deckY + 1, gz + sz, gx + x, gy + y, gz + sz, TUNE.dusk.solid.hangerR, "bridge"); }
       }
       for (let x = -len / 2 + B.lampEvery / 2; x < len / 2; x += B.lampEvery) pts.push([x, yAt(x) + 0.9, sz, B.lamp, B.lampSize]);
       // the deck's edge: a girder under it and a rail over it
@@ -807,6 +819,7 @@ function lookDuskBridges() {
       lookDuskBox(acc, L2, 0.35, 0.4, x + w / 2, deckY - 2.25 - d / 2, sz, B.cableCol, -ang);
     }
     lookDuskBox(acc, len, 0.5, 0.6, 0, deckY - 2.25 - B.truss[1], -1, B.cableCol); lookDuskBox(acc, len, 0.5, 0.6, 0, deckY - 2.25 - B.truss[1], deckW + 1, B.cableCol);
+    for (const sz of [-1, deckW + 1]) lkSolBox("truss", gx, gy + deckY - 2.25 - Math.max(B.girder, B.truss[1]) - 0.3, gz + sz, len / 2, 0.5, gy + deckY - 2.25, "bridge");   // the girder and the truss under each edge of the deck
     g.add(lookDuskMesh(acc, mat));
     lookDuskGlows(g, pts);
     // THE BRIDGE'S TRAFFIC, FROM AFAR (B.cars): head and tail lamps crossing the deck both ways, lights only (one Points,
@@ -847,8 +860,8 @@ function lookDuskBridgeCarsStep(w) {
 
 // 8. NEW YORK'S STREET LAMPS. Along every street of the city (streets.js's own roads; not the bridge's deck, which
 //    has its own), a lamp every `every` m on alternate sides, `inset` m outside the carriageway and clear of the
-//    crossings by `clear` m (where the signals stand): a thin post and arm (one merged mesh for the city: drawn, air,
-//    like the look's own trees and lamps), the lamp's glow at the arm's end and a wide dim pool of its light at its
+//    crossings by `clear` m (where the signals stand): a thin post and arm (one merged mesh for the city; SOLID,
+//    lookdusksolids.js), the lamp's glow at the arm's end and a wide dim pool of its light at its
 //    foot (one Points). The streets are the darkest thing at dusk; this is what lights them.
 function lookDuskStreetLamps(roads) {
   const K = TUNE.dusk.street, acc = { pos: [], nor: [], col: [] }, pts = [];
@@ -869,6 +882,8 @@ function lookDuskStreetLamps(roads) {
       const armX = Math.abs(ax) > 0.5;
       lookDuskBox(acc, armX ? K.arm : K.post, K.post, armX ? K.post : K.arm, x + ax * K.arm / 2, y + K.h, z + az * K.arm / 2, K.iron);
       lookDuskBox(acc, armX ? 0.9 : 0.4, 0.22, armX ? 0.4 : 0.9, x + ax * K.arm, y + K.h - 0.2, z + az * K.arm, K.head);
+      lkSolPost("streetPost", x, y, z, K.h, TUNE.dusk.solid.postPad);   // SOLID: the post, and the arm over the road (7 m up: over every roof he drives)
+      lkSolRod("streetArm", x, y + K.h, z, x + ax * K.arm, y + K.h, z + az * K.arm, TUNE.dusk.solid.postR, "pillar", TUNE.dusk.solid.postPad);
       pts.push([x + ax * K.arm, y + K.h - 0.45, z + az * K.arm, K.lamp, K.lampSize]);
       pts.push([x + ax * K.arm, y + K.poolY, z + az * K.arm, K.pool, K.poolSize]);
     }
@@ -882,7 +897,7 @@ function lookDuskStreetLamps(roads) {
 // 8a. THE LAND ROUND NEW YORK. From the air at dusk open land is not an empty dark field: it is sprinkled with the
 //     lamps of lanes and yards. Over the land within `box` (never the airfield, the city, the water, a steep slope, a
 //     landmark's ground or anything solid), a grid of `cell` m: hamlets by a slow hash, and inside one the lamps stand
-//     in rows (every `lane`th row or column: a lane), each a thin post (one merged mesh: drawn, air, like the street
+//     in rows (every `lane`th row or column: a lane), each a thin post (one merged mesh; SOLID, like the street
 //     lamps) with its glow and the pool at its foot (one Points). No draw from the random stream: a hash of the cell.
 function lookDuskLandLamps() {
   const K = TUNE.dusk.land, acc = { pos: [], nor: [], col: [] }, pts = [];
@@ -903,6 +918,7 @@ function lookDuskLandLamps() {
     const c = hash(i, j, 5) < K.whiteShare ? K.white : K.lamp, sz = K.lampSize * (0.75 + 0.5 * hash(i, j, 6));
     lookDuskBox(acc, K.post, K.h, K.post, x, h + K.h / 2, z, K.iron);
     lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, z, K.iron);
+    lkSolPost("landPost", x, h, z, K.h + 0.15);
     pts.push([x, h + K.h - 0.3, z, c, sz], [x, h + 0.9, z, K.pool, K.poolSize]);
   }
   // the airfield's sea wall: a row of lamps along the shore he crosses on the approach (never on his own line)
@@ -916,6 +932,7 @@ function lookDuskLandLamps() {
     if (solidCol(x, lz, h - 1, h + 14, K.solid, SOLID.ALL)) continue;
     lookDuskBox(acc, K.post, K.h, K.post, x, h + K.h / 2, lz, K.iron);
     lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, lz, K.iron);
+    lkSolPost("shorePost", x, h, lz, K.h + 0.15);
     pts.push([x, h + K.h - 0.3, lz, S.lamp, S.lampSize], [x, h + 0.9, lz, K.pool, K.poolSize]);
   }
   // the river's embankments: a lamp along the water's edge wherever land meets the harbour inside `quay.box` -- both
@@ -930,6 +947,7 @@ function lookDuskLandLamps() {
     if (h > seaLevelAt(x, z) + Q.maxUp || solidCol(x, z, h - 1, h + 14, 6, SOLID.ALL)) continue;
     lookDuskBox(acc, K.post, K.h, K.post, x, h + K.h / 2, z, K.iron);
     lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, z, K.iron);
+    lkSolPost("quayPost", x, h, z, K.h + 0.15);
     pts.push([x, h + K.h - 0.3, z, Q.lamp, Q.lampSize], [x, h + 0.9, z, K.pool, K.poolSize * 0.7]);
   }
   if (!pts.length) return;
@@ -1008,6 +1026,7 @@ function lookDuskFurniture(c) {
     const T = D.types[b[0]], tiers = T.tiers, top = tiers[tiers.length - 1], t0 = tiers[0], y0 = c.base[i], from = all.pos.length / 3;
     const acc = { pos: [], nor: [], col: [] };
     const hw = top[2], hd = top[3], ry = top[5];
+    let prox = null; const proxy = () => prox || (prox = lkSolRoofProxy(c, i));   // SOLID: what stands on this roof falls with its building
     if (T.height <= K.tankMax) {
       // the cornice: a pale ledge standing out round the roof's edge
       lookDuskBox(acc, hw * 2 + K.cornice[0] * 2, K.cornice[1], hd * 2 + K.cornice[0] * 2, top[0], ry - K.cornice[1] / 2 - 0.2, top[1], K.stone);
@@ -1017,13 +1036,17 @@ function lookDuskFurniture(c) {
         for (const [dx, dz] of [[-2, -1.5], [2, -1.5], [-2, 1.5], [2, 1.5]]) lookDuskBox(acc, 0.2, 2.6, 0.2, px + dx, ry + 1.3, pz + dz, K.wood);
         for (let k = -2; k <= 2; k++) lookDuskBox(acc, 0.14, 0.14, 3.8, px + k, ry + 2.7, pz, K.wood);
         for (const dz of [-1.5, 1.5]) lookDuskBox(acc, 4.6, 0.18, 0.18, px, ry + 2.6, pz + dz, K.wood);
+        lkSolRoofBox("pergola", b, y0, px, ry, pz, 2.4, 2.0, ry + 2.85, proxy());
+        const row = { "-1": [1e9, -1e9, 0], "1": [1e9, -1e9, 0] };   // the planters along each parapet: one box a side
         const n = Math.max(2, Math.floor(hw * 2 / 3.2));
         for (let k = 0; k < n; k++) for (const e of [-1, 1]) {
           if (hash(i, 30 + k * 2 + e) < 0.3) continue;
           const gx = top[0] - hw + 1.6 + k * (hw * 2 - 3.2) / Math.max(1, n - 1), gz = top[1] + e * (hd - 1.1);
           lookDuskBox(acc, 2.2, 0.7, 0.9, gx, ry + 0.35, gz, K.planter);
           lookDuskBox(acc, 1.8, 1.1 + hash(i, 50 + k) * 0.9, 0.8, gx, ry + 1.2, gz, hash(i, 60 + k) < 0.5 ? K.leafA : K.leafB);
+          const rw = row[e]; rw[0] = Math.min(rw[0], gx - 1.1); rw[1] = Math.max(rw[1], gx + 1.1); rw[2] = Math.max(rw[2], 1.2 + (1.1 + hash(i, 50 + k) * 0.9) / 2);
         }
+        for (const e of [-1, 1]) { const rw = row[e]; if (rw[1] > rw[0]) lkSolRoofBox("planter", b, y0, (rw[0] + rw[1]) / 2, ry, top[1] + e * (hd - 1.1), (rw[1] - rw[0]) / 2, 0.5, ry + rw[2], proxy()); }
       } else if (hash(i, 11) < K.tankShare) {
         // the water tower: four iron legs and a deck, a wooden tank with two iron hoops, a pointed cap
         const s = K.tank * (0.85 + 0.35 * hash(i, 12)), r = 2.1 * s, lh = 3.2 * s, th = 3.6 * s;
@@ -1036,6 +1059,7 @@ function lookDuskFurniture(c) {
           lookDuskCyl(acc, r, r, th * 0.42, 8, tx, ry + lh + 0.13 + th * 0.51, tz, K.woodLight);
           lookDuskCyl(acc, r * 1.03, r * 1.03, th * 0.07, 8, tx, ry + lh + 0.13 + th * 0.93, tz, K.iron);
           lookDuskCyl(acc, r * 1.14, 0.02, 1.5 * s, 8, tx, ry + lh + 0.13 + th, tz, K.cap);
+          lkSolRoofBox("tank", b, y0, tx, ry, tz, r * 1.14, r * 1.14, ry + lh + 0.13 + th + 1.5 * s, proxy());
         }
       }
     }
@@ -1047,7 +1071,10 @@ function lookDuskFurniture(c) {
         lookDuskBox(acc, w, 0.09, 0.07, x0 + w / 2, y + 0.95, zf + o, K.escape);
         if (k < floors - 1) lookDuskBox(acc, Math.hypot(w - 0.8, 3.5), 0.13, o * 0.45, x0 + w / 2, y + 1.75, zf + o * 0.5, K.escape, (k % 2 ? 1 : -1) * Math.atan2(3.5, w - 0.8));
       }
-      lookDuskBox(acc, 0.09, 3.0, 0.09, x0 + 0.3, 3.5 + 0.75 - 1.5, zf + o - 0.1, K.escape);   // the drop ladder
+      // (the drop ladder is NOT DRAWN any more: a 9 cm rail down to head height on a pavement could not be made solid
+      // without a bang beside a kerb.) SOLID to aircraft: the lowest landing is 4.2 m up, over anything on wheels.
+      if (floors > 1) lkSolRoofBox("escape", b, y0, x0 + w / 2, 3.5 + 0.75 - 0.1, zf + o / 2, w / 2, o / 2, 3.5 * (floors - 1) + 0.75 + 1.0, proxy(), SOLID.AIR);
+      lkSol.removed.ladders = (lkSol.removed.ladders || 0) + 1;
     }
     // into the world: the building's quarter turn, its place, the dusk's light painted on each face
     const cs = Math.cos(b[3] * Math.PI / 2), sn = Math.sin(b[3] * Math.PI / 2);
@@ -1185,6 +1212,7 @@ function lookDuskBoats() {
     nl += lamps.length;
   });
   if (!S.boats.length) return;
+  lkSolBoats(S.boats);   // SOLID (lookdusksolids.js): each boat's boxes, moved with her in the sim
   const pts = [];
   for (const b of S.boats) for (const l of b.lamps) pts.push([0, 0, 0, l[3], l[4] * (b.d.scale || 1)]);
   S.boatGlow = lookDuskGlows(scene, pts);
@@ -1196,11 +1224,7 @@ function lookDuskBoatsStep(w) {
   const t = typeof waterClock !== "undefined" ? waterClock : 0, P = S.boatGlow.geometry.attributes.position;
   let near = false;
   for (const b of S.boats) {
-    const d = b.d, a = d.phase + t * d.v / ((d.r[0] + d.r[1]) * 0.5);
-    const x = d.c[0] + Math.cos(a) * d.r[0], z = d.c[1] + Math.sin(a) * d.r[1];
-    let fx = -Math.sin(a) * d.r[0], fz = Math.cos(a) * d.r[1];
-    const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
-    const h = Math.atan2(-fx, -fz), y = seaLevelAt(x, z) + Math.sin(t * 0.9 + b.bi) * B.bob, sc = d.scale || 1;
+    const d = b.d, Q = lookDuskBoatAt(d, b.bi, t, S.boatAt || (S.boatAt = {})), x = Q.x, z = Q.z, fx = Q.fx, fz = Q.fz, h = Q.h, y = Q.y, sc = d.scale || 1;   // (one place for where she is: her solids ask it too)
     const on = Math.hypot(camera.position.x - x, camera.position.z - z) < B.far;
     b.mesh.visible = on; near = near || on;
     b.mesh.position.set(x, y, z); b.mesh.rotation.y = h;
@@ -1399,11 +1423,10 @@ function lookDuskCullDraw(hide) {
   }
 }
 
-function lookDuskFrame() {
-  const S = lookAtmo, w = S.w;
-  // THE LAMPS STAY ON THROUGH THE NIGHT (lw): `w` is the dusk alone (the haze, the afterglow: gone by night); a lamp
-  // lit at dusk is lit until morning. Not in space, not in dad mode's own sky.
-  const lw = TUNE.dusk.on && !(typeof dadEnv === "function" && dadEnv()) ? clamp((state.nightF || 0) * 2, 0, 1) * (1 - clamp((state.spaceF || 0) * 3, 0, 1)) : 0;
+// what the dusk builds, once the world it stands on is there. Asked by every drawn frame (lookDuskFrame) and by every
+// simulated one (lookDuskSim, lookdusksolids.js): its solids are there whether or not a frame is ever drawn.
+function lookDuskBuild() {
+  const S = lookAtmo;
   if (!S.built && TUNE.dusk.on && typeof airports !== "undefined" && airports.length && typeof glowTex !== "undefined") {
     S.built = true;
     vkQuiet(0, () => { lookDuskRunways(); lookDuskBridges(); lookDuskBoats(); });
@@ -1415,6 +1438,13 @@ function lookDuskFrame() {
     vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); lookDuskLandLamps(); if (typeof cities !== "undefined" && cities.ny && cities.ny.ready && cities.ny.base) { lookDuskRoofs(cities.ny); lookDuskFurniture(cities.ny); }
     lookDuskFall(); });
   }
+}
+function lookDuskFrame() {
+  const S = lookAtmo, w = S.w;
+  // THE LAMPS STAY ON THROUGH THE NIGHT (lw): `w` is the dusk alone (the haze, the afterglow: gone by night); a lamp
+  // lit at dusk is lit until morning. Not in space, not in dad mode's own sky.
+  const lw = TUNE.dusk.on && !(typeof dadEnv === "function" && dadEnv()) ? clamp((state.nightF || 0) * 2, 0, 1) * (1 - clamp((state.spaceF || 0) * 3, 0, 1)) : 0;
+  lookDuskBuild();
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = lw; S.glowMat.uniforms.uSeat.value = (S.seat || 0) * TUNE.dusk.signal.seatLamps;
     S.glowMat.uniforms.uScale.value = renderer.domElement.height * 0.5 / Math.tan(camera.fov * 0.5 * DEG);

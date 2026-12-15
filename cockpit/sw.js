@@ -19,6 +19,7 @@ const ASSETS = [
   "./js/tune.js",
   "./js/look.js",
   "./js/lookdusk.js",
+  "./js/lookdusksolids.js",
   "./js/terrain.js",
   "./js/art.js",
   "./textures/atlas.webp",

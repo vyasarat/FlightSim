@@ -262,6 +262,9 @@ function updateCrashWarning(dt) {
       }
     }
   }
+  // (v263) ?look=new: a post, a mast or a cable is thinner than the gap between two of the samples above -- his whole
+  // path for the alarm's time is swept against the dusk's rods (lookdusksolids.js)
+  if (LOOK.isNew && !warn && !muted && !state.exploding && (state.phase === "AIRBORNE" || state.phase === "CLIMB_AWAY") && lookDuskThinAhead()) warn = true;
   if (warn !== state.alarmOn) {
     state.alarmOn = warn;
     el.alarm.classList.toggle("on", warn);
@@ -470,6 +473,7 @@ function frameWorld(dt, tail, dadOn) {
     updateMissiles(dt);
     updateRewards(dt);
   }
+  if (LOOK.isNew) lookDuskSim();   // (v263) ?look=new: the dusk's solids are built and its boats' boxes moved in the sim (lookdusksolids.js)
   updateCrashWarning(dt);   // (behind the picker it is muted: an alarm already sounding goes off)
   if (W.still) {
     // the world's own pieces go on: a dropped stage still flies home, a fairing still chutes into the

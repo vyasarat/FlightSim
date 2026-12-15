@@ -15,6 +15,7 @@
 //        things are not (the draw count is lower with the cull than without).
 //   DK3  (solids, see below)   DK4  (the bench's hook)
 const DR = require("./dusk/dusk_renders.js");
+const { fastSkip } = require("./harness_tiers.js");
 const LK = require("./look_checks.js"), LC = require("./lookcity_checks.js");
 const J = o => JSON.stringify(o).slice(0, 1200);
 
@@ -130,4 +131,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   for (const part of module.exports.parts || []) await part({ newPage, check, beat, open });
 };
 module.exports.open = open;
+{ const SOL = require("./dusk/dusk_solids.js"); module.exports.parts = [ctx => SOL(Object.assign({ J,
+    // (the fast tier drives one New York street in 8; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)
+    streetsEvery: fastSkip("dusk_checks", "DK3c on every New York street (the fast tier drives one in 8)", "the same drive on every street: a post is placed by one rule, and the three-minute loop runs per change") ? 8 : 1 }, ctx))]; module.exports.pageFns = SOL.pageFns; }
 module.exports.J = J;

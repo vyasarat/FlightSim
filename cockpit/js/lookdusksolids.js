@@ -1,0 +1,194 @@
+"use strict";
+// WORKING RULES -- THE DUSK'S SOLIDS (v263; `?look=new` only)
+//
+// The parent, 2026-12-15: "Everything he can see is solid or out of reach (bridge cables and piers, lamp posts,
+// boats), registered the normal way." and "Nothing he can see and pass through."
+//
+// lookdusk.js draws New York at dusk; until this file every shape it added was air. Now each one is ONE OF THREE:
+//   solid     registered in THE ONE REGISTRY (solids.js: addSolidBox, solidCapsule, solidBox3 -- nothing else), so every
+//             vehicle that asks solids meets it under the one wall law (collision.js): over its crawl a bang and a free
+//             reassembly where it happened, at or under it a shove;
+//   removed   not drawn any more (the approach lights' piles, the fire escapes' drop ladders): the light stays;
+//   out of reach / small: listed with its reason in scripts/dusk_checks.js (DK3's sweep), which walks every triangle
+//             the dusk added and fails on one that is neither covered by a solid nor listed.
+// WITHOUT THE PARAM NOTHING HERE RUNS and nothing is registered: every function below is called from lookdusk.js's
+// builders or behind `LOOK.isNew`.
+//
+// - WHERE THEY GO. Each record is registered through solids.js's own calls into a REGION of its own tile
+//   (TUNE.dusk.solid.tile m square, solidRegionOpen): a question asked at a point skips every tile it is not near, so
+//   two thousand lamp posts cost a frame only the posts of the tile he is in. The two boats move, so they are in the
+//   plain list (a region's box is measured once).
+// - `b.dusk` says what it is (the check's index); `b.thin` marks a rod (a post, a mast, a cable, a hanger).
+// - A THIN THING IS WARNED OF ITS OWN WAY (lookDuskThinAhead, asked by flight.js's crash alarm). The alarm samples his
+//   path every 0.4 s -- 24 m at cruise -- against each solid's box grown by 3 m: a wall cannot slip between two
+//   samples, a 24 cm post can. So his whole path for the alarm's time is swept against the rods near it (a grid of
+//   TUNE.dusk.solid.cell m): never a bang with no warning.
+// - No mesh on a record (a merged mesh is every post of the city: a bang beside one must not hide them all,
+//   collision.js shatterAround). The roofs' furniture stands and falls with its building: its records carry a stand-in
+//   that answers `visible` from city.js's `hidden`, as the building's own record does.
+// - THE BOATS are oriented boxes posed from the water clock in the SIM (lookDuskSim, from flight.js's update), not at
+//   draw time: a check that draws nothing meets them where they are. Precedent: harbor.js hbFerryPose.
+// - The street lamp posts keep `pad` (TUNE.dusk.solid.postPad, as a parked car's record does): his car's body is 1.9 m
+//   wide, not the 6 m ball the registry asks with; a post 1.4 m outside the kerb is met by a car that has left the
+//   carriageway, never by one driving its lane (DK3 drives the loop with a held finger).
+
+const lkSol = LOOK.isNew ? { tiles: new Map(), thin: new Map(), nThin: 0, n: {}, stamp: 0, boats: [], removed: {} } : null;
+
+function lkSolTile(x, z) {
+  const T = TUNE.dusk.solid.tile, k = Math.floor(x / T) + "," + Math.floor(z / T);
+  let R = lkSol.tiles.get(k);
+  if (!R) { const prev = solidInto; R = solidRegionOpen("dusk:" + k); solidInto = prev; lkSol.tiles.set(k, R); }
+  return R;
+}
+// one record, registered by `fn` the normal way (solids.js), into the tile it stands in
+function lkSolIn(x, z, what, fn, thin) {
+  const R = lkSolTile(x, z), prev = solidInto;
+  let b;
+  solidInto = R;
+  try { b = fn(); } finally { solidInto = prev; }
+  b.dusk = what;
+  lkSol.n[what] = (lkSol.n[what] || 0) + 1;
+  R.x0 = Math.min(R.x0, b.x - b.hw); R.x1 = Math.max(R.x1, b.x + b.hw);
+  R.z0 = Math.min(R.z0, b.z - b.hd); R.z1 = Math.max(R.z1, b.z + b.hd);
+  if (thin) {
+    b.thin = true; lkSol.nThin++;
+    const c = TUNE.dusk.solid.cell;
+    for (let ix = Math.floor((b.x - b.hw) / c); ix <= Math.floor((b.x + b.hw) / c); ix++) for (let iz = Math.floor((b.z - b.hd) / c); iz <= Math.floor((b.z + b.hd) / c); iz++) {
+      const k = ix * 65537 + iz; let L = lkSol.thin.get(k); if (!L) lkSol.thin.set(k, L = []); L.push(b);
+    }
+  }
+  return b;
+}
+// a box standing square to the world: centre x z, from y0 to y1, half width (x) and half depth (z)
+function lkSolBox(what, x, y0, z, hw, hd, y1, kind, blocks, mesh) {
+  return lkSolIn(x, z, what, () => addSolidBox(x, y0, z, hw, hd, y1, mesh || null, kind, blocks));
+}
+// a rod: a capsule from a to b
+function lkSolRod(what, ax, ay, az, bx, by, bz, r, kind, pad) {
+  const b = lkSolIn((ax + bx) / 2, (az + bz) / 2, what, () => solidCapsule([ax, ay, az], [bx, by, bz], r, kind), true);
+  if (pad) b.pad = pad;
+  return b;
+}
+// a lamp post standing at (x, z) from y to y + h: the rod, and what it carries at its top if that is more than a knob
+function lkSolPost(what, x, y, z, h, pad) {
+  const K = TUNE.dusk.solid;
+  return lkSolRod(what, x, y - 0.5, z, x, y + h, z, K.postR, "pillar", pad);
+}
+
+// the square of the least distance between segment p (p0 -> p1) and segment q (a -> b)
+function lkSolSegDist2(p0x, p0y, p0z, p1x, p1y, p1z, a, b) {
+  const d1x = p1x - p0x, d1y = p1y - p0y, d1z = p1z - p0z, d2x = b[0] - a[0], d2y = b[1] - a[1], d2z = b[2] - a[2];
+  const rx = p0x - a[0], ry = p0y - a[1], rz = p0z - a[2];
+  const A = d1x * d1x + d1y * d1y + d1z * d1z, E = d2x * d2x + d2y * d2y + d2z * d2z, F = d2x * rx + d2y * ry + d2z * rz;
+  let s, t;
+  if (A <= 1e-9 && E <= 1e-9) { s = 0; t = 0; }
+  else if (A <= 1e-9) { s = 0; t = clamp(F / E, 0, 1); }
+  else {
+    const C = d1x * rx + d1y * ry + d1z * rz;
+    if (E <= 1e-9) { t = 0; s = clamp(-C / A, 0, 1); }
+    else {
+      const B = d1x * d2x + d1y * d2y + d1z * d2z, den = A * E - B * B;
+      s = den > 1e-9 ? clamp((B * F - C * E) / den, 0, 1) : 0;
+      t = (B * s + F) / E;
+      if (t < 0) { t = 0; s = clamp(-C / A, 0, 1); } else if (t > 1) { t = 1; s = clamp((B - C) / A, 0, 1); }
+    }
+  }
+  const x = rx + d1x * s - d2x * t, y = ry + d1y * s - d2y * t, z = rz + d1z * s - d2z * t;
+  return x * x + y * y + z * z;
+}
+// THE ALARM'S QUESTION OF THE RODS (flight.js updateCrashWarning, airborne only): will he, flying on as he is for the
+// alarm's time, come within his own radius (and `warnPad`) of a post, a mast, a cable or a hanger?
+function lookDuskThinAhead() {
+  const G = lkSol;
+  if (!G || !G.nThin) return false;
+  const K = TUNE.dusk.solid;
+  let vx, vy, vz;
+  if (vehKind() === "heli" && typeof heli !== "undefined") { vx = heli.vx; vy = 0; vz = heli.vz; }
+  else { vx = forward.x * state.speed; vy = forward.y * state.speed + (state.airVy || 0); vz = forward.z * state.speed; }
+  const sp = Math.hypot(vx, vy, vz);
+  if (sp <= Math.max(vehCrawl(), 0.5)) return false;
+  const T = TUNE.crashWarnTime, r = vehSolidR(), cls = vehSolidClass(), c = K.cell, n = Math.max(1, Math.ceil(sp * T / (c * 0.5)));
+  const x0 = state.x, y0 = state.y, z0 = state.z, x1 = x0 + vx * T, y1 = y0 + vy * T, z1 = z0 + vz * T, stamp = ++G.stamp;
+  for (let i = 0; i <= n; i++) {
+    const cx = Math.floor((x0 + (x1 - x0) * i / n) / c), cz = Math.floor((z0 + (z1 - z0) * i / n) / c);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const L = G.thin.get((cx + dx) * 65537 + cz + dz);
+      if (!L) continue;
+      for (const b of L) {
+        if (b.lkStamp === stamp) continue;
+        b.lkStamp = stamp;
+        if (!solidBlocks(b, cls) || isSolidHidden(b)) continue;
+        const rr = Math.max(0.3, r + (b.pad || 0)) + b.cap.r + K.warnPad;
+        if (lkSolSegDist2(x0, y0, z0, x1, y1, z1, b.cap.a, b.cap.b) < rr * rr) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// ---- the roofs' furniture: a building's own frame (its quarter turn), and a stand-in that falls with it ----
+function lkSolRoofProxy(c, i) {
+  return { isLookDuskProxy: true, userData: { noShatter: true }, parent: null, get visible() { return !c.hidden[i]; }, set visible(v) {} };
+}
+// a box given in building `b`'s own frame ([type, x, z, quarter turns]; y from the building's base y0)
+function lkSolRoofBox(what, b, base, cx, y0, cz, hw, hd, y1, proxy, blocks) {
+  const q = b[3] * Math.PI / 2, cs = Math.cos(q), sn = Math.sin(q), odd = Math.abs(Math.round(b[3])) % 2 === 1;
+  return lkSolBox(what, b[1] + cx * cs + cz * sn, base + y0, b[2] - cx * sn + cz * cs, odd ? hd : hw, odd ? hw : hd, base + y1, "building", blocks, proxy);
+}
+
+// ---- the two boats ----
+// where boat `d` (TUNE.dusk.boats.list) is at water-clock t: its place, its heading and the way it points
+function lookDuskBoatAt(d, bi, t, out) {
+  const a = d.phase + t * d.v / ((d.r[0] + d.r[1]) * 0.5);
+  const x = d.c[0] + Math.cos(a) * d.r[0], z = d.c[1] + Math.sin(a) * d.r[1];
+  let fx = -Math.sin(a) * d.r[0], fz = Math.cos(a) * d.r[1];
+  const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+  out.x = x; out.z = z; out.fx = fx; out.fz = fz; out.h = Math.atan2(-fx, -fz);
+  out.y = seaLevelAt(x, z) + Math.sin(t * 0.9 + bi) * TUNE.dusk.boats.bob;
+  return out;
+}
+// each boat's boxes (TUNE.dusk.solid.ferry / .tug: [from y, to y, half beam, from z, to z] in the boat's own metres)
+function lkSolBoats(boats) {
+  const K = TUNE.dusk.solid;
+  for (const b of boats) {
+    const sc = b.d.scale || 1, what = b.d.kind === 0 ? "ferry" : "tug";
+    b.mesh.userData.noShatter = true;
+    b.solids = (b.d.kind === 0 ? K.ferry : K.tug).map(([y0, y1, hw, z0, z1]) => {
+      const s = solidBox3(0, -1e4, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1], hw * sc, (y1 - y0) / 2 * sc, (z1 - z0) / 2 * sc, "ship");
+      s.dusk = what; s.lk = [(y0 + y1) / 2 * sc, (z0 + z1) / 2 * sc];
+      lkSol.n[what] = (lkSol.n[what] || 0) + 1;
+      return s;
+    });
+    lkSol.boats.push(b);
+  }
+  lkSolBoatsPose();
+}
+const lkSolPose = LOOK.isNew ? { x: 0, y: 0, z: 0, h: 0, fx: 0, fz: 0 } : null;
+function lkSolBoatsPose() {
+  const t = typeof waterClock !== "undefined" ? waterClock : 0, P = lkSolPose;
+  for (const b of lkSol.boats) {
+    lookDuskBoatAt(b.d, b.bi, t, P);
+    const ch = Math.cos(P.h), sh = Math.sin(P.h);
+    for (const s of b.solids) {
+      const o = s.o3;
+      o.c[0] = P.x + s.lk[1] * sh; o.c[1] = P.y + s.lk[0]; o.c[2] = P.z + s.lk[1] * ch;
+      o.u[0] = ch; o.u[2] = -sh; o.w[0] = sh; o.w[2] = ch;
+      solidBound3(s);
+    }
+  }
+}
+// (from flight.js's update, every simulated frame under the param) the look is built in the sim, so its solids are
+// there for a frame that is never drawn, and the boats' boxes are where the boats are
+function lookDuskSim() {
+  if (!lkSol) return;
+  lookDuskBuild();
+  if (lkSol.boats.length) lkSolBoatsPose();
+}
+// (from collision.js, the plane's bang under the param) WHERE HE IS PUT BACK is clear of everything: the shared place
+// (30 m out, 60 m up) can be among a bridge's cables now that they are solid, and a second bang there would be one
+// with no warning. Up by `safeStep` until nothing that blocks aircraft is within `safeR`, at most `safeMax`.
+function lookDuskSafe(p) {
+  if (!lkSol) return;
+  const K = TUNE.dusk.solid;
+  for (let up = 0; up < K.safeMax && solidQuery(p.x, p.y, p.z, K.safeR, SOLID.AIR); up += K.safeStep) p.y += K.safeStep;
+}

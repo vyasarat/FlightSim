@@ -109,6 +109,7 @@ function resolveSolidWalls(baseY) {
     state.y + 40,
     best.ny ? hit.b.y1 + 40 : -Infinity
   );
+  if (LOOK.isNew) lookDuskSafe(safePos);   // (?look=new only: clear of the dusk's cables too, lookdusksolids.js)
 }
 
 // At a crawl: out of it by as far as he is in, plus a hand's width, and most of
