@@ -4375,7 +4375,7 @@ const TUNE = {
     his: { nav: { port: 0xff3028, star: 0x30ff70, tail: 0xffffff, tailSize: 0, size: 1.0, wingY: 0.5 },
            car: { head: 0xfff2d0, headSize: 1.5, pool: 0x7a6a48, poolSize: 15, throw: 8, tail: 0xff2010, tailSize: 1.2 } },
     // (lookDuskTrafficStep: each driving car's headlamp glow `y` m up at its nose, the pool `throw` m ahead, the tail's red)
-    traffic: { lamps: 2.4, head: 0xfff0d0, headSize: 5.6, pool: 0x6a5a40, poolSize: 17, tail: 0xff2418, tailSize: 4.4, y: 0.75, throw: 7 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
+    traffic: { lamps: 2.4, head: 0xfff0d0, headSize: 6.2, pool: 0x7a6848, poolSize: 19, tail: 0xff2418, tailSize: 4.4, y: 0.75, throw: 7 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
     // lights by the floor -- `floors` of them on, a lit floor `floorOn` of its bays, a dark one `floorOff`; `shop` the
     // shopfronts; `coolFloors` of the lit office floors are a cool white; `tv_share` of the homes' lit windows are a
@@ -4384,7 +4384,7 @@ const TUNE = {
     // how much of it is painted into the pane; `mirrorH`: the mirrored height squeezed toward the horizon (the band is
     // low: a pane looking level at it shows it); `faceBias`: how much the wall's own facing counts over the eye's angle.
     // `canyon`: a wall's light at the pavement, and the height (m) over which it comes back to full.
-    win: { home: 0.38, floors: 0.5, floorOn: 0.84, floorOff: 0.06, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
+    win: { home: 0.38, floors: 0.5, floorOn: 0.64, floorOff: 0.17, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
            warm: 0xffd58a, amber: 0xffa94a, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.38, 0.8], busy: [0.35, 1.5], floorDim: [0.55, 0.6], glow: 1.0,   // busy: a building's lit share times this, by its hash; floorDim: a lit office floor's own brightness
           
            mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.38, 30],
