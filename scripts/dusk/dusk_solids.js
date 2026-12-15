@@ -12,6 +12,9 @@
 //        half a second ahead), the bang is against that kind, he is whole again within the usual time near where it
 //        happened, and flies on with no second bang. The car into a street lamp post and a lane's; the boat into a
 //        pier, the ferry and the tug: a bang against it, back where it happened, and off again under a held finger.
+//   DK3d (v265) THE GROUND AND THE WATER BANG TOO. The plane brought down 45 m and 110 m short of a hanger, a cable (five
+//        places along the bridge), a mast and a post, heading at it: put back where it happened, clear, and on hands-off
+//        for 5 s with no second bang (lookDuskSafe asks the way on). The helicopter lands. The boat at a second pier.
 //   DK3c THE CAR'S NEW YORK. Every street, both ways, a finger held: straight, and with a full steer held left and held
 //        right. Straight: not one bang against anything the dusk added. A full steer held between junctions takes him
 //        off the street into the wall today (a bang); with the posts it may be the post beside that wall instead, but
@@ -155,6 +158,47 @@ function dk3Install() {
     return r;
   };
 
+  // ---- DK3d: a GROUND or WATER bang beside one of a kind (v265) ----
+  // He comes down `dist` m short of record number `idx` of the kind, heading at it: the ground's own bang (flight.js),
+  // not a wall's. Whole again, and on hands-off for `after` frames: not one more bang.
+  K.downAt = (card, what, idx, dist, after) => {
+    const list = K.recs(what), r = { card, what, idx, dist, n: list.length };
+    if (!list.length) return Object.assign(r, { out: "none" });
+    if (L.restoreShattered) L.restoreShattered();
+    L.api.setVehicle(card); L.api.spawnAt(0, 0); upd(20);
+    const H = card === "helicopter", b = list[Math.min(list.length - 1, Math.floor(idx * list.length))], m = mid(b);
+    let pick = null;
+    for (let k = 0; k < 16 && !pick; k++) {
+      const h = k * Math.PI / 8, x = m[0] + Math.sin(h) * dist, z = m[2] + Math.cos(h) * dist;
+      if (onAnyRunwayRect(x, z) || (Math.abs(x) < 400 && AIRPORTS.some(a => Math.abs(z - a.cz) < TUNE.runwayLength / 2 + 700))) continue;
+      if (solidQuery(x, gnd(x, z) + 4, z, 10, SOLID.AIR)) continue;
+      pick = [h, x, z];
+    }
+    if (!pick) return Object.assign(r, { out: "unreachable" });
+    const [h, x, z] = pick;
+    r.water = terrainEff(x, z) < seaLevelAt(x, z);
+    L.api.clearStick(); L.api.setThrottle(true);
+    const force = y => {
+      st.x = x; st.z = z; st.phase = "AIRBORNE"; st.heading = h; st.pitch = 0; st.bank = 0; st.roll = 0; st.speed = H ? 30 : TUNE.cruiseSpeed; st.y = y;
+      if (H) { heli.vx = -Math.sin(h) * 30; heli.vz = -Math.cos(h) * 30; heli.vy = -20; heli.altitude = y; heli.target = null; heli.vertical = 0; }
+      else { st.engaged = false; st.approachData = null; st.liftoffTimer = 0; st.gearDown = false; }
+    };
+    st.exploding = false; K.lastHit = null;
+    let bang = false;
+    for (let f = 0; f < 40 && !bang; f++) { force(gnd(x, z) + Math.max(0.3, 6 - f * 0.4)); L.update(1 / 60); if (st.exploding) bang = true; }
+    r.bang = bang; if (!bang) return r;
+    r.wall = K.lastHit ? (K.lastHit.dusk || "other") : null;
+    const bx = st.x, by = st.y, bz = st.z;
+    L.api.clearStick();
+    let back = 0; for (; back < 900 && st.exploding; back++) L.update(1 / 60);
+    r.whole = !st.exploding; r.backDist = Math.round(Math.hypot(st.x - bx, st.z - bz)); r.backUp = Math.round(st.y - by);
+    r.near = K.anyDuskNear(st.x, st.y, st.z, vehSolidR() + 1);
+    const b1 = bangs(); let alarm = 0; K.lastHit = null;
+    for (let f = 0; f < after; f++) { L.update(1 / 60); if (st.alarmOn) alarm++; if (bangs() > b1 && r.againAt === undefined) { r.againAt = f; r.againWhat = K.lastHit ? (K.lastHit.dusk || "other") : "ground"; } }
+    r.again = bangs() - b1; r.alarm = alarm; r.flying = !st.exploding; r.frameErrors = L.frameErrors || 0;
+    return r;
+  };
+
   // ---- the car into a post ----
   K.carInto = what => {
     const list = K.recs(what), r = { what, n: list.length };
@@ -191,7 +235,8 @@ function dk3Install() {
   };
 
   // ---- the boat into a pier or one of the two boats ----
-  K.boatInto = (what, moving) => {
+  K.boatInto = (what, moving, skip) => {
+    let nth = skip || 0;
     const list = K.recs(what), r = { what, n: list.length };
     L.api.setVehicle("speedboat"); L.api.spawnAt(0, 0); upd(20);
     const water = (x, z) => terrainEff(x, z) < seaLevelAt(x, z) - 0.8;
@@ -204,7 +249,7 @@ function dk3Install() {
         for (let s = 90; s >= 0 && ok; s -= 3) { const x = m[0] - fx * s, z = m[2] - fz * s; if (!water(x, z)) ok = false; else if (s > 22) { const q = solidCol(x, z, TUNE.waterLevel - 0.5, TUNE.waterLevel + 2.5, 6, SOLID.BOAT); if (q && q.b.dusk !== what) ok = false; } }
         if (ok) pick = [b, h, m];
       }
-      if (pick) break;
+      if (pick && nth-- > 0) pick = null; if (pick) break;
     }
     if (!pick) return Object.assign(r, { out: "unreachable" });
     let [b, h, m] = pick; const D = 80, V = vehCrawl() + 8;   // (over the boat's crawl: at or under it a touch is a bump, the one wall law)
@@ -234,8 +279,9 @@ function dk3Install() {
     r.whole = !st.exploding; r.backFrames = back; r.backDist = Math.round(Math.hypot(st.x - bx, st.z - bz)); r.afloat = water(st.x, st.z);
     const x1 = st.x, z1 = st.z, b1 = bangs();
     // off again, a finger held, steering away from it
-    st.heading = Math.atan2(-(st.x - mm[0]), -(st.z - mm[2]));
-    for (let f = 0; f < 200; f++) { L.api.setStick(0, 0); L.update(1 / 60); }
+    st.heading = skip ? h + Math.PI : Math.atan2(-(st.x - mm[0]), -(st.z - mm[2]));   // (a later pier: back the way he came, and for 1.5 s: the river is narrow there, and 3 s straight on is its bank, the bank's own bang)
+    K.lastHit = null; r.start = [Math.round(st.x), Math.round(st.z), +st.heading.toFixed(2)]; r.target = mm.map(Math.round);
+    for (let f = 0; f < (skip ? 90 : 200); f++) { const bb = bangs(); L.api.setStick(0, 0); L.update(1 / 60); if (bangs() > bb && !r.againAt) { r.againAt = [f, Math.round(st.x), Math.round(st.z)]; r.againWhat = K.lastHit ? (K.lastHit.dusk || K.lastHit.kind || "other") : "none"; } }
     L.api.clearStick();
     r.moved = Math.round(Math.hypot(st.x - x1, st.z - z1)); r.again = bangs() - b1; r.frameErrors = L.frameErrors || 0;
     return r;
@@ -311,7 +357,7 @@ function dk3Install() {
   return true;
 }
 
-module.exports = async function duskSolids({ newPage, check, beat, open, J, streetsEvery }) {
+module.exports = async function duskSolids({ newPage, check, beat, open, J, streetsEvery, only }) {
   const r = await open(newPage, 1024, 768);
   const page = r.page;
   await page.evaluate(() => dk3Install());
@@ -319,6 +365,30 @@ module.exports = async function duskSolids({ newPage, check, beat, open, J, stre
   await page.evaluate(() => { const L = window.__lp; L.api.setVehicle("car"); L.api.spawnAt(0, 0); for (let i = 0; i < 90; i++) L.update(1 / 60); });
   const kinds = await page.evaluate(() => dk3.kinds());
   const WANT = ["course", "cap", "pier", "pierFoot", "portal", "arch", "cable", "hanger", "truss", "mast", "mastArm", "streetPost", "streetArm", "landPost", "shorePost", "quayPost", "pergola", "planter", "tank", "escape", "ferry", "tug"];
+  // ---- DK3d (v265): the ground's and the water's own bang beside the dusk's rods, and where he is put back ----
+  const dk3d = async () => {
+    const AFTER = 300, rows = [];
+    for (const card of ["prop", "helicopter"]) for (const what of ["hanger", "cable", "mast", "shorePost", "quayPost", "landPost"]) {
+      if (!kinds[what]) continue;
+      for (const idx of what === "hanger" || what === "cable" ? [0.08, 0.3, 0.5, 0.72, 0.93] : [0.2, 0.7]) for (const dist of [45, 110]) {
+        rows.push(await page.evaluate(a => dk3.downAt.apply(null, a), [card, what, idx, dist, AFTER]));
+      }
+    }
+    for (const card of ["prop", "helicopter"]) {
+      const mine = rows.filter(r => r.card === card), banged = mine.filter(r => r.bang), bad = banged.filter(r => !(r.whole && r.again === 0 && r.flying && !r.near && r.frameErrors === 0));
+      if (!banged.length) { console.log(`INFO  DK3d: the ${card} brought down beside the dusk's rods ${mine.length} times -- the ground never bangs it (it lands); nothing to put back`); continue; }
+      check(`DK3d: the ${card === "prop" ? "plane" : card} brought down on the ground or the water beside the dusk's rods (the bridge's hangers and cables at five places along it, the airfields' masts, the shore's, the quay's and the lanes' posts; 45 m and 110 m short of each, heading at it: ${banged.length} bangs, ${banged.filter(r => r.water).length} on water) -- whole again where it happened, clear of every dusk solid, and on hands-off for ${AFTER / 60} s with no second bang`,
+        banged.length >= (card === "prop" ? 20 : 1) && bad.length === 0, J({ runs: mine.length, banged: banged.length, bad: bad.slice(0, 6) }));
+    }
+    for (const idx of [1, 2, 3, 4, 5, 6, 7]) {
+      const b = await page.evaluate(i => dk3.boatInto("pier", false, i), idx);
+      if (b.out === "unreachable") { console.log(`INFO  DK3d: no pier number ${idx + 1} the speedboat can be driven at`); continue; }
+      check(`DK3d: the speedboat driven at the dusk's pier number ${idx + 1} along the bridges -- a bang, whole again and afloat where it happened, and off under a held finger with no second bang`,
+        b.bang && b.whole && b.afloat && b.backDist <= 80 && b.moved >= 8 && b.again === 0 && b.frameErrors === 0, J(b));
+    }
+    beat("DK3d");
+  };
+  if (only === "d") { await dk3d(); await r.ctx.close(); return; }
   check(`DK3: under ?look=new every kind of thing the dusk draws has records in the one registry (${WANT.join(", ")})`, WANT.every(k => kinds[k] > 0), J(kinds));
 
   // ---- DK3a ----
@@ -352,6 +422,8 @@ module.exports = async function duskSolids({ newPage, check, beat, open, J, stre
       b.bang && b.against === what && b.whole && b.afloat && b.backDist <= 80 && b.moved >= 8 && b.again === 0 && b.frameErrors === 0, J(b));
   }
   beat("DK3b car and boat");
+
+  await dk3d();
 
   // ---- DK3c ----
   const n = await page.evaluate(() => dk3.carStart());

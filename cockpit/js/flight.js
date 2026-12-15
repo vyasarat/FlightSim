@@ -644,6 +644,7 @@ function update(dt) {
           state.y = Math.max(state.y, b.y1 + 40);
         }
       }, state.x, state.z, 7);
+      if (LOOK.isNew && (vehKind() === "plane" || vehKind() === "heli")) lookDuskSafe(state, state.heading);   // (v265) ?look=new only: every put-back of an aircraft is clear of the dusk's rods, and so is the way on (lookdusksolids.js)
       state.speed = state.vp.cruiseSpeed * 0.6;
       state.pitch = 0;
       state.bank = 0;

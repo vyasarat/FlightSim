@@ -10,6 +10,13 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v265 (2026-12-15): the dusk's review findings, behind `?look=new` only
+
+Nothing changes in his game. Behind the switch: **a bang on the ground or the water beside the bridge no longer puts
+him back facing its cables.** Wherever an aeroplane or the helicopter is made whole again, the way on is asked too:
+level for six seconds nothing solid is near his line, or he is put back higher (DK3d: 31 ground and water bangs
+beside hangers, cables, masts and posts, none followed by a second).
+
 ## v264 (2026-12-15): New York at dusk, behind `?look=new` only
 
 One thing changes in his game, and it is a fix: **the traffic signals' lenses are drawn again.** Every session begins
