@@ -4320,7 +4320,7 @@ const TUNE = {
     // from within this. Their wakes in the sea's shader: from `from` m astern over `len` m, `width` at the stern
     // widening by `spread` a metre; `dark` of the way to `zenith` times the sky's top colour; `core`: the churned middle.
     boats: { draft: 0.4, bob: 0.1, far: 1700,
-             wake: { from: 9, len: 320, width: 9, spread: 0.5, dark: 0.92, zenith: 0.4, core: 0.8 },
+             wake: { from: 9, len: 320, width: 9, spread: 0.5, dark: 0.92, zenith: 0.4, core: 0.8, wob: [0.11, 0.12] },   // wob: the edge wanders [per m astern, share of its width] (v265: smooth)
              paint: { hull: 0x1e2233, trim: 0x8a8480, house: 0xcfc8ba, funnel: 0xc4552c, tug: 0x4a2a2c,
                       window: 0xffd590, mast: 0xfff4e0, port: 0xff3a30, starboard: 0x40ff80, work: 0xffc070 },
              list: [{ kind: 0, c: [-650, 4665], r: [112, 34], v: 5, phase: 1.97, scale: 2.0 },
@@ -4405,6 +4405,8 @@ const TUNE = {
     cull: { on: true, px: 6, far: [250, 1100, 2.2], pxUnlit: 2.5, back: 1.3, glow: 0.3, per: 0.25, rescan: 240, instMoves: 6, instPad: 1.05, aimR: 1800 },   // pxUnlit: an unlit mesh (a lamp's bulb) under this; an instanced field outside the picture is not drawn (instPad: its sphere, padded), one that has moved more than instMoves times is left alone
     pixelRatio: 2,                        // sharper for free (the parent: pixels are nearly free on his iPad): the cap under the param (TUNE.maxPixelRatio by day)
     veh: { lift: 0.84 },
+    post: { shaft: 0x596078 },            // (v265) every post's and mast's own light at dusk (lookDuskPostMat): a pale shaft, never an invisible wall
+    cabin: { lift: 0.3, floor: 0x1c1e30 }, // (v265) the car's cabin from the seat (lookDuskCabin): lit by this share of its own colours, over a floor nothing in it is darker than
     // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his
     // vehicle's own (at least rMin) times `scale`, growing by `grow` a metre of height up to `fade` m; its darkness
     // `op` up to `strong` m over the ground, then dying by e every `len` m, not drawn under `gone` (v265)

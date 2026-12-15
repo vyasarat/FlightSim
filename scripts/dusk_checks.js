@@ -224,7 +224,7 @@ async function open(newPage, w, h) {
   await r.page.evaluate(() => window.__lp.api.skipScreens());
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await r.page.waitForFunction(() => typeof lookCity === "undefined" || lookCity.state === "off" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });
-  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo, dkCullPlace, dkBlob, dkTable].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
+  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo, dkCullPlace, dkBlob, dkTable, dkPosts].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
   return r;
 }
 
@@ -322,6 +322,40 @@ async function dk8({ newPage, check, beat, blends, sizes }) {
     beat("DK8 " + tag);
   }
   console.log("INFO  DK8 table [contrast, pure-colour pixels, lit pixels]: " + JSON.stringify(T));
+}
+// ---- DK9 (v265): a post is never an invisible wall, a wake has no stairs, the cabin is not a black hole ----
+function dkPosts() {
+  const out = {}, S = lookAtmo;
+  // what hiding `objs` changes: how many pixels, their mean change, the share of them darker than 30 as drawn
+  const seen = objs => {
+    // (hidden by their materials: the dusk's own frame sets a post mesh's `visible` by his distance, every frame)
+    const mats = [...new Set(objs.flatMap(o => { const l = []; o.traverse(c => { if (c.material) l.push(...[].concat(c.material)); }); return l; }))];
+    const a = lookDrawRead().px, vis = mats.map(m => m.visible); mats.forEach(m => { m.visible = false; });
+    let b; try { b = lookDrawRead().px; } finally { mats.forEach((m, i) => { m.visible = vis[i]; }); }
+    let n = 0, s = 0, dark = 0;
+    for (let i = 0; i < b.length; i += 4) { const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); if (d > 12) { n++; s += d; if (Math.max(a[i], a[i + 1], a[i + 2]) < 30) dark++; } }
+    lookDrawRead();
+    return { n, mean: n ? Math.round(s / n) : 0, dark: n ? +(dark / n).toFixed(2) : 0 };
+  };
+  duskView("street"); duskSettle();
+  const posts = []; scene.traverse(o => { if (o.isMesh && o.userData.lookDusk && o.material && o.material.isMeshLambertMaterial && o.material.vertexColors) posts.push(o); });
+  out.meshes = posts.length;
+  out.street = seen(posts);
+  window.__duskAlt = 6; duskView("runwayLow"); duskSettle(); window.__duskAlt = 0; out.field = seen(posts);
+  duskView("seat"); duskSettle(); out.cabin = typeof car !== "undefined" && car.cabin ? seen([car.cabin]) : null;
+  out.wake = /lump/.test(lookDuskWakeGLSL().pars + lookDuskWakeGLSL().main) ? "lump" : "smooth";
+  out.frameErrors = window.__lp.frameErrors || 0;
+  return out;
+}
+async function dk9({ newPage, check, beat }) {
+  const r = await open(newPage, 1024, 768);
+  const p = await r.page.evaluate(() => dkPosts());
+  await r.ctx.close();
+  check("DK9: a lamp post and a mast are seen now that they are solid -- from the street and from low over the airfield the dusk's posts change at least 150 pixels of the picture by 40 or more on average (a shaft lighter than the dusk behind it), and at most a third of them are near black",
+    p.meshes >= 2 && p.street.n >= 150 && p.street.mean >= 40 && p.street.dark <= 0.34 && p.field.n >= 150 && p.field.mean >= 40 && p.field.dark <= 0.34 && p.frameErrors === 0, J(p));
+  check("DK9: the two boats' wakes are drawn with a smooth edge (no wobble taken from the sea's blocky noise)", p.wake === "smooth", J({ wake: p.wake }));
+  check("DK9: from the driving seat the cabin and the steering wheel are not near black (at most a quarter of the cabin's pixels darker than 30)", p.cabin && p.cabin.n > 2000 && p.cabin.dark <= 0.25, J(p.cabin));
+  beat("DK9");
 }
 // ---- DK7 (v265): the shadow under him -- his height cue near the ground, never a black hole from altitude ----
 function dkBlob() {
@@ -440,6 +474,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   await dk5({ newPage, check, beat });
   await dk7({ newPage, check, beat });
   await dk8({ newPage, check, beat });
+  await dk9({ newPage, check, beat });
   // ---- DK4: the bench's hook ----
   {
     const r = await open(newPage, 1024, 768);
@@ -459,7 +494,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   }
 };
 module.exports.open = open;
-module.exports.dk5 = dk5; module.exports.dk7 = dk7; module.exports.dk8 = dk8; module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
+module.exports.dk5 = dk5; module.exports.dk7 = dk7; module.exports.dk8 = dk8; module.exports.dk9 = dk9; module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
 module.exports.dk2b = async ({ newPage, check }) => { const r = await open(newPage, 1024, 768); await dk2b(r.page, check); await r.ctx.close(); };   // (RUN_EXPORT=dk2b)
 { const SOL = require("./dusk/dusk_solids.js"); module.exports.parts = [ctx => SOL(Object.assign({ J,
     // (the fast tier drives one New York street in 8; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)

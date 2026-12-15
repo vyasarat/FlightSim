@@ -449,7 +449,7 @@ function lookDuskRunways() {
     }
     for (let z = -105; z <= 105; z += A.hallEvery) pts.push([side * 210.6, 8, z, A.hall, A.hallSize]);
     for (const [dx, dz] of [[-8, 0], [8, 0], [0, -8], [0, 8]]) pts.push([side * 150 + dx, 45, 260 + dz, A.cab, A.cabSize]);
-    g.add(lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    g.add(lookDuskMesh(acc, lookDuskPostMat()));
     lookDuskGlows(g, pts);
   }
 }
@@ -769,6 +769,38 @@ function lookDuskBox(acc, w, h, d, x, y, z, hex, rz) {
   for (let i = 0; i < p.length; i += 3) acc.col.push(c.r, c.g, c.b);
   geo.dispose();
 }
+// (v265) A POST IS NEVER AN INVISIBLE WALL. Every post and mast the dusk stands up is solid (lookdusksolids.js), and its
+// iron was dark on dark: one material for all of them, lit a little from itself at dusk and on through the night
+// (TUNE.dusk.post: `shaft`, by the lamps' own share of the light -- a uniform, by day nothing), so the shaft is a
+// pale line against the street, the field and the water behind it.
+function lookDuskPostMat() {
+  const S = lookAtmo;
+  if (!S.postMat) { S.postMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: TUNE.dusk.post.shaft }); S.postMat.emissiveIntensity = 0; }
+  return S.postMat;
+}
+// (v265) THE CAR'S CABIN FROM THE SEAT (car.js carBuildCabin: matt, lit by the scene -- at dusk its shell, its wheel and
+// its floor were near black round the windscreen). Its materials are the game's shared matt ones, so the cabin gets
+// copies of its own (made once, on the quiet stream) and they are lit from themselves: `lift` of their own colour over a
+// `floor` no part of it is darker than.
+function lookDuskCabin(lw) {
+  const S = lookAtmo, K = TUNE.dusk.cabin;
+  if (typeof car === "undefined" || !car.cabin) return;
+  if (S.cabin !== car.cabin) {
+    S.cabin = car.cabin; S.cabinMats = []; S.cabinW = -1;
+    vkQuiet(0, () => {
+      const made = new Map();
+      car.cabin.traverse(o => {
+        if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.material.emissive || !o.material.color) return;
+        if (o.material.emissive.r + o.material.emissive.g + o.material.emissive.b > 0.05) return;   // lit already (the screen)
+        let m = made.get(o.material); if (!m) { m = o.material.clone(); made.set(o.material, m); S.cabinMats.push(m); }
+        o.material = m;
+      });
+    });
+  }
+  if (Math.abs(S.cabinW - lw) < 0.01) return;
+  S.cabinW = lw;
+  for (const m of S.cabinMats) { m.emissive.setHex(K.floor); m.emissive.r += m.color.r * K.lift; m.emissive.g += m.color.g * K.lift; m.emissive.b += m.color.b * K.lift; m.emissive.multiplyScalar(lw); m.emissiveIntensity = 1; }
+}
 function lookDuskMesh(acc, mat) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(acc.pos), 3));
@@ -925,7 +957,7 @@ function lookDuskStreetLamps(roads) {
     }
   }
   if (!pts.length) return;
-  const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true })), glow = lookDuskGlows(scene, pts, true);
+  const posts = lookDuskMesh(acc, lookDuskPostMat()), glow = lookDuskGlows(scene, pts, true);
   scene.add(posts);
   lookAtmo.near.push([posts, posts.geometry.boundingSphere, K.postFar, posts.geometry.boundingSphere.center.y + K.postTop], [glow, glow.geometry.boundingSphere, K.far]);   // (the posts: not from `postTop` m above them either -- a post is under a pixel from there)
 }
@@ -987,7 +1019,7 @@ function lookDuskLandLamps() {
     pts.push([x, h + K.h - 0.3, z, Q.lamp, Q.lampSize], [x, h + 0.9, z, K.pool, K.poolSize * 0.7]);
   }
   if (!pts.length) return;
-  const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const posts = lookDuskMesh(acc, lookDuskPostMat());
   scene.add(posts);
   lookDuskGlows(scene, pts);
   lookAtmo.near.push([posts, posts.geometry.boundingSphere, 1e6, posts.geometry.boundingSphere.center.y + TUNE.dusk.street.postTop]);
@@ -1196,18 +1228,18 @@ function lookDuskWakeGLSL() {
   const K = TUNE.dusk.boats.wake, f = v => (+v).toFixed(4);
   return {
     pars: `uniform vec4 lkBoat[2];
-      float lkWakeAt( vec4 b, vec2 p, float lump ) {
+      float lkWakeAt( vec4 b, vec2 p ) {
         vec2 rel = p - b.xy;
         float along = -dot( rel, b.zw ), lat = abs( dot( rel, vec2( -b.w, b.z ) ) );
         float w = ${f(K.width)} + max( along, 0.0 ) * ${f(K.spread)};
         float fade = smoothstep( ${f(K.from)}, ${f(K.from + 8)}, along ) * ( 1.0 - smoothstep( ${f(K.len * 0.3)}, ${f(K.len)}, along ) );
-        float wob = ( lump - 0.5 ) * w * 0.3;
+        float wob = sin( along * ${f(K.wob[0])} + b.x * 0.37 ) * w * ${f(K.wob[1])};   // (v265) a smooth wander of its own: the sea's noise is blocky at this size, and the wake's edge was stairs
         float arms = smoothstep( w * 0.55, w * 0.78, lat + wob ) * ( 1.0 - smoothstep( w * 0.86, w * 1.08, lat + wob ) );
         float core = 1.0 - smoothstep( 0.0, w * 0.42, lat + wob );
         return fade * clamp( arms + core * ${f(K.core)}, 0.0, 1.0 );
       }`,
     main: `{
-        float lkW = max( lkWakeAt( lkBoat[0], p, lump ), lkWakeAt( lkBoat[1], p, lump ) ) * lkAtmo.z;
+        float lkW = max( lkWakeAt( lkBoat[0], p ), lkWakeAt( lkBoat[1], p ) ) * lkAtmo.z;
         col = mix( col, lmTop * ${f(K.zenith)}, lkW * ${f(K.dark)} );
       }`,
   };
@@ -1526,6 +1558,8 @@ function lookDuskFrame() {
   lookDuskTrafficStep(lw);
   lookDuskBridgeCarsStep(lw);
   lookDuskHisLamps(lw);
+  if (S.postMat) S.postMat.emissiveIntensity = lw;
+  lookDuskCabin(lw);
   lookDuskCull(false);
   if (lw > 0.02 && S.frame % TUNE.dusk.fall.clutterEvery === 30) lookDuskClutter();
   lookDuskBlob();
