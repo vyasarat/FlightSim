@@ -34,7 +34,7 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0,
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
@@ -123,6 +123,7 @@ function lookDuskCityGLSL() {
 }`, LC_DUSK_GLASS: `{ sky = lkGlow( sky, rr.xz + an.xz * ${f(W.faceBias)}, max( rr.y, 0.0 ) * ${f(W.mirrorH)}, 1.0 ); }`, LC_DUSK_WALL: `{
   float dW2 = smoothstep( 0.1, 0.4, artNight );
   col *= mix( 1.0, mix( ${f(W.canyon[0])}, 1.0, smoothstep( 0.0, ${f(W.canyon[1])}, vLcP.y ) ), dW2 * ( 1.0 - lcGlass ) );
+  totalEmissiveRadiance += ${c(W.spill)} * col * exp( -max( vLcP.y, 0.0 ) / ${f(W.spillH)} ) * dW2 * ( 1.0 - lcGlass );
 }
 ` };
 }
@@ -150,7 +151,8 @@ function lookDuskGlowMat() {
         float px = gSize * uScale / max( -mv.z, 0.1 );
         // a lamp too far to fill its smallest size keeps the size and gives up brightness instead
         vCol = gCol * uAmt * clamp( px / uPx.x, 0.25, 1.0 );
-        gl_PointSize = clamp( px, uPx.x, uPx.y );
+        gl_PointSize = gSize > 0.0 ? clamp( px, uPx.x, uPx.y ) : 0.0;
+        if ( gSize <= 0.0 ) vCol = vec3( 0.0 );
         gl_Position = projectionMatrix * mv;
         // its depth is taken half its size nearer the eye: the ground or the deck it stands on never cuts it in half
         vec4 nr = projectionMatrix * ( mv + vec4( 0.0, 0.0, gSize * 0.6, 0.0 ) );
@@ -374,6 +376,54 @@ function lookDuskStreetLamps(roads) {
   lookAtmo.near.push([posts, posts.geometry.boundingSphere, K.postFar], [glow, glow.geometry.boundingSphere, K.far]);
 }
 
+// 8b. NEW YORK'S ROOFS. One Points for the city (drawn from within `far` of it), from citydata.js's own buildings:
+//     a red beacon on every building of `beaconFrom` m or more (and on each setback of the tallest); on the lower
+//     roofs a bulkhead lamp by the roof door (`lampShare` of them: it is what shows the water tower and the vents
+//     beside it), and on a few (`gardenShare`) a string of small lamps round the parapet: a roof garden at dusk.
+//     Which roof gets what is a hash of its index (no draw from the random stream). A building that is knocked down
+//     (city.js `hidden`) takes its lamps with it: asked every `every` frames.
+function lookDuskRoofs(c) {
+  const K = TUNE.dusk.roofs, D = c.data, pts = [], own = [];
+  const hash = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  D.buildings.forEach((b, i) => {
+    const T = D.types[b[0]], tiers = T.tiers, top = tiers[tiers.length - 1], y0 = c.base[i], from = pts.length;
+    const cs = Math.cos(b[3] * Math.PI / 2), sn = Math.sin(b[3] * Math.PI / 2);
+    const put = (lx, ly, lz, col, size) => pts.push([b[1] + lx * cs + lz * sn, y0 + ly, b[2] - lx * sn + lz * cs, col, size]);
+    if (T.height >= K.beaconFrom) {
+      put(top[0], T.height + 1.5, top[1], K.beacon, K.beaconSize);
+      if (T.height >= K.beaconFrom * 1.6) for (let t = 0; t < tiers.length - 1; t++) for (const sx of [-1, 1]) put(tiers[t][0] + sx * (tiers[t][2] - 1), tiers[t][5] + 1, tiers[t][1] + sx * (tiers[t][3] - 1), K.beacon, K.beaconSize * 0.6);
+    } else {
+      const hw = top[2], hd = top[3], y = top[5];
+      if (hash(i, 1) < K.gardenShare) {
+        const n = Math.max(6, Math.round((hw + hd) * 4 / K.gardenEvery));
+        for (let k = 0; k < n; k++) {
+          const u = k / n * 4, e = Math.floor(u), f = u - e, ix = hw - 1.2, iz = hd - 1.2;
+          const lx = e === 0 ? -ix + f * 2 * ix : e === 1 ? ix : e === 2 ? ix - f * 2 * ix : -ix;
+          const lz = e === 0 ? -iz : e === 1 ? -iz + f * 2 * iz : e === 2 ? iz : iz - f * 2 * iz;
+          put(top[0] + lx, y + 2.4, top[1] + lz, K.garden, K.gardenSize);
+        }
+      } else if (hash(i, 2) < K.lampShare) put(top[0] + (hash(i, 3) - 0.5) * hw, y + 2.6, top[1] + (hash(i, 4) - 0.5) * hd, K.lamp, K.lampSize);
+    }
+    own.push(from, pts.length);
+  });
+  if (!pts.length) return;
+  const m = lookDuskGlows(scene, pts);
+  lookAtmo.near.push([m, m.geometry.boundingSphere, K.far]);
+  lookAtmo.roofs = { c, m, own, size0: m.geometry.attributes.gSize.array.slice(), sig: "" };
+}
+function lookDuskRoofsStep() {
+  const R = lookAtmo.roofs;
+  if (!R || lookAtmo.frame % TUNE.dusk.roofs.every) return;
+  let sig = "";
+  for (let i = 0; i < R.c.hidden.length; i++) if (R.c.hidden[i]) sig += i + ",";
+  if (sig === R.sig) return;
+  R.sig = sig;
+  const A = R.m.geometry.attributes.gSize;
+  A.array.set(R.size0);
+  for (let i = 0; i < R.c.hidden.length; i++) if (R.c.hidden[i]) for (let k = R.own[i * 2]; k < R.own[i * 2 + 1]; k++) A.array[k] = 0;
+  A.needsUpdate = true;
+}
+
 // 9. TWO BOATS ON NEW YORK'S HARBOUR, AND THEIR WAKES. A small ferry and a tug (original, built of boxes: one merged
 //    mesh each), each on its own slow loop over water (every point of the loop is asked `terrainEff < seaLevelAt`
 //    when it is built; a boat whose loop touches land is not built), moved by the game's water clock (waterClock:
@@ -536,7 +586,7 @@ function lookDuskFrame() {
   if (S.built && !S.cityLamps && typeof streets !== "undefined" && streets.cities && streets.cities.ny && streets.cities.ny.roads && streets.cities.ny.roads.length
       && (typeof lookCity === "undefined" || lookCity.state !== "loading")) {
     S.cityLamps = true;
-    vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); });
+    vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); if (typeof cities !== "undefined" && cities.ny && cities.ny.ready && cities.ny.base) lookDuskRoofs(cities.ny); });
   }
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = w;
@@ -545,6 +595,8 @@ function lookDuskFrame() {
   }
   // the city's own (its posts and lamps) are drawn only from within their distance of it: the runway's views do not pay for them
   for (const [o, sph, far] of S.near) o.visible = (o.isPoints ? w > 0.02 : true) && camera.position.distanceTo(sph.center) < sph.radius + far;
+  S.frame++;
+  lookDuskRoofsStep();
   lookDuskBoatsStep(w);
   lookDuskVehicle(w);
   if (typeof windowMat !== "undefined" && w > 0.02) windowMat.opacity = Math.max(windowMat.opacity, w * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk

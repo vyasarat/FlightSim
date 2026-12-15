@@ -4312,8 +4312,11 @@ const TUNE = {
     // 1/`down` of the size, blurred at these radii (texels of the small target), added back at `strength`; `samples`: the
     // target's multisampling (the screen's own antialiasing is lost to a target otherwise). on false: no bloom, no target.
     bloom: { on: true, down: 4, threshold: [0.5, 0.9], radius: [1, 2.2, 4], strength: 1.15, samples: 4 },
+    // New York's roofs (lookDuskRoofs)
+    roofs: { beaconFrom: 70, beacon: 0xff3a2a, beaconSize: 7, lampShare: 0.55, lamp: 0xffc98a, lampSize: 4.5,
+             gardenShare: 0.09, garden: 0xffdc9a, gardenSize: 2.4, gardenEvery: 3.2, far: 2400, every: 30 },
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
-    veh: { lift: 0.38 },
+    veh: { lift: 0.45 },
     traffic: { lamps: 2.4 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
     // lights by the floor -- `floors` of them on, a lit floor `floorOn` of its bays, a dark one `floorOff`; `shop` the
@@ -4328,6 +4331,7 @@ const TUNE = {
            mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.5, 26],
            // close up: a tower bay's mullion (half-width, in bays of 1.5 m) and transom [height up the floor, half-thickness], how dark;
            // a lit room's brightness from sill to head; a house's blind [share of windows, how far down at most, how much it dims]
+           spill: 0x5a3c22, spillH: 6,   // the street lamps' light on the foot of a wall: its colour (times the wall's own) and the height it dies over (m)
            mullion: 0.035, transom: [0.66, 0.02], mullionDark: 0.4, room: [0.6, 1.12], blind: [0.45, 0.6, 0.5] },
   },
   // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
