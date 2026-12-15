@@ -4359,6 +4359,10 @@ const TUNE = {
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
     veh: { lift: 0.62 },
+    // his own lamps (lookDuskHisLamps): a plane's navigation lights (red left, green right, white tail; `wingY`: how far
+    // up its box the wingtips are); a car's headlamps, their pool `throw` m ahead, its tail lamps (colour, size in m)
+    his: { nav: { port: 0xff3028, star: 0x30ff70, tail: 0xffffff, tailSize: 0, size: 1.0, wingY: 0.5 },
+           car: { head: 0xfff2d0, headSize: 1.5, pool: 0x7a6a48, poolSize: 15, throw: 8, tail: 0xff2010, tailSize: 1.2 } },
     // (lookDuskTrafficStep: each driving car's headlamp glow `y` m up at its nose, the pool `throw` m ahead, the tail's red)
     traffic: { lamps: 2.4, head: 0xfff0d0, headSize: 5.6, pool: 0x6a5a40, poolSize: 17, tail: 0xff2418, tailSize: 4.4, y: 0.75, throw: 7 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower

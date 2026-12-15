@@ -34,7 +34,7 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, bridgeCars: [], starsHid: false,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, his: null, bridgeCars: [], starsHid: false,
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
@@ -388,6 +388,49 @@ function lookDuskVehicle(w) {
       if (mat.map && !mat.emissiveMap) { mat.emissiveMap = mat.map; mat.needsUpdate = true; }
     }
   });
+}
+
+// 6b. HIS OWN LAMPS (TUNE.dusk.his). At dusk his plane carries its navigation lights -- red on the left wingtip, green
+//     on the right, white at the tail -- and his car its headlamps, the pool they throw on the road ahead, and two red
+//     tail lamps: one Points of five, placed every frame from his model's own box (measured once per vehicle, in its
+//     own frame: forward is -z, vehicle.js). Light only; nothing of his vehicle is touched. Any other vehicle: none.
+function lookDuskHisLamps(lw) {
+  const S = lookAtmo, K = TUNE.dusk.his, m = typeof vehicleModel !== "undefined" ? vehicleModel : null;
+  if (!S.his) {
+    const pts = []; for (let i = 0; i < 5; i++) pts.push([0, 0, 0, 0xffffff, 0]);
+    vkQuiet(0, () => { S.his = { m: lookDuskGlows(scene, pts), model: null, key: null, box: new THREE.Box3(), kind: "", v: new THREE.Vector3(), inv: new THREE.Matrix4(), mm: new THREE.Matrix4() }; });
+    S.his.m.frustumCulled = false;
+  }
+  const H = S.his, Z = H.m.geometry.attributes.gSize, P = H.m.geometry.attributes.position, C = H.m.geometry.attributes.gCol, c = S.c;
+  Z.array.fill(0); Z.needsUpdate = true;
+  const kind = !m || !m.visible || state.exploding || lw < 0.02 ? "" : vehIsCar() ? "car" : vehKind() === "plane" ? "plane" : "";
+  H.m.visible = !!kind;
+  if (!kind) return;
+  m.updateMatrixWorld(true);
+  if (H.model !== m || H.key !== state.vehicle) {
+    H.model = m; H.key = state.vehicle; H.box.makeEmpty(); H.inv.copy(m.matrixWorld).invert();
+    m.traverse(o => {
+      if (!o.isMesh || !o.geometry || !o.visible) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      H.mm.multiplyMatrices(H.inv, o.matrixWorld);
+      const b = o.geometry.boundingBox;
+      for (let k = 0; k < 8; k++) H.box.expandByPoint(H.v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).applyMatrix4(H.mm));
+    });
+  }
+  const B = H.box;
+  if (B.isEmpty()) { H.m.visible = false; return; }
+  const cx = (B.min.x + B.max.x) / 2, hy = B.max.y - B.min.y;
+  const put = (i, x, y, z, hex, size) => { H.v.set(x, y, z).applyMatrix4(m.matrixWorld); P.setXYZ(i, H.v.x, H.v.y, H.v.z); c.setHex(hex); C.setXYZ(i, c.r, c.g, c.b); Z.array[i] = size; };
+  if (kind === "plane") {
+    const N = K.nav, wy = B.min.y + hy * N.wingY, wz = (B.min.z + B.max.z) / 2;
+    put(0, B.min.x, wy, wz, N.port, N.size); put(1, B.max.x, wy, wz, N.star, N.size); put(2, cx, B.min.y + hy * 0.6, B.max.z, N.tail, N.tailSize);
+  } else {
+    const A = K.car, hw = (B.max.x - B.min.x) / 2 * 0.62, ly = B.min.y + hy * 0.42;
+    put(0, cx - hw, ly, B.min.z, A.head, A.headSize); put(1, cx + hw, ly, B.min.z, A.head, A.headSize);
+    put(2, cx, B.min.y + 0.4, B.min.z - A.throw, A.pool, A.poolSize);
+    put(3, cx - hw, ly, B.max.z, A.tail, A.tailSize); put(4, cx + hw, ly, B.max.z, A.tail, A.tailSize);
+  }
+  P.needsUpdate = true; C.needsUpdate = true;
 }
 
 // 7. THE BRIDGES. New York's two suspension bridges keep every solid they have (the towers' legs, the portal beam, the
@@ -951,6 +994,7 @@ function lookDuskFrame() {
   lookDuskBoatsStep(lw);
   lookDuskTrafficStep(lw);
   lookDuskBridgeCarsStep(lw);
+  lookDuskHisLamps(lw);
   lookDuskVehicle(TUNE.dusk.on ? clamp((state.nightF || 0) * 2, 0, 1) : 0);   // his vehicle's lift holds from the dusk on through the night
   if (typeof windowMat !== "undefined" && lw > 0.02) windowMat.opacity = Math.max(windowMat.opacity, lw * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
   // no stars ten minutes after sunset: not drawn. Only this hides them and only this shows them again: anyone else's
