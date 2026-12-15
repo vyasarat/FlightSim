@@ -13,9 +13,10 @@
 //        drawn when it is put in front of him; (c) a THREE.Raycaster finds a hidden object; (d) a clone of an instanced
 //        field the cull has measured does not throw in the next frames; (e) while the picture is drawn the hidden
 //        things are not (the draw count is lower with the cull than without).
-//   DK3  (solids, see below)   DK4  (the bench's hook)
+//   DK3  (solids, see below)   DK4  (the bench's hook)   DK5  (at most 300 draw calls in each fixed view, both ways)
 const DR = require("./dusk/dusk_renders.js");
 const { fastSkip } = require("./harness_tiers.js");
+const DRAWS_MAX = 300;   // the parent's budget (his iPad: 51 fps at 587 draws; at most 300 a view)
 const LK = require("./look_checks.js"), LC = require("./lookcity_checks.js");
 const J = o => JSON.stringify(o).slice(0, 1200);
 
@@ -133,7 +134,7 @@ async function open(newPage, w, h) {
   await r.page.evaluate(() => window.__lp.api.skipScreens());
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await r.page.waitForFunction(() => typeof lookCity === "undefined" || lookCity.state === "off" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });
-  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
+  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
   return r;
 }
 
@@ -159,6 +160,19 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
     await r.ctx.close();
   }
   for (const part of module.exports.parts || []) await part({ newPage, check, beat, open });
+  // ---- DK5: the budget -- the pictures' fixed views, the iPad both ways ----
+  {
+    const VIEWS = ["river", "canyon", "roofs", "approach", "street", "seat"], out = {};
+    for (const [w, h] of [[1024, 768], [820, 1180]]) {
+      const r = await open(newPage, w, h);
+      out[w + "x" + h] = await r.page.evaluate(vs => { const o = {}; for (const v of vs) { duskView(v); duskSettle(); o[v] = duskMeasure(4, v).calls; } o.frameErrors = window.__lp.frameErrors || 0; return o; }, VIEWS);
+      await r.ctx.close();
+    }
+    const all = Object.values(out).flatMap(o => VIEWS.map(v => o[v]));
+    check(`DK5: the dusk's budget -- each of the pictures' fixed views (${VIEWS.join(", ")}) is drawn in at most ${DRAWS_MAX} draw calls, the iPad landscape and upright (the look's two passes counted)`,
+      all.every(c => c > 50 && c <= DRAWS_MAX) && Object.values(out).every(o => o.frameErrors === 0), J(out));
+    beat("DK5");
+  }
   // ---- DK4: the bench's hook ----
   {
     const r = await open(newPage, 1024, 768);

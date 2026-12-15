@@ -137,6 +137,15 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- **Dusk look, two small real losses the checks now pin at their size** (2026-12-15, `look_checks`): at NIGHT under
+  `?look=new` his plane at take-off stands out 9% less in total than today (the look's lit runway behind it; LK12
+  holds night at 90%, day and dusk at 97%); his boat with the iPad upright has 9% fewer pixels standing out by 60 at
+  dusk than by day, with the total at 98.8% and each pixel stronger (LK15 holds a vehicle's pixels at 90%). Lift the
+  plane's and the boat's own colours a little further at night and dusk, then put both back to 97%.
+- **Dusk solids, what is not as tidy as it could be** (2026-12-15): a flood mast on the apron bangs a taxiing plane
+  with no alarm (the alarm is an airborne thing; the hangars are the same today); the car has no warning before a post
+  (as before any wall); a full steer held between junctions takes the car off the street into a wall as today, and
+  with the dusk it may be the lamp post beside that wall (never while his car's middle is on the carriageway: DK3c).
 - **The signals' lenses are not drawn in his game after a session that begins away from every junction** (found
   2026-12-15 under `?look=new`, where it is fixed): `lights.js` makes the lamps' instanced colours at the first
   `setColorAt`, sized to the mesh's `count` then, and `ltUpdate` has already shrunk `count` to the lamps awake (one, at an
