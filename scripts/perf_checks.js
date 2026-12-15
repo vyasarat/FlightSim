@@ -126,7 +126,31 @@ module.exports = async function perfChecks({ newPage, check }) {
       let stuck = 0; L.scene.traverse(o => { if (PERF.hidden(o)) stuck++; });
       setWins(true); settlePerf();
       const on2 = draw();
-      out.places[name] = { pngOn: png(on.px), pngOff: png(off.px), on: on.calls, off: off.calls, trisOn: on.tris, trisOff: off.tris, d: diff(on.px, off.px), d2: diff(on2.px, on.px), stats, offBatches: offStats.batches, stuck, on2: on2.calls, pick };
+      // THE STAND-IN'S EDGES (the audit of the layers stand-in). (a) A clone made DURING a draw (a render hook of a
+      // drawn thing) is an ordinary mesh too: its own layers, the camera's mask. (b) The stand-in says no only while
+      // the scene is being drawn: a hook called with no draw after it (a tool, a draw that threw) is over at the next
+      // update, and a Raycaster hits the original again.
+      const edge = { inDraw: 0, inDrawOk: 0, drawingInHook: false };
+      {
+        const B = PERF.batches(), kept = [];
+        for (const b of B) b.mesh.onBeforeRender = function () {
+          edge.drawingInHook = PERF.drawing();
+          const k = perfQ(() => b.srcs[0].o.clone(true));
+          edge.inDraw++; kept.push(k);
+        };
+        R.render(L.scene, L.camera);
+        for (const b of B) delete b.mesh.onBeforeRender;
+        for (const k of kept) { let ok = true; k.traverse(q => { if (q.layers.__ph || q.layers.mask !== 1 || !q.layers.test(L.camera.layers)) ok = false; }); if (ok) edge.inDrawOk++; }
+        const s = B.length ? B[0].srcs[0].o : null;
+        const hits = () => { if (!s) return -1; const ray = new THREE.Raycaster(), c = new THREE.Vector3(); if (!s.geometry.boundingSphere) s.geometry.computeBoundingSphere(); c.copy(s.geometry.boundingSphere.center).applyMatrix4(s.matrixWorld); c.y += 500; ray.set(c, new THREE.Vector3(0, -1, 0)); return ray.intersectObject(s, false).length; };
+        edge.hitsBefore = hits();
+        L.scene.onBeforeRender(R, L.scene, L.camera);   // a hook with no draw after it
+        edge.stuck = PERF.drawing();
+        L.noRender = true; pump(1);                      // the next update
+        edge.afterUpdate = PERF.drawing();
+        edge.hitsAfter = hits();
+      }
+      out.places[name] = { pngOn: png(on.px), pngOff: png(off.px), on: on.calls, off: off.calls, trisOn: on.tris, trisOff: off.tris, d: diff(on.px, off.px), d2: diff(on2.px, on.px), stats, offBatches: offStats.batches, stuck, on2: on2.calls, pick, edge };
     }
     // a batch the game disturbs is gone before the next draw, and the frame is the frame without the wins
     {
@@ -237,6 +261,10 @@ module.exports = async function perfChecks({ newPage, check }) {
     names.every(n => { const p = res.places[n].pick; return p.n > 200 && p.batchedThen && p.idleOutside && p.hitOn === p.hitOff && p.hitOn > p.n * 0.5 && p.rayDiffer === 0; }), names.map(n => { const p = res.places[n].pick; return `${n} ${p.hitOn}/${p.hitOff} of ${p.n}, ${p.rayDiffer} differ`; }).join(", "));
   check("perf: a clone of an original a batch stands for, and a deep clone of its parent (as many of them as with the wins off), is a mesh the camera draws (a dropped booster, a stage, a fairing half are clones of live parts): its layers are the camera's",
     names.every(n => { const p = res.places[n].pick; return p.n > 200 && p.cloneSeen === p.n && p.cloneDeep === p.cloneDeepOff && p.cloneDeep > p.n * 0.9; }), names.map(n => { const p = res.places[n].pick; return `${n} ${p.cloneSeen} of ${p.n}, deep ${p.cloneDeep} (wins off ${p.cloneDeepOff})`; }).join(", "));
+  check("perf: a clone made during a draw (in a render hook, while the stand-ins say no) is an ordinary mesh: its own layers, the camera's mask",
+    names.every(n => { const e = res.places[n].edge; return e.inDraw > 0 && e.inDrawOk === e.inDraw && e.drawingInHook === true; }), names.map(n => { const e = res.places[n].edge; return `${n} ${e.inDrawOk}/${e.inDraw}`; }).join(", "));
+  check("perf: the stand-ins say no only during a draw -- after a hook with no draw behind it (a tool, a draw that threw) the next update ends it, and a Raycaster hits the original again",
+    names.every(n => { const e = res.places[n].edge; return e.stuck === true && e.afterUpdate === false && e.hitsBefore > 0 && e.hitsAfter === e.hitsBefore; }), names.map(n => { const e = res.places[n].edge; return `${n} drawing ${e.stuck}>${e.afterUpdate}, hits ${e.hitsBefore}>${e.hitsAfter}`; }).join(", "));
   check("perf: switched off, no batch is left and no original is left on the hidden layer",
     names.every(n => res.places[n].offBatches === 0 && res.places[n].stuck === 0), names.map(n => `${n} ${res.places[n].offBatches}/${res.places[n].stuck}`).join(", "));
   check("perf: a batch stands where its originals stand -- hundreds of batches of many hundreds of shown meshes at every place, and left to itself (no flush) the game forms them within 600 drawn frames of standing on the runway",

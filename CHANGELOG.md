@@ -19,9 +19,12 @@ it without touching a single builder. (1) Draws: an airfield, a bridge or a venu
 each; boxes that hang off the same parent, wear the same plain paint and have stood still for a second and a half are
 now drawn as one. The originals stay where they are for the walls, the bangs and everything that looks them up, and
 the moment the game touches one (a bang hides it, a door opens, a truck drives off) the merged draw is dropped before
-that frame is drawn. A frame at the New York airfield goes from 610 draws to 383, over the city 654 to 477, at street
-level in the car 694 to 499, on the approach 596 to 379, in the bench's climb 660 to 448 (the harbour view was 165 and
-is 162). (2) The crash alarm asked all ten thousand solid things "is his path about to hit you?" five times a frame while he
+that frame is drawn. A frame at the New York airfield goes from 606 draws to 379, over the city 657 to 477, at street
+level in the car 694 to 499, on the approach 599 to 381, in the bench's climb 654 to 442 (the harbour view was 161 and
+is 158). An original is kept out of the draw by its layers object saying no while the scene is being drawn and at no
+other time, so a finger's ray still hits it (the helicopter's pick, the Mars drone's) and a copy of it (a dropped
+booster, a stage, a fairing half, the shuttle's boosters and tank) is drawn like any other thing; `perf_game_checks`
+flies those drops and makes those touches with the wins on and off. (2) The crash alarm asked all ten thousand solid things "is his path about to hit you?" five times a frame while he
 flew, the dearest thing in the frame besides drawing; it now asks once, and asks "are you anywhere near?" first. The
 answer is the same one. The logarithmic depth buffer stays on: without it the sea's foam band spreads over the sand and the
 runway's dashes under his seat change, so it cannot be called invisible (`evidence/perf/profile.md` has the list). The measuring page

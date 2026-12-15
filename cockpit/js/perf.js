@@ -298,8 +298,8 @@ const PERF = (() => {
   // scene keeps whatever is set there and this runs after it
   perfQuiet(() => { S.root = new THREE.Group(); S.root.name = "perfBatches"; S.root.matrixAutoUpdate = false; S.root.userData.noSolid = true; scene.add(S.root); });
   let inner = own(scene, "onBeforeRender") ? scene.onBeforeRender : null;
-  // (`drawing` is true from here to the scene's onAfterRender, and at no other time; a draw that threw leaves it true
-  // only until the next draw)
+  // (`drawing` is true from here to the scene's onAfterRender, and at no other time; a draw that threw, or a hook a
+  // tool called with no draw behind it, leaves it true only until the next update: flight.js update() calls idle())
   const hook = function (r, sc, cam, rt) { if (inner) inner.call(this, r, sc, cam, rt); sync(); drawing = true; };
   Object.defineProperty(scene, "onBeforeRender", { configurable: true, enumerable: true, get() { return hook; }, set(f) { inner = f; } });
   let innerAfter = own(scene, "onAfterRender") ? scene.onAfterRender : null;

@@ -573,6 +573,7 @@ function frameControls(tail) {
 
 function update(dt) {
   frameCount++;
+  if (typeof PERF !== "undefined") PERF.idle();   // (v263) no draw is under way: a batch's originals answer every question again, whatever became of the last draw (perf.js)
   missionScreenTick();   // (v238) the shuttle's mission cards come up full once the tap rule's frames have passed (input.js)
   state.gameT += dt;   // (v203) the game's own clock: every bob and pulse times off it
   // (v245) Mission Control's voice (voice.js): first, on every frame of every path below -- the picker's hold, a bang,
