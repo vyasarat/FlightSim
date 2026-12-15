@@ -1481,3 +1481,56 @@ function lookDuskFrame() {
   if (typeof lights !== "undefined" && lights.headMesh) lights.headMesh.material.emissive.setHex(TUNE.dusk.signalHead).multiplyScalar(lw);
   if (typeof terrainMat !== "undefined") terrainMat.color.setHex(0xffffff).lerp(S.c.setHex(TUNE.dusk.ground), lw);   // the land at dusk loses its green
 }
+
+// 12. THE BENCH'S ROW (the parent's measuring page, `?bench=1`, bench.js: "the new look at dusk over the river"). The
+//     look cannot be turned on at run time on a page loaded without `?look=new` -- its shader chunks are patched and its
+//     renderer made (no logarithmic depth) before the first program is compiled -- so `available()` is true ONLY UNDER
+//     THE PARAM: the row appears on `?bench=1&look=new`, and on that page every row is drawn with the new look. What the
+//     row adds: the dusk held and settled at once, the pixel ratio his iPad draws at (TUNE.dusk.bench.pixelRatio), the
+//     frame drawn the look's way (two passes and the cull), and a path of its own -- the river view of the pictures,
+//     level and low over the harbour with the bridge ahead (`path`). undo() puts back exactly what apply() found.
+//     The global exists without the param too (available() false there): nothing else of this file does.
+window.lookDuskBench = (() => {
+  let keep = null;
+  const B = () => TUNE.dusk.bench;
+  return {
+    pixelRatio: TUNE.dusk.bench.pixelRatio,
+    available() { return !!(LOOK.isNew && TUNE.dusk.on && typeof lookAtmo !== "undefined" && lookAtmo); },
+    apply() {
+      if (keep || !this.available()) return;
+      keep = { pr: renderer.getPixelRatio(), nightF: state.nightF, sky: state.sky, rainF: state.rainF, snowF: state.snowF, frame: lookAtmo.frame };
+      renderer.setPixelRatio(B().pixelRatio);
+      state.nightF = lookDuskF(); state.rainF = 0; state.snowF = 0;
+      lookAtmo.frame = Math.max(lookAtmo.frame, B().evening * 60);   // (most of the windows are on)
+    },
+    undo() {
+      if (!keep) return;
+      renderer.setPixelRatio(keep.pr);
+      state.nightF = keep.nightF; state.sky = keep.sky; state.rainF = keep.rainF; state.snowF = keep.snowF; lookAtmo.frame = keep.frame;
+      keep = null;
+    },
+    applied() { return !!keep; },
+    draw() { lookRender(); },
+    path: {
+      // his plane low over the harbour water, the bridge ahead (dusk_renders.js's `river`), far enough back that the
+      // whole path is flown level short of the bridge
+      // (where: `from` m short of New York's first bridge on the river view's own line, `up` m over the water; flown
+      // level at `speed` m/s, slow enough that twenty seconds of it end short of the bridge)
+      at() { const P = B().path, lm = ROUTE_LANDMARKS.find(l => l.name === "bridgeNY1"), bz = lm ? lm.z : P.z; return { x: P.x, z: bz + P.from, y: TUNE.waterLevel + P.up }; },
+      spawn(L) {
+        const P = B().path, st = L.state, A = this.at();
+        L.api.setVehicle("prop"); L.api.setView(true); L.api.spawnAt(0, 0);
+        st.spaceF = 0; st.phase = "AIRBORNE"; st.exploding = false;
+        st.x = A.x; st.z = A.z; st.y = A.y; st.heading = P.heading; st.pitch = 0; st.roll = 0; st.speed = P.speed;
+        st.gearDown = false; st.liftoffTimer = 0; st.approachData = null;
+        L.api.setThrottle(true); L.api.clearStick();
+      },
+      input(L, t) {
+        const P = B().path, st = L.state;
+        L.api.setThrottle(true); L.api.clearStick();
+        if (st.phase !== "AIRBORNE" && !st.exploding) st.phase = "AIRBORNE";
+        st.y = TUNE.waterLevel + P.up; st.pitch = 0; st.heading = P.heading; st.speed = P.speed;   // level and straight: the same frames every run
+      },
+    },
+  };
+})();

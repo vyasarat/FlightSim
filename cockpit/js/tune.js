@@ -4382,6 +4382,10 @@ const TUNE = {
     // the draw count is the budget on his iPad (the parent, 2026-12-14): a lit mesh under `px` pixels across (of a
     // 768-high picture) is not drawn (lookDuskCull): back at px*back; never a material glowing over `glow`; a share
     // `per` of the list a frame, the list rebuilt every `rescan` frames; `layer`: the layer no camera looks at
+    // the bench's row (lookDuskBench, for `?bench=1&look=new`): the pixel ratio his iPad draws at; `evening` s into the
+    // evening (the windows on); the path: x, `from` m short of the first bridge (z if the bridge is not found), `up` m
+    // over the water, heading, m/s
+    bench: { pixelRatio: 2, evening: 120, path: { x: -560, z: 4850, from: 700, up: 27, heading: 0.05, speed: 28 } },
     // THE DUSK'S SOLIDS (lookdusksolids.js): `tile` m: each tile of the world's dusk solids is a region of the registry;
     // `cell` m: the grid the alarm sweeps for rods; `warnPad` m past his own radius; a post's, a mast's and a hanger's
     // radius; `postPad`: a street post trims the ball the registry asks with (his car is 1.9 m wide, as for a parked

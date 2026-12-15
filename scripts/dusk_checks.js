@@ -95,6 +95,36 @@ function dkCullHidden() {
   return out;
 }
 
+// DK4: the bench's hook, used the way bench.js uses it (spawn, apply, the path flown and drawn, undo)
+function dkBench(secs) {
+  const L = window.__lp, st = L.state, D = window.lookDuskBench, out = { has: !!D };
+  if (!D) return out;
+  out.available = D.available(); out.fns = ["apply", "undo", "draw"].every(k => typeof D[k] === "function") && !!D.path && typeof D.path.spawn === "function" && typeof D.path.input === "function";
+  if (!out.available) return out;
+  L.noRender = true;
+  const before = { pr: renderer.getPixelRatio(), nightF: st.nightF, sky: st.sky, w: renderer.domElement.width };
+  D.path.spawn(L); D.apply();
+  out.applied = { pr: renderer.getPixelRatio(), nightF: +st.nightF.toFixed(3), duskF: lookDuskF(), w: renderer.domElement.width };
+  const info = renderer.info, calls = () => { info.autoReset = false; info.reset(); D.draw(renderer); const c = info.render.calls; info.autoReset = true; return c; };
+  const b0 = L.flags.exploded || 0; let alarm = 0, maxCalls = 0, minCalls = 1e9;
+  const z0 = st.z, lm = ROUTE_LANDMARKS.find(l => l.name === "bridgeNY1"), v = new THREE.Vector3();
+  out.ahead = [];
+  for (let f = 0; f < secs * 60; f++) {
+    D.path.input(L, f / 60); L.update(1 / 60);
+    if (st.alarmOn) alarm++;
+    if (f % 60 === 30) {
+      const c = calls(); if (c > maxCalls) maxCalls = c; if (c < minCalls) minCalls = c;
+      v.set(lm.x, lm.g.position.y + lm.g.userData.bridgeDeckY, lm.z).project(camera); out.ahead.push(v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 ? 1 : 0);
+    }
+  }
+  out.bangs = (L.flags.exploded || 0) - b0; out.exploding = !!st.exploding; out.alarm = alarm; out.flown = Math.round(z0 - st.z); out.toBridge = Math.round(st.z - lm.z);
+  out.calls = [minCalls, maxCalls]; out.over = Math.round(st.y - TUNE.waterLevel);
+  D.undo();
+  out.undone = { pr: renderer.getPixelRatio() === before.pr, nightF: st.nightF === before.nightF || Math.abs(st.nightF - before.nightF) < 1e-9, sky: st.sky === before.sky, w: renderer.domElement.width === before.w, applied: D.applied() };
+  out.frameErrors = L.frameErrors || 0;
+  return out;
+}
+
 async function open(newPage, w, h) {
   const r = await newPage(w, h);
   await r.page.goto(r.page.url().replace(/[?#].*$/, "") + "?look=new", { timeout: 120000 });
@@ -103,7 +133,7 @@ async function open(newPage, w, h) {
   await r.page.evaluate(() => window.__lp.api.skipScreens());
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await r.page.waitForFunction(() => typeof lookCity === "undefined" || lookCity.state === "off" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });
-  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, dkPump, dkCulled, dkSignals, dkCullHidden].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
+  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
   return r;
 }
 
@@ -129,6 +159,23 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
     await r.ctx.close();
   }
   for (const part of module.exports.parts || []) await part({ newPage, check, beat, open });
+  // ---- DK4: the bench's hook ----
+  {
+    const r = await open(newPage, 1024, 768);
+    const b = await r.page.evaluate(() => dkBench(20));
+    check("DK4: under ?look=new window.lookDuskBench is there and available, with apply, undo, draw and a path (spawn, input)", b.has && b.available && b.fns, J(b));
+    check("DK4: the bench's row -- spawn and apply put him over the river at dusk at pixel ratio 2; twenty seconds of the path flown level with the bridge ahead in every second's frame, no alarm and no bang, short of the bridge; each frame drawn the look's way within the budget (at most 300 draw calls)",
+      b.available && b.applied.pr === 2 && Math.abs(b.applied.nightF - b.applied.duskF) < 1e-6 && b.bangs === 0 && !b.exploding && b.alarm === 0 && b.flown > 300 && b.toBridge > 40 && b.ahead.length >= 19 && b.ahead.every(x => x === 1) && b.calls[0] > 50 && b.calls[1] <= 300 && b.frameErrors === 0, J(b));
+    check("DK4: undo puts back exactly what apply found (the pixel ratio and the canvas's size, the time of day, the sky's mood)", b.available && b.undone.pr && b.undone.nightF && b.undone.sky && b.undone.w && b.undone.applied === false, J(b.undone || {}));
+    await r.ctx.close();
+    // without the param: the global is there and says no
+    const p = await newPage(1024, 768);
+    const n = await p.page.evaluate(() => ({ has: typeof window.lookDuskBench === "object", available: window.lookDuskBench.available(), isNew: LOOK.isNew, atmo: lookAtmo === null, sol: typeof lkSol !== "undefined" ? lkSol === null : null, tiles: solidRegions.filter(R => /^dusk:/.test(R.name)).length }));
+    check("DK4: without the param lookDuskBench.available() is false (the look cannot be turned on at run time: the bench's row appears on ?bench=1&look=new only), and nothing of the dusk is built or registered (no dusk region in the solids registry)",
+      n.has && n.available === false && n.isNew === false && n.atmo && n.sol === true && n.tiles === 0, J(n));
+    await p.ctx.close();
+    beat("DK4");
+  }
 };
 module.exports.open = open;
 { const SOL = require("./dusk/dusk_solids.js"); module.exports.parts = [ctx => SOL(Object.assign({ J,
