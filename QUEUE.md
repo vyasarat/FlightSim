@@ -23,6 +23,20 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
        climb into space, the orbit seat, and the other phases' near/far (a car, a boat, the
        station, landing on the Moon);
      - faint ground marks still show through the Earth from orbit.
+   - **The engine** (v262: three.js r187 sits beside the game, off; `?engine=new` / `?engine=old`). Open, before it can be
+     the default anywhere:
+     - the iPad's home-screen app keeps its own storage and takes no query, so today only Safari can be switched: a
+       switch the parent can reach in the app (dad mode's page is the natural place) is the next step;
+     - the parent's bench on the real iPad on both engines (`?bench=1&engine=new` against `?bench=1&engine=old`): r187
+       lights Lambert surfaces per pixel where r128 lit per corner, which may cost on a retina screen;
+     - on r187 the whole fast tier is 1300/1302 (`HARNESS_ENGINE=187 node scripts/gate.js --run --all`). The two:
+       `lookmat_checks` LM7 on the street (263 draw calls with the look against 260 without) is the random numbers
+       the game is dealt, not the engine -- r128 fails it the same way under `HARNESS_STREAM=game`; and
+       `shuttle_home_checks` "shuttle m" flies its first flight before the orbiter's GLB has landed on r187 (the
+       stand-in orbiter is smaller, so the glow covers 53% of its box against a cap of 40%): the check should wait for
+       both GLBs as M9 (d) does -- and the stand-in under the glow is worth a look on either engine;
+     - not shimmed, so slightly different on r187: softer shadow edges, cone tips, Lathe/Extrude normals;
+     - the nightly and the full tier have not been run on r187.
    - Before the look's vehicle materials or environment go live (`TUNE.lookMat.live.veh` / `.env`): in a
      building's shade on a New York street the grey SUV's body, lit by the sky's map, is the colour of the
      shaded road ([63,77,90] on [73,79,89]); 2872 of its pixels stop standing out, and against today's game
