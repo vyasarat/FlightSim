@@ -15,13 +15,24 @@
 //        the iPad's screen both ways (1024x768 and 820x1180)
 //   BN4  without the param nothing of the bench exists: no __bench, no frame hook, no overlay, no bench.js or vendored
 //        script loaded or fetched, no EffectComposer
+//   (v263)
+//   BN5  the noise: the page warms up before the first measurement (the path flown and drawn, BENCH.warmS) and before
+//        every row (BENCH.rowWarmS); BASE is measured first AND again last, and the result states the drift between them
+//   BN6  a row per win of the release (perf.js's PERF.wins): "<win> OFF", whose probe reads that one win off and the
+//        others on; after the run every win is on again
+//   BN7  the dusk row ("the new look at dusk over the river") exists only when the dusk branch's entry point
+//        (window.lookDuskBench) is on the page -- run here with a stub of it: its spawn, input, apply, draw and undo are
+//        all called; without it the settings hold no such row
+//   BN8  the CPU split: every row carries the ms in the game's update and in the render call, finite and >= 0, and
+//        shows them
 const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 
-const EXPECT_IDS = (dpr) => {
-  const base = Math.min(dpr, 1.5), ids = ["base"];
+const EXPECT_IDS = (dpr, perfIds = [], dusk = false) => {
+  const base = Math.min(dpr, 1.5), ids = ["base"].concat(perfIds.map(id => "off-" + id));   // (v263) the release's wins, right after BASE
   for (const pr of [1, 1.5, 2]) if (pr !== base) ids.push("px" + pr);
-  return ids.concat(["shOff", "sh2048", "bloom", "aces", "propsInst", "propsMerged", "logOff"]);   // log depth (a second context) last
+  // log depth (a second context) last of the settings; (v263) the dusk row before it when its entry point exists, BASE again at the very end
+  return ids.concat(["shOff", "sh2048", "bloom", "aces", "propsInst", "propsMerged"], dusk ? ["dusk"] : [], ["logOff", "base2"]);
 };
 
 async function pumpUntil(page, cond, maxFrames, chunk = 6) {
@@ -73,6 +84,9 @@ function judgeProbe(r, B, dpr) {
   if (want.props === "instanced" && !(p.propGroups === 1 && p.inst === 3 && p.merged === 0 && p.instances === B.propsN)) bad.push(`instanced props ${JSON.stringify(p)}`);
   if (want.props === "merged" && !(p.propGroups === 1 && p.merged === 3 && p.inst === 0 && p.mergedVerts === B.propsVerts)) bad.push(`merged props ${JSON.stringify(p)}`);
   if (!want.props && (p.propGroups || p.inst || p.merged)) bad.push(`props left in the scene ${JSON.stringify(p)}`);
+  // (v263) the release's wins: all on, but the one a row turns off
+  if (p.perf) for (const id in p.perf) if (p.perf[id] !== (id !== want.perfOff)) bad.push(`win ${id} is ${p.perf[id] ? "on" : "off"}`);
+  if (want.perfOff && !(p.perf && want.perfOff in p.perf)) bad.push(`no state for the win ${want.perfOff}`);
   return bad;
 }
 
@@ -87,6 +101,17 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
     absentOk(a0), JSON.stringify(a0));
 
   // ---- BN1: the quick run ---------------------------------------------------------------------------------------------
+  // (v263, BN7) a stub of the dusk branch's entry point, on the page before bench.js: the row must appear and use it
+  await page.addInitScript(() => {
+    const calls = { available: 0, apply: 0, undo: 0, draw: 0, spawn: 0, input: 0, on: false, drawnOn: 0 };
+    window.lookDuskBench = {
+      calls,
+      available() { calls.available++; return true; },
+      apply() { calls.apply++; calls.on = true; }, undo() { calls.undo++; calls.on = false; },
+      draw(R) { calls.draw++; if (calls.on) calls.drawnOn++; R.render(scene, camera); },
+      path: { spawn(L) { calls.spawn++; L.api.spawnAt(0, 0); }, input(L, t) { calls.input++; L.api.setThrottle(true); } },
+    };
+  });
   const url = page.url().replace(/[?#].*$/, "") + "?bench=1&quick=1";
   await page.goto(url, { timeout: 120000 });
   await page.waitForFunction(() => !!window.__lp, null, { timeout: 60000 });
@@ -106,7 +131,14 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
     return {
       done: b.done, error: b.error, quick: b.quick, dpr: window.devicePixelRatio,
       ids: b.settings.map(s => s.id), base: Object.assign({}, b.base, { propsN, propsVerts }),
-      results: b.results.map(r => ({ id: r.id, expect: r.expect, probe: r.probe, verdict: r.verdict, segs: r.segs.map(s => ({ k: s.k, frames: s.frames, fps: s.fps, colour: s.colour, calls: s.calls })) })),
+      results: b.results.map(r => ({ id: r.id, name: r.name, expect: r.expect, probe: r.probe, verdict: r.verdict, segs: r.segs.map(s => ({ k: s.k, frames: s.frames, fps: s.fps, colour: s.colour, calls: s.calls, updMs: s.updMs, drawMs: s.drawMs })) })),
+      // (v263)
+      warmFrames: b.warmFrames, rowWarmFrames: b.rowWarmFrames, warmWant: Math.round(BQ.warmS / BENCH.dt), rowWarmWant: Math.max(1, Math.round(BQ.rowWarmS / BENCH.dt)),
+      warmFull: [BENCH.warmS, BENCH.rowWarmS], drift: b.drift || null,
+      perf: typeof PERF !== "undefined" && PERF && PERF.wins ? { ids: PERF.wins.map(w => w.id), names: PERF.wins.map(w => w.name), state: Object.assign({}, PERF.state()) } : null,
+      dusk: window.lookDuskBench ? Object.assign({}, window.lookDuskBench.calls) : null,
+      noDuskIds: (() => { const keep = window.lookDuskBench; window.lookDuskBench = undefined; try { return benchSettings().map(s => s.id); } finally { window.lookDuskBench = keep; } })(),
+      vehicle: window.__lp.state.vehicle || (window.__lp.state.vp && window.__lp.state.vp.id) || null,
       final: b.final, gameCanvas: renderer.domElement.style.display !== "none" && document.body.contains(renderer.domElement),
       stray: document.getElementById("benchGl") ? 1 : 0,
       vendorTags: document.querySelectorAll('script[data-bench="vendor"]').length, composer: typeof THREE.EffectComposer, bloom: typeof THREE.UnrealBloomPass,
@@ -117,7 +149,8 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
   // another engine (HARNESS_ENGINE=187) bench.js leaves that setting out, and here its row, its files and its BN2 line
   // are not expected -- everything else is asked as on r128.
   const r128 = !out || out.rev === "128";
-  const want = EXPECT_IDS(out ? out.dpr : 1).filter(id => r128 || id !== "bloom");
+  const perfIds = out && out.perf ? out.perf.ids : [];
+  const want = EXPECT_IDS(out ? out.dpr : 1, perfIds, true).filter(id => r128 || id !== "bloom");
   const errs = errors.filter(e => !/flatShading/.test(e));
   const ran = !!out && out.done && !out.error && out.quick && JSON.stringify(out.ids) === JSON.stringify(want) &&
     out.results.length === want.length && out.results.every((r, i) => r.id === want[i] && r.segs.length === 3 && r.segs.every(s => s.frames > 0 && s.calls > 0));
@@ -128,7 +161,7 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
     JSON.stringify({ before, after: out && { tags: out.vendorTags, composer: out.composer, bloom: out.bloom } }));
 
   // ---- BN2: every setting really applied -------------------------------------------------------------------------------
-  const byKind = { "pixel ratio": /^(base|px)/, "log depth (a rebuilt renderer)": /^logOff$/, "shadows (the map's own size, or none)": /^sh/, "bloom (the pass, at half resolution)": /^bloom$/,
+  const byKind = { "pixel ratio": /^(base|base2|px[\d.]+)$/, "log depth (a rebuilt renderer)": /^logOff$/, "shadows (the map's own size, or none)": /^sh/, "bloom (the pass, at half resolution)": /^bloom$/,
     "tone mapping (the constant)": /^(aces|toneNone)$/, "props (instanced: an InstancedMesh a shape; merged: a plain mesh a shape; the same props)": /^props/ };
   for (const [kind, re] of Object.entries(byKind)) {
     if (!r128 && /^bloom/.test(kind)) { console.log(`SKIP  bench_checks: BN2 ${kind} -- three.js r${out.rev}: the bloom is r128's own, bench.js leaves the setting out`); continue; }
@@ -145,12 +178,59 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
       ok, JSON.stringify({ final: f, base: B, gameCanvas: out && out.gameCanvas, stray: out && out.stray }));
   }
 
+  // ---- BN5 (v263): the noise ------------------------------------------------------------------------------------------
+  {
+    const ok = !!out && out.warmFrames >= out.warmWant && out.warmWant >= 2 && out.rowWarmFrames >= out.rowWarmWant * want.length && out.warmFull[0] >= 3 && out.warmFull[1] >= 0.5;
+    check("BN5: the page warms up before it measures -- the path flown and drawn before the first row (BENCH.warmS, at least 3 s on the iPad) and every row drawn again after its setting is applied (BENCH.rowWarmS)",
+      ok, JSON.stringify(out && { warmFrames: out.warmFrames, warmWant: out.warmWant, rowWarmFrames: out.rowWarmFrames, rowWarmWant: out.rowWarmWant, rows: want.length, onTheIpad: out.warmFull }));
+    const ids = out ? out.results.map(r => r.id) : [];
+    const b1 = out && out.results[0], b2 = out && out.results[out.results.length - 1];
+    const text = await page.evaluate(() => { const d = document.getElementById("benchDrift"); return d ? { t: d.innerText, px: parseFloat(getComputedStyle(d).fontSize), vis: d.getBoundingClientRect().height > 0 } : null; });
+    const twice = ids[0] === "base" && ids[ids.length - 1] === "base2" && ids.filter(i => /^base/.test(i)).length === 2 && JSON.stringify(b1.expect) === "{}" && JSON.stringify(b2.expect) === "{}" && !judgeProbe(b2, out.base, out.dpr).length;
+    check("BN5: BASE is measured first AND again last (the game as it ships both times), and the result states the drift between the two in fps, with what it means",
+      twice && !!text && text.vis && text.px >= 16 && /DRIFT/.test(text.t) && /BASE first [\d.]+ fps/.test(text.t) && /last [\d.]+ fps/.test(text.t) && /[+-]?[\d.]+ fps(, [+-]?[\d.]+ ms)? with nothing changed/.test(text.t) && /less than this says nothing/.test(text.t) && !!out.drift && Number.isFinite(out.drift.fps),
+      JSON.stringify({ ids, text, drift: out && out.drift }).slice(0, 900));
+  }
+  // ---- BN6 (v263): the release's wins, one row each ------------------------------------------------------------------
+  {
+    const rows = out ? out.results.filter(r => /^off-/.test(r.id)) : [];
+    const bad = rows.map(r => ({ id: r.id, bad: judgeProbe(r, out.base, out.dpr) })).filter(x => x.bad.length);
+    const named = rows.every((r, i) => r.id === "off-" + perfIds[i] && r.name === out.perf.names[i] + " OFF" && r.expect.perfOff === perfIds[i]);
+    const allOn = !!out && !!out.perf && Object.values(out.perf.state).every(v => v === true) && !!out.final && !!out.final.perf && Object.values(out.final.perf).every(v => v === true);
+    check("BN6: every win of the release (PERF.wins) has its own row, '<win> OFF', whose first measured frame reads that one win off and every other on; after the run every win is on again",
+      perfIds.length > 0 && rows.length === perfIds.length && named && !bad.length && allOn,
+      JSON.stringify({ perf: out && out.perf, rows: rows.map(r => ({ id: r.id, perf: r.probe && r.probe.perf })), bad }).slice(0, 1200));
+  }
+  // ---- BN7 (v263): the dusk row, only with the dusk branch's entry point ---------------------------------------------
+  {
+    const d = out && out.dusk, row = out && out.results.find(r => r.id === "dusk");
+    const frames = row ? row.segs.reduce((a, s) => a + s.frames, 0) : 0;
+    check("BN7: with the dusk branch's entry point on the page (window.lookDuskBench, a stub here) the row 'the new look at dusk over the river' runs through it -- its own spawn and input, apply before the first frame, every frame drawn its way with the look on, undo after",
+      !!row && row.name === "the new look at dusk over the river" && !!d && d.spawn === 1 && d.apply === 1 && d.undo === 1 && d.input > 0 && d.draw >= frames && d.drawnOn === d.draw && !d.on && row.segs.every(s => s.frames > 0 && s.calls > 0),
+      JSON.stringify({ row: row && { name: row.name, segs: row.segs }, d }).slice(0, 700));
+    check("BN7: without that entry point (main today) the settings hold no dusk row, and everything else is the same list",
+      !!out && !out.noDuskIds.includes("dusk") && JSON.stringify(out.noDuskIds) === JSON.stringify(want.filter(id => id !== "dusk")), JSON.stringify(out && out.noDuskIds));
+  }
+  // ---- BN8 (v263): the CPU split ---------------------------------------------------------------------------------------
+  {
+    const segs = out ? out.results.flatMap(r => r.segs.map(s => ({ id: r.id, k: s.k, updMs: s.updMs, drawMs: s.drawMs }))) : [];
+    const bad = segs.filter(s => !(Number.isFinite(s.updMs) && s.updMs >= 0 && Number.isFinite(s.drawMs) && s.drawMs >= 0));
+    const shown = await page.evaluate(() => [...document.querySelectorAll("#benchResult .bInfo")].map(e => e.innerText));
+    check("BN8: every row carries the CPU split -- ms in the game's update and ms in the render call, finite and not negative -- and shows both at 1x; the page says the draw figure is CPU side, not the GPU's time",
+      segs.length === want.length * 3 && !bad.length && shown.length === want.length && shown.every(t => /update [\d.]+ ms · draw [\d.]+ ms/.test(t)) && /not the GPU's time/.test(await page.evaluate(() => document.getElementById("benchResult").innerText)),
+      JSON.stringify({ bad: bad.slice(0, 4), shown: shown.slice(0, 2) }));
+  }
+
   // ---- BN3: the bars --------------------------------------------------------------------------------------------------
   for (const [w, h] of [[1024, 768], [820, 1180]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(150);
     const ui = await page.evaluate(() => {
       const box = document.getElementById("benchResult");
+      box.scrollTop = 0;
+      // (v263) more rows than a landscape screen holds: the list scrolls, and every bar must be reachable by it
+      const reach = [...document.querySelectorAll("#benchResult .bbar")].map(b => { b.scrollIntoView({ block: "nearest" }); const r = b.getBoundingClientRect(); return r.top >= -0.5 && r.bottom <= innerHeight + 0.5; });
+      box.scrollTop = 0;
       const vis = el => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
       const rows = [...document.querySelectorAll("#benchResult .bRow")];
       const bars = [...document.querySelectorAll("#benchResult .bbar")];
@@ -166,18 +246,21 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
         })).flat(),
         fpsPx: bars.map(b => parseFloat(getComputedStyle(b.querySelector("span")).fontSize)),
         dev: (box && box.querySelector(".bDev") || {}).innerText || "", head: (box && box.querySelector(".bHead") || {}).innerText || "", rule: text,
-        W: innerWidth, H: innerHeight,
+        W: innerWidth, H: innerHeight, reach, scroll: getComputedStyle(box).overflowY,
       };
     });
     const rowsOk = ui.rows.length === want.length && ui.rows.every((r, i) => r.id === want[i] && r.bars === 3 && r.chip && /^(GREEN|AMBER|RED)$/.test(r.verdict));
     const barsOk = ui.bars.length === want.length * 3 && ui.bars.every(b => b.c.length === 1 && b.fill > 0 && /fps/.test(b.label) && /p95/.test(b.label));
-    const inside = ui.bars.every(b => b.box.l >= 0 && b.box.t >= 0 && b.box.r <= ui.W + 0.5 && b.box.b <= ui.H + 0.5 && b.box.h >= 30 && b.box.w >= 60);
+    // (v263) the rows no longer all fit a landscape screen: every bar inside its width and big, the first row (BASE) on the
+    // screen as it opens, and every other bar reached by scrolling the list (never cut off for good)
+    const inside = ui.bars.every(b => b.box.l >= 0 && b.box.t >= 0 && b.box.r <= ui.W + 0.5 && b.box.h >= 30 && b.box.w >= 60) &&
+      ui.bars.slice(0, 3).every(b => b.box.b <= ui.H + 0.5) && ui.reach.length === ui.bars.length && ui.reach.every(Boolean) && /auto|scroll/.test(ui.scroll);
     const devOk = /GPU: \S/.test(ui.dev) && /devicePixelRatio \d/.test(ui.dev) && /screen \d+x\d+/.test(ui.dev) && /\d{4}-\d\d-\d\d \d\d:\d\d/.test(ui.head);
     const legible = ui.small.length > 0 && ui.small.every(x => x.px >= 16 && x.lum >= 200) && ui.fpsPx.every(px => px >= (h > w ? 28 : 18));
     const ruleOk = /Holds 60 = mean ≥ \d+ fps and p95 ≤ \d+ ms/.test(ui.rule) && /GREEN/.test(ui.rule) && /AMBER/.test(ui.rule) && /RED/.test(ui.rule);
-    check(`BN3: the result screen at ${w}x${h} -- a row per setting with a verdict chip and three green/amber/red bars (1x 2x 4x), the device line, the run date and the thresholds, every bar on the screen and big`,
+    check(`BN3: the result screen at ${w}x${h} -- a row per setting with a verdict chip and three green/amber/red bars (1x 2x 4x), the device line, the run date and the thresholds, every bar inside the screen's width, big, and on the screen or reached by scrolling the list`,
       ui.on && rowsOk && barsOk && inside && devOk && ruleOk && legible && !/· ·/.test(ui.dev),
-      JSON.stringify({ on: ui.on, rowsOk, barsOk, inside, devOk, ruleOk, legible, small: ui.small.filter(x => !(x.px >= 16 && x.lum >= 200)).slice(0, 3), fpsPx: ui.fpsPx[0], dev: ui.dev, head: ui.head, rows: ui.rows.length, bad: ui.bars.filter(b => !(b.box.b <= ui.H + 0.5 && b.box.h >= 30)).slice(0, 3) }).slice(0, 1500));
+      JSON.stringify({ on: ui.on, rowsOk, barsOk, inside, devOk, ruleOk, legible, small: ui.small.filter(x => !(x.px >= 16 && x.lum >= 200)).slice(0, 3), fpsPx: ui.fpsPx[0], dev: ui.dev, head: ui.head, rows: ui.rows.length, unreached: ui.reach.filter(x => !x).length, bad: ui.bars.filter(b => !(b.box.r <= ui.W + 0.5 && b.box.h >= 30 && b.box.w >= 60)).slice(0, 3) }).slice(0, 1500));
   }
   // ---- BN3: an amber or red bar carries its word, not colour alone (the run's numbers doctored on the page, re-shown, put back)
   {

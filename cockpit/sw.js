@@ -1,4 +1,4 @@
-const CACHE_NAME = "little-pilot-cockpit-v262";
+const CACHE_NAME = "little-pilot-cockpit-v263";
 const ASSETS = [
   "./",
   "./index.html",
@@ -370,6 +370,7 @@ const ASSETS = [
   "./js/dad_apollo.js",
   "./js/dad_hudson.js",
   "./js/dad_x1.js",
+  "./js/perf.js",
   "./js/main.js",
   "./js/eject.js",
   // (v246) the parent's measuring page, `?bench=1` (ART.md step 1): loaded only on that param, cached so it runs offline

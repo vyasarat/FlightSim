@@ -10,6 +10,29 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v263 (2026-12-14): the same game for less work a frame, and a measuring page that can be trusted
+
+Nothing he will see: every picture is the same, pixel for pixel. The parent's bench on the real iPad said his game
+runs at about 51 frames a second, that pixels are nearly free and that the cost is the number of draws and the work
+the processor does each frame. So this release cuts both where the cut cannot be seen. A new file, `perf.js`, does
+it without touching a single builder. (1) Draws: an airfield, a bridge or a venue is hundreds of small boxes, one draw
+each; boxes that hang off the same parent, wear the same plain paint and have stood still for a second and a half are
+now drawn as one. The originals stay where they are for the walls, the bangs and everything that looks them up, and
+the moment the game touches one (a bang hides it, a door opens, a truck drives off) the merged draw is dropped before
+that frame is drawn. A frame at the New York airfield goes from 594 draws to 374, over the city 661 to 481, at street
+level in the car 704 to 505, on the approach 596 to 378, in the bench's climb 626 to 395 (the harbour view was 161 and
+is 158). (2) The crash alarm asked all ten thousand solid things "is his path about to hit you?" five times a frame while he
+flew, the dearest thing in the frame besides drawing; it now asks once, and asks "are you anywhere near?" first. The
+answer is the same one. The logarithmic depth buffer stays on: without it the runway paint and the far shore flicker,
+and that cannot be made invisible everywhere yet (`evidence/perf/profile.md` has the list). The measuring page
+(`?bench=1`) now warms up for four seconds before it measures and for a second after each setting, runs BASE first
+and again last and states the drift between the two, shows the processor's time per row split into the game's update
+and the drawing, and has one row per win of this release with that win switched off, so before and after are on one
+page. A row for the new look at dusk over the river appears by itself once that look ships. New checks
+(`perf_checks`) draw six places with the wins on and off and compare the two frames pixel for pixel, ask the crash alarm
+and the walls both ways at 6,000 places, and pin the draw count
+of each place so it cannot creep back.
+
 ## v262 (2026-12-14): a second engine sits beside the game, switched off
 
 Nothing he will see, and nothing changes: his game loads the same two engine files in the same order and plays as it
