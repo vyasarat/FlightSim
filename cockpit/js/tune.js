@@ -4267,7 +4267,7 @@ const TUNE = {
     band: { hot: 0xffc266, hotP: [0.85, 9, 26], orange: 0xff6f2a, orangeP: [0.95, 2.6, 11], pink: 0xd85a8c, pinkP: [0.8, 1.2, 4.2] },
     // the haze: the fog begins and ends here at dusk (the day's are TUNE.fogNear/fogFar), and takes `warm` of the
     // afterglow toward it: far buildings go violet, and toward the west orange-pink
-    fog: { near: 220, far: 2300, warm: 0.75, h: 0.10, cityCap: 0.7, skylineFar: 3700 },   // cityCap: the most haze a building of the city ever takes (the far skyline is a shape in the haze)
+    fog: { near: 220, far: 2300, warm: 0.75, h: 0.10, cityCap: 0.7, skylineFar: 3700, landmarkFar: 2000 },   // cityCap: the most haze a building of the city ever takes (the far skyline is a shape in the haze)
     cirrus: 0xff8a6a, cirrusOpacity: 0.9,   // the high cloud, lit from under by the afterglow
     // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
     // (`mirror`: at dusk the sea mirrors at least this much of the sky whatever the angle: a sheet of the sky's own colour)
@@ -4318,7 +4318,9 @@ const TUNE = {
              gardenShare: 0.09, garden: 0xffdc9a, gardenSize: 2.4, gardenEvery: 3.2, far: 2400, every: 30,
              // the roof's own surface (lookcity.js's shader at dusk): patches `cell` m across, each tone[0] + tone[1] x its hash;
              // this share of patches a lit skylight; on this share of buildings, beds of planting
-             cell: 4.5, tone: [0.6, 0.75], skylightShare: 0.12, skylight: 0xffc47a, skylightGlow: 1.7, bedShare: 0.22, bed: 0x2c4a30 },
+             cell: 4.5, tone: [0.6, 0.75], skylightShare: 0.12, skylight: 0xffc47a, skylightGlow: 1.7, bedShare: 0.22, bed: 0x2c4a30,
+             // what faces up on a roof is lit by the zenith (`sky` x skyK) and, at a glancing angle toward the afterglow, shines with it
+             sky: 0x8a78c8, skyK: 0.55, glance: 0xff9a60, glanceK: 1.1, glanceP: 3 },
     // the land round New York (lookDuskLandLamps): over `box` (x0 z0 x1 z1) a grid of `cell` m; a hamlet is a `hamlet` m
     // square, `hamletShare` of them; the share of cells with a lamp [open land, in a hamlet, on a hamlet's lane (every
     // `lane`th row)]; clear of the airfield (half-width, half-length round the runway), the city by `clear`, a

@@ -92,7 +92,12 @@ function lookDuskFog(sf) {
 // drawn from `skylineFar`, well past the haze's end, and its buildings never take more than `cityCap` of the haze
 // (LK_FOG_CAP): from the runway's approach the city is a violet shape on the afterglow with its windows lit.
 function lookDuskCullR2(L, maxD2) {
-  return TUNE.dusk.on && typeof cities !== "undefined" && cities.ny && L.g === cities.ny.group ? Math.max(maxD2, TUNE.dusk.fog.skylineFar * TUNE.dusk.fog.skylineFar) : maxD2;
+  if (!TUNE.dusk.on) return maxD2;
+  const F = TUNE.dusk.fog;
+  if (typeof cities !== "undefined" && cities.ny && L.g === cities.ny.group) return Math.max(maxD2, F.skylineFar * F.skylineFar);
+  // every other landmark: not drawn once the haze has all but taken it (`landmarkFar`: about 95% hazed) -- the day's
+  // radius is 1.45 of the day's fog, and at dusk it drew a demolition site's 78 calls for a shape nobody could see
+  return Math.min(maxD2, F.landmarkFar * F.landmarkFar);
 }
 
 // 3. THE CITY'S WINDOWS AND GLASS AT DUSK (lookcity.js's shader, `#define LC_DUSK`: under the param only). The macros
@@ -144,6 +149,14 @@ function lookDuskCityGLSL() {
     col = mix( col, ${c(RF.bed)} * ( 0.7 + 0.6 * fract( rh * 11.3 ) ), bed * rn );
     float skyl = step( ${f(1 - RF.skylightShare)}, rh ) * ( 1.0 - bed ) * step( rf.x, 0.3 ) * step( rf.y, 0.17 );
     totalEmissiveRadiance += ${c(RF.skylight)} * skyl * rn * ${f(RF.skylightGlow)} * ( 0.5 + 0.5 * fract( rh * 9.7 ) );
+  }
+  // a roof sees the whole sky, a wall half of it and the street none: whatever faces up, up on the roofs, is lit by
+  // the zenith (sky), and seen at a glancing angle toward the afterglow it shines with it (glance): the decks are
+  // the light thing from above, and the tanks, huts and parapets on them stand dark against them
+  if ( an.y > 0.7 && vLcP.y > 8.0 ) {
+    vec3 vv = normalize( vLcW - cameraPosition );
+    float gl = pow( 1.0 - abs( vv.y ), ${f(RF.glanceP)} ) * pow( 0.5 + 0.5 * dot( normalize( vv.xz + vec2( 1e-5 ) ), lkAtmo.xy ), 2.0 );
+    totalEmissiveRadiance += col * dW2 * ( ${c(RF.sky)} * ${f(RF.skyK)} + ${c(RF.glance)} * gl * ${f(RF.glanceK)} );
   }
 }
 ` };
