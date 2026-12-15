@@ -4268,6 +4268,13 @@ const TUNE = {
     // the haze: the fog begins and ends here at dusk (the day's are TUNE.fogNear/fogFar), and takes `warm` of the
     // afterglow toward it: far buildings go violet, and toward the west orange-pink
     fog: { near: 220, far: 2300, warm: 0.75, h: 0.10, cityCap: 0.7, skylineFar: 3700, landmarkFar: 2000 },   // cityCap: the most haze a building of the city ever takes (the far skyline is a shape in the haze)
+    // the cloud banks in the dome (lookDuskCloudGLSL): a flat ceiling (`curve`: how fast it runs to the horizon), noise
+    // stretched [across, along] the sun's bearing; cloud where the noise passes cover[0] (all of it by cover[1]);
+    // between `low` and `top` (sin of the height, each a fade); `body` its dark colour (`sky` of the sky behind kept),
+    // `lit` its underside toward the afterglow (litP how tight round the bearing, litH how fast it dies with height,
+    // `thick`: how much less of it a thick part shows); `amount` its opacity
+    clouds: { on: true, curve: 0.1, scale: [0.42, 2.6], seed: 11.3, cover: [0.5, 0.66], low: [0.02, 0.08], top: [0.28, 0.55],
+              body: 0x3a2850, sky: 0.35, lit: 0xff7a48, litP: 1.6, litH: 4.5, thick: 0.7, amount: 0.9 },
     cirrus: 0xff8a6a, cirrusOpacity: 0.9,   // the high cloud, lit from under by the afterglow
     // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
     // (`mirror`: at dusk the sea mirrors at least this much of the sky whatever the angle: a sheet of the sky's own colour)

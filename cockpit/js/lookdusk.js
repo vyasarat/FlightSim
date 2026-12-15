@@ -88,6 +88,32 @@ function lookDuskFog(sf) {
   if (typeof cirrus !== "undefined") cirrus.material.color.setHex(0xffffff).lerp(lookAtmo.c.setHex(D.cirrus), w);
 }
 
+// 2b. THE CLOUD BANKS (the dome's own shader, look.js; TUNE.dusk.clouds). Ten minutes after sunset the low cloud is
+//     long dark bars lying across the afterglow, lit hot from underneath where it is thin: drawn in the dome (no mesh,
+//     no texture: three octaves of value noise on a flat ceiling, stretched across the sun's bearing), only at dusk.
+function lookDuskCloudGLSL() {
+  const C = TUNE.dusk.clouds, f = v => (+v).toFixed(4);
+  const c = h => { const k = new THREE.Color(h); return `vec3( ${f(k.r)}, ${f(k.g)}, ${f(k.b)} )`; };
+  if (!C.on) return { pars: "", main: "" };
+  return { pars: `
+    float lkN( vec2 p ) {
+      vec2 i = floor( p ), q = fract( p ); q = q * q * ( 3.0 - 2.0 * q );
+      float a = fract( sin( dot( i, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ), b = fract( sin( dot( i + vec2( 1.0, 0.0 ), vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+      float c = fract( sin( dot( i + vec2( 0.0, 1.0 ), vec2( 127.1, 311.7 ) ) ) * 43758.5453 ), d = fract( sin( dot( i + vec2( 1.0, 1.0 ), vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+      return mix( mix( a, b, q.x ), mix( c, d, q.x ), q.y );
+    }`, main: `
+        if ( lkAtmo.z > 0.01 && dir.y > 0.0 ) {
+          vec2 cp = dir.xz / ( dir.y + ${f(C.curve)} );
+          vec2 cq = vec2( dot( cp, vec2( -lkAtmo.y, lkAtmo.x ) ) * ${f(C.scale[0])}, dot( cp, lkAtmo.xy ) * ${f(C.scale[1])} ) + ${f(C.seed)};
+          float cn = 0.5 * lkN( cq ) + 0.3 * lkN( cq * 2.13 + 7.1 ) + 0.2 * lkN( cq * 4.7 + 3.3 );
+          float cover = smoothstep( ${f(C.cover[0])}, ${f(C.cover[1])}, cn ) * smoothstep( ${f(C.low[0])}, ${f(C.low[1])}, dir.y ) * ( 1.0 - smoothstep( ${f(C.top[0])}, ${f(C.top[1])}, dir.y ) );
+          float ca = 0.5 + 0.5 * dot( normalize( dir.xz + vec2( 1e-5 ) ), lkAtmo.xy );
+          float clit = pow( ca, ${f(C.litP)} ) * exp( -dir.y * ${f(C.litH)} ) * ( 1.0 - ${f(C.thick)} * smoothstep( ${f(C.cover[1])}, ${f(C.cover[1] + 0.18)}, cn ) );
+          vec3 cc = mix( mix( ${c(C.body)}, col, ${f(C.sky)} ), ${c(C.lit)}, clit );
+          col = mix( col, cc, cover * ${f(C.amount)} * lkAtmo.z );
+        }` };
+}
+
 // (landmarks.js cullLandmarks, under the param) THE FAR SKYLINE: New York itself (its one merged far mesh: one draw) is
 // drawn from `skylineFar`, well past the haze's end, and its buildings never take more than `cityCap` of the haze
 // (LK_FOG_CAP): from the runway's approach the city is a violet shape on the afterglow with its windows lit.

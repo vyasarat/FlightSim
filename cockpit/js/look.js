@@ -210,6 +210,7 @@ function lookSkyInit() {
     uniform vec2 glowExp;
     uniform float soft;
     varying vec3 vWorldPosition;
+    ` + lookDuskCloudGLSL().pars + `
     void main() {
       vec3 dir = normalize(vWorldPosition - cameraPosition);
       float h = max(dir.y, 0.0);
@@ -230,6 +231,7 @@ function lookSkyInit() {
         float g = max(dot(dir, sunDirV), 0.0);
         col += glowColor * pow(g, glowExp.x) + glowTightColor * pow(g, glowExp.y);
         col = lkGlow( col, dir.xz, dir.y, 1.0 );
+        ` + lookDuskCloudGLSL().main + `
       }
       gl_FragColor = vec4(col, 1.0);
     }
