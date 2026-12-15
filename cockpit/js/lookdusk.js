@@ -61,10 +61,12 @@ vec3 lkGlow( vec3 col, vec2 dxz, float h, float k ) {
   col = mix( col, ${c(B.pink)}, e * ${f(B.pinkP[0])} * pow( a, ${f(B.pinkP[1])} ) * exp( -h * ${f(B.pinkP[2])} ) );
   col = mix( col, ${c(B.orange)}, e * ${f(B.orangeP[0])} * pow( a, ${f(B.orangeP[1])} ) * exp( -h * ${f(B.orangeP[2])} ) );
   col = mix( col, ${c(B.hot)}, e * ${f(B.hotP[0])} * pow( a, ${f(B.hotP[1])} ) * exp( -h * ${f(B.hotP[2])} ) );
-  // THE SIGNAL WINS (the parent): where the band passes from orange to pink it passes through a signal's red. There
-  // it is paled to salmon (guard: [hue share below which it is red, where the paling ends, the floor of g and b in r])
+  // THE SIGNAL WINS (the parent): where the band passes from orange to pink it passes through a signal's red. FROM THE
+  // DRIVING SEAT ONLY (lkAtmo.w carries the seat's share over the evening's: w = evening + 2 * fiftieths) it is paled
+  // to salmon there (guard: [hue share below which it is red, where the paling ends, the floor of g and b in r]).
+  // From a plane the band is untouched.
   { float lkMn = min( col.g, col.b ); float lkHue = abs( col.g - col.b ) / max( col.r - lkMn, 1e-4 );
-    float lkRed = ( 1.0 - smoothstep( ${f(B.guard[0])}, ${f(B.guard[1])}, lkHue ) ) * step( lkMn, col.r ) * min( e, 1.0 );
+    float lkRed = ( 1.0 - smoothstep( ${f(B.guard[0])}, ${f(B.guard[1])}, lkHue ) ) * step( lkMn, col.r ) * min( e, 1.0 ) * ( floor( lkAtmo.w * 0.5 ) / 50.0 );
     col.gb = max( col.gb, vec2( col.r * ${f(B.guard[2])} * lkRed ) ); }
   return col;
 }
@@ -120,7 +122,10 @@ function lookDuskFog(sf) {
   A[0] = hx / hl; A[1] = hz / hl; A[2] = dEnv ? 0 : w;
   // .w: THE EVENING GOING ON (TUNE.dusk.win.eve): the windows come on floor by floor -- from `eve[0]` of them when the
   // game is opened to all of them `eve[1]` s of drawn frames later (counted in frames: never the wall clock)
-  A[3] = clamp(D.win.eve[0] + (1 - D.win.eve[0]) * lookAtmo.frame / (60 * D.win.eve[1]), 0, 1);
+  // THE DRIVING SEAT (S.seat, 0 to 1, eased by the frame): in a car the signals are what he reads, and whatever could
+  // be taken for one gives way (the band's red, lkGlow; a red or green lamp that is not a signal, lookDuskGlowMat)
+  lookAtmo.seat = clamp((lookAtmo.seat || 0) + (typeof vehIsCar === "function" && vehIsCar() ? 1 : -1) * D.signal.seatEase, 0, 1);
+  A[3] = Math.min(0.999, clamp(D.win.eve[0] + (1 - D.win.eve[0]) * lookAtmo.frame / (60 * D.win.eve[1]), 0, 1)) + 2 * Math.round(lookAtmo.seat * 50);
   if (typeof cirrus !== "undefined") cirrus.material.color.setHex(0xffffff).lerp(lookAtmo.c.setHex(D.cirrus), w);
 }
 
@@ -185,7 +190,8 @@ function lookDuskCityGLSL() {
   float pWin = mix( mix( ${f(W.home)} * busy, mix( ${f(W.floorOff)}, ${f(W.floorOn)}, fOn ), office ), ${f(W.shop)}, shop );
   // the windows come on as the evening goes on (lkAtmo.w): an office by the floor, a home by the room, each at its own moment
   float eOrd = mix( fract( h * 5.7 ), fract( fh * 3.1 ), office ) * ( 1.0 - shop );
-  pWin *= mix( smoothstep( eOrd - 0.03, eOrd + 0.03, lkAtmo.w * 1.06 ), lkAtmo.w, lcFar );
+  float lkEve = mod( lkAtmo.w, 2.0 );
+  pWin *= mix( smoothstep( eOrd - 0.03, eOrd + 0.03, lkEve * 1.06 ), lkEve, lcFar );
   float litN = mix( step( 1.0 - pWin, h3 ), pWin, lcFar );
   vec3 wOff = mix( ${c(W.warm)}, ${c(W.coolWhite)}, step( ${f(1 - W.coolFloors)}, fh2 ) );
   vec3 wHome = mix( mix( ${c(W.amber)}, ${c(W.warm)}, h ), ${c(W.tv)}, step( ${f(1 - W.tv_share)}, h2 ) * ( 1.0 - lcFar ) );
@@ -237,6 +243,8 @@ function lookDuskCityGLSL() {
   lit = mix( lit, litN, dW ); lcWin = mix( lcWin, wN, dW ); lcWinE = mix( lcWinE, ${f(W.glow)} * mix( 1.0, ${f(W.inside.glowNear)}, nearK ), dW );
   lcSkyD = mix( lcSkyD, ${f(W.mirror)} * mix( 1.0, ${f(W.towerMirror)}, office ), dW ); lcSkyP = mix( lcSkyP, ${f(W.mirrorPaint)}, dW );
 }`, LC_DUSK_GLASS: `{ sky = lkGlow( sky, rr.xz + an.xz * ${f(W.faceBias)}, max( rr.y, 0.0 ) * ${f(W.mirrorH)}, 1.0 );
+  // (the signal wins: from the driving seat a pane mirrors the afterglow paler and cooler, never a signal's red)
+  sky = mix( sky, dot( sky, vec3( 0.3, 0.5, 0.2 ) ) * vec3( 0.92, 0.86, 1.12 ), ${f(TUNE.dusk.signal.seatGlass)} * floor( lkAtmo.w * 0.5 ) / 50.0 );
   // close up a dark pane is not a flat card either: the sky in it is lighter toward its head, and a home's sash has a meeting rail
   float gv = fract( vLcP.y / 3.5 ), gNear = 1.0 - lcFar;
   sky *= mix( 1.0, ${f(W.dark[0])} + ${f(W.dark[1])} * smoothstep( 0.2, 0.9, gv ), gNear );
@@ -308,11 +316,11 @@ function lookDuskGlowMat(street) {
   // (the street's own lamps, `street`: seen from down in the street they stack up along it into one blaze at its far end
   // and bury the far signals, so from low down a far one gives up most of its light; from above nothing changes)
   lookAtmo[key] = new THREE.ShaderMaterial({
-    uniforms: { map: { value: glowTex }, uScale: base ? base.uniforms.uScale : { value: 400 }, uAmt: base ? base.uniforms.uAmt : { value: 0 }, uPx: { value: new THREE.Vector2(G.minPx, G.maxPx) },
+    uniforms: { map: { value: glowTex }, uScale: base ? base.uniforms.uScale : { value: 400 }, uAmt: base ? base.uniforms.uAmt : { value: 0 }, uSeat: base ? base.uniforms.uSeat : { value: 0 }, uPx: { value: new THREE.Vector2(G.minPx, G.maxPx) },
                 uFar: { value: new THREE.Vector4(G.streetFar[0], G.streetFar[1], street ? G.streetFar[2] : 0, G.streetFar[3]) } },
     vertexShader: `
       attribute vec3 gCol; attribute float gSize;
-      uniform float uScale; uniform float uAmt; uniform vec2 uPx; uniform vec4 uFar;
+      uniform float uScale; uniform float uAmt; uniform float uSeat; uniform vec2 uPx; uniform vec4 uFar;
       varying vec3 vCol;
       void main() {
         vec4 wp = modelMatrix * vec4( position, 1.0 );
@@ -323,6 +331,7 @@ function lookDuskGlowMat(street) {
         float low = 1.0 - smoothstep( uFar.w, uFar.w * 3.0, cameraPosition.y - wp.y );
         float farK = 1.0 - uFar.z * low * smoothstep( uFar.x, uFar.y, -mv.z );
         vCol *= farK;
+        vCol *= 1.0 - uSeat * max( step( max( gCol.g, gCol.b ) * 2.0, gCol.r ), step( max( gCol.r, gCol.b ) * 1.8, gCol.g ) );   // (the signal wins: a red or green lamp that is no signal, from the driving seat)
         gl_PointSize = gSize > 0.0 ? clamp( px * mix( 1.0, farK, 0.5 ), uPx.x, uPx.y ) : 0.0;
         if ( gSize <= 0.0 ) vCol = vec3( 0.0 );
         gl_Position = projectionMatrix * mv;
@@ -513,7 +522,74 @@ function lookDuskSignalBack(lw) {
   const P = B.geometry.attributes.position.array;
   for (let k = 0; k < 3; k++) P.set(F[k].geometry.attributes.position.array, k * n * 3);
   B.geometry.attributes.position.needsUpdate = true;
-  B.material.size = F[0].material.size * K.size; B.material.opacity = K.op * lw;
+  B.material.size = TUNE.dusk.signal.on && lw > 0.5 ? TUNE.dusk.signal.back : F[0].material.size * K.size; B.material.opacity = K.op * lw;
+}
+// THE LIT LAMP IS A DISC OF ITS OWN COLOUR (TUNE.dusk.signal; the parent, 2026-12-14: "each lamp a crisp, saturated disc
+// of its own colour, readable from the driving seat at the stop line and from a block away, with the glow kept small
+// enough that it never smears one colour into another"). By day a lit lamp reads at range by a 13 m additive halo
+// (lights.js); at dusk that halo is a haze that eats the head and the lamp beside it. From dusk on the three halo fields
+// are not drawn (moved to the layer no camera looks at; `visible` stays their owner's) and ONE Points draws every lit
+// lamp instead: a hard-edged disc the size of the lens in the signal's pure colour, a faint rim that ends short of the
+// next lens, never smaller than `minPx` of the picture's height out to `far` (so a block away it is still a disc).
+// Light only: nothing to run into. A field somebody has hidden (a check) gives no discs.
+function lookDuskSignalDisc(lw) {
+  const S = lookAtmo, K = TUNE.dusk.signal;
+  if (typeof lights === "undefined" || !lights.glows || !lights.glows.red) return;
+  const F = [lights.glows.red, lights.glows.amber, lights.glows.green], n = F[0].geometry.attributes.position.count;
+  const on = K.on && lw > 0.5, L = TUNE.dusk.cull.layer, bit = 1 << L;
+  for (const f of F) { if (on && f.layers.mask === 1) f.layers.set(L); else if (!on && f.layers.mask === bit) f.layers.set(0); }
+  // the lens itself goes dark glass (lit or not): the disc is the light, and a disc is seen from the front only, so a
+  // cross street's red is not a red ball on the side of its head
+  if (lights.lampMesh) lights.lampMesh.material.color.setScalar(on ? K.lens : 1);
+  if (!on) { if (S.sigDisc) S.sigDisc.m.visible = false; return; }
+  if (!S.sigDisc || S.sigDisc.n !== n || S.sigDisc.m.parent !== F[0].parent) {
+    if (S.sigDisc && S.sigDisc.m.parent) S.sigDisc.m.parent.remove(S.sigDisc.m);
+    vkQuiet(0, () => {
+      const geo = new THREE.BufferGeometry(), col = new Float32Array(n * 9), c = new THREE.Color();
+      [K.colors.red, K.colors.amber, K.colors.green].forEach((hex, k) => { c.setHex(hex); for (let i = 0; i < n; i++) { const o = (k * n + i) * 3; col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b; } });
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 9), 3));
+      geo.setAttribute("aCol", new THREE.BufferAttribute(col, 3));
+      geo.setAttribute("aN", new THREE.BufferAttribute(new Float32Array(n * 6), 2));
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uSize: { value: 1 }, uH: { value: 768 }, uMin: { value: 0 }, uPush: { value: 0 }, uFar: { value: new THREE.Vector2(1, 2) }, uK: { value: new THREE.Vector2(0.6, 0.3) } },
+        vertexShader: `attribute vec3 aCol; attribute vec2 aN; uniform float uSize, uH, uMin, uPush; uniform vec2 uFar; varying vec3 vC;
+          void main() { vC = aCol; vec4 mv = modelViewMatrix * vec4( position, 1.0 ); float d = length( mv.xyz );
+            mv.xyz -= normalize( mv.xyz ) * min( uPush, d * 0.5 );
+            gl_Position = projectionMatrix * mv;
+            vec3 wp = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
+            float face = dot( aN, aN ) < 0.5 ? 1.0 : smoothstep( 0.45, 0.7, dot( normalize( cameraPosition.xz - wp.xz ), aN ) );   // a lamp is seen from its front only
+            gl_PointSize = face * max( uSize * projectionMatrix[1][1] * uH * 0.5 / max( -mv.z, 0.01 ), uH * uMin * ( 1.0 - smoothstep( uFar.x, uFar.y, d ) ) ); }`,
+        fragmentShader: `uniform vec2 uK; varying vec3 vC;
+          void main() { float r = length( gl_PointCoord * 2.0 - 1.0 );
+            float disc = 1.0 - smoothstep( uK.x - 0.06, uK.x, r ), halo = 1.0 - smoothstep( uK.x, 1.0, r );
+            float a = max( disc, uK.y * halo * halo ); if ( a < 0.01 ) discard;
+            gl_FragColor = vec4( vC, a ); }`,
+        transparent: true, depthWrite: false, fog: false, toneMapped: false });
+      const m = new THREE.Points(geo, mat);
+      m.frustumCulled = false; m.renderOrder = F[0].renderOrder + 1; m.userData.lookDusk = true;
+      F[0].parent.add(m);
+      // which way each lamp faces: out of its head (the nearest head box), by where it stands
+      const face = new Map(), key = (x, z) => Math.round(x * 4) * 200003 + Math.round(z * 4);
+      for (const j of lights.junctions) for (const l of j.lamps) {
+        let b = null, bd = 9;
+        for (const h of lights.heads || []) { const d = (h.x - l.x) * (h.x - l.x) + (h.z - l.z) * (h.z - l.z) + (Math.abs(h.y - l.y) > h.h ? 99 : 0); if (d < bd) { bd = d; b = h; } }
+        if (b && bd > 1e-4) { const d = Math.sqrt((l.x - b.x) * (l.x - b.x) + (l.z - b.z) * (l.z - b.z)); face.set(key(l.x, l.z), [(l.x - b.x) / d, (l.z - b.z) / d]); }
+      }
+      S.sigDisc = { m, n, v: new THREE.Vector2(), face, key };
+    });
+  }
+  const D = S.sigDisc, P = D.m.geometry.attributes.position.array, U = D.m.material.uniforms;
+  const N = D.m.geometry.attributes.aN.array, g = F[0].parent.position;   // (the fields' positions are in their group's frame)
+  for (let k = 0; k < 3; k++) {
+    if (F[k].visible) {
+      const A = F[k].geometry.attributes.position.array;
+      P.set(A, k * n * 3);
+      for (let i = 0; i < n; i++) { if (A[i * 3 + 1] < -9000) continue; const f = D.face.get(D.key(A[i * 3] + g.x, A[i * 3 + 2] + g.z)), o = (k * n + i) * 2; N[o] = f ? f[0] : 0; N[o + 1] = f ? f[1] : 0; }
+    } else for (let i = 0; i < n; i++) P[(k * n + i) * 3 + 1] = -9999;
+  }
+  D.m.geometry.attributes.position.needsUpdate = true; D.m.geometry.attributes.aN.needsUpdate = true; D.m.visible = true;
+  U.uSize.value = 2 * TUNE.lights.lampR * K.disc / K.edge; U.uH.value = renderer.getDrawingBufferSize(D.v).y; U.uMin.value = K.minPx / K.edge;
+  U.uPush.value = K.push; U.uFar.value.set(K.far[0], K.far[1]); U.uK.value.set(K.edge, K.halo);
 }
 // what is straight under a point, below `yMax`: the top of the highest solid there (solids.js: a roof, a bridge's deck,
 // a parked car), or `g` (the ground, street or sea) if there is none. Plain and turned boxes; a ramp or a capsule is not asked.
@@ -1252,7 +1328,7 @@ function lookDuskFrame() {
     lookDuskFall(); });
   }
   if (S.glowMat) {
-    S.glowMat.uniforms.uAmt.value = lw;
+    S.glowMat.uniforms.uAmt.value = lw; S.glowMat.uniforms.uSeat.value = (S.seat || 0) * TUNE.dusk.signal.seatLamps;
     S.glowMat.uniforms.uScale.value = renderer.domElement.height * 0.5 / Math.tan(camera.fov * 0.5 * DEG);
     for (const g of S.glows) if (g !== S.boatGlow) g.visible = lw > 0.02;
   }
@@ -1282,6 +1358,7 @@ function lookDuskFrame() {
   if (typeof lights !== "undefined" && lights.glows) for (const k in lights.glows) lights.glows[k].material.size = TUNE.lights.glow * lerp(1, TUNE.dusk.signalGlow, lw);
   if (typeof lights !== "undefined" && lights.glows && lights.glows.amber) lights.glows.amber.material.color.setHex(TUNE.lights.colors.amber).multiplyScalar(lerp(1, TUNE.dusk.signalAmber, lw));
   lookDuskSignalBack(lw);
+  lookDuskSignalDisc(lw);
   // a signal head from behind: by day a dark box in daylight, at dusk a black hole in the picture; a little slate of its own
   if (typeof lights !== "undefined" && lights.headMesh) lights.headMesh.material.emissive.setHex(TUNE.dusk.signalHead).multiplyScalar(lw);
   if (typeof terrainMat !== "undefined") terrainMat.color.setHex(0xffffff).lerp(S.c.setHex(TUNE.dusk.ground), lw);   // the land at dusk loses its green

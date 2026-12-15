@@ -4265,7 +4265,7 @@ const TUNE = {
     // the afterglow: toward the sun's bearing the horizon is a hot band -- `hot` at the line, `orange` over it, `pink`
     // higher and wider -- each [share, how tight round the bearing (pow of the half-cosine), how fast it dies with height (per sin)]
     band: { hot: 0xffc266, hotP: [0.85, 9, 26], orange: 0xff7e28, orangeP: [0.95, 2.6, 11], pink: 0xd85a8c, pinkP: [0.8, 1.2, 4.2],
-            guard: [0.36, 0.5, 0.56] },   // the signal wins: the band's red (between its orange and its pink) is paled to salmon (lkGlow)
+            guard: [0.4, 0.56, 0.62] },   // the signal wins: the band's red (between its orange and its pink) is paled to salmon (lkGlow)
     // the haze: the fog begins and ends here at dusk (the day's are TUNE.fogNear/fogFar), and takes `warm` of the
     // afterglow toward it: far buildings go violet, and toward the west orange-pink
     fog: { near: 220, far: 2300, warm: 0.75, h: 0.10, cityCap: 0.7, skylineFar: 3700, landmarkFar: 2000 },   // cityCap: the most haze a building of the city ever takes (the far skyline is a shape in the haze)
@@ -4360,6 +4360,11 @@ const TUNE = {
     crown: { from: 100, over: 70, col: 0xffa860, k: 0.7 },   // a tall tower's stone above `from` m is floodlit, fully `over` m higher
     signalHead: 0x1d2030,                 // a signal head's own slate at dusk (emissive): seen from behind it is a box, not a hole
     signalBack: { on: true, col: 0x04050a, size: 1.0, op: 0.95, above: 60 },   // behind each lit signal lamp a soft dark disc: this share of the glow's size, this opaque; not drawn from `above` m up
+    // the lit lamp at dusk (lookDuskSignalDisc; the parent: a crisp saturated disc, a small glow): the three pure colours;
+    // `disc`: the disc's radius in lens radii; `edge`: the disc's share of the sprite (the rest is the rim, `halo` strong
+    // at the disc's edge); `minPx`: the disc's radius is never under this share of the picture's height, out to `far` m
+    // (fading: [from, gone]); `push`: m toward the camera, clear of the lens; `back`: the dark backing's size in m
+    signal: { on: true, colors: { red: 0xff2218, amber: 0xffb000, green: 0x10e85c }, disc: 1.04, edge: 0.66, halo: 0.3, minPx: 0.011, far: [240, 420], push: 0.75, back: 6, lens: 0.1, seatEase: 0.04, seatLamps: 0.9, seatGlass: 0.9 },   // seatEase: the driving seat's share, a frame; seatLamps: a red or green lamp that is no signal gives up this much from the seat;   // lens: the lens sphere's own colour times this (dark glass)
     signalAmber: 1.12,                    // the amber glow's own gain at dusk (its mean stood a hair under the day's, upright)
     signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     // the land falls into dusk (lookDuskFall): each kind's colour goes this share of the way to `col` at its own
@@ -4399,7 +4404,7 @@ const TUNE = {
     // low: a pane looking level at it shows it); `faceBias`: how much the wall's own facing counts over the eye's angle.
     // `canyon`: a wall's light at the pavement, and the height (m) over which it comes back to full.
     win: { home: 0.38, floors: 0.5, floorOn: 0.64, floorOff: 0.17, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
-           warm: 0xffd58a, amber: 0xffc47c, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.38, 0.8], busy: [0.35, 1.5], floorDim: [0.55, 0.6], glow: 1.0,   // busy: a building's lit share times this, by its hash; floorDim: a lit office floor's own brightness
+           warm: 0xffe8b0, amber: 0xffe2ac, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.38, 0.8], busy: [0.35, 1.5], floorDim: [0.55, 0.6], glow: 1.0,   // busy: a building's lit share times this, by its hash; floorDim: a lit office floor's own brightness
           
            mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.38, 30],
            // close up: a tower bay's mullion (half-width, in bays of 1.5 m) and transom [height up the floor, half-thickness], how dark;
