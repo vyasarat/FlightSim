@@ -34,7 +34,7 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null,
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
@@ -462,6 +462,67 @@ function lookDuskBoatsStep(w) {
   }
   P.needsUpdate = true;
   S.boatGlow.visible = near && w > 0.02;
+}
+
+// 10. THE BLOOM (TUNE.dusk.bloom; the parent, 2026-12-14: post-processing is allowed for the look). At dusk the frame
+//     is drawn into a multisampled target instead of the screen; what is brighter than `threshold` (lit windows,
+//     lamps, the hot band, the rings) is taken at a quarter of the size, blurred twice each way, and added back as
+//     the frame is copied to the screen: five small draws. WebGL2 only (the multisampled target); on anything else,
+//     with the switch off, or away from the dusk, the frame goes straight to the screen as before.
+//     NOBODY HAS RUN THIS ON THE IPAD: `on: false` is the look without it.
+function lookDuskBloomTarget() {
+  const K = TUNE.dusk.bloom, S = lookAtmo;
+  if (!K.on || S.w < 0.05 || !renderer.capabilities.isWebGL2 || S.bloomBad) return null;
+  const sz = renderer.getDrawingBufferSize(S.bloomSize || (S.bloomSize = new THREE.Vector2()));
+  const w = Math.max(4, sz.x | 0), h = Math.max(4, sz.y | 0), q = K.down;
+  if (!S.bloom) {
+    try {
+      vkQuiet(0, () => {
+        const rt = new THREE.WebGLMultisampleRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
+        rt.samples = K.samples; rt.texture.encoding = renderer.outputEncoding; rt.texture.generateMipmaps = false;
+        const small = () => { const t = new THREE.WebGLRenderTarget(Math.max(2, (w / q) | 0), Math.max(2, (h / q) | 0), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: false }); t.texture.generateMipmaps = false; return t; };
+        const vs = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }";
+        const mk = (uniforms, fs) => new THREE.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: fs, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
+        const bright = mk({ t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: new THREE.Vector2() } }, `
+          uniform sampler2D t; uniform vec2 px; uniform vec2 thr; varying vec2 vUv;
+          void main() {
+            vec3 c = ( texture2D( t, vUv + px * vec2( -1.0, -1.0 ) ).rgb + texture2D( t, vUv + px * vec2( 1.0, -1.0 ) ).rgb
+                     + texture2D( t, vUv + px * vec2( -1.0, 1.0 ) ).rgb + texture2D( t, vUv + px * vec2( 1.0, 1.0 ) ).rgb ) * 0.25;
+            float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+            gl_FragColor = vec4( c * smoothstep( thr.x, thr.y, l ), 1.0 );
+          }`);
+        const blur = mk({ t: { value: null }, dir: { value: new THREE.Vector2() } }, `
+          uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
+          void main() {
+            vec3 c = texture2D( t, vUv ).rgb * 0.227;
+            c += ( texture2D( t, vUv + dir * 1.385 ).rgb + texture2D( t, vUv - dir * 1.385 ).rgb ) * 0.316;
+            c += ( texture2D( t, vUv + dir * 3.231 ).rgb + texture2D( t, vUv - dir * 3.231 ).rgb ) * 0.0703;
+            gl_FragColor = vec4( c, 1.0 );
+          }`);
+        const mix = mk({ t: { value: null }, b: { value: null }, k: { value: 1 } }, `
+          uniform sampler2D t; uniform sampler2D b; uniform float k; varying vec2 vUv;
+          void main() { gl_FragColor = vec4( texture2D( t, vUv ).rgb + texture2D( b, vUv ).rgb * k, 1.0 ); }`);
+        const sc = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bright);
+        quad.frustumCulled = false; sc.add(quad);
+        S.bloom = { rt, a: small(), b: small(), bright, blur, mix, sc, quad, cam: new THREE.Camera(), w, h };
+      });
+    } catch (e) { S.bloomBad = true; return null; }
+  }
+  const B = S.bloom;
+  if (B.w !== w || B.h !== h) { B.w = w; B.h = h; B.rt.setSize(w, h); B.a.setSize(Math.max(2, (w / q) | 0), Math.max(2, (h / q) | 0)); B.b.setSize(Math.max(2, (w / q) | 0), Math.max(2, (h / q) | 0)); }
+  return B.rt;
+}
+function lookDuskBloomDraw(rt) {
+  const K = TUNE.dusk.bloom, B = lookAtmo.bloom, R = renderer, sw = B.a.width, sh = B.a.height;
+  const pass = (mat, target) => { B.quad.material = mat; R.setRenderTarget(target); R.render(B.sc, B.cam); };
+  B.bright.uniforms.t.value = rt.texture; B.bright.uniforms.px.value.set(1 / B.w, 1 / B.h); B.bright.uniforms.thr.value.set(K.threshold[0], K.threshold[1]);
+  pass(B.bright, B.a);
+  for (const r of K.radius) {
+    B.blur.uniforms.t.value = B.a.texture; B.blur.uniforms.dir.value.set(r / sw, 0); pass(B.blur, B.b);
+    B.blur.uniforms.t.value = B.b.texture; B.blur.uniforms.dir.value.set(0, r / sh); pass(B.blur, B.a);
+  }
+  B.mix.uniforms.t.value = rt.texture; B.mix.uniforms.b.value = B.a.texture; B.mix.uniforms.k.value = K.strength * lookAtmo.w;
+  pass(B.mix, null);
 }
 
 // (from lookRender, once per drawn frame, before anything is drawn)

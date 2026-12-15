@@ -4308,6 +4308,10 @@ const TUNE = {
                       window: 0xffd590, mast: 0xfff4e0, port: 0xff3a30, starboard: 0x40ff80, work: 0xffc070 },
              list: [{ kind: 0, c: [-650, 4665], r: [112, 34], v: 5, phase: 1.97, scale: 1.5 },
                     { kind: 1, c: [-582, 4700], r: [85, 30], v: 7.5, phase: 4.3, scale: 1.6 }] },
+    // the bloom (lookDuskBloomTarget): what is brighter than threshold[0] (all of it from threshold[1]) glows; taken at
+    // 1/`down` of the size, blurred at these radii (texels of the small target), added back at `strength`; `samples`: the
+    // target's multisampling (the screen's own antialiasing is lost to a target otherwise). on false: no bloom, no target.
+    bloom: { on: true, down: 4, threshold: [0.5, 0.9], radius: [1, 2.2, 4], strength: 1.15, samples: 4 },
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
     veh: { lift: 0.38 },
     traffic: { lamps: 2.4 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)

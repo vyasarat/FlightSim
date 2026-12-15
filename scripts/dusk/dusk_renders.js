@@ -92,7 +92,7 @@ function duskMeasure(draws, view) {
     rows.sort((a, b) => b[0] - a[0]);
     r.breakdown = rows.slice(0, 45).map(x => x[0] + " " + x[1]).join(" | ");
   }
-  try { const p = lookPlane(); r.veh = { n: p.n, contrast: p.contrast, n60: p.n60 }; } catch (e) { r.veh = { err: String(e.message) }; }
+  try { const p = lookPlane(); r.veh = { n: p.n, contrast: p.contrast, n60: p.n60, c60: p.c60 }; } catch (e) { r.veh = { err: String(e.message) }; }
   if (view === "approach") { try { const q = lookRunway(); r.runway = q.contrast; } catch (e) { r.runway = String(e.message); } }
   if (view === "street") {
     // the signal lamps: each lit lamp's glow against the frame with the signals' glows hidden; the road against the kerb beside it
