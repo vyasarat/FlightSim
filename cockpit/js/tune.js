@@ -4304,11 +4304,11 @@ const TUNE = {
     // from within this. Their wakes in the sea's shader: from `from` m astern over `len` m, `width` at the stern
     // widening by `spread` a metre; `dark` of the way to `zenith` times the sky's top colour; `core`: the churned middle.
     boats: { draft: 0.4, bob: 0.1, far: 1700,
-             wake: { from: 9, len: 280, width: 5, spread: 0.36, dark: 0.92, zenith: 0.4, core: 0.8 },
+             wake: { from: 9, len: 320, width: 9, spread: 0.5, dark: 0.92, zenith: 0.4, core: 0.8 },
              paint: { hull: 0x1e2233, trim: 0x8a8480, house: 0xcfc8ba, funnel: 0xc4552c, tug: 0x4a2a2c,
                       window: 0xffd590, mast: 0xfff4e0, port: 0xff3a30, starboard: 0x40ff80, work: 0xffc070 },
-             list: [{ kind: 0, c: [-650, 4665], r: [112, 34], v: 5, phase: 1.97, scale: 1.5 },
-                    { kind: 1, c: [-582, 4700], r: [85, 30], v: 7.5, phase: 4.3, scale: 1.6 }] },
+             list: [{ kind: 0, c: [-650, 4665], r: [112, 34], v: 5, phase: 1.97, scale: 2.0 },
+                    { kind: 1, c: [-582, 4700], r: [85, 30], v: 7.5, phase: 4.3, scale: 2.0 }] },
     // the bloom (lookDuskBloomTarget): what is brighter than threshold[0] (all of it from threshold[1]) glows; taken at
     // 1/`down` of the size, blurred at these radii (texels of the small target), added back at `strength`; `samples`: the
     // target's multisampling (the screen's own antialiasing is lost to a target otherwise). on false: no bloom, no target.
