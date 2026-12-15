@@ -60,7 +60,7 @@ function duskSettle() {
   const st = window.__lp.state;
   if (typeof LOOK !== "undefined" && LOOK.isNew) {
     st.nightF = typeof lookDuskF === "function" ? lookDuskF() : 0.5; st.rainF = 0; st.snowF = 0;
-    stars.material.opacity = Math.max(st.spaceF, st.nightF);
+    stars.material.opacity = Math.max(st.spaceF, lookDuskStars(st.nightF));
     updateSky(0); updateLightMood(10, st.nightF, SKY_MOODS[st.sky]); updateSky(0); updateAtmosphere(0); updateSunRig();
   }
   for (let i = 0; i < 4; i++) lookDrawRead();
@@ -82,6 +82,15 @@ function duskMeasure(draws, view) {
   ts.sort((a, b) => a - b);
   const r = { calls, tris, ms: +ts[ts.length >> 1].toFixed(2), frameErrors: window.__lp.frameErrors || 0 };
   if (typeof lookCity !== "undefined" && lookCity.duskLamps) r.lamps = lookCity.duskLamps.at.length / 3;
+  if (window.__duskBreak) {
+    // --breakdown: the draw calls each of the scene's own children costs in this view (hidden, drawn again, the difference)
+    const count = () => { info.autoReset = false; info.reset(); draw(); const c = info.render.calls; info.autoReset = auto; return c; };
+    const base = count(), rows = [];
+    const name = o => (o.userData && (o.userData.name || (o.userData.lookDusk && "lookDusk"))) || o.name || o.type + (o.isInstancedMesh ? ":inst" : "") + (o.material && o.material.type ? ":" + o.material.type : "") + ":" + o.children.length;
+    for (const o of scene.children) { if (!o.visible) continue; o.visible = false; const d = base - count(); o.visible = true; if (d > 0) rows.push([d, name(o)]); }
+    rows.sort((a, b) => b[0] - a[0]);
+    r.breakdown = rows.slice(0, 45).map(x => x[0] + " " + x[1]).join(" | ");
+  }
   try { const p = lookPlane(); r.veh = { n: p.n, contrast: p.contrast, n60: p.n60 }; } catch (e) { r.veh = { err: String(e.message) }; }
   if (view === "approach") { try { const q = lookRunway(); r.runway = q.contrast; } catch (e) { r.runway = String(e.message); } }
   if (view === "street") {
@@ -111,6 +120,7 @@ async function side(browser, name, views, rows) {
     try {
       const s = await pg.evaluate(v => duskView(v), view);
       await pg.evaluate(() => duskSettle());
+      if (process.argv.includes("--breakdown")) await pg.evaluate(() => { window.__duskBreak = true; });
       r = await pg.evaluate(([d, v]) => duskMeasure(d, v), [DRAWS, view]);
       r.at = s.at; r.cam = s.cam;
     } catch (e) { r = { err: String(e.message).slice(0, 400) }; }

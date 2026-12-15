@@ -4260,7 +4260,8 @@ const TUNE = {
   // look's nightF; the sky button's night still goes on to night). Everything here is the param's alone.
   dusk: {
     on: true, f: 0.5,
-    stars: 0.18,                          // the stars' share at dusk (ten minutes after sunset only the first few show)
+    stars: 0,                             // the stars' share at dusk (ten minutes after sunset there are none yet)
+    shadows: false,                       // the sun is down: no hard shadows (the shadow pass is not drawn at all under the param)
     // the afterglow: toward the sun's bearing the horizon is a hot band -- `hot` at the line, `orange` over it, `pink`
     // higher and wider -- each [share, how tight round the bearing (pow of the half-cosine), how fast it dies with height (per sin)]
     band: { hot: 0xffc266, hotP: [0.85, 9, 26], orange: 0xff6f2a, orangeP: [0.95, 2.6, 11], pink: 0xd85a8c, pinkP: [0.8, 1.2, 4.2] },
@@ -4282,7 +4283,8 @@ const TUNE = {
     // size in m); a centreline lamp every `centreEvery` m; `approachN` approach lamps `approachEvery` m apart with a
     // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
     runway: { edge: 0xffe2a8, edgeSize: 7, centre: 0xfff4dc, centreSize: 3.2, centreEvery: 25, threshold: 0x58ff9a, thresholdSize: 5,
-              approach: 0xfff0d0, approachSize: 4.5, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x23262f },
+              approach: 0xfff0d0, approachSize: 4.5, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x23262f,
+              taxi: 0x3f78ff, taxiSize: 3.0, taxiEvery: 30 },   // the taxiway's blue edge lamps
     // the bridges (lookDuskBridges): stone and its lighter courses; the cables' colour and thickness (m), the main
     // span's lowest point over the deck (`sag`), `segs` straight pieces a cable, a suspender every `hangEvery` m; the
     // string courses' heights up a leg; the arch under the portal [depth at its point, at the legs, the curve] in

@@ -42,6 +42,9 @@ function lookDuskF() { return TUNE.dusk.on ? TUNE.dusk.f : 0; }
 function lookDuskW() { return TUNE.dusk.on ? clamp(1 - Math.abs((state.nightF || 0) * 2 - 1), 0, 1) : 0; }
 function lookDuskStars(f) { const s = TUNE.dusk.on ? TUNE.dusk.stars : 0.5; return f <= 0.5 ? f * 2 * s : lerp(s, 1, (f - 0.5) * 2); }
 function lookDuskSunDown(sf) { return lookDuskW() > 0.5 && sf < 0.3; }
+// the sun is down: nothing throws a hard shadow, and the shadow pass (some 27 draws over the city) is not drawn.
+// Held for the whole of the param's Earth (dusk and its night), so the light's programs are compiled once.
+function lookDuskNoShadow(env) { return TUNE.dusk.on && !TUNE.dusk.shadows && env === "earth"; }
 
 const LK_ATMO_GLSL = LOOK.isNew ? (() => {
   const B = TUNE.dusk.band, f = v => (+v).toFixed(4);
@@ -154,7 +157,7 @@ function lookDuskGlowMat() {
       }`,
     fragmentShader: `
       uniform sampler2D map; varying vec3 vCol;
-      void main() { float t = texture2D( map, gl_PointCoord ).a; gl_FragColor = vec4( vCol * t * t, 1.0 ); }`,
+      void main() { float t = texture2D( map, gl_PointCoord ).a; gl_FragColor = vec4( vCol * t * ( 0.6 + t ), 1.0 ); }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
   });
   return lookAtmo.glowMat;
@@ -199,6 +202,9 @@ function lookDuskRunways() {
         for (const bx of bar) pts.push([bx, h - g.position.y + 1.2, lz, R.approach, R.approachSize]);
       }
     }
+    // the taxiway's edges, blue (landmarks.js: 18 m wide, 900 long, 88 m to the airport's side of the centreline)
+    const side = AIRPORTS[a.idx] ? AIRPORTS[a.idx].side : 1;
+    for (let z = -450; z <= 450; z += R.taxiEvery) for (const e of [-1, 1]) pts.push([side * 88 + e * 9.8, 0.9, z, R.taxi, R.taxiSize]);
     lookDuskGlows(g, pts);
   }
 }
@@ -375,5 +381,6 @@ function lookDuskFrame() {
   // the city's own (its posts and lamps) are drawn only from within their distance of it: the runway's views do not pay for them
   for (const [o, sph, far] of S.near) o.visible = (o.isPoints ? w > 0.02 : true) && camera.position.distanceTo(sph.center) < sph.radius + far;
   lookDuskVehicle(w);
+  if (typeof stars !== "undefined") stars.visible = stars.material.opacity > 0.01;   // (no stars ten minutes after sunset: not drawn)
   if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(w);
 }
