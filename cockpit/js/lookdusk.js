@@ -34,7 +34,8 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], glows: [], glowMat: null,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null,
+                                  boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
 function lookDuskF() { return TUNE.dusk.on ? TUNE.dusk.f : 0; }
@@ -360,12 +361,102 @@ function lookDuskStreetLamps(roads) {
   lookAtmo.near.push([posts, posts.geometry.boundingSphere, K.postFar], [glow, glow.geometry.boundingSphere, K.far]);
 }
 
+// 9. TWO BOATS ON NEW YORK'S HARBOUR, AND THEIR WAKES. A small ferry and a tug (original, built of boxes: one merged
+//    mesh each), each on its own slow loop over water (every point of the loop is asked `terrainEff < seaLevelAt`
+//    when it is built; a boat whose loop touches land is not built), moved by the game's water clock (waterClock:
+//    the frame's dt, never the wall clock). Cabin windows, a masthead lamp, red and green side lamps: one Points for
+//    both. THEY ARE DRAWN, NOT SOLID (nothing registered with solids.js): the parent's to decide.
+//    The wake is the sea's own (lookmat.js's shader, under the param): behind each boat a widening V where the
+//    surface is broken and mirrors the dark zenith instead of the afterglow -- dark wakes on a bright river.
+function lookDuskWakeGLSL() {
+  const K = TUNE.dusk.boats.wake, f = v => (+v).toFixed(4);
+  return {
+    pars: `uniform vec4 lkBoat[2];
+      float lkWakeAt( vec4 b, vec2 p, float lump ) {
+        vec2 rel = p - b.xy;
+        float along = -dot( rel, b.zw ), lat = abs( dot( rel, vec2( -b.w, b.z ) ) );
+        float w = ${f(K.width)} + max( along, 0.0 ) * ${f(K.spread)};
+        float fade = smoothstep( ${f(K.from)}, ${f(K.from + 8)}, along ) * ( 1.0 - smoothstep( ${f(K.len * 0.3)}, ${f(K.len)}, along ) );
+        float wob = ( lump - 0.5 ) * w * 0.3;
+        float arms = smoothstep( w * 0.55, w * 0.78, lat + wob ) * ( 1.0 - smoothstep( w * 0.86, w * 1.08, lat + wob ) );
+        float core = 1.0 - smoothstep( 0.0, w * 0.42, lat + wob );
+        return fade * clamp( arms + core * ${f(K.core)}, 0.0, 1.0 );
+      }`,
+    main: `{
+        float lkW = max( lkWakeAt( lkBoat[0], p, lump ), lkWakeAt( lkBoat[1], p, lump ) ) * lkAtmo.z;
+        col = mix( col, lmTop * ${f(K.zenith)}, lkW * ${f(K.dark)} );
+      }`,
+  };
+}
+function lookDuskBoats() {
+  const B = TUNE.dusk.boats, S = lookAtmo, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  let nl = 0;
+  B.list.forEach((d, bi) => {
+    for (let i = 0; i < 24; i++) {
+      const a = i / 24 * Math.PI * 2, x = d.c[0] + Math.cos(a) * (d.r[0] + 8), z = d.c[1] + Math.sin(a) * (d.r[1] + 8);
+      if (!(terrainEff(x, z) < seaLevelAt(x, z) - B.draft)) return;
+    }
+    const acc = { pos: [], nor: [], col: [] }, lamps = [], P = B.paint;
+    const box = (w, h, dd, x, y, z, c) => lookDuskBox(acc, w, h, dd, x, y, z, c);
+    if (d.kind === 0) {   // the ferry: 30 m, two decks of lit windows
+      box(9, 2.6, 30, 0, 0.6, 0, P.hull); box(6, 2.6, 5, 0, 0.6, -16.5, P.hull); box(3.2, 2.6, 3, 0, 0.6, -19.5, P.hull);
+      box(9.3, 0.35, 30.3, 0, 1.95, 0, P.trim);
+      box(7.6, 2.8, 22, 0, 3.3, 0.5, P.house); box(8.2, 0.3, 23, 0, 4.85, 0.5, P.trim);
+      box(6, 2.4, 13, 0, 6.1, -0.5, P.house); box(6.6, 0.25, 14, 0, 7.4, -0.5, P.trim);
+      box(3.6, 2.2, 3.2, 0, 8.5, -5, P.house); box(1.8, 3.6, 2.2, 0, 9.0, 3.5, P.funnel); box(1.9, 0.7, 2.3, 0, 10.6, 3.5, P.hull);
+      box(0.18, 3.2, 0.18, 0, 11.0, -5, P.hull);
+      for (const sx of [-1, 1]) {
+        for (let z = -9; z <= 10; z += 2.7) lamps.push([sx * 3.9, 3.5, z, P.window, 1.7]);
+        for (let z = -5.5; z <= 4.5; z += 2.5) lamps.push([sx * 3.1, 6.2, z, P.window, 1.5]);
+      }
+      lamps.push([0, 12.8, -5, P.mast, 2.6], [-4.6, 4.9, -10, P.port, 2.2], [4.6, 4.9, -10, P.starboard, 2.2], [0, 3.2, 15.4, P.mast, 1.8], [0, 8.6, -6.8, P.window, 1.6]);
+    } else {              // the tug: 14 m, a wheelhouse, a funnel, a work lamp over the after deck
+      box(5, 2.2, 14, 0, 0.5, 0, P.tug); box(3.2, 2.2, 3, 0, 0.5, -8.2, P.tug); box(5.3, 0.35, 14.3, 0, 1.7, 0, P.trim);
+      box(3.2, 2.8, 4, 0, 3.1, -2, P.house); box(3.6, 0.25, 4.4, 0, 4.6, -2, P.trim);
+      box(1.1, 2.8, 1.1, 0, 5.6, 1.4, P.hull); box(0.2, 4.2, 0.2, 0, 6.8, -2, P.hull); box(1.6, 0.9, 1.2, 0, 1.9, 5.2, P.hull);
+      for (const sx of [-1, 1]) lamps.push([sx * 1.7, 3.5, -2.8, P.window, 1.5], [sx * 1.7, 3.5, -1.0, P.window, 1.5]);
+      lamps.push([0, 3.5, -4.1, P.window, 1.5], [0, 9.1, -2, P.mast, 2.4], [-2.7, 2.6, -5, P.port, 2.0], [2.7, 2.6, -5, P.starboard, 2.0], [0, 4.2, 3.6, P.work, 3.4]);
+    }
+    const mesh = lookDuskMesh(acc, mat);
+    mesh.scale.setScalar(d.scale || 1);
+    scene.add(mesh);
+    S.boats.push({ mesh, d, lamps, at: nl, bi });
+    nl += lamps.length;
+  });
+  if (!S.boats.length) return;
+  const pts = [];
+  for (const b of S.boats) for (const l of b.lamps) pts.push([0, 0, 0, l[3], l[4] * (b.d.scale || 1)]);
+  S.boatGlow = lookDuskGlows(scene, pts);
+  S.boatGlow.frustumCulled = false;
+}
+function lookDuskBoatsStep(w) {
+  const S = lookAtmo, B = TUNE.dusk.boats;
+  if (!S.boats.length) return;
+  const t = typeof waterClock !== "undefined" ? waterClock : 0, P = S.boatGlow.geometry.attributes.position;
+  let near = false;
+  for (const b of S.boats) {
+    const d = b.d, a = d.phase + t * d.v / ((d.r[0] + d.r[1]) * 0.5);
+    const x = d.c[0] + Math.cos(a) * d.r[0], z = d.c[1] + Math.sin(a) * d.r[1];
+    let fx = -Math.sin(a) * d.r[0], fz = Math.cos(a) * d.r[1];
+    const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    const h = Math.atan2(-fx, -fz), y = seaLevelAt(x, z) + Math.sin(t * 0.9 + b.bi) * B.bob, sc = d.scale || 1;
+    const on = Math.hypot(camera.position.x - x, camera.position.z - z) < B.far;
+    b.mesh.visible = on; near = near || on;
+    b.mesh.position.set(x, y, z); b.mesh.rotation.y = h;
+    lookAtmo.boatU.value[b.bi].set(x, z, fx, fz);
+    const ch = Math.cos(h), sh = Math.sin(h);
+    b.lamps.forEach((l, i) => P.setXYZ(b.at + i, x + (l[0] * ch + l[2] * sh) * sc, y + l[1] * sc, z + (-l[0] * sh + l[2] * ch) * sc));
+  }
+  P.needsUpdate = true;
+  S.boatGlow.visible = near && w > 0.02;
+}
+
 // (from lookRender, once per drawn frame, before anything is drawn)
 function lookDuskFrame() {
   const S = lookAtmo, w = S.w;
   if (!S.built && TUNE.dusk.on && typeof airports !== "undefined" && airports.length && typeof glowTex !== "undefined") {
     S.built = true;
-    vkQuiet(0, () => { lookDuskRunways(); lookDuskBridges(); });
+    vkQuiet(0, () => { lookDuskRunways(); lookDuskBridges(); lookDuskBoats(); });
   }
   // New York's street lamps, once its streets are laid (streets.js)
   if (S.built && !S.cityLamps && typeof streets !== "undefined" && streets.cities && streets.cities.ny && streets.cities.ny.roads && streets.cities.ny.roads.length
@@ -376,10 +467,11 @@ function lookDuskFrame() {
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = w;
     S.glowMat.uniforms.uScale.value = renderer.domElement.height * 0.5 / Math.tan(camera.fov * 0.5 * DEG);
-    for (const g of S.glows) g.visible = w > 0.02;
+    for (const g of S.glows) if (g !== S.boatGlow) g.visible = w > 0.02;
   }
   // the city's own (its posts and lamps) are drawn only from within their distance of it: the runway's views do not pay for them
   for (const [o, sph, far] of S.near) o.visible = (o.isPoints ? w > 0.02 : true) && camera.position.distanceTo(sph.center) < sph.radius + far;
+  lookDuskBoatsStep(w);
   lookDuskVehicle(w);
   if (typeof stars !== "undefined") stars.visible = stars.material.opacity > 0.01;   // (no stars ten minutes after sunset: not drawn)
   if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(w);

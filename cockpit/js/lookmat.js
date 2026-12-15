@@ -345,7 +345,7 @@ function lookMatWaterBuild(shared, plain) {
   const back = (i, n) => { const [c, s] = cs(i); return `${n}.xy = vec2( ${f(c)} * ${n}.x + ${f(s)} * ${n}.y, ${f(c)} * ${n}.y - ${f(s)} * ${n}.x );`; };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    if (LOOK.isNew) sh.uniforms.lkAtmo = lookAtmo.u;   // (v263) the afterglow in the mirror (lookdusk.js)
+    if (LOOK.isNew) { sh.uniforms.lkAtmo = lookAtmo.u; sh.uniforms.lkBoat = lookAtmo.boatU; }   // (v263) the afterglow in the mirror (lookdusk.js)
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 lmWPos;")
       .replace("#include <project_vertex>", "#include <project_vertex>\nlmWPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");
@@ -356,7 +356,7 @@ function lookMatWaterBuild(shared, plain) {
         uniform vec3 lmHor; uniform vec3 lmMid; uniform vec3 lmTop; uniform vec4 lmSkyP;
         uniform vec3 lmSunDir; uniform vec3 lmSunCol; uniform vec3 lmDeep; uniform vec3 lmShallow; uniform vec3 lmFoam;
         uniform float lmRipple; uniform float lmLight; uniform vec4 lmBoat; uniform float lmWake; uniform vec2 lmCalm;
-        ${LOOK.isNew ? LK_ATMO_GLSL : ""}
+        ${LOOK.isNew ? LK_ATMO_GLSL + lookDuskWakeGLSL().pars : ""}
         vec2 lmSlope( vec2 uv ) { vec4 t = texture2D( lmWN, uv ); return ( vec2( t.r * 65280.0 + t.g * 255.0, t.b * 65280.0 + t.a * 255.0 ) / 65535.0 ) * 2.0 - 1.0; }`)
       .replace("#include <shadowmap_pars_fragment>", "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>")
       .replace("#include <envmap_fragment>", `
@@ -378,6 +378,7 @@ function lookMatWaterBuild(shared, plain) {
           vec3 N = normalize( vec3( slope.x, 1.0, slope.y ) );
           float ndv = max( dot( N, V ), 0.0 );
           float fres = ${f(W.f0)} + ${f(1 - W.f0)} * pow( 1.0 - ndv, ${f(W.fresnelPow)} );
+          ${LOOK.isNew ? `fres = mix( fres, 1.0, lkAtmo.z * ${f(TUNE.dusk.water.mirror)} );` : ""}
           vec3 R = reflect( -V, N ); R.y = abs( R.y );
           // the look sky, mirrored: the dome's own three colours
           float st = pow( R.y, lmSkyP.x );
@@ -400,6 +401,7 @@ function lookMatWaterBuild(shared, plain) {
           col += lmSunCol * ( ${f(W.glitter)} * pow( sd, ${f(W.glitterExp)} ) + ${f(W.sunPath)} * pow( sd, ${f(W.sunPathExp)} ) ) * shade * calm;
           // foam: at the shore (a soft edge and a lapping band running in), the open sea's whitecaps, his wake
           float grain = n3.x * 0.5 + 0.5, lump = n2.y * 0.5 + 0.5;
+          ${LOOK.isNew ? lookDuskWakeGLSL().main : ""}
           float shoreF = ( 1.0 - smoothstep( ${f(W.foamWidth * 0.35)}, ${f(W.foamWidth)}, depth + ( lump - 0.5 ) * ${f(W.foamWidth * 0.8)} ) ) * inS;
           float lap = smoothstep( 0.62, 0.97, sin( depth * ${f(6.2832 / W.lap[0])} + lmTime * ${f(6.2832 * W.lap[1])} + lump * 5.0 ) * 0.5 + 0.5 ) * ${f(W.lap[2])}
                     * ( 1.0 - smoothstep( ${f(W.foamWidth)}, ${f(W.foamWidth + W.lap[0] * 2.2)}, depth ) ) * inS;

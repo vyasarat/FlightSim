@@ -58,6 +58,7 @@ function duskView(view) {
 // the look's dusk, settled on the spot (the eases of the sky and the light run over seconds in his game)
 function duskSettle() {
   const st = window.__lp.state;
+  if (typeof waterClock !== "undefined") waterClock = 40;   // the sea, and the look's boats on it, at the same moment in every picture
   if (typeof LOOK !== "undefined" && LOOK.isNew) {
     st.nightF = typeof lookDuskF === "function" ? lookDuskF() : 0.5; st.rainF = 0; st.snowF = 0;
     stars.material.opacity = Math.max(st.spaceF, lookDuskStars(st.nightF));

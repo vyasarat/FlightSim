@@ -4270,21 +4270,22 @@ const TUNE = {
     fog: { near: 220, far: 2300, warm: 0.75, h: 0.10 },
     cirrus: 0xff8a6a, cirrusOpacity: 0.9,   // the high cloud, lit from under by the afterglow
     // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
-    water: { deep: 0x1b1f4a, shallow: 0x3a4a78, ripple: 0.6, sunPath: 1.0 },
+    // (`mirror`: at dusk the sea mirrors at least this much of the sky whatever the angle: a sheet of the sky's own colour)
+    water: { deep: 0x1b1f4a, shallow: 0x3a4a78, ripple: 0.4, mirror: 0.42 },
     // the lamps (lookDuskGlows): no smaller on the screen than minPx, no bigger than maxPx
-    glow: { minPx: 2.5, maxPx: 70 },
+    glow: { minPx: 4, maxPx: 90 },
     // the city's street lamps: the glow at the lamp's head (colour, size in m, height) and the pool at its foot
     // (lookDuskStreetLamps) one every `every` m, `inset` m outside the carriageway, `clear` m short of a road's ends; the post
     // (`h` tall, `post` thick, an `arm` over the road); the glow at its head and the pool of light at its foot
     // (`far`, `postFar`: the lamps and the posts are drawn from within this of the city)
     street: { every: 22, inset: 1.4, clear: 13, h: 7.2, post: 0.24, arm: 2.4, lift: 0.1, iron: 0x2e3038, head: 0xffe2b0,
-              lamp: 0xffc070, lampSize: 5.0, pool: 0xa8642a, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500 },
+              lamp: 0xffc070, lampSize: 7.0, pool: 0xa8642a, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500 },
     // the runways: the edge lamps' glow, the centreline's, the thresholds' green and the approach lights' (colour,
     // size in m); a centreline lamp every `centreEvery` m; `approachN` approach lamps `approachEvery` m apart with a
     // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
-    runway: { edge: 0xffe2a8, edgeSize: 7, centre: 0xfff4dc, centreSize: 3.2, centreEvery: 25, threshold: 0x58ff9a, thresholdSize: 5,
-              approach: 0xfff0d0, approachSize: 4.5, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x23262f,
-              taxi: 0x3f78ff, taxiSize: 3.0, taxiEvery: 30 },   // the taxiway's blue edge lamps
+    runway: { edge: 0xffe2a8, edgeSize: 11, centre: 0xfff4dc, centreSize: 5, centreEvery: 25, threshold: 0x58ff9a, thresholdSize: 8,
+              approach: 0xfff0d0, approachSize: 8, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x23262f,
+              taxi: 0x3f78ff, taxiSize: 5.5, taxiEvery: 30 },   // the taxiway's blue edge lamps
     // the bridges (lookDuskBridges): stone and its lighter courses; the cables' colour and thickness (m), the main
     // span's lowest point over the deck (`sag`), `segs` straight pieces a cable, a suspender every `hangEvery` m; the
     // string courses' heights up a leg; the arch under the portal [depth at its point, at the legs, the curve] in
@@ -4292,8 +4293,18 @@ const TUNE = {
     // (colour, size in m, spacing) along the cables and the deck; the beacon on each leg
     bridge: { stone: 0x5a4e52, stoneLight: 0x74666a, cableCol: 0x2c2a34, cable: 1.1, sag: 5, segs: 62, hanger: 0.35, hangEvery: 12,
               courses: [0.3, 0.62], arch: [2.5, 20, 1.7], archSteps: 12, pierDown: 12, pierFoot: 1.0, girder: 2.6,
-              lamp: 0xffe6b0, lampSize: 3.0, lampEvery: 11, deckLamp: 0xffb060, deckLampSize: 5.5, deckLampEvery: 36,
-              beacon: 0xff4030, beaconSize: 7 },
+              lamp: 0xffe6b0, lampSize: 5.5, lampEvery: 11, deckLamp: 0xffb060, deckLampSize: 8, deckLampEvery: 36,
+              beacon: 0xff4030, beaconSize: 10 },
+    // two boats on New York's harbour (lookDuskBoats): kind 0 the ferry, 1 the tug; each on an ellipse (centre x z,
+    // radii x z) at `v` m/s from `phase`; `draft`: the water under the whole loop is at least this deep; `far`: drawn
+    // from within this. Their wakes in the sea's shader: from `from` m astern over `len` m, `width` at the stern
+    // widening by `spread` a metre; `dark` of the way to `zenith` times the sky's top colour; `core`: the churned middle.
+    boats: { draft: 0.4, bob: 0.1, far: 1700,
+             wake: { from: 9, len: 260, width: 3.6, spread: 0.34, dark: 0.92, zenith: 0.4, core: 0.8 },
+             paint: { hull: 0x1e2233, trim: 0x8a8480, house: 0xcfc8ba, funnel: 0xc4552c, tug: 0x4a2a2c,
+                      window: 0xffd590, mast: 0xfff4e0, port: 0xff3a30, starboard: 0x40ff80, work: 0xffc070 },
+             list: [{ kind: 0, c: [-650, 4665], r: [112, 34], v: 5, phase: 1.97, scale: 1.5 },
+                    { kind: 1, c: [-582, 4700], r: [85, 30], v: 7.5, phase: 4.3, scale: 1.6 }] },
     veh: { lift: 0.38 },                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
     // lights by the floor -- `floors` of them on, a lit floor `floorOn` of its bays, a dark one `floorOff`; `shop` the
