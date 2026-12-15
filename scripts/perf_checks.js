@@ -89,14 +89,44 @@ module.exports = async function perfChecks({ newPage, check }) {
       setWins(true); settlePerf();
       const stats = PERF.stats();
       const on = draw();
+      // THE TWO BLOCKS OF THE FIRST v263: every original a batch stands for is (a) hit by an ordinary Raycaster, the
+      // game's kind (heli.js, marsbase.js, car.js: its default layers), exactly as with the wins off, and (b) cloned
+      // into a mesh the camera draws (a dropped booster is a clone of a live part)
+      const probe = () => {
+        const ray = new THREE.Raycaster(), c = new THREE.Vector3(), from = new THREE.Vector3(), dir = new THREE.Vector3();
+        const P = { n: 0, hit: 0, cloneSeen: 0, cloneDeep: 0, first: [] };
+        const cam = L.camera;
+        for (const b of batches0) for (const s of b.srcs) {
+          const o = s.o;
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
+          from.copy(c); from.y += 500; dir.set(0, -1, 0);
+          ray.set(from, dir);
+          const h = ray.intersectObject(o, false);
+          P.n++; if (h.length) P.hit++;
+          P.first.push(h.length ? +h[0].distance.toFixed(3) : -1);
+          const k = perfQ(() => o.clone(false));
+          if (k.layers.test(cam.layers) && k.layers.mask === 1 && !(k.layers && k.layers.__ph)) P.cloneSeen++;
+          if (o === b.srcs[0].o && o.parent && o.parent !== L.scene && o.parent.children.length <= 200) { const g = perfQ(() => o.parent.clone(true)); let ok = true; g.traverse(q => { if (!q.layers.test(cam.layers)) ok = false; }); if (ok) P.cloneDeep++; } else P.cloneDeep++;
+        }
+        return P;
+      };
+      const perfQ = fn => { const R0 = Math.random; let sd = 12345; Math.random = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; }; try { return fn(); } finally { Math.random = R0; } };
+      const batches0 = PERF.batches().slice().map(b => ({ srcs: b.srcs.slice(0, 6) }));
+      const pOn = probe();
+      const batchedThen = batches0.every(b => b.srcs.every(s => !!s.o.__pb));
+      const idleOutside = PERF.drawing() === false;
       setWins(false);
+      const pOff = probe();
+      let rayDiffer = 0; for (let i = 0; i < pOn.first.length; i++) if (pOn.first[i] !== pOff.first[i]) rayDiffer++;
+      const pick = { n: pOn.n, hitOn: pOn.hit, hitOff: pOff.hit, rayDiffer, cloneSeen: pOn.cloneSeen, cloneDeep: pOn.cloneDeep, cloneDeepOff: pOff.cloneDeep, batchedThen, idleOutside };
       const off = draw();
       const offStats = PERF.stats();
       // every original is drawable again: on the camera's layer, none left on the hidden one
-      let stuck = 0; L.scene.traverse(o => { if (o.layers.mask === PERF.HIDE) stuck++; });
+      let stuck = 0; L.scene.traverse(o => { if (PERF.hidden(o)) stuck++; });
       setWins(true); settlePerf();
       const on2 = draw();
-      out.places[name] = { pngOn: png(on.px), pngOff: png(off.px), on: on.calls, off: off.calls, trisOn: on.tris, trisOff: off.tris, d: diff(on.px, off.px), d2: diff(on2.px, on.px), stats, offBatches: offStats.batches, stuck, on2: on2.calls };
+      out.places[name] = { pngOn: png(on.px), pngOff: png(off.px), on: on.calls, off: off.calls, trisOn: on.tris, trisOff: off.tris, d: diff(on.px, off.px), d2: diff(on2.px, on.px), stats, offBatches: offStats.batches, stuck, on2: on2.calls, pick };
     }
     // a batch the game disturbs is gone before the next draw, and the frame is the frame without the wins
     {
@@ -106,11 +136,11 @@ module.exports = async function perfChecks({ newPage, check }) {
       if (B) {
         const victim = B.srcs[0].o, other = B.srcs[1].o, n0 = PERF.batches().length;
         D.srcs = B.srcs.length;
-        D.hiddenLayer = victim.layers.mask === PERF.HIDE && victim.visible === true;
+        D.hiddenLayer = PERF.hidden(victim) && victim.layers.mask === 1 && victim.visible === true;
         victim.visible = false;                       // a bang hides a piece (collision.js)
         const a = draw();
         D.gone = !PERF.batches().includes(B) && !B.mesh.parent;
-        D.othersBack = other.layers.mask === 1 && victim.layers.mask === 1;
+        D.othersBack = other.layers.mask === 1 && victim.layers.mask === 1 && !PERF.hidden(other) && !PERF.hidden(victim);
         setWins(false); const ref = draw();
         D.d = diff(a.px, ref.px); out.dPngOn = png(a.px); out.dPngOff = png(ref.px);
         victim.visible = true;                        // ... and it reassembles
@@ -203,10 +233,14 @@ module.exports = async function perfChecks({ newPage, check }) {
     names.every(n => res.places[n].on <= res.places[n].off) && ["bench10", "takeoff", "approach"].every(n => res.places[n].on < res.places[n].off * 0.9), names.map(n => `${n} ${res.places[n].on}/${res.places[n].off}`).join(", "));
   check("perf: the draw calls of a frame with the wins on stay at or under their pins (measured at v263 + " + Math.round((PIN_MARGIN - 1) * 100) + "%): the count cannot creep back",
     names.every(n => PIN[n] > 0 && res.places[n].on <= Math.ceil(PIN[n] * PIN_MARGIN)), names.map(n => `${n} ${res.places[n].on} (pin ${PIN[n]})`).join(", "));
+  check("perf: a Raycaster of the game's kind hits every original a batch stands for, at the same distance as with the wins off (the helicopter's pick, the Mars drone's pick, the car's tap), hundreds of them at every place",
+    names.every(n => { const p = res.places[n].pick; return p.n > 200 && p.batchedThen && p.idleOutside && p.hitOn === p.hitOff && p.hitOn > p.n * 0.5 && p.rayDiffer === 0; }), names.map(n => { const p = res.places[n].pick; return `${n} ${p.hitOn}/${p.hitOff} of ${p.n}, ${p.rayDiffer} differ`; }).join(", "));
+  check("perf: a clone of an original a batch stands for, and a deep clone of its parent (as many of them as with the wins off), is a mesh the camera draws (a dropped booster, a stage, a fairing half are clones of live parts): its layers are the camera's",
+    names.every(n => { const p = res.places[n].pick; return p.n > 200 && p.cloneSeen === p.n && p.cloneDeep === p.cloneDeepOff && p.cloneDeep > p.n * 0.9; }), names.map(n => { const p = res.places[n].pick; return `${n} ${p.cloneSeen} of ${p.n}, deep ${p.cloneDeep} (wins off ${p.cloneDeepOff})`; }).join(", "));
   check("perf: switched off, no batch is left and no original is left on the hidden layer",
     names.every(n => res.places[n].offBatches === 0 && res.places[n].stuck === 0), names.map(n => `${n} ${res.places[n].offBatches}/${res.places[n].stuck}`).join(", "));
-  check("perf: a batch stands where its originals stand -- hundreds of batches of over a thousand meshes at every place, and left to itself (no flush) the game forms them within 600 drawn frames of standing on the runway",
-    names.every(n => res.places[n].stats.batches > 150 && res.places[n].stats.sources > 800) && res.natural.batches > 150 && res.natural.frames < 600, JSON.stringify(res.natural));
+  check("perf: a batch stands where its originals stand -- hundreds of batches of many hundreds of shown meshes at every place, and left to itself (no flush) the game forms them within 600 drawn frames of standing on the runway",
+    names.every(n => res.places[n].stats.batches > 150 && res.places[n].stats.sources > 600) && res.natural.batches > 150 && res.natural.frames < 600, JSON.stringify(res.natural));
   const D = res.disturb;
   check("perf: a piece of a batch hidden (a bang) dissolves its batch before the next draw -- the others are back on the camera's layer and the frame is the frame without the wins; reassembled, the rest re-form without it; a piece moved, the same",
     D.had && D.hiddenLayer && D.gone && D.othersBack && D.d.mean <= TOL.mean && D.victimOut && D.d2.mean <= TOL.mean && D.moveGone && D.d3.mean <= TOL.mean, JSON.stringify(D));

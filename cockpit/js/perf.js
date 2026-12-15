@@ -15,11 +15,17 @@
 //    and are shown, as far as the thing in the scene they belong to: a parked aeroplane's parts join the airfield's;
 //    such a group is watched like an original, and one that moves or hides is never reached through again.
 //    The originals stay exactly where they are in the scene graph, with their `visible`, their userData and their
-//    place in solids.js, the explosions and every list that holds them: they are only moved to a layer no camera draws
-//    (TUNE.perf.layer). Nothing asks a layer (race.js's cull writes it: such a mesh is never batched for long, below).
+//    place in solids.js, the explosions and every list that holds them. HOW AN ORIGINAL IS NOT DRAWN: its `layers`
+//    object is swapped for one with the same mask (1) whose `test()` says no only WHILE THE SCENE IS BEING DRAWN
+//    (between scene.onBeforeRender and scene.onAfterRender). So everything else that asks is answered as before:
+//    a Raycaster (heli.js's pick, marsbase.js's drone pick, car.js's tap: they run in the update, never in a draw)
+//    hits it, and a clone of it (a dropped booster, a stage, a fairing half: Object3D.copy copies the MASK, which is
+//    1) is an ordinary drawn mesh. (The first v263 moved the original to another layer: clones were born invisible
+//    and picks went through. The law-reviewer's two blocks; perf_checks holds both now.) A writer of layers
+//    (race.js's cull, look.js's back layer) changes the mask: the batch dissolves that frame and the mask is kept.
 //    - EVERY RENDER, before it draws (scene.onBeforeRender), each batch checks each of its originals: same parent,
-//      visible, same material, same geometry (and its version), same shadow flags, same position / rotation / scale,
-//      still on the hidden layer. One difference -- a bang hid it, a door moved, a lamp blinked, a truck drove off --
+//      visible, same material, same geometry (every attribute's version, the draw range), same shadow flags, no render
+//      hook, same position / rotation / scale, its layers untouched. One difference -- a bang hid it, a door moved, a lamp blinked, a truck drove off --
 //      and the batch is dissolved IN THAT FRAME, before the draw: the originals are drawn as they always were. The one
 //      that changed is never batched again; the rest re-form after `cooldownFrames`.
 //    - a batch is drawn exactly when its originals would be: its `visible` is its parent's chain to the scene, asked
@@ -53,7 +59,17 @@
 //   two frames pixel for pixel, asks the solids both ways, and pins the draw counts.
 // - Every number is TUNE.perf.
 const PERF = (() => {
-  const T = TUNE.perf, HIDE = 1 << T.layer;
+  const T = TUNE.perf;
+  // an original's stand-in layers (above): mask 1, and no to every test while the scene is being drawn
+  let drawing = false;
+  function hideTest(l) { return !drawing && (this.mask & l.mask) !== 0; }
+  function hideLayers() { const l = new THREE.Layers(); l.test = hideTest; l.__ph = true; return l; }
+  // a geometry as it stood: every attribute's version, the index's, the number of attributes, the draw range
+  function geoVer(g) {
+    let v = g.index ? g.index.version : 0, n = 0;
+    for (const k in g.attributes) { v += g.attributes[k].version; n++; }
+    return v + n * 1e9 + (g.drawRange.start !== 0 || g.drawRange.count !== Infinity ? 0.5 : 0);
+  }
   const S = { frame: 0, batchOn: !!(T.on && T.batch), batches: [], cool: new Map(), tick: -1, fresh: false, built: 0, dissolved: 0, root: null,
     stack: [], groups: null, conts: null, queue: [], passes: 0 };
   let seed = T.seed;
@@ -145,7 +161,7 @@ const PERF = (() => {
       }
       at += cnt;
       const s = new Float64Array(10); snap(o, s);
-      srcs.push({ o, geo: g, ver: g.attributes.position.version, s, parent: o.parent });
+      srcs.push({ o, geo: g, ver: geoVer(g), s, parent: o.parent, real: o.layers, hide: null });
     }
     const b = perfQuiet(() => {
       const geo = new THREE.BufferGeometry();
@@ -157,7 +173,7 @@ const PERF = (() => {
       mesh.userData.noSolid = true; mesh.userData.noShatter = true; mesh.userData.perfBatch = true;
       return { key, mesh, mat, away: 0, parent: cont, nodes, at: new THREE.Matrix4().makeTranslation(ox, oy, oz), srcs, cast: first.castShadow, recv: first.receiveShadow, cull: first.frustumCulled, obc: mat.onBeforeCompile };
     });
-    for (const s of srcs) { s.o.layers.mask = HIDE; s.o.__pb = b; }
+    for (const s of srcs) { s.hide = hideLayers(); s.o.layers = s.hide; s.o.__pb = b; }
     place(b);
     S.root.add(b.mesh);
     S.batches.push(b);
@@ -165,7 +181,8 @@ const PERF = (() => {
     return true;
   }
   function dissolve(b) {
-    for (const s of b.srcs) { if (s.o.layers.mask === HIDE) s.o.layers.mask = 1; s.o.__pb = null; }
+    // (its own layers back; a mask the game wrote meanwhile is kept)
+    for (const s of b.srcs) { const o = s.o; if (o.layers === s.hide) { s.real.mask = s.hide.mask; o.layers = s.real; } o.__pb = null; }
     S.root.remove(b.mesh);
     b.mesh.geometry.dispose();
     S.cool.set(b.key, S.frame + T.cooldownFrames);
@@ -184,7 +201,7 @@ const PERF = (() => {
     let gone = 0;
     for (let i = 0; i < B.length; i++) {
       const b = B[i], m = b.mat;
-      let ok = !m.transparent && m.depthWrite && m.depthTest && m.opacity === 1 && m.visible && m.onBeforeCompile === b.obc;
+      let ok = !m.transparent && m.depthWrite && m.depthTest && m.opacity === 1 && m.visible && m.onBeforeCompile === b.obc && !(m.userData && m.userData.art);
       if (!ok) m.__pbNo = true;
       else for (let j = 0, L = b.nodes; j < L.length; j++) {
         const n = L[j], o = n.o;   // a still group between the batch's parent and a mesh of it: moved, hidden or re-hung, it is never reached through again
@@ -192,8 +209,8 @@ const PERF = (() => {
       }
       if (ok) for (let j = 0, L = b.srcs; j < L.length; j++) {
         const s = L[j], o = s.o, t = s.s, p = o.position, q = o.quaternion, c = o.scale;
-        if (o.parent !== s.parent || o.visible !== true || o.material !== m || o.geometry !== s.geo || o.layers.mask !== HIDE || o.castShadow !== b.cast
-          || o.receiveShadow !== b.recv || o.frustumCulled !== b.cull || o.renderOrder !== 0 || s.geo.attributes.position === undefined || s.geo.attributes.position.version !== s.ver
+        if (o.parent !== s.parent || o.visible !== true || o.material !== m || o.geometry !== s.geo || o.layers !== s.hide || s.hide.mask !== 1 || o.castShadow !== b.cast
+          || o.receiveShadow !== b.recv || o.frustumCulled !== b.cull || o.renderOrder !== 0 || geoVer(s.geo) !== s.ver || own(o, "onBeforeRender") || own(o, "onAfterRender")
           || t[0] !== p.x || t[1] !== p.y || t[2] !== p.z || t[3] !== q._x || t[4] !== q._y || t[5] !== q._z || t[6] !== q._w || t[7] !== c.x || t[8] !== c.y || t[9] !== c.z) {
           o.__pbNo = true; ok = false;   // (every one that changed, not just the first: none of them is batched again)
         }
@@ -212,7 +229,7 @@ const PERF = (() => {
     const groups = S.groups, conts = S.conts;
     while (st.length && budget-- > 0) {
       const cont = st.pop(), o = st.pop();
-      if (o === S.root) continue;
+      if (o === S.root || !o.visible) continue;   // (a hidden thing and everything in it: nothing to gain, left alone)
       let still = false;
       if (o !== scene) {
         let c = o.__pc;
@@ -224,7 +241,7 @@ const PERF = (() => {
           if (sig && relTo(o, cont) && m4.determinant() > 0) {
             const e = m4.elements;
             o.__px = e[12]; o.__py = e[13]; o.__pz = e[14];   // its place in the container's space
-            const key = cont.id + "|" + o.material.id + "|" + sig + (o.castShadow ? "c" : "") + (o.receiveShadow ? "r" : "") + (o.frustumCulled ? "" : "n");
+            const key = cont.id + "|" + o.material.id + "|" + sig + "|" + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + (o.frustumCulled ? 1 : 0);
             const g = groups.get(key);
             if (g) g.push(o); else { groups.set(key, [o]); conts.set(key, cont); }
           }
@@ -263,6 +280,7 @@ const PERF = (() => {
     }
   }
   function sync() {
+    drawing = false;
     S.frame++;
     S.fresh = frameCount !== S.tick; S.tick = frameCount;
     S.root.visible = true;   // (the dock's "hide the world below" walks the scene's children: the batches answer to their parents, never to it)
@@ -280,11 +298,18 @@ const PERF = (() => {
   // scene keeps whatever is set there and this runs after it
   perfQuiet(() => { S.root = new THREE.Group(); S.root.name = "perfBatches"; S.root.matrixAutoUpdate = false; S.root.userData.noSolid = true; scene.add(S.root); });
   let inner = own(scene, "onBeforeRender") ? scene.onBeforeRender : null;
-  const hook = function (r, sc, cam, rt) { if (inner) inner.call(this, r, sc, cam, rt); sync(); };
+  // (`drawing` is true from here to the scene's onAfterRender, and at no other time; a draw that threw leaves it true
+  // only until the next draw)
+  const hook = function (r, sc, cam, rt) { if (inner) inner.call(this, r, sc, cam, rt); sync(); drawing = true; };
   Object.defineProperty(scene, "onBeforeRender", { configurable: true, enumerable: true, get() { return hook; }, set(f) { inner = f; } });
+  let innerAfter = own(scene, "onAfterRender") ? scene.onAfterRender : null;
+  const hookAfter = function (r, sc, cam) { drawing = false; if (innerAfter) innerAfter.call(this, r, sc, cam); };
+  Object.defineProperty(scene, "onAfterRender", { configurable: true, enumerable: true, get() { return hookAfter; }, set(f) { innerAfter = f; } });
 
   return {
-    HIDE,
+    hidden: o => !!(o.layers && o.layers.__ph),   // is this an original a batch stands for
+    idle() { drawing = false; },
+    drawing: () => drawing,
     wins: [
       { id: "batch", name: "draw-count cuts (still meshes merged)", info: "still meshes on one parent with one material: one draw", set(on) { batchSet(on); if (on) PERF.flush(); } },
       { id: "walk", name: "crash warning in one walk", info: "the solids asked once a frame for his path ahead, not five times", set(on) { crashWarnEach = !on; } },

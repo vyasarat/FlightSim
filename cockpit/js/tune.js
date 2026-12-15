@@ -4260,10 +4260,10 @@ const TUNE = {
   // material are drawn as one (after `stableFrames` renders without moving; at least `minBatch` of them; the meshes
   // within `cell` metres of the first; at most `maxBuild` batches made per render; a batch the game disturbed re-forms
   // after `cooldownFrames`; one whose parent has been out of the scene `awayFrames` renders is dropped); the originals
-  // wait on `layer`, which no camera draws. The scene is looked over `scanStep` objects a render. `seed`: the private
+  // stay where they are and say no to the draw alone. The scene is looked over `scanStep` objects a render. `seed`: the private
   // stream its three.js objects draw. `warnOneWalk`: the crash warning's "structure ahead" asks the registry once for
   // its five points, not five times (flight.js).
-  perf: { on: true, batch: true, warnOneWalk: true, layer: 30, cell: 1024, stableFrames: 90, minBatch: 2, maxBuild: 8, cooldownFrames: 600, awayFrames: 120, scanStep: 120, seed: 0x9E3779B1 },
+  perf: { on: true, batch: true, warnOneWalk: true, cell: 1024, stableFrames: 90, minBatch: 2, maxBuild: 8, cooldownFrames: 600, awayFrames: 120, scanStep: 120, seed: 0x9E3779B1 },
 
   // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
   // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).

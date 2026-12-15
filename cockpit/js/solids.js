@@ -326,7 +326,7 @@ function solidQuery(x, y, z, r, cls, baseY, skip, flat) {
     // (v263) solidTest's own first question, asked first: of ten thousand records all but a few are nowhere near, and
     // each used to be asked its class and whether it is hidden before its box. The same answer: the tests below it
     // change nothing, and solidTest would have said null.
-    const ex = b.hw + r, ez = b.hd + r;
+    const rr = b.pad ? Math.max(0.3, r + b.pad) : r, ex = b.hw + rr, ez = b.hd + rr;   // (solidTest's own radius: a record's pad)
     if (!(x > b.x - ex && x < b.x + ex && z > b.z - ez && z < b.z + ez)) return;
     if (!solidBlocks(b, cls)) return;
     if (isSolidHidden(b)) return;
