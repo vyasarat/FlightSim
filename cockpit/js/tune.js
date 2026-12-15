@@ -4332,7 +4332,7 @@ const TUNE = {
              shopEvery: 9, shopOut: 2.4, shopY: 0.9, shop: 0x8c7658, shopCoolCol: 0x6a7890, shopCool: 0.18, shopSize: 13, door: 0xffe2c0, doorY: 3.1, doorSize: 2.2,
              // the roof's own surface (lookcity.js's shader at dusk): patches `cell` m across, each tone[0] + tone[1] x its hash;
              // this share of patches a lit skylight; on this share of buildings, beds of planting
-             cell: 4.5, tone: [0.6, 0.75], skylightShare: 0.12, skylight: 0xffc47a, skylightGlow: 1.7, bedShare: 0.22, bed: 0x2c4a30,
+             cell: 4.5, tone: [0.5, 0.95], skylightShare: 0.2, skylight: 0xffc47a, skylightGlow: 1.7, bedShare: 0.3, bed: 0x2c4a30,
              // what faces up on a roof is lit by the zenith (`sky` x skyK) and, at a glancing angle toward the afterglow, shines with it
              sky: 0x8a78c8, skyK: 0.55, glance: 0xff9a60, glanceK: 1.1, glanceP: 3 },
     // the land round New York (lookDuskLandLamps): over `box` (x0 z0 x1 z1) a grid of `cell` m; a hamlet is a `hamlet` m
@@ -4375,7 +4375,7 @@ const TUNE = {
     // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his
     // vehicle's own (at least rMin) times `scale`, growing by `grow` a metre of height up to `fade` m; its darkness
     // from op[0] on the ground to op[1] at `fade` m
-    blob: { on: true, solids: true, under: 0.6, runway: 0.3, lift: 0.3, wheels: 0.8, rMin: 3, scale: 1.25, grow: 0.012, fade: 160, op: [0.96, 0.62] },
+    blob: { on: true, solids: true, under: 0.6, runway: 0.3, span: 0.8, lift: 0.3, wheels: 0.8, rMin: 3, scale: 1.25, grow: 0.012, fade: 160, op: [0.96, 0.62] },
     // his own lamps (lookDuskHisLamps): a plane's navigation lights (red left, green right, white tail; `wingY`: how far
     // up its box the wingtips are); a car's headlamps, their pool `throw` m ahead, its tail lamps (colour, size in m)
     his: { nav: { port: 0xff3028, star: 0x30ff70, tail: 0xffffff, tailSize: 0, size: 1.0, wingY: 0.5 },

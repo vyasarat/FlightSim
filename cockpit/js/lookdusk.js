@@ -522,7 +522,13 @@ function lookDuskBlob() {
   const top = K.solids ? lookDuskTop(x, z, g, state.y + K.under) : g, flat = top > g;
   g = top;
   const h = Math.max(0, state.y - g - K.wheels), e = 3;
-  if (wet || flat) B.n.set(0, 1, 0); else B.n.set(terrainEff(x - e, z) - terrainEff(x + e, z), 2 * e, terrainEff(x, z - e) - terrainEff(x, z + e)).normalize();
+  if (wet || flat) B.n.set(0, 1, 0);
+  else {
+    // the ground's tilt, taken across the disc's own width (a bank bends inside 3 m: a disc laid by its middle alone stood 3.8 m clear of it on one side)
+    const q = Math.max(e, B.half * K.span), hW = terrainEff(x - q, z), hE = terrainEff(x + q, z), hN = terrainEff(x, z - q), hS = terrainEff(x, z + q);
+    B.n.set(hW - hE, 2 * q, hN - hS).normalize();
+    if (g === land) g = Math.max(g, Math.min(state.y, (hW + hE + hN + hS) / 4));
+  }
   B.m.position.set(x, g + K.lift, z);
   B.m.quaternion.setFromUnitVectors(B.z, B.n);
   if (B.model !== m || B.key !== state.vehicle) {   // his model's own footprint, measured once per vehicle
