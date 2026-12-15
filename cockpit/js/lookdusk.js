@@ -223,6 +223,12 @@ function lookDuskCityGLSL() {
   }
   wN *= 1.0 - ${f(W.blind[2])} * blind;
   litN *= 1.0 - mull; pane = mix( pane, pane * ${f(W.mullionDark)}, mull * dW );
+  // (round 53) a tower is not one grid of glass from the pavement to the roof: under each floor's glass a dark
+  // spandrel (no light through it, near or far), and most towers' ground floor is a lit lobby, warm and whole
+  float spand = office * step( fv2, ${f(W.spandrel[0])} );
+  litN *= 1.0 - spand * mix( 1.0, ${f(W.spandrel[0])}, lcFar ); pane = mix( pane, pane * ${f(W.spandrel[1])}, spand * nearK * dW );
+  float lobby = office * step( fl, 0.5 ) * step( ${f(1 - W.lobby[0])}, bK );
+  litN = mix( litN, ( 1.0 - mull ) * ( 1.0 - spand * 0.5 ), lobby ); wN = mix( wN, ${c(W.warm)} * ${f(W.lobby[1])}, lobby );
   lit = mix( lit, litN, dW ); lcWin = mix( lcWin, wN, dW ); lcWinE = mix( lcWinE, ${f(W.glow)} * mix( 1.0, ${f(W.inside.glowNear)}, nearK ), dW );
   lcSkyD = mix( lcSkyD, ${f(W.mirror)} * mix( 1.0, ${f(W.towerMirror)}, office ), dW ); lcSkyP = mix( lcSkyP, ${f(W.mirrorPaint)}, dW );
 }`, LC_DUSK_GLASS: `{ sky = lkGlow( sky, rr.xz + an.xz * ${f(W.faceBias)}, max( rr.y, 0.0 ) * ${f(W.mirrorH)}, 1.0 );

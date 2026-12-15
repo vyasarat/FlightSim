@@ -4381,7 +4381,7 @@ const TUNE = {
     his: { nav: { port: 0xff3028, star: 0x30ff70, tail: 0xffffff, tailSize: 0, size: 1.0, wingY: 0.5 },
            car: { head: 0xfff2d0, headSize: 1.5, pool: 0x7a6a48, poolSize: 15, throw: 8, tail: 0xff2010, tailSize: 1.2 } },
     // (lookDuskTrafficStep: each driving car's headlamp glow `y` m up at its nose, the pool `throw` m ahead, the tail's red)
-    traffic: { lamps: 2.4, head: 0xfff0d0, headSize: 6.2, pool: 0x7a6848, poolSize: 19, tail: 0x9c1a14, tailSize: 2.8, y: 0.75, throw: 7 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
+    traffic: { lamps: 2.4, head: 0xfff0d0, headSize: 7.4, pool: 0x8a7858, poolSize: 24, tail: 0x9c1a14, tailSize: 2.8, y: 0.75, throw: 7 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
     // lights by the floor -- `floors` of them on, a lit floor `floorOn` of its bays, a dark one `floorOff`; `shop` the
     // shopfronts; `coolFloors` of the lit office floors are a cool white; `tv_share` of the homes' lit windows are a
@@ -4397,7 +4397,8 @@ const TUNE = {
            // close up: a tower bay's mullion (half-width, in bays of 1.5 m) and transom [height up the floor, half-thickness], how dark;
            // a lit room's brightness from sill to head; a house's blind [share of windows, how far down at most, how much it dims]
            spill: 0x5a3c22, spillH: 6,   // the street lamps' light on the foot of a wall: its colour (times the wall's own) and the height it dies over (m)
-           mullion: 0.035, transom: [0.66, 0.02], mullionDark: 0.4, room: [0.6, 1.12], blind: [0.45, 0.6, 0.5],
+           mullion: 0.035, transom: [0.66, 0.02], mullionDark: 0.4, spandrel: [0.2, 0.5], lobby: [0.7, 1.15],   // spandrel: [the share of a floor under its glass, how dark]; lobby: [the share of towers with a lit ground floor, how bright]
+           room: [0.6, 1.12], blind: [0.45, 0.6, 0.5],
            // the room behind a lit pane, close up: a home's and an office floor's [width, depth] m; how bright the back
            // wall, the dark thing against it, a side wall, the floor, the ceiling [base, its lamp]; `deep`: at the back
            // wall; `curtains` of homes are drawn: [base, fold] brightness, a fold every `fold` m
