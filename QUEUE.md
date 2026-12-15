@@ -446,6 +446,24 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   shared by dusk_checks' parts (a page of New York is half a minute to open, fourteen times); a fast slice for
   look_checks, lookcity_checks and lookmat_checks (none has one: 10 min each in the tier); the shuttle's six modules
   (40 of the 228).
+- **v265 review notes (the dusk's light by place, behind `?look=new`).** BLOCKS GOING LIVE: (1) the land lamps
+  (`lookDuskLandLamps`, lookdusk.js ~1005) are solid posts with no `hwyInCorridor` filter: grid points fall in the
+  motorway's carriageway near (172.9, 3408.7), (266.7, 3733.7), (266.6, 3776.9), (311.4, 3869.9), (333.3, 4007.4);
+  same gap for the city link ramps and the quay posts. Keep every post off every road he can drive, and add a
+  check that drives the motorway and the ramps with a held finger under the switch. (2) the light is z alone
+  (`TUNE.dusk.place.z`): the sky race (z 1300) is at 0.90 of dusk, the lake (z 1800) 0.95, the snow race 0.15,
+  and Mars (z 3200) gets New York's light while the Moon gets day: off Earth nothing of the dusk applies; the
+  mid-country is the parent's call. (3) under `?engine=new` by day there is neither sun shadow nor blob (the
+  shadow patch is r128's): matters only if live moves to r187. Before live too: (4) five solid flood masts on
+  every airfield's apron, California's and London's included, dark by day. (5) the put-back's lift asks every
+  solid everywhere under the switch: a plane made whole in any city can be lifted up to 240 m above today's
+  place; limit it to dusk solids / New York. Eject landings ask no solids. (6) the cull's never list is
+  `targets` only: race rivals and item boxes over New York (beach race, sky race) lose child meshes under 6 px.
+  (7) LM4 passes by construction now; a material without `lkAtmo2` would read the frozen shadow map at dusk.
+  (8) `lookDuskCut` compares z with the last frame updateSky ran: a mode that moves him over 400 m without it
+  cuts. Pictures: (9) the strip's middle frame loses all green under a blue sky; the last frame's far skyline
+  is pale; the river streaks read as dark snakes; a signal disc from the air floats with no head; the
+  airport's gold ring and rainbow go near black; the peach kerb glow. (10) the fast tier is 41.7 min.
 - **v264 review notes (the dusk, behind `?look=new`).** (v265: 1-9 done, see above; 10 open.) BLOCKS GOING LIVE: (1) a ground or water bang
   (`flight.js` ~841 and ~864) puts him back 60 m up without `lookDuskSafe`; beside bridgeNY1 that faces the dusk's
   hanger rods and cable and bangs again inside a second (only the wall bang calls it, `collision.js:112`); DK3b's
