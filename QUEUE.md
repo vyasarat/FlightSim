@@ -155,7 +155,12 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   `?bench=1&look=new` only the dusk row is drawn the look's way (two passes); BASE and the other rows there are one
   plain render of the new look's page, and the page says so. If those rows should be the look's too, the rebuilt
   renderer (log depth OFF) and the bloom pass need the look's draw first. (d) `perf_game_checks` under `?look=new`
-  (`RUN_EXPORT=lookNew`) is run by hand, not by the harness.
+  (`RUN_EXPORT=lookNew`) is run by hand, not by the harness. (e) `gate.js --run` on the whole v264 change took 52
+  minutes on 6 workers, not 20: `dusk_checks` 25.7 (DK6 is new), `bench_checks` 25.5 (a second quick run, on
+  `look=new`), `perf_game_checks` 20.3, `shuttle_rescue_checks` 15.2, `picker_checks` 13.0. Split the first two for
+  the fast tier (`fastSkip`: DK6 upright, the bench's second run) or give them fewer neighbours. (f) DK6, the canyon
+  with the iPad upright and the cull off: one 6x8 pixel patch (447..452, 722..729) differs between the merged and the
+  unmerged frame (30 pixels by more than 40; 0 or 1 in the other nine). Find the mesh.
 - v263 (perf.js; `evidence/perf/profile.md` has the numbers). Open: (a) the merged draws are untested on the r187
   engine (the switch is off; PERF is on); under `?look=new` they are held by `dusk_checks` DK6 since v264. (b) (done,
   v264: a bench run stopped inside the dusk row puts the vehicle back.) (c) Tried and left out: skipping the
