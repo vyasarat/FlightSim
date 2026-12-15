@@ -4322,7 +4322,7 @@ const TUNE = {
     signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
-    veh: { lift: 0.45 },
+    veh: { lift: 0.62 },
     // (lookDuskTrafficStep: each driving car's headlamp glow `y` m up at its nose, the pool `throw` m ahead, the tail's red)
     traffic: { lamps: 2.4, head: 0xfff0d0, headSize: 4.2, pool: 0x6a5a40, poolSize: 13, tail: 0xff2418, tailSize: 3.2, y: 0.75, throw: 7 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
