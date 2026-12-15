@@ -624,4 +624,7 @@ module.exports.dk2b = async ({ newPage, check }) => { const r = await open(newPa
 { const KP = require("./dusk/dusk_keep.js");   // (v266) DK13: the cull never hides a thing of the game's (RUN_EXPORT=dk13)
   module.exports.dk13 = ctx => KP(Object.assign({ J, open, fast: fastSkip("dusk_checks", "DK13 over the sky race and the river, and 45 s of each race (the fast tier: 20 s of the beach race, the approach)", "the never-list is one rule for every owner; the beach race is the one wholly inside the dusk") }, ctx));
   module.exports.parts.push(module.exports.dk13); module.exports.pageFns = module.exports.pageFns.concat(KP.pageFns); }
+{ const HD = require("./dusk/dusk_heads.js");   // (v266) DK14: every head that faces him shows its lamp, green and amber as red (RUN_EXPORT=dk14)
+  module.exports.dk14 = ctx => HD(Object.assign({ J, open, fast: fastSkip("dusk_checks", "DK14 upright (the fast tier: landscape, the stop line and a block back)", "the disc's rule is one shader for every head; the orientation changes its size only") }, ctx));
+  module.exports.parts.push(module.exports.dk14); module.exports.pageFns = module.exports.pageFns.concat(HD.pageFns); }
 module.exports.J = J;

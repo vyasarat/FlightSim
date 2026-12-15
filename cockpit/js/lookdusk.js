@@ -670,16 +670,18 @@ function lookDuskSignalDisc(lw) {
       geo.setAttribute("aCol", new THREE.BufferAttribute(col, 3));
       geo.setAttribute("aN", new THREE.BufferAttribute(new Float32Array(n * 6), 2));
       const mat = new THREE.ShaderMaterial({
-        uniforms: { uSize: { value: 1 }, uH: { value: 768 }, uMin: { value: 0 }, uPush: { value: 0 }, uFar: { value: new THREE.Vector2(1, 2) }, uK: { value: new THREE.Vector2(0.6, 0.3) }, uCone: { value: new THREE.Vector2(0.45, 0.7) }, uA: { value: 1 } },
-        vertexShader: `attribute vec3 aCol; attribute vec2 aN; uniform float uSize, uH, uMin, uPush; uniform vec2 uFar, uCone; varying vec3 vC;
+        uniforms: { uSize: { value: 1 }, uH: { value: 768 }, uMin: { value: 0 }, uPush: { value: 0 }, uFar: { value: new THREE.Vector2(1, 2) }, uK: { value: new THREE.Vector2(0.6, 0.3) }, uCone: { value: new THREE.Vector2(0.45, 0.7) }, uObl: { value: new THREE.Vector3(0.5, 0.1, 0.9) }, uA: { value: 1 } },
+        vertexShader: `attribute vec3 aCol; attribute vec2 aN; uniform float uSize, uH, uMin, uPush; uniform vec2 uFar, uCone; uniform vec3 uObl; varying vec3 vC; varying float vF;
           void main() { vC = aCol; vec4 mv = modelViewMatrix * vec4( position, 1.0 ); float d = length( mv.xyz );
             mv.xyz -= normalize( mv.xyz ) * min( uPush, d * 0.5 );
             gl_Position = projectionMatrix * mv;
             vec3 wp = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
-            float face = dot( aN, aN ) < 0.5 ? 1.0 : smoothstep( uCone.x, uCone.y, dot( normalize( cameraPosition.xz - wp.xz ), aN ) );   // a lamp is seen from its front only: whole within its cone (K.cone, cosines: a kerb lane at the stop line is inside it), nothing edge-on
+            float lkD = dot( aN, aN ) < 0.5 ? 1.0 : dot( normalize( cameraPosition.xz - wp.xz ), aN );
+            float face = smoothstep( uCone.x, uCone.y, lkD );   // (v266) EVERY head whose lens face he can see shows its lamp, whole: gone only edge-on (K.cone) and from behind
+            vF = max( uObl.x, smoothstep( uObl.y, uObl.z, lkD ) );   // seen from the side the disc is narrowed as the lens is (K.oblique: never under this share of its width), never shrunk or dimmed   // a lamp is seen from its front only: whole within its cone (K.cone, cosines: a kerb lane at the stop line is inside it), nothing edge-on
             gl_PointSize = face * max( uSize * projectionMatrix[1][1] * uH * 0.5 / max( -mv.z, 0.01 ), uH * uMin * ( 1.0 - smoothstep( uFar.x, uFar.y, d ) ) ); }`,
-        fragmentShader: `uniform vec2 uK; uniform float uA; varying vec3 vC;
-          void main() { float r = length( gl_PointCoord * 2.0 - 1.0 );
+        fragmentShader: `uniform vec2 uK; uniform float uA; varying vec3 vC; varying float vF;
+          void main() { vec2 lkQ = gl_PointCoord * 2.0 - 1.0; lkQ.x /= vF; float r = length( lkQ );
             float disc = 1.0 - smoothstep( uK.x - 0.06, uK.x, r ), halo = 1.0 - smoothstep( uK.x, 1.0, r );
             float a = max( disc, uK.y * halo * halo ); if ( a < 0.01 ) discard;
             gl_FragColor = vec4( vC, a * uA ); }`,
@@ -708,7 +710,7 @@ function lookDuskSignalDisc(lw) {
   }
   D.m.geometry.attributes.position.needsUpdate = true; D.m.geometry.attributes.aN.needsUpdate = true; D.m.visible = true;
   U.uSize.value = 2 * TUNE.lights.lampR * K.disc / K.edge; U.uH.value = renderer.getDrawingBufferSize(D.v).y; U.uMin.value = K.minPx / K.edge * lerp(K.airMin, 1, S.seat || 0);   // (v266) from the air the disc is its own size, on its head
-  U.uPush.value = K.push; U.uFar.value.set(K.far[0], K.far[1]); U.uK.value.set(K.edge, K.halo); U.uCone.value.set(K.cone[0], K.cone[1]); U.uA.value = t;
+  U.uPush.value = K.push; U.uFar.value.set(K.far[0], K.far[1]); U.uK.value.set(K.edge, K.halo); U.uCone.value.set(K.cone[0], K.cone[1]); U.uObl.value.set(K.oblique, K.obliqueBy[0], K.obliqueBy[1]); U.uA.value = t;
 }
 // what is straight under a point, below `yMax`: the top of the highest solid there (solids.js: a roof, a bridge's deck,
 // a parked car), or `g` (the ground, street or sea) if there is none. Plain and turned boxes; a ramp or a capsule is not asked.
