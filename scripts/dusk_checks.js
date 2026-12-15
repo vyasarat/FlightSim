@@ -224,7 +224,7 @@ async function open(newPage, w, h) {
   await r.page.evaluate(() => window.__lp.api.skipScreens());
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await r.page.waitForFunction(() => typeof lookCity === "undefined" || lookCity.state === "off" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });
-  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo, dkCullPlace].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
+  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo, dkCullPlace, dkBlob].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
   return r;
 }
 
@@ -258,6 +258,44 @@ async function dk6({ newPage, check, beat }) {
   }
 }
 
+// ---- DK7 (v265): the shadow under him -- his height cue near the ground, never a black hole from altitude ----
+function dkBlob() {
+  const out = { alt: {} }, B = () => lookAtmo.blob;
+  const px = () => {
+    const a = lookDrawRead().px; lookAtmo.blobOff = true; let b; try { b = lookDrawRead().px; } finally { lookAtmo.blobOff = false; }
+    let n = 0, s = 0; for (let i = 0; i < b.length; i += 4) { const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); if (d > 24) { n++; s += d; } }
+    lookDrawRead();
+    return { n, mean: n ? Math.round(s / n) : 0, op: +B().m.material.uniforms.uOp.value.toFixed(3), vis: B().m.visible };
+  };
+  // over the runway at these heights (m over the asphalt), the touchdown first
+  for (const alt of [TUNE.gearHeight + 0.05, 3, 6, 12, 27, 46, 110]) { window.__duskAlt = alt; duskView("runwayLow"); duskSettle(); out.alt[alt === TUNE.gearHeight + 0.05 ? 0 : alt] = px(); }
+  window.__duskAlt = 0;
+  for (const v of ["river", "canyon", "roofs"]) { duskView(v); duskSettle(); out[v] = px(); }
+  // on the steepest open land: the whole disc is drawn (as many pixels as with no depth test at all)
+  // (the view is 7 m over the slope, under the plane's own floor: its last frame banged him. Put back 3 m higher and flown on two frames.)
+  { const s = duskView("slope"), st = window.__lp.state; out.slopeAt = s.found || null;
+    if (s.found) { st.exploding = false; st.phase = "AIRBORNE"; st.x = s.found.x; st.z = s.found.z; st.y = s.found.y + 3; st.heading = s.found.hd; st.pitch = 0; st.speed = TUNE.cruiseSpeed; dkPump(2); st.exploding = false; }
+    duskSettle(); }
+  const M = B().m.material; out.offset = M.polygonOffset === true ? [M.polygonOffsetFactor, M.polygonOffsetUnits] : false;
+  { const hid = []; vehicleModel.traverse(o => { if (o.isMesh && o.visible) { o.visible = false; hid.push(o); } });   // (his own plane stands in front of part of it)
+    out.slope = px().n; M.depthTest = false; out.slopeAll = px().n; M.depthTest = true; M.polygonOffset = false; out.slopeNoOffset = px().n; M.polygonOffset = true; TUNE.dusk.blob.lift += 1; out.slopeHigh = px().n; TUNE.dusk.blob.lift -= 1; for (const o of hid) o.visible = true; }
+  out.frameErrors = window.__lp.frameErrors || 0;
+  return out;
+}
+async function dk7({ newPage, check, beat }) {
+  const r = await open(newPage, 1024, 768);
+  const b = await r.page.evaluate(() => dkBlob());
+  await r.ctx.close();
+  const A = b.alt, low = Object.keys(A).map(Number).filter(h => h <= 6), LAND_PX = 150;   // (0: the touchdown itself, his wheels on the asphalt)
+  check(`DK7: the shadow under him is his height cue -- on the runway at touchdown and to 6 m over it the disc is strong (at least 0.85 dark) and big in the picture (at least ${LAND_PX} pixels changed), and still plain at 12 m (at least 0.5)`,
+    low.length >= 3 && low.every(h => A[h].vis && A[h].op >= 0.85 && A[h].n >= LAND_PX) && A[12].op >= 0.5 && A[12].n >= LAND_PX && b.frameErrors === 0, J(b.alt));
+  check("DK7: from altitude it is never a black hole -- darker the lower he is, at most 0.35 at 27 m, at most 0.12 at 46 m, gone by 110 m; over the river, the canyon (some 38 m over its street) and the roofs the same (0.35, 0.2, 0.05)",
+    A[3].op >= A[6].op && A[6].op > A[12].op && A[12].op > A[27].op && A[27].op <= 0.35 && A[46].op <= 0.12 && (!A[110].vis || A[110].op <= 0.02) && b.river.op <= 0.35 && b.canyon.op <= 0.2 && b.roofs.op <= 0.05,
+    J({ alt: Object.fromEntries(Object.entries(A).map(([k, v]) => [k, v.op])), river: b.river, canyon: b.canyon, roofs: b.roofs }));
+  check("DK7: what runs is what is meant -- the disc's material really has its polygon offset (look.js turns every other one off), and on the steepest open land the ground does not cut the disc (it is in the picture, with no fewer pixels than with the offset off, and at least 0.9 of what it has lifted another metre clear of the ground)",
+    b.offset !== false && b.slope > 50 && b.slope >= b.slopeNoOffset && b.slope >= 0.9 * b.slopeHigh, J({ offset: b.offset, slope: b.slope, slopeAll: b.slopeAll, slopeNoOffset: b.slopeNoOffset, slopeHigh: b.slopeHigh, at: b.slopeAt }));
+  beat("DK7");
+}
 // ---- DK2b (v265): the cull runs only where it was judged, never on what he aims at, never on his vehicle ----
 function dkCullPlace() {
   const out = {}, L = window.__lp, st = L.state;
@@ -335,6 +373,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   for (const part of module.exports.parts || []) await part({ newPage, check, beat, open });
   await dk6({ newPage, check, beat });
   await dk5({ newPage, check, beat });
+  await dk7({ newPage, check, beat });
   // ---- DK4: the bench's hook ----
   {
     const r = await open(newPage, 1024, 768);
@@ -354,7 +393,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   }
 };
 module.exports.open = open;
-module.exports.dk5 = dk5; module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
+module.exports.dk5 = dk5; module.exports.dk7 = dk7; module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
 module.exports.dk2b = async ({ newPage, check }) => { const r = await open(newPage, 1024, 768); await dk2b(r.page, check); await r.ctx.close(); };   // (RUN_EXPORT=dk2b)
 { const SOL = require("./dusk/dusk_solids.js"); module.exports.parts = [ctx => SOL(Object.assign({ J,
     // (the fast tier drives one New York street in 8; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)

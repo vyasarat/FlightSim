@@ -643,7 +643,10 @@ function lookDuskBlob() {
         uniforms: { uOp: { value: 0 } },
         vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
         fragmentShader: "uniform float uOp; varying vec2 vUv; void main() { float d = length( vUv - 0.5 ) * 2.0; gl_FragColor = vec4( 0.015, 0.01, 0.04, ( 1.0 - smoothstep( 0.5, 1.0, d ) ) * uOp ); }",
-        transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });   // (the offset: a slope's own curve never cuts the disc)
+        transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffsetFactor: K.offset[0], polygonOffsetUnits: K.offset[1] });
+      // (v265) the offset, so a slope's own curve never cuts the disc -- and REALLY on: look.js answers false for every
+      // material's polygonOffset (an accessor on the prototype); this one material has the property for itself
+      Object.defineProperty(mat, "polygonOffset", { value: true, writable: true, enumerable: true, configurable: true });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
       mesh.renderOrder = 50; mesh.frustumCulled = false; mesh.userData.lookDusk = true;   // (after the sea and the streets, which are drawn late and would paint over it)
       scene.add(mesh);
@@ -681,7 +684,12 @@ function lookDuskBlob() {
   }
   const r = Math.max(K.rMin, B.half) * K.scale * (1 + Math.min(h, K.fade) * K.grow);
   B.m.scale.set(r * 2, r * 2, 1);
-  B.m.material.uniforms.uOp.value = lerp(K.op[0], K.op[1], clamp(h / K.fade, 0, 1));
+  // (v265) HIS HEIGHT CUE, NOT A HOLE IN THE RIVER: as dark as it gets to `strong` m over what is under him (the
+  // landing's last seconds), then dying away by `len` m a time (e) -- a third at 27 m, a tenth at 46 m, not drawn
+  // under `gone`. And it follows the dusk's share of the light (by day the sun's own shadow is his cue).
+  const op = K.op * Math.exp(-Math.max(0, h - K.strong) / K.len) * clamp((state.nightF || 0) * 2, 0, 1);
+  B.m.material.uniforms.uOp.value = op;
+  if (op < K.gone) B.m.visible = false;
 }
 
 // 6d. WHAT FALLS INTO DUSK (see the fog chunk above): tagged once, when the world is built.
