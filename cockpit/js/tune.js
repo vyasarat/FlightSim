@@ -4315,7 +4315,10 @@ const TUNE = {
     bloom: { on: true, down: 4, threshold: [0.5, 0.9], radius: [1, 2.2, 4], strength: 1.15, samples: 4 },
     // New York's roofs (lookDuskRoofs)
     roofs: { beaconFrom: 70, beacon: 0xff3a2a, beaconSize: 7, lampShare: 0.55, lamp: 0xffc98a, lampSize: 4.5,
-             gardenShare: 0.09, garden: 0xffdc9a, gardenSize: 2.4, gardenEvery: 3.2, far: 2400, every: 30 },
+             gardenShare: 0.09, garden: 0xffdc9a, gardenSize: 2.4, gardenEvery: 3.2, far: 2400, every: 30,
+             // the roof's own surface (lookcity.js's shader at dusk): patches `cell` m across, each tone[0] + tone[1] x its hash;
+             // this share of patches a lit skylight; on this share of buildings, beds of planting
+             cell: 4.5, tone: [0.6, 0.75], skylightShare: 0.12, skylight: 0xffc47a, skylightGlow: 1.7, bedShare: 0.22, bed: 0x2c4a30 },
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
     veh: { lift: 0.45 },
     // (lookDuskTrafficStep: each driving car's headlamp glow `y` m up at its nose, the pool `throw` m ahead, the tail's red)

@@ -98,7 +98,7 @@ function lookDuskFog(sf) {
 //    - a wall's lowest storeys are in the street's shade (`canyon`: the share of light at the pavement, the height
 //      over which it comes back): the streets are canyons already in shadow.
 function lookDuskCityGLSL() {
-  const W = TUNE.dusk.win, f = v => (+v).toFixed(4);
+  const W = TUNE.dusk.win, RF = TUNE.dusk.roofs, f = v => (+v).toFixed(4);
   const c = h => { const k = new THREE.Color(h); return `vec3( ${f(k.r)}, ${f(k.g)}, ${f(k.b)} )`; };
   return { LC_DUSK_WINDOWS: `{
   float dW = smoothstep( 0.1, 0.4, artNight ) * ( 1.0 - smoothstep( 0.6, 0.9, artNight ) );
@@ -124,6 +124,18 @@ function lookDuskCityGLSL() {
   float dW2 = smoothstep( 0.1, 0.4, artNight );
   col *= mix( 1.0, mix( ${f(W.canyon[0])}, 1.0, smoothstep( 0.0, ${f(W.canyon[1])}, vLcP.y ) ), dW2 * ( 1.0 - lcGlass ) );
   totalEmissiveRadiance += ${c(W.spill)} * col * exp( -max( vLcP.y, 0.0 ) / ${f(W.spillH)} ) * dW2 * ( 1.0 - lcGlass );
+  // a roof is not a lid (TUNE.dusk.roofs): the felt in patches of its own tone, a lit skylight here and there, and on
+  // some buildings beds of planting: by the world's own grid, gone where a patch is a pixel
+  if ( an.y > 0.7 && vLcP.y > 8.0 ) {
+    vec2 rc = vLcW.xz / ${f(RF.cell)}, ri = floor( rc ), rf = abs( fract( rc ) - 0.5 );
+    float rh = lcHash( vec3( ri, 3.0 ) ), rb = fract( vLcA.w * 7.31 + 0.13 );
+    float rn = dW2 * ( 1.0 - smoothstep( 0.6, 1.6, max( fwidth( rc.x ), fwidth( rc.y ) ) ) );
+    col *= mix( 1.0, ${f(RF.tone[0])} + ${f(RF.tone[1])} * rh, rn );
+    float bed = step( ${f(1 - RF.bedShare)}, rb ) * step( 0.45, fract( rh * 5.1 ) ) * step( rf.x, 0.4 ) * step( rf.y, 0.4 );
+    col = mix( col, ${c(RF.bed)} * ( 0.7 + 0.6 * fract( rh * 11.3 ) ), bed * rn );
+    float skyl = step( ${f(1 - RF.skylightShare)}, rh ) * ( 1.0 - bed ) * step( rf.x, 0.3 ) * step( rf.y, 0.17 );
+    totalEmissiveRadiance += ${c(RF.skylight)} * skyl * rn * ${f(RF.skylightGlow)} * ( 0.5 + 0.5 * fract( rh * 9.7 ) );
+  }
 }
 ` };
 }
