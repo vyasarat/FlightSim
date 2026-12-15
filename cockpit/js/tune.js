@@ -4279,7 +4279,7 @@ const TUNE = {
     // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
     // (`mirror`: at dusk the sea mirrors at least this much of the sky whatever the angle: a sheet of the sky's own colour)
     // (`squeeze`: the mirrored height pulled toward the horizon: the ripple's tilt still finds the band)
-    water: { deep: 0x1b1f4a, shallow: 0x3a4a78, ripple: 0.4, mirror: 0.5, squeeze: 0.45 },
+    water: { deep: 0x1b1f4a, shallow: 0x3a4a78, ripple: 0.4, mirror: 0.62, squeeze: 0.36 },
     // the lamps (lookDuskGlows): no smaller on the screen than minPx, no bigger than maxPx
     glow: { minPx: 4, maxPx: 90 },
     // the city's street lamps: the glow at the lamp's head (colour, size in m, height) and the pool at its foot
