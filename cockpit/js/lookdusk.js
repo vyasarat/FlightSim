@@ -206,6 +206,19 @@ function lookDuskRunways() {
     // the taxiway's edges, blue (landmarks.js: 18 m wide, 900 long, 88 m to the airport's side of the centreline)
     const side = AIRPORTS[a.idx] ? AIRPORTS[a.idx].side : 1;
     for (let z = -450; z <= 450; z += R.taxiEvery) for (const e of [-1, 1]) pts.push([side * 88 + e * 9.8, 0.9, z, R.taxi, R.taxiSize]);
+    // the apron (landmarks.js buildAirport: the slab 70..270 m to the airport's side, the terminal's glass band facing
+    // it at 211 m, the tower's cab at 150 m, 260 m up the field): flood masts along the apron's runway edge (drawn,
+    // air: one merged mesh), each with its lamp and the pool it throws; the terminal's glass lit along its length;
+    // the tower's cab lit all round
+    const A = R.apron, acc = { pos: [], nor: [], col: [] };
+    for (const z of A.masts) {
+      lookDuskBox(acc, 0.5, A.mastH, 0.5, side * A.mastX, A.mastH / 2, z, A.iron);
+      lookDuskBox(acc, 3.2, 0.6, 1.2, side * (A.mastX + 1.2), A.mastH, z, A.iron);
+      pts.push([side * (A.mastX + 1.4), A.mastH - 0.8, z, A.flood, A.floodSize], [side * (A.mastX + 26), 2.0, z, A.pool, A.poolSize]);
+    }
+    for (let z = -105; z <= 105; z += A.hallEvery) pts.push([side * 210.6, 8, z, A.hall, A.hallSize]);
+    for (const [dx, dz] of [[-8, 0], [8, 0], [0, -8], [0, 8]]) pts.push([side * 150 + dx, 45, 260 + dz, A.cab, A.cabSize]);
+    g.add(lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true })));
     lookDuskGlows(g, pts);
   }
 }
@@ -473,6 +486,7 @@ function lookDuskFrame() {
   for (const [o, sph, far] of S.near) o.visible = (o.isPoints ? w > 0.02 : true) && camera.position.distanceTo(sph.center) < sph.radius + far;
   lookDuskBoatsStep(w);
   lookDuskVehicle(w);
+  if (typeof windowMat !== "undefined" && w > 0.02) windowMat.opacity = Math.max(windowMat.opacity, w * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
   if (typeof stars !== "undefined") stars.visible = stars.material.opacity > 0.01;   // (no stars ten minutes after sunset: not drawn)
   if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(w);
 }

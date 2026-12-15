@@ -4284,7 +4284,10 @@ const TUNE = {
     // size in m); a centreline lamp every `centreEvery` m; `approachN` approach lamps `approachEvery` m apart with a
     // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
     runway: { edge: 0xffe2a8, edgeSize: 11, centre: 0xfff4dc, centreSize: 5, centreEvery: 25, threshold: 0x58ff9a, thresholdSize: 8,
-              approach: 0xfff0d0, approachSize: 8, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x23262f,
+              approach: 0xfff0d0, approachSize: 8, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x30343f,
+              // the apron: flood masts at `mastX` m to the airport's side, at these z; lamp, pool; the terminal's lit hall; the tower's cab
+              apron: { mastX: 122, mastH: 22, masts: [-330, -165, 0, 165, 330], iron: 0x3a3d46, flood: 0xfff2d8, floodSize: 15, pool: 0x5a5444, poolSize: 70,
+                       hall: 0xffd9a0, hallSize: 7, hallEvery: 7, cab: 0xc8ffe0, cabSize: 9 },
               taxi: 0x3f78ff, taxiSize: 5.5, taxiEvery: 30 },   // the taxiway's blue edge lamps
     // the bridges (lookDuskBridges): stone and its lighter courses; the cables' colour and thickness (m), the main
     // span's lowest point over the deck (`sag`), `segs` straight pieces a cable, a suspender every `hangEvery` m; the
@@ -4305,6 +4308,7 @@ const TUNE = {
                       window: 0xffd590, mast: 0xfff4e0, port: 0xff3a30, starboard: 0x40ff80, work: 0xffc070 },
              list: [{ kind: 0, c: [-650, 4665], r: [112, 34], v: 5, phase: 1.97, scale: 1.5 },
                     { kind: 1, c: [-582, 4700], r: [85, 30], v: 7.5, phase: 4.3, scale: 1.6 }] },
+    oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
     veh: { lift: 0.38 },
     traffic: { lamps: 2.4 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
