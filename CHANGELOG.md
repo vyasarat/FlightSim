@@ -16,7 +16,7 @@ One thing changes in his game, and it is a fix: **the traffic signals' lenses ar
 in his plane on the runway with no signal near, and three.js sized the lamps' colours for the lamps awake at that
 moment (one); once he drove to a crossing every draw of the lenses read past that buffer and the iPad drew none of
 them (he read the signal by its halo alone). The colours are now sized for every lamp when the signals are built
-(`lights.js`; `lights_police_checks` part 8, red on v263). Nothing else changes without `?look=new`: the shared stream
+(`lights.js`; `lights_police_checks` part 8, red on v263: one colour for 360 lamps). Nothing else changes without `?look=new`: the shared stream
 is SAME and the eight pictures are the same. With the switch, the look is held at dusk, ten minutes after sunset, built from the parent's description of
 the place (`cockpit/js/lookdusk.js`, `TUNE.dusk`). One afterglow band is shared by the sky, the sea's mirror, the
 buildings' glass and the haze, so they agree; the sun, its shadows and most stars are gone. Windows light by the floor
