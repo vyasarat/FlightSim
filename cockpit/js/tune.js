@@ -4349,7 +4349,12 @@ const TUNE = {
            // close up: a tower bay's mullion (half-width, in bays of 1.5 m) and transom [height up the floor, half-thickness], how dark;
            // a lit room's brightness from sill to head; a house's blind [share of windows, how far down at most, how much it dims]
            spill: 0x5a3c22, spillH: 6,   // the street lamps' light on the foot of a wall: its colour (times the wall's own) and the height it dies over (m)
-           mullion: 0.035, transom: [0.66, 0.02], mullionDark: 0.4, room: [0.6, 1.12], blind: [0.45, 0.6, 0.5] },
+           mullion: 0.035, transom: [0.66, 0.02], mullionDark: 0.4, room: [0.6, 1.12], blind: [0.45, 0.6, 0.5],
+           // the room behind a lit pane, close up: a home's and an office floor's [width, depth] m; how bright the back
+           // wall, the dark thing against it, a side wall, the floor, the ceiling [base, its lamp]; `deep`: at the back
+           // wall; `curtains` of homes are drawn: [base, fold] brightness, a fold every `fold` m
+           inside: { home: [3.4, 4.2], office: [24, 12], back: 0.95, thing: 0.5, side: 0.85, floor: 0.58, ceiling: [0.85, 0.7], deep: 0.78,
+                     curtains: 0.3, curtain: [0.72, 0.13], fold: 0.3, glowNear: 1.0, officeFloor: [1.15, -0.3] } },   // glowNear: a near pane glows this share (it is a room now, not a lamp)
   },
   // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
   // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).

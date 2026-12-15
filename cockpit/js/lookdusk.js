@@ -130,9 +130,40 @@ function lookDuskCityGLSL() {
   float nearK = 1.0 - lcFar, fv2 = fract( vLcP.y / 3.5 );
   float mull = office * nearK * max( step( ${f(0.5 - W.mullion)}, abs( fract( dot( vLcP.xz, at ) / 1.5 ) - 0.5 ) ), step( abs( fv2 - ${f(W.transom[0])} ), ${f(W.transom[1])} ) );
   float blind = ( 1.0 - office ) * ( 1.0 - shop ) * nearK * step( 1.0 - ${f(W.blind[1])} * fract( h * 5.3 ), fv2 ) * step( ${f(1 - W.blind[0])}, fract( h * 9.1 ) );
-  wN *= mix( 1.0, mix( ${f(W.room[0])}, ${f(W.room[1])}, smoothstep( 0.25, 0.95, fv2 ) ), nearK ) * ( 1.0 - ${f(W.blind[2])} * blind );
+  // THE ROOM BEHIND A LIT PANE (close up; TUNE.dusk.win.inside): the eye's ray is carried on through the glass into a
+  // box -- a room [width, depth] m, a floor high; an office floor the second pair -- and the pane shows what it hits:
+  // the ceiling with its lamp (seen from the street), the floor (seen from the air), a side wall, or the back wall
+  // with something dark standing against it; dimmer the deeper. A share of homes have their curtains drawn instead:
+  // soft folds, no room. So a lit window is a room and moves as one when he passes, not a flat card.
+  if ( nearK > 0.01 ) {
+    vec3 iV = normalize( vLcW - cameraPosition );
+    float iDu = dot( iV.xz, at ), iDv = iV.y, iDn = max( -dot( iV, an ), 0.03 );
+    float iW = mix( ${f(W.inside.home[0])}, ${f(W.inside.office[0])}, office ), iD = mix( ${f(W.inside.home[1])}, ${f(W.inside.office[1])}, office );
+    float iU = dot( vLcP.xz, at ) / iW + fract( fl * 0.37 + vLcA.w * 3.1 ), iPu = fract( iU ), iCell = floor( iU );
+    float iTu = ( iDu > 0.0 ? 1.0 - iPu : iPu ) * iW / max( abs( iDu ), 1e-3 );
+    float iTv = ( iDv > 0.0 ? 1.0 - fv2 : fv2 ) * 3.5 / max( abs( iDv ), 1e-3 );
+    float iTn = iD / iDn, iT = min( iTn, min( iTu, iTv ) );
+    float iHu = iPu + iDu * iT / iW, iHv = fv2 + iDv * iT / 3.5, iHn = iT * iDn / iD;
+    float iR = lcHash( vec3( iCell, fl, vLcA.w * 29.0 + 1.0 ) );
+    float room;
+    if ( iTn <= min( iTu, iTv ) ) {
+      // the back wall: a dark piece of furniture or a doorway against it, a picture higher up
+      float fx = abs( iHu - ( 0.25 + 0.5 * iR ) );
+      room = ${f(W.inside.back)} * ( 1.0 - ${f(W.inside.thing)} * step( fx, 0.12 + 0.1 * fract( iR * 7.7 ) ) * step( iHv, 0.35 + 0.35 * fract( iR * 3.3 ) ) );
+    } else if ( iTv < iTu ) {
+      // the ceiling, brightest round its lamp (an office's: rows of panels); or the floor
+      float lampD = length( vec2( ( iHu - 0.5 ) * iW, ( iHn - 0.5 ) * iD ) );
+      float ceil = mix( ${f(W.inside.ceiling[0])} + ${f(W.inside.ceiling[1])} * exp( -lampD * 0.9 ), ${f(W.inside.ceiling[0])} + ${f(W.inside.ceiling[1])} * step( 0.5, fract( iHn * iD / 2.4 ) ), office );
+      room = iDv > 0.0 ? ceil : mix( ${f(W.inside.floor)}, ${f(W.inside.officeFloor[0])} + ${f(W.inside.officeFloor[1])} * step( 0.45, fract( iHn * iD / 3.0 ) ) * step( 0.3, fract( iHu * 3.0 ) ), office );   // an office floor from above: lit carpet and rows of desks
+    } else room = ${f(W.inside.side)} * ( 0.8 + 0.4 * iR );
+    room *= mix( 1.0, ${f(W.inside.deep)}, iHn );
+    float drawn = ( 1.0 - office ) * ( 1.0 - shop ) * step( ${f(1 - W.inside.curtains)}, fract( h * 3.3 ) );
+    room = mix( room, ${f(W.inside.curtain[0])} + ${f(W.inside.curtain[1])} * sin( dot( vLcP.xz, at ) * ${f(6.2832 / W.inside.fold)} ), drawn );
+    wN *= mix( 1.0, room, nearK );
+  }
+  wN *= 1.0 - ${f(W.blind[2])} * blind;
   litN *= 1.0 - mull; pane = mix( pane, pane * ${f(W.mullionDark)}, mull * dW );
-  lit = mix( lit, litN, dW ); lcWin = mix( lcWin, wN, dW ); lcWinE = mix( lcWinE, ${f(W.glow)}, dW );
+  lit = mix( lit, litN, dW ); lcWin = mix( lcWin, wN, dW ); lcWinE = mix( lcWinE, ${f(W.glow)} * mix( 1.0, ${f(W.inside.glowNear)}, nearK ), dW );
   lcSkyD = mix( lcSkyD, ${f(W.mirror)} * mix( 1.0, ${f(W.towerMirror)}, office ), dW ); lcSkyP = mix( lcSkyP, ${f(W.mirrorPaint)}, dW );
 }`, LC_DUSK_GLASS: `{ sky = lkGlow( sky, rr.xz + an.xz * ${f(W.faceBias)}, max( rr.y, 0.0 ) * ${f(W.mirrorH)}, 1.0 ); }`, LC_DUSK_WALL: `{
   float dW2 = smoothstep( 0.1, 0.4, artNight );
