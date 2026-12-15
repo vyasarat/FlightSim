@@ -4260,6 +4260,10 @@ const TUNE = {
   // look's nightF; the sky button's night still goes on to night). Everything here is the param's alone.
   dusk: {
     on: true, f: 0.5,
+    // (v265) where the dusk is (lookDuskPlace): New York's share of where he is by z -- 0 up to z[0] (California),
+    // eased to 1 at z[1], 1 to z[2] (New York: its city, harbour and airfield), eased to 0 at z[3] (the crossing; London
+    // beyond). `cut`: moved more than this many m in one frame he was put there: the light is that place's at once.
+    place: { z: [-2600, 2400, 7400, 10600], cut: 400 },
     stars: 0,                             // the stars' share at dusk (ten minutes after sunset there are none yet)
     shadows: false,                       // the sun is down: no hard shadows (the shadow pass is not drawn at all under the param)
     // the afterglow: toward the sun's bearing the horizon is a hot band -- `hot` at the line, `orange` over it, `pink`
@@ -4394,7 +4398,7 @@ const TUNE = {
              ferry: [[-0.8, 5.0, 4.7, -21, 15.2], [5.0, 12.8, 3.3, -7.2, 6.2]], tug: [[-0.6, 2.4, 2.7, -9.8, 7.2], [1.95, 9.1, 1.85, -4.2, 2.1]],
              safeR: 45, safeStep: 15, safeMax: 240,
              safeT: 6, safeGap: 10, safePathR: 14 },   // (v265) the way on from a put-back: clear for safeT s at cruise, a ball of safePathR every safeGap m
-    cull: { on: true, px: 6, far: [250, 1100, 2.2], pxUnlit: 2.5, back: 1.3, glow: 0.3, per: 0.25, rescan: 240, instMoves: 6, instPad: 1.05 },   // pxUnlit: an unlit mesh (a lamp's bulb) under this; an instanced field outside the picture is not drawn (instPad: its sphere, padded), one that has moved more than instMoves times is left alone
+    cull: { on: true, px: 6, far: [250, 1100, 2.2], pxUnlit: 2.5, back: 1.3, glow: 0.3, per: 0.25, rescan: 240, instMoves: 6, instPad: 1.05, aimR: 1800 },   // pxUnlit: an unlit mesh (a lamp's bulb) under this; an instanced field outside the picture is not drawn (instPad: its sphere, padded), one that has moved more than instMoves times is left alone
     pixelRatio: 2,                        // sharper for free (the parent: pixels are nearly free on his iPad): the cap under the param (TUNE.maxPixelRatio by day)
     veh: { lift: 0.84 },
     // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his

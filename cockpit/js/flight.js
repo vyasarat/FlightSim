@@ -317,7 +317,8 @@ function updateSky(dt) {
   const k = Math.min(1, 0.6 * dt);
   state.rainF += ((mode === 1 ? 1 : 0) - state.rainF) * k;
   state.snowF += ((mode === 2 ? 1 : 0) - state.snowF) * k;
-  state.nightF += ((mode === 3 ? 1 : LOOK.isNew ? lookDuskF() : 0) - state.nightF) * k;   // (v263) ?look=new: held at dusk (lookdusk.js)
+  state.nightF += ((mode === 3 ? 1 : LOOK.isNew ? lookDuskF() : 0) - state.nightF) * k;   // (v263) ?look=new: the place's light (lookdusk.js: dusk over New York)
+  if (LOOK.isNew) lookDuskCut(mode, dt);   // (v265) put somewhere else, he finds that place's light there already
   const sf = state.spaceF;
   const mood = SKY_MOODS[mode] || SKY_MOODS[0];
   const w = Math.max(state.rainF, state.snowF, state.nightF);   // weight of the non-sun mood

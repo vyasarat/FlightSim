@@ -224,7 +224,7 @@ async function open(newPage, w, h) {
   await r.page.evaluate(() => window.__lp.api.skipScreens());
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await r.page.waitForFunction(() => typeof lookCity === "undefined" || lookCity.state === "off" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });
-  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
+  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo, dkCullPlace].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
   return r;
 }
 
@@ -258,6 +258,58 @@ async function dk6({ newPage, check, beat }) {
   }
 }
 
+// ---- DK2b (v265): the cull runs only where it was judged, never on what he aims at, never on his vehicle ----
+function dkCullPlace() {
+  const out = {}, L = window.__lp, st = L.state;
+  duskView("river"); duskSettle(); lookDuskCull(true); lookDuskCull(true);
+  let C = lookAtmo.cull;
+  out.ny = C.off.size;
+  const T = new Set(); for (const t of targets) if (t.mesh) t.mesh.traverse(o => T.add(o));
+  { const v = new THREE.Vector3(), R = TUNE.dusk.cull.aimR; let near = 0, hid = 0;
+    for (const o of T) { if (!o.isMesh || !o.geometry) continue; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (v.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(camera.position) < R - 5) { near++; if (C.off.has(o)) hid++; } }
+    out.targets = T.size; out.targetsNear = near; out.targetsHidden = hid; }
+  // a thing the cull already holds too small becomes his vehicle: out of the cull on the very next frame
+  const g = new THREE.Group(), tiny = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.04), new THREE.MeshStandardMaterial({ color: 0x808080 }));
+  g.add(tiny); const f = new THREE.Vector3(); camera.getWorldDirection(f); g.position.copy(camera.position).addScaledVector(f, 15); scene.add(g); g.updateMatrixWorld(true);
+  lookDuskCull(true); lookDuskCull(true);
+  out.tinyCulled = lookAtmo.cull.off.has(tiny);
+  const keep = vehicleModel; vehicleModel = g;
+  lookDuskCull(false);
+  out.tinyHisNext = lookAtmo.cull.off.has(tiny);
+  vehicleModel = keep; scene.remove(g); lookDuskCull(true);
+  // the places it was never judged in
+  const at = (z, y, sp) => {
+    st.phase = "AIRBORNE"; st.x = 0; st.z = z; st.y = y; st.exploding = false; dkPump(3); duskSettle();
+    if (sp) { st.spaceF = sp; lookDuskCull(false); lookDuskCull(true); } else { lookDuskCull(true); lookDuskCull(true); }
+    const n = lookAtmo.cull.off.size; if (sp) st.spaceF = 0; return n;
+  };
+  out.london = at(TUNE.london.airport.cz + 600, 260);
+  out.california = at(-TUNE.routeLength / 2 + 700, 260);
+  out.space = at(4800, 260, 1);
+  out.nyAgain = at(4850, 80);
+  out.frameErrors = L.frameErrors || 0;
+  return out;
+}
+async function dk2b(page, check) {
+  const c = await page.evaluate(() => dkCullPlace());
+  check("DK2b: the cull runs only where it was judged -- over New York at dusk it has work (and again when he is back there); over London, over California by day and in space it holds nothing hidden",
+    c.ny > 20 && c.nyAgain > 20 && c.london === 0 && c.california === 0 && c.space === 0 && c.frameErrors === 0, J(c));
+  check("DK2b: what he shoots at (the balloons, the blimp, the saucer, the boats: landmarks.js targets) -- no part of one within the cull's aimR of him is held hidden, whatever its size", c.targets > 0 && c.targetsNear > 0 && c.targetsHidden === 0, J(c));
+  check("DK2b: a thing the cull holds too small that becomes his vehicle is out of the cull on the very next frame (not at the next rescan)", c.tinyCulled === true && c.tinyHisNext === false, J(c));
+}
+// ---- DK5: the budget -- the pictures' fixed views, the iPad both ways ----
+async function dk5({ newPage, check, beat }) {
+  const VIEWS = ["river", "canyon", "roofs", "approach", "street", "seat"], out = {};
+  for (const [w, h] of [[1024, 768], [820, 1180]]) {
+    const r = await open(newPage, w, h);
+    out[w + "x" + h] = await r.page.evaluate(vs => { const o = {}; for (const v of vs) { duskView(v); duskSettle(); o[v] = duskMeasure(4, v).calls; } o.frameErrors = window.__lp.frameErrors || 0; return o; }, VIEWS);
+    await r.ctx.close();
+  }
+  const all = Object.values(out).flatMap(o => VIEWS.map(v => o[v]));
+  check(`DK5: the dusk's budget -- each of the pictures' fixed views (${VIEWS.join(", ")}) is drawn in at most ${DRAWS_MAX} draw calls, the iPad landscape and upright (the look's two passes counted)`,
+    all.every(c => c > 50 && c <= DRAWS_MAX) && Object.values(out).every(o => o.frameErrors === 0), J(out));
+  beat("DK5");
+}
 module.exports = async function duskChecks({ newPage, check, beat }) {
   // ---- DK1: the signals are never culled ----
   {
@@ -277,23 +329,12 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
     check("DK2: a THREE.Raycaster finds a mesh the cull has hidden (heli.js heliPick, marsbase.js marsDronePick)", c.rayHits > 0, J(c));
     check("DK2: a clone of an instanced field the cull has measured does not throw in the frames after", c.instClone === "ok" && c.frameErrors === 0, J(c));
     beat("DK2");
+    await dk2b(r.page, check);
     await r.ctx.close();
   }
   for (const part of module.exports.parts || []) await part({ newPage, check, beat, open });
   await dk6({ newPage, check, beat });
-  // ---- DK5: the budget -- the pictures' fixed views, the iPad both ways ----
-  {
-    const VIEWS = ["river", "canyon", "roofs", "approach", "street", "seat"], out = {};
-    for (const [w, h] of [[1024, 768], [820, 1180]]) {
-      const r = await open(newPage, w, h);
-      out[w + "x" + h] = await r.page.evaluate(vs => { const o = {}; for (const v of vs) { duskView(v); duskSettle(); o[v] = duskMeasure(4, v).calls; } o.frameErrors = window.__lp.frameErrors || 0; return o; }, VIEWS);
-      await r.ctx.close();
-    }
-    const all = Object.values(out).flatMap(o => VIEWS.map(v => o[v]));
-    check(`DK5: the dusk's budget -- each of the pictures' fixed views (${VIEWS.join(", ")}) is drawn in at most ${DRAWS_MAX} draw calls, the iPad landscape and upright (the look's two passes counted)`,
-      all.every(c => c > 50 && c <= DRAWS_MAX) && Object.values(out).every(o => o.frameErrors === 0), J(out));
-    beat("DK5");
-  }
+  await dk5({ newPage, check, beat });
   // ---- DK4: the bench's hook ----
   {
     const r = await open(newPage, 1024, 768);
@@ -313,7 +354,8 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   }
 };
 module.exports.open = open;
-module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
+module.exports.dk5 = dk5; module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
+module.exports.dk2b = async ({ newPage, check }) => { const r = await open(newPage, 1024, 768); await dk2b(r.page, check); await r.ctx.close(); };   // (RUN_EXPORT=dk2b)
 { const SOL = require("./dusk/dusk_solids.js"); module.exports.parts = [ctx => SOL(Object.assign({ J,
     // (the fast tier drives one New York street in 8; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)
     streetsEvery: fastSkip("dusk_checks", "DK3c on every New York street (the fast tier drives one in 8)", "the same drive on every street: a post is placed by one rule, and the three-minute loop runs per change") ? 8 : 1 }, ctx))]; module.exports.pageFns = SOL.pageFns; }

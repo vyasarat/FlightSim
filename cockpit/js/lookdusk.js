@@ -38,7 +38,34 @@ const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new 
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
-function lookDuskF() { return TUNE.dusk.on ? TUNE.dusk.f : 0; }
+// (v265) THE LIGHT IS A FUNCTION OF WHERE HE IS (the parent, 2026-12-15: "no button. New York is always at dusk;
+// California stays as sunny as it is today; London keeps its current light for now. He reaches dusk by going to New
+// York. The change of light between places must be gradual as he travels, never a snap."). The world is one line
+// along z: California's airfield and city at -z, New York's city, harbour and airfield, then the sea and London at
+// +z. lookDuskPlace is New York's share of where he is, by z alone: 0 over California, eased up to 1 well short of New
+// York, 1 over all of it, eased down to 0 over the crossing, 0 over London (TUNE.dusk.place.z, two smoothsteps: one
+// value for a place, monotonic along a straight flight, no clock in it). EVERYTHING the dusk changes reads the time
+// of day (state.nightF: the sky, the fog, the light, the sea, the windows, the lamps, the signals, his vehicle's lift,
+// the land's fall) and the time of day's target is `f` times this -- so nothing has a switch of its own to snap.
+// The sky button's night goes on to night from whatever the place's light is, as it always has, and back to it.
+function lookDuskPlace(z) {
+  const P = TUNE.dusk.place.z, q = z === undefined ? state.z : z;
+  const s = (a, b) => { const t = clamp((q - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  return Math.min(s(P[0], P[1]), 1 - s(P[2], P[3]));
+}
+function lookDuskF() { return TUNE.dusk.on ? TUNE.dusk.f * lookDuskPlace() : 0; }
+// (from updateSky, after the time of day has eased) A JUMP IS A CUT: put somewhere else (a card of the picker, a
+// relaunch, the first frame) he finds that place's light there already, not a sunset played in five seconds.
+function lookDuskCut(mode, dt) {
+  const S = lookAtmo, far = S.cutZ === undefined || Math.abs(state.z - S.cutZ) > TUNE.dusk.place.cut;
+  if (dt > 0) S.cutZ = state.z;
+  if (far && dt > 0 && mode !== 3 && TUNE.dusk.on) state.nightF = lookDuskF();
+}
+// where the cull was judged: New York's share of where he is, on Earth, outside dad mode's own worlds
+function lookDuskCullW() {
+  if (currentLightEnv() !== "earth" || (typeof dadEnv === "function" && dadEnv())) return 0;
+  return lookDuskPlace() * (1 - clamp((state.spaceF || 0) * 3, 0, 1));
+}
 // how much of the dusk this time of day is: 0 by day and at night, 1 at nightF 0.5
 function lookDuskW() { return TUNE.dusk.on ? clamp(1 - Math.abs((state.nightF || 0) * 2 - 1), 0, 1) : 0; }
 function lookDuskStars(f) { const s = TUNE.dusk.on ? TUNE.dusk.stars : 0.5; return f <= 0.5 ? f * 2 * s : lerp(s, 1, (f - 0.5) * 2); }
@@ -1331,12 +1358,16 @@ const LK_CULL_OFF = LOOK.isNew ? { get mask() { return 0; }, set mask(v) {}, tes
 function lookDuskCullState() {
   const S = lookAtmo;
   return S.cull || (S.cull = { list: [], inst: [], i: 0, age: 1e9, v: new THREE.Vector3(), fr: new THREE.Frustum(), m: new THREE.Matrix4(),
-                               off: new Set(), more: new Set(), B: new WeakMap(), drawn: [], kept: [], never: new Set() });
+                               off: new Set(), more: new Set(), B: new WeakMap(), drawn: [], kept: [], never: new Set(), aim: new Set() });
 }
 // what the cull never touches, whatever its size or place: the signals (the parent: "signal heads, lenses and lit
 // discs are never culled")
 function lookDuskCullNever(C) {
   C.never.clear();
+  // (v265) WHAT HE AIMS AT (the balloons, the blimp, the saucer, the boats: landmarks.js targets) is never hidden
+  // within `aimR` m of him, whatever its size: no part of a target he could be flying at pops in late
+  C.aim.clear();
+  if (typeof targets !== "undefined") for (const t of targets) if (t.mesh) t.mesh.traverse(o => C.aim.add(o));
   if (typeof lights === "undefined" || !lights.g) return;
   lights.g.traverse(o => C.never.add(o));
 }
@@ -1381,14 +1412,21 @@ function lookDuskCullInst(C, K) {
 }
 function lookDuskCull(all) {
   const K = TUNE.dusk.cull, C = lookDuskCullState();
-  if (!K.on) { C.off.clear(); return; }
+  // (v265) ONLY WHERE IT WAS JUDGED (lookDuskCullW): New York. Not over California or London, not in space, on the
+  // Moon or Mars, not in dad mode: there nothing is held hidden. Between places its sizes follow New York's share.
+  const cw = lookDuskCullW();
+  if (!K.on || cw < 0.02) { C.off.clear(); C.age = 1e9; return; }
+  // (v265) HIS VEHICLE IS NEVER THE CULL'S, FROM THE FRAME IT BECOMES HIS: a change of vehicle (the model, or its
+  // name) rescans now and looks at everything now -- not at the next rescan, 240 frames on
+  { const hm = typeof vehicleModel !== "undefined" ? vehicleModel : null; if (C.his !== hm || C.hisKey !== state.vehicle) { C.his = hm; C.hisKey = state.vehicle; C.age = 1e9; all = true; } }
   if (++C.age > K.rescan || (all && C.age > 1)) {
     C.age = 0; C.list.length = 0; C.inst.length = 0; C.i = 0;
     lookDuskCullNever(C);
     const his = typeof vehicleModel !== "undefined" ? vehicleModel : null, was = C.off, now = new Set();
     const walk = o => {
       if (o === his || (o.userData && o.userData.lookDusk) || o.name === "perfBatches") return;   // (v264: perf.js's merged meshes are hidden by their originals, lookDuskCullDraw)
-      if (!C.never.has(o) && o.layers.mask === 1) {
+      if (C.never.has(o)) return;   // (v265: with everything under it)
+      if (o.layers.mask === 1) {
         if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry) {
           let ok = true;
           for (const m of [].concat(o.material)) if (!m || !m.isMeshBasicMaterial && (!m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial || !m.emissive || (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity) > K.glow)) { ok = false; break; }
@@ -1411,7 +1449,8 @@ function lookDuskCull(all) {
     const d = C.v.copy(bs.center).applyMatrix4(o.matrixWorld).distanceTo(cp), px = 2 * bs.radius * sc / Math.max(d, 1e-3) * k;
     const off = C.off.has(o);
     // (an unlit speck is a lamp: it stays longer; a lit one deep in the haze goes sooner: `far` [from m, to m, times])
-    const lim = (Array.isArray(o.material) ? o.material[0] : o.material).isMeshBasicMaterial ? K.pxUnlit : K.px * (1 + (K.far[2] - 1) * clamp((d - K.far[0]) / (K.far[1] - K.far[0]), 0, 1));
+    const lim = cw * ((Array.isArray(o.material) ? o.material[0] : o.material).isMeshBasicMaterial ? K.pxUnlit : K.px * (1 + (K.far[2] - 1) * clamp((d - K.far[0]) / (K.far[1] - K.far[0]), 0, 1)));
+    if (d < K.aimR && C.aim.has(o)) { if (off) C.off.delete(o); continue; }
     if (!off && px < lim) C.off.add(o);
     else if (off && px > lim * K.back) C.off.delete(o);
   }
