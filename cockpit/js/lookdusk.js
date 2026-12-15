@@ -501,6 +501,12 @@ function lookDuskRoofs(c) {
         }
       } else if (hash(i, 2) < K.lampShare) put(top[0] + (hash(i, 3) - 0.5) * hw, y + 2.6, top[1] + (hash(i, 4) - 0.5) * hd, K.lamp, K.lampSize);
     }
+    // the street front (+z of the building's own frame, look_city.py): the light of its shop windows or lobby lies on
+    // the pavement in pools, and a lamp burns over a door
+    const t0 = tiers[0], nShop = Math.max(1, Math.round(t0[2] * 2 / K.shopEvery));
+    for (let k = 0; k < nShop; k++) put(t0[0] + ((k + 0.5) / nShop * 2 - 1) * t0[2], K.shopY, t0[1] + t0[3] + K.shopOut, hash(i, 7 + k) < K.shopCool ? K.shopCoolCol : K.shop, K.shopSize * (0.7 + 0.6 * hash(i, 5 + k)));
+    put(t0[0] + (hash(i, 6) - 0.5) * t0[2] * 1.2, K.doorY, t0[1] + t0[3] + 0.35, K.door, K.doorSize);
+    for (let k = from; k < pts.length; k++) if (pts[k][3] === K.shop || pts[k][3] === K.shopCoolCol || pts[k][3] === K.door) pts[k][1] = terrainEff(pts[k][0], pts[k][2]) + (pts[k][3] === K.door ? K.doorY : K.shopY);   // on the pavement as it lies, not the building's sunk foot
     own.push(from, pts.length);
   });
   if (!pts.length) return;
