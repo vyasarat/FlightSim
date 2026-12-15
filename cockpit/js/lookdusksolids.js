@@ -220,8 +220,9 @@ function lkSolBoatsPose() {
 }
 // (from flight.js's update, every simulated frame under the param) the look is built in the sim, so its solids are
 // there for a frame that is never drawn, and the boats' boxes are where the boats are
-function lookDuskSim() {
+function lookDuskSim(dt) {
   if (!lkSol) return;
+  lookDuskMoved(dt);   // (v266) where he is, followed every simulated frame: what a jump is (lookdusk.js lookDuskCut)
   lookDuskBuild();
   if (lkSol.boats.length) lkSolBoatsPose();
 }
@@ -233,15 +234,35 @@ function lookDuskSim() {
 // level along it for `safeT` s at his cruise nothing that blocks aircraft comes within `safePathR` of his line (sampled
 // every `safeGap` m: a 24 cm hanger cannot slip between two balls of that radius). Beside the bridge the shared place
 // faced the hangers and the cable, a second bang inside a second. Still where it happened: only ever higher.
+// (v266) ONLY THE DUSK'S OWN SOLIDS ARE ASKED. v265 asked every solid everywhere: a plane made whole beside any
+// building of any city was lifted, up to 240 m above where today's game puts it. Now: out of reach of every dusk solid
+// (none within `safeR`, none on the way on) the place is not touched -- exactly today's, to the metre. Beside one it
+// goes up `safeStep` at a time and stops at the first height that is clear of them, where his own body (`safeBody`)
+// and the way on are clear of everything: only as far as needed.
+function lkSolDuskAt(x, y, z, r) {
+  let hit = false;
+  forEachSolid(b => { if (!hit && b.dusk && solidBlocks(b, SOLID.AIR) && !isSolidHidden(b) && solidTest(b, x, y, z, r)) hit = true; }, x, z, r + 2);
+  return hit;
+}
 function lookDuskSafe(p, heading) {
   if (!lkSol) return;
   const K = TUNE.dusk.solid;
   const blocked = () => {
-    if (solidQuery(p.x, p.y, p.z, K.safeR, SOLID.AIR)) return true;
+    if (lkSolDuskAt(p.x, p.y, p.z, K.safeR)) return true;
+    if (heading === undefined) return false;
+    const fx = -Math.sin(heading), fz = -Math.cos(heading), far = K.safeT * (state.vp.cruiseSpeed || TUNE.cruiseSpeed);
+    for (let s = K.safeGap; s <= far; s += K.safeGap) if (lkSolDuskAt(p.x + fx * s, p.y, p.z + fz * s, K.safePathR)) return true;
+    return false;
+  };
+  if (!blocked()) return;
+  // beside the dusk's: the lifted place is clear of them, his body is clear of everything, and so is the way on (a
+  // bridge's own tower stands beside its cables: lifted over the hangers he must not be faced at the portal)
+  const wayOn = () => {
+    if (solidQuery(p.x, p.y, p.z, K.safeBody, SOLID.AIR)) return true;
     if (heading === undefined) return false;
     const fx = -Math.sin(heading), fz = -Math.cos(heading), far = K.safeT * (state.vp.cruiseSpeed || TUNE.cruiseSpeed);
     for (let s = K.safeGap; s <= far; s += K.safeGap) if (solidQuery(p.x + fx * s, p.y, p.z + fz * s, K.safePathR, SOLID.AIR)) return true;
     return false;
   };
-  for (let up = 0; up < K.safeMax && blocked(); up += K.safeStep) p.y += K.safeStep;
+  for (let up = 0; up < K.safeMax && (blocked() || wayOn()); up += K.safeStep) p.y += K.safeStep;
 }

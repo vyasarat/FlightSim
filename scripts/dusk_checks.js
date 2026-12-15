@@ -337,7 +337,7 @@ async function dk8({ newPage, check, beat, blends, sizes }) {
 // moves, the sun's castShadow is never switched). Put somewhere (the picker, a relaunch) the light is that place's at once.
 const FLY_V = 150, STEP_MAX = 0.012;
 function dkBlendFly(FLY_V) {
-  const L = window.__lp, st = L.state, P = TUNE.dusk.place.z, out = { legs: [] };
+  const L = window.__lp, st = L.state, P = lookDuskBand(), out = { legs: [] };
   L.api.skipScreens(); L.api.setVehicle("prop"); L.api.setView(true); L.api.spawnAt(0, 0); st.spaceF = 0; dkPump(5);
   L.api.setThrottle(true); L.api.clearStick();
   const put = z => { st.phase = "AIRBORNE"; st.x = 620; st.y = 420; st.z = z; st.heading = Math.PI; st.pitch = 0; st.roll = 0; st.bank = 0; st.speed = TUNE.cruiseSpeed; st.exploding = false; };
@@ -618,4 +618,7 @@ module.exports.dk2b = async ({ newPage, check }) => { const r = await open(newPa
 { const RD = require("./dusk/dusk_roads.js");   // (v266) DK11: nothing of the dusk stands on a road (RUN_EXPORT=dk11)
   module.exports.dk11 = ctx => RD(Object.assign({ J, open, fast: fastSkip("dusk_checks", "DK11b on the whole motorway in every lane, the exit spurs and every ramp and link (the fast tier: the motorway through New York, one lane each way)", "DK11a's sweep asks every dusk solid against every road he drives, per change; the drives say the same of the same posts") }, ctx));
   module.exports.parts.push(module.exports.dk11); module.exports.pageFns = module.exports.pageFns.concat(RD.pageFns); }
+{ const PL = require("./dusk/dusk_place.js");   // (v266) DK12: nothing of the dusk outside its place (RUN_EXPORT=dk12; DK12_ONLY=a..e)
+  module.exports.dk12 = ctx => PL(Object.assign({ J, open, only: process.env.DK12_ONLY, fast: fastSkip("dusk_checks", "DK12a on the Moon and climbed into orbit, DK12b's drawn tree over the two cities, DK12e's two rescues (the fast tier: Mars, the registry, the airfields, the put-back, the cut)", "Mars is the one off-Earth place inside New York's band; the registry's count is the whole of California and London; a rescue asks no solids") }, ctx));
+  module.exports.parts.push(module.exports.dk12); module.exports.pageFns = module.exports.pageFns.concat(PL.pageFns); }
 module.exports.J = J;

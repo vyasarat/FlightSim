@@ -4260,10 +4260,27 @@ const TUNE = {
   // look's nightF; the sky button's night still goes on to night). Everything here is the param's alone.
   dusk: {
     on: true, f: 0.5,
-    // (v265) where the dusk is (lookDuskPlace): New York's share of where he is by z -- 0 up to z[0] (California),
-    // eased to 1 at z[1], 1 to z[2] (New York: its city, harbour and airfield), eased to 0 at z[3] (the crossing; London
-    // beyond). `cut`: moved more than this many m in one frame he was put there: the light is that place's at once.
-    place: { z: [-2600, 2400, 7400, 10600], cut: 400 },
+    // (v265, v266) WHERE THE DUSK IS: PLACE -> LIGHT (lookDuskPlaceAt). The world is one line along z. Each row of
+    // `table` is a place: the stretch of z it holds (`from`..`to`, m) and its LIGHT there (the dusk's share: 0 the
+    // day as today, 1 the dusk). BETWEEN two rows the light eases from the one's to the other's across the gap (a
+    // smoothstep: the blend band is the gap). Rows in order of z, never overlapping. To make a place the day's or
+    // the dusk's, change its `light`; to move where a blend starts or ends, move a `from` or a `to`; to give the
+    // middle of the country a light of its own, add a row for it (e.g. { place: "the middle", from: -2000, to:
+    // 1900, light: 0 }) -- nothing else reads where the dusk is.
+    //   today: California's day holds to z -2600; the blend is the whole middle of the country (-2600 .. 2400: the
+    //   desert, the mountains, the plains, the lake and the farm are part-dusk); New York 2400 .. 7400; the
+    //   crossing's blend 7400 .. 10600; London's day from 10600.
+    // `build`: the dusk's own things (lamps, masts, posts) are built only where the light is at least this.
+    // `cut`: moved more than this many m in one frame (and faster than `cutV` m/s: a long frame of a fast flight
+    // is not a jump) he was PUT there: the light is that place's at once. Off Earth the light is 0 (lookDuskEarth).
+    place: {
+      table: [
+        { place: "California", from: -1e9,  to: -2600, light: 0 },
+        { place: "New York",   from: 2400,  to: 7400,  light: 1 },
+        { place: "London",     from: 10600, to: 1e9,   light: 0 },
+      ],
+      build: 0.5, cut: 400, cutV: 12000,
+    },
     shadow: { gone: 0.6 },                // (v265) the sun's shadows are gone by this share of the way from day to dusk (lookDuskShadow)
     sunFade: [0.25, 0.6],                 // (v265) the sun's disc and halo fade out between these shares of the dusk (lookDuskSunK)
     stars: 0,                             // the stars' share at dusk (ten minutes after sunset there are none yet)
@@ -4402,7 +4419,7 @@ const TUNE = {
     // car's flank); each boat's boxes in her own metres: [from y, to y, half beam, from z, to z]
     solid: { tile: 600, cell: 48, warnPad: 1.5, postR: 0.2, postPad: -1.8, mastR: 0.4, hangerR: 0.25,
              ferry: [[-0.8, 5.0, 4.7, -21, 15.2], [5.0, 12.8, 3.3, -7.2, 6.2]], tug: [[-0.6, 2.4, 2.7, -9.8, 7.2], [1.95, 9.1, 1.85, -4.2, 2.1]],
-             safeR: 45, safeStep: 15, safeMax: 240,
+             safeR: 45, safeStep: 5, safeMax: 240, safeBody: 9,   // (v266) up by safeStep (only as far as needed) while a DUSK solid is within safeR or on the way on; safeBody: the lifted place itself is this clear of everything
              safeT: 6, safeGap: 10, safePathR: 14 },   // (v265) the way on from a put-back: clear for safeT s at cruise, a ball of safePathR every safeGap m
     // (v266) WHERE HE DRIVES IS HIS (lookDuskOnRoad, lookdusksolids.js): nothing the dusk stands on the ground may be
     // within a way's half width and this many m -- `road` the motorway, its spurs and the cities' ramps and links;

@@ -508,7 +508,7 @@ function frameWorld(dt, tail, dadOn) {
     updateMissiles(dt);
     updateRewards(dt);
   }
-  if (LOOK.isNew) lookDuskSim();   // (v263) ?look=new: the dusk's solids are built and its boats' boxes moved in the sim (lookdusksolids.js)
+  if (LOOK.isNew) lookDuskSim(dt);   // (v263) ?look=new: the dusk's solids are built and its boats' boxes moved in the sim (lookdusksolids.js)
   updateCrashWarning(dt);   // (behind the picker it is muted: an alarm already sounding goes off)
   if (W.still) {
     // the world's own pieces go on: a dropped stage still flies home, a fairing still chutes into the

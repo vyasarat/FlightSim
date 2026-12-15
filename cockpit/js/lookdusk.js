@@ -48,18 +48,56 @@ const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, u2: { value: 
 // of day (state.nightF: the sky, the fog, the light, the sea, the windows, the lamps, the signals, his vehicle's lift,
 // the land's fall) and the time of day's target is `f` times this -- so nothing has a switch of its own to snap.
 // The sky button's night goes on to night from whatever the place's light is, as it always has, and back to it.
-function lookDuskPlace(z) {
-  const P = TUNE.dusk.place.z, q = z === undefined ? state.z : z;
-  const s = (a, b) => { const t = clamp((q - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  return Math.min(s(P[0], P[1]), 1 - s(P[2], P[3]));
+// (v266) THE TABLE (TUNE.dusk.place.table: place -> light, the blends the gaps between rows) is the one thing that
+// says where the dusk is; lookDuskPlaceAt reads it for a z of the world. lookDuskPlace() -- where HE is -- is that
+// times lookDuskEarth: OFF EARTH NOTHING OF THE DUSK APPLIES (space, the station, the Moon, Mars -- Mars hangs at z
+// 3200, over New York's band, and had New York's light; a dad mission's own sky likewise). Leaving, the light goes as
+// the sky goes to space (the same band of state.spaceF the lamps always went by), so there is no snap on the way up.
+function lookDuskPlaceAt(z) {
+  const T = TUNE.dusk.place.table;
+  if (z <= T[0].to) return T[0].light;
+  for (let i = 1; i < T.length; i++) {
+    const a = T[i - 1], b = T[i];
+    if (z < b.from) { const t = clamp((z - a.to) / (b.from - a.to), 0, 1); return a.light + (b.light - a.light) * t * t * (3 - 2 * t); }
+    if (z <= b.to) return b.light;
+  }
+  return T[T.length - 1].light;
 }
+// the first place that is wholly the dusk's, as [where the blend into it starts, its from, its to, where the blend out ends] (the checks and the pictures fly it)
+function lookDuskBand() {
+  const T = TUNE.dusk.place.table, i = T.findIndex(r => r.light >= 1);
+  return i < 0 ? null : [i > 0 ? T[i - 1].to : T[i].from, T[i].from, T[i].to, i < T.length - 1 ? T[i + 1].from : T[i].to];
+}
+function lookDuskEarth() {
+  if (typeof dadEnv === "function" && dadEnv()) return 0;
+  if (typeof rk !== "undefined" && rk && rk.onBody) return 0;
+  return 1 - clamp((state.spaceF || 0) * 3, 0, 1);
+}
+function lookDuskPlace(z) { return z === undefined ? lookDuskPlaceAt(state.z) * lookDuskEarth() : lookDuskPlaceAt(z); }
+// is the dusk BUILT at this z (its lamps, masts and posts stand only where the light is the dusk's: New York)
+function lookDuskBuiltAt(z) { return lookDuskPlaceAt(z) >= TUNE.dusk.place.build; }
 function lookDuskF() { return TUNE.dusk.on ? TUNE.dusk.f * lookDuskPlace() : 0; }
 // (from updateSky, after the time of day has eased) A JUMP IS A CUT: put somewhere else (a card of the picker, a
 // relaunch, the first frame) he finds that place's light there already, not a sunset played in five seconds.
+// (v266) WHAT A JUMP IS. v265 compared z with the last frame updateSky ran: a mode that moved him without it (a
+// rescue, a reassembly) cut when it came back, a snap in the middle of a flight. Now where he is is followed EVERY
+// SIMULATED FRAME (lookDuskMoved, from the sim -- lookDuskSim -- and from here): a jump is one frame that moved him
+// more than `cut` m AND faster than `cutV` m/s (a long frame of a fast flight -- the shuttle coming home -- is not one).
+// A jump is remembered until the sky next runs; flown there, however fast and whoever moved him, the light eases.
+function lookDuskMoved(dt) {
+  const S = lookAtmo, P = TUNE.dusk.place, a = S.at;
+  if (!a) { S.at = [state.x, state.y, state.z]; S.jump = true; return; }
+  const d = Math.hypot(state.x - a[0], state.y - a[1], state.z - a[2]);
+  a[0] = state.x; a[1] = state.y; a[2] = state.z;
+  if (d > Math.max(P.cut, P.cutV * (dt > 0 ? dt : 1 / 60))) S.jump = true;
+}
 function lookDuskCut(mode, dt) {
-  const S = lookAtmo, far = S.cutZ === undefined || Math.abs(state.z - S.cutZ) > TUNE.dusk.place.cut;
-  if (dt > 0) S.cutZ = state.z;
-  if (far && dt > 0 && mode !== 3 && TUNE.dusk.on) state.nightF = lookDuskF();
+  const S = lookAtmo;
+  lookDuskMoved(dt);
+  if (!(dt > 0) || mode === 3 || !TUNE.dusk.on) return;
+  const f = lookDuskF();
+  if (S.jump || Math.abs(state.nightF - f) < 1e-4) state.nightF = f;   // (and at rest it IS the place's light, exactly: off Earth and over California a 0, not a millionth)
+  S.jump = false;
 }
 // where the cull was judged: New York's share of where he is, on Earth, outside dad mode's own worlds
 function lookDuskCullW() {
@@ -429,6 +467,7 @@ function lookDuskRunways() {
   const R = TUNE.dusk.runway, halfW = TUNE.runwayWidth / 2, halfL = TUNE.runwayLength / 2;
   for (const a of airports) {
     if (!a.runwayLights || !a.runwayLights[0] || !a.runwayLights[0].parent) continue;
+    if (!lookDuskBuiltAt(a.runwayLights[0].parent.position.z)) continue;   // (v266) NEW YORK'S AIRFIELD ONLY: California's and London's get no mast, no solid and no lamp of the dusk's
     const g = a.runwayLights[0].parent, pts = [], pierAcc = [];
     const n = Math.floor(TUNE.runwayLength / 50);
     for (let i = 0; i < n; i++) for (const sx of [-1, 1]) pts.push([sx * (halfW + 2.5), 0.9, -halfL + 25 + i * 50, R.edge, R.edgeSize]);
@@ -745,7 +784,7 @@ function lookDuskClutter() {
       let own = false; for (let q = o; q; q = q.parent) if (q === mine) { own = true; break; }
       if (own) return;
       if (o.geometry.boundingSphere) v.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld); else o.getWorldPosition(v);
-      let inBox = false; for (const a of AIRPORTS) if (Math.abs(v.x) < K.clutterBox[0] && Math.abs(v.z - a.cz) < K.clutterBox[1]) inBox = true;
+      let inBox = false; for (const a of AIRPORTS) if (lookDuskBuiltAt(a.cz) && Math.abs(v.x) < K.clutterBox[0] && Math.abs(v.z - a.cz) < K.clutterBox[1]) inBox = true;   // (v266: New York's airfield only)
       if (!inBox) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || !m.fog || !m.color || (m.defines && m.defines.LK_DUSK_FALL)) continue;
@@ -765,7 +804,7 @@ function lookDuskFall() {
   if (typeof buildingInst !== "undefined") tag(buildingInst.material, K.houses);
   if (typeof airports !== "undefined") for (const a of airports) {
     const g = a.beacon && a.beacon.parent;
-    if (!g) continue;
+    if (!g || !lookDuskBuiltAt(g.position.z)) continue;   // (v266) New York's airfield only: nothing of the dusk's is drawn or tagged over California's or London's
     // a few lit windows: along the terminal's glass on the runway's side, and the tower's cab (lights only, one Points)
     const W = K.windows, pts = [], sgn = a.m;
     for (let z = -W.half, i = 0; z <= W.half; z += W.every, i++) {

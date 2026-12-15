@@ -54,7 +54,7 @@ function duskView(view) {
   else if (view === "approachLow") s = lookScene("approach", 60);   // the same approach, 60 m out and low: where he judges his height by his shadow
   else if (view === "touchdown") { const ap = AIRPORTS[0]; fly(0, ap.elev + TUNE.gearHeight + 0.05, ap.cz + 380, 0, 0, 90); }   // (v265) his wheels on the asphalt: the shadow meets him
   else if (/^blend[0-4]$/.test(view)) {   // (v265) five places on the straight flight from California's light into New York's dusk (lookDuskPlace 0 .. 1)
-    const P = TUNE.dusk.place.z, z = P[0] + (P[1] - P[0]) * (+view.slice(5)) / 4; let top = 0;
+    const P = lookDuskBand(), z = P[0] + (P[1] - P[0]) * (+view.slice(5)) / 4; let top = 0;
     for (let d = -200; d <= 900; d += 50) top = Math.max(top, terrainEff(620, z + d));
     fly(620, Math.max(top, TUNE.waterLevel) + 140, z, Math.PI, -3, 90);
   }
