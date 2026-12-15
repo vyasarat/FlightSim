@@ -424,6 +424,19 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - Rivals drawn turned 35-50 degrees off the line for a third of a second at the green.
 - The world below is drawn in orbit and never seen; the toy track alone is 191 draw calls.
 
+- **v264 review notes (the dusk, behind `?look=new`).** BLOCKS GOING LIVE: (1) a ground or water bang
+  (`flight.js` ~841 and ~864) puts him back 60 m up without `lookDuskSafe`; beside bridgeNY1 that faces the dusk's
+  hanger rods and cable and bangs again inside a second (only the wall bang calls it, `collision.js:112`); DK3b's
+  "no second bang" covers wall bangs only. Before live too: (2) the cull runs everywhere under the switch (space,
+  Moon, Mars, London, set-pieces): a far lit target under 6 px pops in late; guard by place. (3) his vehicle is
+  kept out of the cull by `o === vehicleModel` read at the 240-frame rescan. (4) the shadow blob reads as a black
+  hole from height over river and canyon: fade with height, strong near the ground; `runwayLow` was not rendered
+  for v264; its polygonOffset is forced off by look.js. (5) the river's dark streaks are stair-stepped. (6) the
+  signal one block back is about 8 px and out-shone by white street lamps: larger far disc; a white lamp glow
+  touches the green lens at the stop line; unlit lenses carry a red-brown tint; a head side-on from a kerb lane
+  shows no lit lamp. (7) lamp-post and mast shafts are dark on dark now they are solid. (8) the cabin and wheel
+  are near black. In his game today: (9) `lookcity.js:196` a lit window's glow is now 0.85-1.05 of what it was
+  (about 1% by day); no check sees it. (10) no check sees a coloured lens drawn by day (part 8 reads the buffer).
 - **v263 review notes (perf.js; none blocks, none seen in play).** (1) `flight.js` `update()` asks
   `typeof PERF`: on a top-level `const` that throws for ever if perf.js's own start-up ever threw; make the ask
   safe (a `window.PERF` set last, or a try). (2) `build()` in perf.js accepts two queued meshes whose geometries
