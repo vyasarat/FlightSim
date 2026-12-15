@@ -383,7 +383,7 @@ function lookMatWaterBuild(shared, plain) {
           // the look sky, mirrored: the dome's own three colours
           float st = pow( R.y, lmSkyP.x );
           vec3 sky = mix( mix( lmHor, lmMid, smoothstep( 0.0, lmSkyP.y, st ) ), lmTop, smoothstep( lmSkyP.y, 1.0, st ) );
-          ${LOOK.isNew ? "sky = lkGlow( sky, R.xz, R.y, 1.0 );" : ""}
+          ${LOOK.isNew ? "sky = lkGlow( sky, R.xz, R.y * " + (+TUNE.dusk.water.squeeze).toFixed(3) + ", 1.0 );" : ""}
           // the bed: metres of water over it, from the baked texture round him (deep where it does not reach)
           vec2 suv = ( p - lmShoreRect.xy ) * lmShoreRect.z + 0.5;
           vec2 edge = min( suv, 1.0 - suv );
