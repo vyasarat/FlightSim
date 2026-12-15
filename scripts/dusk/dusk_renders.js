@@ -51,6 +51,7 @@ function duskView(view) {
   else if (view === "canyon") fly(-616, 46, 4330, 0, -2, 90);
   else if (view === "roofs") fly(-470, 150, 4640, 0.25, -4, 90);
   else if (view === "approach") s = lookScene("approach", 330);
+  else if (view === "approachLow") s = lookScene("approach", 60);   // the same approach, 60 m out and low: where he judges his height by his shadow
   else if (view === "street") s = lcScene("corner", null, 1);
   if (typeof cityUpdate === "function") cityUpdate(1);
   return Object.assign({ at: [Math.round(st.x), Math.round(st.y), Math.round(st.z)], phase: st.phase, cam: camera.position.toArray().map(Math.round) }, s);
@@ -112,11 +113,50 @@ function duskMeasure(draws, view) {
   return r;
 }
 
+// THE SIGNALS, COLOUR BY COLOUR (the parent, 2026-12-14: "he must read green, amber and red at least as easily as by
+// day, from the driving seat"). Every junction is forced to a phase that shows the colour, and that colour's own lamps'
+// glow is measured against the same frame without it: how many pixels stand out by 60 (n60), and by how much (c60).
+// Twice: from his chase camera and from the seat.
+function duskSignals3() {
+  const L = window.__lp, out = {};
+  const pump = n => { for (let i = 0; i < n; i++) { const q = window.__rafQueue; window.__rafQueue = []; window.__simTime += 1000 / 60; for (const cb of q) cb(window.__simTime); } };
+  const one = tag => {
+    for (const [col, phases] of [["green", ["mainGreen", "crossGreen"]], ["amber", ["mainAmber", "crossAmber"]], ["red", ["allRedA"]]]) {
+      let best = null;
+      for (const ph of phases) {
+        for (let i = 0; i < lights.junctions.length; i++) ltForce(i, ph);
+        pump(2); duskSettle();
+        const g = lookHide([lights.glows[col], lights.lampMesh]);
+        if (!best || g.n60 > best.n60) best = g;
+      }
+      out[tag + col] = [best.n60, best.c60];
+    }
+  };
+  one("chase_");
+  L.api.setView(false); pump(40); one("seat_");
+  L.api.setView(true); pump(40);
+  return out;
+}
+// THE SHADOW UNDER HIM: today's (the sun's shadow pass) and the dusk's disc, each against the same frame without it
+function duskShadow() {
+  const diff = (off, on) => {
+    const a = lookDrawRead().px; off(); let b; try { b = lookDrawRead().px; } finally { on(); }
+    let n60 = 0, s60 = 0;
+    for (let i = 0; i < b.length; i += 4) { const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); if (d > 60) { n60++; s60 += d; } }
+    lookDrawRead();
+    return [n60, n60 ? Math.round(s60 / n60) : 0];
+  };
+  if (typeof LOOK !== "undefined" && LOOK.isNew && lookAtmo.blob) return diff(() => { lookAtmo.blobOff = true; }, () => { lookAtmo.blobOff = false; });
+  const cast = [];
+  scene.traverse(o => { if (o.isLight && o.castShadow) cast.push(o); });
+  return diff(() => { cast.forEach(o => { o.castShadow = false; }); lookDrawRead(); }, () => { cast.forEach(o => { o.castShadow = true; }); lookDrawRead(); });   // (every shadow in the frame, not his alone: an upper bound for the day)
+}
+
 async function side(browser, name, views, rows) {
   const seen = new Map();
   const { pg } = await openPage(browser, PORT, { old: true, q: "rig=1" + (name === "new" ? "&look=new" : ""), width: W, height: H, log: seen });
   if (!rows.gl) { rows.gl = await rendererString(pg); console.log("GL:", rows.gl); }
-  await pg.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookPlane, LK.lookPts, LK.lookRunway, LK.lookHide, LK.lookSignals, LC.lcScene, duskView, duskSettle, duskMeasure].map(f => f.toString()).join("\n") });
+  await pg.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookPlane, LK.lookPts, LK.lookRunway, LK.lookHide, LK.lookSignals, LC.lcScene, duskView, duskSettle, duskMeasure, duskSignals3, duskShadow].map(f => f.toString()).join("\n") });
   for (const view of views) {
     let r;
     try {
@@ -126,12 +166,14 @@ async function side(browser, name, views, rows) {
       if (process.argv.includes("--breakdown")) await pg.evaluate(() => { window.__duskBreak = true; });
       r = await pg.evaluate(([d, v]) => duskMeasure(d, v), [DRAWS, view]);
       r.at = s.at; r.cam = s.cam;
+      try { r.shadow = await pg.evaluate(() => duskShadow()); } catch (e) { r.shadow = String(e.message).slice(0, 120); }
       if (arg("eval", "")) console.log("EVAL " + view + "-" + name + ": " + JSON.stringify(await pg.evaluate(arg("eval", ""))));
     } catch (e) { r = { err: String(e.message).slice(0, 400) }; }
     const base = path.join(OUT, `${view}-${name}`);
     const tag = await pg.addStyleTag({ content: "body > *:not(#gl), body > *:not(#gl) * { visibility: hidden !important; opacity: 0 !important; transition: none !important; animation: none !important; }" });
     await pg.screenshot({ path: base + ".png" });
     await tag.evaluate(n => n.remove());
+    if (view === "street" && !r.err) { try { r.sig3 = await pg.evaluate(() => duskSignals3()); } catch (e) { r.sig3 = String(e.message).slice(0, 200); } }
     rows.push(Object.assign({ view, side: name }, r));
     console.log(`${view}-${name}: ${JSON.stringify(r)}`);
   }

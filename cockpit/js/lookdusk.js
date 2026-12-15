@@ -34,7 +34,7 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, his: null, bridgeCars: [], bridgeCarsM: null, starsHid: false,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, blob: null, his: null, bridgeCars: [], bridgeCarsM: null, starsHid: false,
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
@@ -431,6 +431,49 @@ function lookDuskHisLamps(lw) {
     put(3, cx - hw, ly, B.max.z, A.tail, A.tailSize); put(4, cx + hw, ly, B.max.z, A.tail, A.tailSize);
   }
   P.needsUpdate = true; C.needsUpdate = true;
+}
+
+// 6c. THE SHADOW UNDER HIM (TUNE.dusk.blob; the parent, 2026-12-14: "a soft dark blob on the ground is enough. He uses
+//     it to judge how high he is when he lands, so it matters more than the look"). The sun is down and the shadow pass
+//     is not drawn, so under the param his vehicle -- any vehicle -- throws a soft dark disc straight down onto the
+//     ground or the sea beneath it, laid along the slope: one mesh, one draw. It is small and dark when he is low and
+//     wider and fainter as he climbs, and it meets him when he touches down. Not in space, not in dad mode's sky.
+function lookDuskBlob() {
+  const S = lookAtmo, K = TUNE.dusk.blob, m = typeof vehicleModel !== "undefined" ? vehicleModel : null;
+  if (!S.blob) {
+    vkQuiet(0, () => {
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uOp: { value: 0 } },
+        vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
+        fragmentShader: "uniform float uOp; varying vec2 vUv; void main() { float d = length( vUv - 0.5 ) * 2.0; gl_FragColor = vec4( 0.015, 0.01, 0.04, ( 1.0 - smoothstep( 0.5, 1.0, d ) ) * uOp ); }",
+        transparent: true, depthWrite: false, fog: false, toneMapped: false });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+      mesh.renderOrder = 50; mesh.frustumCulled = false; mesh.userData.lookDusk = true;   // (after the sea and the streets, which are drawn late and would paint over it)
+      scene.add(mesh);
+      S.blob = { m: mesh, n: new THREE.Vector3(), z: new THREE.Vector3(0, 0, 1), box: new THREE.Box3(), model: null, key: null, half: 3 };
+    });
+  }
+  const B = S.blob;
+  const on = K.on && !S.blobOff && TUNE.dusk.on && !TUNE.dusk.shadows && m && !state.exploding && (state.spaceF || 0) < 0.3 && !(typeof dadEnv === "function" && dadEnv());
+  B.m.visible = !!on;
+  if (!on) return;
+  const x = m.position.x, z = m.position.z, land = terrainEff(x, z), sea = seaLevelAt(x, z), wet = land < sea;
+  let g = wet ? sea : land;
+  const road = !wet && typeof stSurfaceAt === "function" ? stSurfaceAt(x, z) : null;   // a city street lies a little over the ground
+  if (road !== null && road !== undefined && road > g && road < state.y + 1) g = road;
+  const h = Math.max(0, state.y - g - K.wheels), e = 3;
+  if (wet) B.n.set(0, 1, 0); else B.n.set(terrainEff(x - e, z) - terrainEff(x + e, z), 2 * e, terrainEff(x, z - e) - terrainEff(x, z + e)).normalize();
+  B.m.position.set(x, g + K.lift, z);
+  B.m.quaternion.setFromUnitVectors(B.z, B.n);
+  if (B.model !== m || B.key !== state.vehicle) {   // his model's own footprint, measured once per vehicle
+    B.model = m; B.key = state.vehicle;
+    m.updateMatrixWorld(true);
+    const bx = B.box.setFromObject(m);
+    B.half = bx.isEmpty() ? K.rMin : Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2;
+  }
+  const r = Math.max(K.rMin, B.half) * K.scale * (1 + Math.min(h, K.fade) * K.grow);
+  B.m.scale.set(r * 2, r * 2, 1);
+  B.m.material.uniforms.uOp.value = lerp(K.op[0], K.op[1], clamp(h / K.fade, 0, 1));
 }
 
 // 7. THE BRIDGES. New York's two suspension bridges keep every solid they have (the towers' legs, the portal beam, the
@@ -1019,6 +1062,7 @@ function lookDuskFrame() {
   lookDuskTrafficStep(lw);
   lookDuskBridgeCarsStep(lw);
   lookDuskHisLamps(lw);
+  lookDuskBlob();
   lookDuskVehicle(TUNE.dusk.on ? clamp((state.nightF || 0) * 2, 0, 1) : 0);   // his vehicle's lift holds from the dusk on through the night
   if (typeof windowMat !== "undefined" && lw > 0.02) windowMat.opacity = Math.max(windowMat.opacity, lw * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
   // no stars ten minutes after sunset: not drawn. Only this hides them and only this shows them again: anyone else's

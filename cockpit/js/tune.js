@@ -4323,7 +4323,7 @@ const TUNE = {
     // the bloom (lookDuskBloomTarget): what is brighter than threshold[0] (all of it from threshold[1]) glows; taken at
     // 1/`down` of the size, blurred at these radii (texels of the small target), added back at `strength`; `samples`: the
     // target's multisampling (the screen's own antialiasing is lost to a target otherwise). on false: no bloom, no target.
-    bloom: { on: true, down: 4, threshold: [0.5, 0.9], radius: [1.3, 3.6], strength: 1.15, samples: 4 },   // (two blurs each way, not three: two draws saved)
+    bloom: { on: false, down: 4, threshold: [0.5, 0.9], radius: [1.3, 3.6], strength: 1.15, samples: 4 },   // (two blurs each way, not three: two draws saved)
     // New York's roofs (lookDuskRoofs)
     roofs: { beaconFrom: 70, beacon: 0xff3a2a, beaconSize: 7, lampShare: 0.55, lamp: 0xffc98a, lampSize: 4.5,
              gardenShare: 0.15, garden: 0xffdc9a, gardenSize: 2.4, gardenEvery: 3.2, far: 2400, every: 30,
@@ -4357,10 +4357,14 @@ const TUNE = {
     // [floor, span], the mortar's tone
     brick: { size: [0.46, 0.17], joint: [0.05, 0.14], tone: [0.78, 0.44], mortar: 1.3 },
     crown: { from: 100, over: 70, col: 0xffa860, k: 0.7 },   // a tall tower's stone above `from` m is floodlit, fully `over` m higher
-    signalGlow: 1.8,                      // a lit signal lamp's glow, this many times the day's size at dusk
+    signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
     veh: { lift: 0.62 },
+    // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his
+    // vehicle's own (at least rMin) times `scale`, growing by `grow` a metre of height up to `fade` m; its darkness
+    // from op[0] on the ground to op[1] at `fade` m
+    blob: { on: true, lift: 0.3, wheels: 0.8, rMin: 3, scale: 1.25, grow: 0.012, fade: 160, op: [0.96, 0.62] },
     // his own lamps (lookDuskHisLamps): a plane's navigation lights (red left, green right, white tail; `wingY`: how far
     // up its box the wingtips are); a car's headlamps, their pool `throw` m ahead, its tail lamps (colour, size in m)
     his: { nav: { port: 0xff3028, star: 0x30ff70, tail: 0xffffff, tailSize: 0, size: 1.0, wingY: 0.5 },
