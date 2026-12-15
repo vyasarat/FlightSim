@@ -1014,21 +1014,26 @@ function lookDuskTrafficStep(w) {
   const K = TUNE.dusk.traffic, S = lookAtmo, L = stTraffic.list;
   if (!S.traffic) {
     const pts = [];
-    for (let i = 0; i < L.length; i++) pts.push([0, 0, 0, K.head, 0], [0, 0, 0, K.pool, 0], [0, 0, 0, K.tail, 0]);
+    // (round 57) a car's lamps come in pairs: two headlamps, two tail lamps `half` m either side of its middle -- a pair
+    // low on the road is a car and nothing else (a signal is one lamp, high up)
+    for (let i = 0; i < L.length; i++) pts.push([0, 0, 0, K.head, 0], [0, 0, 0, K.head, 0], [0, 0, 0, K.pool, 0], [0, 0, 0, K.tail, 0], [0, 0, 0, K.tail, 0]);
     vkQuiet(0, () => { S.traffic = lookDuskGlows(scene, pts, true); });
     S.traffic.frustumCulled = false;
   }
   const m = S.traffic, P = m.geometry.attributes.position, Z = m.geometry.attributes.gSize;
   let any = false;
   for (let i = 0; i < L.length; i++) {
-    const v = L[i], on = v.alive && w > 0.02, k = i * 3;
-    Z.array[k] = on ? K.headSize : 0; Z.array[k + 1] = on ? K.poolSize : 0; Z.array[k + 2] = on ? K.tailSize : 0;
+    const v = L[i], on = v.alive && w > 0.02, k = i * 5;
+    Z.array[k] = Z.array[k + 1] = on ? K.headSize : 0; Z.array[k + 2] = on ? K.poolSize : 0; Z.array[k + 3] = Z.array[k + 4] = on ? K.tailSize : 0;
     if (!on) continue;
     any = true;
     const hl = ST_TYPES[v.type].hl, y = v.wy + K.y;
-    P.setXYZ(k, v.wx + v.hx * hl, y, v.wz + v.hz * hl);
-    P.setXYZ(k + 1, v.wx + v.hx * (hl + K.throw), v.wy + 0.5, v.wz + v.hz * (hl + K.throw));
-    P.setXYZ(k + 2, v.wx - v.hx * hl, y, v.wz - v.hz * hl);
+    const sx = v.hz * K.half, sz = -v.hx * K.half;
+    P.setXYZ(k, v.wx + v.hx * hl + sx, y, v.wz + v.hz * hl + sz);
+    P.setXYZ(k + 1, v.wx + v.hx * hl - sx, y, v.wz + v.hz * hl - sz);
+    P.setXYZ(k + 2, v.wx + v.hx * (hl + K.throw), v.wy + 0.5, v.wz + v.hz * (hl + K.throw));
+    P.setXYZ(k + 3, v.wx - v.hx * hl + sx, y, v.wz - v.hz * hl + sz);
+    P.setXYZ(k + 4, v.wx - v.hx * hl - sx, y, v.wz - v.hz * hl - sz);
   }
   m.visible = any;
   P.needsUpdate = true; Z.needsUpdate = true;
