@@ -72,7 +72,7 @@ if (LOOK.isNew) {
   C.fog_pars_vertex += "\n#ifdef USE_FOG\n  varying vec2 lkFogDir;\n#endif\n";
   C.fog_vertex += "\n#ifdef USE_FOG\n  lkFogDir = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xz;\n#endif\n";
   C.fog_pars_fragment += "\n#ifdef USE_FOG\n  varying vec2 lkFogDir;\n" + LK_ATMO_GLSL + "\n#endif\n#ifndef LK_FOG_CAP\n#define LK_FOG_CAP 1.0\n#endif\n";   // LK_FOG_CAP: a material's own most haze (the city's buildings: a far skyline is a shape in the haze, never gone)
-  C.fog_fragment = C.fog_fragment.replace("fogColor, fogFactor", `lkGlow( fogColor, lkFogDir, ${f(TUNE.dusk.fog.h)}, lkAtmo.w ), fogFactor * LK_FOG_CAP`);
+  C.fog_fragment = C.fog_fragment.replace("fogColor, fogFactor", `lkGlow( fogColor, lkFogDir, ${f(TUNE.dusk.fog.h)}, ${f(TUNE.dusk.fog.warm)} ), fogFactor * LK_FOG_CAP`);
   for (const k of Object.keys(THREE.ShaderLib)) { const U = THREE.ShaderLib[k].uniforms; if (U && U.fogColor) U.lkAtmo = lookAtmo.u; }
   THREE.UniformsLib.fog.lkAtmo = lookAtmo.u;
 }
@@ -84,7 +84,10 @@ function lookDuskFog(sf) {
   const dEnv = typeof dadEnv === "function" ? dadEnv() : null;
   if (!dEnv && w > 0) { scene.fog.near = lerp(scene.fog.near, D.fog.near, w); scene.fog.far = lerp(scene.fog.far, D.fog.far, w); }
   const A = lookAtmo.u.value, hx = sunDir.x, hz = sunDir.z, hl = Math.hypot(hx, hz) || 1;
-  A[0] = hx / hl; A[1] = hz / hl; A[2] = dEnv ? 0 : w; A[3] = D.fog.warm;
+  A[0] = hx / hl; A[1] = hz / hl; A[2] = dEnv ? 0 : w;
+  // .w: THE EVENING GOING ON (TUNE.dusk.win.eve): the windows come on floor by floor -- from `eve[0]` of them when the
+  // game is opened to all of them `eve[1]` s of drawn frames later (counted in frames: never the wall clock)
+  A[3] = clamp(D.win.eve[0] + (1 - D.win.eve[0]) * lookAtmo.frame / (60 * D.win.eve[1]), 0, 1);
   if (typeof cirrus !== "undefined") cirrus.material.color.setHex(0xffffff).lerp(lookAtmo.c.setHex(D.cirrus), w);
 }
 
@@ -147,6 +150,9 @@ function lookDuskCityGLSL() {
   float fOn = step( 1.0 - ${f(W.floors)} * busy, fh );
   float shop = step( 1.5, kind ) * step( kind, 2.5 );
   float pWin = mix( mix( ${f(W.home)} * busy, mix( ${f(W.floorOff)}, ${f(W.floorOn)}, fOn ), office ), ${f(W.shop)}, shop );
+  // the windows come on as the evening goes on (lkAtmo.w): an office by the floor, a home by the room, each at its own moment
+  float eOrd = mix( fract( h * 5.7 ), fract( fh * 3.1 ), office ) * ( 1.0 - shop );
+  pWin *= mix( smoothstep( eOrd - 0.03, eOrd + 0.03, lkAtmo.w * 1.06 ), lkAtmo.w, lcFar );
   float litN = mix( step( 1.0 - pWin, h3 ), pWin, lcFar );
   vec3 wOff = mix( ${c(W.warm)}, ${c(W.coolWhite)}, step( ${f(1 - W.coolFloors)}, fh2 ) );
   vec3 wHome = mix( mix( ${c(W.amber)}, ${c(W.warm)}, h ), ${c(W.tv)}, step( ${f(1 - W.tv_share)}, h2 ) * ( 1.0 - lcFar ) );
@@ -191,7 +197,11 @@ function lookDuskCityGLSL() {
   litN *= 1.0 - mull; pane = mix( pane, pane * ${f(W.mullionDark)}, mull * dW );
   lit = mix( lit, litN, dW ); lcWin = mix( lcWin, wN, dW ); lcWinE = mix( lcWinE, ${f(W.glow)} * mix( 1.0, ${f(W.inside.glowNear)}, nearK ), dW );
   lcSkyD = mix( lcSkyD, ${f(W.mirror)} * mix( 1.0, ${f(W.towerMirror)}, office ), dW ); lcSkyP = mix( lcSkyP, ${f(W.mirrorPaint)}, dW );
-}`, LC_DUSK_GLASS: `{ sky = lkGlow( sky, rr.xz + an.xz * ${f(W.faceBias)}, max( rr.y, 0.0 ) * ${f(W.mirrorH)}, 1.0 ); }`, LC_DUSK_WALL: `{
+}`, LC_DUSK_GLASS: `{ sky = lkGlow( sky, rr.xz + an.xz * ${f(W.faceBias)}, max( rr.y, 0.0 ) * ${f(W.mirrorH)}, 1.0 );
+  // close up a dark pane is not a flat card either: the sky in it is lighter toward its head, and a home's sash has a meeting rail
+  float gv = fract( vLcP.y / 3.5 ), gNear = 1.0 - lcFar;
+  sky *= mix( 1.0, ${f(W.dark[0])} + ${f(W.dark[1])} * smoothstep( 0.2, 0.9, gv ), gNear );
+  sky *= 1.0 - ${f(W.dark[2])} * gNear * step( lcSt, 1.5 ) * step( abs( gv - 0.56 ), 0.014 ); }`, LC_DUSK_WALL: `{
   float dW2 = smoothstep( 0.1, 0.4, artNight );
   col *= mix( 1.0, mix( ${f(W.canyon[0])}, 1.0, smoothstep( 0.0, ${f(W.canyon[1])}, vLcP.y ) ), dW2 * ( 1.0 - lcGlass ) );
   totalEmissiveRadiance += ${c(W.spill)} * col * exp( -max( vLcP.y, 0.0 ) / ${f(W.spillH)} ) * dW2 * ( 1.0 - lcGlass );

@@ -61,6 +61,7 @@ function duskSettle() {
   if (typeof waterClock !== "undefined") waterClock = 40;   // the sea, and the look's boats on it, at the same moment in every picture
   if (typeof LOOK !== "undefined" && LOOK.isNew) {
     st.nightF = typeof lookDuskF === "function" ? lookDuskF() : 0.5; st.rainF = 0; st.snowF = 0;
+    if (typeof lookAtmo !== "undefined" && lookAtmo) lookAtmo.frame = Math.max(lookAtmo.frame, 60 * 120);   // two minutes into the evening: most of the windows are on
     stars.material.opacity = Math.max(st.spaceF, lookDuskStars(st.nightF));
     updateSky(0); updateLightMood(10, st.nightF, SKY_MOODS[st.sky]); updateSky(0); updateAtmosphere(0); updateSunRig();
   }

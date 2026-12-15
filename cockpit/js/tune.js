@@ -4375,7 +4375,9 @@ const TUNE = {
            // wall, the dark thing against it, a side wall, the floor, the ceiling [base, its lamp]; `deep`: at the back
            // wall; `curtains` of homes are drawn: [base, fold] brightness, a fold every `fold` m
            inside: { home: [3.4, 4.2], office: [24, 12], back: 0.95, thing: 0.5, side: 0.85, floor: 0.58, ceiling: [0.85, 0.7], deep: 0.78,
-                     curtains: 0.3, curtain: [0.72, 0.13], fold: 0.3, glowNear: 1.0, officeFloor: [1.15, -0.3] } },   // glowNear: a near pane glows this share (it is a room now, not a lamp)
+                     curtains: 0.3, curtain: [0.72, 0.13], fold: 0.3, glowNear: 1.0, officeFloor: [1.15, -0.3] },
+           eve: [0.62, 150],          // the windows come on: this share of them lit when the game opens, all of them this many seconds later
+           dark: [0.62, 0.7, 0.55] }, // a dark pane close up: the sky in it [at the sill, more at the head], how dark the sash's meeting rail   // glowNear: a near pane glows this share (it is a room now, not a lamp)
   },
   // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
   // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).
