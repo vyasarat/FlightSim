@@ -44,7 +44,10 @@ function duskView(view) {
     }
   };
   let s = { ok: true };
-  if (view === "river") fly(-1180, TUNE.waterLevel + 30, 4575, -Math.PI / 2, 0, 90);
+  if (view === "river") fly(-560, TUNE.waterLevel + 27, 4850, 0.05, 0, 90);
+  else if (view === "riverB") fly(380, TUNE.waterLevel + 26, 4700, 0.0, 0, 90);
+  else if (view === "riverC") fly(330, TUNE.waterLevel + 30, 4760, 0.22, 0, 90);
+  else if (view === "riverD") fly(-640, TUNE.waterLevel + 30, 4800, 0.0, 0, 90);
   else if (view === "canyon") fly(-616, 46, 4330, 0, -2, 90);
   else if (view === "roofs") fly(-470, 150, 4640, 0.25, -4, 90);
   else if (view === "approach") s = lookScene("approach", 700);

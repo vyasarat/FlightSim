@@ -4324,7 +4324,7 @@ const TUNE = {
       // dusk: a golden key, low (20 deg) and strong: a flat face takes sin 20 deg of it, so the ground stays near the
       // day's light, while the faces of his plane, car and boat turned to it read at least as well as by day (LK15).
       // Its bearing (80) puts it at his right, off the take-off's line, behind and beside the chase camera's view
-      dusk:  { sun: 0xff8a4a, sunI: 0.85, elev: 8, az: 80, sky: 0x7672b6, ground: 0x4a3c5c, hemiI: 0.62 },   // (v263) the sun is down: the key is the afterglow itself, low and orange from the west; the fill the violet sky
+      dusk:  { sun: 0xff8a4a, sunI: 0.85, elev: 8, az: 200, sky: 0x7672b6, ground: 0x4a3c5c, hemiI: 0.62 },   // (v263) the sun is down: the key is the afterglow itself, low and orange from the west; the fill the violet sky
       night: { sun: 0x9db4ec, sunI: 0.45, elev: 50, az: 80, sky: 0x5468a8, ground: 0x2c3244, hemiI: 0.50 },
       // the junctions' signal glows this much bigger from dusk on (nightF 0.5 and up; eased in from day): against the
       // warm dusk horizon the day's size stood out less than by day (LK15)
