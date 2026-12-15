@@ -18,6 +18,7 @@ const ASSETS = [
   "./models/shuttle-orbiter.glb",
   "./js/tune.js",
   "./js/look.js",
+  "./js/lookdusk.js",
   "./js/terrain.js",
   "./js/art.js",
   "./textures/atlas.webp",

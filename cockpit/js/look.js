@@ -190,7 +190,8 @@ function lookSkyInit() {
   U.glowTightColor = { value: new THREE.Color(0) };
   U.glowExp = { value: new THREE.Vector2(TUNE.look.sky.glowExp[0], TUNE.look.sky.glowExp[1]) };
   U.soft = { value: TUNE.look.sky.soft };
-  skyMat.fragmentShader = `
+  U.lkAtmo = lookAtmo.u;   // (v263) the afterglow (lookdusk.js)
+  skyMat.fragmentShader = LK_ATMO_GLSL + `
     uniform vec3 topColor;
     uniform vec3 horizonColor;
     uniform float exponent;
@@ -223,6 +224,7 @@ function lookSkyInit() {
         else col = t < midAt ? mix(horizonColor, midColor, t / midAt) : mix(midColor, topColor, (t - midAt) / (1.0 - midAt));
         float g = max(dot(dir, sunDirV), 0.0);
         col += glowColor * pow(g, glowExp.x) + glowTightColor * pow(g, glowExp.y);
+        col = lkGlow( col, dir.xz, dir.y, 1.0 );
       }
       gl_FragColor = vec4(col, 1.0);
     }

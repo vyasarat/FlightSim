@@ -1,0 +1,149 @@
+"use strict";
+// THE DUSK LOOP'S PICTURES (2026-12-14, the parent's brief: New York from a small plane at dusk, behind ?look=new).
+// Five FIXED views, each reached the way he would reach it (his vehicle put there, his own chase camera settled):
+//   river    his plane low over the harbour water, the bridge ahead, looking into the afterglow
+//   canyon   his plane low down an avenue between the blocks
+//   roofs    his plane over New York's rooftops
+//   approach his plane on the rings' glide path to New York's runway
+//   street   his car on a New York street, a signal ahead
+// Each is drawn TODAY (the default page, no look param: his game as it is, by day) and NEW (`?look=new`: dusk), HUD
+// hidden, 1024x768:  <view>-today.png  <view>-new.png  <view>-pair.png (today left, new right, a thin gap).
+// Each line printed: draw calls, triangles, the median ms of 16 draws, his vehicle's contrast (look_checks lookPlane),
+// and for `street` the signal lamps' and the road edge's contrast; `approach` the runway against its grass.
+//
+//   node scripts/dusk/dusk_renders.js [--out=DIR] [--views=a,b] [--sides=today,new] [--gl=metal]
+// Under the test lock (run it via `node scripts/testlock.js run -- ...`).
+const fs = require("fs"), path = require("path");
+const { launch, serve } = require("../art_rig.js");
+const { rendererString } = require("../harness_gl.js");
+const LK = require("../look_checks.js"), LC = require("../lookcity_checks.js");
+const { openPage } = require("../next/next_probe.js");
+
+const arg = (k, d) => { const a = process.argv.find(x => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
+const ROOT = path.resolve(__dirname, "..", "..");
+const OUT = path.resolve(arg("out", path.join(ROOT, "evidence", "dusk", "wip")));
+const PORT = 8197, GL = arg("gl", "metal");
+const VIEWS = arg("views", "river,canyon,roofs,approach,street").split(",");
+const SIDES = arg("sides", "today,new").split(",");
+const W = 1024, H = 768, DRAWS = 16;
+
+// in the page: put him there, settle his chase camera
+function duskView(view) {
+  const L = window.__lp, st = L.state;
+  const pump = n => { for (let i = 0; i < n; i++) { const q = window.__rafQueue; window.__rafQueue = []; window.__simTime += 1000 / 60; for (const cb of q) cb(window.__simTime); } };
+  window.__lookCam = null;
+  L.noRender = true;
+  const fly = (x, y, z, heading, pitch, n) => {
+    L.api.skipScreens();
+    L.api.setVehicle("prop"); L.api.setView(true); L.api.spawnAt(0, 0); st.spaceF = 0; pump(5);
+    L.api.setThrottle(true); L.api.clearStick();
+    const fx = -Math.sin(heading), fz = -Math.cos(heading);
+    for (let i = n; i >= 0; i--) {
+      st.phase = "AIRBORNE"; st.x = x - fx * i * 0.9; st.y = y; st.z = z - fz * i * 0.9;
+      st.heading = heading; st.pitch = pitch || 0; st.roll = 0; st.speed = TUNE.cruiseSpeed; st.exploding = false; pump(1);
+    }
+  };
+  let s = { ok: true };
+  if (view === "river") fly(-1180, TUNE.waterLevel + 30, 4575, -Math.PI / 2, 0, 90);
+  else if (view === "canyon") fly(-616, 46, 4330, 0, -2, 90);
+  else if (view === "roofs") fly(-470, 150, 4640, 0.25, -4, 90);
+  else if (view === "approach") s = lookScene("approach", 700);
+  else if (view === "street") s = lcScene("corner", null, 1);
+  if (typeof cityUpdate === "function") cityUpdate(1);
+  return Object.assign({ at: [Math.round(st.x), Math.round(st.y), Math.round(st.z)], phase: st.phase, cam: camera.position.toArray().map(Math.round) }, s);
+}
+// the look's dusk, settled on the spot (the eases of the sky and the light run over seconds in his game)
+function duskSettle() {
+  const st = window.__lp.state;
+  if (typeof LOOK !== "undefined" && LOOK.isNew) {
+    st.nightF = typeof lookDuskF === "function" ? lookDuskF() : 0.5; st.rainF = 0; st.snowF = 0;
+    stars.material.opacity = Math.max(st.spaceF, st.nightF);
+    updateSky(0); updateLightMood(10, st.nightF, SKY_MOODS[st.sky]); updateSky(0); updateAtmosphere(0); updateSunRig();
+  }
+  for (let i = 0; i < 4; i++) lookDrawRead();
+}
+function duskMeasure(draws, view) {
+  const gl = renderer.getContext(), info = renderer.info, px = new Uint8Array(4), ts = [];
+  const auto = info.autoReset;
+  let calls = 0, tris = 0;
+  const draw = () => { if (window.__lookCam) window.__lookCam(); if (typeof LOOK !== "undefined" && LOOK.isNew) lookRender(); else renderer.render(scene, camera); };
+  for (let i = 0; i < draws; i++) {
+    info.autoReset = false; info.reset();
+    const t0 = performance.now();
+    draw();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    ts.push(performance.now() - t0);
+    calls = info.render.calls; tris = info.render.triangles;
+  }
+  info.autoReset = auto;
+  ts.sort((a, b) => a - b);
+  const r = { calls, tris, ms: +ts[ts.length >> 1].toFixed(2), frameErrors: window.__lp.frameErrors || 0 };
+  try { const p = lookPlane(); r.veh = { n: p.n, contrast: p.contrast, n60: p.n60 }; } catch (e) { r.veh = { err: String(e.message) }; }
+  if (view === "approach") { try { const q = lookRunway(); r.runway = q.contrast; } catch (e) { r.runway = String(e.message); } }
+  if (view === "street") {
+    // the signal lamps: each lit lamp's glow against the frame with the signals' glows hidden; the road against the kerb beside it
+    try { const g = lookSignals(); r.signals = { n: g.n, contrast: g.contrast, n60: g.n60 }; } catch (e) { r.signals = { err: String(e.message) }; }
+    try {
+      const st = window.__lp.state, fx = -Math.sin(st.heading), fz = -Math.cos(st.heading), rx = -fz, rz = fx, m = window.__lp.vehicleModel, keep = m.visible;
+      m.visible = false;
+      const road = [], side = [];
+      for (let d = 14; d < 60; d += 4) { road.push([st.x + fx * d, st.y + 0.1, st.z + fz * d]); for (const s of [-1, 1]) side.push([st.x + fx * d + rx * s * 9.5, st.y + 0.3, st.z + fz * d + rz * s * 9.5]); }
+      const A = lookPts(road), B = lookPts(side);
+      m.visible = keep;
+      r.road = { road: A.rgb, kerb: B.rgb, contrast: Math.abs(A.rgb[0] - B.rgb[0]) + Math.abs(A.rgb[1] - B.rgb[1]) + Math.abs(A.rgb[2] - B.rgb[2]) };
+    } catch (e) { r.road = { err: String(e.message) }; }
+  }
+  lookDrawRead();
+  return r;
+}
+
+async function side(browser, name, views, rows) {
+  const seen = new Map();
+  const { pg } = await openPage(browser, PORT, { old: true, q: "rig=1" + (name === "new" ? "&look=new" : ""), width: W, height: H, log: seen });
+  if (!rows.gl) { rows.gl = await rendererString(pg); console.log("GL:", rows.gl); }
+  await pg.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookPlane, LK.lookPts, LK.lookRunway, LK.lookHide, LK.lookSignals, LC.lcScene, duskView, duskSettle, duskMeasure].map(f => f.toString()).join("\n") });
+  for (const view of views) {
+    let r;
+    try {
+      const s = await pg.evaluate(v => duskView(v), view);
+      await pg.evaluate(() => duskSettle());
+      r = await pg.evaluate(([d, v]) => duskMeasure(d, v), [DRAWS, view]);
+      r.at = s.at; r.cam = s.cam;
+    } catch (e) { r = { err: String(e.message).slice(0, 400) }; }
+    const base = path.join(OUT, `${view}-${name}`);
+    const tag = await pg.addStyleTag({ content: "body > *:not(#gl), body > *:not(#gl) * { visibility: hidden !important; opacity: 0 !important; transition: none !important; animation: none !important; }" });
+    await pg.screenshot({ path: base + ".png" });
+    await tag.evaluate(n => n.remove());
+    rows.push(Object.assign({ view, side: name }, r));
+    console.log(`${view}-${name}: ${JSON.stringify(r)}`);
+  }
+  for (const [k, n] of seen) console.log(`  (${name}) x${n}  ${k.slice(0, 400)}`);
+  await pg.close();
+}
+
+async function pairs(browser, views) {
+  const pg = await browser.newPage({ viewport: { width: W * 2 + 12, height: H }, deviceScaleFactor: 1 });
+  for (const v of views) {
+    const a = path.join(OUT, `${v}-today.png`), b = path.join(OUT, `${v}-new.png`);
+    if (!fs.existsSync(a) || !fs.existsSync(b)) continue;
+    const u = f => "data:image/png;base64," + fs.readFileSync(f).toString("base64");
+    await pg.setContent(`<body style="margin:0;background:#101014;display:flex;gap:12px"><img src="${u(a)}"><img src="${u(b)}"></body>`);
+    await pg.waitForFunction(() => [...document.images].every(i => i.complete));
+    await pg.screenshot({ path: path.join(OUT, `${v}-pair.png`) });
+  }
+  await pg.close();
+}
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const srv = serve(ROOT, PORT), browser = await launch(GL);
+  const rows = [];
+  let code = 0;
+  try {
+    for (const s of SIDES) await side(browser, s, VIEWS, rows);
+    await pairs(browser, VIEWS);
+    fs.writeFileSync(path.join(OUT, "renders.json"), JSON.stringify({ gl: rows.gl, rows }, null, 1));
+  } catch (e) { console.error(e); code = 1; }
+  await browser.close(); srv.close();
+  process.exit(code);
+})();

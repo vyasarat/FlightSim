@@ -4256,6 +4256,21 @@ const TUNE = {
     },
   },
 
+  // (v263) ?look=new: NEW YORK AT DUSK (js/lookdusk.js). Under the param the time of day is held at dusk (`f`: the
+  // look's nightF; the sky button's night still goes on to night). Everything here is the param's alone.
+  dusk: {
+    on: true, f: 0.5,
+    stars: 0.18,                          // the stars' share at dusk (ten minutes after sunset only the first few show)
+    // the afterglow: toward the sun's bearing the horizon is a hot band -- `hot` at the line, `orange` over it, `pink`
+    // higher and wider -- each [share, how tight round the bearing (pow of the half-cosine), how fast it dies with height (per sin)]
+    band: { hot: 0xffc266, hotP: [0.85, 9, 26], orange: 0xff6f2a, orangeP: [0.95, 2.6, 11], pink: 0xd85a8c, pinkP: [0.8, 1.2, 4.2] },
+    // the haze: the fog begins and ends here at dusk (the day's are TUNE.fogNear/fogFar), and takes `warm` of the
+    // afterglow toward it: far buildings go violet, and toward the west orange-pink
+    fog: { near: 220, far: 2300, warm: 0.75, h: 0.10 },
+    cirrus: 0xff8a6a, cirrusOpacity: 0.9,   // the high cloud, lit from under by the afterglow
+    // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
+    water: { deep: 0x1b1f4a, shallow: 0x3a4a78, ripple: 0.6, sunPath: 1.0 },
+  },
   // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
   // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).
   look: {
@@ -4273,7 +4288,7 @@ const TUNE = {
     sky: {
       on: true,                               // false: today's sky under the param (look_checks LK6)
       day:   { top: 0x2c7bd4, mid: 0x74b3ec, hor: 0xd6ecf8, glow: 0xfff0d2, glowWide: 0.30, glowTight: 0.55 },
-      dusk:  { top: 0x2c3874, mid: 0xc48aa8, hor: 0xf4b07c, glow: 0xffb070, glowWide: 0.45, glowTight: 0.70 },
+      dusk:  { top: 0x1d1a52, mid: 0x4d3a8a, hor: 0x7e68a8, glow: 0xff9a5c, glowWide: 0.0, glowTight: 0.0 },   // (v263, lookdusk.js) ten minutes after sunset: deep violet overhead, a violet haze at the horizon (the fog's colour); the hot band is TUNE.dusk.band's
       night: { top: 0x05080f, mid: 0x0f1733, hor: 0x1f2a4f, glow: 0x000000, glowWide: 0, glowTight: 0 },
       exponent: 0.55,                         // the gradient's curve: pow of the height above the horizon (sin)
       midAt: 0.30,                            // ... where the middle band sits along it (0 the horizon, 1 the top)
@@ -4298,7 +4313,7 @@ const TUNE = {
       // dusk: a golden key, low (20 deg) and strong: a flat face takes sin 20 deg of it, so the ground stays near the
       // day's light, while the faces of his plane, car and boat turned to it read at least as well as by day (LK15).
       // Its bearing (80) puts it at his right, off the take-off's line, behind and beside the chase camera's view
-      dusk:  { sun: 0xffcca0, sunI: 2.8, elev: 20, az: 80, sky: 0x9098c8, ground: 0x7a5c48, hemiI: 0.50 },
+      dusk:  { sun: 0xff8a4a, sunI: 0.85, elev: 8, az: 80, sky: 0x7672b6, ground: 0x4a3c5c, hemiI: 0.62 },   // (v263) the sun is down: the key is the afterglow itself, low and orange from the west; the fill the violet sky
       night: { sun: 0x9db4ec, sunI: 0.45, elev: 50, az: 80, sky: 0x5468a8, ground: 0x2c3244, hemiI: 0.50 },
       // the junctions' signal glows this much bigger from dusk on (nightF 0.5 and up; eased in from day): against the
       // warm dusk horizon the day's size stood out less than by day (LK15)

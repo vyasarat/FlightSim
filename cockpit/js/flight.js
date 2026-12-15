@@ -280,7 +280,7 @@ function updateSky(dt) {
   const k = Math.min(1, 0.6 * dt);
   state.rainF += ((mode === 1 ? 1 : 0) - state.rainF) * k;
   state.snowF += ((mode === 2 ? 1 : 0) - state.snowF) * k;
-  state.nightF += ((mode === 3 ? 1 : 0) - state.nightF) * k;
+  state.nightF += ((mode === 3 ? 1 : LOOK.isNew ? lookDuskF() : 0) - state.nightF) * k;   // (v263) ?look=new: held at dusk (lookdusk.js)
   const sf = state.spaceF;
   const mood = SKY_MOODS[mode] || SKY_MOODS[0];
   const w = Math.max(state.rainF, state.snowF, state.nightF);   // weight of the non-sun mood
@@ -299,6 +299,7 @@ function updateSky(dt) {
   scene.fog.color.copy(hor);
   scene.fog.near = fogNear;
   scene.fog.far = fogFar;
+  if (LOOK.isNew) lookDuskFog(sf);   // (v263) ?look=new: the dusk's haze (lookdusk.js)
   // Standing on another world the space fog is wrong: Mars has air full of dust
   // and wants a pink haze at the horizon, the Moon has none and wants a knife
   // edge. Eased, so arriving and leaving is never a cut.
@@ -435,7 +436,7 @@ function frameWorld(dt, tail, dadOn) {
     }
     updateSky(dt);
     const sf = state.spaceF;
-    stars.material.opacity = Math.max(sf, state.nightF);
+    stars.material.opacity = Math.max(sf, LOOK.isNew ? lookDuskStars(state.nightF) : state.nightF);
     earthMesh.material.opacity = sf * 0.96;
     // the Earth follows along below, but stops rising once you're in deep space so it
     // looks like a ball far beneath the Moon rather than a wall next to it

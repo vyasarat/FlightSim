@@ -345,6 +345,7 @@ function lookMatWaterBuild(shared, plain) {
   const back = (i, n) => { const [c, s] = cs(i); return `${n}.xy = vec2( ${f(c)} * ${n}.x + ${f(s)} * ${n}.y, ${f(c)} * ${n}.y - ${f(s)} * ${n}.x );`; };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
+    if (LOOK.isNew) sh.uniforms.lkAtmo = lookAtmo.u;   // (v263) the afterglow in the mirror (lookdusk.js)
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 lmWPos;")
       .replace("#include <project_vertex>", "#include <project_vertex>\nlmWPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");
@@ -355,6 +356,7 @@ function lookMatWaterBuild(shared, plain) {
         uniform vec3 lmHor; uniform vec3 lmMid; uniform vec3 lmTop; uniform vec4 lmSkyP;
         uniform vec3 lmSunDir; uniform vec3 lmSunCol; uniform vec3 lmDeep; uniform vec3 lmShallow; uniform vec3 lmFoam;
         uniform float lmRipple; uniform float lmLight; uniform vec4 lmBoat; uniform float lmWake; uniform vec2 lmCalm;
+        ${LOOK.isNew ? LK_ATMO_GLSL : ""}
         vec2 lmSlope( vec2 uv ) { vec4 t = texture2D( lmWN, uv ); return ( vec2( t.r * 65280.0 + t.g * 255.0, t.b * 65280.0 + t.a * 255.0 ) / 65535.0 ) * 2.0 - 1.0; }`)
       .replace("#include <shadowmap_pars_fragment>", "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>")
       .replace("#include <envmap_fragment>", `
@@ -380,6 +382,7 @@ function lookMatWaterBuild(shared, plain) {
           // the look sky, mirrored: the dome's own three colours
           float st = pow( R.y, lmSkyP.x );
           vec3 sky = mix( mix( lmHor, lmMid, smoothstep( 0.0, lmSkyP.y, st ) ), lmTop, smoothstep( lmSkyP.y, 1.0, st ) );
+          ${LOOK.isNew ? "sky = lkGlow( sky, R.xz, R.y, 1.0 );" : ""}
           // the bed: metres of water over it, from the baked texture round him (deep where it does not reach)
           vec2 suv = ( p - lmShoreRect.xy ) * lmShoreRect.z + 0.5;
           vec2 edge = min( suv, 1.0 - suv );
@@ -547,9 +550,11 @@ function lookMatWater() {
   U.lmSunDir.value.copy(sunDir);
   U.lmSunCol.value.copy(sunLight.color).multiplyScalar(Math.min(1.2, sunLight.intensity) * (1 - clamp(Math.max(state.rainF || 0, state.snowF || 0), 0, 1) * 0.8));
   U.lmDeep.value.setHex(W.deep); U.lmShallow.value.setHex(W.shallow); U.lmFoam.value.setHex(TUNE.water.foamColor);
+  const dk = LOOK.isNew ? lookAtmo.w : 0;   // (v263) ?look=new: the sea's own colours at dusk (lookdusk.js)
+  if (dk > 0) { U.lmDeep.value.lerp(lookMatC.a.setHex(TUNE.dusk.water.deep), dk); U.lmShallow.value.lerp(lookMatC.a.setHex(TUNE.dusk.water.shallow), dk); }
   // ripple eases off with the eye's height, as the game's own does (TUNE.water.normalFade): no static from the air
   const agl = Math.abs(camera.position.y - TUNE.waterLevel);
-  U.lmRipple.value = W.ripple * (1 - 0.8 * smoothstep(TUNE.water.normalFade[0], TUNE.water.normalFade[1], agl));
+  U.lmRipple.value = W.ripple * (1 - 0.8 * smoothstep(TUNE.water.normalFade[0], TUNE.water.normalFade[1], agl)) * (dk > 0 ? lerp(1, TUNE.dusk.water.ripple, dk) : 1);
   U.lmShore.value = S.shore.tex;
   U.lmShoreRect.value.set(S.shore.cx, S.shore.cz, 1 / H.size, S.shore.has ? 1 : 0);
   const boatOn = state.vp && state.vp.boat && !state.exploding;
