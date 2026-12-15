@@ -4426,7 +4426,7 @@ const TUNE = {
     // `street` a city street (its own lamps stand `street.inset` outside the kerb); `track` beyond a race's kerb (the
     // run-off); `field` round a runway, a taxiway and its connectors. `cell` m: the index's grid.
     clear: { road: 8, street: 1, track: 16, field: 12, cell: 80 },
-    cull: { on: true, px: 6, far: [250, 1100, 2.2], pxUnlit: 2.5, back: 1.3, glow: 0.3, per: 0.25, rescan: 240, instMoves: 6, instPad: 1.05, aimR: 1800 },   // pxUnlit: an unlit mesh (a lamp's bulb) under this; an instanced field outside the picture is not drawn (instPad: its sphere, padded), one that has moved more than instMoves times is left alone
+    cull: { on: true, px: 6, far: [250, 1100, 2.2], pxUnlit: 2.5, back: 1.3, glow: 0.3, per: 0.25, rescan: 240, instMoves: 6, instPad: 1.05, aimR: 1800, moved: 0.25 },   // (v266) moved: a thing that has moved this many m since the cull first saw it is not scenery (never held within aimR)   // pxUnlit: an unlit mesh (a lamp's bulb) under this; an instanced field outside the picture is not drawn (instPad: its sphere, padded), one that has moved more than instMoves times is left alone
     pixelRatio: 2,                        // sharper for free (the parent: pixels are nearly free on his iPad): the cap under the param (TUNE.maxPixelRatio by day)
     veh: { lift: 0.84 },
     post: { shaft: 0x596078 },            // (v265) every post's and mast's own light at dusk (lookDuskPostMat): a pale shaft, never an invisible wall

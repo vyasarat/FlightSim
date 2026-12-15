@@ -1476,16 +1476,56 @@ const LK_CULL_OFF = LOOK.isNew ? { get mask() { return 0; }, set mask(v) {}, tes
 function lookDuskCullState() {
   const S = lookAtmo;
   return S.cull || (S.cull = { list: [], inst: [], i: 0, age: 1e9, v: new THREE.Vector3(), fr: new THREE.Frustum(), m: new THREE.Matrix4(),
-                               off: new Set(), more: new Set(), B: new WeakMap(), drawn: [], kept: [], never: new Set(), aim: new Set() });
+                               off: new Set(), more: new Set(), B: new WeakMap(), drawn: [], kept: [], never: new Set(), aim: new Set(), at: new WeakMap(), dyn: new WeakSet(), raceOn: false });
 }
 // what the cull never touches, whatever its size or place: the signals (the parent: "signal heads, lenses and lit
 // discs are never culled")
+// (v266) BY OWNER, NOT BY SIZE. The cull is for standing scenery too small to see. A thing of the GAME'S is never its
+// to hide, however small: v265's list was the signals and the targets, and over New York's band a race's rivals lost
+// their wheels under 6 px. Three rules, each by what a thing IS:
+//   never, anywhere   the signals; his own vehicle (the walk below); the landing rings and the guide line; and WHILE A
+//                     RACE IS ON everything the race holds -- every racer's body and parts, the item boxes, ribbons,
+//                     balls, oil and bubbles, the venue in use (pads, start lights, gantry, podium, trophy, flags),
+//                     whatever a track event owns (raceevents.js rce.cur);
+//   never within `aimR`  the targets he aims at, and every Object3D a game owner's state holds (LK_CULL_OWNERS: the
+//                     set-pieces, the events, the air traffic, the vehicles' own companions) -- beyond that it is a
+//                     speck in the haze whoever owns it;
+//   never within `aimR`  ANYTHING THAT MOVES: a mesh that has moved `moved` m since the cull first saw it is not
+//                     scenery, whoever owns it (lookDuskCull) -- a new thing of the game's is covered before it is listed.
+// A new owner adds its state object to LK_CULL_OWNERS (one thunk); DK13 drives the races and asks the list.
+const LK_CULL_OWNERS = LOOK.isNew ? [
+  () => typeof ev !== "undefined" ? ev : null, () => typeof demo !== "undefined" ? demo : null, () => typeof tcatch !== "undefined" ? tcatch : null,
+  () => typeof fire !== "undefined" ? fire : null, () => typeof bucket !== "undefined" ? bucket : null, () => typeof carrier !== "undefined" ? carrier : null,
+  () => typeof fbarge !== "undefined" ? fbarge : null, () => typeof cr !== "undefined" ? cr : null, () => typeof sled !== "undefined" ? sled : null,
+  () => typeof mon !== "undefined" ? mon : null, () => typeof mtruck !== "undefined" ? mtruck : null, () => typeof titan !== "undefined" ? titan : null,
+  () => typeof toyWorld !== "undefined" ? toyWorld : null, () => typeof trk !== "undefined" ? trk : null, () => typeof heli !== "undefined" ? heli : null,
+  () => typeof heavy !== "undefined" ? heavy : null, () => typeof sh !== "undefined" ? sh : null, () => typeof shm !== "undefined" ? shm : null,
+  () => typeof rk !== "undefined" ? rk : null, () => typeof rover !== "undefined" ? rover : null, () => typeof police !== "undefined" ? police : null,
+  () => typeof boat !== "undefined" ? boat : null, () => typeof yacht !== "undefined" ? yacht : null, () => typeof astro !== "undefined" ? astro : null,
+  () => typeof eva !== "undefined" ? eva : null, () => typeof lock !== "undefined" ? lock : null, () => typeof sea !== "undefined" ? sea : null,
+  () => typeof traffic !== "undefined" ? traffic : null, () => typeof missiles !== "undefined" ? missiles : null, () => typeof rings !== "undefined" ? rings : null,
+] : null;
+// every Object3D a state object holds (itself, in its arrays and its plain objects, `d` levels down), with all under it
+function lookDuskCullHeld(v, into, d, skip) {
+  if (!v || typeof v !== "object") return;
+  if (v.isObject3D) { v.traverse(o => into.add(o)); return; }
+  if (d <= 0) return;
+  if (Array.isArray(v)) { if (v.length <= 512) for (let i = 0; i < v.length; i++) lookDuskCullHeld(v[i], into, d - 1, skip); return; }
+  if (Object.getPrototypeOf(v) !== Object.prototype) return;   // (a plain object only: not a DOM node, a typed array, a vector or a material)
+  for (const k in v) if (!skip || !skip[k]) lookDuskCullHeld(v[k], into, d - 1, skip);
+}
+const LK_CULL_RACE_SKIP = { venues: 1, track: 1, cullStats: 1 };   // (the other venues are scenery while this one is raced; a lap's samples hold no mesh)
 function lookDuskCullNever(C) {
   C.never.clear();
   // (v265) WHAT HE AIMS AT (the balloons, the blimp, the saucer, the boats: landmarks.js targets) is never hidden
   // within `aimR` m of him, whatever its size: no part of a target he could be flying at pops in late
   C.aim.clear();
   if (typeof targets !== "undefined") for (const t of targets) if (t.mesh) t.mesh.traverse(o => C.aim.add(o));
+  for (const f of LK_CULL_OWNERS) lookDuskCullHeld(f(), C.aim, 3);
+  if (typeof ringsGroup !== "undefined") ringsGroup.traverse(o => C.never.add(o));
+  if (typeof guideGroup !== "undefined") guideGroup.traverse(o => C.never.add(o));
+  if (typeof race !== "undefined" && race.on) { lookDuskCullHeld(race, C.never, 4, LK_CULL_RACE_SKIP); if (typeof rce !== "undefined") lookDuskCullHeld(rce.cur, C.never, 4); }
+  C.raceOn = typeof race !== "undefined" && !!race.on;
   if (typeof lights === "undefined" || !lights.g) return;
   lights.g.traverse(o => C.never.add(o));
 }
@@ -1537,6 +1577,8 @@ function lookDuskCull(all) {
   // (v265) HIS VEHICLE IS NEVER THE CULL'S, FROM THE FRAME IT BECOMES HIS: a change of vehicle (the model, or its
   // name) rescans now and looks at everything now -- not at the next rescan, 240 frames on
   { const hm = typeof vehicleModel !== "undefined" ? vehicleModel : null; if (C.his !== hm || C.hisKey !== state.vehicle) { C.his = hm; C.hisKey = state.vehicle; C.age = 1e9; all = true; } }
+  // (v266) and a race's own from the frame it starts (its racers are made then), and gives them back the frame it ends
+  if ((typeof race !== "undefined" && !!race.on) !== C.raceOn) { C.age = 1e9; all = true; }
   if (++C.age > K.rescan || (all && C.age > 1)) {
     C.age = 0; C.list.length = 0; C.inst.length = 0; C.i = 0;
     lookDuskCullNever(C);
@@ -1545,7 +1587,8 @@ function lookDuskCull(all) {
       if (o === his || (o.userData && o.userData.lookDusk) || o.name === "perfBatches") return;   // (v264: perf.js's merged meshes are hidden by their originals, lookDuskCullDraw)
       if (C.never.has(o)) return;   // (v265: with everything under it)
       if (o.layers.mask === 1) {
-        if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry) {
+        if (o.isInstancedMesh && C.aim.has(o)) { /* (v266) an owner's instanced field (a race's item boxes are the race's: never; these within reach) is left to three.js */ }
+        else if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry) {
           let ok = true;
           for (const m of [].concat(o.material)) if (!m || !m.isMeshBasicMaterial && (!m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial || !m.emissive || (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity) > K.glow)) { ok = false; break; }
           if (ok) { C.list.push(o); if (was.has(o)) now.add(o); }
@@ -1568,7 +1611,9 @@ function lookDuskCull(all) {
     const off = C.off.has(o);
     // (an unlit speck is a lamp: it stays longer; a lit one deep in the haze goes sooner: `far` [from m, to m, times])
     const lim = cw * ((Array.isArray(o.material) ? o.material[0] : o.material).isMeshBasicMaterial ? K.pxUnlit : K.px * (1 + (K.far[2] - 1) * clamp((d - K.far[0]) / (K.far[1] - K.far[0]), 0, 1)));
-    if (d < K.aimR && C.aim.has(o)) { if (off) C.off.delete(o); continue; }
+    // (v266) what moves is not scenery: where it was when the cull first saw it, and whether it has left there
+    if (!C.dyn.has(o)) { const a = C.at.get(o); if (!a) C.at.set(o, [e[12], e[13], e[14]]); else if (Math.abs(e[12] - a[0]) + Math.abs(e[13] - a[1]) + Math.abs(e[14] - a[2]) > K.moved) C.dyn.add(o); }
+    if (d < K.aimR && (C.aim.has(o) || C.dyn.has(o))) { if (off) C.off.delete(o); continue; }
     if (!off && px < lim) C.off.add(o);
     else if (off && px > lim * K.back) C.off.delete(o);
   }

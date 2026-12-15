@@ -621,4 +621,7 @@ module.exports.dk2b = async ({ newPage, check }) => { const r = await open(newPa
 { const PL = require("./dusk/dusk_place.js");   // (v266) DK12: nothing of the dusk outside its place (RUN_EXPORT=dk12; DK12_ONLY=a..e)
   module.exports.dk12 = ctx => PL(Object.assign({ J, open, only: process.env.DK12_ONLY, fast: fastSkip("dusk_checks", "DK12a on the Moon and climbed into orbit, DK12b's drawn tree over the two cities, DK12e's two rescues (the fast tier: Mars, the registry, the airfields, the put-back, the cut)", "Mars is the one off-Earth place inside New York's band; the registry's count is the whole of California and London; a rescue asks no solids") }, ctx));
   module.exports.parts.push(module.exports.dk12); module.exports.pageFns = module.exports.pageFns.concat(PL.pageFns); }
+{ const KP = require("./dusk/dusk_keep.js");   // (v266) DK13: the cull never hides a thing of the game's (RUN_EXPORT=dk13)
+  module.exports.dk13 = ctx => KP(Object.assign({ J, open, fast: fastSkip("dusk_checks", "DK13 over the sky race and the river, and 45 s of each race (the fast tier: 20 s of the beach race, the approach)", "the never-list is one rule for every owner; the beach race is the one wholly inside the dusk") }, ctx));
+  module.exports.parts.push(module.exports.dk13); module.exports.pageFns = module.exports.pageFns.concat(KP.pageFns); }
 module.exports.J = J;
