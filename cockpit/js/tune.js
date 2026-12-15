@@ -4345,7 +4345,10 @@ const TUNE = {
     // every face, `warm` toward the afterglow, `cool` away from it, `up` toward the sky. `night`: its share at night.
     furn: { tankMax: 75, tankShare: 0.62, tank: 1.25, escapeShare: 0.6, escapeOut: 1.1, cornice: [0.5, 0.7], far: 1500, night: 0.4,
             wood: 0xb07a52, woodLight: 0xc48e60, cap: 0x8a6e62, iron: 0x4a4c5a, escape: 0x6c6e84, stone: 0xb8a8a8, planter: 0x8a7868, leafA: 0x4f8a50, leafB: 0x6a9a4a,
-            amb: 0.42, warm: 0xff9a58, cool: 0x30407a, up: 0x5a4a8a },
+            amb: 0.36, warm: 0xff9a58, cool: 0x30407a, up: 0x5a4a8a },
+    // brick close up (the city's shader): a brick [long, high] m, the joint's share [across, up], each brick's tone
+    // [floor, span], the mortar's tone
+    brick: { size: [0.46, 0.17], joint: [0.05, 0.14], tone: [0.78, 0.44], mortar: 1.3 },
     signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk

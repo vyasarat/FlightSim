@@ -136,7 +136,7 @@ function lookDuskCullR2(L, maxD2) {
 //    - a wall's lowest storeys are in the street's shade (`canyon`: the share of light at the pavement, the height
 //      over which it comes back): the streets are canyons already in shadow.
 function lookDuskCityGLSL() {
-  const W = TUNE.dusk.win, RF = TUNE.dusk.roofs, f = v => (+v).toFixed(4);
+  const W = TUNE.dusk.win, RF = TUNE.dusk.roofs, BR = TUNE.dusk.brick, f = v => (+v).toFixed(4);
   const c = h => { const k = new THREE.Color(h); return `vec3( ${f(k.r)}, ${f(k.g)}, ${f(k.b)} )`; };
   return { LC_DUSK_WINDOWS: `{
   float dW = smoothstep( 0.1, 0.4, artNight ) * ( 1.0 - smoothstep( 0.6, 0.9, artNight ) );
@@ -206,6 +206,19 @@ function lookDuskCityGLSL() {
     col = mix( col, ${c(RF.bed)} * ( 0.7 + 0.6 * fract( rh * 11.3 ) ), bed * rn );
     float skyl = step( ${f(1 - RF.skylightShare)}, rh ) * ( 1.0 - bed ) * step( rf.x, 0.3 ) * step( rf.y, 0.17 );
     totalEmissiveRadiance += ${c(RF.skylight)} * skyl * rn * ${f(RF.skylightGlow)} * ( 0.5 + 0.5 * fract( rh * 9.7 ) );
+  }
+  // BRICK IS BRICKS, close up (TUNE.dusk.brick; the faces the model marks as brick): courses in running bond, each
+  // brick its own tone, the mortar paler; gone where a course is under a pixel or two
+  if ( abs( vLcA.y - 1.0 ) < 0.5 && lcGlass < 0.5 && abs( an.y ) < 0.5 ) {
+    vec2 bq = vec2( dot( vLcP.xz, at ) / ${f(BR.size[0])}, vLcP.y / ${f(BR.size[1])} );
+    float bfade = 1.0 - smoothstep( 0.25, 0.6, max( fwidth( bq.x ), fwidth( bq.y ) ) );
+    if ( bfade > 0.0 ) {
+      bq.x += 0.5 * mod( floor( bq.y ), 2.0 );
+      vec2 bf = fract( bq );
+      float mortar = max( 1.0 - smoothstep( 0.0, ${f(BR.joint[0])}, min( bf.x, 1.0 - bf.x ) ), 1.0 - smoothstep( 0.0, ${f(BR.joint[1])}, min( bf.y, 1.0 - bf.y ) ) );
+      float bt = ${f(BR.tone[0])} + ${f(BR.tone[1])} * lcHash( vec3( floor( bq ), 9.0 ) );
+      col *= mix( 1.0, mix( bt, ${f(BR.mortar)}, mortar ), bfade );
+    }
   }
   // a roof sees the whole sky, a wall half of it and the street none: whatever faces up, up on the roofs, is lit by
   // the zenith (sky), and seen at a glancing angle toward the afterglow it shines with it (glance): the decks are
