@@ -82,7 +82,7 @@ function duskMeasure(draws, view) {
   info.autoReset = auto;
   ts.sort((a, b) => a - b);
   const r = { calls, tris, ms: +ts[ts.length >> 1].toFixed(2), frameErrors: window.__lp.frameErrors || 0 };
-  if (typeof lookCity !== "undefined" && lookCity.duskLamps) r.lamps = lookCity.duskLamps.at.length / 3;
+  if (typeof lookAtmo !== "undefined" && lookAtmo.traffic) r.trafficLamps = Array.from(lookAtmo.traffic.geometry.attributes.gSize.array).filter(x => x > 0).length;
   if (window.__duskBreak) {
     // --breakdown: the draw calls each of the scene's own children costs in this view (hidden, drawn again, the difference)
     const count = () => { info.autoReset = false; info.reset(); draw(); const c = info.render.calls; info.autoReset = auto; return c; };

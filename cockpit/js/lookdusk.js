@@ -34,7 +34,7 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null,
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
@@ -424,6 +424,34 @@ function lookDuskRoofsStep() {
   A.needsUpdate = true;
 }
 
+// 8c. THE STREETS' TRAFFIC (streets.js stTraffic.list: the cars, taxis, buses and vans that drive the city he is in).
+//     One Points, moved every frame: for each one alive its headlamps' glow at the nose, the pool they throw on the
+//     road ahead, and a red glow at the tail. Nothing of the traffic itself is touched: where each is, is only read.
+function lookDuskTrafficStep(w) {
+  if (typeof stTraffic === "undefined" || !stTraffic.list.length) return;
+  const K = TUNE.dusk.traffic, S = lookAtmo, L = stTraffic.list;
+  if (!S.traffic) {
+    const pts = [];
+    for (let i = 0; i < L.length; i++) pts.push([0, 0, 0, K.head, 0], [0, 0, 0, K.pool, 0], [0, 0, 0, K.tail, 0]);
+    vkQuiet(0, () => { S.traffic = lookDuskGlows(scene, pts); });
+    S.traffic.frustumCulled = false;
+  }
+  const m = S.traffic, P = m.geometry.attributes.position, Z = m.geometry.attributes.gSize;
+  let any = false;
+  for (let i = 0; i < L.length; i++) {
+    const v = L[i], on = v.alive && w > 0.02, k = i * 3;
+    Z.array[k] = on ? K.headSize : 0; Z.array[k + 1] = on ? K.poolSize : 0; Z.array[k + 2] = on ? K.tailSize : 0;
+    if (!on) continue;
+    any = true;
+    const hl = ST_TYPES[v.type].hl, y = v.wy + K.y;
+    P.setXYZ(k, v.wx + v.hx * hl, y, v.wz + v.hz * hl);
+    P.setXYZ(k + 1, v.wx + v.hx * (hl + K.throw), v.wy + 0.5, v.wz + v.hz * (hl + K.throw));
+    P.setXYZ(k + 2, v.wx - v.hx * hl, y, v.wz - v.hz * hl);
+  }
+  m.visible = any;
+  P.needsUpdate = true; Z.needsUpdate = true;
+}
+
 // 9. TWO BOATS ON NEW YORK'S HARBOUR, AND THEIR WAKES. A small ferry and a tug (original, built of boxes: one merged
 //    mesh each), each on its own slow loop over water (every point of the loop is asked `terrainEff < seaLevelAt`
 //    when it is built; a boat whose loop touches land is not built), moved by the game's water clock (waterClock:
@@ -598,6 +626,7 @@ function lookDuskFrame() {
   S.frame++;
   lookDuskRoofsStep();
   lookDuskBoatsStep(w);
+  lookDuskTrafficStep(w);
   lookDuskVehicle(w);
   if (typeof windowMat !== "undefined" && w > 0.02) windowMat.opacity = Math.max(windowMat.opacity, w * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
   if (typeof stars !== "undefined") stars.visible = stars.material.opacity > 0.01;   // (no stars ten minutes after sunset: not drawn)
