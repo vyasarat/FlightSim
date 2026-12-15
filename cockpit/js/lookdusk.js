@@ -34,7 +34,7 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, glows: [], glowMat: null,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
 function lookDuskF() { return TUNE.dusk.on ? TUNE.dusk.f : 0; }
@@ -107,6 +107,13 @@ function lookDuskCityGLSL() {
   vec3 wOff = mix( ${c(W.warm)}, ${c(W.coolWhite)}, step( ${f(1 - W.coolFloors)}, fh2 ) );
   vec3 wHome = mix( mix( ${c(W.amber)}, ${c(W.warm)}, h ), ${c(W.tv)}, step( ${f(1 - W.tv_share)}, h2 ) * ( 1.0 - lcFar ) );
   vec3 wN = mix( wHome, wOff, office ) * ( ${f(W.vary[0])} + ${f(W.vary[1])} * fract( h * 3.7 ) );
+  // close up a pane is not a flat card: a tower's bay is two lights with a mullion and a transom; a lit room is
+  // brighter toward its ceiling; a house's blind is drawn part way down. All of it gone where a bay is a pixel.
+  float nearK = 1.0 - lcFar, fv2 = fract( vLcP.y / 3.5 );
+  float mull = office * nearK * max( step( ${f(0.5 - W.mullion)}, abs( fract( dot( vLcP.xz, at ) / 1.5 ) - 0.5 ) ), step( abs( fv2 - ${f(W.transom[0])} ), ${f(W.transom[1])} ) );
+  float blind = ( 1.0 - office ) * ( 1.0 - shop ) * nearK * step( 1.0 - ${f(W.blind[1])} * fract( h * 5.3 ), fv2 ) * step( ${f(1 - W.blind[0])}, fract( h * 9.1 ) );
+  wN *= mix( 1.0, mix( ${f(W.room[0])}, ${f(W.room[1])}, smoothstep( 0.25, 0.95, fv2 ) ), nearK ) * ( 1.0 - ${f(W.blind[2])} * blind );
+  litN *= 1.0 - mull; pane = mix( pane, pane * ${f(W.mullionDark)}, mull * dW );
   lit = mix( lit, litN, dW ); lcWin = mix( lcWin, wN, dW ); lcWinE = mix( lcWinE, ${f(W.glow)}, dW );
   lcSkyD = mix( lcSkyD, ${f(W.mirror)} * mix( 1.0, ${f(W.towerMirror)}, office ), dW ); lcSkyP = mix( lcSkyP, ${f(W.mirrorPaint)}, dW );
 }`, LC_DUSK_GLASS: `{ sky = lkGlow( sky, rr.xz + an.xz * ${f(W.faceBias)}, max( rr.y, 0.0 ) * ${f(W.mirrorH)}, 1.0 ); }`, LC_DUSK_WALL: `{
@@ -141,10 +148,13 @@ function lookDuskGlowMat() {
         vCol = gCol * uAmt * clamp( px / uPx.x, 0.25, 1.0 );
         gl_PointSize = clamp( px, uPx.x, uPx.y );
         gl_Position = projectionMatrix * mv;
+        // its depth is taken half its size nearer the eye: the ground or the deck it stands on never cuts it in half
+        vec4 nr = projectionMatrix * ( mv + vec4( 0.0, 0.0, gSize * 0.6, 0.0 ) );
+        gl_Position.z = nr.z / nr.w * gl_Position.w;
       }`,
     fragmentShader: `
       uniform sampler2D map; varying vec3 vCol;
-      void main() { gl_FragColor = vec4( vCol * texture2D( map, gl_PointCoord ).rgb, 1.0 ); }`,
+      void main() { float t = texture2D( map, gl_PointCoord ).a; gl_FragColor = vec4( vCol * t * t, 1.0 ); }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
   });
   return lookAtmo.glowMat;
@@ -310,6 +320,40 @@ function lookDuskBridges() {
   }
 }
 
+// 8. NEW YORK'S STREET LAMPS. Along every street of the city (streets.js's own roads; not the bridge's deck, which
+//    has its own), a lamp every `every` m on alternate sides, `inset` m outside the carriageway and clear of the
+//    crossings by `clear` m (where the signals stand): a thin post and arm (one merged mesh for the city: drawn, air,
+//    like the look's own trees and lamps), the lamp's glow at the arm's end and a wide dim pool of its light at its
+//    foot (one Points). The streets are the darkest thing at dusk; this is what lights them.
+function lookDuskStreetLamps(roads) {
+  const K = TUNE.dusk.street, acc = { pos: [], nor: [], col: [] }, pts = [];
+  let k = 0;
+  for (const r of roads) {
+    if (r.railed || r.drape === false || !r.pts || r.pts.length < 2) continue;
+    const a = r.pts[0], b = r.pts[r.pts.length - 1], len = Math.hypot(b.x - a.x, b.z - a.z);
+    if (len < K.clear * 2 + 4) continue;
+    const fx = (b.x - a.x) / len, fz = (b.z - a.z) / len;
+    const n = Math.max(1, Math.round((len - K.clear * 2) / K.every));
+    for (let i = 0; i < n; i++, k++) {
+      const s = K.clear + (len - K.clear * 2) * (n === 1 ? 0.5 : i / (n - 1)), side = k % 2 ? 1 : -1, off = r.halfW + K.inset;
+      const x = a.x + fx * s - fz * side * off, z = a.z + fz * s + fx * side * off;
+      const y = terrainEff(x, z) + K.lift;
+      if (terrainEff(x, z) < seaLevelAt(x, z)) continue;
+      const ax = fz * side, az = -fx * side;   // toward the road
+      lookDuskBox(acc, K.post, K.h, K.post, x, y + K.h / 2, z, K.iron);
+      const armX = Math.abs(ax) > 0.5;
+      lookDuskBox(acc, armX ? K.arm : K.post, K.post, armX ? K.post : K.arm, x + ax * K.arm / 2, y + K.h, z + az * K.arm / 2, K.iron);
+      lookDuskBox(acc, armX ? 0.9 : 0.4, 0.22, armX ? 0.4 : 0.9, x + ax * K.arm, y + K.h - 0.2, z + az * K.arm, K.head);
+      pts.push([x + ax * K.arm, y + K.h - 0.45, z + az * K.arm, K.lamp, K.lampSize]);
+      pts.push([x + ax * K.arm, y + K.poolY, z + az * K.arm, K.pool, K.poolSize]);
+    }
+  }
+  if (!pts.length) return;
+  const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true })), glow = lookDuskGlows(scene, pts);
+  scene.add(posts);
+  lookAtmo.near.push([posts, posts.geometry.boundingSphere, K.postFar], [glow, glow.geometry.boundingSphere, K.far]);
+}
+
 // (from lookRender, once per drawn frame, before anything is drawn)
 function lookDuskFrame() {
   const S = lookAtmo, w = S.w;
@@ -317,11 +361,19 @@ function lookDuskFrame() {
     S.built = true;
     vkQuiet(0, () => { lookDuskRunways(); lookDuskBridges(); });
   }
+  // New York's street lamps, once its streets are laid (streets.js)
+  if (S.built && !S.cityLamps && typeof streets !== "undefined" && streets.cities && streets.cities.ny && streets.cities.ny.roads && streets.cities.ny.roads.length
+      && (typeof lookCity === "undefined" || lookCity.state !== "loading")) {
+    S.cityLamps = true;
+    vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); });
+  }
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = w;
     S.glowMat.uniforms.uScale.value = renderer.domElement.height * 0.5 / Math.tan(camera.fov * 0.5 * DEG);
     for (const g of S.glows) g.visible = w > 0.02;
   }
+  // the city's own (its posts and lamps) are drawn only from within their distance of it: the runway's views do not pay for them
+  for (const [o, sph, far] of S.near) o.visible = (o.isPoints ? w > 0.02 : true) && camera.position.distanceTo(sph.center) < sph.radius + far;
   lookDuskVehicle(w);
   if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(w);
 }

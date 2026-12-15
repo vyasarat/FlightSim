@@ -81,6 +81,7 @@ function duskMeasure(draws, view) {
   info.autoReset = auto;
   ts.sort((a, b) => a - b);
   const r = { calls, tris, ms: +ts[ts.length >> 1].toFixed(2), frameErrors: window.__lp.frameErrors || 0 };
+  if (typeof lookCity !== "undefined" && lookCity.duskLamps) r.lamps = lookCity.duskLamps.at.length / 3;
   try { const p = lookPlane(); r.veh = { n: p.n, contrast: p.contrast, n60: p.n60 }; } catch (e) { r.veh = { err: String(e.message) }; }
   if (view === "approach") { try { const q = lookRunway(); r.runway = q.contrast; } catch (e) { r.runway = String(e.message); } }
   if (view === "street") {

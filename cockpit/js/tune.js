@@ -4271,12 +4271,18 @@ const TUNE = {
     // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
     water: { deep: 0x1b1f4a, shallow: 0x3a4a78, ripple: 0.6, sunPath: 1.0 },
     // the lamps (lookDuskGlows): no smaller on the screen than minPx, no bigger than maxPx
-    glow: { minPx: 2.2, maxPx: 90 },
+    glow: { minPx: 2.5, maxPx: 70 },
+    // the city's street lamps: the glow at the lamp's head (colour, size in m, height) and the pool at its foot
+    // (lookDuskStreetLamps) one every `every` m, `inset` m outside the carriageway, `clear` m short of a road's ends; the post
+    // (`h` tall, `post` thick, an `arm` over the road); the glow at its head and the pool of light at its foot
+    // (`far`, `postFar`: the lamps and the posts are drawn from within this of the city)
+    street: { every: 22, inset: 1.4, clear: 13, h: 7.2, post: 0.24, arm: 2.4, lift: 0.1, iron: 0x2e3038, head: 0xffe2b0,
+              lamp: 0xffc070, lampSize: 5.0, pool: 0xa8642a, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500 },
     // the runways: the edge lamps' glow, the centreline's, the thresholds' green and the approach lights' (colour,
     // size in m); a centreline lamp every `centreEvery` m; `approachN` approach lamps `approachEvery` m apart with a
     // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
     runway: { edge: 0xffe2a8, edgeSize: 7, centre: 0xfff4dc, centreSize: 3.2, centreEvery: 25, threshold: 0x58ff9a, thresholdSize: 5,
-              approach: 0xfff0d0, approachSize: 6, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x23262f },
+              approach: 0xfff0d0, approachSize: 4.5, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x23262f },
     // the bridges (lookDuskBridges): stone and its lighter courses; the cables' colour and thickness (m), the main
     // span's lowest point over the deck (`sag`), `segs` straight pieces a cable, a suspender every `hangEvery` m; the
     // string courses' heights up a leg; the arch under the portal [depth at its point, at the legs, the curve] in
@@ -4284,7 +4290,7 @@ const TUNE = {
     // (colour, size in m, spacing) along the cables and the deck; the beacon on each leg
     bridge: { stone: 0x5a4e52, stoneLight: 0x74666a, cableCol: 0x2c2a34, cable: 1.1, sag: 5, segs: 62, hanger: 0.35, hangEvery: 12,
               courses: [0.3, 0.62], arch: [2.5, 20, 1.7], archSteps: 12, pierDown: 12, pierFoot: 1.0, girder: 2.6,
-              lamp: 0xffe6b0, lampSize: 3.4, lampEvery: 11, deckLamp: 0xffb060, deckLampSize: 5.5, deckLampEvery: 36,
+              lamp: 0xffe6b0, lampSize: 3.0, lampEvery: 11, deckLamp: 0xffb060, deckLampSize: 5.5, deckLampEvery: 36,
               beacon: 0xff4030, beaconSize: 7 },
     veh: { lift: 0.38 },                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
@@ -4297,7 +4303,10 @@ const TUNE = {
     // `canyon`: a wall's light at the pavement, and the height (m) over which it comes back to full.
     win: { home: 0.46, floors: 0.55, floorOn: 0.84, floorOff: 0.06, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
            warm: 0xffd58a, amber: 0xffa94a, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.6, 0.5], glow: 1.0,
-           mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.5, 26] },
+           mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.5, 26],
+           // close up: a tower bay's mullion (half-width, in bays of 1.5 m) and transom [height up the floor, half-thickness], how dark;
+           // a lit room's brightness from sill to head; a house's blind [share of windows, how far down at most, how much it dims]
+           mullion: 0.035, transom: [0.66, 0.02], mullionDark: 0.4, room: [0.6, 1.12], blind: [0.45, 0.6, 0.5] },
   },
   // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
   // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).
