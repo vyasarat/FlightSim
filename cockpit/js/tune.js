@@ -4343,7 +4343,9 @@ const TUNE = {
             airfield: [330, 1150], clear: 90, landmark: 170, solid: 16, h: 5.5, post: 0.22, iron: 0x2e3038,
             lamp: 0xffb868, white: 0xfff0dc, whiteShare: 0.2, lampSize: 5.0, pool: 0x6a4a30, poolSize: 22,
             // the airfield's sea wall: a lamp every `every` m for `half` m either side of the runway's line (not within `clear` of it), `inland` m back from the water
-            shore: { half: 900, every: 36, clear: 50, inland: 7, lamp: 0xffd9a0, lampSize: 5.5 } },
+            shore: { half: 900, every: 36, clear: 50, inland: 7, lamp: 0xffd9a0, lampSize: 5.5 },
+            // the embankments: inside `box`, on a grid of `cell` m, a lamp on one land cell in `every` that has water within `reach` m and stands no more than `maxUp` m over it
+            quay: { box: [-1500, 4380, 500, 5150], cell: 12, every: 3, reach: 14, maxUp: 5, lamp: 0xffe2b4, lampSize: 4.6 } },
     // New York's furniture seen from afar (lookDuskFurniture): roofs up to `tankMax` m get a cornice [how far out, how
     // deep] and `tankShare` of them a water tower (`tank`: its size, 1 is 2.1 m across); `escapeShare` of the walk-ups
     // and tenements a fire escape standing `escapeOut` m off the front. Painted once with the dusk's light: `amb` on

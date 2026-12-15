@@ -639,6 +639,20 @@ function lookDuskLandLamps() {
     lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, lz, K.iron);
     pts.push([x, h + K.h - 0.3, lz, S.lamp, S.lampSize], [x, h + 0.9, lz, K.pool, K.poolSize]);
   }
+  // the river's embankments: a lamp along the water's edge wherever land meets the harbour inside `quay.box` -- both
+  // banks under the bridge are drawn in light
+  const Q = K.quay, land = (x, z) => terrainEff(x, z) > seaLevelAt(x, z) + 0.4;
+  for (let i = Math.ceil(Q.box[0] / Q.cell); i * Q.cell <= Q.box[2]; i++) for (let j = Math.ceil(Q.box[1] / Q.cell); j * Q.cell <= Q.box[3]; j++) {
+    if ((i * 7 + j * 3) % Q.every) continue;
+    const x = i * Q.cell, z = j * Q.cell;
+    if (!land(x, z) || (land(x + Q.reach, z) && land(x - Q.reach, z) && land(x, z + Q.reach) && land(x, z - Q.reach))) continue;
+    if (cb && x > cb[0] - 20 && x < cb[2] + 20 && z > cb[1] - 20 && z < cb[3] + 20) continue;
+    const h = terrainEff(x, z);
+    if (h > seaLevelAt(x, z) + Q.maxUp || solidCol(x, z, h - 1, h + 14, 6, SOLID.ALL)) continue;
+    lookDuskBox(acc, K.post, K.h, K.post, x, h + K.h / 2, z, K.iron);
+    lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, z, K.iron);
+    pts.push([x, h + K.h - 0.3, z, Q.lamp, Q.lampSize], [x, h + 0.9, z, K.pool, K.poolSize * 0.7]);
+  }
   if (!pts.length) return;
   const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true }));
   scene.add(posts);
