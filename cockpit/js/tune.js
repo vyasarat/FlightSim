@@ -4334,7 +4334,8 @@ const TUNE = {
     // low: a pane looking level at it shows it); `faceBias`: how much the wall's own facing counts over the eye's angle.
     // `canyon`: a wall's light at the pavement, and the height (m) over which it comes back to full.
     win: { home: 0.38, floors: 0.5, floorOn: 0.84, floorOff: 0.06, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
-           warm: 0xffd58a, amber: 0xffa94a, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.38, 0.8], glow: 1.0,
+           warm: 0xffd58a, amber: 0xffa94a, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.38, 0.8], busy: [0.35, 1.5], floorDim: [0.55, 0.6], glow: 1.0,   // busy: a building's lit share times this, by its hash; floorDim: a lit office floor's own brightness
+          
            mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.38, 30],
            // close up: a tower bay's mullion (half-width, in bays of 1.5 m) and transom [height up the floor, half-thickness], how dark;
            // a lit room's brightness from sill to head; a house's blind [share of windows, how far down at most, how much it dims]

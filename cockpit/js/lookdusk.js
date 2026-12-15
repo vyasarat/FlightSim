@@ -104,13 +104,15 @@ function lookDuskCityGLSL() {
   float dW = smoothstep( 0.1, 0.4, artNight ) * ( 1.0 - smoothstep( 0.6, 0.9, artNight ) );
   float office = step( 1.5, lcSt ) * step( 2.5, kind );
   float fh = lcHash( vec3( fl, vLcA.w * 17.0, 5.0 ) ), fh2 = fract( fh * 13.7 );
-  float fOn = step( ${f(1 - W.floors)}, fh );
+  // a building is busy or nearly empty tonight (its own hash): the share of its floors and rooms that are lit, and how bright
+  float bK = fract( vLcA.w * 5.77 + 0.31 ), busy = mix( ${f(W.busy[0])}, ${f(W.busy[1])}, bK );
+  float fOn = step( 1.0 - ${f(W.floors)} * busy, fh );
   float shop = step( 1.5, kind ) * step( kind, 2.5 );
-  float pWin = mix( mix( ${f(W.home)}, mix( ${f(W.floorOff)}, ${f(W.floorOn)}, fOn ), office ), ${f(W.shop)}, shop );
+  float pWin = mix( mix( ${f(W.home)} * busy, mix( ${f(W.floorOff)}, ${f(W.floorOn)}, fOn ), office ), ${f(W.shop)}, shop );
   float litN = mix( step( 1.0 - pWin, h3 ), pWin, lcFar );
   vec3 wOff = mix( ${c(W.warm)}, ${c(W.coolWhite)}, step( ${f(1 - W.coolFloors)}, fh2 ) );
   vec3 wHome = mix( mix( ${c(W.amber)}, ${c(W.warm)}, h ), ${c(W.tv)}, step( ${f(1 - W.tv_share)}, h2 ) * ( 1.0 - lcFar ) );
-  vec3 wN = mix( wHome, wOff, office ) * ( ${f(W.vary[0])} + ${f(W.vary[1])} * fract( h * 3.7 ) );
+  vec3 wN = mix( wHome, wOff, office ) * ( ${f(W.vary[0])} + ${f(W.vary[1])} * fract( h * 3.7 ) ) * mix( 1.0, ${f(W.floorDim[0])} + ${f(W.floorDim[1])} * fract( fh * 7.9 ), office );
   // close up a pane is not a flat card: a tower's bay is two lights with a mullion and a transom; a lit room is
   // brighter toward its ceiling; a house's blind is drawn part way down. All of it gone where a bay is a pixel.
   float nearK = 1.0 - lcFar, fv2 = fract( vLcP.y / 3.5 );
