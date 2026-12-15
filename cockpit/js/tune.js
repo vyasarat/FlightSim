@@ -4295,8 +4295,8 @@ const TUNE = {
     // string courses' heights up a leg; the arch under the portal [depth at its point, at the legs, the curve] in
     // `archSteps` slabs; the piers go `pierDown` m below the group's foot, with a footing at `pierFoot`; the lamps
     // (colour, size in m, spacing) along the cables and the deck; the beacon on each leg
-    bridge: { stone: 0x5a4e52, stoneLight: 0x74666a, cableCol: 0x2c2a34, cable: 1.1, sag: 5, segs: 62, hanger: 0.35, hangEvery: 12,
-              courses: [0.3, 0.62], arch: [2.5, 20, 1.7], archSteps: 12, pierDown: 12, pierFoot: 1.0, girder: 2.6,
+    bridge: { stone: 0x5a4e52, stoneLight: 0xa08c90, cableCol: 0x2c2a34, cable: 1.1, sag: 5, segs: 62, hanger: 0.35, hangEvery: 12,
+              courses: [0.22, 0.48, 0.74], course: [16.4, 2.2, 14.4], arch: [2.5, 20, 1.7], archSteps: 12, pierDown: 12, pierFoot: 1.0, girder: 2.6,
               lamp: 0xffe6b0, lampSize: 5.5, lampEvery: 11, deckLamp: 0xffb060, deckLampSize: 8, deckLampEvery: 36,
               beacon: 0xff4030, beaconSize: 10 },
     // two boats on New York's harbour (lookDuskBoats): kind 0 the ferry, 1 the tug; each on an ellipse (centre x z,

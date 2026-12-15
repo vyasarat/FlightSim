@@ -310,7 +310,7 @@ function lookDuskBridges() {
     const top = deckY + towerH, tx = len / 2 - 55, zc = (tz0 + tz1) / 2, gap = tz1 - tz0 - 11;
     for (const sx of [-tx, tx]) {
       for (const sz of [tz0, tz1]) {
-        for (const f of B.courses) lookDuskBox(acc, 14.2, 1.3, 12.2, sx, deckY + towerH * f, sz, B.stoneLight);
+        for (const f of B.courses) lookDuskBox(acc, B.course[0], B.course[1], B.course[2], sx, deckY + towerH * f, sz, B.stoneLight);
         lookDuskBox(acc, 15.4, 2.2, 13.4, sx, top + 1.1, sz, B.stoneLight);
         lookDuskBox(acc, 12.0, 2.4, 10.0, sx, top + 3.4, sz, B.stone);
         lookDuskBox(acc, 14.5, deckY + B.pierDown, 12.5, sx, (deckY - B.pierDown) / 2 - 1, sz, B.stone);   // the pier, down into the water
