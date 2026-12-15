@@ -368,7 +368,7 @@ module.exports = async function duskSolids({ newPage, check, beat, open, J, stre
   // ---- DK3d (v265): the ground's and the water's own bang beside the dusk's rods, and where he is put back ----
   const dk3d = async () => {
     const AFTER = 300, rows = [];
-    for (const card of ["prop", "helicopter"]) for (const what of ["hanger", "cable", "mast", "shorePost", "quayPost", "landPost"]) {
+    for (const card of ["prop", "helicopter"]) for (const what of card === "prop" ? ["hanger", "cable", "mast", "shorePost", "quayPost", "landPost"] : ["hanger", "mast"]) {   // (the helicopter lands on the ground and the water: two kinds say so)
       if (!kinds[what]) continue;
       for (const idx of what === "hanger" || what === "cable" ? [0.08, 0.3, 0.5, 0.72, 0.93] : [0.2, 0.7]) for (const dist of [45, 110]) {
         rows.push(await page.evaluate(a => dk3.downAt.apply(null, a), [card, what, idx, dist, AFTER]));

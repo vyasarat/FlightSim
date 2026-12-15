@@ -424,7 +424,20 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - Rivals drawn turned 35-50 degrees off the line for a third of a second at the green.
 - The world below is drawn in orbit and never seen; the toy track alone is 191 draw calls.
 
-- **v264 review notes (the dusk, behind `?look=new`).** BLOCKS GOING LIVE: (1) a ground or water bang
+- **v265 notes (the dusk by place, behind `?look=new`; v264's review notes 1-9 are done).** LEFT FOR LIVE: (1) the look's
+  own day is not yet his game's day: California under the switch is within 12 of 255 a cell on average of his game
+  (0.1-0.5% of cells off by more than 40) and 5 to 33 draws over it; what differs is look.js's sky palette and light
+  rig, lookmat.js's sea and environment, the pixel ratio 2, and the dusk's own posts and lamps standing unlit by day
+  (DK10 prints the table). (2) the shadow fade keeps the sun's shadow code in every lit program at dusk (the pass is
+  not drawn; the lookup is still run): the iPad's dusk row must be measured again. (3) lookmat's environment map is
+  made again as the light changes (its own steps): not a compile, but to be timed on the iPad during a flight between
+  places. (4) under `?engine=new` (r187) the shadow lines are not patched: v264's rule (no shadows on Earth) holds
+  there. (5) a set-piece's own aim marks are kept from the cull by their kind (unlit or glowing, never culled over 2.5
+  px) and by place, not by a list. (6) on the test slope the shadow disc's polygon offset makes no measurable
+  difference and a quarter of the disc is covered by something that is not the ground: not found. (7) the corvette's
+  and the cybertruck's cabins are not lifted (the car's is). (8) the helicopter is never banged by the ground (it
+  lands), so its put-back is asked by wall bangs only (DK3b).
+- **v264 review notes (the dusk, behind `?look=new`).** (v265: 1-9 done, see above; 10 open.) BLOCKS GOING LIVE: (1) a ground or water bang
   (`flight.js` ~841 and ~864) puts him back 60 m up without `lookDuskSafe`; beside bridgeNY1 that faces the dusk's
   hanger rods and cable and bangs again inside a second (only the wall bang calls it, `collision.js:112`); DK3b's
   "no second bang" covers wall bangs only. Before live too: (2) the cull runs everywhere under the switch (space,

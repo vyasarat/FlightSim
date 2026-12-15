@@ -321,7 +321,7 @@ function lookLightNum(key, f) {
 }
 // (from updateLightMood, under the param, after the game's mood is applied) env: currentLightEnv()
 function lookLight(dt, env) {
-  if (lookDuskNoShadow(env)) sunLight.castShadow = false;   // (v263) the sun is down (lookdusk.js)
+  lookDuskShadow(env);   // (v263, v265) the sun's shadows by the place's light: whole by day, gone at dusk (lookdusk.js)
   const P = TUNE.look.light, want = P.on && env === "earth" ? 1 : 0;
   if (lookState.lightW === undefined) lookState.lightW = want;
   lookState.lightW += (want - lookState.lightW) * Math.min(1, TUNE.light.blend * dt);
