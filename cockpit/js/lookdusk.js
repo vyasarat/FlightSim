@@ -195,6 +195,8 @@ function lookDuskCityGLSL() {
   float litN = mix( step( 1.0 - pWin, h3 ), pWin, lcFar );
   vec3 wOff = mix( ${c(W.warm)}, ${c(W.coolWhite)}, step( ${f(1 - W.coolFloors)}, fh2 ) );
   vec3 wHome = mix( mix( ${c(W.amber)}, ${c(W.warm)}, h ), ${c(W.tv)}, step( ${f(1 - W.tv_share)}, h2 ) * ( 1.0 - lcFar ) );
+  // (the signal wins: from the driving seat the lit windows are paler, so none is a lamp of amber)
+  { float lkSeatW = ${f(TUNE.dusk.signal.seatWin)} * floor( lkAtmo.w * 0.5 ) / 50.0; wOff = mix( wOff, mix( vec3( max( wOff.r, max( wOff.g, wOff.b ) ) ), wOff, 0.5 ), lkSeatW ); wHome = mix( wHome, mix( vec3( max( wHome.r, max( wHome.g, wHome.b ) ) ), wHome, 0.5 ), lkSeatW ); }
   vec3 wN = mix( wHome, wOff, office ) * ( ${f(W.vary[0])} + ${f(W.vary[1])} * fract( h * 3.7 ) ) * mix( 1.0, ${f(W.floorDim[0])} + ${f(W.floorDim[1])} * fract( fh * 7.9 ), office );
   // close up a pane is not a flat card: a tower's bay is two lights with a mullion and a transom; a lit room is
   // brighter toward its ceiling; a house's blind is drawn part way down. All of it gone where a bay is a pixel.
@@ -1279,25 +1281,69 @@ function lookDuskBloomDraw(rt) {
 //    position, not by mesh). NEVER: anything unlit or glowing (lamps, rings, signals, paint), points, lines, instanced
 //    fields, anything not frustum-culled, the look's back layer, his own vehicle. The list is rebuilt every `rescan`
 //    frames and a share of it (`per`) looked at each frame; lookDuskCull(true) looks at all of it (the render tool).
+// An instanced field (three.js never culls one rightly: it knows the one shape's sphere, not where its copies stand):
+// the sphere round all its copies is measured once (again when its matrices change; a field that keeps changing --
+// the traffic, the signals' lamps -- is left alone for good), and a field wholly outside the picture's four sides, or
+// with nothing in it, is not drawn. Looked at every frame: the test is exact, so nothing pops in.
+function lookDuskCullInst(C, K, bit) {
+  if (!C.inst.length) return;
+  camera.updateMatrixWorld();
+  C.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);   // (a camera's updateMatrixWorld keeps its inverse)
+  if (C.fr.setFromProjectionMatrix) C.fr.setFromProjectionMatrix(C.m); else C.fr.setFromMatrix(C.m);
+  const P = C.fr.planes;
+  for (const o of C.inst) {
+    let B = o.userData.lkCullB;
+    const ver = o.instanceMatrix.version;
+    if (!B) B = o.userData.lkCullB = { ver: -1, n: -1, moves: 0, c: new THREE.Vector3(), r: 0 };
+    let show = true;
+    if (o.count === 0) show = false;
+    else if (B.moves <= K.instMoves) {
+      if (B.ver !== ver || B.n !== o.count) {
+        if (B.ver !== -1 && B.ver !== ver) B.moves++;
+        B.ver = ver; B.n = o.count;
+        const a = o.instanceMatrix.array; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9, sc = 0;
+        for (let i = 0, e = o.count * 16; i < e; i += 16) {
+          const x = a[i + 12], y = a[i + 13], z = a[i + 14];
+          if (y < -9000) continue;   // (parked)
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+          const q = Math.max(a[i] * a[i] + a[i + 1] * a[i + 1] + a[i + 2] * a[i + 2], a[i + 4] * a[i + 4] + a[i + 5] * a[i + 5] + a[i + 6] * a[i + 6], a[i + 8] * a[i + 8] + a[i + 9] * a[i + 9] + a[i + 10] * a[i + 10]); if (q > sc) sc = q;
+        }
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        const g = o.geometry.boundingSphere;
+        if (x1 < x0) { B.r = -1; } else { B.c.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); B.r = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + (g.radius + g.center.length()) * Math.sqrt(sc); }
+      }
+      if (B.moves <= K.instMoves) {
+        if (B.r < 0) show = false;
+        else {
+          const e = o.matrixWorld.elements, ws = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
+          const c = C.v.copy(B.c).applyMatrix4(o.matrixWorld), r = B.r * ws * K.instPad + 2;
+          for (let i = 0; i < 4; i++) if (P[i].distanceToPoint(c) < -r) { show = false; break; }
+        }
+      }
+    }
+    if (show) { if (o.layers.mask === bit) o.layers.set(0); } else if (o.layers.mask === 1) o.layers.set(K.layer);
+  }
+}
 function lookDuskCull(all) {
   const S = lookAtmo, K = TUNE.dusk.cull;
   if (!K.on) return;
-  const C = S.cull || (S.cull = { list: [], i: 0, age: 1e9, v: new THREE.Vector3() }), bit = 1 << K.layer;
+  const C = S.cull || (S.cull = { list: [], inst: [], i: 0, age: 1e9, v: new THREE.Vector3(), fr: new THREE.Frustum(), m: new THREE.Matrix4(), mi: new THREE.Matrix4() }), bit = 1 << K.layer;
   if (++C.age > K.rescan || (all && C.age > 1)) {
-    C.age = 0; C.list.length = 0; C.i = 0;
+    C.age = 0; C.list.length = 0; C.inst.length = 0; C.i = 0;
     const his = typeof vehicleModel !== "undefined" ? vehicleModel : null;
     const walk = o => {
       if (o === his || (o.userData && o.userData.lookDusk)) return;
       if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry && (o.layers.mask === 1 || o.layers.mask === bit)) {
         let ok = true;
-        for (const m of [].concat(o.material)) if (!m || !m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial || !m.emissive || (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity) > K.glow) { ok = false; break; }
+        for (const m of [].concat(o.material)) if (!m || !m.isMeshBasicMaterial && (!m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial || !m.emissive || (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity) > K.glow)) { ok = false; break; }
         if (ok) C.list.push(o); else if (o.layers.mask === bit) o.layers.set(0);
-      }
+      } else if (o.isInstancedMesh && o.geometry && o.instanceMatrix && (o.layers.mask === 1 || o.layers.mask === bit)) C.inst.push(o);
       for (let i = 0; i < o.children.length; i++) walk(o.children[i]);
     };
     walk(scene);
     all = all || K.per >= 1;
   }
+  lookDuskCullInst(C, K, bit);
   const n = C.list.length; if (!n) return;
   const k = 384 / Math.tan(camera.fov * Math.PI / 360), cp = camera.position;
   for (let j = all ? n : Math.ceil(n * K.per); j > 0; j--) {
@@ -1306,8 +1352,10 @@ function lookDuskCull(all) {
     const e = o.matrixWorld.elements, bs = g.boundingSphere, sc = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
     const d = C.v.copy(bs.center).applyMatrix4(o.matrixWorld).distanceTo(cp), px = 2 * bs.radius * sc / Math.max(d, 1e-3) * k;
     const off = o.layers.mask === bit;
-    if (!off && px < K.px && o.layers.mask === 1) o.layers.set(K.layer);
-    else if (off && px > K.px * K.back) o.layers.set(0);
+    // (an unlit speck is a lamp: it stays longer; a lit one deep in the haze goes sooner: `far` [from m, to m, times])
+    const lim = (Array.isArray(o.material) ? o.material[0] : o.material).isMeshBasicMaterial ? K.pxUnlit : K.px * (1 + (K.far[2] - 1) * clamp((d - K.far[0]) / (K.far[1] - K.far[0]), 0, 1));
+    if (!off && px < lim && o.layers.mask === 1) o.layers.set(K.layer);
+    else if (off && px > lim * K.back) o.layers.set(0);
   }
 }
 
