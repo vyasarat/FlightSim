@@ -34,7 +34,7 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, starsHid: false,
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
@@ -639,9 +639,17 @@ function lookDuskFrame() {
   lookDuskRoofsStep();
   lookDuskBoatsStep(w);
   lookDuskTrafficStep(w);
-  lookDuskVehicle(w);
+  lookDuskVehicle(TUNE.dusk.on ? clamp((state.nightF || 0) * 2, 0, 1) : 0);   // his vehicle's lift holds from the dusk on through the night
   if (typeof windowMat !== "undefined" && w > 0.02) windowMat.opacity = Math.max(windowMat.opacity, w * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
-  if (typeof stars !== "undefined") stars.visible = stars.material.opacity > 0.01;   // (no stars ten minutes after sunset: not drawn)
+  // no stars ten minutes after sunset: not drawn. Only this hides them and only this shows them again: anyone else's
+  // `visible` (a check's, space's) is left alone
+  if (typeof stars !== "undefined") {
+    const none = stars.material.opacity <= 0.01;
+    if (none && !S.starsHid && stars.visible) { stars.visible = false; S.starsHid = true; }
+    else if (!none && S.starsHid) { stars.visible = true; S.starsHid = false; }
+  }
   if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(w);
+  // the signals' own glows (lights.js): bigger at dusk, so the lit lamp is the brightest saturated thing at a crossing
+  if (typeof lights !== "undefined" && lights.glows) for (const k in lights.glows) lights.glows[k].material.size = TUNE.lights.glow * lerp(1, TUNE.dusk.signalGlow, w);
   if (typeof terrainMat !== "undefined") terrainMat.color.setHex(0xffffff).lerp(S.c.setHex(TUNE.dusk.ground), w);   // the land at dusk loses its green
 }

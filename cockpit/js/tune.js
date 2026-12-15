@@ -4279,7 +4279,7 @@ const TUNE = {
     // (lookDuskStreetLamps) one every `every` m, `inset` m outside the carriageway, `clear` m short of a road's ends; the post
     // (`h` tall, `post` thick, an `arm` over the road); the glow at its head and the pool of light at its foot
     // (`far`, `postFar`: the lamps and the posts are drawn from within this of the city)
-    street: { every: 22, inset: 1.4, clear: 17, h: 7.2, post: 0.24, arm: 2.4, lift: 0.1, iron: 0x2e3038, head: 0xffe2b0,
+    street: { every: 22, inset: 1.4, clear: 30, h: 7.2, post: 0.24, arm: 2.4, lift: 0.1, iron: 0x2e3038, head: 0xffe2b0,
               lamp: 0xffe9c4, lampSize: 6.0, pool: 0x8a6a48, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500 },
     // the runways: the edge lamps' glow, the centreline's, the thresholds' green and the approach lights' (colour,
     // size in m); a centreline lamp every `centreEvery` m; `approachN` approach lamps `approachEvery` m apart with a
@@ -4319,6 +4319,7 @@ const TUNE = {
              // the roof's own surface (lookcity.js's shader at dusk): patches `cell` m across, each tone[0] + tone[1] x its hash;
              // this share of patches a lit skylight; on this share of buildings, beds of planting
              cell: 4.5, tone: [0.6, 0.75], skylightShare: 0.12, skylight: 0xffc47a, skylightGlow: 1.7, bedShare: 0.22, bed: 0x2c4a30 },
+    signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
     veh: { lift: 0.45 },
