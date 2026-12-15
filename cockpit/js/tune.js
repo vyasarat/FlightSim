@@ -4404,6 +4404,11 @@ const TUNE = {
              ferry: [[-0.8, 5.0, 4.7, -21, 15.2], [5.0, 12.8, 3.3, -7.2, 6.2]], tug: [[-0.6, 2.4, 2.7, -9.8, 7.2], [1.95, 9.1, 1.85, -4.2, 2.1]],
              safeR: 45, safeStep: 15, safeMax: 240,
              safeT: 6, safeGap: 10, safePathR: 14 },   // (v265) the way on from a put-back: clear for safeT s at cruise, a ball of safePathR every safeGap m
+    // (v266) WHERE HE DRIVES IS HIS (lookDuskOnRoad, lookdusksolids.js): nothing the dusk stands on the ground may be
+    // within a way's half width and this many m -- `road` the motorway, its spurs and the cities' ramps and links;
+    // `street` a city street (its own lamps stand `street.inset` outside the kerb); `track` beyond a race's kerb (the
+    // run-off); `field` round a runway, a taxiway and its connectors. `cell` m: the index's grid.
+    clear: { road: 8, street: 1, track: 16, field: 12, cell: 80 },
     cull: { on: true, px: 6, far: [250, 1100, 2.2], pxUnlit: 2.5, back: 1.3, glow: 0.3, per: 0.25, rescan: 240, instMoves: 6, instPad: 1.05, aimR: 1800 },   // pxUnlit: an unlit mesh (a lamp's bulb) under this; an instanced field outside the picture is not drawn (instPad: its sphere, padded), one that has moved more than instMoves times is left alone
     pixelRatio: 2,                        // sharper for free (the parent: pixels are nearly free on his iPad): the cap under the param (TUNE.maxPixelRatio by day)
     veh: { lift: 0.84 },

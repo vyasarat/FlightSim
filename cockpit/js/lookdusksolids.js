@@ -75,6 +75,47 @@ function lkSolPost(what, x, y, z, h, pad) {
   return lkSolRod(what, x, y - 0.5, z, x, y + h, z, K.postR, "pillar", pad);
 }
 
+// (v266) WHERE HE DRIVES IS HIS. "A held finger never bangs on a road": v265 stood the lanes' lamps on a grid that
+// asked the registry for solids and never asked for a ROAD (a carriageway is not a solid), and ten posts stood in the
+// motorway. Everything the dusk stands on the ground asks lookDuskOnRoad first. The ways are the built world's own:
+// streets.js's rxRoutes() (the motorway, every exit spur, every street, ramp and link: a new road claims itself there)
+// and rxSurfaces() (each airfield's runway, taxiway and connectors; the apron is where the flood masts stand), and
+// every race venue's lap and shortcuts with the kerb and the run-off. Indexed once, on the first question (after the
+// streets and the venues are laid: lookDuskBuild waits for both), dropped when the builders are done (lkRoadsDone).
+const lkRoads = LOOK.isNew ? { G: null, rects: null } : null;
+function lkRoadsBuild() {
+  const K = TUNE.dusk.clear, c = K.cell, G = lkRoads.G = new Map();
+  const seg = (a, b, half, what) => {
+    const e = [a.x, a.z, b.x, b.z, half, what];
+    for (let i = Math.floor((Math.min(a.x, b.x) - half) / c); i <= Math.floor((Math.max(a.x, b.x) + half) / c); i++) for (let j = Math.floor((Math.min(a.z, b.z) - half) / c); j <= Math.floor((Math.max(a.z, b.z) + half) / c); j++) {
+      const k = i * 65537 + j; let A = G.get(k); if (!A) G.set(k, A = []); A.push(e);
+    }
+  };
+  if (typeof rxRoutes === "function") for (const rt of rxRoutes()) {
+    const half = rt.halfW + (rt.kind === "grid" ? K.street : K.road);
+    for (let i = 1; i < rt.pts.length; i++) seg(rt.pts[i - 1], rt.pts[i], half, rt.kind);
+  }
+  if (typeof race !== "undefined" && race.venues) for (const id in race.venues) {
+    const T = race.venues[id].track, S = T.S, n = S.length, st = 8;
+    for (let i = 0; i < n; i += st) { const a = S[i], b = S[(i + st) % n]; seg(a, b, Math.max(a.hw, b.hw) + RC.kerbW + K.track, "race"); }
+    for (const sc of T.sc || []) if (sc.S) for (let i = st; i < sc.S.length; i += st) seg(sc.S[i - st], sc.S[i], sc.half + RC.kerbW + K.track, "race");
+  }
+  lkRoads.rects = typeof rxSurfaces === "function" ? rxSurfaces().filter(s => !/^apron/.test(s.name)) : [];
+}
+// is (x, z) on a way he drives, or within its margin (and `r` m more)? What it is on, or null.
+function lookDuskOnRoad(x, z, r) {
+  if (!lkRoads.G) lkRoadsBuild();
+  const K = TUNE.dusk.clear, A = lkRoads.G.get(Math.floor(x / K.cell) * 65537 + Math.floor(z / K.cell)), R = r || 0;
+  if (A) for (const e of A) {
+    const dx = e[2] - e[0], dz = e[3] - e[1], t = clamp(((x - e[0]) * dx + (z - e[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    if (Math.hypot(x - e[0] - dx * t, z - e[1] - dz * t) < e[4] + R) return e[5];
+  }
+  const f = K.field + R;
+  for (const s of lkRoads.rects) if (x > s.x0 - f && x < s.x1 + f && z > s.z0 - f && z < s.z1 + f) return s.name;
+  return null;
+}
+function lkRoadsDone() { lkRoads.G = null; lkRoads.rects = null; }
+
 // the square of the least distance between segment p (p0 -> p1) and segment q (a -> b)
 function lkSolSegDist2(p0x, p0y, p0z, p1x, p1y, p1z, a, b) {
   const d1x = p1x - p0x, d1y = p1y - p0y, d1z = p1z - p0z, d2x = b[0] - a[0], d2y = b[1] - a[1], d2z = b[2] - a[2];

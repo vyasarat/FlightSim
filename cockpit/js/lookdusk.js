@@ -978,9 +978,12 @@ function lookDuskStreetLamps(roads) {
     for (let i = 0; i < n; i++, k++) {
       const s = K.clear + (len - K.clear * 2) * (n === 1 ? 0.5 : i / (n - 1)), side = k % 2 ? 1 : -1, off = r.halfW + K.inset;
       const x = a.x + fx * s - fz * side * off, z = a.z + fz * s + fx * side * off;
-      const y = terrainEff(x, z) + K.lift;
       if (terrainEff(x, z) < seaLevelAt(x, z)) continue;
       const ax = fz * side, az = -fx * side;   // toward the road
+      // (v266) never on another street, a ramp or a link (lookDuskOnRoad: its own street's kerb is `inset` behind it),
+      // and its arm `h` over the street's own surface where the street stands higher than the post's foot
+      if (lookDuskOnRoad(x, z)) { lkSol.removed.streetPostOnRoad = (lkSol.removed.streetPostOnRoad || 0) + 1; continue; }
+      const y = Math.max(terrainEff(x, z), terrainMeshY(x + ax * K.arm, z + az * K.arm), terrainMeshY(x + ax * off, z + az * off)) + K.lift;
       lookDuskBox(acc, K.post, K.h, K.post, x, y + K.h / 2, z, K.iron);
       const armX = Math.abs(ax) > 0.5;
       lookDuskBox(acc, armX ? K.arm : K.post, K.post, armX ? K.post : K.arm, x + ax * K.arm / 2, y + K.h, z + az * K.arm / 2, K.iron);
@@ -1017,7 +1020,7 @@ function lookDuskLandLamps() {
     if (h < seaLevelAt(x, z) + 0.6 || Math.abs(terrainEff(x + 8, z) - h) > 2.2 || Math.abs(terrainEff(x, z + 8) - h) > 2.2) continue;
     let bad = false;
     for (const L of ROUTE_LANDMARKS) if (L.name !== "skyline" && Math.hypot(L.x - x, L.z - z) < K.landmark) { bad = true; break; }
-    if (bad || solidCol(x, z, h - 1, h + 14, K.solid, SOLID.ALL)) continue;
+    if (bad || solidCol(x, z, h - 1, h + 14, K.solid, SOLID.ALL) || lookDuskOnRoad(x, z)) continue;   // (v266) never on a road, a runway or a race's ground
     const c = hash(i, j, 5) < K.whiteShare ? K.white : K.lamp, sz = K.lampSize * (0.75 + 0.5 * hash(i, j, 6));
     lookDuskBox(acc, K.post, K.h, K.post, x, h + K.h / 2, z, K.iron);
     lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, z, K.iron);
@@ -1032,7 +1035,7 @@ function lookDuskLandLamps() {
     while (z < z0 + 600 && terrainEff(x, z) > seaLevelAt(x, z) + 0.5) z += 4;
     if (z <= z0 + 8 || z >= z0 + 600) continue;
     const lz = z - S.inland, h = terrainEff(x, lz);
-    if (solidCol(x, lz, h - 1, h + 14, K.solid, SOLID.ALL)) continue;
+    if (solidCol(x, lz, h - 1, h + 14, K.solid, SOLID.ALL) || lookDuskOnRoad(x, lz)) continue;
     lookDuskBox(acc, K.post, K.h, K.post, x, h + K.h / 2, lz, K.iron);
     lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, lz, K.iron);
     lkSolPost("shorePost", x, h, lz, K.h + 0.15);
@@ -1047,7 +1050,7 @@ function lookDuskLandLamps() {
     if (!land(x, z) || (land(x + Q.reach, z) && land(x - Q.reach, z) && land(x, z + Q.reach) && land(x, z - Q.reach))) continue;
     if (cb && x > cb[0] - 20 && x < cb[2] + 20 && z > cb[1] - 20 && z < cb[3] + 20) continue;
     const h = terrainEff(x, z);
-    if (h > seaLevelAt(x, z) + Q.maxUp || solidCol(x, z, h - 1, h + 14, 6, SOLID.ALL)) continue;
+    if (h > seaLevelAt(x, z) + Q.maxUp || solidCol(x, z, h - 1, h + 14, 6, SOLID.ALL) || lookDuskOnRoad(x, z)) continue;
     lookDuskBox(acc, K.post, K.h, K.post, x, h + K.h / 2, z, K.iron);
     lookDuskBox(acc, 0.7, 0.25, 0.7, x, h + K.h, z, K.iron);
     lkSolPost("quayPost", x, h, z, K.h + 0.15);
@@ -1566,10 +1569,12 @@ function lookDuskBuild() {
   }
   // New York's street lamps, once its streets are laid (streets.js)
   if (S.built && !S.cityLamps && typeof streets !== "undefined" && streets.cities && streets.cities.ny && streets.cities.ny.roads && streets.cities.ny.roads.length
-      && (typeof lookCity === "undefined" || lookCity.state !== "loading")) {
+      && (typeof lookCity === "undefined" || lookCity.state !== "loading")
+      && streets.built && (typeof race === "undefined" || race.venues)) {   // (v266) every road and every race's ground laid: the lamps ask them (lookDuskOnRoad)
     S.cityLamps = true;
     vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); lookDuskLandLamps(); if (typeof cities !== "undefined" && cities.ny && cities.ny.ready && cities.ny.base) { lookDuskRoofs(cities.ny); lookDuskFurniture(cities.ny); }
     lookDuskFall(); });
+    lkRoadsDone();
   }
 }
 function lookDuskFrame() {
