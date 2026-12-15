@@ -152,7 +152,9 @@ function dk3Install() {
     let back = 0; for (; back < 900 && st.exploding; back++) L.update(1 / 60);
     r.backFrames = back; r.whole = !st.exploding;
     r.backDist = Math.round(Math.hypot(st.x - bx, st.z - bz)); r.backUp = Math.round(st.y - by);
-    const b1 = bangs(); upd(150);
+    const b1 = bangs(), y1 = st.y; K.lastHit = null; let af = 0; for (; af < 150 && bangs() === b1; af++) upd(1);
+    if (bangs() > b1) { r.againAt = af; r.againWhat = K.lastHit ? (K.lastHit.dusk || "other") : "ground"; r.againY = [Math.round(y1), Math.round(st.y), Math.round(gnd(st.x, st.z))]; r.againD = Math.round(Math.hypot(st.x - bx, st.z - bz)); }
+    upd(150 - af);
     r.again = bangs() - b1; r.flying = !st.exploding;
     r.frameErrors = L.frameErrors || 0;
     return r;

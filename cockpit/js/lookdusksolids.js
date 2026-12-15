@@ -244,8 +244,12 @@ function lkSolDuskAt(x, y, z, r) {
   forEachSolid(b => { if (!hit && b.dusk && solidBlocks(b, SOLID.AIR) && !isSolidHidden(b) && solidTest(b, x, y, z, r)) hit = true; }, x, z, r + 2);
   return hit;
 }
-function lookDuskSafe(p, heading) {
+function lookDuskSafe(p, heading, rec) {
   if (!lkSol) return;
+  // (v266) a bang AGAINST one of the dusk's own is the dusk's to make good: until he is put back, the way on is owed
+  // clear of everything (a street lamp's post stands among towers: today's put-back there faces one of them)
+  if (rec && rec.dusk) lkSol.owed = true;
+  const owed = !!lkSol.owed; if (heading !== undefined) lkSol.owed = false;
   const K = TUNE.dusk.solid;
   const blocked = () => {
     if (lkSolDuskAt(p.x, p.y, p.z, K.safeR)) return true;
@@ -254,7 +258,7 @@ function lookDuskSafe(p, heading) {
     for (let s = K.safeGap; s <= far; s += K.safeGap) if (lkSolDuskAt(p.x + fx * s, p.y, p.z + fz * s, K.safePathR)) return true;
     return false;
   };
-  if (!blocked()) return;
+  if (!blocked() && !owed) return;
   // beside the dusk's: the lifted place is clear of them, his body is clear of everything, and so is the way on (a
   // bridge's own tower stands beside its cables: lifted over the hangers he must not be faced at the portal)
   const wayOn = () => {

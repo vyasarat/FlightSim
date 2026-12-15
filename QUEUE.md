@@ -446,6 +446,16 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   shared by dusk_checks' parts (a page of New York is half a minute to open, fourteen times); a fast slice for
   look_checks, lookcity_checks and lookmat_checks (none has one: 10 min each in the tier); the shuttle's six modules
   (40 of the 228).
+- **v266 notes (the dusk's go-live blockers, behind `?look=new`; v265's review notes 1-2 and 4-9 are done, 3 and 10
+  open).** LEFT: (1) the far skyline is still pale against the dark near city at full dusk from the south (the haze
+  cap `fog.cityCap` is not it: 0.42 drew the same picture; find which material those towers are). (2) the middle of
+  the country is the parent's call: `TUNE.dusk.place.table` is the one place to write the answer. (3) five flood
+  masts stand on New York's apron by design (DK11 prints them INFO): say if the apron is a way he drives. (4) on the
+  artificial held-finger drives of DK11 the unswitched game itself bangs on the motorway now and then (traffic, and a
+  few at lane 0 near z -1167..-1812 and (367, 4328) with no dusk solid near): printed INFO, worth a look of its own.
+  (5) DK13b's "what moves is never held" found no mover to test in either view: it wants a planted mover. (6) the
+  polish of v266 (the land falling late, the wakes, the signal's disc from the air, the markers' colour) has pictures
+  and no check of its own.
 - **v265 review notes (the dusk's light by place, behind `?look=new`).** BLOCKS GOING LIVE: (1) the land lamps
   (`lookDuskLandLamps`, lookdusk.js ~1005) are solid posts with no `hwyInCorridor` filter: grid points fall in the
   motorway's carriageway near (172.9, 3408.7), (266.7, 3733.7), (266.6, 3776.9), (311.4, 3869.9), (333.3, 4007.4);

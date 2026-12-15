@@ -4279,7 +4279,8 @@ const TUNE = {
         { place: "New York",   from: 2400,  to: 7400,  light: 1 },
         { place: "London",     from: 10600, to: 1e9,   light: 0 },
       ],
-      build: 0.5, cut: 400, cutV: 12000,
+      build: 0.5, cut: 400, cutV: 12000, rest: 5e-5,   // rest: this near its place's light the time of day IS it (the ease's tail ends; with the frame's own ease the step stays under 0.0001)
+         
     },
     shadow: { gone: 0.6 },                // (v265) the sun's shadows are gone by this share of the way from day to dusk (lookDuskShadow)
     sunFade: [0.25, 0.6],                 // (v265) the sun's disc and halo fade out between these shares of the dusk (lookDuskSunK)
@@ -4339,7 +4340,8 @@ const TUNE = {
     // from within this. Their wakes in the sea's shader: from `from` m astern over `len` m, `width` at the stern
     // widening by `spread` a metre; `dark` of the way to `zenith` times the sky's top colour; `core`: the churned middle.
     boats: { draft: 0.4, bob: 0.1, far: 1700,
-             wake: { from: 9, len: 320, width: 9, spread: 0.5, dark: 0.92, zenith: 0.4, core: 0.8, wob: [0.11, 0.12] },   // wob: the edge wanders [per m astern, share of its width] (v265: smooth)
+             // (v266) A WAKE, NOT A DARK SNAKE: short (`len`), a V of two thin arms opening at `spread` from `width` at the stern with little between them (`core`), and LIGHTER than the water (`col`, `light`: broken water catches what light is left)
+             wake: { from: 7, len: 120, width: 3.2, spread: 0.34, col: 0xaab4cf, light: 0.62, core: 0.22, wob: [0.11, 0.08] },   // wob: the edge wanders [per m astern, share of its width] (v265: smooth)
              paint: { hull: 0x1e2233, trim: 0x8a8480, house: 0xcfc8ba, funnel: 0xc4552c, tug: 0x4a2a2c,
                       window: 0xffd590, mast: 0xfff4e0, port: 0xff3a30, starboard: 0x40ff80, work: 0xffc070 },
              list: [{ kind: 0, c: [-650, 4665], r: [112, 34], v: 5, phase: 1.97, scale: 2.0 },
@@ -4391,12 +4393,17 @@ const TUNE = {
     // neutral dark glass, no tint of its own colour; `cone`: the disc is whole from within acos(cone[1]) of its head's
     // axis (52 degrees: a kerb lane at the stop line) and gone by acos(cone[0]) (63, as it was: nothing edge-on, and a cross street's red is never a red ball beside his green); `order`: drawn
     // after the dusk's lamp glows; `seatWhite`: the street's own lamps give up this much from the driving seat
-    signal: { on: true, colors: { red: 0xff2218, amber: 0xffb000, green: 0x10e85c }, disc: 1.04, edge: 0.66, halo: 0.3, minPx: 0.017, far: [240, 420], push: 0.75, back: 6, lens: 0, cone: [0.45, 0.62], order: 4, seatWhite: 0.45, fade: [0.05, 0.3], haloFade: [0.25, 0.5], haloGain: 0.4, seatEase: 0.04, seatLamps: 0.9, seatGlass: 0.9, seatWin: 1 },   // seatEase: the driving seat's share, a frame; seatLamps: a red or green lamp that is no signal gives up this much from the seat;   // lens: the lens sphere's own colour times this (dark glass)
+    // (v266) signal.airMin: the share of minPx kept when he is NOT in the driving seat -- from the air a disc held bigger than its head is a ball floating over the street; there it is its own size, on its head
+    marker: { lift: 0.8 },                // (v266) the game's own markers (the toy yard's rings, rainbow and paint clouds) keep their colour at dusk: lit by this share of it, never fallen
+    signal: { on: true, colors: { red: 0xff2218, amber: 0xffb000, green: 0x10e85c }, disc: 1.04, edge: 0.66, halo: 0.3, minPx: 0.017, airMin: 1, far: [240, 420], push: 0.75, back: 6, lens: 0, cone: [0.45, 0.62], order: 4, seatWhite: 0.45, fade: [0.05, 0.3], haloFade: [0.25, 0.5], haloGain: 0.4, seatEase: 0.04, seatLamps: 0.9, seatGlass: 0.9, seatWin: 1 },   // seatEase: the driving seat's share, a frame; seatLamps: a red or green lamp that is no signal gives up this much from the seat;   // lens: the lens sphere's own colour times this (dark glass)
     signalAmber: 1.12,                    // the amber glow's own gain at dusk (its mean stood a hair under the day's, upright)
     signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     // the land falls into dusk (lookDuskFall): each kind's colour goes this share of the way to `col` at its own
     // lightness times `gain` (the runway's paint and every lamp are unlit materials: they never ask)
-    fall: { col: 0x4c5290, gain: 3.0, ground: 0.75, trees: 0.8, houses: 0.6, airfield: 0.75,
+    // (v266) `late`: the land falls by the dusk's share to this power -- half-way between California's light and New
+    // York's the sky is still mostly blue, and the land must still be mostly green (it had lost all of it there: 1 is
+    // v265's straight line; at the dusk itself nothing changes)
+    fall: { col: 0x4c5290, gain: 3.0, ground: 0.75, trees: 0.8, houses: 0.6, airfield: 0.75, late: 2.2,
             // whatever else stands on an airfield (set-pieces' sheds and toys) falls `clutter` of the way: inside clutterBox [x half-width, z half-length] of a runway, asked every clutterEvery frames
             clutter: 0.6, clutterBox: [700, 1000], clutterEvery: 240,
             // the airfield's lamps on the ground: beside the runway's edge (edgeOut m outside it, edgeR wide, edgeK strong), under the apron masts (apronIn m toward the terminal,

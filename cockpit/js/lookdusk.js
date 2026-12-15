@@ -8,6 +8,18 @@
 // for every id, and the stream is shared), no shader chunk is touched, and every function below is only ever called
 // behind `LOOK.isNew`. Whatever is built is built on the quiet stream (vkQuiet).
 //
+// THE RULES OF v266 (what the dusk must never do; scripts/dusk/dusk_roads.js, dusk_place.js, dusk_keep.js):
+// - WHERE the dusk is is ONE TABLE, TUNE.dusk.place.table (place, from, to, light; the gaps are the blends). Nothing
+//   else says where: ask lookDuskPlace() (his share now), lookDuskPlaceAt(z), lookDuskBuiltAt(z), lookDuskBand().
+// - OFF EARTH there is no dusk (lookDuskEarth: a body, space, a dad mission's own sky): the day's picture exactly.
+// - Whatever the dusk BUILDS it builds where the table says dusk (lookDuskBuiltAt), and never on a way he drives,
+//   lands or races on: ask lookDuskOnRoad (lookdusksolids.js) before standing anything anywhere.
+// - THE CULL hides scenery only: never a thing an owner in LK_CULL_OWNERS holds within reach, the race in progress,
+//   the rings, or anything that moves. A new set-piece or event adds its owner to that list.
+// - A lit material must fog (the shadow fade rides the fog's chunk): one that does not reads a stale shadow map at
+//   dusk (lookmat_checks LM4b).
+// - The game's own markers (toyWorld's rings, rainbow, clouds) keep their colour (lookDuskMarkers).
+//
 // What dusk does to a city (the research this follows):
 // - The sun is down, so there is no hard key and no hard shadow: the light is the SKY. The western horizon is a hot
 //   band, the zenith deep violet; a wall facing west is warm, a wall facing east cool. The key light here is that
@@ -96,7 +108,7 @@ function lookDuskCut(mode, dt) {
   lookDuskMoved(dt);
   if (!(dt > 0) || mode === 3 || !TUNE.dusk.on) return;
   const f = lookDuskF();
-  if (S.jump || Math.abs(state.nightF - f) < 1e-4) state.nightF = f;   // (and at rest it IS the place's light, exactly: off Earth and over California a 0, not a millionth)
+  if (S.jump || Math.abs(state.nightF - f) < TUNE.dusk.place.rest) state.nightF = f;   // (and at rest it IS the place's light, exactly: off Earth and over California a 0, not a millionth)
   S.jump = false;
 }
 // where the cull was judged: New York's share of where he is, on Earth, outside dad mode's own worlds
@@ -182,7 +194,7 @@ float lkPool1( vec2 w, float cz, float sx ) {
 `;
     // (the three airfields, as terrain.js's AIRPORTS places them: that file is loaded after this one)
     const calls = [[TUNE.routeLength / 2, 1], [-TUNE.routeLength / 2, -1], [TUNE.london.airport.cz, 1]].map(a => `lkPool1( lkW, ${f(a[0])}, ${f(a[1])} )`).join(" + ");
-    C.fog_fragment = `#ifdef LK_DUSK_FALL\n  vec3 lkDay = gl_FragColor.rgb;\n  gl_FragColor.rgb = mix( gl_FragColor.rgb, dot( gl_FragColor.rgb, vec3( 0.3, 0.5, 0.2 ) ) * vec3( ${f(k.r)}, ${f(k.g)}, ${f(k.b)} ) * ${f(K.gain)}, lkAtmo.z * LK_DUSK_FALL );
+    C.fog_fragment = `#ifdef LK_DUSK_FALL\n  vec3 lkDay = gl_FragColor.rgb;\n  gl_FragColor.rgb = mix( gl_FragColor.rgb, dot( gl_FragColor.rgb, vec3( 0.3, 0.5, 0.2 ) ) * vec3( ${f(k.r)}, ${f(k.g)}, ${f(k.b)} ) * ${f(K.gain)}, pow( lkAtmo.z, ${f(K.late)} ) * LK_DUSK_FALL );
   { vec2 lkW = cameraPosition.xz + lkFogDir; float lkP = clamp( ${calls}, 0.0, 1.0 ) * lkAtmo.z;
     gl_FragColor.rgb = mix( gl_FragColor.rgb, ( lkDay + vec3( ${f(P.floor)} ) ) * vec3( ${f(pc.r * P.gain)}, ${f(pc.g * P.gain)}, ${f(pc.b * P.gain)} ), lkP ); }\n#endif\n` + C.fog_fragment; }
   C.fog_fragment = C.fog_fragment.replace("fogColor, fogFactor", `lkGlow( fogColor, lkFogDir, ${f(TUNE.dusk.fog.h)}, ${f(TUNE.dusk.fog.warm)} ), fogFactor * LK_FOG_CAP`);
@@ -695,7 +707,7 @@ function lookDuskSignalDisc(lw) {
     } else for (let i = 0; i < n; i++) P[(k * n + i) * 3 + 1] = -9999;
   }
   D.m.geometry.attributes.position.needsUpdate = true; D.m.geometry.attributes.aN.needsUpdate = true; D.m.visible = true;
-  U.uSize.value = 2 * TUNE.lights.lampR * K.disc / K.edge; U.uH.value = renderer.getDrawingBufferSize(D.v).y; U.uMin.value = K.minPx / K.edge;
+  U.uSize.value = 2 * TUNE.lights.lampR * K.disc / K.edge; U.uH.value = renderer.getDrawingBufferSize(D.v).y; U.uMin.value = K.minPx / K.edge * lerp(K.airMin, 1, S.seat || 0);   // (v266) from the air the disc is its own size, on its head
   U.uPush.value = K.push; U.uFar.value.set(K.far[0], K.far[1]); U.uK.value.set(K.edge, K.halo); U.uCone.value.set(K.cone[0], K.cone[1]); U.uA.value = t;
 }
 // what is straight under a point, below `yMax`: the top of the highest solid there (solids.js: a roof, a bridge's deck,
@@ -788,12 +800,33 @@ function lookDuskClutter() {
       if (!inBox) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || !m.fog || !m.color || (m.defines && m.defines.LK_DUSK_FALL)) continue;
-        if (his.has(m) || (m.emissive && m.emissive.getHex() !== 0)) continue;
+        if (his.has(m) || (m.emissive && m.emissive.getHex() !== 0) || m.userData.lookDuskMark) continue;   // (v266: a marker never falls)
         if (typeof scRunwayAsphalt !== "undefined" && m === scRunwayAsphalt) continue;
         m.defines = m.defines || {}; m.defines.LK_DUSK_FALL = kk; m.needsUpdate = true;
       }
     });
   }
+}
+// 6c. THE GAME'S MARKERS KEEP THEIR COLOUR (v266; the review: "the airport's gold ring and rainbow go near black").
+//     The toy yard beside New York's runway is his to fly at: its rings, its rainbow and its paint clouds are lit by the
+//     day and the dusk had taken them with the airfield's sheds. Whatever toyWorld holds is a marker: never tagged to
+//     fall, and lit by `marker.lift` of its own colour as the dusk comes (a number: no program is compiled for it).
+function lookDuskMarkers(lw) {
+  const S = lookAtmo;
+  if (!S.marks) { S.marks = new Set(); S.markW = -1; S.markAge = 1e9; }
+  if (++S.markAge > TUNE.dusk.fall.clutterEvery) {
+    S.markAge = 0;
+    const held = new Set(); lookDuskCullHeld(typeof toyWorld !== "undefined" ? toyWorld : null, held, 3);
+    for (const o of held) if (o.isMesh && o.material) for (const mat of [].concat(o.material)) {
+      if (!mat || !mat.emissive || !mat.color || mat.transparent || S.marks.has(mat) || mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.05) continue;
+      if (mat.defines && mat.defines.LK_DUSK_FALL) { delete mat.defines.LK_DUSK_FALL; mat.needsUpdate = true; }
+      mat.userData.lookDuskMark = true; S.marks.add(mat); S.markW = -1;
+    }
+  }
+  const lift = TUNE.dusk.marker.lift * lw;
+  if (Math.abs(lift - S.markW) < 0.004) return;
+  S.markW = lift;
+  for (const mat of S.marks) mat.emissive.copy(mat.color).multiplyScalar(lift);
 }
 function lookDuskFall() {
   const K = TUNE.dusk.fall, f = v => (+v).toFixed(3);
@@ -1317,7 +1350,7 @@ function lookDuskWakeGLSL() {
       }`,
     main: `{
         float lkW = max( lkWakeAt( lkBoat[0], p ), lkWakeAt( lkBoat[1], p ) ) * lkAtmo.z;
-        col = mix( col, lmTop * ${f(K.zenith)}, lkW * ${f(K.dark)} );
+        col = mix( col, ${(() => { const c = new THREE.Color(K.col); return `vec3( ${f(c.r)}, ${f(c.g)}, ${f(c.b)} )`; })()}, lkW * ${f(K.light)} );   // (v266) lighter than the water: broken water, not a dark snake
       }`,
   };
 }
@@ -1706,7 +1739,8 @@ function lookDuskFrame() {
   lookDuskSignalDisc(lw);
   // a signal head from behind: by day a dark box in daylight, at dusk a black hole in the picture; a little slate of its own
   if (typeof lights !== "undefined" && lights.headMesh) lights.headMesh.material.emissive.setHex(TUNE.dusk.signalHead).multiplyScalar(lw);
-  if (typeof terrainMat !== "undefined") terrainMat.color.setHex(0xffffff).lerp(S.c.setHex(TUNE.dusk.ground), lw);   // the land at dusk loses its green
+  if (typeof terrainMat !== "undefined") terrainMat.color.setHex(0xffffff).lerp(S.c.setHex(TUNE.dusk.ground), Math.pow(lw, TUNE.dusk.fall.late));   // the land at dusk loses its green (v266: late, with the sky -- TUNE.dusk.fall.late)
+  lookDuskMarkers(lw);
 }
 
 // 12. THE BENCH'S ROW (the parent's measuring page, `?bench=1`, bench.js: "the new look at dusk over the river"). The

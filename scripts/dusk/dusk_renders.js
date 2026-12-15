@@ -58,6 +58,7 @@ function duskView(view) {
     for (let d = -200; d <= 900; d += 50) top = Math.max(top, terrainEff(620, z + d));
     fly(620, Math.max(top, TUNE.waterLevel) + 140, z, Math.PI, -3, 90);
   }
+  else if (view === "toys") { const ap = AIRPORTS[0]; fly(0, ap.elev + 130, ap.cz + 760, 0, 0, 90); }   // (v266) the paint clouds over New York's runway: its rings, rainbow and paint clouds keep their colour
   else if (view === "runwayLow") { const ap = AIRPORTS[0]; fly(0, ap.elev + (window.__duskAlt || 5), ap.cz + 420, 0, 0, 90); }   // the last seconds of a landing: over the asphalt, a few m up
   else if (view === "slope" || view === "deck") {
     // slope: the steepest open land (to 0.3) within 1.5 km of the airport, 7 m over it; deck: the first solid top 6 to 80 m over the sea ahead of the river view, 7 m over it
