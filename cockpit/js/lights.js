@@ -284,7 +284,7 @@ function ltBuild() {
 
   if (masts.length) g.add(new THREE.Mesh(mergeBoxes(masts), steel));
   if (arms.length) g.add(new THREE.Mesh(mergeBoxes(arms), steel));
-  if (boxes.length) g.add(new THREE.Mesh(mergeBoxes(boxes), mattMat(LT.colors.dark)));
+  if (boxes.length) { const hm = new THREE.Mesh(mergeBoxes(boxes), mattMat(LT.colors.dark)); g.add(hm); if (LOOK.isNew) lights.headMesh = hm; }   // (headMesh: the dusk look lifts it, lookdusk.js)
   // (v163) the heads hang at the chase camera's height over every junction, and
   // swinging round a corner it went INTO one: the picture a black slab. They are
   // not solid to anything he drives; the camera alone keeps out of them.
@@ -298,6 +298,13 @@ function ltBuild() {
     new THREE.SphereGeometry(LT.lampR, 8, 6),
     new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), Math.max(1, n));
   lights.lampMesh.frustumCulled = false;
+  // (v264) THE LENSES' COLOURS, SIZED NOW. three.js makes an instanced mesh's colour buffer at the first setColorAt, as
+  // long as its `count` is THEN -- and ltUpdate shrinks `count` to the lamps awake. Every session begins in his plane
+  // on the runway with no lamp awake: the buffer was made ONE colour long at the first lamp to wake, every later draw
+  // of the lenses read past its end, and GL drew none of them or drew them black (found under ?look=new, round 63's
+  // "missing lenses"; by day the halo hid it). The buffer is made here, while `count` is every lamp. No object is made
+  // and no random number drawn (stream SAME); lights_police_checks' part 8 holds it.
+  lights.lampMesh.setColorAt(0, new THREE.Color(LT.colors.dark));
   g.add(lights.lampMesh);
   // THE HALO IS WHAT MAKES IT READ. A 0.8 m sphere at a hundred metres is three
   // pixels; the additive billboard is what every light in this game uses to be

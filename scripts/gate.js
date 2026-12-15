@@ -98,11 +98,13 @@ const MODULES = {
   // (v261) lookcity.js answers to lookmat_checks too: LM8 measures his car on a New York street -- v260's buildings moved
   // it under its line (94.8% of 97%) and no module the change ran said so
   "lookcity.js": ["lookcity_checks", "look_checks", "lookmat_checks", "visual_checks"],   // (v260) New York's look (live; ?look=old is the city as it was)
+  "lookdusk.js": ["dusk_checks", "look_checks", "lookcity_checks", "lookmat_checks", "visual_checks"],   // (v263) the dusk (?look=new only)
+  "lookdusksolids.js": ["dusk_checks", "solidity_checks", "visual_checks"],   // (v263) the dusk's solids (?look=new only; nothing registered without the param)
   "lookmat.js": ["lookmat_checks", "look_checks", "frame_budget_checks", "visual_checks"],   // (v259) the look's materials, shadow and water (the sea is live in his game; the rest ?look=new only)
   "sky.js": ["visual_checks"], "art.js": ["visual_checks"],   // (v261) PARTIAL, below: the pictures only
   "look.js": ["look_checks", "visual_checks"],   // (v248) the art slice's switch, ?look=new: its own module (nothing of it runs without the param; LK5 proves that)
-  "perf.js": ["perf_checks", "perf_game_checks", "bench_checks", "frame_budget_checks", "visual_checks", "solidity_checks", "look_checks", "heavy_checks", "shuttle_checks", "event_pool_checks", "events_perf_checks", "heli_control_checks", "heli_play_checks", "heli_land_checks", "robot_checks", "robot_play_checks", "audit_space_checks"],   // (v263) the frame's cheap wins: its own proof (the pixels on and off, the pins), the page's rows, the budgets, the pictures, the walls, the layers
-  "bench.js": ["bench_checks"],   // (v246) the parent's measuring page, ?bench=1: its own module (it runs only on that param)
+  "perf.js": ["perf_checks", "perf_game_checks", "dusk_checks", "bench_checks", "frame_budget_checks", "visual_checks", "solidity_checks", "look_checks", "heavy_checks", "shuttle_checks", "event_pool_checks", "events_perf_checks", "heli_control_checks", "heli_play_checks", "heli_land_checks", "robot_checks", "robot_play_checks", "audit_space_checks"],   // (v263) the frame's cheap wins: its own proof (the pixels on and off, the pins), the page's rows, the budgets, the pictures, the walls, the layers
+  "bench.js": ["bench_checks", "dusk_checks"],   // (v246) the parent's measuring page, ?bench=1: its own module (it runs only on that param)
   // (v246) three.js r128's own post-processing, vendored unchanged: only bench.js loads them (its bloom setting)
   ...Object.fromEntries(["CopyShader", "LuminosityHighPassShader", "EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass"].map(n => [`vendor/three-r128/${n}.js`, ["bench_checks"]])),
   "voice.js": ["voice_checks", "leave_matrix_checks"],   // (v245) Mission Control's voice: its own module, and the leaving matrix's voice row (0g) and tone probe
@@ -224,6 +226,7 @@ const TUNE_MODULES = {
   vehicleColors: { partial: PICTURE },
   lookCity: { add: ["lookcity_checks"] },   // (v260) TUNE.lookCity: New York's look, read by lookcity.js alone
   lookMat: { add: ["lookmat_checks", "look_checks"] },   // (v259) TUNE.lookMat: read by lookmat.js alone (?look=new)
+  dusk: { add: ["dusk_checks", "look_checks", "lookcity_checks", "lookmat_checks"] },   // (v263) TUNE.dusk: the dusk under ?look=new, read by lookdusk.js (and the shaders it splices into)
   perf: { add: ["perf_checks", "perf_game_checks"] },   // (v263) TUNE.perf: the cheap wins' numbers, read by perf.js alone
   look: { add: ["look_checks"] },   // (v248) TUNE.look: the art slice's depth per phase, read by look.js alone (?look=new)
 };

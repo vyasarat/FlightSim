@@ -1329,6 +1329,6 @@ function cullLandmarks(dt, px, pz) {
   const maxD2 = lmCullR2();
   for (const L of ROUTE_LANDMARKS) {
     const dx = L.x - px, dz = L.z - pz;
-    L.g.visible = !L.g.userData.dayOff && dx * dx + dz * dz < maxD2;   // (`dayOff`: a street race's stands, up on race day only -- race.js)
+    L.g.visible = !L.g.userData.dayOff && dx * dx + dz * dz < (typeof LOOK !== "undefined" && LOOK.isNew ? lookDuskCullR2(L, maxD2) : maxD2);   // (`dayOff`: a street race's stands, up on race day only -- race.js)
   }
 }

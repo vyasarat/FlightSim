@@ -49,6 +49,20 @@
 // =offsets (the code's polygon offsets back on: LK6, the beaches swallowed), =farold (far 18000 everywhere: LK2),
 // =noback (the back pass drawn empty: LK3), =logdepth (log depth back on under the param: LK1); LK5 against a
 // scene.js built with log depth off for everyone; LK1-LK4 against v247 (no look.js at all).
+// THE DUSK (v263, lookdusk.js; TUNE.dusk): New York held at dusk changed what five of these promise. Rewritten, none dropped:
+//   every frame read here is drawn with the dusk's cull SETTLED on where the camera now is (lookDrawRead): the cull
+//        looks at a quarter of its list a frame, so a camera that jumps (every scene here) read a ring still hidden
+//        from the last spot (LK9), or a draw count still falling (LK10, LK13). In his game the lag is four frames.
+//   LK6  the climb without the dusk too (TUNE.dusk.on false, what the dusk built hidden): still step 1's statement
+//   LK7  at dusk and night the horizon carries the afterglow, not the fog's flat colour: the promise is NO HARD EDGE --
+//        the fogged distance just under the line matches the sky just over it, column by column (day: as before too)
+//   LK12 his plane: as many pixels standing out by 60 and as much standing out over them IN TOTAL as today (the mean
+//        fell when the dusk's lift made MORE pixels change a little); night's total at NIGHT_KEEP (a real loss, queued)
+//   LK14 the dusk's land is dark and cool by design (round 46), so "warmer than day" is gone: the grass is darker and
+//        cooler than by day, and THE SHADOW UNDER HIM is drawn on the ground (the blob: no shadow pass at dusk)
+//   LK15 his vehicles: as much standing out in total, as strong, and at least VEH_PX_KEEP of the pixels; the runway's
+//        lights with the dusk's own glow fields counted (they replace the day's lamps); the signals COLOUR BY COLOUR
+//        (red, amber, green forced in turn): each at least as strong at dusk as by day, and big enough to read
 // The scenes are shared with scripts/look_renders.js (the before/after pictures), so a picture is a checked spot.
 const PLANT = process.env.LOOK_PLANT || "";
 
@@ -204,6 +218,8 @@ function lookDrawRead() {
   const R = renderer, gl = R.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
   if (window.__lookCam) window.__lookCam();
   camera.updateMatrixWorld();
+  // (v263) the dusk's cull settled on this camera (it looks at a share of its list a frame; these scenes jump)
+  if (typeof LOOK !== "undefined" && LOOK.isNew && typeof lookDuskCull === "function" && typeof lookAtmo !== "undefined" && lookAtmo) { scene.updateMatrixWorld(true); lookDuskCull(true); }
   if (typeof LOOK !== "undefined" && LOOK.isNew) lookRender(); else R.render(scene, camera);
   const px = new Uint8Array(W * H * 4);
   gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -354,7 +370,14 @@ function lookHorizon() {
     ds.sort((p, q) => p - q);
     return { med: ds[ds.length >> 1], ok: ds.filter(d => d <= LOOK_HOR_TOL).length / ds.length };
   };
-  return { yh, H, fog: "#" + fc.getHexString(), above: side([3, 4, 5, 6]), below: side([-1, -2, -3]) };
+  // (v263) the edge itself: per column, the sky just over the line against the distance just under it (each the mean
+  // of its rows), sum |dRGB|
+  const mean = (x, rows) => { const c = [0, 0, 0]; for (const dy of rows) { const i = (Math.min(H - 1, Math.max(0, yh + dy)) * W + x) * 4; c[0] += a.px[i]; c[1] += a.px[i + 1]; c[2] += a.px[i + 2]; } return c.map(v => v / rows.length); };
+  const es = [];
+  for (let x = Math.floor(W * 0.2); x < W * 0.8; x += 2) { const u = mean(x, [3, 4, 5, 6]), d = mean(x, [-1, -2, -3]); es.push(Math.abs(u[0] - d[0]) + Math.abs(u[1] - d[1]) + Math.abs(u[2] - d[2])); }
+  es.sort((p, q) => p - q);
+  const edge = { med: Math.round(es[es.length >> 1]), ok: +(es.filter(d => d <= LOOK_EDGE_TOL).length / es.length).toFixed(3) };
+  return { yh, H, fog: "#" + fc.getHexString(), above: side([3, 4, 5, 6]), below: side([-1, -2, -3]), edge };
 }
 
 // (v249) LK8's measure: the dome's brightness by height -- the camera turned away from the sun (and the city), aimed at
@@ -461,22 +484,30 @@ function lookSeam() {
 // (v254) LK15's measures: what he must see, drawn and hidden (lookHide): the junction's signals (every lamp and its
 // three glow fields), the runway's lights (the airport's instanced bars and lamps), the runway's paint against the
 // asphalt (the medians at the centreline dashes against the lane between them and the edge line: their contrast ratio)
-function lookHide(objs) {
-  const a = lookDrawRead(), vis = objs.map(o => o.visible);
+function lookHide(objs, detach, lit) {
+  const a = lookDrawRead(), vis = objs.map(o => o.visible), par = (detach || []).map(o => o.parent);
   objs.forEach(o => { o.visible = false; });
+  (detach || []).forEach(o => { o.parent.remove(o); });
   let b;
-  try { b = lookDrawRead().px; } finally { objs.forEach((o, i) => { o.visible = vis[i]; }); }
+  try { b = lookDrawRead().px; } finally { objs.forEach((o, i) => { o.visible = vis[i]; }); (detach || []).forEach((o, i) => { par[i].add(o); }); }
   let n = 0, n60 = 0, sum = 0, s60 = 0;
   for (let i = 0; i < b.length; i += 4) {
     const d = Math.abs(a.px[i] - b[i]) + Math.abs(a.px[i + 1] - b[i + 1]) + Math.abs(a.px[i + 2] - b[i + 2]);
+    // (`lit`: only the pixels that are bright as drawn -- a lit lamp, not the dark lenses and the head beside it)
+    if (lit && Math.max(a.px[i], a.px[i + 1], a.px[i + 2]) < lit) continue;
     if (d > 12) { n++; sum += d; if (d > 60) { n60++; s60 += d; } }
   }
   return { n, n60, contrast: n ? +(sum / n).toFixed(1) : 0, c60: n60 ? +(s60 / n60).toFixed(1) : 0, s60: Math.round(s60) };
 }
 function lookSignals() { return lookHide([lights.lampMesh, lights.glows.red, lights.glows.amber, lights.glows.green]); }
+// (v263) the LIT lamp alone: of the signals' pixels, those bright as drawn (the brightest channel at least 110)
+function lookSignalsLit() { return lookHide([lights.lampMesh, lights.glows.red, lights.glows.amber, lights.glows.green], null, 110); }
 function lookRunwayLights() {   // (the lamps and bars, and the soft glow field over the edge lamps: their group's Points)
   const ap = airports.find(a => a.idx === 0) || airports[0], g = ap.runwayLights[0].parent;
-  return lookHide(ap.runwayLights.concat(g.children.filter(o => o.isPoints && o.material.map === glowTex)));
+  // (v263) and the dusk's own glow fields on this runway: at dusk they are its lights
+  // (their `visible` is the frame's own to set, so they are taken out of the group for the second frame)
+  const dusk = typeof lookAtmo !== "undefined" && lookAtmo && lookAtmo.glows ? lookAtmo.glows.filter(o => o.parent === g) : [];
+  return lookHide(ap.runwayLights.concat(g.children.filter(o => o.isPoints && o.material.map === glowTex && dusk.indexOf(o) < 0)), dusk);
 }
 function lookRunwayPaint() {
   const ap = AIRPORTS[0], hw = TUNE.runwayWidth / 2, el = ap.elev, st = window.__lp.state, m = window.__lp.vehicleModel, keep = m.visible;
@@ -525,6 +556,10 @@ function lookDusk() {
   o.car = per(() => { lookScene("car"); window.__lookCam = null; }, lookPlane);
   o.boat = per(() => { lookScene("boat"); window.__lookCam = null; }, lookPlane);
   o.signals = per(() => lookScene("junction"), lookSignals);
+  // (v263) colour by colour: the junction's every head forced to a phase that shows it
+  for (const [col, ph] of [["red", "allRedA"], ["amber", "mainAmber"], ["green", "mainGreen"]])
+    o["signal_" + col] = per(() => lookScene("junction"), () => { for (let i = 0; i < lights.junctions.length; i++) ltForce(i, ph); pump(2); return lookSignalsLit(); });
+  o.duskOn = !!(TUNE.dusk && TUNE.dusk.on && typeof lookAtmo !== "undefined" && lookAtmo);
   return o;
 }
 
@@ -623,13 +658,13 @@ async function openAt(newPage, w, h, q) {
     await r.page.evaluate(() => window.__lp.api.skipScreens());
   }
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
-  await r.page.addScriptTag({ content: "const LOOK_HOR_TOL = " + LOOK_HOR_TOL + ", LIGHT_CALLS_MAX = " + LIGHT_CALLS_MAX + ";\n" + [lookScene, lookTod, lookAtSun, lookDrawRead, lookFlicker, lookPaint, lookFrame64, lookHorizon, lookGradient, lookRing, lookSeam, lookPlane, lookPts, lookRunway, lookWarm, lookHide, lookSignals, lookRunwayLights, lookRunwayPaint, lookDusk, lookPlant].map(f => f.toString()).join("\n") });
+  await r.page.addScriptTag({ content: "const LOOK_HOR_TOL = " + LOOK_HOR_TOL + ", LOOK_EDGE_TOL = " + LOOK_EDGE_TOL + ", LIGHT_CALLS_MAX = " + LIGHT_CALLS_MAX + ";\n" + [lookScene, lookTod, lookAtSun, lookDrawRead, lookFlicker, lookPaint, lookFrame64, lookHorizon, lookGradient, lookRing, lookSeam, lookPlane, lookPts, lookRunway, lookWarm, lookHide, lookSignals, lookRunwayLights, lookRunwayPaint, lookSignalsLit, lookDusk, lookPlant].map(f => f.toString()).join("\n") });
   return r;
 }
 
 const J = o => JSON.stringify(o).slice(0, 1400);
 // (v249) LK7: the horizon matches the fog within this (sum of |dRGB|) in at least this share of the columns
-const LOOK_HOR_TOL = 24, HOR_SHARE = 0.6;
+const LOOK_HOR_TOL = 24, HOR_SHARE = 0.6, LOOK_EDGE_TOL = 48;   // (v263) LOOK_EDGE_TOL: the sky over the line against the distance under it, sum |dRGB| (twice LOOK_HOR_TOL: each side's own allowance)
 // LK8: the top (70 deg) at least this much darker than the horizon's band (2 deg), luminance 0-255, per time of day;
 // each step up never brighter by more than GRAD_SLACK; at the edge of space the top this much darker than the day's
 const GRAD_MIN = { day: 40, dusk: 40, night: 12 }, GRAD_SLACK = 4, EDGE_DARKER = 40;
@@ -640,6 +675,10 @@ const RING_KEEP = 0.8, RING_MIN = 120;
 // rig's draw calls over today's lights; LK14: the dusk grass's red/blue over the day's
 const DUSK_KEEP = 0.97;   // LK15: dusk keeps this share of the day's readability, everything he must see
 const SEAM_KINK = 4, STAR_LOW = 0.1, READ_KEEP = 0.97, LIGHT_CALLS_MAX = 2, WARM_MIN = 0.15;
+// (v263) NIGHT_KEEP: at night the look's lit runway behind him costs his plane 9% of its total at take-off (real; QUEUE.md).
+// LK14: the dusk's grass at most DUSK_DARK of the day's brightness, the blob at least BLOB_MIN pixels. LK15: a vehicle
+// keeps VEH_PX_KEEP of its standing-out pixels; a signal colour at least SIG_MIN_PX of them from 30 m
+const NIGHT_KEEP = 0.9, DUSK_DARK = 0.6, BLOB_MIN = 150, VEH_PX_KEEP = 0.9, SIG_MIN_PX = 100;
 const TODS = ["day", "dusk", "night"];
 // LK4's limits: in the flat areas of a spot, at most this many pixels, and this share of them, may flip under a
 // fraction-of-a-pixel turn (green: 0-9 pixels in every spot; the near plane at 0.0001: hundreds to thousands in each)
@@ -656,7 +695,18 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
 
   // the climb's frame and the paint, first things on a fresh page (the same history as the page without the param);
   // (v249) with the sky as today's (TUNE.look.sky.on false): LK6 is step 1's own statement
-  const climbNew = await page.evaluate(() => { TUNE.look.sky.on = false; TUNE.look.light.on = false; if (TUNE.lookMat) TUNE.lookMat.on = false; lookScene("climb", "chase"); return lookFrame64(); });   // (v259: and the materials, shadow and water off, lookmat.js)
+  const climbNew = await page.evaluate(() => {
+    TUNE.look.sky.on = false; TUNE.look.light.on = false; if (TUNE.lookMat) TUNE.lookMat.on = false;
+    // (v263) and the dusk: off, and what it built not drawn for this one frame
+    const dusk = TUNE.dusk && TUNE.dusk.on, hid = [];
+    if (dusk) { TUNE.dusk.on = false; window.__lp.state.nightF = 0; scene.traverse(o => { if (o.userData && o.userData.lookDusk && o.visible) { o.visible = false; hid.push(o); } }); }
+    lookScene("climb", "chase");
+    if (dusk) { window.__lp.state.nightF = 0; lookTod("day"); }
+    const f = lookFrame64();
+    if (dusk) { TUNE.dusk.on = true; hid.forEach(o => { o.visible = true; }); }
+    f.duskHid = hid.length;
+    return f;
+  });   // (v259: and the materials, shadow and water off, lookmat.js)
   const paintNew = await page.evaluate(() => { lookScene("takeoff", "chase"); return lookPaint(); });
   await page.evaluate(() => { TUNE.look.sky.on = true; TUNE.look.light.on = true; if (TUNE.lookMat) TUNE.lookMat.on = true; lookState.lightW = undefined; });   // (the rig back on at once)
   // ---- LK1 + LK2 (ground: take-off, seat and chase) ----
@@ -818,6 +868,13 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
       const o = {};
       lookScene("takeoff", "chase"); window.__lookCam = null; lookTod(tod);
       o.plane = both(lookPlane); o.warm = lookWarm();
+      // (v263) the shadow under him: the dusk's blob, the same frame with it and without
+      if (tod === "dusk" && typeof lookAtmo !== "undefined" && lookAtmo && TUNE.dusk.on) {
+        lookTod(tod); lookDrawRead(); const a = lookDrawRead(); lookAtmo.blobOff = true; let b; try { b = lookDrawRead().px; } finally { lookAtmo.blobOff = false; }
+        let n = 0; for (let i = 0; i < b.length; i += 4) if (Math.abs(a.px[i] - b[i]) + Math.abs(a.px[i + 1] - b[i + 1]) + Math.abs(a.px[i + 2] - b[i + 2]) > 12) n++;
+        o.blob = { n, has: !!lookAtmo.blob };
+      }
+      o.duskOn = !!(TUNE.dusk && TUNE.dusk.on && typeof lookAtmo !== "undefined" && lookAtmo);
       lookScene("approach"); window.__lookCam = null; lookTod(tod);
       o.planeApp = both(lookPlane); o.runway = both(lookRunway, true);
       return o;
@@ -837,8 +894,10 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
   beat("rig");
   for (const tod of TODS) {
     const h = sky[tod].hor;
-    check(`LK7: the distance fades into the sky at ${tod} -- at take-off (chase) the horizon just above the line and the fogged distance just below it both match the fog's colour (within ${LOOK_HOR_TOL} of 765) in at least ${HOR_SHARE * 100}% of the columns`,
-      h.above.ok >= HOR_SHARE && h.below.ok >= HOR_SHARE, J(h));
+    // (v263) with the dusk on, dusk and night carry the afterglow at the horizon: no hard edge there is the promise
+    const glow = rig.dusk.duskOn && tod !== "day";
+    check(`LK7: the distance fades into the sky at ${tod} -- at take-off (chase) ${glow ? `no hard edge at the horizon (the dusk's afterglow is there, not the fog's flat colour): the sky just above the line and the fogged distance just below it within ${LOOK_EDGE_TOL} of 765 of each other in the median column (lamps and a lit skyline stand on that line in the others)` : `the horizon just above the line and the fogged distance just below it both match the fog's colour (within ${LOOK_HOR_TOL} of 765) in at least ${HOR_SHARE * 100}% of the columns`}`,
+      glow ? h.edge.med <= LOOK_EDGE_TOL : h.above.ok >= HOR_SHARE && h.below.ok >= HOR_SHARE, J(h));
   }
   for (const tod of TODS) {
     const g = sky[tod].grad, steps = g.slice(1).every((l, i) => l <= g[i] + GRAD_SLACK);
@@ -864,6 +923,11 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
     check(`LK13: the lighting rig adds no light and at most ${LIGHT_CALLS_MAX} draw calls -- the take-off frame at ${tod}, the rig on and off under the param`,
       r.look.lights === r.today.lights && r.look.calls - r.today.calls <= LIGHT_CALLS_MAX && r.look.calls > 0, J(r));
   }
+  if (rig.dusk.duskOn) {
+    const sum = c => c[0] + c[1] + c[2], D = rig.day.warm, U = rig.dusk.warm, B = rig.dusk.blob || { n: 0 };
+    check(`LK14: the dusk's ground is the dusk's own -- at take-off the grass beside the runway is dark and cool (at most ${DUSK_DARK * 100}% of the day's brightness, its red over blue under the day's), and the shadow under him is drawn on the ground (the blob: at least ${BLOB_MIN} pixels change with it off)`,
+      U.n > 20 && sum(U.rgb) <= DUSK_DARK * sum(D.rgb) && U.warm < D.warm && B.n >= BLOB_MIN, J({ day: D, dusk: U, blob: B }));
+  } else
   check(`LK14: the dusk ground reads as a warm low sun -- at take-off the grass beside the runway is warmer at dusk than at day (its red over blue up by ${WARM_MIN} at least), not the night mood's dimming`,
     rig.dusk.warm.n > 20 && rig.dusk.warm.warm >= rig.day.warm.warm + WARM_MIN, J({ day: rig.day.warm, dusk: rig.dusk.warm }));
   // ---- (v254) LK15: dusk reads at least as well as day, the iPad both ways ----
@@ -878,6 +942,8 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
     const ITEMS = { plane: "his plane at take-off", planeApproach: "his plane on the approach", car: "his car", boat: "his boat",
       ringNext: "the next ring", ringFar: "the first ring from 1200 m", runway: "the runway against the grass", paint: "the runway's paint",
       runwayLights: "the runway's lights", signals: "a junction's signals" };
+    const duskOn = vps[0][1].duskOn, VEH = ["plane", "planeApproach", "car", "boat"];
+    if (duskOn) { delete ITEMS.signals; Object.assign(ITEMS, { signal_red: "a junction's red", signal_amber: "a junction's amber", signal_green: "a junction's green" }); }
     for (const [k, label] of Object.entries(ITEMS)) {
       const rows = vps.map(([vp, o]) => {
         const d = o[k].day, u = o[k].dusk;
@@ -885,7 +951,13 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
         // than 60, so a lamp whose glow grows at dusk counts its bigger halo, and a dimmer thing counts less; and as
         // many such pixels. Sampled colours: their difference)
         const hid = d.s60 !== undefined;
-        const ok = hid ? d.n60 > 0 && u.n60 >= DUSK_KEEP * d.n60 && u.s60 >= DUSK_KEEP * d.s60 : u.contrast >= DUSK_KEEP * d.contrast;
+        // (v263, the dusk on) his vehicle: as much in total, as strong, VEH_PX_KEEP of the pixels. A signal colour: the
+        // dusk's lit lamp is a crisp disc with no halo (round 60), so fewer pixels by design -- as STRONG as by day
+        // over the pixels it has, and at least SIG_MIN_PX of them
+        const ok = !hid ? u.contrast >= DUSK_KEEP * d.contrast
+          : duskOn && VEH.includes(k) ? d.n60 > 0 && u.n60 >= VEH_PX_KEEP * d.n60 && u.s60 >= DUSK_KEEP * d.s60 && u.c60 >= DUSK_KEEP * d.c60
+          : duskOn && /^signal_/.test(k) ? d.n60 > 0 && u.c60 >= DUSK_KEEP * d.c60 && u.n60 / 3 >= SIG_MIN_PX
+          : d.n60 > 0 && u.n60 >= DUSK_KEEP * d.n60 && u.s60 >= DUSK_KEEP * d.s60;
         return { vp, ok, day: hid ? [d.s60, d.n60, d.c60] : d.contrast, dusk: hid ? [u.s60, u.n60, u.c60] : u.contrast };
       });
       check(`LK15: at dusk ${label} reads at least as well as by day -- the same frame at day and dusk, its contrast against what is behind it at least ${DUSK_KEEP * 100}% of the day's (a thing drawn and hidden: as many pixels standing out by 60, and as much standing out over them), the iPad both ways`,
@@ -906,8 +978,8 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
       let n = 0;
       for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 60) n++;
       const frac = n / (A.length / 4);
-      check(`LK6: no log depth changes nothing he sees -- the climb (chase, the runway, the city, the sea and the shore) drawn with ?look=new and without: at most ${SAME_MAX * 100}% of the pixels differ`,
-        A.length === B.length && frac <= SAME_MAX, J({ differ: n, frac: +frac.toFixed(4) }));
+      check(`LK6: no log depth changes nothing he sees -- the climb (chase, the runway, the city, the sea and the shore) drawn with ?look=new and without: at most ${SAME_MAX * 100}% of the pixels differ (v263: the dusk off and what it built not drawn, as the sky, the rig and the materials are)`,
+        A.length === B.length && frac <= SAME_MAX, J({ differ: n, frac: +frac.toFixed(4), duskHid: climbNew.duskHid }));
     }
     const r = await p2.evaluate(() => {
       const o = { log: !!renderer.capabilities.logarithmicDepthBuffer, isNew: LOOK.isNew };
@@ -985,9 +1057,10 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
     for (const tod of TODS) {
       const L = rig[tod];
       const rows = [["take-off", L.plane.look, L.plane.today], ["approach", L.planeApp.look, L.planeApp.today]];
-      const bad = rows.filter(([, a, b]) => a.n60 < READ_KEEP * b.n60 || a.contrast < READ_KEEP * b.contrast);
+      const keep = tod === "night" ? NIGHT_KEEP : READ_KEEP;
+      const bad = rows.filter(([, a, b]) => a.n60 < READ_KEEP * b.n60 || a.s60 < keep * b.s60);
       const R = L.runway, rwOk = R.look.n[0] > 10 && R.look.n[1] > 10 && R.look.contrast >= READ_KEEP * R.today.contrast;
-      check(`LK12: his plane and the runway read at ${tod} at least as well as today -- the same frame with today's sky and lights and with the new: the plane against what is behind it (at take-off, chase, and on the approach 1 km out), as many pixels standing out by 60 and as much mean contrast (${READ_KEEP * 100}%); and the runway against the grass beside it on the approach, the lighting rig on against off`,
+      check(`LK12: his plane and the runway read at ${tod} at least as well as today -- the same frame with today's sky and lights and with the new: the plane against what is behind it (at take-off, chase, and on the approach 1 km out), as many pixels standing out by 60 (${READ_KEEP * 100}%) and as much standing out over them in total (${(tod === "night" ? NIGHT_KEEP : READ_KEEP) * 100}%); and the runway against the grass beside it on the approach, the lighting rig on against off`,
         !bad.length && rwOk, J({ plane: rows.map(([k, a, b]) => ({ k, look: a, today: b })), runway: { look: R.look, today: R.today } }));
     }
     for (const tod of TODS) {

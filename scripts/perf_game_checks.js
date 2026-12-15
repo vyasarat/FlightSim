@@ -53,7 +53,7 @@ module.exports = async function perfGameChecks({ newPage, check, beat }) {
       G.made = [];
       const look = () => {
         G.drawn = new Set();
-        R.render(L.scene, L.camera);
+        if (typeof LOOK !== "undefined" && LOOK.isNew) lookRender(); else R.render(L.scene, L.camera);   // (v264) under ?look=new the frame is the look's: two passes and the dusk's cull (module.exports.lookNew)
         out.renders++;
         for (const m of G.made) {
           if (!shown(m.c)) continue;
@@ -291,4 +291,19 @@ module.exports = async function perfGameChecks({ newPage, check, beat }) {
   check("perfgame: Mars -- the parked rover's parts are batched while the drone flies (otherwise the touch checks nothing)",
     mp.every(n => mars.parts[n].batchedParts > 0 && mars.parts[n].sweep && mars.parts[n].sweep.firstBatched > 0), mp.map(n => `${n}: ${mars.parts[n].batchedParts} parts batched, the part itself ${mars.parts[n].partBatched}, ${mars.parts[n].sweep ? mars.parts[n].sweep.firstBatched + " of " + mars.parts[n].sweep.n : "?"} touches meet a batched part first`).join("; "));
   check("perfgame: no page error", errors.length === 0, errors.slice(0, 3).join(" | "));
+};
+// (v264) THE SAME, UNDER ?look=new: the drops, the picks and the touch with the dusk's cull hiding things in the same
+// draw (lookRender: its two passes, lookdusk.js's cull). RUN_EXPORT=lookNew runs it alone; dusk_checks runs it in the
+// full tier.
+module.exports.lookNew = async function perfGameChecksLookNew({ newPage, check, beat }) {
+  const newPageLook = async (w, h) => {
+    const r = await newPage(w, h);
+    await r.page.goto(r.page.url().replace(/[?#].*$/, "") + "?look=new", { timeout: 120000 });
+    await r.page.waitForFunction(() => !!window.__lp, null, { timeout: 180000 });
+    await r.page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 180000 });
+    await r.page.evaluate(() => window.__lp.api.skipScreens());
+    r.errors.length = 0;
+    return r;
+  };
+  return module.exports({ newPage: newPageLook, check: (label, ok, detail) => check("(?look=new) " + label, ok, detail), beat });
 };

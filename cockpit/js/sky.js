@@ -234,7 +234,7 @@ function updateAtmosphere(dt) {
   // the lens flare belongs to the camera, not the world: only from inside
   const wantLens = state.viewChase ? 0 : SKYT.lensOpacity * daylight;
   sunLens.material.opacity += (wantLens - sunLens.material.opacity) * Math.min(1, 6 * dt);
-  const sunUp = sunDir.y > -0.05 || airless || sf > 0.5;
+  const sunUp = (sunDir.y > -0.05 || airless || sf > 0.5) && !(LOOK.isNew && lookDuskSunDown(sf));   // (v263) ?look=new at dusk: the sun has set (lookdusk.js)
   sunDisc.visible = sunHalo.visible = sunUp;
   sunLens.visible = sunUp && sunLens.material.opacity > 0.01;
 

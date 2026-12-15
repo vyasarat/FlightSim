@@ -137,9 +137,33 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
-- v263 (perf.js; `evidence/perf/profile.md` has the numbers). Open: (a) the merged draws are untested under
-  `?look=new` and on the r187 engine (the switch is off; PERF is on in both). (b) The bench page: a run stopped in the
-  middle of the dusk row calls `undo()` but does not put the vehicle back. (c) Tried and left out: skipping the
+- **Dusk look, two small real losses the checks now pin at their size** (2026-12-15, `look_checks`): at NIGHT under
+  `?look=new` his plane at take-off stands out 9% less in total than today (the look's lit runway behind it; LK12
+  holds night at 90%, day and dusk at 97%); his boat with the iPad upright has 9% fewer pixels standing out by 60 at
+  dusk than by day, with the total at 98.8% and each pixel stronger (LK15 holds a vehicle's pixels at 90%). Lift the
+  plane's and the boat's own colours a little further at night and dusk, then put both back to 97%.
+- **Dusk solids, what is not as tidy as it could be** (2026-12-15): a flood mast on the apron bangs a taxiing plane
+  with no alarm (the alarm is an airborne thing; the hangars are the same today); the car has no warning before a post
+  (as before any wall); a full steer held between junctions takes the car off the street into a wall as today, and
+  with the dusk it may be the lamp post beside that wall (never while his car's middle is on the carriageway: DK3c).
+- **v264, the dusk with the merged draws: what is left** (2026-12-15). (a) Under `?look=new` the frame is two
+  renders, so `perf.js` looks over and checks its batches twice a frame and counts `stableFrames` and `cooldownFrames`
+  in renders (half the time they mean without the switch): a cost and a timing to look at before the look is the
+  default. (b) A thing the cull holds too small is never gathered into a batch in his game (it is on no layer while
+  the scene is looked over), and a batch made while near is drawn whole until every original is small: the specks in
+  it are drawn again (at most 431 pixels differ by more than 40 at the approach, merged against unmerged). (c) On
+  `?bench=1&look=new` only the dusk row is drawn the look's way (two passes); BASE and the other rows there are one
+  plain render of the new look's page, and the page says so. If those rows should be the look's too, the rebuilt
+  renderer (log depth OFF) and the bloom pass need the look's draw first. (d) `perf_game_checks` under `?look=new`
+  (`RUN_EXPORT=lookNew`) is run by hand, not by the harness. (e) `gate.js --run` on the whole v264 change took 52
+  minutes on 6 workers, not 20: `dusk_checks` 25.7 (DK6 is new), `bench_checks` 25.5 (a second quick run, on
+  `look=new`), `perf_game_checks` 20.3, `shuttle_rescue_checks` 15.2, `picker_checks` 13.0. Split the first two for
+  the fast tier (`fastSkip`: DK6 upright, the bench's second run) or give them fewer neighbours. (f) DK6, the canyon
+  with the iPad upright and the cull off: one 6x8 pixel patch (447..452, 722..729) differs between the merged and the
+  unmerged frame (30 pixels by more than 40; 0 or 1 in the other nine). Find the mesh.
+- v263 (perf.js; `evidence/perf/profile.md` has the numbers). Open: (a) the merged draws are untested on the r187
+  engine (the switch is off; PERF is on); under `?look=new` they are held by `dusk_checks` DK6 since v264. (b) (done,
+  v264: a bench run stopped inside the dusk row puts the vehicle back.) (c) Tried and left out: skipping the
   matrices of things that did not move (the walk over 4,600 objects is the cost, not the arithmetic; a per-object
   question cost what it saved). (d) Would save more, but each needs its own proof or changes a pixel: the art-painted
   pieces (about 110 draws at an airfield; their shader reads the mesh's own origin, so merging needs the origin per
@@ -400,6 +424,19 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - Rivals drawn turned 35-50 degrees off the line for a third of a second at the green.
 - The world below is drawn in orbit and never seen; the toy track alone is 191 draw calls.
 
+- **v264 review notes (the dusk, behind `?look=new`).** BLOCKS GOING LIVE: (1) a ground or water bang
+  (`flight.js` ~841 and ~864) puts him back 60 m up without `lookDuskSafe`; beside bridgeNY1 that faces the dusk's
+  hanger rods and cable and bangs again inside a second (only the wall bang calls it, `collision.js:112`); DK3b's
+  "no second bang" covers wall bangs only. Before live too: (2) the cull runs everywhere under the switch (space,
+  Moon, Mars, London, set-pieces): a far lit target under 6 px pops in late; guard by place. (3) his vehicle is
+  kept out of the cull by `o === vehicleModel` read at the 240-frame rescan. (4) the shadow blob reads as a black
+  hole from height over river and canyon: fade with height, strong near the ground; `runwayLow` was not rendered
+  for v264; its polygonOffset is forced off by look.js. (5) the river's dark streaks are stair-stepped. (6) the
+  signal one block back is about 8 px and out-shone by white street lamps: larger far disc; a white lamp glow
+  touches the green lens at the stop line; unlit lenses carry a red-brown tint; a head side-on from a kerb lane
+  shows no lit lamp. (7) lamp-post and mast shafts are dark on dark now they are solid. (8) the cabin and wheel
+  are near black. In his game today: (9) `lookcity.js:196` a lit window's glow is now 0.85-1.05 of what it was
+  (about 1% by day); no check sees it. (10) no check sees a coloured lens drawn by day (part 8 reads the buffer).
 - **v263 review notes (perf.js; none blocks, none seen in play).** (1) `flight.js` `update()` asks
   `typeof PERF`: on a top-level `const` that throws for ever if perf.js's own start-up ever threw; make the ask
   safe (a `window.PERF` set last, or a try). (2) `build()` in perf.js accepts two queued meshes whose geometries

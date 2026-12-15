@@ -3,9 +3,12 @@
 //   LM1  the film curve is on (three.js's custom tone mapping, the look's own curve in its chunk), on lit surfaces only
 //   LM2  his prop plane, his car and his speedboat: every lit material of the body is a standard one, the environment
 //        (one PMREM map) is the scene's, and no colour moved (each swapped material's colour is its old one's)
-//   LM3  the environment is not remade per frame: 60 frames at day draw none; the day turned to dusk draws one or two
+//   LM3  the environment is not remade per frame: 60 frames at the hour the look holds remake none; turned to another
+//        hour it is remade once or twice (v264: the update's upkeep and a draw each frame; see the check)
 //   LM4  one shadow-casting light; its box no wider than TUNE.lookMat.shadow.max and centred on his vehicle after he
-//        has flown 500 m and more (the climb); his shadow is DRAWN (the plane's casting off changes the ground by it)
+//        has flown 500 m and more (the climb); his shadow is DRAWN (the plane's casting off changes the ground by it).
+//        (v264) Under the held dusk the sun is down: no light casts on Earth and no pixel changes, the box still on
+//        him; and all of the above with the sun's shadow switched back on (TUNE.dusk.shadows)
 //   LM5  the sea moves with the game's clock and nothing else: two clock values draw two frames, the first value again
 //        draws the first frame again, pixel for pixel; the quad is the game's own (4 corners, at TUNE.waterLevel)
 //   LM6  nothing gameplay reads moved: terrainEff and seaLevelAt at 900 points (the harbour, the marina, the runway),
@@ -335,36 +338,61 @@ module.exports = async function lookmatChecks({ newPage, check }) {
       !bad.length && rows.every(x => x.on.n60 > 200), J(rows));
   }
   // ---- LM3: the environment is not remade per frame ----
+  // (v264) Decided under the dusk: the check as written was STALE, not the map. It turned "the day" to dusk and counted
+  // remakes over DRAWN frames, and the map's upkeep rides in the update (updateSunRig -> lookMatShadow -> lookMatEnv),
+  // which those frames never ran: the one call inside lookTod() did the work. Under the held dusk the page arrives AT
+  // dusk, the turn to "day" fell inside the map's own minFrames and was never taken up, and the turn back to dusk was
+  // no change at all (0 remakes, red). Now: the hour the look holds (dusk under TUNE.dusk, else day), every frame an
+  // update's upkeep AND a draw; then another hour (night; dusk where the look holds day).
   {
     const r = await page.evaluate(() => {
-      lmScene("plane"); lookTod("day"); for (let i = 0; i < 40; i++) lookDrawRead();
-      const a = lookMat.regen; for (let i = 0; i < 60; i++) lookDrawRead();
-      const b = lookMat.regen; lookTod("dusk"); for (let i = 0; i < 80; i++) lookDrawRead();
-      const c = lookMat.regen; lookTod("day"); for (let i = 0; i < 40; i++) lookDrawRead();
-      return { day: b - a, dusk: c - b, total: lookMat.regen };
+      const home = typeof lookDuskF === "function" && lookDuskF() > 0 ? "dusk" : "day", other = home === "dusk" ? "night" : "dusk";
+      const frames = n => { for (let i = 0; i < n; i++) { updateSunRig(); lookDrawRead(); } };
+      lmScene("plane"); lookTod(home); frames(40);
+      const a = lookMat.regen; frames(60);
+      const b = lookMat.regen; lookTod(other); frames(80);
+      const c = lookMat.regen; lookTod(home); frames(40);
+      return { home, other, held: b - a, turned: c - b, back: lookMat.regen - c, total: lookMat.regen, minFrames: TUNE.lookMat.env.minFrames };
     });
-    check("LM3: the environment map is not remade per frame -- 60 frames at day remake none; the day turned to dusk remakes it once or twice",
-      r.day === 0 && r.dusk >= 1 && r.dusk <= 2, J(r));
+    check("LM3: the environment map is not remade per frame -- 60 frames (the update's upkeep and a draw each) at the hour the look holds remake none; turned to another hour it is remade once or twice in 80 frames, and once or twice when turned back",
+      r.held === 0 && r.turned >= 1 && r.turned <= 2 && r.back >= 1 && r.back <= 2, J(r));
   }
   // ---- LM4: the one shadow, on him ----
+  // (v264) Decided under the dusk: STALE where it asked for a shadow at the take-off -- the sun is down and the dusk
+  // draws no shadow pass on Earth (lookDuskNoShadow; TUNE.dusk.shadows false: the parent's description of the place,
+  // and some 27 draws). What is pinned now, both ways: (a) as shipped under the dusk no light casts a shadow, his
+  // body's casting changes not one pixel, and the box is still kept on him, sized to him; (b) with the sun's shadow
+  // switched back on (TUNE.dusk.shadows, by day) everything LM4 asked holds as before.
   {
     const r = await page.evaluate(() => {
-      const o = {};
-      lmScene("plane"); lookDrawRead();
-      const a = lookDrawRead().px, m = window.__lp.vehicleModel, cast = [];
-      m.traverse(x => { if (x.isMesh && x.castShadow) { cast.push(x); x.castShadow = false; } });
-      const b = lookDrawRead().px;
-      cast.forEach(x => { x.castShadow = true; });
-      o.shadowPx = lmDiff(a, b, 30); o.ground = lmShadowState();
-      const st = window.__lp.state, p0 = [st.x, st.y, st.z];
-      lookScene("climb", "chase");
-      o.moved = Math.round(Math.hypot(st.x - p0[0], st.y - p0[1], st.z - p0[2]));
-      o.air = lmShadowState(); o.max = TUNE.lookMat.shadow.max; o.gameHalf = TUNE.light.shadow.radiusMid;
-      return o;
+      const one = () => {
+        const o = {};
+        lmScene("plane"); lookDrawRead();
+        const a = lookDrawRead().px, m = window.__lp.vehicleModel, cast = [];
+        m.traverse(x => { if (x.isMesh && x.castShadow) { cast.push(x); x.castShadow = false; } });
+        const b = lookDrawRead().px;
+        cast.forEach(x => { x.castShadow = true; });
+        o.shadowPx = lmDiff(a, b, 30); o.ground = lmShadowState();
+        const st = window.__lp.state, p0 = [st.x, st.y, st.z];
+        lookScene("climb", "chase");
+        o.moved = Math.round(Math.hypot(st.x - p0[0], st.y - p0[1], st.z - p0[2]));
+        o.air = lmShadowState(); o.max = TUNE.lookMat.shadow.max; o.gameHalf = TUNE.light.shadow.radiusMid;
+        return o;
+      };
+      const D = typeof TUNE.dusk === "object" && TUNE.dusk.on ? TUNE.dusk : null, out = { dusk: !!D && !D.shadows };
+      if (out.dusk) {
+        out.held = one();
+        D.shadows = true;
+        try { lookTod("day"); out.sun = one(); } finally { D.shadows = false; lookTod("dusk"); updateSunRig(); lookDrawRead(); }
+        out.after = lmShadowState().lights.length;
+      } else out.sun = one();
+      return out;
     });
-    check(`LM4: one real shadow, on him -- exactly one shadow-casting light (the game's sun, its 1024 map), its box no wider than TUNE.lookMat.shadow.max and tighter than the game's own on the ground; after he has flown ${MOVE_MIN} m and more the box is centred within ${CENTRE_MAX} m of his vehicle; and his shadow is drawn (his body's casting off changes at least ${SHADOW_PX} pixels of the take-off frame)`,
-      r.ground.lights.length === 1 && r.air.lights.length === 1 && r.ground.map === 1024 && r.ground.half <= r.max && r.air.half <= r.max && r.ground.half < r.gameHalf &&
-      r.moved >= MOVE_MIN && r.air.off <= CENTRE_MAX && r.ground.off <= CENTRE_MAX && r.shadowPx >= SHADOW_PX, J(r));
+    const boxOk = x => x.ground.map === 1024 && x.ground.half <= x.max && x.air.half <= x.max && x.ground.half < x.gameHalf && x.moved >= MOVE_MIN && x.air.off <= CENTRE_MAX && x.ground.off <= CENTRE_MAX;
+    if (r.dusk) check(`LM4: under the held dusk the sun is down -- on Earth no light casts a shadow, on the ground or in the air, and his body's casting off changes not one pixel of the take-off frame (no shadow pass is drawn); the box is still kept on him (no wider than TUNE.lookMat.shadow.max, centred within ${CENTRE_MAX} m after ${MOVE_MIN} m and more); and it is so again after the shadow has been switched on and off`,
+      r.held.ground.lights.length === 0 && r.held.air.lights.length === 0 && r.held.shadowPx === 0 && boxOk(r.held) && r.after === 0, J({ held: r.held, after: r.after }));
+    check(`LM4: one real shadow, on him${r.dusk ? " (the sun's shadow switched back on, TUNE.dusk.shadows, by day)" : ""} -- exactly one shadow-casting light (the game's sun, its 1024 map), its box no wider than TUNE.lookMat.shadow.max and tighter than the game's own on the ground; after he has flown ${MOVE_MIN} m and more the box is centred within ${CENTRE_MAX} m of his vehicle; and his shadow is drawn (his body's casting off changes at least ${SHADOW_PX} pixels of the take-off frame)`,
+      r.sun.ground.lights.length === 1 && r.sun.air.lights.length === 1 && boxOk(r.sun) && r.sun.shadowPx >= SHADOW_PX, J(r.sun));
   }
   // ---- LM5: the sea and the game's clock ----
   {

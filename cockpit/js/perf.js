@@ -23,6 +23,11 @@
 //    1) is an ordinary drawn mesh. (The first v263 moved the original to another layer: clones were born invisible
 //    and picks went through. The law-reviewer's two blocks; perf_checks holds both now.) A writer of layers
 //    (race.js's cull, look.js's back layer) changes the mask: the batch dissolves that frame and the mask is kept.
+//    (v264) THE OTHER HIDER: under ?look=new the dusk's cull (lookdusk.js lookDuskCullDraw) swaps a small far thing's
+//    `layers` for the length of a draw and puts back what it found. It never swaps an original that wears a stand-in
+//    of this file (PERF.hidden), and it hides a BATCH's mesh when every original of it is the cull's. Anybody else
+//    who swaps an original's layers round a draw dissolves its batch in that draw, and the stand-in they then put
+//    back is made an ordinary Layers (dissolve): it hides nothing. dusk_checks DK6 holds all of it.
 //    - EVERY RENDER, before it draws (scene.onBeforeRender), each batch checks each of its originals: same parent,
 //      visible, same material, same geometry (every attribute's version, the draw range), same shadow flags, no render
 //      hook, same position / rotation / scale, its layers untouched. One difference -- a bang hid it, a door moved, a lamp blinked, a truck drove off --
@@ -182,7 +187,9 @@ const PERF = (() => {
   }
   function dissolve(b) {
     // (its own layers back; a mask the game wrote meanwhile is kept)
-    for (const s of b.srcs) { const o = s.o; if (o.layers === s.hide) { s.real.mask = s.hide.mask; o.layers = s.real; } o.__pb = null; }
+    // (v264) and a stand-in somebody else is holding for the length of a draw (the dusk's cull swaps `layers` round its
+    // draws and puts back what it found) is an ordinary Layers from here on: put back, it hides nothing
+    for (const s of b.srcs) { const o = s.o; if (o.layers === s.hide) { s.real.mask = s.hide.mask; o.layers = s.real; } else { delete s.hide.test; s.hide.__ph = false; } o.__pb = null; }
     S.root.remove(b.mesh);
     b.mesh.geometry.dispose();
     S.cool.set(b.key, S.frame + T.cooldownFrames);

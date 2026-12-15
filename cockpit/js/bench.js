@@ -123,8 +123,9 @@ function benchUi() {
   document.head.appendChild(st);
   const d = document.createElement("div");
   d.id = "bench";
-  d.innerHTML = `<div id="benchTop"><b>Bench</b><span id="benchNow">preparing</span><div id="benchProg"><i></i></div></div><div id="benchResult"></div>`;
+  d.innerHTML = `<div id="benchTop"><b>Bench</b><span id="benchNow">preparing</span><div id="benchProg"><i></i></div><div id="benchDuskTop" class="bWarn"></div></div><div id="benchResult"></div>`;
   document.body.appendChild(d);
+  try { document.getElementById("benchDuskTop").textContent = benchDuskNote(); } catch (e) {}   // (v264) said while it runs, and again on the result
 }
 function benchSay(s, frac) {
   const n = document.getElementById("benchNow"), p = document.querySelector("#benchProg i");
@@ -187,7 +188,10 @@ function benchSettings() {
     apply() { benchProps("merged"); }, undo() { benchProps(null); } });
   // (v263) the new look at dusk over the river: only when the dusk branch's entry point is on the page (the header)
   const D = benchDusk();
-  if (D) S.push({ id: "dusk", name: "the new look at dusk over the river", info: "the dusk look (lookDuskBench)", expect: { dusk: true },
+  // (v264) `expect.pr`: the hook's own pixel ratio (lookDuskBench.pixelRatio, his iPad's 2) is the row's -- benchKeepSize
+  // holds every row at its expected ratio each frame, and without it put the dusk row back to the base's at once
+  if (D) S.push({ id: "dusk", name: "the new look at dusk over the river", info: "the dusk look (lookDuskBench)" + (typeof D.pixelRatio === "number" ? `, pixel ratio ${D.pixelRatio}` : ""),
+    expect: typeof D.pixelRatio === "number" ? { dusk: true, pr: D.pixelRatio } : { dusk: true },
     apply() { D.apply(); }, undo() { D.undo(); }, draw: typeof D.draw === "function" ? R => D.draw(R) : null, path: D.path || null });
   // a second WebGL context is the one setting that can cost the page its context (iOS, memory)
   S.push({ id: "logOff", name: "log depth OFF", info: "a rebuilt renderer without the logarithmic depth buffer", expect: { logDepth: false },
@@ -200,6 +204,15 @@ const benchWins = () => (typeof PERF !== "undefined" && PERF && Array.isArray(PE
 function benchDusk() {
   try { const D = typeof lookDuskBench === "object" ? lookDuskBench : null; return D && typeof D.available === "function" && D.available() && typeof D.apply === "function" && typeof D.undo === "function" ? D : null; }
   catch (e) { return null; }
+}
+
+// (v264) what the page says about the dusk row, in plain words (the parent's page: text is fine here). No row: why,
+// and the address that has it. A row: what the other rows on this address are.
+function benchDuskNote() {
+  const isNew = typeof LOOK !== "undefined" && LOOK && LOOK.isNew;
+  if (benchDusk()) return isNew ? "This address has look=new: the whole page is the new look, and only the row \"the new look at dusk over the river\" is drawn the new look's way, at its own pixel ratio. BASE and the other rows here are NOT his game today: measure those on ?bench=1 alone." : "";
+  if (!isNew) return "NO DUSK ROW: the row \"the new look at dusk over the river\" is absent because this address lacks look=new. Open ?bench=1&look=new to measure it.";
+  return "NO DUSK ROW: this address has look=new, but the dusk look is not available on this page (TUNE.dusk.on is off, or lookdusk.js did not load).";
 }
 
 // log depth is a constructor flag: a second renderer, built like scene.js's, takes the canvas's place for the setting
@@ -533,6 +546,8 @@ function benchBegin() {
   L.api.skipScreens();
   L.api.setVehicle(BENCH.path.vehicle);
   bench.settings = benchSettings();
+  bench.duskNote = benchDuskNote();   // (v264)
+  { const t = document.getElementById("benchDuskTop"); if (t) t.textContent = bench.duskNote; }
   bench.startedAt = new Date();
   // (v263) warm up first: the path flown and drawn for BENCH.warmS, then every row starts from a fresh spawn
   benchSpawn();
@@ -543,6 +558,7 @@ function benchEnd() {
   if (bench.done) return;
   try {
     if (bench.cur && bench.cur.S.undo) bench.cur.S.undo();
+    if (bench.cur && bench.cur.S.path) { try { window.__lp.api.setVehicle(BENCH.path.vehicle); } catch (e) {} }   // (v264) a run stopped inside a row with its own path: his vehicle back, as benchFinishSetting does
     benchBloom(false); benchProps(null);
     if (bench.R && bench.R !== bench.gameR) benchRebuild(true);
     if (bench.gameR) bench.gameR.info.autoReset = true;
@@ -604,6 +620,7 @@ function benchShowResult() {
     `Warmed up ${BQ.warmS} s before the first row and ${+BQ.rowWarmS.toFixed(2)} s before each.</div>` + drift +
     (bench.readyLate ? `<div class="bWarn">The world had not finished loading after ${BENCH.readyMaxS} s when the run started: the numbers may be low on draws.</div>` : "") +
     (bench.results.some(r => r.verdict === "CONTEXT LOST") ? `<div class="bWarn">CONTEXT LOST: the iPad dropped a WebGL context during that setting (memory); its numbers mean nothing.</div>` : "") +
+    (bench.duskNote ? `<div class="bWarn" id="benchDuskNote">${esc(bench.duskNote)}</div>` : "") +
     (bench.error ? `<div class="bErr">Error: ${esc(bench.error.split("\n")[0])}</div>` : "") +
     `<div class="bRows">${rows}</div>` +
     `<div class="bFoot"><button id="benchAgain">Run again</button><span class="bRule">${esc(bench.results[0] ? bench.results[0].info : "")}</span></div>`;

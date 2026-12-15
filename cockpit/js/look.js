@@ -146,12 +146,16 @@ function lookDepth() {
 function lookRender() {
   if (!lookState.inited) lookInit();
   lookMatFrame();   // (v259) the look's materials, shadow and water (lookmat.js; TUNE.lookMat)
+  lookDuskFrame();  // (v263) the dusk's lamps, his vehicle's lift (lookdusk.js; TUNE.dusk)
   lookDepth();
   const T = TUNE.look, R = renderer, info = R.info, autoReset = info.autoReset, autoClear = R.autoClear;
   const near = camera.near, far = camera.far, mask = camera.layers.mask, shadowAuto = R.shadowMap.autoUpdate;
   if (autoReset) info.reset();
   info.autoReset = false;
+  const bloomRT = lookDuskBloomTarget();   // (v263) the dusk's bloom: the frame is drawn into its target first (lookdusk.js); null: straight to the screen
   try {
+    lookDuskCullDraw(true);   // (v263) what the dusk's cull has found too small or out of the picture: hidden for these two draws alone
+    if (bloomRT) R.setRenderTarget(bloomRT);
     // 1. the back layer, on its own wide range; the shadow map is the world's pass's to draw
     camera.near = T.back.near; camera.far = T.back.far; camera.updateProjectionMatrix();
     camera.layers.set(T.backLayer);
@@ -166,7 +170,10 @@ function lookRender() {
     R.autoClear = false;
     R.clearDepth();
     R.render(scene, camera);
+    if (bloomRT) lookDuskBloomDraw(bloomRT);
   } finally {
+    lookDuskCullDraw(false);
+    if (bloomRT) R.setRenderTarget(null);
     camera.near = near; camera.far = far; camera.updateProjectionMatrix();
     camera.layers.mask = mask;
     R.shadowMap.autoUpdate = shadowAuto;
@@ -190,7 +197,8 @@ function lookSkyInit() {
   U.glowTightColor = { value: new THREE.Color(0) };
   U.glowExp = { value: new THREE.Vector2(TUNE.look.sky.glowExp[0], TUNE.look.sky.glowExp[1]) };
   U.soft = { value: TUNE.look.sky.soft };
-  skyMat.fragmentShader = `
+  U.lkAtmo = lookAtmo.u;   // (v263) the afterglow (lookdusk.js)
+  skyMat.fragmentShader = LK_ATMO_GLSL + `
     uniform vec3 topColor;
     uniform vec3 horizonColor;
     uniform float exponent;
@@ -204,6 +212,7 @@ function lookSkyInit() {
     uniform vec2 glowExp;
     uniform float soft;
     varying vec3 vWorldPosition;
+    ` + lookDuskCloudGLSL().pars + `
     void main() {
       vec3 dir = normalize(vWorldPosition - cameraPosition);
       float h = max(dir.y, 0.0);
@@ -223,6 +232,8 @@ function lookSkyInit() {
         else col = t < midAt ? mix(horizonColor, midColor, t / midAt) : mix(midColor, topColor, (t - midAt) / (1.0 - midAt));
         float g = max(dot(dir, sunDirV), 0.0);
         col += glowColor * pow(g, glowExp.x) + glowTightColor * pow(g, glowExp.y);
+        col = lkGlow( col, dir.xz, dir.y, 1.0 );
+        ` + lookDuskCloudGLSL().main + `
       }
       gl_FragColor = vec4(col, 1.0);
     }
@@ -310,6 +321,7 @@ function lookLightNum(key, f) {
 }
 // (from updateLightMood, under the param, after the game's mood is applied) env: currentLightEnv()
 function lookLight(dt, env) {
+  if (lookDuskNoShadow(env)) sunLight.castShadow = false;   // (v263) the sun is down (lookdusk.js)
   const P = TUNE.look.light, want = P.on && env === "earth" ? 1 : 0;
   if (lookState.lightW === undefined) lookState.lightW = want;
   lookState.lightW += (want - lookState.lightW) * Math.min(1, TUNE.light.blend * dt);
