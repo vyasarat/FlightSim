@@ -4365,7 +4365,7 @@ const TUNE = {
             windows: { x: 210, y: 8, half: 105, every: 9, dark: 0.3, coolShare: 0.12, warm: 0xffcf8a, cool: 0xa8c8ff, size: 3.4, cab: 0xd8ffe8, cabSize: 6 } },
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
-    veh: { lift: 0.62 },
+    veh: { lift: 0.74 },
     // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his
     // vehicle's own (at least rMin) times `scale`, growing by `grow` a metre of height up to `fade` m; its darkness
     // from op[0] on the ground to op[1] at `fade` m
