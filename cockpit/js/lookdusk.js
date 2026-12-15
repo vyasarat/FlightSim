@@ -34,7 +34,8 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color() } : null;
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, glows: [], glowMat: null,
+                                  vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
 function lookDuskF() { return TUNE.dusk.on ? TUNE.dusk.f : 0; }
 // how much of the dusk this time of day is: 0 by day and at night, 1 at nightF 0.5
@@ -118,4 +119,117 @@ function lookDuskSplice(src) {
   const G = lookDuskCityGLSL();
   for (const k of Object.keys(G)) src = src.replace(k, G[k]);
   return src;
+}
+
+// 4. THE LAMPS (lookDuskGlows). Every lamp the dusk adds is a soft additive point: one THREE.Points per place (one
+//    draw call, culled with its place), each point its own colour and size (m), never smaller on the screen than
+//    `minPx` (a string of lamps a kilometre off is still a string of lamps) nor bigger than `maxPx`. They are light,
+//    not things: nothing is registered with solids.js, they write no depth, and they fade in with the dusk.
+function lookDuskGlowMat() {
+  if (lookAtmo.glowMat) return lookAtmo.glowMat;
+  const G = TUNE.dusk.glow;
+  lookAtmo.glowMat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: glowTex }, uScale: { value: 400 }, uAmt: { value: 0 }, uPx: { value: new THREE.Vector2(G.minPx, G.maxPx) } },
+    vertexShader: `
+      attribute vec3 gCol; attribute float gSize;
+      uniform float uScale; uniform float uAmt; uniform vec2 uPx;
+      varying vec3 vCol;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4( position, 1.0 );
+        float px = gSize * uScale / max( -mv.z, 0.1 );
+        // a lamp too far to fill its smallest size keeps the size and gives up brightness instead
+        vCol = gCol * uAmt * clamp( px / uPx.x, 0.25, 1.0 );
+        gl_PointSize = clamp( px, uPx.x, uPx.y );
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform sampler2D map; varying vec3 vCol;
+      void main() { gl_FragColor = vec4( vCol * texture2D( map, gl_PointCoord ).rgb, 1.0 ); }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
+  });
+  return lookAtmo.glowMat;
+}
+// pts: [x, y, z, colour (hex), size (m)] in the parent's own frame
+function lookDuskGlows(parent, pts) {
+  const n = pts.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    pos[i * 3] = p[0]; pos[i * 3 + 1] = p[1]; pos[i * 3 + 2] = p[2];
+    c.setHex(p[3]); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; size[i] = p[4];
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("gCol", new THREE.BufferAttribute(col, 3));
+  geo.setAttribute("gSize", new THREE.BufferAttribute(size, 1));
+  geo.computeBoundingSphere(); geo.boundingSphere.radius += 12;
+  const m = new THREE.Points(geo, lookDuskGlowMat());
+  m.renderOrder = 3; m.userData.lookDusk = true;
+  parent.add(m); lookAtmo.glows.push(m);
+  return m;
+}
+
+// 5. THE RUNWAYS AT DUSK. A runway at dusk reads by its lights: over each home airport's own edge lamps a brighter
+//    glow, a line of centreline lights, green at each threshold, and a row of approach lights leading in over the
+//    land (none over water). The asphalt takes a little of their light (an emissive lift, TUNE.dusk.runway.lift).
+function lookDuskRunways() {
+  const R = TUNE.dusk.runway, halfW = TUNE.runwayWidth / 2, halfL = TUNE.runwayLength / 2;
+  for (const a of airports) {
+    if (!a.runwayLights || !a.runwayLights[0] || !a.runwayLights[0].parent) continue;
+    const g = a.runwayLights[0].parent, pts = [];
+    const n = Math.floor(TUNE.runwayLength / 50);
+    for (let i = 0; i < n; i++) for (const sx of [-1, 1]) pts.push([sx * (halfW + 2.5), 0.9, -halfL + 25 + i * 50, R.edge, R.edgeSize]);
+    for (let z = -halfL + 30; z <= halfL - 30; z += R.centreEvery) pts.push([0, 0.5, z, R.centre, R.centreSize]);
+    for (const end of [-1, 1]) {
+      for (let k = 0; k < 12; k++) pts.push([-halfW + 2.5 + k * (TUNE.runwayWidth - 5) / 11, 0.9, end * (halfL + 3), R.threshold, R.thresholdSize]);
+      for (let k = 1; k <= R.approachN; k++) {
+        const lz = end * (halfL + k * R.approachEvery), wx = g.position.x, wz = g.position.z + lz;
+        const h = terrainEff(wx, wz);
+        if (h < seaLevelAt(wx, wz) + 0.3 || Math.abs(h - g.position.y) > 6) continue;
+        const bar = k === R.approachBar ? [-12, -6, 0, 6, 12] : [0];
+        for (const bx of bar) pts.push([bx, h - g.position.y + 1.2, lz, R.approach, R.approachSize]);
+      }
+    }
+    lookDuskGlows(g, pts);
+  }
+}
+
+// 6. HIS VEHICLE AT DUSK. The light is low and behind what he looks at, so his vehicle is lifted by its own colours
+//    (an emissive of `lift` times each material's colour, through its own texture): as readable against the dusk as
+//    it is by day (measured: dusk_renders.js `veh`). The materials are put back when he changes vehicle.
+function lookDuskVehicle(w) {
+  const S = lookAtmo, m = typeof vehicleModel !== "undefined" ? vehicleModel : null, key = state.vehicle;
+  if (S.vehModel === m && S.vehKey === key && Math.abs(S.vehW - w) < 0.02 && (!m || m.userData.lookDuskMat === m.userData.lookMat)) return;
+  for (const [mat, em, ei, emap] of S.vehMats) { mat.emissive.copy(em); mat.emissiveIntensity = ei; if (mat.emissiveMap !== emap) { mat.emissiveMap = emap; mat.needsUpdate = true; } }
+  S.vehMats.length = 0; S.vehModel = m; S.vehKey = key; S.vehW = w;
+  if (!m) return;
+  m.userData.lookDuskMat = m.userData.lookMat;
+  if (w < 0.02) return;
+  const seen = new Set(), lift = TUNE.dusk.veh.lift * w;
+  m.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    for (const mat of [].concat(o.material)) {
+      if (!mat || !mat.emissive || !mat.color || seen.has(mat) || mat.transparent) continue;
+      seen.add(mat);
+      if (mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.05) continue;   // a lamp already
+      S.vehMats.push([mat, mat.emissive.clone(), mat.emissiveIntensity, mat.emissiveMap]);
+      mat.emissive.copy(mat.color).multiplyScalar(lift); mat.emissiveIntensity = 1;
+      if (mat.map && !mat.emissiveMap) { mat.emissiveMap = mat.map; mat.needsUpdate = true; }
+    }
+  });
+}
+
+// (from lookRender, once per drawn frame, before anything is drawn)
+function lookDuskFrame() {
+  const S = lookAtmo, w = S.w;
+  if (!S.built && TUNE.dusk.on && typeof airports !== "undefined" && airports.length && typeof glowTex !== "undefined") {
+    S.built = true;
+    vkQuiet(0, () => { lookDuskRunways(); });
+  }
+  if (S.glowMat) {
+    S.glowMat.uniforms.uAmt.value = w;
+    S.glowMat.uniforms.uScale.value = renderer.domElement.height * 0.5 / Math.tan(camera.fov * 0.5 * DEG);
+    for (const g of S.glows) g.visible = w > 0.02;
+  }
+  lookDuskVehicle(w);
+  if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(w);
 }

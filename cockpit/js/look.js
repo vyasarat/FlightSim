@@ -146,6 +146,7 @@ function lookDepth() {
 function lookRender() {
   if (!lookState.inited) lookInit();
   lookMatFrame();   // (v259) the look's materials, shadow and water (lookmat.js; TUNE.lookMat)
+  lookDuskFrame();  // (v263) the dusk's lamps, his vehicle's lift (lookdusk.js; TUNE.dusk)
   lookDepth();
   const T = TUNE.look, R = renderer, info = R.info, autoReset = info.autoReset, autoClear = R.autoClear;
   const near = camera.near, far = camera.far, mask = camera.layers.mask, shadowAuto = R.shadowMap.autoUpdate;

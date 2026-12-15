@@ -4270,6 +4270,14 @@ const TUNE = {
     cirrus: 0xff8a6a, cirrusOpacity: 0.9,   // the high cloud, lit from under by the afterglow
     // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
     water: { deep: 0x1b1f4a, shallow: 0x3a4a78, ripple: 0.6, sunPath: 1.0 },
+    // the lamps (lookDuskGlows): no smaller on the screen than minPx, no bigger than maxPx
+    glow: { minPx: 2.2, maxPx: 90 },
+    // the runways: the edge lamps' glow, the centreline's, the thresholds' green and the approach lights' (colour,
+    // size in m); a centreline lamp every `centreEvery` m; `approachN` approach lamps `approachEvery` m apart with a
+    // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
+    runway: { edge: 0xffe2a8, edgeSize: 7, centre: 0xfff4dc, centreSize: 3.2, centreEvery: 25, threshold: 0x58ff9a, thresholdSize: 5,
+              approach: 0xfff0d0, approachSize: 6, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x23262f },
+    veh: { lift: 0.38 },                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
     // lights by the floor -- `floors` of them on, a lit floor `floorOn` of its bays, a dark one `floorOff`; `shop` the
     // shopfronts; `coolFloors` of the lit office floors are a cool white; `tv_share` of the homes' lit windows are a
