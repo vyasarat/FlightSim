@@ -1318,8 +1318,16 @@ function lookDuskBloomDraw(rt) {
 // marsDronePick), and a solid is a solid (solids.js is asked by position). What the cull knows about an object is in
 // its own WeakMaps, never on the object. `o.layers` is read at the moment it is needed and never kept across frames:
 // somebody else (a batching pass) may hand an object a stand-in of its own for its draw; the swaps nest, each
-// putting back what it found.
-const LK_CULL_OFF = LOOK.isNew ? { mask: 0, test() { return false; }, isLookDuskOff: true } : null;
+// putting back what it found. (v264) perf.js is that somebody, and its stand-in lives ACROSS frames: the cull never
+// swaps a mesh that wears one, and hides the batch itself when all its originals are the cull's (lookDuskCullDraw).
+// (v264) The stand-in is SHARED, and a draw runs other people's code (scene.onBeforeRender: race.js writes
+// `layers.mask` on its venue pieces every frame, perf.js gathers meshes whose mask is 1). A mask written to it would be
+// every hidden thing's at once: perf.js then took the hidden for ordinary meshes, kept the stand-in as their "own"
+// layers and handed it back for good (dusk_checks DK6). So nothing written to it lands: its mask reads 0 always, and
+// every writer's method is there and does nothing (a write to a hidden thing is lost for that draw; race.js writes
+// again next frame).
+const LK_CULL_OFF = LOOK.isNew ? { get mask() { return 0; }, set mask(v) {}, test() { return false; }, isLookDuskOff: true,
+                                   set() {}, enable() {}, enableAll() {}, toggle() {}, disable() {}, disableAll() {} } : null;
 function lookDuskCullState() {
   const S = lookAtmo;
   return S.cull || (S.cull = { list: [], inst: [], i: 0, age: 1e9, v: new THREE.Vector3(), fr: new THREE.Frustum(), m: new THREE.Matrix4(),
@@ -1379,7 +1387,7 @@ function lookDuskCull(all) {
     lookDuskCullNever(C);
     const his = typeof vehicleModel !== "undefined" ? vehicleModel : null, was = C.off, now = new Set();
     const walk = o => {
-      if (o === his || (o.userData && o.userData.lookDusk)) return;
+      if (o === his || (o.userData && o.userData.lookDusk) || o.name === "perfBatches") return;   // (v264: perf.js's merged meshes are hidden by their originals, lookDuskCullDraw)
       if (!C.never.has(o) && o.layers.mask === 1) {
         if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry) {
           let ok = true;
@@ -1416,7 +1424,17 @@ function lookDuskCullDraw(hide) {
   const D = C.drawn, Kp = C.kept;
   if (hide) {
     if (D.length) lookDuskCullDraw(false);   // (never twice over: a draw that threw before its `finally`)
-    for (const set of [C.off, C.more]) for (const o of set) { if (C.never.has(o) && set === C.off) continue; D.push(o); Kp.push(o.layers); o.layers = LK_CULL_OFF; }
+    // (v264) THE OTHER HIDER, perf.js: a mesh a batch stands for wears perf's own stand-in across frames and is not drawn
+    // anyway -- it is left exactly as it is (taking its stand-in away, even for one draw, dissolved its batch and left
+    // the stand-in on a mesh no batch held: never drawn again; dusk_checks DK6). The BATCH is what costs the draw: it
+    // is hidden for these draws when every one of its originals is on the cull's list, and drawn whole otherwise.
+    const P = typeof PERF !== "undefined" ? PERF : null;
+    for (const set of [C.off, C.more]) for (const o of set) { if (C.never.has(o) && set === C.off) continue; if (P && P.hidden(o)) continue; D.push(o); Kp.push(o.layers); o.layers = LK_CULL_OFF; }
+    if (P) for (const b of P.batches()) {
+      const s = b.srcs; let all = b.mesh.visible;
+      for (let i = 0; all && i < s.length; i++) if (!C.off.has(s[i].o)) all = false;
+      if (all) { D.push(b.mesh); Kp.push(b.mesh.layers); b.mesh.layers = LK_CULL_OFF; }
+    }
   } else {
     for (let i = D.length - 1; i >= 0; i--) if (D[i].layers === LK_CULL_OFF) D[i].layers = Kp[i];   // (somebody's own stand-in put there since: theirs to put back)
     D.length = 0; Kp.length = 0;

@@ -99,6 +99,21 @@ function duskSettle() {
   }
   if (typeof lookDuskClutter === "function" && typeof LOOK !== "undefined" && LOOK.isNew) { scene.updateMatrixWorld(true); lookDuskClutter(); }   // (his game asks every few seconds)
   for (let i = 0; i < 4; i++) { if (typeof lookDuskCull === "function" && typeof LOOK !== "undefined" && LOOK.isNew) { scene.updateMatrixWorld(true); lookDuskCull(true); } lookDrawRead(); }
+  // (v264) perf.js's merged draws as they stand once he has been here a few seconds (his game forms them over some
+  // hundreds of drawn frames; these views are jumped to and drawn a handful of times): the scene looked over and
+  // batched at once, by the game's own hook -- under ?look=new with the dusk's cull holding what it hides, as in a draw
+  // of his game (a thing the cull hides is not gathered into a batch). Then the cull and the picture settled again.
+  if (typeof PERF !== "undefined" && PERF.state().batch) {
+    const dusk = typeof LOOK !== "undefined" && LOOK.isNew && typeof lookDuskCullDraw === "function";
+    if (dusk) lookDuskCullDraw(true);
+    try {
+      PERF.flush();
+      for (let i = 0; i < TUNE.perf.stableFrames + 5; i++) { scene.updateMatrixWorld(); scene.onBeforeRender(renderer, scene, camera); }
+      scene.onAfterRender(renderer, scene, camera);
+      PERF.flush();
+    } finally { PERF.idle(); if (dusk) lookDuskCullDraw(false); }
+    for (let i = 0; i < 2; i++) { if (dusk) { scene.updateMatrixWorld(true); lookDuskCull(true); } lookDrawRead(); }
+  }
 }
 function duskMeasure(draws, view) {
   const gl = renderer.getContext(), info = renderer.info, px = new Uint8Array(4), ts = [];

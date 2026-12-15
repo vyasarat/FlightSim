@@ -14,6 +14,10 @@
 //        field the cull has measured does not throw in the next frames; (e) while the picture is drawn the hidden
 //        things are not (the draw count is lower with the cull than without).
 //   DK3  (solids, see below)   DK4  (the bench's hook)   DK5  (at most 300 draw calls in each fixed view, both ways)
+//   DK6  THE CULL AND THE MERGED DRAWS (perf.js, v263) SHARE A DRAW (v264). Both hide a thing by its `layers` for the
+//        length of a draw. At the five views, the iPad both ways: no batch is dissolved by the cull, no stand-in of
+//        either is left on anything, the draw count with both is at most the cull's alone and the budget, the merged
+//        picture is the unmerged one, a clone of a mesh both hold is drawn and a ray finds the original.
 const DR = require("./dusk/dusk_renders.js");
 const { fastSkip } = require("./harness_tiers.js");
 const DRAWS_MAX = 300;   // the parent's budget (his iPad: 51 fps at 587 draws; at most 300 a view)
@@ -126,6 +130,92 @@ function dkBench(secs) {
   return out;
 }
 
+// DK6: the two hiders in one draw (v264). The dusk's cull and perf.js's merged draws, at a fixed view: the layers of
+// everything after drawn frames, the draw counts and the picture with the merging on and off, a clone and a ray.
+function dkTwo(view) {
+  const L = window.__lp, info = renderer.info, K = TUNE.dusk.cull, out = { view };
+  const calls = () => { info.autoReset = false; info.reset(); lookDrawRead(); const c = info.render.calls; info.autoReset = true; return c; };
+  const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 40) n++; return n; };
+  const settlePerf = () => { PERF.flush(); for (let i = 0; i < TUNE.perf.stableFrames + 5; i++) { scene.updateMatrixWorld(); scene.onBeforeRender(renderer, scene, camera); } scene.onAfterRender(renderer, scene, camera); PERF.idle(); PERF.flush(); };
+  // every object's `layers`: a batch's stand-in on a mesh no batch holds (never drawn again), the cull's stand-in left
+  // behind, a batch's original without its stand-in, anything that is not a THREE.Layers
+  const census = () => {
+    const srcs = new Set(); for (const b of PERF.batches()) for (const s of b.srcs) srcs.add(s.o);
+    const c = { orphan: 0, cullLeft: 0, lost: 0, odd: 0 };
+    scene.traverse(o => { const l = o.layers; if (l.isLookDuskOff) c.cullLeft++; else if (!(l instanceof THREE.Layers)) c.odd++; else if (l.__ph && !srcs.has(o)) c.orphan++; });
+    for (const o of srcs) if (!o.layers.__ph) c.lost++;
+    return c;
+  };
+  duskView(view); duskSettle();
+  PERF.wins[0].set(true); settlePerf(); duskSettle();
+  const C = lookAtmo.cull, s0 = PERF.stats();
+  // the case in question: originals of a batch that the cull, too, would hide
+  let both = 0, pick = null, whole = 0;
+  for (const b of PERF.batches()) { let n = 0; for (const s of b.srcs) if (C.off.has(s.o)) { n++; if (!pick && s.o.geometry.boundingSphere && s.o.geometry.boundingSphere.radius > 0.2) pick = s.o; } both += n; if (n === b.srcs.length) whole++; }
+  out.batches = s0.batches; out.sources = s0.sources; out.both = both; out.wholeBatches = whole; out.cullOff = C.off.size;
+  const held = PERF.batches().slice();
+  for (let i = 0; i < 6; i++) lookDrawRead();
+  const s1 = PERF.stats();
+  out.dissolved = s1.dissolved - s0.dissolved; out.batchesAfter = s1.batches;
+  // (which: a batch the game itself disturbs in a drawn frame is the game's to dissolve -- named, so it can be told from the cull's doing)
+  { const now = new Set(PERF.batches()); out.gone = held.filter(b => !now.has(b)).map(b => { const o = b.srcs[0].o; let n = []; for (let p = o; p && p !== scene && n.length < 4; p = p.parent) n.push(p.name || p.type); return n.join("<") + " x" + b.srcs.length + (b.srcs.some(x => x.o.__pbNo) ? " (changed)" : "") + (b.mat.__pbNo ? " (material)" : ""); }).slice(0, 4); }
+  out.census = census();
+  out.callsOn = calls();
+  const A = lookDrawRead().px, A1 = lookDrawRead().px;
+  out.noise = diff(A, A1);
+  // (e) a clone of an original both hiders hold is drawn; a ray finds the original
+  if (pick) {
+    const c = pick.clone(); c.material = new THREE.MeshBasicMaterial({ color: 0xff00ff, fog: false }); c.frustumCulled = false;
+    const f = new THREE.Vector3(); camera.getWorldDirection(f);
+    c.position.copy(camera.position).addScaledVector(f, 30); c.scale.setScalar(4 / pick.geometry.boundingSphere.radius); c.rotation.set(0, 0, 0);
+    scene.add(c); c.updateMatrixWorld(true);
+    out.cloneLayers = c.layers instanceof THREE.Layers && !c.layers.__ph && c.layers.mask === 1;
+    out.clonePx = lookHide([c]).n;
+    scene.remove(c);
+    const w = new THREE.Vector3(); pick.updateMatrixWorld(true); w.copy(pick.geometry.boundingSphere.center).applyMatrix4(pick.matrixWorld);
+    const rc = new THREE.Raycaster(camera.position.clone(), w.clone().sub(camera.position).normalize());
+    const side = pick.material.side; pick.material.side = THREE.DoubleSide;
+    out.rayHits = rc.intersectObject(pick, false).length;
+    pick.material.side = side;
+    settlePerf(); duskSettle();
+  }
+  // a hider that is nobody's (a tool, a pass to come) swaps a batched original's `layers` for a draw and puts back what
+  // it found: the batch dissolves in that draw, and what is put back hides nothing afterwards
+  { const b = PERF.batches().find(q => q.mesh.visible);
+    if (b) {
+      const o = b.srcs[0].o, keep = o.layers;
+      o.layers = { mask: 0, test() { return false; } };
+      try { lookDrawRead(); } finally { o.layers = keep; }
+      const drawn = new Set(), rbd = renderer.renderBufferDirect;
+      renderer.renderBufferDirect = function (cam, sc, geo, mat, obj) { drawn.add(obj); return rbd.apply(this, arguments); };
+      const fc = o.frustumCulled; o.frustumCulled = false; K.on = false;   // (wherever it is, whatever its size: is it handed to the draw)
+      try { lookRender(); } finally { renderer.renderBufferDirect = rbd; o.frustumCulled = fc; K.on = true; }
+      out.foreign = { standIn: !!o.layers.__ph, held: !!o.__pb, drawn: drawn.has(o), orphan: census().orphan };
+      settlePerf(); duskSettle();
+    } }
+  // the merging off: the cull alone (the draw count before v264's merge), and the picture
+  PERF.wins[0].set(false); duskSettle();
+  out.censusOff = census();
+  out.callsOff = calls();
+  const B = lookDrawRead().px;
+  out.px40 = diff(A, B);
+  // the cull off: the merged picture against the unmerged one, every speck drawn in both (the dusk's materials on a batch)
+  K.on = false;
+  try {
+    duskSettle(); const B2 = lookDrawRead().px; out.callsOffNoCull = calls();
+    PERF.wins[0].set(true); settlePerf(); duskSettle(); const A2 = lookDrawRead().px; out.callsOnNoCull = calls();
+    out.px40NoCull = diff(A2, B2);
+    if (out.px40NoCull) { const W = renderer.getContext().drawingBufferWidth; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let i = 0; i < A2.length; i += 4) if (Math.abs(A2[i] - B2[i]) + Math.abs(A2[i + 1] - B2[i + 1]) + Math.abs(A2[i + 2] - B2[i + 2]) > 40) { const x = (i / 4) % W, y = Math.floor(i / 4 / W); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } out.box = [x0, y0, x1, y1]; }
+  } finally { K.on = true; }
+  PERF.wins[0].set(true); settlePerf(); duskSettle();
+  out.callsAgain = calls();
+  out.censusEnd = census();
+  // the cull's shared stand-in takes no write (race.js writes layers.mask on its venue pieces inside the draw)
+  { LK_CULL_OFF.mask = 1; LK_CULL_OFF.set(0); LK_CULL_OFF.enable(0); out.sharedMask = LK_CULL_OFF.mask; out.sharedTest = LK_CULL_OFF.test(camera.layers); }
+  out.frameErrors = L.frameErrors || 0;
+  return out;
+}
+
 async function open(newPage, w, h) {
   const r = await newPage(w, h);
   await r.page.goto(r.page.url().replace(/[?#].*$/, "") + "?look=new", { timeout: 120000 });
@@ -134,8 +224,38 @@ async function open(newPage, w, h) {
   await r.page.evaluate(() => window.__lp.api.skipScreens());
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await r.page.waitForFunction(() => typeof lookCity === "undefined" || lookCity.state === "off" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });
-  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
+  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
   return r;
+}
+
+// ---- DK6: the cull and the merged draws in one draw (v264) ----
+const TWO_VIEWS = ["river", "canyon", "roofs", "approach", "street"];
+const PX40_MAX = 1500;     // pixels differing by more than 40 between the merged and the unmerged picture, the cull on: specks the cull hides one by one and a batch with something bigger in it draws whole -- more is drawn, never less (measured 2026-12-15: at most 851 of 967,600, the river upright; 431 the approach, 351 the canyon; 14 to 126 at the roofs and the street)
+const PX40_SAME = 100;     // the same with the cull off: a batch under the dusk's materials is its originals (measured: 0 in nine of the ten, 30 in the canyon upright, in one small patch: `box` in the detail)
+const BATCHES_MIN = 60;    // batches standing at each view once settled (measured: 189 at the river; with the two hiders undoing each other, 24)
+async function dk6({ newPage, check, beat }) {
+  for (const [w, h] of [[1024, 768], [820, 1180]]) {
+    const r = await open(newPage, w, h), all = [];
+    for (const v of TWO_VIEWS) all.push(await r.page.evaluate(v => dkTwo(v), v));
+    const tag = `(${w}x${h})`, clean = c => c.orphan === 0 && c.cullLeft === 0 && c.lost === 0 && c.odd === 0;
+    const brief = all.map(o => J(o)).join("\n      ");
+    check(`DK6 ${tag}: the cull and the merged draws meet -- in the five views there are batches, and originals of batches that the cull also holds too small to draw`,
+      all.every(o => o.batches >= BATCHES_MIN) && all.every(o => o.both > 0), brief);
+    check(`DK6 ${tag}: neither undoes the other -- at least ${BATCHES_MIN} batches stand at each view and six drawn frames leave them standing (at most two dissolved, the game's own doing), and afterwards every object's layers is its own: no batch's stand-in on a mesh no batch holds (it would never be drawn again), none of the cull's left behind (its shared stand-in takes no write: its mask reads 0 whatever is written to it), every original of a batch with its stand-in; the same with the merging off and on again`,
+      all.every(o => o.sharedMask === 0 && o.sharedTest === false && o.batches >= BATCHES_MIN && o.dissolved <= 2 && o.batchesAfter >= o.batches - 2 && clean(o.census) && clean(o.censusOff) && clean(o.censusEnd) && o.frameErrors === 0), all.map(o => J({ view: o.view, batches: o.batches, dissolved: o.dissolved, gone: o.gone, census: o.census, off: o.censusOff, end: o.censusEnd })).join(" "));
+    check(`DK6 ${tag}: the draws -- each view is drawn in at most ${DRAWS_MAX} draw calls with the merging on, never more than with the cull alone, and the same count when the merging has been off and on again`,
+      all.every(o => o.callsOn > 50 && o.callsOn <= DRAWS_MAX && o.callsOn <= o.callsOff && Math.abs(o.callsAgain - o.callsOn) <= 12), all.map(o => `${o.view}: ${o.callsOn} merged, ${o.callsOff} the cull alone, ${o.callsOnNoCull} merged without the cull, ${o.callsOffNoCull} neither`).join("; "));
+    check(`DK6 ${tag}: the picture -- a batch under the dusk's materials is its originals (the cull off: at most ${PX40_SAME} pixels differ by more than 40 between the merged frame and the unmerged), and with the cull on at most ${PX40_MAX} (two frames of one setting: the noise)`,
+      all.every(o => o.px40NoCull <= PX40_SAME && o.px40 <= PX40_MAX && o.noise <= PX40_SAME), all.map(o => `${o.view}: ${o.px40NoCull} cull off${o.box ? " (box " + o.box.join(",") + ")" : ""}, ${o.px40} cull on, noise ${o.noise}`).join("; "));
+    { const withPick = all.filter(o => o.clonePx !== undefined);
+      check(`DK6 ${tag}: a clone of a mesh both hold (a batch's original the cull finds too small) has a plain layers of its own and is drawn in front of him, and a THREE.Raycaster finds the original`,
+        withPick.length > 0 && withPick.every(o => o.cloneLayers && o.clonePx > 200 && o.rayHits > 0), withPick.map(o => J({ view: o.view, cloneLayers: o.cloneLayers, clonePx: o.clonePx, rayHits: o.rayHits })).join(" ")); }
+    { const f = all.map(o => o.foreign).filter(Boolean);
+      check(`DK6 ${tag}: a hider that is nobody's swaps a batched original's layers for one draw and puts back what it found -- the batch has dissolved, and the mesh is drawn in the next frame (what was put back hides nothing)`,
+        f.length > 0 && f.every(x => !x.standIn && !x.held && x.drawn && x.orphan === 0), J(f)); }
+    await r.ctx.close();
+    beat("DK6 " + tag);
+  }
 }
 
 module.exports = async function duskChecks({ newPage, check, beat }) {
@@ -160,6 +280,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
     await r.ctx.close();
   }
   for (const part of module.exports.parts || []) await part({ newPage, check, beat, open });
+  await dk6({ newPage, check, beat });
   // ---- DK5: the budget -- the pictures' fixed views, the iPad both ways ----
   {
     const VIEWS = ["river", "canyon", "roofs", "approach", "street", "seat"], out = {};
@@ -192,6 +313,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   }
 };
 module.exports.open = open;
+module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
 { const SOL = require("./dusk/dusk_solids.js"); module.exports.parts = [ctx => SOL(Object.assign({ J,
     // (the fast tier drives one New York street in 8; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)
     streetsEvery: fastSkip("dusk_checks", "DK3c on every New York street (the fast tier drives one in 8)", "the same drive on every street: a post is placed by one rule, and the three-minute loop runs per change") ? 8 : 1 }, ctx))]; module.exports.pageFns = SOL.pageFns; }
