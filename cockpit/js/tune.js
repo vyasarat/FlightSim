@@ -4278,8 +4278,8 @@ const TUNE = {
     // (lookDuskStreetLamps) one every `every` m, `inset` m outside the carriageway, `clear` m short of a road's ends; the post
     // (`h` tall, `post` thick, an `arm` over the road); the glow at its head and the pool of light at its foot
     // (`far`, `postFar`: the lamps and the posts are drawn from within this of the city)
-    street: { every: 22, inset: 1.4, clear: 13, h: 7.2, post: 0.24, arm: 2.4, lift: 0.1, iron: 0x2e3038, head: 0xffe2b0,
-              lamp: 0xffc070, lampSize: 7.0, pool: 0xa8642a, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500 },
+    street: { every: 22, inset: 1.4, clear: 17, h: 7.2, post: 0.24, arm: 2.4, lift: 0.1, iron: 0x2e3038, head: 0xffe2b0,
+              lamp: 0xffe9c4, lampSize: 6.0, pool: 0x8a6a48, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500 },
     // the runways: the edge lamps' glow, the centreline's, the thresholds' green and the approach lights' (colour,
     // size in m); a centreline lamp every `centreEvery` m; `approachN` approach lamps `approachEvery` m apart with a
     // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
@@ -4300,12 +4300,13 @@ const TUNE = {
     // from within this. Their wakes in the sea's shader: from `from` m astern over `len` m, `width` at the stern
     // widening by `spread` a metre; `dark` of the way to `zenith` times the sky's top colour; `core`: the churned middle.
     boats: { draft: 0.4, bob: 0.1, far: 1700,
-             wake: { from: 9, len: 260, width: 3.6, spread: 0.34, dark: 0.92, zenith: 0.4, core: 0.8 },
+             wake: { from: 9, len: 280, width: 5, spread: 0.36, dark: 0.92, zenith: 0.4, core: 0.8 },
              paint: { hull: 0x1e2233, trim: 0x8a8480, house: 0xcfc8ba, funnel: 0xc4552c, tug: 0x4a2a2c,
                       window: 0xffd590, mast: 0xfff4e0, port: 0xff3a30, starboard: 0x40ff80, work: 0xffc070 },
              list: [{ kind: 0, c: [-650, 4665], r: [112, 34], v: 5, phase: 1.97, scale: 1.5 },
                     { kind: 1, c: [-582, 4700], r: [85, 30], v: 7.5, phase: 4.3, scale: 1.6 }] },
-    veh: { lift: 0.38 },                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
+    veh: { lift: 0.38 },
+    traffic: { lamps: 2.4 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
     // lights by the floor -- `floors` of them on, a lit floor `floorOn` of its bays, a dark one `floorOff`; `shop` the
     // shopfronts; `coolFloors` of the lit office floors are a cool white; `tv_share` of the homes' lit windows are a
@@ -4314,8 +4315,8 @@ const TUNE = {
     // how much of it is painted into the pane; `mirrorH`: the mirrored height squeezed toward the horizon (the band is
     // low: a pane looking level at it shows it); `faceBias`: how much the wall's own facing counts over the eye's angle.
     // `canyon`: a wall's light at the pavement, and the height (m) over which it comes back to full.
-    win: { home: 0.46, floors: 0.55, floorOn: 0.84, floorOff: 0.06, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
-           warm: 0xffd58a, amber: 0xffa94a, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.6, 0.5], glow: 1.0,
+    win: { home: 0.38, floors: 0.5, floorOn: 0.84, floorOff: 0.06, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
+           warm: 0xffd58a, amber: 0xffa94a, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.38, 0.8], glow: 1.0,
            mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.5, 26],
            // close up: a tower bay's mullion (half-width, in bays of 1.5 m) and transom [height up the floor, half-thickness], how dark;
            // a lit room's brightness from sill to head; a house's blind [share of windows, how far down at most, how much it dims]
