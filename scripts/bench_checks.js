@@ -20,9 +20,11 @@
 //        every row (BENCH.rowWarmS); BASE is measured first AND again last, and the result states the drift between them
 //   BN6  a row per win of the release (perf.js's PERF.wins): "<win> OFF", whose probe reads that one win off and the
 //        others on; after the run every win is on again
-//   BN7  the dusk row ("the new look at dusk over the river") exists only when the dusk branch's entry point
-//        (window.lookDuskBench) is on the page -- run here with a stub of it: its spawn, input, apply, draw and undo are
-//        all called; without it the settings hold no such row
+//   BN7  (v264) the dusk row ("the new look at dusk over the river"): on ?bench=1 the settings hold no such row and
+//        the page says so in plain words, naming look=new; on ?bench=1&look=new the row is there and runs through the
+//        REAL hook (window.lookDuskBench, lookdusk.js: its spawn and input, apply before the first frame, every frame
+//        drawn its way) at the hook's pixel ratio 2 on its first measured frame, and undo() puts the base back for the
+//        rows after it
 //   BN8  the CPU split: every row carries the ms in the game's update and in the render call, finite and >= 0, and
 //        shows them
 const path = require("path");
@@ -101,17 +103,6 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
     absentOk(a0), JSON.stringify(a0));
 
   // ---- BN1: the quick run ---------------------------------------------------------------------------------------------
-  // (v263, BN7) a stub of the dusk branch's entry point, on the page before bench.js: the row must appear and use it
-  await page.addInitScript(() => {
-    const calls = { available: 0, apply: 0, undo: 0, draw: 0, spawn: 0, input: 0, on: false, drawnOn: 0 };
-    window.lookDuskBench = {
-      calls,
-      available() { calls.available++; return true; },
-      apply() { calls.apply++; calls.on = true; }, undo() { calls.undo++; calls.on = false; },
-      draw(R) { calls.draw++; if (calls.on) calls.drawnOn++; R.render(scene, camera); },
-      path: { spawn(L) { calls.spawn++; L.api.spawnAt(0, 0); }, input(L, t) { calls.input++; L.api.setThrottle(true); } },
-    };
-  });
   const url = page.url().replace(/[?#].*$/, "") + "?bench=1&quick=1";
   await page.goto(url, { timeout: 120000 });
   await page.waitForFunction(() => !!window.__lp, null, { timeout: 60000 });
@@ -136,8 +127,9 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
       warmFrames: b.warmFrames, rowWarmFrames: b.rowWarmFrames, warmWant: Math.round(BQ.warmS / BENCH.dt), rowWarmWant: Math.max(1, Math.round(BQ.rowWarmS / BENCH.dt)),
       warmFull: [BENCH.warmS, BENCH.rowWarmS], drift: b.drift || null,
       perf: typeof PERF !== "undefined" && PERF && PERF.wins ? { ids: PERF.wins.map(w => w.id), names: PERF.wins.map(w => w.name), state: Object.assign({}, PERF.state()) } : null,
-      dusk: window.lookDuskBench ? Object.assign({}, window.lookDuskBench.calls) : null,
-      noDuskIds: (() => { const keep = window.lookDuskBench; window.lookDuskBench = undefined; try { return benchSettings().map(s => s.id); } finally { window.lookDuskBench = keep; } })(),
+      duskNote: (() => { const d = document.getElementById("benchDuskNote"); return d ? { t: d.innerText, px: parseFloat(getComputedStyle(d).fontSize), vis: d.getBoundingClientRect().height > 0 } : null; })(),
+      duskTop: (document.getElementById("benchDuskTop") || {}).textContent || "",
+      duskHook: typeof window.lookDuskBench === "object" ? window.lookDuskBench.available() : null,
       vehicle: window.__lp.state.vehicle || (window.__lp.state.vp && window.__lp.state.vp.id) || null,
       final: b.final, gameCanvas: renderer.domElement.style.display !== "none" && document.body.contains(renderer.domElement),
       stray: document.getElementById("benchGl") ? 1 : 0,
@@ -150,7 +142,7 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
   // are not expected -- everything else is asked as on r128.
   const r128 = !out || out.rev === "128";
   const perfIds = out && out.perf ? out.perf.ids : [];
-  const want = EXPECT_IDS(out ? out.dpr : 1, perfIds, true).filter(id => r128 || id !== "bloom");
+  const want = EXPECT_IDS(out ? out.dpr : 1, perfIds, false).filter(id => r128 || id !== "bloom");   // (v264) no look=new in this address: no dusk row
   const errs = errors.filter(e => !/flatShading/.test(e));
   const ran = !!out && out.done && !out.error && out.quick && JSON.stringify(out.ids) === JSON.stringify(want) &&
     out.results.length === want.length && out.results.every((r, i) => r.id === want[i] && r.segs.length === 3 && r.segs.every(s => s.frames > 0 && s.calls > 0));
@@ -201,15 +193,12 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
       perfIds.length > 0 && rows.length === perfIds.length && named && !bad.length && allOn,
       JSON.stringify({ perf: out && out.perf, rows: rows.map(r => ({ id: r.id, perf: r.probe && r.probe.perf })), bad }).slice(0, 1200));
   }
-  // ---- BN7 (v263): the dusk row, only with the dusk branch's entry point ---------------------------------------------
+  // ---- BN7 (v264): the dusk row. This address lacks look=new: no row, and the page says why ------------------------------
   {
-    const d = out && out.dusk, row = out && out.results.find(r => r.id === "dusk");
-    const frames = row ? row.segs.reduce((a, s) => a + s.frames, 0) : 0;
-    check("BN7: with the dusk branch's entry point on the page (window.lookDuskBench, a stub here) the row 'the new look at dusk over the river' runs through it -- its own spawn and input, apply before the first frame, every frame drawn its way with the look on, undo after",
-      !!row && row.name === "the new look at dusk over the river" && !!d && d.spawn === 1 && d.apply === 1 && d.undo === 1 && d.input > 0 && d.draw >= frames && d.drawnOn === d.draw && !d.on && row.segs.every(s => s.frames > 0 && s.calls > 0),
-      JSON.stringify({ row: row && { name: row.name, segs: row.segs }, d }).slice(0, 700));
-    check("BN7: without that entry point (main today) the settings hold no dusk row, and everything else is the same list",
-      !!out && !out.noDuskIds.includes("dusk") && JSON.stringify(out.noDuskIds) === JSON.stringify(want.filter(id => id !== "dusk")), JSON.stringify(out && out.noDuskIds));
+    const n = out && out.duskNote;
+    check("BN7: on ?bench=1 (no look=new) the settings hold no dusk row, and the result says so in plain words a photograph can read (NO DUSK ROW ... lacks look=new ... ?bench=1&look=new), as the bar at the top did while it ran",
+      !!out && !out.ids.includes("dusk") && out.duskHook === false && !!n && n.vis && n.px >= 16 && /NO DUSK ROW/.test(n.t) && /lacks look=new/.test(n.t) && /\?bench=1&look=new/.test(n.t) && out.duskTop === n.t,
+      JSON.stringify({ ids: out && out.ids, hook: out && out.duskHook, note: n, top: out && out.duskTop }).slice(0, 700));
   }
   // ---- BN8 (v263): the CPU split ---------------------------------------------------------------------------------------
   {
@@ -277,6 +266,57 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
       marks.some(b => b.c === "a") && marks.some(b => b.c === "r") && !bad.length, JSON.stringify(bad.slice(0, 4)));
   }
   await page.close();
+
+  // ---- BN7 (v264): ?bench=1&look=new -- the row, through the real hook ------------------------------------------------
+  {
+    const { page: pl, errors: el } = await newPage(1024, 768);
+    // the hook's own functions counted (wrapped the moment lookdusk.js puts the global on the page)
+    await pl.addInitScript(() => {
+      const calls = window.__duskCalls = { apply: 0, undo: 0, draw: 0, spawn: 0, input: 0, drawnOn: 0, prAtDraw: {}, prAfterUndo: null };
+      let hook;
+      Object.defineProperty(window, "lookDuskBench", { configurable: true, get() { return hook; }, set(D) {
+        hook = D;
+        if (!D || D.__counted) return;
+        D.__counted = true;
+        const wrap = (o, k, fn) => { const f = o[k]; o[k] = function () { const r = f.apply(this, arguments); fn(); return r; }; };
+        wrap(D, "apply", () => { calls.apply++; }); wrap(D, "undo", () => { calls.undo++; calls.prAfterUndo = renderer.getPixelRatio(); });
+        wrap(D, "draw", () => { calls.draw++; if (D.applied()) calls.drawnOn++; const pr = renderer.getPixelRatio(); calls.prAtDraw[pr] = (calls.prAtDraw[pr] || 0) + 1; });
+        wrap(D.path, "spawn", () => { calls.spawn++; }); wrap(D.path, "input", () => { calls.input++; });
+      } });
+    });
+    await pl.goto(pl.url().replace(/[?#].*$/, "") + "?bench=1&quick=1&look=new", { timeout: 120000 });
+    await pl.waitForFunction(() => !!window.__lp, null, { timeout: 180000 });
+    const loadedL = await pumpUntil(pl, "window.__bench", 1200);
+    const finishedL = loadedL && await pumpUntil(pl, "window.__bench.done", 30000, 8);
+    beat("bench quick run under look=new " + (finishedL ? "done" : "NOT done"));
+    const o = await pl.evaluate(() => {
+      const b = window.__bench; if (!b) return null;
+      const n = document.getElementById("benchDuskNote");
+      return { done: b.done, error: b.error, ids: b.settings.map(s => s.id), base: b.base, final: b.final, calls: window.__duskCalls, hookPr: window.lookDuskBench.pixelRatio, applied: window.lookDuskBench.applied(),
+        results: b.results.map(r => ({ id: r.id, name: r.name, info: r.info, expect: r.expect, verdict: r.verdict, pr: r.probe && r.probe.pr, bufW: r.probe && r.probe.bufW, cssW: r.probe && r.probe.cssW, segs: r.segs.map(s => ({ k: s.k, frames: s.frames, calls: s.calls })) })),
+        note: n ? n.innerText : "", vehicle: window.__lp.state.vehicleKey || null, wantVehicle: BENCH.path.vehicle, isNew: LOOK.isNew, nightF: window.__lp.state.nightF, budget: 300 };
+    });
+    const errsL = el.filter(e => !/flatShading/.test(e));
+    const i = o ? o.results.findIndex(r => r.id === "dusk") : -1, row = i >= 0 ? o.results[i] : null, after = o ? o.results.slice(i + 1) : [], c = o && o.calls;
+    const frames = row ? row.segs.reduce((a, s) => a + s.frames, 0) : 0;
+    check("BN7: ?bench=1&quick=1&look=new runs every setting to the result screen with no throw and no page error, and the row 'the new look at dusk over the river' is among them, before the rebuilt renderer and BASE again",
+      !!o && o.done && !o.error && o.isNew && !errsL.length && i > 0 && o.ids.join() === o.results.map(r => r.id).join() && o.ids.slice(-2).join() === "logOff,base2" && o.ids[o.ids.length - 3] === "dusk" && o.results.every(r => r.segs.every(s => s.frames > 0 && s.calls > 0)),
+      JSON.stringify({ finishedL, error: o && o.error, ids: o && o.ids, errs: errsL.slice(0, 4) }).slice(0, 900));
+    check("BN7: the row runs through the real hook -- its own spawn (once) and input, apply once before the first frame, every frame drawn the hook's way with the look applied, undo once, and nothing left applied",
+      !!row && row.name === "the new look at dusk over the river" && !!c && c.spawn === 1 && c.apply === 1 && c.undo === 1 && c.input > 0 && c.draw >= frames && c.drawnOn === c.draw && o.applied === false,
+      JSON.stringify({ row: row && { name: row.name, info: row.info, segs: row.segs }, c }).slice(0, 700));
+    check("BN7: the row is measured at the hook's pixel ratio 2 -- its first measured frame reads 2 off the renderer and a drawing buffer twice the page's width, and every frame the hook drew was drawn at 2 (the page's keep-the-size step holds it there)",
+      !!row && o.hookPr === 2 && row.expect.pr === 2 && row.pr === 2 && Math.abs(row.bufW - row.cssW * 2) <= 1 && !!c && Object.keys(c.prAtDraw).join() === "2" && /pixel ratio 2/.test(row.info),
+      JSON.stringify({ hookPr: o && o.hookPr, row: row && { expect: row.expect, pr: row.pr, bufW: row.bufW, cssW: row.cssW }, prAtDraw: c && c.prAtDraw }));
+    check("BN7: each frame of the row is drawn within the dusk's budget (at most 300 draw calls at 1x), and at dusk",
+      !!row && row.segs.every(s => s.calls > 50 && s.calls <= 300), JSON.stringify(row && row.segs));
+    check("BN7: undo() restores for the rows after it -- the renderer reads the base's pixel ratio straight after undo, on the first measured frame of every later row and at the end; his vehicle is the bench's own again",
+      !!row && !!c && c.prAfterUndo === o.base.pr && after.length === 2 && after.every(r => r.pr === o.base.pr && Math.abs(r.bufW - Math.round(r.cssW * o.base.pr)) <= 1) && !!o.final && o.final.pr === o.base.pr && o.vehicle === o.wantVehicle,
+      JSON.stringify({ basePr: o && o.base.pr, prAfterUndo: c && c.prAfterUndo, after: after.map(r => ({ id: r.id, pr: r.pr, bufW: r.bufW })), final: o && o.final && o.final.pr, vehicle: o && o.vehicle }));
+    check("BN7: on that address the page says in plain words that every other row is the new look's page and not his game today (no 'NO DUSK ROW')",
+      !!o && /look=new/.test(o.note) && !/NO DUSK ROW/.test(o.note) && /NOT his game today/.test(o.note), JSON.stringify(o && o.note));
+    await pl.close();
+  }
 
   // ---- BN4 again: a fresh page with no param after the bench ran (the cache holds the files; nothing loads them) --------
   {
