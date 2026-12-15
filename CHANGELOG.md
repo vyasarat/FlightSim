@@ -10,6 +10,22 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v263 (2026-12-14): New York at dusk, behind `?look=new` only
+
+Nothing he will see: without `?look=new` the game draws as it did in v262. With it, the look is now held at dusk, ten
+minutes after sunset, and built from the parent's description of the place rather than a technique list
+(`cockpit/js/lookdusk.js`, `TUNE.dusk`). One afterglow band is shared by the sky, the sea's mirror, the buildings' glass
+and the haze, so they agree; the sun, its shadows and the stars are gone. Windows light by the floor in offices and by
+the room in homes, warm, cool white or television blue; roofs carry beacons, lamps, skylights and planting. The bridge
+is dressed with hung cables, stone courses, piers and a string of lamps; a ferry and a tug cross the harbour with dark
+wakes in the sea; every New York street has lamps, the traffic has head and tail glows, the signals' lit lamps glow
+larger, the runway has edge, centreline, threshold, approach and taxiway lamps and a lit apron; a small bloom pass
+(WebGL2, `TUNE.dusk.bloom`) makes lamps and windows glow. His vehicle is lifted by its own colours so it stands out
+at least as well as by day. Decided, and the parent's to reverse: the bridge's piers, arch and cables, the lamp posts
+and the two boats are drawn, not solid; under the param there is no day. Owed before it could ever be the default:
+the look's own checks still expect the old dusk (shadows, stars, two passes, a warm sunlit ground) and fail under it;
+nobody has run it on the iPad. The loop's pictures are made by `scripts/dusk/dusk_renders.js`.
+
 ## v262 (2026-12-14): a second engine sits beside the game, switched off
 
 Nothing he will see, and nothing changes: his game loads the same two engine files in the same order and plays as it
