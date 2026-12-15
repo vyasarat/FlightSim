@@ -389,3 +389,13 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - The dimmed HUD buttons ghost through the card scrim.
 - Rivals drawn turned 35-50 degrees off the line for a third of a second at the green.
 - The world below is drawn in orbit and never seen; the toy track alone is 191 draw calls.
+
+- **v262 review notes (the engine switch; switched devices only, none blocks).** (1) `back()` in
+  `cockpit/index.html` reloads the same address when the engine came from the key: with a `#fragment` that is no
+  reload (one blank launch), and it leans on `removeItem` working. Make it always navigate to an address with
+  `engine=old` in the query; add the case to ES5/ES6. (2) The way back covers only "the file did not load" and "no
+  THREE": if r187 comes up and the game then throws or draws wrongly the device stays switched until `?engine=old`.
+  A first-frame watchdog that calls `back()`, before any switch that the home-screen app can reach. (3) The switch
+  is proven on Chromium only (ES1-ES7); one look in Safari on the iPad is owed. (4) An online visit to
+  `?engine=new|old` stores a second copy of index.html in the cache until the next bump; harmless. (5) No check
+  plays a switched device offline.
