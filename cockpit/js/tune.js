@@ -4264,7 +4264,8 @@ const TUNE = {
     shadows: false,                       // the sun is down: no hard shadows (the shadow pass is not drawn at all under the param)
     // the afterglow: toward the sun's bearing the horizon is a hot band -- `hot` at the line, `orange` over it, `pink`
     // higher and wider -- each [share, how tight round the bearing (pow of the half-cosine), how fast it dies with height (per sin)]
-    band: { hot: 0xffc266, hotP: [0.85, 9, 26], orange: 0xff7e28, orangeP: [0.95, 2.6, 11], pink: 0xd85a8c, pinkP: [0.8, 1.2, 4.2] },
+    band: { hot: 0xffc266, hotP: [0.85, 9, 26], orange: 0xff7e28, orangeP: [0.95, 2.6, 11], pink: 0xd85a8c, pinkP: [0.8, 1.2, 4.2],
+            guard: [0.36, 0.5, 0.56] },   // the signal wins: the band's red (between its orange and its pink) is paled to salmon (lkGlow)
     // the haze: the fog begins and ends here at dusk (the day's are TUNE.fogNear/fogFar), and takes `warm` of the
     // afterglow toward it: far buildings go violet, and toward the west orange-pink
     fog: { near: 220, far: 2300, warm: 0.75, h: 0.10, cityCap: 0.7, skylineFar: 3700, landmarkFar: 2000 },   // cityCap: the most haze a building of the city ever takes (the far skyline is a shape in the haze)
@@ -4274,8 +4275,8 @@ const TUNE = {
     // `lit` its underside toward the afterglow (litP how tight round the bearing, litH how fast it dies with height,
     // `thick`: how much less of it a thick part shows); `amount` its opacity
     clouds: { on: true, curve: 0.1, scale: [0.42, 2.6], seed: 11.3, cover: [0.5, 0.66], low: [0.02, 0.08], top: [0.28, 0.55],
-              body: 0x3a2850, sky: 0.35, lit: 0xff7a48, litP: 1.6, litH: 4.5, thick: 0.7, amount: 0.9 },
-    cirrus: 0xff8a6a, cirrusOpacity: 0.9,   // the high cloud, lit from under by the afterglow
+              body: 0x3a2850, sky: 0.35, lit: 0xee6a90, litP: 1.6, litH: 4.5, thick: 0.7, amount: 0.9 },
+    cirrus: 0xf58aa0, cirrusOpacity: 0.9,   // the high cloud, lit from under by the afterglow
     // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
     // (`mirror`: at dusk the sea mirrors at least this much of the sky whatever the angle: a sheet of the sky's own colour)
     // (`squeeze`: the mirrored height pulled toward the horizon: the ripple's tilt still finds the band)
@@ -4358,7 +4359,8 @@ const TUNE = {
     brick: { size: [0.46, 0.17], joint: [0.05, 0.14], tone: [0.78, 0.44], mortar: 1.3 },
     crown: { from: 100, over: 70, col: 0xffa860, k: 0.7 },   // a tall tower's stone above `from` m is floodlit, fully `over` m higher
     signalHead: 0x1d2030,                 // a signal head's own slate at dusk (emissive): seen from behind it is a box, not a hole
-    signalBack: { on: true, col: 0x04050a, size: 0.8, op: 0.85, above: 60 },   // behind each lit signal lamp a soft dark disc: this share of the glow's size, this opaque; not drawn from `above` m up
+    signalBack: { on: true, col: 0x04050a, size: 1.0, op: 0.95, above: 60 },   // behind each lit signal lamp a soft dark disc: this share of the glow's size, this opaque; not drawn from `above` m up
+    signalAmber: 1.12,                    // the amber glow's own gain at dusk (its mean stood a hair under the day's, upright)
     signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     // the land falls into dusk (lookDuskFall): each kind's colour goes this share of the way to `col` at its own
     // lightness times `gain` (the runway's paint and every lamp are unlit materials: they never ask)

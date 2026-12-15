@@ -61,6 +61,11 @@ vec3 lkGlow( vec3 col, vec2 dxz, float h, float k ) {
   col = mix( col, ${c(B.pink)}, e * ${f(B.pinkP[0])} * pow( a, ${f(B.pinkP[1])} ) * exp( -h * ${f(B.pinkP[2])} ) );
   col = mix( col, ${c(B.orange)}, e * ${f(B.orangeP[0])} * pow( a, ${f(B.orangeP[1])} ) * exp( -h * ${f(B.orangeP[2])} ) );
   col = mix( col, ${c(B.hot)}, e * ${f(B.hotP[0])} * pow( a, ${f(B.hotP[1])} ) * exp( -h * ${f(B.hotP[2])} ) );
+  // THE SIGNAL WINS (the parent): where the band passes from orange to pink it passes through a signal's red. There
+  // it is paled to salmon (guard: [hue share below which it is red, where the paling ends, the floor of g and b in r])
+  { float lkMn = min( col.g, col.b ); float lkHue = abs( col.g - col.b ) / max( col.r - lkMn, 1e-4 );
+    float lkRed = ( 1.0 - smoothstep( ${f(B.guard[0])}, ${f(B.guard[1])}, lkHue ) ) * step( lkMn, col.r ) * min( e, 1.0 );
+    col.gb = max( col.gb, vec2( col.r * ${f(B.guard[2])} * lkRed ) ); }
   return col;
 }
 #endif
@@ -1235,6 +1240,7 @@ function lookDuskFrame() {
   if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(lw);
   // the signals' own glows (lights.js): bigger at dusk, so the lit lamp is the brightest saturated thing at a crossing
   if (typeof lights !== "undefined" && lights.glows) for (const k in lights.glows) lights.glows[k].material.size = TUNE.lights.glow * lerp(1, TUNE.dusk.signalGlow, lw);
+  if (typeof lights !== "undefined" && lights.glows && lights.glows.amber) lights.glows.amber.material.color.setHex(TUNE.lights.colors.amber).multiplyScalar(lerp(1, TUNE.dusk.signalAmber, lw));
   lookDuskSignalBack(lw);
   // a signal head from behind: by day a dark box in daylight, at dusk a black hole in the picture; a little slate of its own
   if (typeof lights !== "undefined" && lights.headMesh) lights.headMesh.material.emissive.setHex(TUNE.dusk.signalHead).multiplyScalar(lw);
