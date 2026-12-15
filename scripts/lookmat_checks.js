@@ -224,7 +224,9 @@ function lmShadowState() {
   const st = window.__lp.state, lights = [];
   scene.traverse(o => { if (o.isLight && o.castShadow) lights.push(o.type); });
   const sc = sunLight.shadow.camera, t = sunLight.target.position;
-  return { lights, half: +sc.right.toFixed(3), soft: sunLight.shadow.radius, map: sunLight.shadow.mapSize.x, type: renderer.shadowMap.type, enabled: renderer.shadowMap.enabled,
+  // (v265) the dusk's fade of the sun's shadows: how far gone (1 = wholly), and whether the shadow pass is drawn
+  const fade = typeof lookAtmo !== "undefined" && lookAtmo && lookAtmo.shadowFade;
+  return { lights, fade: !!fade, gone: fade ? +lookAtmo.u2.value[0].toFixed(3) : 0, pass: renderer.shadowMap.autoUpdate, half: +sc.right.toFixed(3), soft: sunLight.shadow.radius, map: sunLight.shadow.mapSize.x, type: renderer.shadowMap.type, enabled: renderer.shadowMap.enabled,
     off: +Math.hypot(t.x - st.x, t.y - st.y, t.z - st.z).toFixed(2), at: [Math.round(st.x), Math.round(st.y), Math.round(st.z)] };
 }
 function lmSeaState() {
@@ -363,11 +365,17 @@ module.exports = async function lookmatChecks({ newPage, check }) {
   // and some 27 draws). What is pinned now, both ways: (a) as shipped under the dusk no light casts a shadow, his
   // body's casting changes not one pixel, and the box is still kept on him, sized to him; (b) with the sun's shadow
   // switched back on (TUNE.dusk.shadows, by day) everything LM4 asked holds as before.
+  // (v265) Decided under the light by place: STALE where (a) asked that no light casts -- the sun's shadows now fade
+  // by a uniform as the dusk comes (lookDuskShadow: the light goes on casting, so no program is compiled again in
+  // flight), and what is pinned is what he sees and what it costs: the fade is whole (gone 1), the shadow pass is not
+  // drawn, and his body's casting changes not one pixel. (b) as before, the tuning switched (the fade then stays at 0;
+  // by day in California the same is asked by dusk_checks DK10): the one real shadow is on him as LM4 always asked.
   {
     const r = await page.evaluate(() => {
-      const one = () => {
+      const one = tod => {
         const o = {};
         lmScene("plane"); lookDrawRead();
+        if (tod) lookTod(tod);   // (v265: a scene is a cut to its place's light -- the day is asked after it)
         const a = lookDrawRead().px, m = window.__lp.vehicleModel, cast = [];
         m.traverse(x => { if (x.isMesh && x.castShadow) { cast.push(x); x.castShadow = false; } });
         const b = lookDrawRead().px;
@@ -382,17 +390,18 @@ module.exports = async function lookmatChecks({ newPage, check }) {
       const D = typeof TUNE.dusk === "object" && TUNE.dusk.on ? TUNE.dusk : null, out = { dusk: !!D && !D.shadows };
       if (out.dusk) {
         out.held = one();
-        D.shadows = true;
-        try { lookTod("day"); out.sun = one(); } finally { D.shadows = false; lookTod("dusk"); updateSunRig(); lookDrawRead(); }
-        out.after = lmShadowState().lights.length;
+        const fade = out.held.ground.fade;
+        D.shadows = true;   // (the scene sets its own time of day: the tuning is what holds the shadow whole through it)
+        try { lookTod("day"); out.sun = one("day"); } finally { D.shadows = false; lookTod("dusk"); updateSunRig(); lookDrawRead(); }
+        const a = lmShadowState(); out.after = fade ? (a.gone === 1 && !a.pass ? 0 : 1) : a.lights.length;
       } else out.sun = one();
       return out;
     });
     const boxOk = x => x.ground.map === 1024 && x.ground.half <= x.max && x.air.half <= x.max && x.ground.half < x.gameHalf && x.moved >= MOVE_MIN && x.air.off <= CENTRE_MAX && x.ground.off <= CENTRE_MAX;
-    if (r.dusk) check(`LM4: under the held dusk the sun is down -- on Earth no light casts a shadow, on the ground or in the air, and his body's casting off changes not one pixel of the take-off frame (no shadow pass is drawn); the box is still kept on him (no wider than TUNE.lookMat.shadow.max, centred within ${CENTRE_MAX} m after ${MOVE_MIN} m and more); and it is so again after the shadow has been switched on and off`,
-      r.held.ground.lights.length === 0 && r.held.air.lights.length === 0 && r.held.shadowPx === 0 && boxOk(r.held) && r.after === 0, J({ held: r.held, after: r.after }));
-    check(`LM4: one real shadow, on him${r.dusk ? " (the sun's shadow switched back on, TUNE.dusk.shadows, by day)" : ""} -- exactly one shadow-casting light (the game's sun, its 1024 map), its box no wider than TUNE.lookMat.shadow.max and tighter than the game's own on the ground; after he has flown ${MOVE_MIN} m and more the box is centred within ${CENTRE_MAX} m of his vehicle; and his shadow is drawn (his body's casting off changes at least ${SHADOW_PX} pixels of the take-off frame)`,
-      r.sun.ground.lights.length === 1 && r.sun.air.lights.length === 1 && boxOk(r.sun) && r.sun.shadowPx >= SHADOW_PX, J(r.sun));
+    if (r.dusk) check(`LM4: under the held dusk the sun is down -- on Earth the sun's shadows are wholly faded (or, unpatched, no light casts), on the ground or in the air, and his body's casting off changes not one pixel of the take-off frame (no shadow pass is drawn); the box is still kept on him (no wider than TUNE.lookMat.shadow.max, centred within ${CENTRE_MAX} m after ${MOVE_MIN} m and more); and it is so again after the shadow has been switched on and off`,
+      [r.held.ground, r.held.air].every(x => x.fade ? x.gone === 1 && !x.pass : x.lights.length === 0) && r.held.shadowPx === 0 && boxOk(r.held) && r.after === 0, J({ held: r.held, after: r.after }));
+    check(`LM4: one real shadow, on him${r.dusk ? " (the sun's shadow held whole, TUNE.dusk.shadows)" : ""} -- exactly one shadow-casting light (the game's sun, its 1024 map), its box no wider than TUNE.lookMat.shadow.max and tighter than the game's own on the ground; after he has flown ${MOVE_MIN} m and more the box is centred within ${CENTRE_MAX} m of his vehicle; and his shadow is drawn (his body's casting off changes at least ${SHADOW_PX} pixels of the take-off frame)`,
+      r.sun.ground.lights.length === 1 && r.sun.air.lights.length === 1 && r.sun.ground.gone === 0 && r.sun.ground.pass && boxOk(r.sun) && r.sun.shadowPx >= SHADOW_PX, J(r.sun));
   }
   // ---- LM5: the sea and the game's clock ----
   {

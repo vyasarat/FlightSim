@@ -82,6 +82,7 @@ function lookDuskShadow(env) {
   const g = lookDuskNoShadow(env) ? smoothstep(0, TUNE.dusk.shadow.gone, clamp((state.nightF || 0) * 2, 0, 1)) : 0;
   S.u2.value[0] = g;
   S.shadowGone = g > 0.996;
+  renderer.shadowMap.autoUpdate = !S.shadowGone;   // wholly gone: the shadow pass is not drawn (here as well as in the frame: a light set outside a frame draws rightly too)
 }
 // the sun's disc, halo and lens: there by day, set by `sunFade[1]` of the way to dusk (no pop as he flies east)
 function lookDuskSunK(sf) { return sf < 0.3 ? 1 - smoothstep(TUNE.dusk.sunFade[0], TUNE.dusk.sunFade[1], lookDuskW()) : 1; }
