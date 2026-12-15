@@ -643,4 +643,5 @@ function lookDuskFrame() {
   if (typeof windowMat !== "undefined" && w > 0.02) windowMat.opacity = Math.max(windowMat.opacity, w * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
   if (typeof stars !== "undefined") stars.visible = stars.material.opacity > 0.01;   // (no stars ten minutes after sunset: not drawn)
   if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(w);
+  if (typeof terrainMat !== "undefined") terrainMat.color.setHex(0xffffff).lerp(S.c.setHex(TUNE.dusk.ground), w);   // the land at dusk loses its green
 }
