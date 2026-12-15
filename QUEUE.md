@@ -146,15 +146,19 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   with no alarm (the alarm is an airborne thing; the hangars are the same today); the car has no warning before a post
   (as before any wall); a full steer held between junctions takes the car off the street into a wall as today, and
   with the dusk it may be the lamp post beside that wall (never while his car's middle is on the carriageway: DK3c).
-- **The signals' lenses are not drawn in his game after a session that begins away from every junction** (found
-  2026-12-15 under `?look=new`, where it is fixed): `lights.js` makes the lamps' instanced colours at the first
-  `setColorAt`, sized to the mesh's `count` then, and `ltUpdate` has already shrunk `count` to the lamps awake (one, at an
-  airfield). Every later draw of the lenses reads past the buffer and GL draws none. By day he reads the lamp by its
-  halo, so nothing he needs is lost. The fix is the line `lights.js` already runs under the param, without the `if`; it
-  changes pictures at a crossing (dark lenses appear on the heads), so the visual baseline moves.
-- v263 (perf.js; `evidence/perf/profile.md` has the numbers). Open: (a) the merged draws are untested under
-  `?look=new` and on the r187 engine (the switch is off; PERF is on in both). (b) The bench page: a run stopped in the
-  middle of the dusk row calls `undo()` but does not put the vehicle back. (c) Tried and left out: skipping the
+- **v264, the dusk with the merged draws: what is left** (2026-12-15). (a) Under `?look=new` the frame is two
+  renders, so `perf.js` looks over and checks its batches twice a frame and counts `stableFrames` and `cooldownFrames`
+  in renders (half the time they mean without the switch): a cost and a timing to look at before the look is the
+  default. (b) A thing the cull holds too small is never gathered into a batch in his game (it is on no layer while
+  the scene is looked over), and a batch made while near is drawn whole until every original is small: the specks in
+  it are drawn again (at most 431 pixels differ by more than 40 at the approach, merged against unmerged). (c) On
+  `?bench=1&look=new` only the dusk row is drawn the look's way (two passes); BASE and the other rows there are one
+  plain render of the new look's page, and the page says so. If those rows should be the look's too, the rebuilt
+  renderer (log depth OFF) and the bloom pass need the look's draw first. (d) `perf_game_checks` under `?look=new`
+  (`RUN_EXPORT=lookNew`) is run by hand, not by the harness.
+- v263 (perf.js; `evidence/perf/profile.md` has the numbers). Open: (a) the merged draws are untested on the r187
+  engine (the switch is off; PERF is on); under `?look=new` they are held by `dusk_checks` DK6 since v264. (b) (done,
+  v264: a bench run stopped inside the dusk row puts the vehicle back.) (c) Tried and left out: skipping the
   matrices of things that did not move (the walk over 4,600 objects is the cost, not the arithmetic; a per-object
   question cost what it saved). (d) Would save more, but each needs its own proof or changes a pixel: the art-painted
   pieces (about 110 draws at an airfield; their shader reads the mesh's own origin, so merging needs the origin per

@@ -12,8 +12,12 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ## v264 (2026-12-15): New York at dusk, behind `?look=new` only
 
-Nothing changes in his game: without `?look=new` it draws and plays as v263 did (the shared stream SAME, the pictures
-the same). With the switch, the look is held at dusk, ten minutes after sunset, built from the parent's description of
+One thing changes in his game, and it is a fix: **the traffic signals' lenses are drawn again.** Every session begins
+in his plane on the runway with no signal near, and three.js sized the lamps' colours for the lamps awake at that
+moment (one); once he drove to a crossing every draw of the lenses read past that buffer and the iPad drew none of
+them (he read the signal by its halo alone). The colours are now sized for every lamp when the signals are built
+(`lights.js`; `lights_police_checks` part 8, red on v263). Nothing else changes without `?look=new`: the shared stream
+is SAME and the eight pictures are the same. With the switch, the look is held at dusk, ten minutes after sunset, built from the parent's description of
 the place (`cockpit/js/lookdusk.js`, `TUNE.dusk`). One afterglow band is shared by the sky, the sea's mirror, the
 buildings' glass and the haze, so they agree; the sun, its shadows and most stars are gone. Windows light by the floor
 in offices and by the room in homes; roofs carry beacons, lamps, skylights and planting. The bridge is dressed with
@@ -24,11 +28,21 @@ colours so it stands out at least as well as by day. **Its solids**: everything 
 in `solids.js`'s one registry (`lookdusksolids.js`): the bridges' courses, piers, arches, cables, hangers and truss,
 the apron's flood masts, every lamp post, the roofs' furniture, the ferry and the tug. The crash alarm sweeps thin rods
 (cables, hangers, masts, posts) along his path, beside v263's one walk of the registry. **With v263's merged draws**:
-the dusk hides small far things for the length of a draw and `perf.js` keeps a merged mesh's originals out of the draw;
-the two now share one draw without undoing each other (`dusk_checks`), and each view stays under 300 draws.
+the dusk hides small far things for the length of a draw and `perf.js` keeps a merged mesh's originals out of the draw,
+both by the thing's `layers`. Merged as they stood, the cull took a batch's stand-in away for a draw, the batch
+dissolved, and the stand-in was put back on a mesh no batch held: some 720 to 830 meshes a view never drawn again.
+Now the cull leaves a batch's originals alone and hides the batch itself when all of its originals are too small, and
+a stand-in put back after its batch has gone hides nothing (`dusk_checks` DK6: the layers of everything, clones, rays,
+the picture with the merging on and off). The five views, the iPad both ways, draw in 173 to 238 calls with both, 13 to 56 fewer than the
+cull alone.
 **Its checks**: `dusk_checks` (signals, clones and rays, solids, the bench's hook, the draw budget), and `look_checks`,
-`lookcity_checks` and `lookmat_checks` judged under the dusk. **The bench**: on `?bench=1&look=new` the measuring page
-has a row for the new look at dusk over the river, and says so plainly when the address lacks `look=new`.
+`lookcity_checks` and `lookmat_checks` judged under the dusk. `lookmat_checks` LM3 and LM4 were stale under the dusk and are rewritten to
+pin what holds (the environment map kept up in the update at the hour the look holds; no shadow on Earth at dusk, the
+sun's shadow as before when switched back on). **The bench**: on `?bench=1&look=new` the measuring page has the row
+"the new look at dusk over the river", through the look's own path and draw at pixel ratio 2 (the page's keep-the-size
+step put it back to the base's ratio on every frame until now), and the rows after it are at the base again. The page
+says in plain words when the row is absent because the address lacks `look=new`, and on `look=new` that the other
+rows there are not his game today. A run stopped inside the dusk row puts his vehicle back.
 
 ## v263 (2026-12-14): the same game for less work a frame, and a measuring page that can be trusted
 
