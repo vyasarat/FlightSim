@@ -26,8 +26,9 @@ his. The shadow under him is strong within six metres of the ground and dies awa
 cue and never a black hole in the river. The signal one block back is a bigger disc, the street's white lamps are
 tamed from the driving seat and drawn under the signal, unlit lenses are neutral dark, and the signals now read at
 least as well as by day at every step from day to dusk (the table is a check). Lamp posts and masts have a pale
-shaft, the boats' wakes a smooth edge, and the car's cabin is no longer near black. The per-release test run is
-re-cut to fit its twenty minutes again; nothing was deleted, the rest runs nightly.
+shaft, the boats' wakes a smooth edge, and the car's cabin is no longer near black. The dusk's, the bench's and
+the game-speed tests' per-release slices are cut down (nothing deleted, the rest runs nightly), but the per-release
+run is still 42 minutes for a change this wide, not twenty: `QUEUE.md` says why.
 
 ## v264 (2026-12-15): New York at dusk, behind `?look=new` only
 

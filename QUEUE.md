@@ -437,6 +437,15 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   difference and a quarter of the disc is covered by something that is not the ground: not found. (7) the corvette's
   and the cybertruck's cabins are not lifted (the car's is). (8) the helicopter is never banged by the ground (it
   lands), so its put-back is asked by wall bangs only (DK3b).
+- **The fast tier is NOT under twenty minutes for a change that touches flight.js, sky.js and tune.js (v265, measured).**
+  `gate --run` on v265: 46 modules, 1059/1059 passed, 41.7 min wall. The modules' own minutes under the six workers
+  sum to 228 (38 min at best over six); each ran about 2.3 times its time alone (dusk_checks 11.9 min alone, 27.4 in
+  the tier; look_checks 4.3 and 9.8), so the tier is held by the machine's one GPU, not by three modules: dusk, bench
+  and perf_game together are 59 of the 228. v265 cut dusk_checks' fast slice twice (25 min -> 11.9 alone), bench_checks
+  (BN7 nightly) and perf_game_checks (two flights). What is left to try: fewer workers with lighter pages; one page
+  shared by dusk_checks' parts (a page of New York is half a minute to open, fourteen times); a fast slice for
+  look_checks, lookcity_checks and lookmat_checks (none has one: 10 min each in the tier); the shuttle's six modules
+  (40 of the 228).
 - **v264 review notes (the dusk, behind `?look=new`).** (v265: 1-9 done, see above; 10 open.) BLOCKS GOING LIVE: (1) a ground or water bang
   (`flight.js` ~841 and ~864) puts him back 60 m up without `lookDuskSafe`; beside bridgeNY1 that faces the dusk's
   hanger rods and cable and bangs again inside a second (only the wall bang calls it, `collision.js:112`); DK3b's
