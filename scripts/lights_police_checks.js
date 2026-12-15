@@ -396,4 +396,42 @@ module.exports = async function lightsPoliceChecks({ newPage, check, viewports }
                 `+${(perf.chase.tris - perf.quiet.tris).toLocaleString()} triangles (swiftshader, interleaved)`);
     await page.close();
   }
+  await lensCheck({ newPage, check });
 };
+
+  // ---- 8. (v264) the lenses are drawn after a session that begins away from every junction ----
+  // three.js makes an instanced mesh's colour buffer at the first setColorAt, as long as the mesh's `count` is THEN;
+  // ltUpdate shrinks `count` to the lamps awake (none while he sits in his plane on the runway, where every session begins). Until v264 the
+  // buffer was one colour long, every later draw of the lenses read past its end and GL drew none of them.
+async function lensCheck({ newPage, check }) {
+  {
+    const { page } = await newPage(1024, 768);
+    const lens = await page.evaluate(() => {
+      const L = window.__lp, st = L.state, R = L.renderer, gl = R.getContext();
+      L.noRender = true; L.api.skipScreens();
+      // as he begins: in his plane on the runway (no lamp awake), and only then the car
+      L.api.setVehicle("prop"); L.api.spawnAt(0, 0);
+      for (let i = 0; i < 40; i++) L.update(1 / 60);
+      const m = L.lights.lampMesh, out = { countInPlane: m.count };
+      L.api.setVehicle("car"); L.api.placeOnRunway();
+      for (let i = 0; i < 40; i++) L.update(1 / 60);
+      out.countAtField = m.count;
+      const j = L.lights.junctions.find(q => q.onHighway) || L.lights.junctions[0];
+      st.x = j.x - j.fx * 30; st.z = j.z - j.fz * 30; st.y = j.y; st.heading = Math.atan2(-j.fx, -j.fz); st.speed = 0;
+      const px = st.x, pz = st.z, ph = st.heading;
+      for (let i = 0; i < 90; i++) { L.update(1 / 60); st.x = px; st.z = pz; st.heading = ph; st.speed = 0; st.exploding = false; j.phase = 2; j.t = 999; }
+      out.count = m.count; out.colours = m.instanceColor ? m.instanceColor.count : 0; out.max = m.instanceMatrix.count;
+      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+      const shot = () => { R.render(L.scene, L.camera); const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+      const a = shot(); m.visible = false; let b; try { b = shot(); } finally { m.visible = true; }
+      let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 12) n++;
+      out.lensPx = n; out.glError = gl.getError();
+      return out;
+    });
+    check("signals 1024x768: the lenses are drawn after a session that begins as his do, in the plane on the runway, and only then the car -- at a crossing the lamps' colour buffer holds a colour for every lamp the mesh can draw, and hiding the lenses changes the frame (they were being drawn)",
+      lens.count > 3 && lens.colours >= lens.max && lens.lensPx >= 8, JSON.stringify(lens));
+    await page.close();
+  }
+
+}
+module.exports.lens = lensCheck;   // (RUN_EXPORT=lens: this part alone)
