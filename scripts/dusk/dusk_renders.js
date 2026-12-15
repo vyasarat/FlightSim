@@ -91,6 +91,7 @@ function duskSettle() {
     stars.material.opacity = Math.max(st.spaceF, lookDuskStars(st.nightF));
     updateSky(0); updateLightMood(10, st.nightF, SKY_MOODS[st.sky]); updateSky(0); updateAtmosphere(0); updateSunRig();
   }
+  if (typeof lookDuskClutter === "function" && typeof LOOK !== "undefined" && LOOK.isNew) { scene.updateMatrixWorld(true); lookDuskClutter(); }   // (his game asks every few seconds)
   for (let i = 0; i < 4; i++) lookDrawRead();
 }
 function duskMeasure(draws, view) {

@@ -4362,15 +4362,20 @@ const TUNE = {
     // the land falls into dusk (lookDuskFall): each kind's colour goes this share of the way to `col` at its own
     // lightness times `gain` (the runway's paint and every lamp are unlit materials: they never ask)
     fall: { col: 0x4c5290, gain: 3.0, ground: 0.75, trees: 0.8, houses: 0.6, airfield: 0.75,
+            // whatever else stands on an airfield (set-pieces' sheds and toys) falls `clutter` of the way: inside clutterBox [x half-width, z half-length] of a runway, asked every clutterEvery frames
+            clutter: 0.6, clutterBox: [700, 1000], clutterEvery: 240,
+            // the airfield's lamps on the ground: beside the runway's edge (edgeOut m outside it, edgeR wide, edgeK strong), under the apron masts (apronIn m toward the terminal,
+            // apronR wide, apronK strong, `ripple`: how much darker between two masts); the lit ground is its own colour (+ floor) times col x gain
+            pools: { edgeOut: 4, edgeR: 18, edgeK: 0, apronIn: 30, apronR: 62, apronK: 1.0, ripple: 0.3, col: 0xffd8a2, gain: 3.2, floor: 0.05 },   // (edgeK 0: a lit strip beside the runway took 19 off the runway-against-grass contrast, and the runway wins)
             // the terminal's lit windows: one every `every` m for `half` m either way along its glass (x from the runway's line, y), `dark` of them unlit, a share cool; the tower's cab
-            windows: { x: 210, y: 8, half: 105, every: 9, dark: 0.3, coolShare: 0.12, warm: 0xffcf8a, cool: 0xa8c8ff, size: 3.4, cab: 0xd8ffe8, cabSize: 6 } },
+            windows: { x: 210, y: 8, half: 105, every: 9, dark: 0.3, coolShare: 0.12, warm: 0xffcf8a, cool: 0xa8c8ff, size: 5.0, cab: 0xd8ffe8, cabSize: 6 } },
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
     veh: { lift: 0.74 },
     // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his
     // vehicle's own (at least rMin) times `scale`, growing by `grow` a metre of height up to `fade` m; its darkness
     // from op[0] on the ground to op[1] at `fade` m
-    blob: { on: true, solids: true, under: 0.6, lift: 0.3, wheels: 0.8, rMin: 3, scale: 1.25, grow: 0.012, fade: 160, op: [0.96, 0.62] },
+    blob: { on: true, solids: true, under: 0.6, runway: 0.3, lift: 0.3, wheels: 0.8, rMin: 3, scale: 1.25, grow: 0.012, fade: 160, op: [0.96, 0.62] },
     // his own lamps (lookDuskHisLamps): a plane's navigation lights (red left, green right, white tail; `wingY`: how far
     // up its box the wingtips are); a car's headlamps, their pool `throw` m ahead, its tail lamps (colour, size in m)
     his: { nav: { port: 0xff3028, star: 0x30ff70, tail: 0xffffff, tailSize: 0, size: 1.0, wingY: 0.5 },

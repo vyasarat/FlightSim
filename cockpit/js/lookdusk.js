@@ -77,7 +77,29 @@ if (LOOK.isNew) {
   // houses, the airfields' buildings -- lookDuskFall) loses its day colour to a dark cool one of the same lightness,
   // before the haze. Never his vehicle, a road, a runway, a lamp or a signal: none of them asks.
   { const K = TUNE.dusk.fall, k = new THREE.Color(K.col);
-    C.fog_fragment = `#ifdef LK_DUSK_FALL\n  gl_FragColor.rgb = mix( gl_FragColor.rgb, dot( gl_FragColor.rgb, vec3( 0.3, 0.5, 0.2 ) ) * vec3( ${f(k.r)}, ${f(k.g)}, ${f(k.b)} ) * ${f(K.gain)}, lkAtmo.z * LK_DUSK_FALL );\n#endif\n` + C.fog_fragment; }
+    // THE AIRFIELD'S LAMPS ON THE GROUND (K.pools; round 52): whatever falls into dusk keeps its own colour, warm, where
+    // a lamp stands over it -- a strip beside the runway's edge lamps, a pool under each apron mast. No light, no mesh:
+    // the ground asks where it is (the camera's place and the fog's own direction to the fragment).
+    const P = K.pools, R = TUNE.dusk.runway.apron, pc = new THREE.Color(P.col), hw = TUNE.runwayWidth / 2, hl = TUNE.runwayLength / 2;
+    const span = Math.max.apply(null, R.masts.map(Math.abs)), gap = R.masts.length > 1 ? R.masts[1] - R.masts[0] : 1e4;
+    C.fog_pars_fragment += `
+#ifdef LK_DUSK_FALL
+float lkPool1( vec2 w, float cz, float sx ) {
+  float dz = w.y - cz;
+  if ( abs( dz ) > ${f(hl + 200)} || abs( w.x ) > ${f(R.mastX + P.apronR * 3)} ) return 0.0;
+  float e = ( abs( w.x ) - ${f(hw + P.edgeOut)} ) / ${f(P.edgeR)};
+  float edge = exp( - e * e ) * ( 1.0 - smoothstep( ${f(hl - 30)}, ${f(hl + 30)}, abs( dz ) ) ) * ${f(P.edgeK)};
+  float ax = ( w.x - sx * ${f(R.mastX + P.apronIn)} ) / ${f(P.apronR)};
+  float apron = exp( - ax * ax ) * ( 1.0 - smoothstep( ${f(span)}, ${f(span + 70)}, abs( dz ) ) ) * ( ${f(1 - P.ripple)} + ${f(P.ripple)} * cos( dz * ${f(2 * Math.PI / gap)} ) ) * ${f(P.apronK)};
+  return edge + apron;
+}
+#endif
+`;
+    // (the three airfields, as terrain.js's AIRPORTS places them: that file is loaded after this one)
+    const calls = [[TUNE.routeLength / 2, 1], [-TUNE.routeLength / 2, -1], [TUNE.london.airport.cz, 1]].map(a => `lkPool1( lkW, ${f(a[0])}, ${f(a[1])} )`).join(" + ");
+    C.fog_fragment = `#ifdef LK_DUSK_FALL\n  vec3 lkDay = gl_FragColor.rgb;\n  gl_FragColor.rgb = mix( gl_FragColor.rgb, dot( gl_FragColor.rgb, vec3( 0.3, 0.5, 0.2 ) ) * vec3( ${f(k.r)}, ${f(k.g)}, ${f(k.b)} ) * ${f(K.gain)}, lkAtmo.z * LK_DUSK_FALL );
+  { vec2 lkW = cameraPosition.xz + lkFogDir; float lkP = clamp( ${calls}, 0.0, 1.0 ) * lkAtmo.z;
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, ( lkDay + vec3( ${f(P.floor)} ) ) * vec3( ${f(pc.r * P.gain)}, ${f(pc.g * P.gain)}, ${f(pc.b * P.gain)} ), lkP ); }\n#endif\n` + C.fog_fragment; }
   C.fog_fragment = C.fog_fragment.replace("fogColor, fogFactor", `lkGlow( fogColor, lkFogDir, ${f(TUNE.dusk.fog.h)}, ${f(TUNE.dusk.fog.warm)} ), fogFactor * LK_FOG_CAP`);
   for (const k of Object.keys(THREE.ShaderLib)) { const U = THREE.ShaderLib[k].uniforms; if (U && U.fogColor) U.lkAtmo = lookAtmo.u; }
   THREE.UniformsLib.fog.lkAtmo = lookAtmo.u;
@@ -394,6 +416,7 @@ function lookDuskVehicle(w) {
   m.traverse(o => {
     if (!o.isMesh || !o.material) return;
     for (const mat of [].concat(o.material)) {
+      if (mat && mat.defines && mat.defines.LK_DUSK_FALL) { delete mat.defines.LK_DUSK_FALL; mat.needsUpdate = true; }   // (his own never falls into dusk)
       if (!mat || !mat.emissive || !mat.color || seen.has(mat) || mat.transparent) continue;
       seen.add(mat);
       if (mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.05) continue;   // a lamp already
@@ -487,6 +510,8 @@ function lookDuskBlob() {
   let g = wet ? sea : land;
   const road = !wet && typeof stSurfaceAt === "function" ? stSurfaceAt(x, z) : null;   // a city street lies a little over the ground
   if (road !== null && road !== undefined && road > g && road < state.y + 1) g = road;
+  // a runway: its asphalt's own top (scene.js: a slab 0.3 m over the airfield's level), or the disc lies IN that face and is cut by it
+  if (!wet) for (const a of AIRPORTS) if (Math.abs(x) < TUNE.runwayWidth / 2 && Math.abs(z - a.cz) < TUNE.runwayLength / 2) g = Math.max(g, a.elev + K.runway);
   // a roof, a deck: the shadow lies on the solid straight under him, where the game's own solids know one
   const top = K.solids ? lookDuskTop(x, z, g, state.y + K.under) : g, flat = top > g;
   g = top;
@@ -506,6 +531,33 @@ function lookDuskBlob() {
 }
 
 // 6d. WHAT FALLS INTO DUSK (see the fog chunk above): tagged once, when the world is built.
+// (round 52) what else stands on an airfield (the set-pieces' own sheds, toys and parked things: whatever top-level
+// thing of the scene has a mesh inside an airfield's box) falls a part of the way too. Never his own vehicle (its
+// materials glow at dusk, and a glowing material never asks; lookDuskVehicle takes the fall off whatever he gets into),
+// never a lamp, a road or anything unlit. Asked again now and then: a set-piece may be built late.
+function lookDuskClutter() {
+  const K = TUNE.dusk.fall, S = lookAtmo, v = S.clutterV || (S.clutterV = new THREE.Vector3()), kk = (+K.clutter).toFixed(3);
+  const mine = typeof vehicleModel !== "undefined" ? vehicleModel : null;
+  const his = new Set();   // his own model's materials: a parked twin may share them
+  if (mine) mine.traverse(o => { if (o.material) for (const m of [].concat(o.material)) his.add(m); });
+  for (const t of scene.children) {
+    if (!t.visible || t === mine || t.userData.lookDusk || t.isLight || t.isPoints) continue;
+    t.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || !o.geometry || o === mine) return;
+      let own = false; for (let q = o; q; q = q.parent) if (q === mine) { own = true; break; }
+      if (own) return;
+      if (o.geometry.boundingSphere) v.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld); else o.getWorldPosition(v);
+      let inBox = false; for (const a of AIRPORTS) if (Math.abs(v.x) < K.clutterBox[0] && Math.abs(v.z - a.cz) < K.clutterBox[1]) inBox = true;
+      if (!inBox) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || !m.fog || !m.color || (m.defines && m.defines.LK_DUSK_FALL)) continue;
+        if (his.has(m) || (m.emissive && m.emissive.getHex() !== 0)) continue;
+        if (typeof scRunwayAsphalt !== "undefined" && m === scRunwayAsphalt) continue;
+        m.defines = m.defines || {}; m.defines.LK_DUSK_FALL = kk; m.needsUpdate = true;
+      }
+    });
+  }
+}
 function lookDuskFall() {
   const K = TUNE.dusk.fall, f = v => (+v).toFixed(3);
   const tag = (m, k) => { if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || !m.fog || (m.defines && m.defines.LK_DUSK_FALL)) return; m.defines = m.defines || {}; m.defines.LK_DUSK_FALL = f(k); m.needsUpdate = true; };
@@ -1123,6 +1175,7 @@ function lookDuskFrame() {
   lookDuskTrafficStep(lw);
   lookDuskBridgeCarsStep(lw);
   lookDuskHisLamps(lw);
+  if (lw > 0.02 && S.frame % TUNE.dusk.fall.clutterEvery === 30) lookDuskClutter();
   lookDuskBlob();
   lookDuskVehicle(TUNE.dusk.on ? clamp((state.nightF || 0) * 2, 0, 1) : 0);   // his vehicle's lift holds from the dusk on through the night
   if (typeof windowMat !== "undefined" && lw > 0.02) windowMat.opacity = Math.max(windowMat.opacity, lw * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
