@@ -34,18 +34,58 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, blob: null, his: null, bridgeCars: [], bridgeCarsM: null, starsHid: false,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, u2: { value: new Float32Array(4) }, shadowFade: false, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, blob: null, his: null, bridgeCars: [], bridgeCarsM: null, starsHid: false,
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
-function lookDuskF() { return TUNE.dusk.on ? TUNE.dusk.f : 0; }
+// (v265) THE LIGHT IS A FUNCTION OF WHERE HE IS (the parent, 2026-12-15: "no button. New York is always at dusk;
+// California stays as sunny as it is today; London keeps its current light for now. He reaches dusk by going to New
+// York. The change of light between places must be gradual as he travels, never a snap."). The world is one line
+// along z: California's airfield and city at -z, New York's city, harbour and airfield, then the sea and London at
+// +z. lookDuskPlace is New York's share of where he is, by z alone: 0 over California, eased up to 1 well short of New
+// York, 1 over all of it, eased down to 0 over the crossing, 0 over London (TUNE.dusk.place.z, two smoothsteps: one
+// value for a place, monotonic along a straight flight, no clock in it). EVERYTHING the dusk changes reads the time
+// of day (state.nightF: the sky, the fog, the light, the sea, the windows, the lamps, the signals, his vehicle's lift,
+// the land's fall) and the time of day's target is `f` times this -- so nothing has a switch of its own to snap.
+// The sky button's night goes on to night from whatever the place's light is, as it always has, and back to it.
+function lookDuskPlace(z) {
+  const P = TUNE.dusk.place.z, q = z === undefined ? state.z : z;
+  const s = (a, b) => { const t = clamp((q - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  return Math.min(s(P[0], P[1]), 1 - s(P[2], P[3]));
+}
+function lookDuskF() { return TUNE.dusk.on ? TUNE.dusk.f * lookDuskPlace() : 0; }
+// (from updateSky, after the time of day has eased) A JUMP IS A CUT: put somewhere else (a card of the picker, a
+// relaunch, the first frame) he finds that place's light there already, not a sunset played in five seconds.
+function lookDuskCut(mode, dt) {
+  const S = lookAtmo, far = S.cutZ === undefined || Math.abs(state.z - S.cutZ) > TUNE.dusk.place.cut;
+  if (dt > 0) S.cutZ = state.z;
+  if (far && dt > 0 && mode !== 3 && TUNE.dusk.on) state.nightF = lookDuskF();
+}
+// where the cull was judged: New York's share of where he is, on Earth, outside dad mode's own worlds
+function lookDuskCullW() {
+  if (currentLightEnv() !== "earth" || (typeof dadEnv === "function" && dadEnv())) return 0;
+  return lookDuskPlace() * (1 - clamp((state.spaceF || 0) * 3, 0, 1));
+}
 // how much of the dusk this time of day is: 0 by day and at night, 1 at nightF 0.5
 function lookDuskW() { return TUNE.dusk.on ? clamp(1 - Math.abs((state.nightF || 0) * 2 - 1), 0, 1) : 0; }
 function lookDuskStars(f) { const s = TUNE.dusk.on ? TUNE.dusk.stars : 0.5; return f <= 0.5 ? f * 2 * s : lerp(s, 1, (f - 0.5) * 2); }
-function lookDuskSunDown(sf) { return lookDuskW() > 0.5 && sf < 0.3; }
+function lookDuskSunDown(sf) { return lookDuskSunK(sf) < 0.01; }
 // the sun is down: nothing throws a hard shadow, and the shadow pass (some 27 draws over the city) is not drawn.
 // Held for the whole of the param's Earth (dusk and its night), so the light's programs are compiled once.
 function lookDuskNoShadow(env) { return TUNE.dusk.on && !TUNE.dusk.shadows && env === "earth"; }
+// (v265, from lookLight every frame) the sun's shadows by the place's light: whole by day, fading as the sun goes down,
+// gone from `shadow.gone` of the way to dusk on (and through the night) -- the disc under him comes in as they go
+// (lookDuskBlob). Off Earth they are whole. Not patched (see the chunks below): v264's rule.
+function lookDuskShadow(env) {
+  const S = lookAtmo;
+  if (!S.shadowFade) { if (lookDuskNoShadow(env)) sunLight.castShadow = false; return; }
+  const g = lookDuskNoShadow(env) ? smoothstep(0, TUNE.dusk.shadow.gone, clamp((state.nightF || 0) * 2, 0, 1)) : 0;
+  S.u2.value[0] = g;
+  S.shadowGone = g > 0.996;
+  renderer.shadowMap.autoUpdate = !S.shadowGone;   // wholly gone: the shadow pass is not drawn (here as well as in the frame: a light set outside a frame draws rightly too)
+}
+// the sun's disc, halo and lens: there by day, set by `sunFade[1]` of the way to dusk (no pop as he flies east)
+function lookDuskSunK(sf) { return sf < 0.3 ? 1 - smoothstep(TUNE.dusk.sunFade[0], TUNE.dusk.sunFade[1], lookDuskW()) : 1; }
 
 const LK_ATMO_GLSL = LOOK.isNew ? (() => {
   const B = TUNE.dusk.band, f = v => (+v).toFixed(4);
@@ -108,8 +148,22 @@ float lkPool1( vec2 w, float cz, float sx ) {
   { vec2 lkW = cameraPosition.xz + lkFogDir; float lkP = clamp( ${calls}, 0.0, 1.0 ) * lkAtmo.z;
     gl_FragColor.rgb = mix( gl_FragColor.rgb, ( lkDay + vec3( ${f(P.floor)} ) ) * vec3( ${f(pc.r * P.gain)}, ${f(pc.g * P.gain)}, ${f(pc.b * P.gain)} ), lkP ); }\n#endif\n` + C.fog_fragment; }
   C.fog_fragment = C.fog_fragment.replace("fogColor, fogFactor", `lkGlow( fogColor, lkFogDir, ${f(TUNE.dusk.fog.h)}, ${f(TUNE.dusk.fog.warm)} ), fogFactor * LK_FOG_CAP`);
-  for (const k of Object.keys(THREE.ShaderLib)) { const U = THREE.ShaderLib[k].uniforms; if (U && U.fogColor) U.lkAtmo = lookAtmo.u; }
-  THREE.UniformsLib.fog.lkAtmo = lookAtmo.u;
+  // (v265) THE SUN'S SHADOWS FADE BY A UNIFORM (lkAtmo2.x: how far they are GONE, 0 by day, 1 at dusk). By day the look
+  // has the sun's real shadows, at dusk none (the disc under him instead), and between places one must become the
+  // other with no program compiled again: `castShadow` stays as the game sets it (switching it compiles every lit
+  // material again, a hitch on his iPad), every lit program reads its shadow through this mix, and when the shadows are
+  // wholly gone the shadow pass is simply not drawn (lookDuskShadow). A material of the game's own that fogs without
+  // the uniform reads 0: its shadows as they always were. If this three.js has not these two lines (the r187 spike),
+  // nothing is patched and the look keeps v264's rule (no shadow pass on Earth at all).
+  { const a = "directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;", b = "return shadow;";
+    if (C.lights_fragment_begin.includes(a) && C.shadowmask_pars_fragment.split(b).length === 2) {
+      C.fog_pars_fragment += "\n#ifdef USE_FOG\n  uniform vec4 lkAtmo2;\n#endif\n";
+      C.lights_fragment_begin = C.lights_fragment_begin.replace(a, "{ float lkSh = all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;\n#ifdef USE_FOG\n\t\tlkSh = mix( lkSh, 1.0, lkAtmo2.x );\n#endif\n\t\tdirectLight.color *= lkSh; }");
+      C.shadowmask_pars_fragment = C.shadowmask_pars_fragment.replace(b, "\n#ifdef USE_FOG\n\tshadow = mix( shadow, 1.0, lkAtmo2.x );\n#endif\n\treturn shadow;");
+      lookAtmo.shadowFade = true;
+    } }
+  for (const k of Object.keys(THREE.ShaderLib)) { const U = THREE.ShaderLib[k].uniforms; if (U && U.fogColor) { U.lkAtmo = lookAtmo.u; U.lkAtmo2 = lookAtmo.u2; } }
+  THREE.UniformsLib.fog.lkAtmo = lookAtmo.u; THREE.UniformsLib.fog.lkAtmo2 = lookAtmo.u2;
 }
 
 // (from updateSky, under the param, after the fog's distances are set) the dusk's haze, and the afterglow's uniform
@@ -318,11 +372,11 @@ function lookDuskGlowMat(street) {
   // (the street's own lamps, `street`: seen from down in the street they stack up along it into one blaze at its far end
   // and bury the far signals, so from low down a far one gives up most of its light; from above nothing changes)
   lookAtmo[key] = new THREE.ShaderMaterial({
-    uniforms: { map: { value: glowTex }, uScale: base ? base.uniforms.uScale : { value: 400 }, uAmt: base ? base.uniforms.uAmt : { value: 0 }, uSeat: base ? base.uniforms.uSeat : { value: 0 }, uPx: { value: new THREE.Vector2(G.minPx, G.maxPx) },
+    uniforms: { map: { value: glowTex }, uScale: base ? base.uniforms.uScale : { value: 400 }, uAmt: base ? base.uniforms.uAmt : { value: 0 }, uSeat: base ? base.uniforms.uSeat : { value: 0 }, uSeatW: { value: 0 }, uPx: { value: new THREE.Vector2(G.minPx, G.maxPx) },
                 uFar: { value: new THREE.Vector4(G.streetFar[0], G.streetFar[1], street ? G.streetFar[2] : 0, G.streetFar[3]) } },
     vertexShader: `
       attribute vec3 gCol; attribute float gSize;
-      uniform float uScale; uniform float uAmt; uniform float uSeat; uniform vec2 uPx; uniform vec4 uFar;
+      uniform float uScale; uniform float uAmt; uniform float uSeat; uniform float uSeatW; uniform vec2 uPx; uniform vec4 uFar;
       varying vec3 vCol;
       void main() {
         vec4 wp = modelMatrix * vec4( position, 1.0 );
@@ -334,7 +388,8 @@ function lookDuskGlowMat(street) {
         float farK = 1.0 - uFar.z * low * smoothstep( uFar.x, uFar.y, -mv.z );
         vCol *= farK;
         vCol *= 1.0 - uSeat * max( step( max( gCol.g, gCol.b ) * 2.0, gCol.r ), step( max( gCol.r, gCol.b ) * 1.8, gCol.g ) );   // (the signal wins: a red or green lamp that is no signal, from the driving seat)
-        gl_PointSize = gSize > 0.0 ? clamp( px * mix( 1.0, farK, 0.5 ), uPx.x, uPx.y ) : 0.0;
+        vCol *= 1.0 - uSeatW;   // (v265) the street's own lamps from the driving seat: tamed, the signal is the brightest thing at the crossing
+        gl_PointSize = gSize > 0.0 ? clamp( px * mix( 1.0, farK, 0.5 ) * ( 1.0 - 0.5 * uSeatW ), uPx.x, uPx.y ) : 0.0;
         if ( gSize <= 0.0 ) vCol = vec3( 0.0 );
         gl_Position = projectionMatrix * mv;
         // its depth is taken half its size nearer the eye: the ground or the deck it stands on never cuts it in half
@@ -421,7 +476,7 @@ function lookDuskRunways() {
     }
     for (let z = -105; z <= 105; z += A.hallEvery) pts.push([side * 210.6, 8, z, A.hall, A.hallSize]);
     for (const [dx, dz] of [[-8, 0], [8, 0], [0, -8], [0, 8]]) pts.push([side * 150 + dx, 45, 260 + dz, A.cab, A.cabSize]);
-    g.add(lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    g.add(lookDuskMesh(acc, lookDuskPostMat()));
     lookDuskGlows(g, pts);
   }
 }
@@ -431,12 +486,13 @@ function lookDuskRunways() {
 //    it is by day (measured: dusk_renders.js `veh`). The materials are put back when he changes vehicle.
 function lookDuskVehicle(w) {
   const S = lookAtmo, m = typeof vehicleModel !== "undefined" ? vehicleModel : null, key = state.vehicle;
-  if (S.vehModel === m && S.vehKey === key && Math.abs(S.vehW - w) < 0.02 && (!m || m.userData.lookDuskMat === m.userData.lookMat)) return;
+  if (S.vehModel === m && S.vehKey === key && Math.abs(S.vehW - w) < 0.004 && (!m || m.userData.lookDuskMat === m.userData.lookMat)) return;
   for (const [mat, em, ei, emap] of S.vehMats) { mat.emissive.copy(em); mat.emissiveIntensity = ei; if (mat.emissiveMap !== emap) { mat.emissiveMap = emap; mat.needsUpdate = true; } }
   S.vehMats.length = 0; S.vehModel = m; S.vehKey = key; S.vehW = w;
   if (!m) return;
   m.userData.lookDuskMat = m.userData.lookMat;
-  if (w < 0.02) return;
+  // (v265: by day too, with a lift of nothing -- the texture is on the emissive from the start, so the dusk coming on
+  // as he flies changes a number and compiles no program)
   const seen = new Set(), lift = TUNE.dusk.veh.lift * w;
   m.traverse(o => {
     if (!o.isMesh || !o.material) return;
@@ -516,7 +572,7 @@ function lookDuskSignalBack(lw) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 9), 3));
       const m = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowTex, color: K.col, size: 1, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: true, fog: false }));
-      m.frustumCulled = false; m.renderOrder = F[0].renderOrder - 1; m.userData.lookDusk = true;
+      m.frustumCulled = false; m.renderOrder = TUNE.dusk.signal.order; m.userData.lookDusk = true;   // (v265) after every lamp's glow the dusk adds (theirs is 3): a white street lamp behind a signal is under its backing, never on its lens
       F[0].parent.add(m);
       S.sigBack = { m, n };
     });
@@ -527,7 +583,7 @@ function lookDuskSignalBack(lw) {
   const P = B.geometry.attributes.position.array;
   for (let k = 0; k < 3; k++) P.set(F[k].geometry.attributes.position.array, k * n * 3);
   B.geometry.attributes.position.needsUpdate = true;
-  B.material.size = TUNE.dusk.signal.on && lw > 0.5 ? TUNE.dusk.signal.back : F[0].material.size * K.size; B.material.opacity = K.op * lw;
+  B.material.size = lerp(F[0].material.size * K.size, TUNE.dusk.signal.back, lookDuskSignalH(lw)); B.material.opacity = K.op * lw;
 }
 // THE LIT LAMP IS A DISC OF ITS OWN COLOUR (TUNE.dusk.signal; the parent, 2026-12-14: "each lamp a crisp, saturated disc
 // of its own colour, readable from the driving seat at the stop line and from a block away, with the glow kept small
@@ -537,15 +593,22 @@ function lookDuskSignalBack(lw) {
 // lamp instead: a hard-edged disc the size of the lens in the signal's pure colour, a faint rim that ends short of the
 // next lens, never smaller than `minPx` of the picture's height out to `far` (so a block away it is still a disc).
 // Light only: nothing to run into. A field somebody has hidden (a check) gives no discs.
+// (v265) how far the day's halo has become the dusk's disc: 0 by day, 1 at dusk and on through the night, eased
+// between `fade`'s two shares of the lamps' light -- between places the halo thins as the disc comes in (no swap)
+// THE DISC COMES FIRST AND THE HALO GOES AFTER (measured, DK8: a thinning halo with a faint disc stood out less than by
+// day half-way): the disc is whole by `fade[1]`, and only then does the halo thin (`haloFade`).
+function lookDuskSignalT(lw) { const K = TUNE.dusk.signal; return K.on ? smoothstep(K.fade[0], K.fade[1], lw) : 0; }
+function lookDuskSignalH(lw) { const K = TUNE.dusk.signal; return K.on ? smoothstep(K.haloFade[0], K.haloFade[1], lw) : 0; }
 function lookDuskSignalDisc(lw) {
   const S = lookAtmo, K = TUNE.dusk.signal;
   if (typeof lights === "undefined" || !lights.glows || !lights.glows.red) return;
   const F = [lights.glows.red, lights.glows.amber, lights.glows.green], n = F[0].geometry.attributes.position.count;
-  const on = K.on && lw > 0.5, more = lookDuskCullState().more;
-  for (const f of F) { if (on) more.add(f); else more.delete(f); }   // (not drawn at dusk: hidden for the draw alone, lookDuskCullDraw)
+  const t = lookDuskSignalT(lw), th = lookDuskSignalH(lw), on = t > 0.01, more = lookDuskCullState().more;
+  if (S.sigOp === undefined) S.sigOp = F[0].material.opacity;
+  for (const f of F) { f.material.opacity = S.sigOp * (1 - th); if (th > 0.99) more.add(f); else more.delete(f); }   // (not drawn at dusk: hidden for the draw alone, lookDuskCullDraw)
   // the lens itself goes dark glass (lit or not): the disc is the light, and a disc is seen from the front only, so a
   // cross street's red is not a red ball on the side of its head
-  if (lights.lampMesh) lights.lampMesh.material.color.setScalar(on ? K.lens : 1);
+  if (lights.lampMesh) lights.lampMesh.material.color.setScalar(lerp(1, K.lens, t));
   if (!on) { if (S.sigDisc) S.sigDisc.m.visible = false; return; }
   if (!S.sigDisc || S.sigDisc.n !== n || S.sigDisc.m.parent !== F[0].parent) {
     if (S.sigDisc && S.sigDisc.m.parent) S.sigDisc.m.parent.remove(S.sigDisc.m);
@@ -556,22 +619,22 @@ function lookDuskSignalDisc(lw) {
       geo.setAttribute("aCol", new THREE.BufferAttribute(col, 3));
       geo.setAttribute("aN", new THREE.BufferAttribute(new Float32Array(n * 6), 2));
       const mat = new THREE.ShaderMaterial({
-        uniforms: { uSize: { value: 1 }, uH: { value: 768 }, uMin: { value: 0 }, uPush: { value: 0 }, uFar: { value: new THREE.Vector2(1, 2) }, uK: { value: new THREE.Vector2(0.6, 0.3) } },
-        vertexShader: `attribute vec3 aCol; attribute vec2 aN; uniform float uSize, uH, uMin, uPush; uniform vec2 uFar; varying vec3 vC;
+        uniforms: { uSize: { value: 1 }, uH: { value: 768 }, uMin: { value: 0 }, uPush: { value: 0 }, uFar: { value: new THREE.Vector2(1, 2) }, uK: { value: new THREE.Vector2(0.6, 0.3) }, uCone: { value: new THREE.Vector2(0.45, 0.7) }, uA: { value: 1 } },
+        vertexShader: `attribute vec3 aCol; attribute vec2 aN; uniform float uSize, uH, uMin, uPush; uniform vec2 uFar, uCone; varying vec3 vC;
           void main() { vC = aCol; vec4 mv = modelViewMatrix * vec4( position, 1.0 ); float d = length( mv.xyz );
             mv.xyz -= normalize( mv.xyz ) * min( uPush, d * 0.5 );
             gl_Position = projectionMatrix * mv;
             vec3 wp = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
-            float face = dot( aN, aN ) < 0.5 ? 1.0 : smoothstep( 0.45, 0.7, dot( normalize( cameraPosition.xz - wp.xz ), aN ) );   // a lamp is seen from its front only
+            float face = dot( aN, aN ) < 0.5 ? 1.0 : smoothstep( uCone.x, uCone.y, dot( normalize( cameraPosition.xz - wp.xz ), aN ) );   // a lamp is seen from its front only: whole within its cone (K.cone, cosines: a kerb lane at the stop line is inside it), nothing edge-on
             gl_PointSize = face * max( uSize * projectionMatrix[1][1] * uH * 0.5 / max( -mv.z, 0.01 ), uH * uMin * ( 1.0 - smoothstep( uFar.x, uFar.y, d ) ) ); }`,
-        fragmentShader: `uniform vec2 uK; varying vec3 vC;
+        fragmentShader: `uniform vec2 uK; uniform float uA; varying vec3 vC;
           void main() { float r = length( gl_PointCoord * 2.0 - 1.0 );
             float disc = 1.0 - smoothstep( uK.x - 0.06, uK.x, r ), halo = 1.0 - smoothstep( uK.x, 1.0, r );
             float a = max( disc, uK.y * halo * halo ); if ( a < 0.01 ) discard;
-            gl_FragColor = vec4( vC, a ); }`,
+            gl_FragColor = vec4( vC, a * uA ); }`,
         transparent: true, depthWrite: false, fog: false, toneMapped: false });
       const m = new THREE.Points(geo, mat);
-      m.frustumCulled = false; m.renderOrder = F[0].renderOrder + 1; m.userData.lookDusk = true;
+      m.frustumCulled = false; m.renderOrder = TUNE.dusk.signal.order + 1; m.userData.lookDusk = true;
       F[0].parent.add(m);
       // which way each lamp faces: out of its head (the nearest head box), by where it stands
       const face = new Map(), key = (x, z) => Math.round(x * 4) * 200003 + Math.round(z * 4);
@@ -594,7 +657,7 @@ function lookDuskSignalDisc(lw) {
   }
   D.m.geometry.attributes.position.needsUpdate = true; D.m.geometry.attributes.aN.needsUpdate = true; D.m.visible = true;
   U.uSize.value = 2 * TUNE.lights.lampR * K.disc / K.edge; U.uH.value = renderer.getDrawingBufferSize(D.v).y; U.uMin.value = K.minPx / K.edge;
-  U.uPush.value = K.push; U.uFar.value.set(K.far[0], K.far[1]); U.uK.value.set(K.edge, K.halo);
+  U.uPush.value = K.push; U.uFar.value.set(K.far[0], K.far[1]); U.uK.value.set(K.edge, K.halo); U.uCone.value.set(K.cone[0], K.cone[1]); U.uA.value = t;
 }
 // what is straight under a point, below `yMax`: the top of the highest solid there (solids.js: a roof, a bridge's deck,
 // a parked car), or `g` (the ground, street or sea) if there is none. Plain and turned boxes; a ramp or a capsule is not asked.
@@ -616,7 +679,10 @@ function lookDuskBlob() {
         uniforms: { uOp: { value: 0 } },
         vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
         fragmentShader: "uniform float uOp; varying vec2 vUv; void main() { float d = length( vUv - 0.5 ) * 2.0; gl_FragColor = vec4( 0.015, 0.01, 0.04, ( 1.0 - smoothstep( 0.5, 1.0, d ) ) * uOp ); }",
-        transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });   // (the offset: a slope's own curve never cuts the disc)
+        transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffsetFactor: K.offset[0], polygonOffsetUnits: K.offset[1] });
+      // (v265) the offset, so a slope's own curve never cuts the disc -- and REALLY on: look.js answers false for every
+      // material's polygonOffset (an accessor on the prototype); this one material has the property for itself
+      Object.defineProperty(mat, "polygonOffset", { value: true, writable: true, enumerable: true, configurable: true });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
       mesh.renderOrder = 50; mesh.frustumCulled = false; mesh.userData.lookDusk = true;   // (after the sea and the streets, which are drawn late and would paint over it)
       scene.add(mesh);
@@ -654,7 +720,12 @@ function lookDuskBlob() {
   }
   const r = Math.max(K.rMin, B.half) * K.scale * (1 + Math.min(h, K.fade) * K.grow);
   B.m.scale.set(r * 2, r * 2, 1);
-  B.m.material.uniforms.uOp.value = lerp(K.op[0], K.op[1], clamp(h / K.fade, 0, 1));
+  // (v265) HIS HEIGHT CUE, NOT A HOLE IN THE RIVER: as dark as it gets to `strong` m over what is under him (the
+  // landing's last seconds), then dying away by `len` m a time (e) -- a third at 27 m, a tenth at 46 m, not drawn
+  // under `gone`. And it follows the dusk's share of the light (by day the sun's own shadow is his cue).
+  const op = K.op * Math.exp(-Math.max(0, h - K.strong) / K.len) * clamp((state.nightF || 0) * 2, 0, 1);
+  B.m.material.uniforms.uOp.value = op;
+  if (op < K.gone) B.m.visible = false;
 }
 
 // 6d. WHAT FALLS INTO DUSK (see the fog chunk above): tagged once, when the world is built.
@@ -732,6 +803,38 @@ function lookDuskBox(acc, w, h, d, x, y, z, hex, rz) {
   for (let i = 0; i < p.length; i++) { acc.pos.push(p[i]); acc.nor.push(n[i]); }
   for (let i = 0; i < p.length; i += 3) acc.col.push(c.r, c.g, c.b);
   geo.dispose();
+}
+// (v265) A POST IS NEVER AN INVISIBLE WALL. Every post and mast the dusk stands up is solid (lookdusksolids.js), and its
+// iron was dark on dark: one material for all of them, lit a little from itself at dusk and on through the night
+// (TUNE.dusk.post: `shaft`, by the lamps' own share of the light -- a uniform, by day nothing), so the shaft is a
+// pale line against the street, the field and the water behind it.
+function lookDuskPostMat() {
+  const S = lookAtmo;
+  if (!S.postMat) { S.postMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: TUNE.dusk.post.shaft }); S.postMat.emissiveIntensity = 0; }
+  return S.postMat;
+}
+// (v265) THE CAR'S CABIN FROM THE SEAT (car.js carBuildCabin: matt, lit by the scene -- at dusk its shell, its wheel and
+// its floor were near black round the windscreen). Its materials are the game's shared matt ones, so the cabin gets
+// copies of its own (made once, on the quiet stream) and they are lit from themselves: `lift` of their own colour over a
+// `floor` no part of it is darker than.
+function lookDuskCabin(lw) {
+  const S = lookAtmo, K = TUNE.dusk.cabin;
+  if (typeof car === "undefined" || !car.cabin) return;
+  if (S.cabin !== car.cabin) {
+    S.cabin = car.cabin; S.cabinMats = []; S.cabinW = -1;
+    vkQuiet(0, () => {
+      const made = new Map();
+      car.cabin.traverse(o => {
+        if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.material.emissive || !o.material.color) return;
+        if (o.material.emissive.r + o.material.emissive.g + o.material.emissive.b > 0.05) return;   // lit already (the screen)
+        let m = made.get(o.material); if (!m) { m = o.material.clone(); made.set(o.material, m); S.cabinMats.push(m); }
+        o.material = m;
+      });
+    });
+  }
+  if (Math.abs(S.cabinW - lw) < 0.01) return;
+  S.cabinW = lw;
+  for (const m of S.cabinMats) { m.emissive.setHex(K.floor); m.emissive.r += m.color.r * K.lift; m.emissive.g += m.color.g * K.lift; m.emissive.b += m.color.b * K.lift; m.emissive.multiplyScalar(lw); m.emissiveIntensity = 1; }
 }
 function lookDuskMesh(acc, mat) {
   const geo = new THREE.BufferGeometry();
@@ -889,7 +992,7 @@ function lookDuskStreetLamps(roads) {
     }
   }
   if (!pts.length) return;
-  const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true })), glow = lookDuskGlows(scene, pts, true);
+  const posts = lookDuskMesh(acc, lookDuskPostMat()), glow = lookDuskGlows(scene, pts, true);
   scene.add(posts);
   lookAtmo.near.push([posts, posts.geometry.boundingSphere, K.postFar, posts.geometry.boundingSphere.center.y + K.postTop], [glow, glow.geometry.boundingSphere, K.far]);   // (the posts: not from `postTop` m above them either -- a post is under a pixel from there)
 }
@@ -951,7 +1054,7 @@ function lookDuskLandLamps() {
     pts.push([x, h + K.h - 0.3, z, Q.lamp, Q.lampSize], [x, h + 0.9, z, K.pool, K.poolSize * 0.7]);
   }
   if (!pts.length) return;
-  const posts = lookDuskMesh(acc, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const posts = lookDuskMesh(acc, lookDuskPostMat());
   scene.add(posts);
   lookDuskGlows(scene, pts);
   lookAtmo.near.push([posts, posts.geometry.boundingSphere, 1e6, posts.geometry.boundingSphere.center.y + TUNE.dusk.street.postTop]);
@@ -1160,18 +1263,18 @@ function lookDuskWakeGLSL() {
   const K = TUNE.dusk.boats.wake, f = v => (+v).toFixed(4);
   return {
     pars: `uniform vec4 lkBoat[2];
-      float lkWakeAt( vec4 b, vec2 p, float lump ) {
+      float lkWakeAt( vec4 b, vec2 p ) {
         vec2 rel = p - b.xy;
         float along = -dot( rel, b.zw ), lat = abs( dot( rel, vec2( -b.w, b.z ) ) );
         float w = ${f(K.width)} + max( along, 0.0 ) * ${f(K.spread)};
         float fade = smoothstep( ${f(K.from)}, ${f(K.from + 8)}, along ) * ( 1.0 - smoothstep( ${f(K.len * 0.3)}, ${f(K.len)}, along ) );
-        float wob = ( lump - 0.5 ) * w * 0.3;
+        float wob = sin( along * ${f(K.wob[0])} + b.x * 0.37 ) * w * ${f(K.wob[1])};   // (v265) a smooth wander of its own: the sea's noise is blocky at this size, and the wake's edge was stairs
         float arms = smoothstep( w * 0.55, w * 0.78, lat + wob ) * ( 1.0 - smoothstep( w * 0.86, w * 1.08, lat + wob ) );
         float core = 1.0 - smoothstep( 0.0, w * 0.42, lat + wob );
         return fade * clamp( arms + core * ${f(K.core)}, 0.0, 1.0 );
       }`,
     main: `{
-        float lkW = max( lkWakeAt( lkBoat[0], p, lump ), lkWakeAt( lkBoat[1], p, lump ) ) * lkAtmo.z;
+        float lkW = max( lkWakeAt( lkBoat[0], p ), lkWakeAt( lkBoat[1], p ) ) * lkAtmo.z;
         col = mix( col, lmTop * ${f(K.zenith)}, lkW * ${f(K.dark)} );
       }`,
   };
@@ -1331,12 +1434,16 @@ const LK_CULL_OFF = LOOK.isNew ? { get mask() { return 0; }, set mask(v) {}, tes
 function lookDuskCullState() {
   const S = lookAtmo;
   return S.cull || (S.cull = { list: [], inst: [], i: 0, age: 1e9, v: new THREE.Vector3(), fr: new THREE.Frustum(), m: new THREE.Matrix4(),
-                               off: new Set(), more: new Set(), B: new WeakMap(), drawn: [], kept: [], never: new Set() });
+                               off: new Set(), more: new Set(), B: new WeakMap(), drawn: [], kept: [], never: new Set(), aim: new Set() });
 }
 // what the cull never touches, whatever its size or place: the signals (the parent: "signal heads, lenses and lit
 // discs are never culled")
 function lookDuskCullNever(C) {
   C.never.clear();
+  // (v265) WHAT HE AIMS AT (the balloons, the blimp, the saucer, the boats: landmarks.js targets) is never hidden
+  // within `aimR` m of him, whatever its size: no part of a target he could be flying at pops in late
+  C.aim.clear();
+  if (typeof targets !== "undefined") for (const t of targets) if (t.mesh) t.mesh.traverse(o => C.aim.add(o));
   if (typeof lights === "undefined" || !lights.g) return;
   lights.g.traverse(o => C.never.add(o));
 }
@@ -1381,14 +1488,21 @@ function lookDuskCullInst(C, K) {
 }
 function lookDuskCull(all) {
   const K = TUNE.dusk.cull, C = lookDuskCullState();
-  if (!K.on) { C.off.clear(); return; }
+  // (v265) ONLY WHERE IT WAS JUDGED (lookDuskCullW): New York. Not over California or London, not in space, on the
+  // Moon or Mars, not in dad mode: there nothing is held hidden. Between places its sizes follow New York's share.
+  const cw = lookDuskCullW();
+  if (!K.on || cw < 0.02) { C.off.clear(); C.age = 1e9; return; }
+  // (v265) HIS VEHICLE IS NEVER THE CULL'S, FROM THE FRAME IT BECOMES HIS: a change of vehicle (the model, or its
+  // name) rescans now and looks at everything now -- not at the next rescan, 240 frames on
+  { const hm = typeof vehicleModel !== "undefined" ? vehicleModel : null; if (C.his !== hm || C.hisKey !== state.vehicle) { C.his = hm; C.hisKey = state.vehicle; C.age = 1e9; all = true; } }
   if (++C.age > K.rescan || (all && C.age > 1)) {
     C.age = 0; C.list.length = 0; C.inst.length = 0; C.i = 0;
     lookDuskCullNever(C);
     const his = typeof vehicleModel !== "undefined" ? vehicleModel : null, was = C.off, now = new Set();
     const walk = o => {
       if (o === his || (o.userData && o.userData.lookDusk) || o.name === "perfBatches") return;   // (v264: perf.js's merged meshes are hidden by their originals, lookDuskCullDraw)
-      if (!C.never.has(o) && o.layers.mask === 1) {
+      if (C.never.has(o)) return;   // (v265: with everything under it)
+      if (o.layers.mask === 1) {
         if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry) {
           let ok = true;
           for (const m of [].concat(o.material)) if (!m || !m.isMeshBasicMaterial && (!m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial || !m.emissive || (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity) > K.glow)) { ok = false; break; }
@@ -1411,7 +1525,8 @@ function lookDuskCull(all) {
     const d = C.v.copy(bs.center).applyMatrix4(o.matrixWorld).distanceTo(cp), px = 2 * bs.radius * sc / Math.max(d, 1e-3) * k;
     const off = C.off.has(o);
     // (an unlit speck is a lamp: it stays longer; a lit one deep in the haze goes sooner: `far` [from m, to m, times])
-    const lim = (Array.isArray(o.material) ? o.material[0] : o.material).isMeshBasicMaterial ? K.pxUnlit : K.px * (1 + (K.far[2] - 1) * clamp((d - K.far[0]) / (K.far[1] - K.far[0]), 0, 1));
+    const lim = cw * ((Array.isArray(o.material) ? o.material[0] : o.material).isMeshBasicMaterial ? K.pxUnlit : K.px * (1 + (K.far[2] - 1) * clamp((d - K.far[0]) / (K.far[1] - K.far[0]), 0, 1)));
+    if (d < K.aimR && C.aim.has(o)) { if (off) C.off.delete(o); continue; }
     if (!off && px < lim) C.off.add(o);
     else if (off && px > lim * K.back) C.off.delete(o);
   }
@@ -1465,6 +1580,7 @@ function lookDuskFrame() {
   lookDuskBuild();
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = lw; S.glowMat.uniforms.uSeat.value = (S.seat || 0) * TUNE.dusk.signal.seatLamps;
+    if (S.glowMatStreet) S.glowMatStreet.uniforms.uSeatW.value = (S.seat || 0) * TUNE.dusk.signal.seatWhite;
     S.glowMat.uniforms.uScale.value = renderer.domElement.height * 0.5 / Math.tan(camera.fov * 0.5 * DEG);
     for (const g of S.glows) if (g !== S.boatGlow) g.visible = lw > 0.02;
   }
@@ -1477,8 +1593,11 @@ function lookDuskFrame() {
   lookDuskTrafficStep(lw);
   lookDuskBridgeCarsStep(lw);
   lookDuskHisLamps(lw);
+  if (S.postMat) S.postMat.emissiveIntensity = lw;
+  lookDuskCabin(lw);
   lookDuskCull(false);
-  if (lw > 0.02 && S.frame % TUNE.dusk.fall.clutterEvery === 30) lookDuskClutter();
+  if (S.frame % TUNE.dusk.fall.clutterEvery === 30) lookDuskClutter();   // (v265: by day too -- the tag is a define, and a define put on as the dusk comes would compile in flight)
+  if (S.shadowFade) renderer.shadowMap.autoUpdate = !S.shadowGone;   // (v265) the sun's shadows wholly gone: the shadow pass is not drawn
   lookDuskBlob();
   lookDuskVehicle(TUNE.dusk.on ? clamp((state.nightF || 0) * 2, 0, 1) : 0);   // his vehicle's lift holds from the dusk on through the night
   if (typeof windowMat !== "undefined" && lw > 0.02) windowMat.opacity = Math.max(windowMat.opacity, lw * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
@@ -1491,8 +1610,9 @@ function lookDuskFrame() {
   }
   if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(lw);
   // the signals' own glows (lights.js): bigger at dusk, so the lit lamp is the brightest saturated thing at a crossing
-  if (typeof lights !== "undefined" && lights.glows) for (const k in lights.glows) lights.glows[k].material.size = TUNE.lights.glow * lerp(1, TUNE.dusk.signalGlow, lw);
-  if (typeof lights !== "undefined" && lights.glows && lights.glows.amber) lights.glows.amber.material.color.setHex(TUNE.lights.colors.amber).multiplyScalar(lerp(1, TUNE.dusk.signalAmber, lw));
+  if (typeof lights !== "undefined" && lights.glows) for (const k in lights.glows) lights.glows[k].material.size = TUNE.lights.glow;   // (v265: the day's own size -- the halo thins away as the disc comes, lookDuskSignalDisc; grown as it went it stood out less than by day a quarter of the way, DK8)
+  // (v265) each halo in its own colour, a little stronger while the light is between the day's and the dusk's (`haloGain` at its most a quarter of the way: there the lens has gone dark and the disc is not yet all there -- DK8)
+  if (typeof lights !== "undefined" && lights.glows && lights.glows.amber) { const hg = 1 + TUNE.dusk.signal.haloGain * Math.sin(Math.PI * clamp(lw * 2, 0, 1)); for (const k of ["red", "amber", "green"]) lights.glows[k].material.color.setHex(TUNE.lights.colors[k]).multiplyScalar(hg * (k === "amber" ? lerp(1, TUNE.dusk.signalAmber, lw) : 1)); }
   lookDuskSignalBack(lw);
   lookDuskSignalDisc(lw);
   // a signal head from behind: by day a dark box in daylight, at dusk a black hole in the picture; a little slate of its own

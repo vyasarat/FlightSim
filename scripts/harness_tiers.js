@@ -35,7 +35,9 @@ const NIGHTLY_ONLY = {
 
 // Modules that run a FAST TIER: what that tier keeps (each skipped group is named, with why, at its fastSkip() call).
 const FAST_SPLIT = {
-  dusk_checks: "the signals' lenses and disc, the cull between frames, the cull and perf.js's merged draws in one draw at the five views both ways (DK6), the sweep of every triangle the dusk added, every kind of dusk solid met by an aircraft, the car and the boat, the bench's hook, and the car's three-minute loop of New York with one street in 8 driven six ways (the nightly drives every street)",
+  bench_checks: "the game with no param (nothing of the bench), the quick run of every setting to the result screen, each really applied, the bars and their words -- without the second whole quick run under ?look=new (BN7, twelve minutes: the hook it uses is dusk_checks DK4's per change)",
+  perf_game_checks: "the Falcon Heavy's and the shuttle's drops with the wins on and off, the helicopter's pick grids, the Mars drone's touch -- the rocket's, the starship's and the rival's drops nightly",
+  dusk_checks: "the signals' lenses and disc, the cull between frames and only where it was judged, the cull and perf.js's merged draws in one draw at the river landscape (DK6; the five views both ways nightly), the budget landscape, the shadow under him, the signals table landscape a quarter of the way to dusk and at dusk (every step, upright too, nightly), the posts, the flight from California's light into New York's dusk (its pictures against today's nightly), the sweep of every triangle the dusk added, every kind of dusk solid met by an aircraft, the car and the boat, the bench's hook, and the car's three-minute loop of New York with one street in 8 driven six ways (the nightly drives every street)",
   event_pool_checks: "every event made to happen on its own and the three rules asked of each; of the shuttle's acts flown hands-off, the satellite and the newest (the nightly all five)",
   shuttle_sat_checks: "the act end to end (SAT1: a competent whole play per satellite, the iPad both ways, seat and chase), each gesture's law, the house at every step, the picker and the view button mid-step, his drag never turning the ship, zero text, the 3-2-1 clear of every button, the reach's ring on the chosen one",
   shuttle_dock_checks: "the act end to end (DA1: a competent whole play, the iPad both ways, seat and chase), its times and passive cap, each gesture, the house at every step, the ship's path untouched, the camera never moving under his finger, the backflip, the cross, the bags, the streams, the view button, no text, the card, briskS by touches",
@@ -61,6 +63,7 @@ const FAST_SPLIT = {
 // start first; a module not here is costed by harness_shards.js COST (its FULL-tier minutes), then its DEFAULT. (v242's
 // run took 25.3 min because the rescue and the telescope, not in COST, were costed 1.0 and started last.)
 const FAST_COST = {
+  dusk_checks: 12.0, perf_game_checks: 6.0, bench_checks: 6.6, lookcity_checks: 4.9, look_checks: 4.3, lookmat_checks: 4.2, picker_checks: 4.0,   // (v265: dusk 11.9 and the three look modules measured alone; under the six workers each took 2.3 times that -- the tier was 41.7 min wall for 46 modules, see QUEUE.md)
   shuttle_rescue_checks: 9.4, shuttle_ride_checks: 8.0, shuttle_mission_checks: 7.0, titan_checks: 8.6, shuttle_home_checks: 6.3, event_pool_checks: 5.0,
   frame_budget_checks: 5.5, race_track_checks: 5.5, shuttle_dock_checks: 5.0, race_checks: 4.7, shuttle_tele_checks: 4.5, shuttle_round2_checks: 4.2,
   fireworksbarge_checks: 4.1, track_checks: 3.4, touch_reach_checks: 2.0, drag_shape_checks: 1.5, shuttle_sat_checks: 3.3, shuttle_picker_checks: 2.6, shuttle_checks: 2.5, cleanup_checks: 2.5,

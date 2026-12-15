@@ -4260,6 +4260,12 @@ const TUNE = {
   // look's nightF; the sky button's night still goes on to night). Everything here is the param's alone.
   dusk: {
     on: true, f: 0.5,
+    // (v265) where the dusk is (lookDuskPlace): New York's share of where he is by z -- 0 up to z[0] (California),
+    // eased to 1 at z[1], 1 to z[2] (New York: its city, harbour and airfield), eased to 0 at z[3] (the crossing; London
+    // beyond). `cut`: moved more than this many m in one frame he was put there: the light is that place's at once.
+    place: { z: [-2600, 2400, 7400, 10600], cut: 400 },
+    shadow: { gone: 0.6 },                // (v265) the sun's shadows are gone by this share of the way from day to dusk (lookDuskShadow)
+    sunFade: [0.25, 0.6],                 // (v265) the sun's disc and halo fade out between these shares of the dusk (lookDuskSunK)
     stars: 0,                             // the stars' share at dusk (ten minutes after sunset there are none yet)
     shadows: false,                       // the sun is down: no hard shadows (the shadow pass is not drawn at all under the param)
     // the afterglow: toward the sun's bearing the horizon is a hot band -- `hot` at the line, `orange` over it, `pink`
@@ -4316,7 +4322,7 @@ const TUNE = {
     // from within this. Their wakes in the sea's shader: from `from` m astern over `len` m, `width` at the stern
     // widening by `spread` a metre; `dark` of the way to `zenith` times the sky's top colour; `core`: the churned middle.
     boats: { draft: 0.4, bob: 0.1, far: 1700,
-             wake: { from: 9, len: 320, width: 9, spread: 0.5, dark: 0.92, zenith: 0.4, core: 0.8 },
+             wake: { from: 9, len: 320, width: 9, spread: 0.5, dark: 0.92, zenith: 0.4, core: 0.8, wob: [0.11, 0.12] },   // wob: the edge wanders [per m astern, share of its width] (v265: smooth)
              paint: { hull: 0x1e2233, trim: 0x8a8480, house: 0xcfc8ba, funnel: 0xc4552c, tug: 0x4a2a2c,
                       window: 0xffd590, mast: 0xfff4e0, port: 0xff3a30, starboard: 0x40ff80, work: 0xffc070 },
              list: [{ kind: 0, c: [-650, 4665], r: [112, 34], v: 5, phase: 1.97, scale: 2.0 },
@@ -4364,7 +4370,11 @@ const TUNE = {
     // `disc`: the disc's radius in lens radii; `edge`: the disc's share of the sprite (the rest is the rim, `halo` strong
     // at the disc's edge); `minPx`: the disc's radius is never under this share of the picture's height, out to `far` m
     // (fading: [from, gone]); `push`: m toward the camera, clear of the lens; `back`: the dark backing's size in m
-    signal: { on: true, colors: { red: 0xff2218, amber: 0xffb000, green: 0x10e85c }, disc: 1.04, edge: 0.66, halo: 0.3, minPx: 0.011, far: [240, 420], push: 0.75, back: 6, lens: 0.1, seatEase: 0.04, seatLamps: 0.9, seatGlass: 0.9, seatWin: 1 },   // seatEase: the driving seat's share, a frame; seatLamps: a red or green lamp that is no signal gives up this much from the seat;   // lens: the lens sphere's own colour times this (dark glass)
+    // (v265) minPx 0.017 (was 0.011: 8 px one block back, out-shone by the street's lamps); `lens` 0: every lens is
+    // neutral dark glass, no tint of its own colour; `cone`: the disc is whole from within acos(cone[1]) of its head's
+    // axis (52 degrees: a kerb lane at the stop line) and gone by acos(cone[0]) (63, as it was: nothing edge-on, and a cross street's red is never a red ball beside his green); `order`: drawn
+    // after the dusk's lamp glows; `seatWhite`: the street's own lamps give up this much from the driving seat
+    signal: { on: true, colors: { red: 0xff2218, amber: 0xffb000, green: 0x10e85c }, disc: 1.04, edge: 0.66, halo: 0.3, minPx: 0.017, far: [240, 420], push: 0.75, back: 6, lens: 0, cone: [0.45, 0.62], order: 4, seatWhite: 0.45, fade: [0.05, 0.3], haloFade: [0.25, 0.5], haloGain: 0.4, seatEase: 0.04, seatLamps: 0.9, seatGlass: 0.9, seatWin: 1 },   // seatEase: the driving seat's share, a frame; seatLamps: a red or green lamp that is no signal gives up this much from the seat;   // lens: the lens sphere's own colour times this (dark glass)
     signalAmber: 1.12,                    // the amber glow's own gain at dusk (its mean stood a hair under the day's, upright)
     signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
     // the land falls into dusk (lookDuskFall): each kind's colour goes this share of the way to `col` at its own
@@ -4392,14 +4402,17 @@ const TUNE = {
     // car's flank); each boat's boxes in her own metres: [from y, to y, half beam, from z, to z]
     solid: { tile: 600, cell: 48, warnPad: 1.5, postR: 0.2, postPad: -1.8, mastR: 0.4, hangerR: 0.25,
              ferry: [[-0.8, 5.0, 4.7, -21, 15.2], [5.0, 12.8, 3.3, -7.2, 6.2]], tug: [[-0.6, 2.4, 2.7, -9.8, 7.2], [1.95, 9.1, 1.85, -4.2, 2.1]],
-             safeR: 45, safeStep: 15, safeMax: 240 },
-    cull: { on: true, px: 6, far: [250, 1100, 2.2], pxUnlit: 2.5, back: 1.3, glow: 0.3, per: 0.25, rescan: 240, instMoves: 6, instPad: 1.05 },   // pxUnlit: an unlit mesh (a lamp's bulb) under this; an instanced field outside the picture is not drawn (instPad: its sphere, padded), one that has moved more than instMoves times is left alone
+             safeR: 45, safeStep: 15, safeMax: 240,
+             safeT: 6, safeGap: 10, safePathR: 14 },   // (v265) the way on from a put-back: clear for safeT s at cruise, a ball of safePathR every safeGap m
+    cull: { on: true, px: 6, far: [250, 1100, 2.2], pxUnlit: 2.5, back: 1.3, glow: 0.3, per: 0.25, rescan: 240, instMoves: 6, instPad: 1.05, aimR: 1800 },   // pxUnlit: an unlit mesh (a lamp's bulb) under this; an instanced field outside the picture is not drawn (instPad: its sphere, padded), one that has moved more than instMoves times is left alone
     pixelRatio: 2,                        // sharper for free (the parent: pixels are nearly free on his iPad): the cap under the param (TUNE.maxPixelRatio by day)
     veh: { lift: 0.84 },
+    post: { shaft: 0x596078 },            // (v265) every post's and mast's own light at dusk (lookDuskPostMat): a pale shaft, never an invisible wall
+    cabin: { lift: 0.3, floor: 0x1c1e30 }, // (v265) the car's cabin from the seat (lookDuskCabin): lit by this share of its own colours, over a floor nothing in it is darker than
     // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his
     // vehicle's own (at least rMin) times `scale`, growing by `grow` a metre of height up to `fade` m; its darkness
-    // from op[0] on the ground to op[1] at `fade` m
-    blob: { on: true, solids: true, under: 0.6, runway: 0.3, span: 0.8, lift: 0.3, wheels: 0.8, rMin: 3, scale: 1.25, grow: 0.012, fade: 160, op: [0.96, 0.62] },
+    // `op` up to `strong` m over the ground, then dying by e every `len` m, not drawn under `gone` (v265)
+    blob: { on: true, solids: true, under: 0.6, runway: 0.3, span: 0.8, lift: 0.3, wheels: 0.8, rMin: 3, scale: 1.25, grow: 0.012, fade: 160, op: 0.96, strong: 6, len: 18, gone: 0.02, offset: [-2, -6] },   // offset: its polygon offset [factor, units], really applied (v265)
     // his own lamps (lookDuskHisLamps): a plane's navigation lights (red left, green right, white tail; `wingY`: how far
     // up its box the wingtips are); a car's headlamps, their pool `throw` m ahead, its tail lamps (colour, size in m)
     his: { nav: { port: 0xff3028, star: 0x30ff70, tail: 0xffffff, tailSize: 0, size: 1.0, wingY: 0.5 },

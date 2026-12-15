@@ -28,6 +28,7 @@
 //   BN8  the CPU split: every row carries the ms in the game's update and in the render call, finite and >= 0, and
 //        shows them
 const path = require("path");
+const { fastSkip } = require("./harness_tiers.js");
 const ROOT = path.resolve(__dirname, "..");
 
 const EXPECT_IDS = (dpr, perfIds = [], dusk = false) => {
@@ -268,7 +269,9 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
   await page.close();
 
   // ---- BN7 (v264): ?bench=1&look=new -- the row, through the real hook ------------------------------------------------
-  {
+  // (v265) a second whole quick run of the bench, twelve minutes: the nightly's. Per change the hook itself is asked by
+  // dusk_checks DK4 (spawn, apply, the path flown and drawn, undo) and the bench's own run by BN1 above.
+  if (!fastSkip("bench_checks", "BN7: the second quick run of the whole bench, under ?look=new", "dusk_checks DK4 uses the same hook the way bench.js does per change; BN1 runs the bench itself")) {
     const { page: pl, errors: el } = await newPage(1024, 768);
     // the hook's own functions counted (wrapped the moment lookdusk.js puts the global on the page)
     await pl.addInitScript(() => {

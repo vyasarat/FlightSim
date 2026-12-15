@@ -187,8 +187,20 @@ function lookDuskSim() {
 // (from collision.js, the plane's bang under the param) WHERE HE IS PUT BACK is clear of everything: the shared place
 // (30 m out, 60 m up) can be among a bridge's cables now that they are solid, and a second bang there would be one
 // with no warning. Up by `safeStep` until nothing that blocks aircraft is within `safeR`, at most `safeMax`.
-function lookDuskSafe(p) {
+// (v265) AND THE WAY ON IS CLEAR. Every put-back of an aircraft asks (flight.js, where he is made whole: the ground's
+// bang, the water's, a wall's, a landmark's, the traffic's -- whoever wrote safePos), with the heading he will fly:
+// level along it for `safeT` s at his cruise nothing that blocks aircraft comes within `safePathR` of his line (sampled
+// every `safeGap` m: a 24 cm hanger cannot slip between two balls of that radius). Beside the bridge the shared place
+// faced the hangers and the cable, a second bang inside a second. Still where it happened: only ever higher.
+function lookDuskSafe(p, heading) {
   if (!lkSol) return;
   const K = TUNE.dusk.solid;
-  for (let up = 0; up < K.safeMax && solidQuery(p.x, p.y, p.z, K.safeR, SOLID.AIR); up += K.safeStep) p.y += K.safeStep;
+  const blocked = () => {
+    if (solidQuery(p.x, p.y, p.z, K.safeR, SOLID.AIR)) return true;
+    if (heading === undefined) return false;
+    const fx = -Math.sin(heading), fz = -Math.cos(heading), far = K.safeT * (state.vp.cruiseSpeed || TUNE.cruiseSpeed);
+    for (let s = K.safeGap; s <= far; s += K.safeGap) if (solidQuery(p.x + fx * s, p.y, p.z + fz * s, K.safePathR, SOLID.AIR)) return true;
+    return false;
+  };
+  for (let up = 0; up < K.safeMax && blocked(); up += K.safeStep) p.y += K.safeStep;
 }

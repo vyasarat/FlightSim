@@ -235,6 +235,7 @@ function updateAtmosphere(dt) {
   const wantLens = state.viewChase ? 0 : SKYT.lensOpacity * daylight;
   sunLens.material.opacity += (wantLens - sunLens.material.opacity) * Math.min(1, 6 * dt);
   const sunUp = (sunDir.y > -0.05 || airless || sf > 0.5) && !(LOOK.isNew && lookDuskSunDown(sf));   // (v263) ?look=new at dusk: the sun has set (lookdusk.js)
+  if (LOOK.isNew) { const k = lookDuskSunK(sf); sunDisc.material.opacity *= k; sunHalo.material.opacity *= k; sunLens.material.opacity = Math.min(sunLens.material.opacity, wantLens * k); }   // (v265) ?look=new: the sun sets as the dusk comes, no pop
   sunDisc.visible = sunHalo.visible = sunUp;
   sunLens.visible = sunUp && sunLens.material.opacity > 0.01;
 

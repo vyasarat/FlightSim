@@ -297,6 +297,16 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
       water: waterMat.onBeforeCompile === THREE.Material.prototype.onBeforeCompile, cost, sig: lcSignature(), solids: lcSolids(),
     };
   });
+  // (v265) the lit window's glow without the param is v263's: the room's variation (0.85 to 1.05 of the warm colour) is
+  // the pane's alone; the glow added over it is the warm colour itself, as it was before the dusk's windows came
+  { const g = await A.page.evaluate(() => {
+      const src = LC_FRAG_COLOR.replace(/#ifdef LC_DUSK[\s\S]*?#endif/g, "");
+      const glow = (src.match(/totalEmissiveRadiance \+= (\w+) \* lit \* lcGlass \* \(1\.0 - lcFrame\) \* (\w+);/) || []);
+      const def = n => (src.match(new RegExp("(?:vec3|float) " + n + " = ([^;,]+)[;,]")) || [])[1] || null;
+      return { isNew: LOOK.isNew, glow: glow[1] || null, glowIs: glow[1] ? def(glow[1]) : null, gainIs: glow[2] ? (src.match(new RegExp(glow[2] + " = (mix\\([^)]*\\))")) || [])[1] || null : null, pane: /pane = mix\(pane, lcWin, lit \* mix\(0\.7, 0\.95, artNight\)\)/.test(src), win: def("lcWin") };
+    });
+    check("LC1: ... and a lit window's glow without the param is what v263 drew -- the warm colour itself (lcWarm) times mix(0.1, 0.95, night); the room's own variation is the pane's alone",
+      g.isNew === false && g.glowIs === "lcWarm" && g.gainIs === "mix(0.1, 0.95, artNight)" && g.pane && g.win === "lcWarm * (0.85 + 0.2 * h)", JSON.stringify(g)); }
   if (process.env.LOOKCITY_BASE) console.log("INFO  LC_BASE = " + JSON.stringify({ calls: a.cost.cityCalls, sig: a.sig }));
   check("LC1: without the param nothing of the look runs -- lookCity off, the look's file never asked for, New York from models/city-ny.glb by city.js's own meshes and material, the sea's shader the game's",
     (a.state === "off" || a.state === "none") && !A.asked.includes("city-ny-look.glb") && A.asked.includes("city-ny.glb") && a.glb === "models/city-ny.glb" && a.ready && !a.lookKind && !a.nearDist && a.near === a.types && a.cityMat && a.water,

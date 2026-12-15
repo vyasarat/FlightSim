@@ -570,10 +570,15 @@ function lookDusk() {
 // plane and the rings hidden), sum |dRGB|. lookWarm: the grass beside the runway at take-off (the plane hidden), the
 // mean red over blue of its pixels
 function lookPlane() {
-  const m = window.__lp.vehicleModel, a = lookDrawRead(), keep = m.visible;
+  // (v265) HIS VEHICLE, not the shadow it throws: under the light by place the day has the sun's shadows again (v264
+  // drew none on the param's Earth), and hiding him took his shadow's pixels with him by day and nothing at dusk (the
+  // disc under him is not his child). His meshes cast nothing while the pair is drawn: the measure is v264's.
+  const m = window.__lp.vehicleModel, cast = [];
+  m.traverse(x => { if (x.isMesh && x.castShadow) { cast.push(x); x.castShadow = false; } });
+  const a = lookDrawRead(), keep = m.visible;
   m.visible = false;
   let b;
-  try { b = lookDrawRead().px; } finally { m.visible = keep; }
+  try { b = lookDrawRead().px; } finally { m.visible = keep; cast.forEach(x => { x.castShadow = true; }); }
   let n = 0, n60 = 0, sum = 0, s60 = 0;
   for (let i = 0; i < b.length; i += 4) {
     const d = Math.abs(a.px[i] - b[i]) + Math.abs(a.px[i + 1] - b[i + 1]) + Math.abs(a.px[i + 2] - b[i + 2]);

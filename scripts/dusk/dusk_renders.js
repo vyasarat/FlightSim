@@ -52,6 +52,12 @@ function duskView(view) {
   else if (view === "roofs") fly(-470, 150, 4640, 0.25, -4, 90);
   else if (view === "approach") s = lookScene("approach", 330);
   else if (view === "approachLow") s = lookScene("approach", 60);   // the same approach, 60 m out and low: where he judges his height by his shadow
+  else if (view === "touchdown") { const ap = AIRPORTS[0]; fly(0, ap.elev + TUNE.gearHeight + 0.05, ap.cz + 380, 0, 0, 90); }   // (v265) his wheels on the asphalt: the shadow meets him
+  else if (/^blend[0-4]$/.test(view)) {   // (v265) five places on the straight flight from California's light into New York's dusk (lookDuskPlace 0 .. 1)
+    const P = TUNE.dusk.place.z, z = P[0] + (P[1] - P[0]) * (+view.slice(5)) / 4; let top = 0;
+    for (let d = -200; d <= 900; d += 50) top = Math.max(top, terrainEff(620, z + d));
+    fly(620, Math.max(top, TUNE.waterLevel) + 140, z, Math.PI, -3, 90);
+  }
   else if (view === "runwayLow") { const ap = AIRPORTS[0]; fly(0, ap.elev + (window.__duskAlt || 5), ap.cz + 420, 0, 0, 90); }   // the last seconds of a landing: over the asphalt, a few m up
   else if (view === "slope" || view === "deck") {
     // slope: the steepest open land (to 0.3) within 1.5 km of the airport, 7 m over it; deck: the first solid top 6 to 80 m over the sea ahead of the river view, 7 m over it
@@ -92,7 +98,8 @@ function duskSettle() {
   const st = window.__lp.state;
   if (typeof waterClock !== "undefined") waterClock = 40;   // the sea, and the look's boats on it, at the same moment in every picture
   if (typeof LOOK !== "undefined" && LOOK.isNew) {
-    st.nightF = window.__duskNight ? 1 : typeof lookDuskF === "function" ? lookDuskF() : 0.5; st.rainF = 0; st.snowF = 0;
+    // (v265) __duskBlend: the light of a place part-way between California's day (0) and New York's dusk (1), wherever he is put
+    st.nightF = window.__duskNight ? 1 : typeof window.__duskBlend === "number" ? TUNE.dusk.f * window.__duskBlend : typeof lookDuskF === "function" ? lookDuskF() : 0.5; st.rainF = 0; st.snowF = 0;
     if (typeof lookAtmo !== "undefined" && lookAtmo) { lookAtmo.frame = Math.max(lookAtmo.frame, 60 * 120); lookAtmo.seat = typeof vehIsCar === "function" && vehIsCar() ? 1 : 0; }   // two minutes into the evening: most of the windows are on
     stars.material.opacity = Math.max(st.spaceF, lookDuskStars(st.nightF));
     updateSky(0); updateLightMood(10, st.nightF, SKY_MOODS[st.sky]); updateSky(0); updateAtmosphere(0); updateSunRig();
@@ -215,6 +222,7 @@ function duskLookalike(only) {
   for (const [col, ph] of [["green", "mainGreen"], ["amber", "mainAmber"], ["red", "allRedA"]]) {
     if (only && col !== only) continue;
     for (let i = 0; i < lights.junctions.length; i++) ltForce(i, ph);
+    for (const j of lights.junctions) j.blink = 0.15;   // (v265) the amber blinks (lights.js, 3.2 Hz): measured lit, never at a dark moment (v264's "amber one block back" was one)
     pump(2); duskSettle();
     const A = lookDrawRead(), a = A.px, W = A.W, H = A.H;
     let nS = 0, hx = 0, hy = 0, sS = 0, vS = 0, dS = 0, core = 0;
@@ -311,10 +319,18 @@ async function pairs(browser, views) {
     await pg.waitForFunction(() => [...document.images].every(i => i.complete));
     await pg.screenshot({ path: path.join(OUT, "sheet.png") });
   }
+  // strip.png (v265): the five blend pictures in one row, California's light on the left, New York's dusk on the right
+  const strip = views.filter(v => /^blend[0-4]$/.test(v)).sort().map(v => path.join(OUT, `${v}-new.png`)).filter(f => fs.existsSync(f));
+  if (strip.length) {
+    await pg.setViewportSize({ width: strip.length * (W / 2 + 4), height: H / 2 });
+    await pg.setContent(`<body style="margin:0;background:#101014;display:flex;gap:4px">${strip.map(f => `<img width="${W / 2}" height="${H / 2}" src="data:image/png;base64,${fs.readFileSync(f).toString("base64")}">`).join("")}</body>`);
+    await pg.waitForFunction(() => [...document.images].every(i => i.complete));
+    await pg.screenshot({ path: path.join(OUT, "strip.png") });
+  }
   await pg.close();
 }
 
-module.exports = { duskView, duskSettle, duskMeasure };
+module.exports = { duskView, duskSettle, duskMeasure, duskLookalike };
 if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const srv = serve(ROOT, PORT), browser = await launch(GL);

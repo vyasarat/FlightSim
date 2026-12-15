@@ -10,6 +10,26 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v265 (2026-12-15): the dusk goes where New York is, behind `?look=new` only
+
+One thing changes in his game, and it puts something back: a lit window's glow in New York is exactly what v263
+drew (v264 had let it wander by a few percent; a check now holds it). Everything else is behind the switch.
+**The light is now a function of where he is.** New York is at dusk, California and London are by day, and flying
+from one to the other the light changes gradually with the distance flown: no button, no clock, and no snap (a
+straight flight at 150 m/s moves nothing of the sky, the fog or the lights by more than 0.002 from one frame to the
+next). The sun's shadows fade out as the dusk comes and the soft shadow under him fades in; a card of the picker or
+a relaunch is a cut to that place's light. The sky button's night still goes to night from wherever he is. The
+review's findings are fixed too. **A bang on the ground or the water beside the bridge no longer puts him back
+facing its cables**: wherever an aeroplane or the helicopter is made whole, the way on is asked as well. The cull of
+far specks runs only over New York, never on a target within reach, and never on his vehicle from the frame it is
+his. The shadow under him is strong within six metres of the ground and dies away with height, so it is his height
+cue and never a black hole in the river. The signal one block back is a bigger disc, the street's white lamps are
+tamed from the driving seat and drawn under the signal, unlit lenses are neutral dark, and the signals now read at
+least as well as by day at every step from day to dusk (the table is a check). Lamp posts and masts have a pale
+shaft, the boats' wakes a smooth edge, and the car's cabin is no longer near black. The dusk's, the bench's and
+the game-speed tests' per-release slices are cut down (nothing deleted, the rest runs nightly), but the per-release
+run is still 42 minutes for a change this wide, not twenty: `QUEUE.md` says why.
+
 ## v264 (2026-12-15): New York at dusk, behind `?look=new` only
 
 One thing changes in his game, and it is a fix: **the traffic signals' lenses are drawn again.** Every session begins
