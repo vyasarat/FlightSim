@@ -92,7 +92,7 @@ function duskSettle() {
     updateSky(0); updateLightMood(10, st.nightF, SKY_MOODS[st.sky]); updateSky(0); updateAtmosphere(0); updateSunRig();
   }
   if (typeof lookDuskClutter === "function" && typeof LOOK !== "undefined" && LOOK.isNew) { scene.updateMatrixWorld(true); lookDuskClutter(); }   // (his game asks every few seconds)
-  for (let i = 0; i < 4; i++) lookDrawRead();
+  for (let i = 0; i < 4; i++) { if (typeof lookDuskCull === "function" && typeof LOOK !== "undefined" && LOOK.isNew) { scene.updateMatrixWorld(true); lookDuskCull(true); } lookDrawRead(); }
 }
 function duskMeasure(draws, view) {
   const gl = renderer.getContext(), info = renderer.info, px = new Uint8Array(4), ts = [];
@@ -111,6 +111,27 @@ function duskMeasure(draws, view) {
   ts.sort((a, b) => a - b);
   const r = { calls, tris, ms: +ts[ts.length >> 1].toFixed(2), frameErrors: window.__lp.frameErrors || 0 };
   if (typeof lookAtmo !== "undefined" && lookAtmo && lookAtmo.traffic) r.trafficLamps = Array.from(lookAtmo.traffic.geometry.attributes.gSize.array).filter(x => x > 0).length;
+  if (window.__duskOwners) {
+    // --owners: every draw of one frame, by the scene's child it hangs under and by its second-level group
+    const orig = renderer.renderBufferDirect, tally = {}, mats = {}, sizes = {};
+    const nm = o => o.name || (o.userData && (o.userData.name || o.userData.kind || (o.userData.lookDusk && "lookDusk") || Object.keys(o.userData).slice(0, 2).join("+"))) || "";
+    renderer.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) {
+      let top = obj, sec = obj; while (top.parent && top.parent !== scene) { sec = top; top = top.parent; }
+      const k = scene.children.indexOf(top) + ":" + (nm(top) || top.type + "/" + top.children.length) + " > " + (sec === top ? "" : (nm(sec) || sec.type + "/" + sec.children.length)) + (top.parent ? "" : " [not in scene]");
+      tally[k] = (tally[k] || 0) + 1; (mats[k] = mats[k] || new Set()).add(mat.uuid);
+      { if (!geo.boundingSphere) geo.computeBoundingSphere(); const bs = geo.boundingSphere, e = obj.matrixWorld.elements, sc2 = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
+        const c = bs.center.clone().applyMatrix4(obj.matrixWorld), d = c.distanceTo(cam.position), px = 2 * bs.radius * sc2 / Math.max(d, 1) * (renderer.domElement.height / 2 / Math.tan(cam.fov * Math.PI / 360));
+        const kind = obj.isInstancedMesh ? "inst" : obj.isPoints ? "points" : obj.isLine ? "line" : obj.isSprite ? "sprite" : !obj.frustumCulled ? "meshNoCull" : mat.type === "MeshBasicMaterial" || mat.type === "ShaderMaterial" ? "meshUnlit" : mat.transparent ? "meshTransp" : "mesh";
+        const bk = px < 3 ? "<3" : px < 6 ? "<6" : px < 12 ? "<12" : px < 24 ? "<24" : px < 60 ? "<60" : "big";
+        sizes[kind + " " + bk] = (sizes[kind + " " + bk] || 0) + 1; const dk = d < 300 ? "d<300" : d < 800 ? "d<800" : d < 1500 ? "d<1500" : d < 2500 ? "d<2500" : "far"; if (kind === "mesh") sizes["mesh " + dk] = (sizes["mesh " + dk] || 0) + 1; }
+      return orig.apply(this, arguments);
+    };
+    try { draw(); } finally { renderer.renderBufferDirect = orig; }
+    const byTop = {};
+    for (const k in tally) { const t = k.split(" > ")[0]; (byTop[t] = byTop[t] || { n: 0, sub: [] }).n += tally[k]; byTop[t].sub.push([tally[k], k.split(" > ")[1], mats[k].size]); }
+    r.sizes = Object.keys(sizes).sort().map(k => k + ":" + sizes[k]).join(", ");
+    r.owners = Object.entries(byTop).sort((a, b) => b[1].n - a[1].n).slice(0, 30).map(([t, v]) => v.n + " " + t + " {" + v.sub.sort((a, b) => b[0] - a[0]).slice(0, 6).map(x => x[0] + "x" + (x[1] || ".") + "(" + x[2] + "m)").join(", ") + (v.sub.length > 6 ? ", +" + (v.sub.length - 6) + " more" : "") + "}");
+  }
   if (window.__duskBreak) {
     // --breakdown: the draw calls each of the scene's own children costs in this view (hidden, drawn again, the difference)
     const count = () => { info.autoReset = false; info.reset(); draw(); const c = info.render.calls; info.autoReset = auto; return c; };
@@ -217,6 +238,7 @@ async function side(browser, name, views, rows) {
       const s = await pg.evaluate(v => duskView(v), view);
       await pg.evaluate(n => { window.__duskNight = n; }, arg("night", "") === "1");
       await pg.evaluate(() => duskSettle());
+      if (process.argv.includes("--owners")) await pg.evaluate(() => { window.__duskOwners = true; });
       if (process.argv.includes("--breakdown")) await pg.evaluate(() => { window.__duskBreak = true; });
       r = await pg.evaluate(([d, v]) => duskMeasure(d, v), [DRAWS, view]);
       r.at = s.at; r.cam = s.cam; if (s.found) r.found = s.found;

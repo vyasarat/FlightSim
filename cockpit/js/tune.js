@@ -4374,6 +4374,11 @@ const TUNE = {
             windows: { x: 210, y: 8, half: 105, every: 9, dark: 0.3, coolShare: 0.12, warm: 0xffcf8a, cool: 0xa8c8ff, size: 5.0, cab: 0xd8ffe8, cabSize: 6 } },
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
+    // the draw count is the budget on his iPad (the parent, 2026-12-14): a lit mesh under `px` pixels across (of a
+    // 768-high picture) is not drawn (lookDuskCull): back at px*back; never a material glowing over `glow`; a share
+    // `per` of the list a frame, the list rebuilt every `rescan` frames; `layer`: the layer no camera looks at
+    cull: { on: true, px: 6, back: 1.3, glow: 0.3, per: 0.04, rescan: 240, layer: 7 },
+    pixelRatio: 2,                        // sharper for free (the parent: pixels are nearly free on his iPad): the cap under the param (TUNE.maxPixelRatio by day)
     veh: { lift: 0.84 },
     // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his
     // vehicle's own (at least rMin) times `scale`, growing by `grow` a metre of height up to `fade` m; its darkness

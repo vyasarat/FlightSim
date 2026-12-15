@@ -61,7 +61,7 @@ const RIG_CAPTURE = typeof location !== "undefined" && /[?&]rig=1/.test(location
 const renderer = new THREE.WebGLRenderer({
   antialias: true, logarithmicDepthBuffer: !LOOK.isNew, preserveDrawingBuffer: RIG_CAPTURE,   // (v248) ?look=new: none (look.js)
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TUNE.maxPixelRatio));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, typeof LOOK !== "undefined" && LOOK.isNew ? TUNE.dusk.pixelRatio : TUNE.maxPixelRatio));
 if (TUNE.light.toneMap.on) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = TUNE.light.toneMap.exposure;

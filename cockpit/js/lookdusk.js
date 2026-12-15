@@ -1196,6 +1196,45 @@ function lookDuskBloomDraw(rt) {
 }
 
 // (from lookRender, once per drawn frame, before anything is drawn)
+// 9. WHAT IS TOO SMALL TO SEE IS NOT DRAWN (TUNE.dusk.cull; the parent, 2026-12-14: the draw count is the budget on his
+//    iPad). A lit mesh whose whole bounding sphere is under `px` pixels across (on a 768-high picture) is a speck in the
+//    haze at dusk and costs a draw call like any other. It is moved to a layer no camera looks at, and back when it
+//    grows (`back`: hysteresis). `visible` is never touched (its owners keep it), nor a solid (solids.js is asked by
+//    position, not by mesh). NEVER: anything unlit or glowing (lamps, rings, signals, paint), points, lines, instanced
+//    fields, anything not frustum-culled, the look's back layer, his own vehicle. The list is rebuilt every `rescan`
+//    frames and a share of it (`per`) looked at each frame; lookDuskCull(true) looks at all of it (the render tool).
+function lookDuskCull(all) {
+  const S = lookAtmo, K = TUNE.dusk.cull;
+  if (!K.on) return;
+  const C = S.cull || (S.cull = { list: [], i: 0, age: 1e9, v: new THREE.Vector3() }), bit = 1 << K.layer;
+  if (++C.age > K.rescan || (all && C.age > 1)) {
+    C.age = 0; C.list.length = 0; C.i = 0;
+    const his = typeof vehicleModel !== "undefined" ? vehicleModel : null;
+    const walk = o => {
+      if (o === his || (o.userData && o.userData.lookDusk)) return;
+      if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry && (o.layers.mask === 1 || o.layers.mask === bit)) {
+        let ok = true;
+        for (const m of [].concat(o.material)) if (!m || !m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial || !m.emissive || (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity) > K.glow) { ok = false; break; }
+        if (ok) C.list.push(o); else if (o.layers.mask === bit) o.layers.set(0);
+      }
+      for (let i = 0; i < o.children.length; i++) walk(o.children[i]);
+    };
+    walk(scene);
+    all = all || K.per >= 1;
+  }
+  const n = C.list.length; if (!n) return;
+  const k = 384 / Math.tan(camera.fov * Math.PI / 360), cp = camera.position;
+  for (let j = all ? n : Math.ceil(n * K.per); j > 0; j--) {
+    const o = C.list[C.i = (C.i + 1) % n], g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const e = o.matrixWorld.elements, bs = g.boundingSphere, sc = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
+    const d = C.v.copy(bs.center).applyMatrix4(o.matrixWorld).distanceTo(cp), px = 2 * bs.radius * sc / Math.max(d, 1e-3) * k;
+    const off = o.layers.mask === bit;
+    if (!off && px < K.px && o.layers.mask === 1) o.layers.set(K.layer);
+    else if (off && px > K.px * K.back) o.layers.set(0);
+  }
+}
+
 function lookDuskFrame() {
   const S = lookAtmo, w = S.w;
   // THE LAMPS STAY ON THROUGH THE NIGHT (lw): `w` is the dusk alone (the haze, the afterglow: gone by night); a lamp
@@ -1226,6 +1265,7 @@ function lookDuskFrame() {
   lookDuskTrafficStep(lw);
   lookDuskBridgeCarsStep(lw);
   lookDuskHisLamps(lw);
+  lookDuskCull(false);
   if (lw > 0.02 && S.frame % TUNE.dusk.fall.clutterEvery === 30) lookDuskClutter();
   lookDuskBlob();
   lookDuskVehicle(TUNE.dusk.on ? clamp((state.nightF || 0) * 2, 0, 1) : 0);   // his vehicle's lift holds from the dusk on through the night
