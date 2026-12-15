@@ -4329,7 +4329,7 @@ const TUNE = {
     // `canyon`: a wall's light at the pavement, and the height (m) over which it comes back to full.
     win: { home: 0.38, floors: 0.5, floorOn: 0.84, floorOff: 0.06, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
            warm: 0xffd58a, amber: 0xffa94a, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.38, 0.8], glow: 1.0,
-           mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.5, 26],
+           mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.38, 30],
            // close up: a tower bay's mullion (half-width, in bays of 1.5 m) and transom [height up the floor, half-thickness], how dark;
            // a lit room's brightness from sill to head; a house's blind [share of windows, how far down at most, how much it dims]
            spill: 0x5a3c22, spillH: 6,   // the street lamps' light on the foot of a wall: its colour (times the wall's own) and the height it dies over (m)
@@ -4377,7 +4377,7 @@ const TUNE = {
       // dusk: a golden key, low (20 deg) and strong: a flat face takes sin 20 deg of it, so the ground stays near the
       // day's light, while the faces of his plane, car and boat turned to it read at least as well as by day (LK15).
       // Its bearing (80) puts it at his right, off the take-off's line, behind and beside the chase camera's view
-      dusk:  { sun: 0xff8a4a, sunI: 0.85, elev: 8, az: 200, sky: 0x7672b6, ground: 0x4a3c5c, hemiI: 0.62 },   // (v263) the sun is down: the key is the afterglow itself, low and orange from the west; the fill the violet sky
+      dusk:  { sun: 0xff8a4a, sunI: 0.6, elev: 8, az: 200, sky: 0x7458c0, ground: 0x4a3050, hemiI: 0.62 },   // (v263) the sun is down: the key is the afterglow itself, low and orange from the west; the fill the violet sky
       night: { sun: 0x9db4ec, sunI: 0.45, elev: 50, az: 80, sky: 0x5468a8, ground: 0x2c3244, hemiI: 0.50 },
       // the junctions' signal glows this much bigger from dusk on (nightF 0.5 and up; eased in from day): against the
       // warm dusk horizon the day's size stood out less than by day (LK15)
