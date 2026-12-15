@@ -137,6 +137,13 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- **The signals' lenses are not drawn in his game after a session that begins away from every junction** (found
+  2026-12-15 under `?look=new`, where it is fixed): `lights.js` makes the lamps' instanced colours at the first
+  `setColorAt`, sized to the mesh's `count` then, and `ltUpdate` has already shrunk `count` to the lamps awake (one, at an
+  airfield). Every later draw of the lenses reads past the buffer and GL draws none. By day he reads the lamp by its
+  halo, so nothing he needs is lost. The fix is the line `lights.js` already runs under the param, without the `if`; it
+  changes pictures at a crossing (dark lenses appear on the heads), so the visual baseline moves.
+
 - v261 review notes (law). The late shader question is asked only from cityUpdate (the full frame tail): during a
   bang, an ejection or the picker's hold a failed variant stays undrawn and solid until the frame resumes (he is in
   pieces or held, so nothing hits him). A file that lands after his first frame out needs the picker open AND the

@@ -298,6 +298,12 @@ function ltBuild() {
     new THREE.SphereGeometry(LT.lampR, 8, 6),
     new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), Math.max(1, n));
   lights.lampMesh.frustumCulled = false;
+  // (v263, ?look=new only) THE LENSES' COLOURS, SIZED NOW. three.js makes an instanced mesh's colour buffer at the first
+  // setColorAt, as long as its `count` is THEN -- and ltUpdate shrinks `count` to the lamps awake. A session that begins
+  // away from every junction (a flight) made a buffer of ONE colour, every later draw of the lenses read past its end,
+  // and GL drew none of them (round 63's "missing lenses": by day the halo hides it, at dusk the lenses are the head).
+  // Without the param this is as it was (the day's lamp is read by its halo): QUEUE.md has the one-line fix for it.
+  if (LOOK.isNew) lights.lampMesh.setColorAt(0, new THREE.Color(LT.colors.dark));
   g.add(lights.lampMesh);
   // THE HALO IS WHAT MAKES IT READ. A 0.8 m sphere at a hundred metres is three
   // pixels; the additive billboard is what every light in this game uses to be

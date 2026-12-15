@@ -299,7 +299,8 @@ async function pairs(browser, views) {
   await pg.close();
 }
 
-(async () => {
+module.exports = { duskView, duskSettle, duskMeasure };
+if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const srv = serve(ROOT, PORT), browser = await launch(GL);
   const rows = [];

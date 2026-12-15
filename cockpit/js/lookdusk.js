@@ -1331,8 +1331,9 @@ function lookDuskCull(all) {
   if (++C.age > K.rescan || (all && C.age > 1)) {
     C.age = 0; C.list.length = 0; C.inst.length = 0; C.i = 0;
     const his = typeof vehicleModel !== "undefined" ? vehicleModel : null;
+    const sig = typeof lights !== "undefined" && lights.g ? lights.g : null;   // the signals (heads, lenses, the lit discs): never the cull's
     const walk = o => {
-      if (o === his || (o.userData && o.userData.lookDusk)) return;
+      if (o === his || o === sig || (o.userData && o.userData.lookDusk)) return;
       if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry && (o.layers.mask === 1 || o.layers.mask === bit)) {
         let ok = true;
         for (const m of [].concat(o.material)) if (!m || !m.isMeshBasicMaterial && (!m.isMeshStandardMaterial && !m.isMeshLambertMaterial && !m.isMeshPhongMaterial || !m.emissive || (m.emissive.r + m.emissive.g + m.emissive.b) * (m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity) > K.glow)) { ok = false; break; }
