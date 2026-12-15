@@ -34,7 +34,7 @@
 // this (the fog aside, and rings and glows are `fog: false`); his vehicle is measured against what is behind it in
 // each of the five views (scripts/dusk/dusk_renders.js), day against dusk.
 
-const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, starsHid: false,
+const lookAtmo = LOOK.isNew ? { u: { value: new Float32Array(4) }, w: 0, c: new THREE.Color(), built: false, cityLamps: false, near: [], boats: [], boatGlow: null, bloom: null, bloomBad: false, bloomSize: null, roofs: null, frame: 0, traffic: null, furn: null, bridgeCars: [], starsHid: false,
                                   boatU: { value: [new THREE.Vector4(1e6, 1e6, 0, 1), new THREE.Vector4(1e6, 1e6, 0, 1)] }, glows: [], glowMat: null,
                                   vehMats: [], vehModel: null, vehKey: null, vehW: -1 } : null;
 
@@ -472,8 +472,40 @@ function lookDuskBridges() {
       lookDuskBox(acc, len, B.girder, 0.8, 0, deckY - 2.25 - B.girder / 2, sz < zc ? -1 : deckW + 1, B.cableCol);
     }
     for (let x = -len / 2 + B.deckLampEvery / 2; x < len / 2; x += B.deckLampEvery) for (const sz of [-0.5, deckW + 0.5]) pts.push([x, deckY + 7, sz, B.deckLamp, B.deckLampSize]);
+    // under the deck, between the girders: a truss of crossed braces, a post at every panel
+    for (const sz of [-1, deckW + 1]) for (let x = -len / 2; x < len / 2 - 1; x += B.truss[0]) {
+      const w = Math.min(B.truss[0], len / 2 - x), d = B.truss[1], ang = Math.atan2(d, w), L2 = Math.hypot(w, d);
+      lookDuskBox(acc, 0.4, d, 0.5, x, deckY - 2.25 - d / 2, sz, B.cableCol);
+      lookDuskBox(acc, L2, 0.35, 0.4, x + w / 2, deckY - 2.25 - d / 2, sz, B.cableCol, ang);
+      lookDuskBox(acc, L2, 0.35, 0.4, x + w / 2, deckY - 2.25 - d / 2, sz, B.cableCol, -ang);
+    }
+    lookDuskBox(acc, len, 0.5, 0.6, 0, deckY - 2.25 - B.truss[1], -1, B.cableCol); lookDuskBox(acc, len, 0.5, 0.6, 0, deckY - 2.25 - B.truss[1], deckW + 1, B.cableCol);
     g.add(lookDuskMesh(acc, mat));
     lookDuskGlows(g, pts);
+    // THE BRIDGE'S TRAFFIC, FROM AFAR (B.cars): head and tail lamps crossing the deck both ways, lights only (one Points,
+    // moved by the water clock). They are the far look of a busy bridge and nothing else: they fade out as the camera
+    // comes within `hide` m of the deck, so he never drives or flies among lamps with no car under them.
+    const cp = [];
+    for (let i = 0; i < B.cars.n; i++) cp.push([0, 0, 0, B.cars.head, 0], [0, 0, 0, B.cars.tail, 0]);
+    const cm = lookDuskGlows(g, cp);
+    cm.frustumCulled = false;
+    lookAtmo.bridgeCars.push({ m: cm, g, len, deckY, deckW, p: new THREE.Vector3() });
+  }
+}
+function lookDuskBridgeCarsStep(w) {
+  const K = TUNE.dusk.bridge.cars, t = typeof waterClock !== "undefined" ? waterClock : 0;
+  for (const C of lookAtmo.bridgeCars) {
+    if (!C.g.visible || w < 0.02) continue;
+    const p = C.g.worldToLocal(C.p.copy(camera.position));
+    const d = Math.hypot(Math.max(Math.abs(p.x) - C.len / 2, 0), p.y - C.deckY, Math.max(-p.z, 0, p.z - C.deckW));
+    const k = clamp((d - K.hide[0]) / (K.hide[1] - K.hide[0]), 0, 1), P = C.m.geometry.attributes.position, Z = C.m.geometry.attributes.gSize;
+    for (let i = 0; i < K.n; i++) {
+      const dir = i % 2 ? 1 : -1, h = Math.sin(i * 12.9898) * 43758.5453, u = (h - Math.floor(h)) + dir * t * K.v * (0.85 + 0.3 * ((i * 7) % 5) / 5) / C.len;
+      const x = (u - Math.floor(u) - 0.5) * (C.len - 30), z = C.deckW * (dir > 0 ? 0.3 : 0.7);
+      P.setXYZ(i * 2, x + dir * 2.2, C.deckY + 1.0, z); P.setXYZ(i * 2 + 1, x - dir * 2.2, C.deckY + 1.0, z);
+      Z.array[i * 2] = K.headSize * k; Z.array[i * 2 + 1] = K.tailSize * k;
+    }
+    P.needsUpdate = true; Z.needsUpdate = true;
   }
 }
 
@@ -897,6 +929,7 @@ function lookDuskFrame() {
   lookDuskRoofsStep();
   lookDuskBoatsStep(w);
   lookDuskTrafficStep(w);
+  lookDuskBridgeCarsStep(w);
   lookDuskVehicle(TUNE.dusk.on ? clamp((state.nightF || 0) * 2, 0, 1) : 0);   // his vehicle's lift holds from the dusk on through the night
   if (typeof windowMat !== "undefined" && w > 0.02) windowMat.opacity = Math.max(windowMat.opacity, w * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
   // no stars ten minutes after sunset: not drawn. Only this hides them and only this shows them again: anyone else's

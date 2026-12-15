@@ -4306,7 +4306,10 @@ const TUNE = {
     bridge: { stone: 0x5a4e52, stoneLight: 0xa08c90, cableCol: 0x2c2a34, cable: 1.1, sag: 5, segs: 62, hanger: 0.35, hangEvery: 12,
               courses: [0.22, 0.48, 0.74], course: [16.4, 2.2, 14.4], arch: [2.5, 20, 1.7], archSteps: 12, pierDown: 12, pierFoot: 1.0, girder: 2.6,
               lamp: 0xffe6b0, lampSize: 5.5, lampEvery: 11, deckLamp: 0xffb060, deckLampSize: 8, deckLampEvery: 36,
-              beacon: 0xff4030, beaconSize: 10 },
+              beacon: 0xff4030, beaconSize: 10,
+              truss: [14, 5.5],   // under the deck: a panel every [m], this deep
+              // the bridge's traffic from afar: `n` cars' head and tail lamps at about `v` m/s; faded out between hide[1] and hide[0] m of the deck
+              cars: { n: 22, v: 15, head: 0xfff0d0, headSize: 6, tail: 0xff2418, tailSize: 4.6, hide: [60, 130] } },
     // two boats on New York's harbour (lookDuskBoats): kind 0 the ferry, 1 the tug; each on an ellipse (centre x z,
     // radii x z) at `v` m/s from `phase`; `draft`: the water under the whole loop is at least this deep; `far`: drawn
     // from within this. Their wakes in the sea's shader: from `from` m astern over `len` m, `width` at the stern
@@ -4323,7 +4326,7 @@ const TUNE = {
     bloom: { on: true, down: 4, threshold: [0.5, 0.9], radius: [1, 2.2, 4], strength: 1.15, samples: 4 },
     // New York's roofs (lookDuskRoofs)
     roofs: { beaconFrom: 70, beacon: 0xff3a2a, beaconSize: 7, lampShare: 0.55, lamp: 0xffc98a, lampSize: 4.5,
-             gardenShare: 0.09, garden: 0xffdc9a, gardenSize: 2.4, gardenEvery: 3.2, far: 2400, every: 30,
+             gardenShare: 0.15, garden: 0xffdc9a, gardenSize: 2.4, gardenEvery: 3.2, far: 2400, every: 30,
              // the street front: a pool of shop light on the pavement every `shopEvery` m of frontage, `shopOut` m out
              // (`shopCool` of them a cooler white); a lamp over a door
              shopEvery: 9, shopOut: 2.4, shopY: 0.9, shop: 0x9a6a36, shopCoolCol: 0x6a7890, shopCool: 0.18, shopSize: 13, door: 0xffcf90, doorY: 3.1, doorSize: 2.2,
