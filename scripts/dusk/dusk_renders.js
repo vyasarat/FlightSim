@@ -50,7 +50,7 @@ function duskView(view) {
   else if (view === "riverD") fly(-640, TUNE.waterLevel + 30, 4800, 0.0, 0, 90);
   else if (view === "canyon") fly(-616, 46, 4330, 0, -2, 90);
   else if (view === "roofs") fly(-470, 150, 4640, 0.25, -4, 90);
-  else if (view === "approach") s = lookScene("approach", 700);
+  else if (view === "approach") s = lookScene("approach", 330);
   else if (view === "street") s = lcScene("corner", null, 1);
   if (typeof cityUpdate === "function") cityUpdate(1);
   return Object.assign({ at: [Math.round(st.x), Math.round(st.y), Math.round(st.z)], phase: st.phase, cam: camera.position.toArray().map(Math.round) }, s);

@@ -218,12 +218,104 @@ function lookDuskVehicle(w) {
   });
 }
 
+// 7. THE BRIDGES. New York's two suspension bridges keep every solid they have (the towers' legs, the portal beam, the
+//    deck: landmarks.js suspensionBridge; nothing is registered or moved), and are dressed: the straight red cable
+//    beams (never solid) are hidden, and one merged mesh is added to each -- main cables hung in a curve from anchor
+//    to tower top to mid-span, suspenders down to the deck, string courses and a stepped cap on each stone leg, a
+//    pointed arch under the portal beam, girders under the deck's edges, and the legs carried down to the water as
+//    piers. The legs themselves are re-painted stone. THE PIERS, THE ARCH AND THE CABLES ARE DRAWN, NOT SOLID (air, as
+//    the roof clutter is): a decision the parent may reverse. Along each cable a string of lamps, lamps along the
+//    deck, and a red beacon on each leg (lookDuskGlows: one Points). Net cost per bridge: two draws added, four removed.
+function lookDuskBox(acc, w, h, d, x, y, z, hex, rz) {
+  const geo = new THREE.BoxGeometry(w, h, d).toNonIndexed(), m = new THREE.Matrix4(), c = new THREE.Color(hex);
+  if (rz) m.makeRotationZ(rz);
+  m.setPosition(x, y, z);
+  geo.applyMatrix4(m);
+  const p = geo.attributes.position.array, n = geo.attributes.normal.array;
+  for (let i = 0; i < p.length; i++) { acc.pos.push(p[i]); acc.nor.push(n[i]); }
+  for (let i = 0; i < p.length; i += 3) acc.col.push(c.r, c.g, c.b);
+  geo.dispose();
+}
+function lookDuskMesh(acc, mat) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(acc.pos), 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(acc.nor), 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(acc.col), 3));
+  geo.computeBoundingSphere();
+  const m = new THREE.Mesh(geo, mat);
+  m.userData.lookDusk = true;
+  return m;
+}
+function lookDuskBridges() {
+  const B = TUNE.dusk.bridge;
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), stone = new THREE.MeshLambertMaterial({ color: B.stone });
+  for (const L of ROUTE_LANDMARKS) {
+    const g = L.g, U = g.userData;
+    if (!U.bridgeDeckY || !/^bridgeNY/.test(L.name || "")) continue;
+    const len = U.bridgeLen, deckY = U.bridgeDeckY, deckW = U.bridgeDeckW;
+    let towerH = 0, tz0 = 0, tz1 = deckW;
+    for (const o of g.children) {
+      const P = o.isMesh && o.geometry && o.geometry.parameters;
+      if (!P || P.width === undefined) continue;
+      if (P.height === 1.6 && P.depth === 1.6) { o.visible = false; continue; }          // the straight cable beams
+      if (P.width === 13 && P.depth === 11) { towerH = Math.max(towerH, P.height); tz0 = Math.min(tz0, o.position.z); tz1 = Math.max(tz1, o.position.z); o.material = stone; }
+      else if (P.width === 13) o.material = stone;                                       // the portal beam
+    }
+    if (!towerH) continue;
+    const acc = { pos: [], nor: [], col: [] }, pts = [];
+    const top = deckY + towerH, tx = len / 2 - 55, zc = (tz0 + tz1) / 2, gap = tz1 - tz0 - 11;
+    for (const sx of [-tx, tx]) {
+      for (const sz of [tz0, tz1]) {
+        for (const f of B.courses) lookDuskBox(acc, 14.2, 1.3, 12.2, sx, deckY + towerH * f, sz, B.stoneLight);
+        lookDuskBox(acc, 15.4, 2.2, 13.4, sx, top + 1.1, sz, B.stoneLight);
+        lookDuskBox(acc, 12.0, 2.4, 10.0, sx, top + 3.4, sz, B.stone);
+        lookDuskBox(acc, 14.5, deckY + B.pierDown, 12.5, sx, (deckY - B.pierDown) / 2 - 1, sz, B.stone);   // the pier, down into the water
+        lookDuskBox(acc, 17.5, 4, 15.5, sx, B.pierFoot, sz, B.stoneLight);
+        pts.push([sx, top + 6, sz, B.beacon, B.beaconSize]);
+      }
+      // the portal: a beam where the bridge has none, and a pointed arch under it
+      if (gap > 3) {
+        lookDuskBox(acc, 12.6, 5.6, gap + 2, sx, top - 2.5, zc, B.stone);
+        const n = B.archSteps;
+        for (let i = 0; i < n; i++) {
+          const u = (i + 0.5) / n * 2 - 1, dep = B.arch[0] + (B.arch[1] - B.arch[0]) * Math.pow(Math.abs(u), B.arch[2]);
+          lookDuskBox(acc, 11.6, dep, gap / n + 0.05, sx, top - 5 - dep / 2, zc + u * gap / 2, B.stone);
+        }
+      }
+    }
+    // the cables: anchor -> tower top -> mid-span (a parabola) -> tower top -> anchor, in both cable planes
+    const yAt = x => {
+      const ax = Math.abs(x);
+      if (ax <= tx) return deckY + B.sag + (top - deckY - B.sag) * (ax / tx) * (ax / tx);
+      const u = (ax - tx) / (len / 2 - tx); return top + (deckY + 1.5 - top) * (u * (2 - u) * 0.85 + u * 0.15);
+    };
+    const step = len / B.segs;
+    for (const sz of [tz0, tz1]) {
+      for (let i = 0; i < B.segs; i++) {
+        const x0 = -len / 2 + i * step, x1 = x0 + step, y0 = yAt(x0), y1 = yAt(x1);
+        lookDuskBox(acc, Math.hypot(x1 - x0, y1 - y0) + 0.3, B.cable, B.cable, (x0 + x1) / 2, (y0 + y1) / 2, sz, B.cableCol, Math.atan2(y1 - y0, x1 - x0));
+      }
+      for (let x = -len / 2 + B.hangEvery; x < len / 2; x += B.hangEvery) {
+        if (Math.abs(Math.abs(x) - tx) < 8) continue;
+        const y = yAt(x);
+        if (y - deckY > 2.5) lookDuskBox(acc, B.hanger, y - deckY - 1, B.hanger, x, (y + deckY + 1) / 2, sz, B.cableCol);
+      }
+      for (let x = -len / 2 + B.lampEvery / 2; x < len / 2; x += B.lampEvery) pts.push([x, yAt(x) + 0.9, sz, B.lamp, B.lampSize]);
+      // the deck's edge: a girder under it and a rail over it
+      lookDuskBox(acc, len, B.girder, 0.8, 0, deckY - 2.25 - B.girder / 2, sz < zc ? -1 : deckW + 1, B.cableCol);
+    }
+    for (let x = -len / 2 + B.deckLampEvery / 2; x < len / 2; x += B.deckLampEvery) for (const sz of [-0.5, deckW + 0.5]) pts.push([x, deckY + 7, sz, B.deckLamp, B.deckLampSize]);
+    g.add(lookDuskMesh(acc, mat));
+    lookDuskGlows(g, pts);
+  }
+}
+
 // (from lookRender, once per drawn frame, before anything is drawn)
 function lookDuskFrame() {
   const S = lookAtmo, w = S.w;
   if (!S.built && TUNE.dusk.on && typeof airports !== "undefined" && airports.length && typeof glowTex !== "undefined") {
     S.built = true;
-    vkQuiet(0, () => { lookDuskRunways(); });
+    vkQuiet(0, () => { lookDuskRunways(); lookDuskBridges(); });
   }
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = w;

@@ -4277,6 +4277,15 @@ const TUNE = {
     // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
     runway: { edge: 0xffe2a8, edgeSize: 7, centre: 0xfff4dc, centreSize: 3.2, centreEvery: 25, threshold: 0x58ff9a, thresholdSize: 5,
               approach: 0xfff0d0, approachSize: 6, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x23262f },
+    // the bridges (lookDuskBridges): stone and its lighter courses; the cables' colour and thickness (m), the main
+    // span's lowest point over the deck (`sag`), `segs` straight pieces a cable, a suspender every `hangEvery` m; the
+    // string courses' heights up a leg; the arch under the portal [depth at its point, at the legs, the curve] in
+    // `archSteps` slabs; the piers go `pierDown` m below the group's foot, with a footing at `pierFoot`; the lamps
+    // (colour, size in m, spacing) along the cables and the deck; the beacon on each leg
+    bridge: { stone: 0x5a4e52, stoneLight: 0x74666a, cableCol: 0x2c2a34, cable: 1.1, sag: 5, segs: 62, hanger: 0.35, hangEvery: 12,
+              courses: [0.3, 0.62], arch: [2.5, 20, 1.7], archSteps: 12, pierDown: 12, pierFoot: 1.0, girder: 2.6,
+              lamp: 0xffe6b0, lampSize: 3.4, lampEvery: 11, deckLamp: 0xffb060, deckLampSize: 5.5, deckLampEvery: 36,
+              beacon: 0xff4030, beaconSize: 7 },
     veh: { lift: 0.38 },                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
     // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
     // lights by the floor -- `floors` of them on, a lit floor `floorOn` of its bays, a dark one `floorOff`; `shop` the
