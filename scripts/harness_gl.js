@@ -30,6 +30,7 @@ const READS_PIXELS = {
   lookmat_checks: "readPixels: his vehicle, the ring, the signals and the sea judged by the frame drawn, two frames compared pixel for pixel (v259)",
   visual_checks: "the eight scenes' pixels (the canvas drawn to a 96x54 hash) against visual_baseline.json, which is SwiftShader's (v261: lifted out of the inline phase, which was always SwiftShader)",
   dusk_checks: "readPixels: the signals' lenses and lit disc, a clone of a culled mesh, judged by the frame drawn (v263)",
+  perf_checks: "readPixels: the frame with perf.js's wins on and off, compared pixel for pixel (v263)",
   look_checks: "readPixels: z-fighting counted in the frame drawn twice, the sky and planets judged drawn by pixel (v248)",
 };
 const MS_INFO_ONLY = {

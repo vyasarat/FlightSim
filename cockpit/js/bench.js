@@ -22,13 +22,35 @@
 //   and a GPU-finish proxy: every BENCH.syncEvery frames a 1-pixel readPixels after the drawing, timed from the
 //   frame's start (the frame's CPU work plus the GPU finishing it); the rAF delta after such a frame is not counted.
 // - Every number is in BENCH below (not TUNE: the game never reads one of them).
+// - (v263) THE NOISE. The first photo (v262) had rows that disagreed with BASE by more than their own effect: BASE ran
+//   first, cold. So: (1) before the first measurement the whole path is flown and drawn for BENCH.warmS seconds (shader
+//   compiles, uploads, the JIT, the GPU's clocks), then he is put back at the start; (2) every row, after its setting
+//   is applied, draws BENCH.rowWarmS seconds parked at the start before it is measured; (3) BASE runs FIRST AND AGAIN
+//   LAST ("base", "base2") and the page states the DRIFT between the two: a row whose difference from BASE is smaller
+//   than the drift says nothing.
+// - (v263) A row per win of the release (perf.js's PERF.wins, each with set(on)): "<win> OFF" turns that one win off
+//   for the row, so before and after are on one page. PERF absent: no such rows.
+// - (v263) The CPU split: performance.now around the game's update and around the draw call, per counted frame; a row
+//   shows the 1x means ("update", "draw"). The draw figure is what renderer.render takes on the CPU side (three.js's
+//   own work and the GL commands' submission), NOT the GPU's time: "frame done" is the proxy for that.
+// - (v263) THE DUSK ROW, "the new look at dusk over the river": present only when the dusk branch's entry point is on
+//   the page, absent otherwise. What that branch must expose, a global:
+//     window.lookDuskBench = {
+//       available()      -> true when the look can be shown on this page load (without ?look=new if need be)
+//       apply()          turn the dusk look on        undo()   back to the game exactly as shipped
+//       draw(renderer)   optional: draw ONE frame the look's way (lookRender); absent: renderer.render(scene, camera)
+//       path             optional: { spawn(L) puts him over the river (L = window.__lp), input(L, tSeconds) the
+//                        scripted input for game second t }; absent: the bench's own path
+//     }
+//   The bench calls spawn, then apply, measures, then undo, and puts its own vehicle back.
 // - It changes nothing it does not put back: each setting is undone before the next, the run ends on the base, and
 //   the lp.* keys in localStorage are restored. It reads `window.__lp`; it adds no mesh, draw or listener to the
 //   game when the param is absent (bench_checks proves both).
 const BENCH = {
   pathS: 20,                 // the path's length, in game seconds
   dt: 1 / 60,                // game seconds per frame: fixed, so the frames are the same whatever the speed
-  warm: 30,                  // frames drawn at the path's start before measuring (shader compiles, uploads)
+  warmS: 4,                  // (v263) game seconds of the path flown and drawn once, before the first measurement
+  rowWarmS: 1,               // (v263) game seconds drawn parked at the start after a setting is applied, before it is measured
   block: 30,                 // frames per multiplier block
   blockSkip: 3,              // the first frames of a block are not counted (the change of multiplier)
   mults: [1, 2, 4],
@@ -46,7 +68,7 @@ const BENCH = {
   toneExposure: 1.0,
   props: { n: 3000, seed: 0x5EED1, xHalf: 800, zNear: -1400, zFar: 600, runwayClear: 70 },   // z from NY's runway centre
   path: { vehicle: "prop", airport: 0, dir: 0, pull: 1, climb: 0.5, levelAt: 8, level: 0.1 },
-  quick: { pathS: 0.4, warm: 2, block: 4, blockSkip: 1, refreshFrames: 4, syncEvery: 5, capS: 60 },   // &quick=1: the harness
+  quick: { pathS: 0.4, warmS: 0.1, rowWarmS: 2 / 60, block: 4, blockSkip: 1, refreshFrames: 4, syncEvery: 5, capS: 60 },   // &quick=1: the harness
   vendor: ["CopyShader", "LuminosityHighPassShader", "EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass"],
   vendorDir: "js/vendor/three-r128/",
   vendorRevision: "128",     // the three.js those files are written for; on another engine (index.html's engine switch) there is no bloom setting
@@ -60,7 +82,7 @@ const bench = {
   phase: "wait", quick: benchQuick, done: false, error: null, t0: null, startedAt: null,
   settings: [], results: [], cur: null, refreshHz: null, gpu: "", cache: "",
   R: null, gameR: null, composer: null, bloomPass: null, props: null, vendorLoaded: false,
-  lastNow: null, waitFrames: 0, final: null, base: null, lsSnap: null,
+  lastNow: null, waitFrames: 0, warmFrames: 0, rowWarmFrames: 0, final: null, base: null, lsSnap: null,
 };
 window.__bench = bench;
 
@@ -79,11 +101,12 @@ function benchUi() {
   .bDev { font-size:17px; color:${C.ink}; margin-top:3px; font-weight:600; line-height:1.25; }
   .bRule { font-size:16px; color:#dfe4ea; margin-top:3px; line-height:1.25; }
   .bWarn { font-size:17px; color:${C.amber}; font-weight:700; margin-top:3px; }
-  .bRows { flex:1; display:flex; flex-direction:column; justify-content:space-evenly; margin-top:6px; min-height:0; }
-  .bRow { display:flex; align-items:stretch; gap:8px; flex:1; max-height:96px; min-height:40px; margin:2px 0; }
-  .bLab { width:31%; display:flex; flex-direction:column; justify-content:center; min-width:0; }
+  .bDrift { font-size:17px; color:#fff; font-weight:700; margin-top:4px; line-height:1.25; padding:4px 8px; border-radius:8px; background:${C.track}; }
+  .bRows { flex:1 0 auto; display:flex; flex-direction:column; justify-content:space-evenly; margin-top:6px; }
+  .bRow { display:flex; align-items:stretch; gap:8px; flex:1 0 auto; max-height:96px; min-height:58px; margin:2px 0; }
+  .bLab { width:38%; display:flex; flex-direction:column; justify-content:center; min-width:0; }
   .bName { font-size:clamp(13px,1.9vw,18px); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .bInfo { font-size:16px; color:#dfe4ea; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bInfo { font-size:16px; color:#dfe4ea; line-height:1.15; white-space:normal; overflow:hidden; }
   .bChip { display:inline-block; padding:1px 7px; border-radius:6px; font-size:clamp(11px,1.5vw,14px); font-weight:800; color:#111; margin-right:6px; }
   .bBars { flex:1; display:flex; gap:6px; min-width:0; }
   .bbar { flex:1; position:relative; background:${C.track}; border-radius:8px; overflow:hidden; min-width:0; }
@@ -134,6 +157,9 @@ function benchSettings() {
   const B = bench.base, S = [];
   const label = `BASE: the game today (pixel ratio ${B.pr}, log depth on, shadows ${B.shadow ? B.mapSize : "off"}, ${B.tone ? "tone map" : "no tone map"}, no bloom)`;
   S.push({ id: "base", name: "BASE (the game today)", info: label, expect: {} });
+  // (v263) the release's wins, one at a time: the row is the game with that one win turned off
+  for (const w of benchWins()) S.push({ id: "off-" + w.id, name: `${w.name} OFF`, info: w.info || "", expect: { perfOff: w.id },
+    apply() { w.set(false); }, undo() { w.set(true); } });
   for (const pr of BENCH.pixelRatios) {
     if (pr === B.pr) continue;
     S.push({ id: "px" + pr, name: `pixel ratio ${pr}`, expect: { pr },
@@ -159,10 +185,21 @@ function benchSettings() {
     apply() { benchProps("instanced"); }, undo() { benchProps(null); } });
   S.push({ id: "propsMerged", name: `${BENCH.props.n} props merged`, info: "the same props, one merged mesh per shape", expect: { props: "merged" },
     apply() { benchProps("merged"); }, undo() { benchProps(null); } });
-  // last: a second WebGL context is the one setting that can cost the page its context (iOS, memory)
+  // (v263) the new look at dusk over the river: only when the dusk branch's entry point is on the page (the header)
+  const D = benchDusk();
+  if (D) S.push({ id: "dusk", name: "the new look at dusk over the river", info: "the dusk look (lookDuskBench)", expect: { dusk: true },
+    apply() { D.apply(); }, undo() { D.undo(); }, draw: typeof D.draw === "function" ? R => D.draw(R) : null, path: D.path || null });
+  // a second WebGL context is the one setting that can cost the page its context (iOS, memory)
   S.push({ id: "logOff", name: "log depth OFF", info: "a rebuilt renderer without the logarithmic depth buffer", expect: { logDepth: false },
     apply() { benchRebuild(false); }, undo() { benchRebuild(true); } });
+  // (v263) BASE again, last: the drift between the two is the page's noise
+  S.push({ id: "base2", name: "BASE again (last)", info: label, expect: {} });
   return S;
+}
+const benchWins = () => (typeof PERF !== "undefined" && PERF && Array.isArray(PERF.wins) ? PERF.wins.filter(w => w && w.id && typeof w.set === "function") : []);
+function benchDusk() {
+  try { const D = typeof lookDuskBench === "object" ? lookDuskBench : null; return D && typeof D.available === "function" && D.available() && typeof D.apply === "function" && typeof D.undo === "function" ? D : null; }
+  catch (e) { return null; }
 }
 
 // log depth is a constructor flag: a second renderer, built like scene.js's, takes the canvas's place for the setting
@@ -295,6 +332,7 @@ function benchProbe() {
   const bp = bench.composer && bench.composer.passes.find(p => p instanceof THREE.UnrealBloomPass);
   o.bloom = !!bp;
   o.bloomW = bp ? bp.renderTargetBright.width : null;
+  try { o.perf = typeof PERF !== "undefined" && PERF && typeof PERF.state === "function" ? Object.assign({}, PERF.state()) : null; } catch (e) { o.perf = null; }
   const props = scene.children.filter(c => c.name === "benchProps");
   o.propGroups = props.length;
   o.inst = 0; o.instances = 0; o.merged = 0; o.mergedVerts = 0;
@@ -310,23 +348,24 @@ function benchSeed() {
   let s = BENCH.seed;
   Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
-function benchSpawn() {
+function benchSpawn(S) {
   const L = window.__lp, P = BENCH.path;
   benchSeed();
   if (typeof eventsReset === "function") eventsReset();
   L.api.clearStick(); L.api.setThrottle(false);
-  L.api.spawnAt(P.airport, P.dir);
+  if (S && S.path && typeof S.path.spawn === "function") S.path.spawn(L); else L.api.spawnAt(P.airport, P.dir);
 }
-function benchInput(t) {
+function benchInput(t, S) {
   const L = window.__lp, st = L.state, P = BENCH.path;
+  if (S && S.path && typeof S.path.input === "function") { S.path.input(L, t); return; }
   L.api.setThrottle(true);
   if (st.phase === "TAXI" || st.phase === "ROLL") { if (st.speed >= TUNE.rotateSpeed) L.api.setStick(0, P.pull); else L.api.clearStick(); }
   else L.api.setStick(0, t < P.levelAt ? P.climb : P.level);
 }
-function benchDraw(k) {
+function benchDraw(k, S) {
   const R = bench.R;
   for (let i = 0; i < k; i++) {
-    if (bench.composer) bench.composer.render(); else R.render(scene, camera);
+    if (bench.composer) bench.composer.render(); else if (S && S.draw) S.draw(R); else R.render(scene, camera);
   }
 }
 
@@ -337,15 +376,16 @@ function benchMultAt(f) { const b = Math.floor(f / BQ.block); return BENCH.mults
 function benchStartSetting(i) {
   const S = bench.settings[i];
   if (S.apply && S.id === "bloom" && !bench.vendorLoaded) { bench.phase = "vendor"; benchLoadVendor(); return; }
-  benchSpawn();
+  benchSpawn(S);
   if (S.apply) S.apply();
-  bench.cur = { i, S, f: 0, warm: 0, t0: null, segs: BENCH.mults.map(k => ({ k, d: [], calls: 0, tris: 0, n: 0, sync: [] })), skipNext: false, probe: null, capped: false };
+  bench.cur = { i, S, f: 0, warm: 0, t0: null, segs: BENCH.mults.map(k => ({ k, d: [], calls: 0, tris: 0, n: 0, sync: [], upd: 0, draw: 0 })), skipNext: false, probe: null, capped: false };
   bench.phase = "warm";
 }
 function benchFinishSetting() {
   const c = bench.cur, S = c.S;
   window.__lp.api.clearStick(); window.__lp.api.setThrottle(false);
   if (S.undo) S.undo();
+  if (S.path) { try { window.__lp.api.setVehicle(BENCH.path.vehicle); } catch (e) {} }   // a row with its own path may have changed his vehicle
   const segs = c.segs.map(s => {
     const d = s.d.slice().sort((a, b) => a - b), sum = s.d.reduce((a, b) => a + b, 0);
     const fps = sum > 0 ? 1000 * s.d.length / sum : 0, p95 = d.length ? d[Math.min(d.length - 1, Math.floor(d.length * 0.95))] : 0;
@@ -353,6 +393,7 @@ function benchFinishSetting() {
     return { k: s.k, frames: s.d.length, fps: +fps.toFixed(1), p95: +p95.toFixed(1), hold,
       colour: hold ? "g" : fps >= BENCH.amberFps ? "a" : "r",
       calls: s.n ? Math.round(s.calls / s.n) : 0, tris: s.n ? Math.round(s.tris / s.n) : 0,
+      updMs: s.n ? +(s.upd / s.n).toFixed(2) : null, drawMs: s.n ? +(s.draw / s.n).toFixed(2) : null,   // (v263) the CPU split
       gpuMs: s.sync.length ? +(s.sync.reduce((a, b) => a + b, 0) / s.sync.length).toFixed(1) : null };
   });
   const one = segs.find(s => s.k === 1), two = segs.find(s => s.k === 2);
@@ -401,6 +442,16 @@ function benchStep(now) {
     return;
   }
   if (bench.phase === "vendor") { benchSay("loading bloom", benchProgress()); return; }
+  if (bench.phase === "warmup") {   // (v263) the whole page's warm-up: the path flown and drawn, measured by nobody
+    const n = Math.max(1, Math.round(BQ.warmS / BENCH.dt));
+    benchSay(`warming up  ${Math.ceil((n - bench.warmFrames) * BENCH.dt)} s`, 0);
+    benchInput(bench.warmFrames * BENCH.dt);
+    L.update(BENCH.dt);
+    bench.R.info.reset();
+    benchDraw(1);
+    if (++bench.warmFrames >= n) { L.api.clearStick(); L.api.setThrottle(false); bench.startedAt = new Date(); benchStartSetting(0); }
+    return;
+  }
   const c = bench.cur;
   if (!c) return;
   benchKeepSize();
@@ -409,8 +460,9 @@ function benchStep(now) {
     benchSay(`${c.i + 1}/${bench.settings.length}  ${c.S.name}  (warming up)`, benchProgress());
     window.__lp.update(BENCH.dt);   // parked at the start, no input: the camera and the world settle
     bench.R.info.reset();
-    benchDraw(1);
-    if (++c.warm >= BQ.warm) { bench.phase = "run"; c.t0 = now; c.prevNow = null; }
+    benchDraw(1, c.S);
+    bench.rowWarmFrames++;
+    if (++c.warm >= Math.max(1, Math.round(BQ.rowWarmS / BENCH.dt))) { bench.phase = "run"; c.t0 = now; c.prevNow = null; }
     return;
   }
   // "run": the delta since the last frame belongs to the frame drawn then
@@ -425,11 +477,15 @@ function benchStep(now) {
   const counted = (c.f % BQ.block) >= BQ.blockSkip;
   const sync = counted && (c.f % BQ.syncEvery === 0);
   const tw = sync ? performance.now() : 0;
-  benchInput(c.f * BENCH.dt);
+  benchInput(c.f * BENCH.dt, c.S);
+  const tu0 = performance.now();
   L.update(BENCH.dt);
+  const tu1 = performance.now();
   bench.R.info.reset();
-  benchDraw(k);
-  if (counted) { seg.calls += bench.R.info.render.calls / k; seg.tris += bench.R.info.render.triangles / k; seg.n++; }
+  const td0 = performance.now();
+  benchDraw(k, c.S);
+  const td1 = performance.now();
+  if (counted) { seg.calls += bench.R.info.render.calls / k; seg.tris += bench.R.info.render.triangles / k; seg.n++; seg.upd += tu1 - tu0; seg.draw += (td1 - td0) / k; }
   if (sync) {
     const gl = bench.R.getContext();
     bench.R.setRenderTarget(null);
@@ -478,7 +534,9 @@ function benchBegin() {
   L.api.setVehicle(BENCH.path.vehicle);
   bench.settings = benchSettings();
   bench.startedAt = new Date();
-  benchStartSetting(0);
+  // (v263) warm up first: the path flown and drawn for BENCH.warmS, then every row starts from a fresh spawn
+  benchSpawn();
+  bench.warmFrames = 0; bench.phase = "warmup";
 }
 
 function benchEnd() {
@@ -512,7 +570,8 @@ function benchShowResult() {
   let rows = "";
   for (const r of bench.results) {
     const one = r.segs.find(s => s.k === 1) || r.segs[0];
-    const info = `${one.calls} draws · ${kTri(one.tris)} tris${one.gpuMs !== null ? ` · frame done ≈ ${one.gpuMs} ms` : ""}${r.capped ? " · stopped early" : ""}`;
+    const info = `${one.calls} draws · ${kTri(one.tris)} tris${one.gpuMs !== null ? ` · frame done ≈ ${one.gpuMs} ms` : ""}` +
+      `${typeof one.updMs === "number" ? ` · update ${one.updMs.toFixed(1)} ms · draw ${one.drawMs.toFixed(1)} ms` : ""}${r.capped ? " · stopped early" : ""}`;
     rows += `<div class="bRow" data-id="${esc(r.id)}" data-verdict="${r.verdict}"><div class="bLab"><div class="bName">${chip(r.verdict)}${esc(r.name)}</div><div class="bInfo">${esc(info)}</div></div><div class="bBars">`;
     for (const s of r.segs) {
       const w = Math.max(2, Math.min(100, s.fps / 60 * 100));
@@ -520,13 +579,29 @@ function benchShowResult() {
     }
     rows += `</div></div>`;
   }
+  // (v263) the drift: BASE first against BASE last
+  let drift = "";
+  {
+    const a = bench.results.find(r => r.id === "base"), b = bench.results.find(r => r.id === "base2");
+    const one = r => r && (r.segs.find(s => s.k === 1) || r.segs[0]);
+    const A = one(a), B2 = one(b);
+    if (A && B2) {
+      const ms = A.gpuMs !== null && B2.gpuMs !== null;
+      bench.drift = { fps: +(B2.fps - A.fps).toFixed(1), ms: ms ? +(B2.gpuMs - A.gpuMs).toFixed(1) : null };
+      const sign = v => (v > 0 ? "+" : "") + v;
+      drift = `<div class="bDrift" id="benchDrift">DRIFT (the page's own noise): BASE first ${A.fps.toFixed(1)} fps${ms ? ` · frame done ${A.gpuMs} ms` : ""}, BASE again last ${B2.fps.toFixed(1)} fps${ms ? ` · ${B2.gpuMs} ms` : ""}: ` +
+        `${sign(bench.drift.fps)} fps${ms ? `, ${sign(bench.drift.ms)} ms` : ""} with nothing changed. A row that differs from BASE by less than this says nothing.</div>`;
+    } else if (a) drift = `<div class="bDrift" id="benchDrift">DRIFT unknown: the run stopped before BASE ran again.</div>`;
+  }
   const scr = `${screen.width}x${screen.height}`, vp = `${window.innerWidth}x${window.innerHeight}`;
   box.innerHTML =
     `<div class="bHead">Little Pilot bench · ${esc(date)}${bench.quick ? " · QUICK (harness)" : ""}</div>` +
     `<div class="bDev">GPU: ${esc(bench.gpu)} · devicePixelRatio ${window.devicePixelRatio} · screen ${scr} · view ${vp} · refresh ${bench.refreshHz || "?"} Hz · ${bench.cache ? esc(bench.cache) + " · " : ""}${mins} min</div>` +
     `<div class="bRule">Bars: mean fps of the scene drawn 1x · 2x · 4x a frame. Holds 60 = mean ≥ ${BENCH.holdFps} fps and p95 ≤ ${BENCH.holdP95} ms. ` +
     `GREEN: holds 60 at 2x (headroom) · AMBER: holds 60 at 1x only · RED: below 60 at 1x. Bar: green holds 60, amber ≥ ${BENCH.amberFps} fps, red below. ` +
-    `"Frame done" = ms from a frame's start until the GPU has finished it, at 1x (sampled every ${BQ.syncEvery} frames).</div>` +
+    `"Frame done" = ms from a frame's start until the GPU has finished it, at 1x (sampled every ${BQ.syncEvery} frames). ` +
+    `"Update" = the game's own step; "draw" = the render call on the CPU side (three.js and the GL commands), not the GPU's time. ` +
+    `Warmed up ${BQ.warmS} s before the first row and ${+BQ.rowWarmS.toFixed(2)} s before each.</div>` + drift +
     (bench.readyLate ? `<div class="bWarn">The world had not finished loading after ${BENCH.readyMaxS} s when the run started: the numbers may be low on draws.</div>` : "") +
     (bench.results.some(r => r.verdict === "CONTEXT LOST") ? `<div class="bWarn">CONTEXT LOST: the iPad dropped a WebGL context during that setting (memory); its numbers mean nothing.</div>` : "") +
     (bench.error ? `<div class="bErr">Error: ${esc(bench.error.split("\n")[0])}</div>` : "") +

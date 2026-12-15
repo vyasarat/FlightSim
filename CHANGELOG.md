@@ -10,35 +10,51 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v263 (2026-12-14): New York at dusk, behind `?look=new` only
+## v264 (2026-12-15): New York at dusk, behind `?look=new` only
 
-Nothing he will see: without `?look=new` the game draws as it did in v262. With it, the look is now held at dusk, ten
-minutes after sunset, and built from the parent's description of the place rather than a technique list
-(`cockpit/js/lookdusk.js`, `TUNE.dusk`). One afterglow band is shared by the sky, the sea's mirror, the buildings' glass
-and the haze, so they agree; the sun, its shadows and the stars are gone. Windows light by the floor in offices and by
-the room in homes, warm, cool white or television blue; roofs carry beacons, lamps, skylights and planting. The bridge
-is dressed with hung cables, stone courses, piers and a string of lamps; a ferry and a tug cross the harbour with dark
-wakes in the sea; every New York street has lamps, the traffic has head and tail glows, the signals' lit lamps glow
-larger, the runway has edge, centreline, threshold, approach and taxiway lamps and a lit apron; a small bloom pass
-(WebGL2, `TUNE.dusk.bloom`) makes lamps and windows glow. His vehicle is lifted by its own colours so it stands out
-at least as well as by day. Decided, and the parent's to reverse: the bridge's piers, arch and cables, the lamp posts
-and the two boats are drawn, not solid; under the param there is no day. Owed before it could ever be the default:
-the look's own checks still expect the old dusk (shadows, stars, two passes, a warm sunlit ground) and fail under it;
-nobody has run it on the iPad. The loop's pictures are made by `scripts/dusk/dusk_renders.js`.
+Nothing changes in his game: without `?look=new` it draws and plays as v263 did (the shared stream SAME, the pictures
+the same). With the switch, the look is held at dusk, ten minutes after sunset, built from the parent's description of
+the place (`cockpit/js/lookdusk.js`, `TUNE.dusk`). One afterglow band is shared by the sky, the sea's mirror, the
+buildings' glass and the haze, so they agree; the sun, its shadows and most stars are gone. Windows light by the floor
+in offices and by the room in homes; roofs carry beacons, lamps, skylights and planting. The bridge is dressed with
+hung cables, stone courses, piers and a string of lamps; a ferry and a tug cross the harbour; every New York street has
+lamps, the traffic has head and tail glows, the signals' lit lamps glow larger, the runway has its lamps and a lit
+apron. There is no bloom and no post-processing (`TUNE.dusk.bloom.on` is false). His vehicle is lifted by its own
+colours so it stands out at least as well as by day. **Its solids**: everything the dusk draws and nothing else had is
+in `solids.js`'s one registry (`lookdusksolids.js`): the bridges' courses, piers, arches, cables, hangers and truss,
+the apron's flood masts, every lamp post, the roofs' furniture, the ferry and the tug. The crash alarm sweeps thin rods
+(cables, hangers, masts, posts) along his path, beside v263's one walk of the registry. **With v263's merged draws**:
+the dusk hides small far things for the length of a draw and `perf.js` keeps a merged mesh's originals out of the draw;
+the two now share one draw without undoing each other (`dusk_checks`), and each view stays under 300 draws.
+**Its checks**: `dusk_checks` (signals, clones and rays, solids, the bench's hook, the draw budget), and `look_checks`,
+`lookcity_checks` and `lookmat_checks` judged under the dusk. **The bench**: on `?bench=1&look=new` the measuring page
+has a row for the new look at dusk over the river, and says so plainly when the address lacks `look=new`.
 
-**The dusk is solid (2026-12-15, still behind `?look=new`).** The parent's rule: everything he can see is solid or out
-of reach, registered the normal way. Everything the dusk drew and nothing else had now has records in `solids.js`'s one
-registry (`lookdusksolids.js`; 2,334 records in tiles that the registry skips when he is far): the bridges' stone
-courses, caps, piers, portals, arches, main cables, hangers and deck truss; the apron's flood masts; every lamp post
-(streets, embankment, sea wall, quay); the roofs' water tanks, pergolas, planters and fire escapes; and the ferry and
-the tug, whose boxes move with them. Two things were removed instead: the approach lights' piles in the water (the
-lights stay, as glows) and the fire escapes' drop ladders to the pavement. A lamp post stands off the carriageway and
-is thinner for the car than for aircraft, so a held finger drives every street and turns every corner with no bang.
-The crash alarm sweeps thin rods (cables, hangers, masts, posts) along his path, since they slip between its samples;
-after a bang the plane is put back clear of the cables. The signals' dark lenses are drawn again after a flight, and
-the cull hides things only while the picture is drawn (a clone of a hidden mesh shows; a Raycaster finds it).
-`window.lookDuskBench` gives the bench its dusk row on `?bench=1&look=new`. Without the param nothing is built,
-registered or changed (stream SAME).
+## v263 (2026-12-14): the same game for less work a frame, and a measuring page that can be trusted
+
+Nothing he will see: every picture is the same, pixel for pixel. The parent's bench on the real iPad said his game
+runs at about 51 frames a second, that pixels are nearly free and that the cost is the number of draws and the work
+the processor does each frame. So this release cuts both where the cut cannot be seen. A new file, `perf.js`, does
+it without touching a single builder. (1) Draws: an airfield, a bridge or a venue is hundreds of small boxes, one draw
+each; boxes that hang off the same parent, wear the same plain paint and have stood still for a second and a half are
+now drawn as one. The originals stay where they are for the walls, the bangs and everything that looks them up, and
+the moment the game touches one (a bang hides it, a door opens, a truck drives off) the merged draw is dropped before
+that frame is drawn. A frame at the New York airfield goes from 606 draws to 379, over the city 657 to 477, at street
+level in the car 694 to 499, on the approach 599 to 381, in the bench's climb 654 to 442 (the harbour view was 161 and
+is 158). An original is kept out of the draw by its layers object saying no while the scene is being drawn and at no
+other time, so a finger's ray still hits it (the helicopter's pick, the Mars drone's) and a copy of it (a dropped
+booster, a stage, a fairing half, the shuttle's boosters and tank) is drawn like any other thing; `perf_game_checks`
+flies those drops and makes those touches with the wins on and off. (2) The crash alarm asked all ten thousand solid things "is his path about to hit you?" five times a frame while he
+flew, the dearest thing in the frame besides drawing; it now asks once, and asks "are you anywhere near?" first. The
+answer is the same one. The logarithmic depth buffer stays on: without it the sea's foam band spreads over the sand and the
+runway's dashes under his seat change, so it cannot be called invisible (`evidence/perf/profile.md` has the list). The measuring page
+(`?bench=1`) now warms up for four seconds before it measures and for a second after each setting, runs BASE first
+and again last and states the drift between the two, shows the processor's time per row split into the game's update
+and the drawing, and has one row per win of this release with that win switched off, so before and after are on one
+page. A row for the new look at dusk over the river appears by itself once that look ships. New checks
+(`perf_checks`) draw six places with the wins on and off and compare the two frames pixel for pixel, ask the crash alarm
+and the walls both ways at 6,000 places, and pin the draw count
+of each place so it cannot creep back.
 
 ## v262 (2026-12-14): a second engine sits beside the game, switched off
 

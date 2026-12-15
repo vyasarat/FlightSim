@@ -152,6 +152,15 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   airfield). Every later draw of the lenses reads past the buffer and GL draws none. By day he reads the lamp by its
   halo, so nothing he needs is lost. The fix is the line `lights.js` already runs under the param, without the `if`; it
   changes pictures at a crossing (dark lenses appear on the heads), so the visual baseline moves.
+- v263 (perf.js; `evidence/perf/profile.md` has the numbers). Open: (a) the merged draws are untested under
+  `?look=new` and on the r187 engine (the switch is off; PERF is on in both). (b) The bench page: a run stopped in the
+  middle of the dusk row calls `undo()` but does not put the vehicle back. (c) Tried and left out: skipping the
+  matrices of things that did not move (the walk over 4,600 objects is the cost, not the arithmetic; a per-object
+  question cost what it saved). (d) Would save more, but each needs its own proof or changes a pixel: the art-painted
+  pieces (about 110 draws at an airfield; their shader reads the mesh's own origin, so merging needs the origin per
+  vertex), the race venues' pieces (race.js writes their layers every frame, so they never merge), a place index for
+  the solids registry, `homeArrowRadius` reading `offsetWidth` every frame, shadow casters, and log depth off (it is
+  NOT invisible on today's look: the sea's foam band, the runway dashes under the seat; needs look.js's two passes).
 
 - v261 review notes (law). The late shader question is asked only from cityUpdate (the full frame tail): during a
   bang, an ejection or the picker's hold a failed variant stays undrawn and solid until the frame resumes (he is in
@@ -406,6 +415,16 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 - Rivals drawn turned 35-50 degrees off the line for a third of a second at the green.
 - The world below is drawn in orbit and never seen; the toy track alone is 191 draw calls.
 
+- **v263 review notes (perf.js; none blocks, none seen in play).** (1) `flight.js` `update()` asks
+  `typeof PERF`: on a top-level `const` that throws for ever if perf.js's own start-up ever threw; make the ask
+  safe (a `window.PERF` set last, or a try). (2) `build()` in perf.js accepts two queued meshes whose geometries
+  were both swapped for a non-candidate before the build (signature ""), then throws once inside the scene hook:
+  reject an empty signature. (3) `geoVer` sums attribute versions, so a fresh attribute object at version 0 is
+  not seen; `verify()` does not recheck `matrixAutoUpdate` on originals. (4) The `drawing` flag is not
+  nest-safe: a render of the main scene from inside its own before-hook would draw originals twice; none exists,
+  no check would notice one being added. (5) Not exercised: the yacht pick with her parts batched, drops followed
+  to splashdown, the shuttle dock's "hide the world below" with the batch root, perf_game_checks on r187 and with
+  `?look=new`. (6) `evidence/perf/profile.md` is from f532478.
 - **v262 review notes (the engine switch; switched devices only, none blocks).** (1) `back()` in
   `cockpit/index.html` reloads the same address when the engine came from the key: with a `#fragment` that is no
   reload (one blank launch), and it leans on `removeItem` working. Make it always navigate to an address with

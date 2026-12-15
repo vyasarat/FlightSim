@@ -4432,6 +4432,15 @@ const TUNE = {
            dark: [0.62, 0.7, 0.55],
            glassCanyon: [0.45, 55, 0.5] },   // dark glass low in a street: the sky in it down to this share at the pavement, back to all of it this many m up; how bright a window opposite shows in it // a dark pane close up: the sky in it [at the sill, more at the head], how dark the sash's meeting rail   // glowNear: a near pane glows this share (it is a room now, not a lamp)
   },
+  // (v263) the frame's cheap wins (perf.js): nothing he sees changes. `batch`: still meshes on one parent with one plain
+  // material are drawn as one (after `stableFrames` renders without moving; at least `minBatch` of them; the meshes
+  // within `cell` metres of the first; at most `maxBuild` batches made per render; a batch the game disturbed re-forms
+  // after `cooldownFrames`; one whose parent has been out of the scene `awayFrames` renders is dropped); the originals
+  // stay where they are and say no to the draw alone. The scene is looked over `scanStep` objects a render. `seed`: the private
+  // stream its three.js objects draw. `warnOneWalk`: the crash warning's "structure ahead" asks the registry once for
+  // its five points, not five times (flight.js).
+  perf: { on: true, batch: true, warnOneWalk: true, cell: 1024, stableFrames: 90, minBatch: 2, maxBuild: 8, cooldownFrames: 600, awayFrames: 120, scanStep: 120, seed: 0x9E3779B1 },
+
   // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
   // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).
   look: {
