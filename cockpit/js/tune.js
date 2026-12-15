@@ -4349,8 +4349,8 @@ const TUNE = {
     // and tenements a fire escape standing `escapeOut` m off the front. Painted once with the dusk's light: `amb` on
     // every face, `warm` toward the afterglow, `cool` away from it, `up` toward the sky. `night`: its share at night.
     furn: { tankMax: 75, tankShare: 0.62, tank: 1.25, escapeShare: 0.6, escapeOut: 1.1, cornice: [0.5, 0.7], far: 1500, night: 0.4,
-            wood: 0xb07a52, woodLight: 0xc48e60, cap: 0x8a6e62, iron: 0x4a4c5a, escape: 0x6c6e84, stone: 0xb8a8a8, planter: 0x8a7868, leafA: 0x4f8a50, leafB: 0x6a9a4a,
-            amb: 0.36, warm: 0xff9a58, cool: 0x30407a, up: 0x5a4a8a },
+            wood: 0xb07a52, woodLight: 0xc48e60, cap: 0x6a5450, iron: 0x4a4c5a, escape: 0x6c6e84, stone: 0xb8a8a8, planter: 0x8a7868, leafA: 0x4f8a50, leafB: 0x6a9a4a,
+            amb: 0.36, warm: 0xff9a58, cool: 0x30407a, up: 0x3a3264 },
     // brick close up (the city's shader): a brick [long, high] m, the joint's share [across, up], each brick's tone
     // [floor, span], the mortar's tone
     brick: { size: [0.46, 0.17], joint: [0.05, 0.14], tone: [0.78, 0.44], mortar: 1.3 },
@@ -4383,7 +4383,8 @@ const TUNE = {
            inside: { home: [3.4, 4.2], office: [24, 12], back: 0.95, thing: 0.5, side: 0.85, floor: 0.58, ceiling: [0.85, 0.7], deep: 0.78,
                      curtains: 0.3, curtain: [0.72, 0.13], fold: 0.3, glowNear: 1.0, officeFloor: [1.15, -0.3] },
            eve: [0.62, 150],          // the windows come on: this share of them lit when the game opens, all of them this many seconds later
-           dark: [0.62, 0.7, 0.55] }, // a dark pane close up: the sky in it [at the sill, more at the head], how dark the sash's meeting rail   // glowNear: a near pane glows this share (it is a room now, not a lamp)
+           dark: [0.62, 0.7, 0.55],
+           glassCanyon: [0.45, 55, 0.5] },   // dark glass low in a street: the sky in it down to this share at the pavement, back to all of it this many m up; how bright a window opposite shows in it // a dark pane close up: the sky in it [at the sill, more at the head], how dark the sash's meeting rail   // glowNear: a near pane glows this share (it is a room now, not a lamp)
   },
   // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
   // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).

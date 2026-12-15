@@ -201,7 +201,12 @@ function lookDuskCityGLSL() {
   // close up a dark pane is not a flat card either: the sky in it is lighter toward its head, and a home's sash has a meeting rail
   float gv = fract( vLcP.y / 3.5 ), gNear = 1.0 - lcFar;
   sky *= mix( 1.0, ${f(W.dark[0])} + ${f(W.dark[1])} * smoothstep( 0.2, 0.9, gv ), gNear );
-  sky *= 1.0 - ${f(W.dark[2])} * gNear * step( lcSt, 1.5 ) * step( abs( gv - 0.56 ), 0.014 ); }`, LC_DUSK_WALL: `{
+  sky *= 1.0 - ${f(W.dark[2])} * gNear * step( lcSt, 1.5 ) * step( abs( gv - 0.56 ), 0.014 );
+  // glass down in the canyon mirrors the dark blocks across the street, not the sky: darker toward the pavement, and
+  // here and there the warm light of a window opposite
+  float gLow = 1.0 - smoothstep( 0.0, ${f(W.glassCanyon[1])}, vLcP.y );
+  sky *= mix( 1.0, ${f(W.glassCanyon[0])}, gLow );
+  sky += ${c(W.warm)} * ${f(W.glassCanyon[2])} * gLow * step( 0.86, fract( h * 41.3 ) ) * ( 1.0 - lcFar ); }`, LC_DUSK_WALL: `{
   float dW2 = smoothstep( 0.1, 0.4, artNight );
   col *= mix( 1.0, mix( ${f(W.canyon[0])}, 1.0, smoothstep( 0.0, ${f(W.canyon[1])}, vLcP.y ) ), dW2 * ( 1.0 - lcGlass ) );
   totalEmissiveRadiance += ${c(W.spill)} * col * exp( -max( vLcP.y, 0.0 ) / ${f(W.spillH)} ) * dW2 * ( 1.0 - lcGlass );
