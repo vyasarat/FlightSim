@@ -4358,6 +4358,11 @@ const TUNE = {
     brick: { size: [0.46, 0.17], joint: [0.05, 0.14], tone: [0.78, 0.44], mortar: 1.3 },
     crown: { from: 100, over: 70, col: 0xffa860, k: 0.7 },   // a tall tower's stone above `from` m is floodlit, fully `over` m higher
     signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
+    // the land falls into dusk (lookDuskFall): each kind's colour goes this share of the way to `col` at its own
+    // lightness times `gain` (the runway's paint and every lamp are unlit materials: they never ask)
+    fall: { col: 0x4c5290, gain: 3.0, ground: 0.75, trees: 0.8, houses: 0.6, airfield: 0.75,
+            // the terminal's lit windows: one every `every` m for `half` m either way along its glass (x from the runway's line, y), `dark` of them unlit, a share cool; the tower's cab
+            windows: { x: 210, y: 8, half: 105, every: 9, dark: 0.3, coolShare: 0.12, warm: 0xffcf8a, cool: 0xa8c8ff, size: 3.4, cab: 0xd8ffe8, cabSize: 6 } },
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
     veh: { lift: 0.62 },

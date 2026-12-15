@@ -72,6 +72,12 @@ if (LOOK.isNew) {
   C.fog_pars_vertex += "\n#ifdef USE_FOG\n  varying vec2 lkFogDir;\n#endif\n";
   C.fog_vertex += "\n#ifdef USE_FOG\n  lkFogDir = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xz;\n#endif\n";
   C.fog_pars_fragment += "\n#ifdef USE_FOG\n  varying vec2 lkFogDir;\n" + LK_ATMO_GLSL + "\n#endif\n#ifndef LK_FOG_CAP\n#define LK_FOG_CAP 1.0\n#endif\n";   // LK_FOG_CAP: a material's own most haze (the city's buildings: a far skyline is a shape in the haze, never gone)
+  // THE LAND FALLS INTO DUSK (TUNE.dusk.fall; the parent, 2026-12-14: "fields, trees and the airfield should fall into
+  // dusk with everything else: dark, cool"). A material that asks (LK_DUSK_FALL: the ground, the trees, the towns'
+  // houses, the airfields' buildings -- lookDuskFall) loses its day colour to a dark cool one of the same lightness,
+  // before the haze. Never his vehicle, a road, a runway, a lamp or a signal: none of them asks.
+  { const K = TUNE.dusk.fall, k = new THREE.Color(K.col);
+    C.fog_fragment = `#ifdef LK_DUSK_FALL\n  gl_FragColor.rgb = mix( gl_FragColor.rgb, dot( gl_FragColor.rgb, vec3( 0.3, 0.5, 0.2 ) ) * vec3( ${f(k.r)}, ${f(k.g)}, ${f(k.b)} ) * ${f(K.gain)}, lkAtmo.z * LK_DUSK_FALL );\n#endif\n` + C.fog_fragment; }
   C.fog_fragment = C.fog_fragment.replace("fogColor, fogFactor", `lkGlow( fogColor, lkFogDir, ${f(TUNE.dusk.fog.h)}, ${f(TUNE.dusk.fog.warm)} ), fogFactor * LK_FOG_CAP`);
   for (const k of Object.keys(THREE.ShaderLib)) { const U = THREE.ShaderLib[k].uniforms; if (U && U.fogColor) U.lkAtmo = lookAtmo.u; }
   THREE.UniformsLib.fog.lkAtmo = lookAtmo.u;
@@ -474,6 +480,37 @@ function lookDuskBlob() {
   const r = Math.max(K.rMin, B.half) * K.scale * (1 + Math.min(h, K.fade) * K.grow);
   B.m.scale.set(r * 2, r * 2, 1);
   B.m.material.uniforms.uOp.value = lerp(K.op[0], K.op[1], clamp(h / K.fade, 0, 1));
+}
+
+// 6d. WHAT FALLS INTO DUSK (see the fog chunk above): tagged once, when the world is built.
+function lookDuskFall() {
+  const K = TUNE.dusk.fall, f = v => (+v).toFixed(3);
+  const tag = (m, k) => { if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || !m.fog || (m.defines && m.defines.LK_DUSK_FALL)) return; m.defines = m.defines || {}; m.defines.LK_DUSK_FALL = f(k); m.needsUpdate = true; };
+  if (typeof terrainMat !== "undefined") tag(terrainMat, K.ground);
+  if (typeof trunkInst !== "undefined") tag(trunkInst.material, K.trees);
+  if (typeof canopyInst !== "undefined") tag(canopyInst.material, K.trees);
+  if (typeof buildingInst !== "undefined") tag(buildingInst.material, K.houses);
+  if (typeof airports !== "undefined") for (const a of airports) {
+    const g = a.beacon && a.beacon.parent;
+    if (!g) continue;
+    // a few lit windows: along the terminal's glass on the runway's side, and the tower's cab (lights only, one Points)
+    const W = K.windows, pts = [], sgn = a.m;
+    for (let z = -W.half, i = 0; z <= W.half; z += W.every, i++) {
+      const h = Math.sin(i * 12.9898 + a.idx * 7.1) * 43758.5453, r = h - Math.floor(h);
+      if (r < W.dark) continue;
+      pts.push([sgn * W.x, W.y, z, r > 1 - W.coolShare ? W.cool : W.warm, W.size]);
+    }
+    pts.push([sgn * 150, 45, 260, W.cab, W.cabSize]);
+    lookDuskGlows(g, pts);
+    g.traverse(o => {
+      if (!o.isMesh || a.runwayLights.indexOf(o) >= 0) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m || m === (typeof scRunwayAsphalt !== "undefined" ? scRunwayAsphalt : null)) continue;
+        if (m.emissive && m.emissive.getHex() !== 0) continue;                      // a lit thing stays lit
+        tag(m, K.airfield);
+      }
+    });
+  }
 }
 
 // 7. THE BRIDGES. New York's two suspension bridges keep every solid they have (the towers' legs, the portal beam, the
@@ -1046,7 +1083,8 @@ function lookDuskFrame() {
   if (S.built && !S.cityLamps && typeof streets !== "undefined" && streets.cities && streets.cities.ny && streets.cities.ny.roads && streets.cities.ny.roads.length
       && (typeof lookCity === "undefined" || lookCity.state !== "loading")) {
     S.cityLamps = true;
-    vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); lookDuskLandLamps(); if (typeof cities !== "undefined" && cities.ny && cities.ny.ready && cities.ny.base) { lookDuskRoofs(cities.ny); lookDuskFurniture(cities.ny); } });
+    vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); lookDuskLandLamps(); if (typeof cities !== "undefined" && cities.ny && cities.ny.ready && cities.ny.base) { lookDuskRoofs(cities.ny); lookDuskFurniture(cities.ny); }
+    lookDuskFall(); });
   }
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = lw;
