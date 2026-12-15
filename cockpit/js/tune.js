@@ -4279,7 +4279,7 @@ const TUNE = {
     // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
     // (`mirror`: at dusk the sea mirrors at least this much of the sky whatever the angle: a sheet of the sky's own colour)
     // (`squeeze`: the mirrored height pulled toward the horizon: the ripple's tilt still finds the band)
-    water: { deep: 0x1b1f4a, shallow: 0x3a4a78, ripple: 0.4, mirror: 0.62, squeeze: 0.36 },
+    water: { deep: 0x2a2050, shallow: 0x3a4a78, ripple: 0.3, mirror: 0.7, squeeze: 0.25 },
     // the lamps (lookDuskGlows): no smaller on the screen than minPx, no bigger than maxPx
     glow: { minPx: 4, maxPx: 90, streetFar: [70, 240, 0.8, 14] },   // streetFar: a street-level lamp seen from within [3] m above it (none of this from 3x that) gives up [2] of its light between [0] and [1] m away
     // the city's street lamps: the glow at the lamp's head (colour, size in m, height) and the pool at its foot
@@ -4371,7 +4371,7 @@ const TUNE = {
             windows: { x: 210, y: 8, half: 105, every: 9, dark: 0.3, coolShare: 0.12, warm: 0xffcf8a, cool: 0xa8c8ff, size: 5.0, cab: 0xd8ffe8, cabSize: 6 } },
     ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
     oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
-    veh: { lift: 0.74 },
+    veh: { lift: 0.84 },
     // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his
     // vehicle's own (at least rMin) times `scale`, growing by `grow` a metre of height up to `fade` m; its darkness
     // from op[0] on the ground to op[1] at `fade` m
