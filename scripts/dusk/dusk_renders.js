@@ -25,7 +25,7 @@ const OUT = path.resolve(arg("out", path.join(ROOT, "evidence", "dusk", "wip")))
 const PORT = 8197, GL = arg("gl", "metal");
 const VIEWS = arg("views", "river,canyon,roofs,approach,street").split(",");
 const SIDES = arg("sides", "today,new").split(",");
-const W = 1024, H = 768, DRAWS = 16;
+const W = +arg("w", 1024), H = +arg("h", 768), DRAWS = 16;   // --w=820 --h=1180: the iPad upright; --night=1: the look's night
 
 // in the page: put him there, settle his chase camera
 function duskView(view) {
@@ -60,7 +60,7 @@ function duskSettle() {
   const st = window.__lp.state;
   if (typeof waterClock !== "undefined") waterClock = 40;   // the sea, and the look's boats on it, at the same moment in every picture
   if (typeof LOOK !== "undefined" && LOOK.isNew) {
-    st.nightF = typeof lookDuskF === "function" ? lookDuskF() : 0.5; st.rainF = 0; st.snowF = 0;
+    st.nightF = window.__duskNight ? 1 : typeof lookDuskF === "function" ? lookDuskF() : 0.5; st.rainF = 0; st.snowF = 0;
     if (typeof lookAtmo !== "undefined" && lookAtmo) lookAtmo.frame = Math.max(lookAtmo.frame, 60 * 120);   // two minutes into the evening: most of the windows are on
     stars.material.opacity = Math.max(st.spaceF, lookDuskStars(st.nightF));
     updateSky(0); updateLightMood(10, st.nightF, SKY_MOODS[st.sky]); updateSky(0); updateAtmosphere(0); updateSunRig();
@@ -121,6 +121,7 @@ async function side(browser, name, views, rows) {
     let r;
     try {
       const s = await pg.evaluate(v => duskView(v), view);
+      await pg.evaluate(n => { window.__duskNight = n; }, arg("night", "") === "1");
       await pg.evaluate(() => duskSettle());
       if (process.argv.includes("--breakdown")) await pg.evaluate(() => { window.__duskBreak = true; });
       r = await pg.evaluate(([d, v]) => duskMeasure(d, v), [DRAWS, view]);

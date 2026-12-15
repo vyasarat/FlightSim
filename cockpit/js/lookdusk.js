@@ -920,6 +920,9 @@ function lookDuskBloomDraw(rt) {
 // (from lookRender, once per drawn frame, before anything is drawn)
 function lookDuskFrame() {
   const S = lookAtmo, w = S.w;
+  // THE LAMPS STAY ON THROUGH THE NIGHT (lw): `w` is the dusk alone (the haze, the afterglow: gone by night); a lamp
+  // lit at dusk is lit until morning. Not in space, not in dad mode's own sky.
+  const lw = TUNE.dusk.on && !(typeof dadEnv === "function" && dadEnv()) ? clamp((state.nightF || 0) * 2, 0, 1) * (1 - clamp((state.spaceF || 0) * 3, 0, 1)) : 0;
   if (!S.built && TUNE.dusk.on && typeof airports !== "undefined" && airports.length && typeof glowTex !== "undefined") {
     S.built = true;
     vkQuiet(0, () => { lookDuskRunways(); lookDuskBridges(); lookDuskBoats(); });
@@ -931,20 +934,20 @@ function lookDuskFrame() {
     vkQuiet(0, () => { lookDuskStreetLamps(streets.cities.ny.roads); lookDuskLandLamps(); if (typeof cities !== "undefined" && cities.ny && cities.ny.ready && cities.ny.base) { lookDuskRoofs(cities.ny); lookDuskFurniture(cities.ny); } });
   }
   if (S.glowMat) {
-    S.glowMat.uniforms.uAmt.value = w;
+    S.glowMat.uniforms.uAmt.value = lw;
     S.glowMat.uniforms.uScale.value = renderer.domElement.height * 0.5 / Math.tan(camera.fov * 0.5 * DEG);
-    for (const g of S.glows) if (g !== S.boatGlow) g.visible = w > 0.02;
+    for (const g of S.glows) if (g !== S.boatGlow) g.visible = lw > 0.02;
   }
   // the city's own (its posts and lamps) are drawn only from within their distance of it: the runway's views do not pay for them
-  for (const [o, sph, far] of S.near) o.visible = (o.isPoints ? w > 0.02 : true) && camera.position.distanceTo(sph.center) < sph.radius + far;
+  for (const [o, sph, far] of S.near) o.visible = (o.isPoints ? lw > 0.02 : true) && camera.position.distanceTo(sph.center) < sph.radius + far;
   if (S.furn) S.furn.m.material.color.setScalar(lerp(TUNE.dusk.furn.night, 1, w));
   S.frame++;
   lookDuskRoofsStep();
-  lookDuskBoatsStep(w);
-  lookDuskTrafficStep(w);
-  lookDuskBridgeCarsStep(w);
+  lookDuskBoatsStep(lw);
+  lookDuskTrafficStep(lw);
+  lookDuskBridgeCarsStep(lw);
   lookDuskVehicle(TUNE.dusk.on ? clamp((state.nightF || 0) * 2, 0, 1) : 0);   // his vehicle's lift holds from the dusk on through the night
-  if (typeof windowMat !== "undefined" && w > 0.02) windowMat.opacity = Math.max(windowMat.opacity, w * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
+  if (typeof windowMat !== "undefined" && lw > 0.02) windowMat.opacity = Math.max(windowMat.opacity, lw * TUNE.dusk.oldWindows);   // the landmarks' own lit windows (landmarks.js windowInst), fully on at dusk
   // no stars ten minutes after sunset: not drawn. Only this hides them and only this shows them again: anyone else's
   // `visible` (a check's, space's) is left alone
   if (typeof stars !== "undefined") {
@@ -952,8 +955,8 @@ function lookDuskFrame() {
     if (none && !S.starsHid && stars.visible) { stars.visible = false; S.starsHid = true; }
     else if (!none && S.starsHid) { stars.visible = true; S.starsHid = false; }
   }
-  if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(w);
+  if (typeof scRunwayAsphalt !== "undefined") scRunwayAsphalt.emissive.setHex(TUNE.dusk.runway.lift).multiplyScalar(lw);
   // the signals' own glows (lights.js): bigger at dusk, so the lit lamp is the brightest saturated thing at a crossing
-  if (typeof lights !== "undefined" && lights.glows) for (const k in lights.glows) lights.glows[k].material.size = TUNE.lights.glow * lerp(1, TUNE.dusk.signalGlow, w);
-  if (typeof terrainMat !== "undefined") terrainMat.color.setHex(0xffffff).lerp(S.c.setHex(TUNE.dusk.ground), w);   // the land at dusk loses its green
+  if (typeof lights !== "undefined" && lights.glows) for (const k in lights.glows) lights.glows[k].material.size = TUNE.lights.glow * lerp(1, TUNE.dusk.signalGlow, lw);
+  if (typeof terrainMat !== "undefined") terrainMat.color.setHex(0xffffff).lerp(S.c.setHex(TUNE.dusk.ground), lw);   // the land at dusk loses its green
 }
