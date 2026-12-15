@@ -4370,7 +4370,7 @@ const TUNE = {
     // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his
     // vehicle's own (at least rMin) times `scale`, growing by `grow` a metre of height up to `fade` m; its darkness
     // from op[0] on the ground to op[1] at `fade` m
-    blob: { on: true, lift: 0.3, wheels: 0.8, rMin: 3, scale: 1.25, grow: 0.012, fade: 160, op: [0.96, 0.62] },
+    blob: { on: true, solids: true, under: 0.6, lift: 0.3, wheels: 0.8, rMin: 3, scale: 1.25, grow: 0.012, fade: 160, op: [0.96, 0.62] },
     // his own lamps (lookDuskHisLamps): a plane's navigation lights (red left, green right, white tail; `wingY`: how far
     // up its box the wingtips are); a car's headlamps, their pool `throw` m ahead, its tail lamps (colour, size in m)
     his: { nav: { port: 0xff3028, star: 0x30ff70, tail: 0xffffff, tailSize: 0, size: 1.0, wingY: 0.5 },

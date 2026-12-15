@@ -452,6 +452,18 @@ function lookDuskHisLamps(lw) {
 //     is not drawn, so under the param his vehicle -- any vehicle -- throws a soft dark disc straight down onto the
 //     ground or the sea beneath it, laid along the slope: one mesh, one draw. It is small and dark when he is low and
 //     wider and fainter as he climbs, and it meets him when he touches down. Not in space, not in dad mode's sky.
+// what is straight under a point, below `yMax`: the top of the highest solid there (solids.js: a roof, a bridge's deck,
+// a parked car), or `g` (the ground, street or sea) if there is none. Plain and turned boxes; a ramp or a capsule is not asked.
+function lookDuskTop(x, z, g, yMax) {
+  let top = g;
+  forEachSolid(b => {
+    if (b.cap || b.ramp || b.y1 <= top || b.y1 >= yMax || isSolidHidden(b)) return;
+    if (b.o3) { if (!solidTestBox3(b.o3, x, b.y1 - 0.25, z, 0.3)) return; }
+    else if (x < b.x - b.hw || x > b.x + b.hw || z < b.z - b.hd || z > b.z + b.hd) return;
+    top = b.y1;
+  }, x, z, 1);
+  return top;
+}
 function lookDuskBlob() {
   const S = lookAtmo, K = TUNE.dusk.blob, m = typeof vehicleModel !== "undefined" ? vehicleModel : null;
   if (!S.blob) {
@@ -460,7 +472,7 @@ function lookDuskBlob() {
         uniforms: { uOp: { value: 0 } },
         vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
         fragmentShader: "uniform float uOp; varying vec2 vUv; void main() { float d = length( vUv - 0.5 ) * 2.0; gl_FragColor = vec4( 0.015, 0.01, 0.04, ( 1.0 - smoothstep( 0.5, 1.0, d ) ) * uOp ); }",
-        transparent: true, depthWrite: false, fog: false, toneMapped: false });
+        transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });   // (the offset: a slope's own curve never cuts the disc)
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
       mesh.renderOrder = 50; mesh.frustumCulled = false; mesh.userData.lookDusk = true;   // (after the sea and the streets, which are drawn late and would paint over it)
       scene.add(mesh);
@@ -475,8 +487,11 @@ function lookDuskBlob() {
   let g = wet ? sea : land;
   const road = !wet && typeof stSurfaceAt === "function" ? stSurfaceAt(x, z) : null;   // a city street lies a little over the ground
   if (road !== null && road !== undefined && road > g && road < state.y + 1) g = road;
+  // a roof, a deck: the shadow lies on the solid straight under him, where the game's own solids know one
+  const top = K.solids ? lookDuskTop(x, z, g, state.y + K.under) : g, flat = top > g;
+  g = top;
   const h = Math.max(0, state.y - g - K.wheels), e = 3;
-  if (wet) B.n.set(0, 1, 0); else B.n.set(terrainEff(x - e, z) - terrainEff(x + e, z), 2 * e, terrainEff(x, z - e) - terrainEff(x, z + e)).normalize();
+  if (wet || flat) B.n.set(0, 1, 0); else B.n.set(terrainEff(x - e, z) - terrainEff(x + e, z), 2 * e, terrainEff(x, z - e) - terrainEff(x, z + e)).normalize();
   B.m.position.set(x, g + K.lift, z);
   B.m.quaternion.setFromUnitVectors(B.z, B.n);
   if (B.model !== m || B.key !== state.vehicle) {   // his model's own footprint, measured once per vehicle

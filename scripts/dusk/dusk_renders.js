@@ -52,6 +52,30 @@ function duskView(view) {
   else if (view === "roofs") fly(-470, 150, 4640, 0.25, -4, 90);
   else if (view === "approach") s = lookScene("approach", 330);
   else if (view === "approachLow") s = lookScene("approach", 60);   // the same approach, 60 m out and low: where he judges his height by his shadow
+  else if (view === "runwayLow") { const ap = AIRPORTS[0]; fly(0, ap.elev + (window.__duskAlt || 5), ap.cz + 420, 0, 0, 90); }   // the last seconds of a landing: over the asphalt, a few m up
+  else if (view === "slope" || view === "deck") {
+    // slope: the steepest open land (to 0.3) within 1.5 km of the airport, 7 m over it; deck: the first solid top 6 to 80 m over the sea ahead of the river view, 7 m over it
+    let best = null;
+    if (view === "slope") {
+      const ap = AIRPORTS[0];
+      for (let x = -1500; x <= 1500; x += 60) for (let z = ap.cz - 1500; z <= ap.cz + 1500; z += 60) {
+        const h = terrainEff(x, z); if (h < seaLevelAt(x, z) + 6) continue;
+        const sl = Math.hypot(terrainEff(x + 10, z) - terrainEff(x - 10, z), terrainEff(x, z + 10) - terrainEff(x, z - 10)) / 20;
+        if (sl > 0.3 || (best && sl <= best.sl)) continue;
+        if (solidCol(x, z, h - 1, h + 30, 30, SOLID.ALL)) continue;
+        best = { x, z, y: h + 7, sl: +sl.toFixed(2), hd: Math.atan2(-(terrainEff(x, z + 10) - terrainEff(x, z - 10)), terrainEff(x + 10, z) - terrainEff(x - 10, z)) };   // along the contour
+      }
+    } else {
+      for (let z = 4800; z > 3400 && !best; z -= 4) for (const x of [-560, -500, -620, -440, -680]) {
+        const sea = seaLevelAt(x, z); if (terrainEff(x, z) >= sea) continue;
+        let top = sea; forEachSolid(b => { if (b.cap || b.ramp || b.o3 || x < b.x - b.hw || x > b.x + b.hw || z < b.z - b.hd || z > b.z + b.hd) return; if (b.y1 > top && b.y1 < sea + 80 && b.y1 - b.y0 < 12) top = b.y1; }, x, z, 1);
+        if (top > sea + 6) { best = { x, z, y: top + 7, top: +(top - sea).toFixed(1), hd: 0 }; break; }
+      }
+    }
+    if (!best) return { ok: false, err: "no " + view + " found" };
+    fly(best.x, best.y, best.z, best.hd, 0, 90);
+    s = { ok: true, found: best };
+  }
   else if (view === "street") s = lcScene("corner", null, 1);
   else if (view === "seat") { s = lcScene("corner", null, 1); L.api.setView(false); pump(40); }   // the same crossing from the driving seat
   if (typeof cityUpdate === "function") cityUpdate(1);
@@ -194,7 +218,7 @@ async function side(browser, name, views, rows) {
       await pg.evaluate(() => duskSettle());
       if (process.argv.includes("--breakdown")) await pg.evaluate(() => { window.__duskBreak = true; });
       r = await pg.evaluate(([d, v]) => duskMeasure(d, v), [DRAWS, view]);
-      r.at = s.at; r.cam = s.cam;
+      r.at = s.at; r.cam = s.cam; if (s.found) r.found = s.found;
       try { r.shadow = await pg.evaluate(() => duskShadow()); } catch (e) { r.shadow = String(e.message).slice(0, 120); }
       if (arg("eval", "")) console.log("EVAL " + view + "-" + name + ": " + JSON.stringify(await pg.evaluate(arg("eval", ""))));
     } catch (e) { r = { err: String(e.message).slice(0, 400) }; }
