@@ -224,7 +224,7 @@ async function open(newPage, w, h) {
   await r.page.evaluate(() => window.__lp.api.skipScreens());
   await r.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await r.page.waitForFunction(() => typeof lookCity === "undefined" || lookCity.state === "off" || (lookCityUpdate(), lookCity.state !== "loading"), null, { timeout: 120000 });
-  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo, dkCullPlace, dkBlob, dkTable, dkPosts].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
+  await r.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LK.lookPlane, LK.lookPts, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskMeasure, dkPump, dkCulled, dkSignals, dkCullHidden, dkBench, dkTwo, dkCullPlace, dkBlob, dkTable, dkPosts, dkBlendFly, dkPlaceView].concat(module.exports.pageFns || []).map(f => f.toString()).join("\n") });
   return r;
 }
 
@@ -234,12 +234,15 @@ const PX40_MAX = 1500;     // pixels differing by more than 40 between the merge
 const PX40_SAME = 100;     // the same with the cull off: a batch under the dusk's materials is its originals (measured: 0 in nine of the ten, 30 in the canyon upright, in one small patch: `box` in the detail)
 const BATCHES_MIN = 60;    // batches standing at each view once settled (measured: 189 at the river; with the two hiders undoing each other, 24)
 async function dk6({ newPage, check, beat }) {
-  for (const [w, h] of [[1024, 768], [820, 1180]]) {
+  // (v265) the fast tier: the river and the street, landscape -- the two hiders meet in every view the same way (one
+  // list, one stand-in); the nightly asks all five views both ways
+  const fast = fastSkip("dusk_checks", "DK6 at the canyon, the roofs and the approach, and all five views upright (the fast tier: the river and the street, landscape)", "the cull and perf.js's batches meet through one stand-in and one list whatever the view; two views stand for the five per change");
+  for (const [w, h] of fast ? [[1024, 768]] : [[1024, 768], [820, 1180]]) {
     const r = await open(newPage, w, h), all = [];
-    for (const v of TWO_VIEWS) all.push(await r.page.evaluate(v => dkTwo(v), v));
+    for (const v of fast ? ["river", "street"] : TWO_VIEWS) all.push(await r.page.evaluate(v => dkTwo(v), v));
     const tag = `(${w}x${h})`, clean = c => c.orphan === 0 && c.cullLeft === 0 && c.lost === 0 && c.odd === 0;
     const brief = all.map(o => J(o)).join("\n      ");
-    check(`DK6 ${tag}: the cull and the merged draws meet -- in the five views there are batches, and originals of batches that the cull also holds too small to draw`,
+    check(`DK6 ${tag}: the cull and the merged draws meet -- in the ${fast ? "two" : "five"} views there are batches, and originals of batches that the cull also holds too small to draw`,
       all.every(o => o.batches >= BATCHES_MIN) && all.every(o => o.both > 0), brief);
     check(`DK6 ${tag}: neither undoes the other -- at least ${BATCHES_MIN} batches stand at each view and six drawn frames leave them standing (at most two dissolved, the game's own doing), and afterwards every object's layers is its own: no batch's stand-in on a mesh no batch holds (it would never be drawn again), none of the cull's left behind (its shared stand-in takes no write: its mask reads 0 whatever is written to it), every original of a batch with its stand-in; the same with the merging off and on again`,
       all.every(o => o.sharedMask === 0 && o.sharedTest === false && o.batches >= BATCHES_MIN && o.dissolved <= 2 && o.batchesAfter >= o.batches - 2 && clean(o.census) && clean(o.censusOff) && clean(o.censusEnd) && o.frameErrors === 0), all.map(o => J({ view: o.view, batches: o.batches, dissolved: o.dissolved, gone: o.gone, census: o.census, off: o.censusOff, end: o.censusEnd })).join(" "));
@@ -294,7 +297,8 @@ function dkTable(view, blends) {
 }
 async function dk8({ newPage, check, beat, blends, sizes }) {
   const BL = blends || [1], T = {};
-  for (const [w, h] of sizes || [[1024, 768], [820, 1180]]) {
+  const fast = !sizes && fastSkip("dusk_checks", "DK8, the signals table, upright (the fast tier measures it landscape)", "the lamps and their discs are the same objects either way; the upright picture is taller, never tighter");
+  for (const [w, h] of sizes || (fast ? [[1024, 768]] : [[1024, 768], [820, 1180]])) {
     const tag = w + "x" + h; T[tag] = {};
     const d = await newPage(w, h);
     await d.page.evaluate(() => window.__lp.api.skipScreens());
@@ -322,6 +326,112 @@ async function dk8({ newPage, check, beat, blends, sizes }) {
     beat("DK8 " + tag);
   }
   console.log("INFO  DK8 table [contrast, pure-colour pixels, lit pixels]: " + JSON.stringify(T));
+}
+// ---- DK10 (v265): THE LIGHT IS A FUNCTION OF WHERE HE IS. The parent: "New York is always at dusk; California stays as
+// sunny as it is today; London keeps its current light for now ... The change of light between places must be gradual
+// as he travels, never a snap." A straight flight from California to New York at FLY_V m/s, every frame his game's
+// own: the time of day never goes back, and from one frame to the next no colour of the sky or the fog, no light's
+// strength, no share of the dusk moves by more than STEP_MAX; the same flown back, and to and fro across each edge of
+// the blend. No program is compiled again for it (the third leg, over ground already seen: not one material's version
+// moves, the sun's castShadow is never switched). Put somewhere (the picker, a relaunch) the light is that place's at once.
+const FLY_V = 150, STEP_MAX = 0.012;
+function dkBlendFly() {
+  const L = window.__lp, st = L.state, P = TUNE.dusk.place.z, out = { legs: [] };
+  L.api.skipScreens(); L.api.setVehicle("prop"); L.api.setView(true); L.api.spawnAt(0, 0); st.spaceF = 0; dkPump(5);
+  L.api.setThrottle(true); L.api.clearStick();
+  const put = z => { st.phase = "AIRBORNE"; st.x = 620; st.y = 420; st.z = z; st.heading = Math.PI; st.pitch = 0; st.roll = 0; st.bank = 0; st.speed = TUNE.cruiseSpeed; st.exploding = false; };
+  const read = () => {
+    const f = scene.fog, s = sunLight, h = hemiLight, U = skyUniforms, v = [st.nightF, lookAtmo.u.value[2], lookAtmo.u2.value[0], s.intensity / 3, h.intensity / 3, f.near / 20000, f.far / 20000, sunDir.y,
+      f.color.r, f.color.g, f.color.b, s.color.r, s.color.g, s.color.b, h.color.r, h.color.g, h.color.b, U.topColor.value.r, U.topColor.value.g, U.topColor.value.b, U.horizonColor.value.r, U.horizonColor.value.g, U.horizonColor.value.b];
+    return v;
+  };
+  const NAMES = ["nightF", "dusk share", "shadow gone", "sun", "hemi", "fog near", "fog far", "sun height", "fog r", "fog g", "fog b", "sun r", "sun g", "sun b", "sky light r", "sky light g", "sky light b", "top r", "top g", "top b", "horizon r", "horizon g", "horizon b"];
+  const vers = () => { const m = new Map(); scene.traverse(o => { if (o.material) for (const x of [].concat(o.material)) if (x) m.set(x, x.version); }); return m; };
+  const leg = (name, z0, z1, drawEvery) => {
+    const step = FLY_V / 60 * Math.sign(z1 - z0), r = { name, frames: 0, max: 0, what: null, up: 0, down: 0, cast: new Set(), auto: new Set() };
+    L.noRender = true; put(z0); dkPump(90);   // (he is put there: the place's light at once, and its eases settled)
+    const before = vers(); let last = read(), n0 = last[0];
+    for (let z = z0; (z1 - z) * step > 0; z += step) {
+      put(z); dkPump(1);
+      if (drawEvery && r.frames % drawEvery === 0) lookDrawRead();
+      const now = read();
+      for (let i = 0; i < now.length; i++) { const d = Math.abs(now[i] - last[i]); if (d > r.max) { r.max = d; r.what = NAMES[i] + " at z " + Math.round(z); } }
+      if (now[0] - last[0] > 1e-9) r.up++; else if (now[0] - last[0] < -1e-9) r.down++;
+      last = now; r.frames++; r.cast.add(sunLight.castShadow); r.auto.add(renderer.shadowMap.enabled);
+    }
+    let moved = 0; for (const [m, v] of vers()) if (before.has(m) && before.get(m) !== v) moved++;
+    r.back = Math.min(r.up, r.down);   // (frames the time of day went against its own way on this leg)
+    r.recompiled = moved; r.cast = [...r.cast]; r.enabled = [...r.auto]; delete r.auto; r.max = +r.max.toFixed(5); r.from = +n0.toFixed(3); r.to = +last[0].toFixed(3);
+    out.legs.push(r); return r;
+  };
+  const A = P[0] - 500, B = P[1] + 500;
+  leg("California to New York", A, B, 40);
+  leg("New York back to California", B, A, 40);
+  leg("California to New York again", A, B, 40);
+  // to and fro across each edge of the blend, and of New York's far side
+  for (const e of [P[0], P[1], P[2], P[3]]) { leg("out over the edge at z " + e, e - 60, e + 60, 0); leg("back over the edge at z " + e + " (back)", e + 60, e - 60, 0); }
+  // put somewhere: that place's light at once
+  put(-TUNE.routeLength / 2); dkPump(2); out.cutCA = +st.nightF.toFixed(3);
+  put(4800); dkPump(2); out.cutNY = +st.nightF.toFixed(3);
+  put(TUNE.london.airport.cz); dkPump(2); out.cutLondon = +st.nightF.toFixed(3);
+  out.duskF = TUNE.dusk.f; out.shadowFade = lookAtmo.shadowFade; out.programs = renderer.info.programs.length;
+  out.frameErrors = L.frameErrors || 0;
+  return out;
+}
+// a place's picture as a 64 x 48 grid of mean colours, its draw calls, and what light it is drawn in
+function dkPlaceView(x, y, z, heading, pitch) {
+  const L = window.__lp, st = L.state;
+  window.__lookCam = null; L.noRender = true;
+  L.api.skipScreens(); L.api.setVehicle("prop"); L.api.setView(true); L.api.spawnAt(0, 0); st.spaceF = 0; dkPump(5);
+  L.api.setThrottle(true); L.api.clearStick();
+  const fx = -Math.sin(heading), fz = -Math.cos(heading);
+  for (let i = 90; i >= 0; i--) { st.phase = "AIRBORNE"; st.x = x - fx * i * 0.9; st.y = y; st.z = z - fz * i * 0.9; st.heading = heading; st.pitch = pitch || 0; st.roll = 0; st.speed = TUNE.cruiseSpeed; st.exploding = false; dkPump(1); }
+  if (typeof cityUpdate === "function") cityUpdate(1);
+  duskSettle();
+  const info = renderer.info; info.autoReset = false; info.reset(); const A = lookDrawRead(); const calls = info.render.calls; info.autoReset = true;
+  const GW = 64, GH = 48, g = new Array(GW * GH * 3).fill(0), cw = A.W / GW, ch = A.H / GH, cnt = new Array(GW * GH).fill(0);
+  for (let yy = 0; yy < A.H; yy += 2) for (let xx = 0; xx < A.W; xx += 2) { const c = Math.min(GH - 1, Math.floor(yy / ch)) * GW + Math.min(GW - 1, Math.floor(xx / cw)), i = (yy * A.W + xx) * 4; g[c * 3] += A.px[i]; g[c * 3 + 1] += A.px[i + 1]; g[c * 3 + 2] += A.px[i + 2]; cnt[c]++; }
+  for (let c = 0; c < GW * GH; c++) for (let k = 0; k < 3; k++) g[c * 3 + k] = Math.round(g[c * 3 + k] / Math.max(1, cnt[c]));
+  return { calls, grid: g, nightF: +st.nightF.toFixed(3), pr: renderer.getPixelRatio(), cast: sunLight.castShadow, gone: typeof lookAtmo !== "undefined" && lookAtmo ? +lookAtmo.u2.value[0].toFixed(3) : null, culled: typeof lookAtmo !== "undefined" && lookAtmo && lookAtmo.cull ? lookAtmo.cull.off.size : 0, frameErrors: L.frameErrors || 0 };
+}
+const PLACES = {   // [x, y above the sea, z, heading, pitch]: an airfield, a city and a coast view of each place that is not New York
+  "California's airfield": [0, 130, -5100, Math.PI, -4], "California's city": [640, 190, -4200, Math.PI, -6], "California's coast": [-900, 160, -3600, Math.PI, -3],
+  "London's airfield": [0, 130, 12400, 0, -4], "London's city": [-800, 200, 13300, 0, -6], "London's coast": [-600, 160, 10900, 0, -3],
+};
+const CA_MEAN_MAX = 40, CA_CELL_MAX = 0.5;   // the look's California against his game's: mean difference of the grid's cells (a channel, of 255), and the share of cells off by more than 40 (measured, see evidence/dusk/v265/READY.md: the look's own day is not yet his game's day)
+async function dk10({ newPage, check, beat }) {
+  const r = await open(newPage, 1024, 768);
+  const f = await r.page.evaluate(() => dkBlendFly());
+  const L3 = f.legs.slice(0, 3), edges = f.legs.slice(3);
+  check(`DK10: flying from California to New York at ${FLY_V} m/s the light comes gradually -- the time of day goes from the day's to the dusk's and never back, and from one frame to the next nothing of the sky, the fog or the lights moves by more than ${STEP_MAX}; the same flown back`,
+    L3[0].from < 0.01 && Math.abs(L3[0].to - f.duskF) < 0.01 && L3[1].to < 0.01 && L3.every(l => l.frames > 1500 && l.back === 0 && l.max <= STEP_MAX) && f.frameErrors === 0, J(L3));
+  check(`DK10: no snap and no flicker at a boundary -- to and fro across each edge of the blend (and of New York's far side) nothing moves by more than ${STEP_MAX} a frame`,
+    edges.length === 8 && edges.every(l => l.max <= STEP_MAX), J(edges.map(l => [l.name, l.max, l.what])));
+  check("DK10: the blend compiles nothing again -- flown a third time over ground already seen, not one material's version moves and the sun's castShadow and the shadow map are never switched (the shadows fade by a uniform)",
+    f.shadowFade === true && L3[2].recompiled === 0 && L3.every(l => l.cast.length === 1 && l.enabled.length === 1), J({ shadowFade: f.shadowFade, legs: L3.map(l => [l.name, l.recompiled, l.cast, l.enabled]), programs: f.programs }));
+  check("DK10: put somewhere, he finds that place's light there at once (a card of the picker and a relaunch are a cut) -- California the day, New York the dusk, London the day",
+    f.cutCA < 0.01 && Math.abs(f.cutNY - f.duskF) < 0.01 && f.cutLondon < 0.01, J({ CA: f.cutCA, NY: f.cutNY, London: f.cutLondon }));
+  beat("DK10 flight");
+  // the places that are not New York, under the param and without it
+  const d = await newPage(1024, 768);
+  await d.page.evaluate(() => window.__lp.api.skipScreens());
+  await d.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
+  await d.page.addScriptTag({ content: [LK.lookDrawRead, DR.duskSettle, dkPump, dkPlaceView].map(x => x.toString()).join("\n") });
+  const rows = {};
+  for (const name in PLACES) {
+    const a = await d.page.evaluate(p => dkPlaceView.apply(null, p), PLACES[name]), b = await r.page.evaluate(p => dkPlaceView.apply(null, p), PLACES[name]);
+    let sum = 0, off = 0; const n = a.grid.length / 3;
+    for (let c = 0; c < n; c++) { const dd = (Math.abs(a.grid[c * 3] - b.grid[c * 3]) + Math.abs(a.grid[c * 3 + 1] - b.grid[c * 3 + 1]) + Math.abs(a.grid[c * 3 + 2] - b.grid[c * 3 + 2])) / 3; sum += dd; if (dd > 40) off++; }
+    rows[name] = { today: a.calls, look: b.calls, mean: +(sum / n).toFixed(1), off: +(off / n).toFixed(3), nightF: b.nightF, gone: b.gone, culled: b.culled, cast: [a.cast, b.cast], pr: [a.pr, b.pr], errs: a.frameErrors + b.frameErrors };
+  }
+  await d.ctx.close(); await r.ctx.close();
+  console.log("INFO  DK10 places [draw calls today / under the param, mean cell difference, share of cells off by more than 40]: " + JSON.stringify(rows));
+  const all = Object.values(rows);
+  check("DK10: California and London under the param are drawn by day -- the time of day is the day's, the sun's shadows whole, nothing held hidden by the dusk's cull, no frame error",
+    all.every(x => x.nightF < 0.01 && x.gone === 0 && x.culled === 0 && x.cast[1] === x.cast[0] && x.errs === 0), J(rows));
+  check(`DK10: California under the param against his game today -- each view's picture within the stated tolerance (the 64 x 48 grid's cells differ by at most ${CA_MEAN_MAX} of 255 on average, at most ${CA_CELL_MAX * 100}% of them by more than 40)`,
+    Object.keys(rows).filter(k => /California/.test(k)).every(k => rows[k].mean <= CA_MEAN_MAX && rows[k].off <= CA_CELL_MAX), J(Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, [v.today, v.look, v.mean, v.off]]))));
+  beat("DK10 places");
 }
 // ---- DK9 (v265): a post is never an invisible wall, a wake has no stairs, the cabin is not a black hole ----
 function dkPosts() {
@@ -475,6 +585,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   await dk7({ newPage, check, beat });
   await dk8({ newPage, check, beat });
   await dk9({ newPage, check, beat });
+  await dk10({ newPage, check, beat });
   // ---- DK4: the bench's hook ----
   {
     const r = await open(newPage, 1024, 768);
@@ -494,7 +605,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
   }
 };
 module.exports.open = open;
-module.exports.dk5 = dk5; module.exports.dk7 = dk7; module.exports.dk8 = dk8; module.exports.dk9 = dk9; module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
+module.exports.dk5 = dk5; module.exports.dk7 = dk7; module.exports.dk8 = dk8; module.exports.dk9 = dk9; module.exports.dk10 = dk10; module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
 module.exports.dk2b = async ({ newPage, check }) => { const r = await open(newPage, 1024, 768); await dk2b(r.page, check); await r.ctx.close(); };   // (RUN_EXPORT=dk2b)
 { const SOL = require("./dusk/dusk_solids.js"); module.exports.parts = [ctx => SOL(Object.assign({ J,
     // (the fast tier drives one New York street in 8; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)

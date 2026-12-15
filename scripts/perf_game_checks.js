@@ -132,7 +132,10 @@ module.exports = async function perfGameChecks({ newPage, check, beat }) {
 
   // ---- (i) the drops
   const drops = {};
-  for (const [name, expr] of [["heavy", 'G.rocket("heavy")'], ["rocket", 'G.rocket("rocket")'], ["starship", 'G.rocket("starship")'], ["rival", "G.rival"], ["shuttle", "G.shuttle"]]) {
+  // (v265) the fast tier flies the Falcon Heavy and the shuttle (the two with the most dropped pieces, one from each
+  // file); the rocket, the starship and the rival go the same way through the same clone and are the nightly's
+  const fastDrops = require("./harness_tiers.js").fastSkip("perf_game_checks", "the drops of the rocket, the starship and the rival (the fast tier flies the Falcon Heavy and the shuttle)", "every drop is a clone made by the same call of a part a batch stood for; two rockets stand for the five per change");
+  for (const [name, expr] of [["heavy", 'G.rocket("heavy")'], ["rocket", 'G.rocket("rocket")'], ["starship", 'G.rocket("starship")'], ["rival", "G.rival"], ["shuttle", "G.shuttle"]].filter(s => !fastDrops || s[0] === "heavy" || s[0] === "shuttle")) {
     drops[name] = {};
     for (const on of [true, false]) {
       beat();
@@ -274,7 +277,7 @@ module.exports = async function perfGameChecks({ newPage, check, beat }) {
   check("perfgame: every scenario ran both ways and dropped something -- the Falcon Heavy's side boosters and stages, the rocket's and the starship's stages and fairing halves, the rival's stage, the shuttle's boosters and tank",
     names.every(n => !drops[n].on.error && !drops[n].off.error && drops[n].on.clones > 0 && drops[n].off.clones > 0), names.map(n => `${n} ${J(drops[n].on.notes)} on [${drops[n].on.names}] off [${drops[n].off.names}] ${drops[n].on.error || ""}`).join("; "));
   check("perfgame: the dropped pieces are clones of parts a batch stood for (the rocket stood still on its pad; otherwise this module checks nothing)",
-    ["heavy", "rocket", "starship", "shuttle"].every(n => drops[n].on.fromBatched > 0 && drops[n].on.batchedOnPad > 0), names.map(n => `${n} ${drops[n].on.fromBatched} of ${drops[n].on.clones}, ${drops[n].on.batchedOnPad} parts batched on the pad`).join("; "));
+    ["heavy", "rocket", "starship", "shuttle"].filter(n => drops[n]).every(n => drops[n].on.fromBatched > 0 && drops[n].on.batchedOnPad > 0), names.map(n => `${n} ${drops[n].on.fromBatched} of ${drops[n].on.clones}, ${drops[n].on.batchedOnPad} parts batched on the pad`).join("; "));
   check("perfgame: from the drop to the end of the watch no mesh of a dropped piece is off the camera's layers or a batch's stand-in, at any drawn frame",
     names.every(n => drops[n].on.bad === 0 && drops[n].on.renders > 20), names.map(dropLine).join("; "));
   check("perfgame: every mesh of a dropped piece that is in his picture is in the real draw (renderBufferDirect with his camera, every " + RENDER_EVERY + "th update of the watch), the wins on as off, and the pieces are in his picture as often",

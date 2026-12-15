@@ -178,9 +178,11 @@ float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0, lcFar = 0.0;
     float litP = kind > 1.5 && kind < 2.5 ? mix(lcLit.z, 0.9, artNight) : mix(lcLit.x, lcLit.y, artNight);
     float lit = mix(step(1.0 - litP, h3), litP, lcFar);
     vec3 lcWin = lcWarm * (0.85 + 0.2 * h);
+    vec3 lcWinG = lcWarm;   // (v265) the glow's colour: without the param the warm colour itself, exactly as v263 drew it
     float lcWinE = mix(0.1, 0.95, artNight), lcSkyD = 1.0 - artNight * 0.85, lcSkyP = 0.45;
     #ifdef LC_DUSK
       LC_DUSK_WINDOWS
+      lcWinG = lcWin;   // (the dusk's windows glow in their own colours)
     #endif
     pane = mix(pane, lcWin, lit * mix(0.7, 0.95, artNight));
     vec3 av = normalize(cameraPosition - vLcW);
@@ -193,7 +195,7 @@ float lcGlass = 0.0, lcFrame = 0.0, lcSt = 0.0, lcFar = 0.0;
     float skyK = fres * (1.0 - lit) * lcSkyD;
     pane = mix(pane, sky, skyK * lcSkyP);
     totalEmissiveRadiance += sky * skyK * lcSkyGlow * lcGlass * (1.0 - lcFrame);
-    totalEmissiveRadiance += lcWin * lit * lcGlass * (1.0 - lcFrame) * lcWinE;
+    totalEmissiveRadiance += lcWinG * lit * lcGlass * (1.0 - lcFrame) * lcWinE;
     col = mix(col, pane, lcGlass);
     col = mix(col, lcBlind * 0.97, lcFrame);
   }

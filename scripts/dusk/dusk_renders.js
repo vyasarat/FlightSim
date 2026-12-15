@@ -52,6 +52,12 @@ function duskView(view) {
   else if (view === "roofs") fly(-470, 150, 4640, 0.25, -4, 90);
   else if (view === "approach") s = lookScene("approach", 330);
   else if (view === "approachLow") s = lookScene("approach", 60);   // the same approach, 60 m out and low: where he judges his height by his shadow
+  else if (view === "touchdown") { const ap = AIRPORTS[0]; fly(0, ap.elev + TUNE.gearHeight + 0.05, ap.cz + 380, 0, 0, 90); }   // (v265) his wheels on the asphalt: the shadow meets him
+  else if (/^blend[0-4]$/.test(view)) {   // (v265) five places on the straight flight from California's light into New York's dusk (lookDuskPlace 0 .. 1)
+    const P = TUNE.dusk.place.z, z = P[0] + (P[1] - P[0]) * (+view.slice(5)) / 4; let top = 0;
+    for (let d = -200; d <= 900; d += 50) top = Math.max(top, terrainEff(620, z + d));
+    fly(620, Math.max(top, TUNE.waterLevel) + 140, z, Math.PI, -3, 90);
+  }
   else if (view === "runwayLow") { const ap = AIRPORTS[0]; fly(0, ap.elev + (window.__duskAlt || 5), ap.cz + 420, 0, 0, 90); }   // the last seconds of a landing: over the asphalt, a few m up
   else if (view === "slope" || view === "deck") {
     // slope: the steepest open land (to 0.3) within 1.5 km of the airport, 7 m over it; deck: the first solid top 6 to 80 m over the sea ahead of the river view, 7 m over it
@@ -312,6 +318,14 @@ async function pairs(browser, views) {
     await pg.setContent(`<body style="margin:0;background:#101014;display:flex;flex-wrap:wrap;gap:4px">${cells.map(f => `<img width="${W / 2}" height="${H / 2}" src="data:image/png;base64,${fs.readFileSync(f).toString("base64")}">`).join("")}</body>`);
     await pg.waitForFunction(() => [...document.images].every(i => i.complete));
     await pg.screenshot({ path: path.join(OUT, "sheet.png") });
+  }
+  // strip.png (v265): the five blend pictures in one row, California's light on the left, New York's dusk on the right
+  const strip = views.filter(v => /^blend[0-4]$/.test(v)).sort().map(v => path.join(OUT, `${v}-new.png`)).filter(f => fs.existsSync(f));
+  if (strip.length) {
+    await pg.setViewportSize({ width: strip.length * (W / 2 + 4), height: H / 2 });
+    await pg.setContent(`<body style="margin:0;background:#101014;display:flex;gap:4px">${strip.map(f => `<img width="${W / 2}" height="${H / 2}" src="data:image/png;base64,${fs.readFileSync(f).toString("base64")}">`).join("")}</body>`);
+    await pg.waitForFunction(() => [...document.images].every(i => i.complete));
+    await pg.screenshot({ path: path.join(OUT, "strip.png") });
   }
   await pg.close();
 }
