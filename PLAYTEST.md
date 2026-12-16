@@ -68,4 +68,4 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 - v256: the very first card he taps after opening the game says its name, every time; nothing else is different.
 - v259: he notices the sea without being asked the first time he takes a boat out (points at the wake or the foam, or
   says the water is "moving"); he does not ask where the white puffs went; nothing about steering the boat changes.
-- v266: nothing is different for him (all of it is behind the switch); the parent, flying the switch from California to New York, does not see the land go grey under a blue sky, and no lamp post is ever in his lane.
+- v266: New York is at dusk. He says something about the lights or the sunset without being asked the first time he flies or drives there; he stops at a red and goes on a green in New York as he did by day; he does not ask why it got dark, and nothing bangs that did not before.

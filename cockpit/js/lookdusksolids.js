@@ -1,5 +1,6 @@
 "use strict";
-// WORKING RULES -- THE DUSK'S SOLIDS (v263; `?look=new` only)
+// WORKING RULES -- THE DUSK'S SOLIDS (v263; LIVE since v266, with the look: `?look=old` / `?look=v265` turn it off.
+// v266: the THIN kinds -- cables, hangers, masts, posts, arms, fire escapes -- are drawn and NOT solid, TUNE.dusk.solid.pass)
 //
 // The parent, 2026-12-15: "Everything he can see is solid or out of reach (bridge cables and piers, lamp posts,
 // boats), registered the normal way." and "Nothing he can see and pass through."

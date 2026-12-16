@@ -1,5 +1,6 @@
 "use strict";
-// WORKING RULES -- NEW YORK AT DUSK (v263; `?look=new` only)
+// WORKING RULES -- NEW YORK AT DUSK (v263; LIVE since v266: the look is on with no parameter -- wherever a line below
+// says "under `?look=new`" or "the param", read "in his game"; `?look=old` and `?look=v265` turn it off, look.js)
 //
 // The parent, 2026-12-14: "New York from a small plane at dusk, about ten minutes after sunset, flying low down the
 // river toward the bridge." Under `?look=new` the time of day is HELD at dusk (TUNE.dusk.f, the look's nightF 0.5;

@@ -236,7 +236,7 @@ function duskLookalike(only) {
       const i = (y * W + x) * 4, d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
       if (d > 60) { sig++; if (y < y0) y0 = y; if (y > y1) y1 = y;
         const p = hsv(a[i], a[i + 1], a[i + 2]); if (p[2] < 110) continue;
-        { let d0 = Math.abs(p[0] - h0); if (d0 > 180) d0 = 360 - d0; if (d0 > 50 && p[1] > 0.5) continue; }   // (v266) another colour's lamp: the cross street's heads show theirs now (every head that faces him), and this row is this colour's
+        { let d0 = Math.abs(p[0] - h0); if (d0 > 180) d0 = 360 - d0; if (d0 > 25 && p[1] > 0.5) continue; }   // (v266) another colour's lamp: the cross street's heads show theirs now (every head that faces him), and this row is this colour's
         nS++; hx += Math.cos(p[0] * Math.PI / 180); hy += Math.sin(p[0] * Math.PI / 180); sS += p[1]; vS += p[2]; dS += d;
         let dp = Math.abs(p[0] - h0); if (dp > 180) dp = 360 - dp; if (dp < 16 && p[1] > 0.7 && p[2] > 180) core++;
         continue; }

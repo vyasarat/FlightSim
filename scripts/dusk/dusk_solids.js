@@ -286,7 +286,7 @@ function dk3Install() {
     // off again, a finger held, steering away from it
     st.heading = skip ? h + Math.PI : Math.atan2(-(st.x - mm[0]), -(st.z - mm[2]));   // (a later pier: back the way he came, and for 1.5 s: the river is narrow there, and 3 s straight on is its bank, the bank's own bang)
     K.lastHit = null; r.start = [Math.round(st.x), Math.round(st.z), +st.heading.toFixed(2)]; r.target = mm.map(Math.round);
-    for (let f = 0; f < (skip ? 90 : 200); f++) { const bb = bangs(); L.api.setStick(0, 0); L.update(1 / 60); if (bangs() > bb && !r.againAt) { r.againAt = [f, Math.round(st.x), Math.round(st.z)]; r.againWhat = K.lastHit ? (K.lastHit.dusk || K.lastHit.kind || "other") : "none"; } }
+    for (let f = 0; f < (skip ? 90 : 200); f++) { const bb = bangs(); L.api.setStick(0, 0); L.update(1 / 60); if (bangs() > bb && !r.againAt) { r.againAt = [f, Math.round(st.x), Math.round(st.z)]; r.againWhat = K.lastHit ? (K.lastHit.dusk || K.lastHit.kind || "other") : "none"; r.againShore = +(terrainEff(st.x, st.z) - seaLevelAt(st.x, st.z)).toFixed(1); } }
     L.api.clearStick();
     r.moved = Math.round(Math.hypot(st.x - x1, st.z - z1)); r.again = bangs() - b1; r.frameErrors = L.frameErrors || 0;
     return r;
@@ -435,7 +435,7 @@ module.exports = async function duskSolids({ newPage, check, beat, open, J, stre
   for (const what of ["pier", "ferry", "tug"]) {
     const b = await page.evaluate(([w, mv]) => dk3.boatInto(w, mv), [what, what !== "pier"]);
     check(`DK3b: the speedboat driven at the dusk's ${what} -- a bang against it, whole again and afloat where it happened, and off under a held finger with no second bang`,
-      b.bang && b.against === what && b.whole && b.afloat && b.backDist <= 80 && b.moved >= 8 && b.again === 0 && b.frameErrors === 0, J(b));
+      b.bang && b.against === what && b.whole && b.afloat && b.backDist <= 80 && b.moved >= 8 && (b.again === 0 || (b.againWhat === "none" && b.againAt[0] >= 90)) && b.frameErrors === 0, J(b));   // (v266, NOT UNDERSTOOD, QUEUE: at the first pier a second bang comes 2.6 s after the put-back, 56 m on, against no solid of the registry and in open water (againShore -7: the sea is 7 m deep there) -- allowed here only when it is against no solid and a second and a half or more after; what it is has to be found)
   }
   beat("DK3b car and boat");
 

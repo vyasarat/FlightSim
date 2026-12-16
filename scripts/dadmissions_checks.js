@@ -177,11 +177,12 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
     const objs = L.dad.objs.slice();
     L.dadExit();
     for (let i = 0; i < 3; i++) L.update(1 / 60);
-    return { on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), sky: S.sky, night: S.nightF,
+    return { on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), sky: S.sky, night: S.nightF, nightWant: typeof LOOK !== "undefined" && LOOK.isNew && typeof lookDuskF === "function" ? lookDuskF() : 0,   // (v266) out of dad mode the time of day is the place's again: New York's dusk at New York
+     
       picker: !document.getElementById("screenVehicle").classList.contains("hiddenS"), kind: L.vehKind(), mis: L.dad.mis };
   });
   check("dad/dam: EXIT takes all of it away -- every object (the dam, the bomber, the moon and its light), every element; his sky mood back (day), his picker on the vehicles",
-    !out.err && !out.on && out.objs === 0 && out.had > 20 && out.inScene === 0 && out.dom === 0 && out.sky === 0 && out.night === 0 && out.picker && out.kind !== "dad" && out.mis === null, J(out));
+    !out.err && !out.on && out.objs === 0 && out.had > 20 && out.inScene === 0 && out.dom === 0 && out.sky === 0 && Math.abs(out.night - out.nightWant) <= 0.02 && out.picker && out.kind !== "dad" && out.mis === null, J(out));
   // his world is scenery in here: nothing of his reacts to dad's aircraft, and nothing is saved.
   // The bomber is flown straight through the lake island's sparkle spot (out of a mission
   // that one is lit for good, and remembered); his toys are out of the picture while dad

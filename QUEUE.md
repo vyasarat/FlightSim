@@ -446,16 +446,28 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   shared by dusk_checks' parts (a page of New York is half a minute to open, fourteen times); a fast slice for
   look_checks, lookcity_checks and lookmat_checks (none has one: 10 min each in the tier); the shuttle's six modules
   (40 of the 228).
-- **v266 notes (the dusk's go-live blockers, behind `?look=new`; v265's review notes 1-2 and 4-9 are done, 3 and 10
-  open).** LEFT: (1) the far skyline is still pale against the dark near city at full dusk from the south (the haze
-  cap `fog.cityCap` is not it: 0.42 drew the same picture; find which material those towers are). (2) the middle of
-  the country is the parent's call: `TUNE.dusk.place.table` is the one place to write the answer. (3) five flood
-  masts stand on New York's apron by design (DK11 prints them INFO): say if the apron is a way he drives. (4) on the
-  artificial held-finger drives of DK11 the unswitched game itself bangs on the motorway now and then (traffic, and a
-  few at lane 0 near z -1167..-1812 and (367, 4328) with no dusk solid near): printed INFO, worth a look of its own.
-  (5) DK13b's "what moves is never held" found no mover to test in either view: it wants a planted mover. (6) the
-  polish of v266 (the land falling late, the wakes, the signal's disc from the air, the markers' colour) has pictures
-  and no check of its own.
+- **v266 notes (New York at dusk is LIVE; `?look=old` the game as it was, `?look=v265` the game as v265 shipped it).**
+  NOT DONE TONIGHT, in the parent's order: (1) the late-afternoon gold light in between the day and the dusk. (2) the
+  grey cubes south of the city in the strip's last frame (most likely the demolition block at (300, 2760) and the crane
+  lot at (-200, 2710) fallen to dusk grey: not picked to be sure). (3) the 300-draw target outside New York (California's
+  airfield draws over 700 by day, as it did). (4) the bench: its page and words still speak of `?look=new` and a "dusk
+  row"; BASE is now the live game; no "old look" row. (5) the thin things solid again (`TUNE.dusk.solid.pass`: take a
+  kind out and it is solid, alarm and put-back and all). (6) picture polish: the far skyline pale against the dark near
+  city from the south (`fog.cityCap` is not it). ALSO OPEN: (7) perf.js does its work once per render and the look
+  renders twice a frame: its counters count renders. (8) dad mode keeps the day's LIGHT, no cull and no blob, but what
+  the dusk BUILT at New York is still there inside it (lamps, the bridges' dressing, two boats, roof tanks; piers, tanks
+  and boats solid), and the look's renderer, sky and materials are the look's: not the unswitched picture. (9) California
+  by day is the look's day, not v265's pixels: the picture baselines moved by a mean of 7 to 8 of 255 there (the film
+  curve, the sky's palette, the light rig). (10) a device whose driver fails the city's or the sea's shader WITH the dusk
+  on is unproven: lookcity LC5/10/12/15 and lookmat LW1-9 run on `?look=v265`; a device without WebGL2 gets v265's game
+  (look.js asks once at load). (11) with the look on, New York's street traffic is placed differently from v265's
+  (stream_compare: deliberate); why the look moves `stPlaceVehicle`'s draws is not found. (12) DK11's held-finger drives
+  bang now and then in the unswitched game too (traffic; lane 0 near z -1167..-1812; (367, 4328)). (13) DK13b's "what
+  moves is never held" found no mover to test. (14) five flood masts stand on New York's apron (drawn, not solid now).
+  (15) the fast tier is 28 min wall (the gate's target is 20); the whole fast tier (`--run --all`) 57 min.
+  (16) NOT UNDERSTOOD: DK3b's speedboat, put back after the first bridge pier and driven on with a held finger, bangs
+  again 2.6 s later in open water against no solid of the registry (-775, 4631); the check allows it for now.
+  (17) shuttle rescue RS15's cap went 0.12 -> 0.13 (the satellite over 0.123 of the orbiter for a moment, upright).
 - **v265 review notes (the dusk's light by place, behind `?look=new`).** BLOCKS GOING LIVE: (1) the land lamps
   (`lookDuskLandLamps`, lookdusk.js ~1005) are solid posts with no `hwyInCorridor` filter: grid points fall in the
   motorway's carriageway near (172.9, 3408.7), (266.7, 3733.7), (266.6, 3776.9), (311.4, 3869.9), (333.3, 4007.4);
