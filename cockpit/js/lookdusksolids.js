@@ -41,7 +41,19 @@ function lkSolTile(x, z) {
   return R;
 }
 // one record, registered by `fn` the normal way (solids.js), into the tile it stands in
+// (v266, the parent, 2026-12-15: "thin decorations (bridge cables, lamp posts, flood masts) may stay pass-through for
+// now. A bang on a lamp post is worse than none.") The kinds in TUNE.dusk.solid.pass are DRAWN AND NOT SOLID: their
+// record is made the same way and kept in a list of its own that the registry never sees (lkSol.pass: what a check
+// reads, and the way back -- take a kind out of `pass` and it is solid again, alarm and put-back and all).
 function lkSolIn(x, z, what, fn, thin) {
+  if (TUNE.dusk.solid.pass.indexOf(what) >= 0) {
+    const P = lkSol.pass || (lkSol.pass = { name: "dusk:pass", list: [], n: {}, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity }), prev = solidInto;
+    let b;
+    solidInto = P;
+    try { b = fn(); } finally { solidInto = prev; }
+    b.dusk = what; b.pass = true; P.n[what] = (P.n[what] || 0) + 1;
+    return b;
+  }
   const R = lkSolTile(x, z), prev = solidInto;
   let b;
   solidInto = R;

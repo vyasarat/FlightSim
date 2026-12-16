@@ -128,7 +128,7 @@ function dk12Safe() {
     out.far.push({ name, n, moved, reach });
   }
   // beside the dusk's own: 30 m from a cable's and a mast's middle, each way
-  for (const what of ["cable", "hanger", "mast", "landPost"]) {
+  for (const what of ["pier", "portal", "truss", "tank"]) {   // (v266: the dusk's solids that are left; the thin kinds are not solid)
     const list = []; forEachSolid(b => { if (b.dusk === what) list.push(b); });
     let n = 0, lifted = 0, bad = 0, notMin = 0, maxUp = 0;
     for (let i = 0; i < list.length; i += Math.max(1, Math.floor(list.length / 12))) {
@@ -221,7 +221,7 @@ module.exports = async function duskPlace({ newPage, check, beat, open, J, fast,
     await d.page.addScriptTag({ content: [LK.lookDrawRead, DR.duskSettle, "function dkPump(n) { for (let i = 0; i < n; i++) { const q = window.__rafQueue; window.__rafQueue = []; window.__simTime += 1000 / 60; for (const cb of q) cb(window.__simTime); } }", dk12Solids, dk12Drawn].map(x => x.toString()).join("\n") });
     for (const p of [r.page, d.page]) await p.evaluate(() => { const L = window.__lp; L.noRender = true; L.api.setVehicle("car"); L.api.spawnAt(0, 0); for (let i = 0; i < 90; i++) L.update(1 / 60); });
     const any = await r.page.evaluate(() => dk12DuskAnywhere());
-    check("DK12b: every solid the dusk registered stands where the light is wholly the dusk's (New York): none over California, the middle of the country's day or London", any.records > 1500 && any.outside === 0, J(any));
+    check("DK12b: every solid the dusk registered stands where the light is wholly the dusk's (New York): none over California, the middle of the country's day or London", any.records > 300 && any.outside === 0,   // (v266: 413 -- the thin kinds are no longer solid; 1500 was with them) J(any));
     const sol = {};
     for (const name in BOXES) { const a = await d.page.evaluate(b => dk12Solids(b), BOXES[name]), b = await r.page.evaluate(b => dk12Solids(b), BOXES[name]); sol[name] = { today: a.n, look: b.n, same: a.n === b.n && a.hash === b.hash, dusk: b.dusk }; }
     check("DK12b: over California and over London the one registry's solids under the param are record for record his game's today (the same count, the same boxes), not one of them the dusk's",
@@ -241,7 +241,7 @@ module.exports = async function duskPlace({ newPage, check, beat, open, J, fast,
       const s = await r.page.evaluate(() => dk12Safe());
       check("DK12c: out of reach of every dusk solid the put-back's lift leaves the place exactly where his game puts it today -- beside California's and London's towers and airfields, the lake, the demolition block and New York's statue, at three heights and four headings each",
         s.far.every(f => f.moved === 0) && s.far.filter(f => f.n >= 100).length >= 5, J(s.far));
-      check(`DK12c: beside a bridge's cable and hanger, an airfield mast and a lane's post the put-back lifts him to a place clear of every dusk solid with the way on clear, and no more than needed (one step, ${s.step} m, lower is not clear of them, or his body or his way on is not clear there)`,
+      check(`DK12c: beside a bridge's pier, portal and truss and a roof's tank the put-back lifts him to a place clear of every dusk solid with the way on clear, and no more than needed (one step, ${s.step} m, lower is not clear of them, or his body or his way on is not clear there)`,
         s.near.every(n => n.bad === 0 && n.notMin === 0) && s.near.filter(n => n.lifted > 0).length >= 2 && s.step <= 5, J(s.near));
       beat("DK12c");
     }

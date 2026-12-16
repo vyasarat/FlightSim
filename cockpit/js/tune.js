@@ -4427,6 +4427,8 @@ const TUNE = {
     // car's flank); each boat's boxes in her own metres: [from y, to y, half beam, from z, to z]
     solid: { tile: 600, cell: 48, warnPad: 1.5, postR: 0.2, postPad: -1.8, mastR: 0.4, hangerR: 0.25,
              ferry: [[-0.8, 5.0, 4.7, -21, 15.2], [5.0, 12.8, 3.3, -7.2, 6.2]], tug: [[-0.6, 2.4, 2.7, -9.8, 7.2], [1.95, 9.1, 1.85, -4.2, 2.1]],
+             // (v266) pass: the kinds that are drawn and NOT solid (the parent: thin decorations pass through for now -- a bang on a lamp post is worse than none). Piers, stonework, truss, roof tanks, pergolas, planters and the two boats stay solid.
+             pass: ["cable", "hanger", "mast", "mastArm", "streetPost", "streetArm", "landPost", "shorePost", "quayPost", "escape"],
              safeR: 45, safeStep: 5, safeMax: 240, safeBody: 9,   // (v266) up by safeStep (only as far as needed) while a DUSK solid is within safeR or on the way on; safeBody: the lifted place itself is this clear of everything
              safeT: 6, safeGap: 10, safePathR: 14 },   // (v265) the way on from a put-back: clear for safeT s at cruise, a ball of safePathR every safeGap m
     // (v266) WHERE HE DRIVES IS HIS (lookDuskOnRoad, lookdusksolids.js): nothing the dusk stands on the ground may be

@@ -69,7 +69,7 @@ function dk11Install() {
       }
       return null;
     };
-    forEachSolid(b => {
+    const each = b => {
       if (!b.dusk) return;
       out.records++;
       let on = null;
@@ -78,7 +78,9 @@ function dk11Install() {
       else { const nx = Math.max(1, Math.ceil(b.hw / 1.5)), nz = Math.max(1, Math.ceil(b.hd / 1.5));
         for (let i = -nx; i <= nx && !on; i++) for (let j = -nz; j <= nz && !on; j++) on = at(b.x + b.hw * i / nx, b.y0, b.y1, b.z + b.hd * j / nz, 0, b); }
       if (on) { out.n++; const k = b.dusk + " on " + on.replace(/^st\d+:/, "").replace(/\d+$/, ""); out.bad[k] = (out.bad[k] || 0) + 1; if (out.where.length < 14) out.where.push([b.dusk, +b.x.toFixed(1), +b.z.toFixed(1), on]); }
-    });
+    };
+    forEachSolid(each);
+    if (lkSol.pass) lkSol.pass.list.forEach(each);   // (v266) what is drawn and not solid stands off every road all the same: a post drawn in his lane is wrong, solid or not
     return out;
   };
 
