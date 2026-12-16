@@ -14,7 +14,7 @@
 //        pier, the ferry and the tug: a bang against it, back where it happened, and off again under a held finger.
 //   DK3d (v265) THE GROUND AND THE WATER BANG TOO. The plane brought down 45 m and 110 m short of a hanger, a cable (five
 //        places along the bridge), a mast and a post, heading at it: put back where it happened, clear, and on hands-off
-//        for 5 s with no second bang (lookDuskSafe asks the way on). The helicopter lands. The boat at a second pier.
+//        for 5 s with no second bang (lookDuskSafe asks the way on). The helicopter lands. The boat at a second pier. (v266, the review: the piers are drawn and NOT solid now; the boat goes THROUGH every pier line, a finger held, with no bang -- dkRiverRun.)
 //   DK3c THE CAR'S NEW YORK. Every street, both ways, a finger held: straight, and with a full steer held left and held
 //        right. Straight: not one bang against anything the dusk added. A full steer held between junctions takes him
 //        off the street into the wall today (a bang); with the posts it may be the post beside that wall instead, but
@@ -31,7 +31,8 @@ function dk3Install() {
   const upd = n => { for (let i = 0; i < n; i++) L.update(1 / 60); };
   const sea = (x, z) => seaLevelAt(x, z), gnd = (x, z) => Math.max(terrainEff(x, z), seaLevelAt(x, z));
   const bangs = () => { const f = L.flags; return (f.exploded || 0) + (f.carCrashes || 0) + (f.boatCrashes || 0) + (f.yachtCrashes || 0); };
-  K.recs = what => { const out = []; forEachSolid(b => { if (b.dusk === what) out.push(b); }); return out; };
+  K.recs = what => { const out = []; forEachSolid(b => { if (b.dusk === what) out.push(b); }); if (lkSol.pass) for (const b of lkSol.pass.list) if (b.dusk === what) out.push(b); return out; };   // (v266: and the kinds that are drawn and not solid, from their own list)
+  K.pass = () => { const P = TUNE.dusk.solid.pass, inReg = {}; forEachSolid(b => { if (b.dusk && P.indexOf(b.dusk) >= 0) inReg[b.dusk] = (inReg[b.dusk] || 0) + 1; }); return { list: P, n: lkSol.pass ? Object.assign({}, lkSol.pass.n) : {}, inReg, thin: lkSol.nThin, ahead: lookDuskThinAhead() }; };
   K.kinds = () => Object.assign({}, lkSol.n);
   const mid = b => b.cap ? [(b.cap.a[0] + b.cap.b[0]) / 2, (b.cap.a[1] + b.cap.b[1]) / 2, (b.cap.a[2] + b.cap.b[2]) / 2] : b.o3 ? b.o3.c.slice() : [b.x, (b.y0 + b.y1) / 2, b.z];
   const near = (what, x, y, z, r) => { let hit = false; forEachSolid(b => { if (!hit && b.dusk === what && solidTest(b, x, y, z, r)) hit = true; }, x, z, r + 2); return hit; };
@@ -52,6 +53,8 @@ function dk3Install() {
         const k = key(i, j); let A = G.get(k); if (!A) G.set(k, A = []); A.push(b);
       }
     });
+    // (v266) what is drawn and not solid by the parent's word is covered by its own record (lkSol.pass): still swept, so a thing that is neither solid nor listed is found
+    if (lkSol.pass) for (const b of lkSol.pass.list) for (let i = Math.floor((b.x - b.hw - TOL) / cell); i <= Math.floor((b.x + b.hw + TOL) / cell); i++) for (let j = Math.floor((b.z - b.hd - TOL) / cell); j <= Math.floor((b.z + b.hd + TOL) / cell); j++) { const k = key(i, j); let A = G.get(k); if (!A) G.set(k, A = []); A.push(b); }
     const covered = (x, y, z) => { const A = G.get(key(Math.floor(x / cell), Math.floor(z / cell))); if (!A) return false; for (const b of A) if (solidTest(b, x, y, z, TOL)) return true; return false; };
     const S = lookAtmo, name = o => {
       if (S.blob && (o === S.blob || o === S.blob.m || o === S.blob.mesh)) return "blob";
@@ -152,7 +155,9 @@ function dk3Install() {
     let back = 0; for (; back < 900 && st.exploding; back++) L.update(1 / 60);
     r.backFrames = back; r.whole = !st.exploding;
     r.backDist = Math.round(Math.hypot(st.x - bx, st.z - bz)); r.backUp = Math.round(st.y - by);
-    const b1 = bangs(); upd(150);
+    const b1 = bangs(), y1 = st.y; K.lastHit = null; let af = 0; for (; af < 150 && bangs() === b1; af++) upd(1);
+    if (bangs() > b1) { r.againAt = af; r.againWhat = K.lastHit ? (K.lastHit.dusk || "other") : "ground"; r.againY = [Math.round(y1), Math.round(st.y), Math.round(gnd(st.x, st.z))]; r.againD = Math.round(Math.hypot(st.x - bx, st.z - bz)); }
+    upd(150 - af);
     r.again = bangs() - b1; r.flying = !st.exploding;
     r.frameErrors = L.frameErrors || 0;
     return r;
@@ -281,7 +286,7 @@ function dk3Install() {
     // off again, a finger held, steering away from it
     st.heading = skip ? h + Math.PI : Math.atan2(-(st.x - mm[0]), -(st.z - mm[2]));   // (a later pier: back the way he came, and for 1.5 s: the river is narrow there, and 3 s straight on is its bank, the bank's own bang)
     K.lastHit = null; r.start = [Math.round(st.x), Math.round(st.z), +st.heading.toFixed(2)]; r.target = mm.map(Math.round);
-    for (let f = 0; f < (skip ? 90 : 200); f++) { const bb = bangs(); L.api.setStick(0, 0); L.update(1 / 60); if (bangs() > bb && !r.againAt) { r.againAt = [f, Math.round(st.x), Math.round(st.z)]; r.againWhat = K.lastHit ? (K.lastHit.dusk || K.lastHit.kind || "other") : "none"; } }
+    for (let f = 0; f < (skip ? 90 : 200); f++) { const bb = bangs(); L.api.setStick(0, 0); L.update(1 / 60); if (bangs() > bb && !r.againAt) { r.againAt = [f, Math.round(st.x), Math.round(st.z)]; r.againWhat = K.lastHit ? (K.lastHit.dusk || K.lastHit.kind || "other") : "none"; r.againShore = +(terrainEff(st.x, st.z) - seaLevelAt(st.x, st.z)).toFixed(1); } }
     L.api.clearStick();
     r.moved = Math.round(Math.hypot(st.x - x1, st.z - z1)); r.again = bangs() - b1; r.frameErrors = L.frameErrors || 0;
     return r;
@@ -357,6 +362,52 @@ function dk3Install() {
   return true;
 }
 
+// (v266, the review) THE RIVER THROUGH THE BRIDGES' PIER LINES. The speedboat, a finger held and nothing else, from
+// 60 m off straight through where each pier stands and 25 m on, along up to four headings of open water through it
+// (both ways wherever the river is wide enough). Stands on the game's own globals alone, so the same drive runs on `?look=old`.
+function dkRiverRun(pts) {
+  const L = window.__lp, st = L.state, runs = [];
+  const bangs = () => { const f = L.flags; return (f.exploded || 0) + (f.carCrashes || 0) + (f.boatCrashes || 0) + (f.yachtCrashes || 0); };
+  const water = (x, z) => terrainEff(x, z) < seaLevelAt(x, z) - 0.8;
+  let D = 60, PAST = 25; const dry = [];
+  L.api.setVehicle("speedboat"); L.api.spawnAt(0, 0); for (let i = 0; i < 20; i++) L.update(1 / 60);
+  pts.forEach(([px, pz], pi) => {
+    // every heading of sixteen with open water from the start to 20 m past the far mark (so both ways along a line
+    // wherever the river is wide enough for it), four at most, spread round
+    let open = [];
+    for (const d of [60, 30]) { if (open.length) break; D = d; PAST = d === 60 ? 25 : 16;   // (a narrower water: a shorter run at it)
+    for (let k = 0; k < 16; k++) {
+      const h0 = k * Math.PI / 8; let ok = true;
+      for (let s = -(D + 6); s <= PAST + 20 && ok; s += 3) if (Math.abs(s) > 14 && !water(px - Math.sin(h0) * s, pz - Math.cos(h0) * s)) ok = false;
+      if (ok) open.push(h0);
+    } }
+    if (!open.length) { let wet = 0; for (let k = 0; k < 16; k++) for (const d of [20, 40, 60]) if (water(px + Math.sin(k * Math.PI / 8) * d, pz + Math.cos(k * Math.PI / 8) * d)) wet++; dry.push([pi, Math.round(px), Math.round(pz), wet]); }   // (no water he can come through it on; wet: how many of 48 points within 60 m are water at all)
+    const pickH = open.length <= 4 ? open : [0, 1, 2, 3].map(i => open[Math.floor(i * open.length / 4)]);
+    {
+      for (const h of pickH) {
+        const fx = -Math.sin(h), fz = -Math.cos(h), r = { pier: pi, at: [Math.round(px), Math.round(pz)], h: +h.toFixed(2), from: D, bang: false, past: false };
+        L.api.clearStick(); st.exploding = false;
+        if (typeof boat !== "undefined") { boat.air = 0; boat.crashCool = 0; boat.beach = 0; }
+        for (let i = 0; i < 20; i++) { st.x = px - fx * D; st.z = pz - fz * D; st.speed = 0; st.heading = h; L.update(1 / 60); st.exploding = false; }
+        if (typeof boat !== "undefined") boat.crashCool = 0;
+        const b0 = bangs();
+        for (let f = 0; f < 1200; f++) {
+          L.api.setStick(0, 0); L.update(1 / 60);
+          const s = (st.x - px) * fx + (st.z - pz) * fz;
+          if (st.exploding || bangs() > b0) { r.bang = true; r.bangAt = [Math.round(st.x), Math.round(st.z), Math.round(s), f]; break; }
+          if (Math.abs(s) < 3) r.speedThere = +st.speed.toFixed(1);
+          if (s > PAST) { r.past = true; r.frames = f; break; }
+        }
+        if (!r.bang && !r.past) r.stopped = [Math.round(st.x), Math.round(st.z), +st.speed.toFixed(1)];
+        L.api.clearStick();
+        for (let i = 0; i < 900 && st.exploding; i++) L.update(1 / 60);
+        runs.push(r);
+      }
+    }
+  });
+  return { piers: pts.length, dry, runs: runs.length, driven: new Set(runs.map(r => r.pier)).size, bangs: runs.filter(r => r.bang), short: runs.filter(r => !r.bang && !r.past), all: runs, frameErrors: L.frameErrors || 0 };
+}
+
 module.exports = async function duskSolids({ newPage, check, beat, open, J, streetsEvery, only }) {
   const r = await open(newPage, 1024, 768);
   const page = r.page;
@@ -380,16 +431,20 @@ module.exports = async function duskSolids({ newPage, check, beat, open, J, stre
       check(`DK3d: the ${card === "prop" ? "plane" : card} brought down on the ground or the water beside the dusk's rods (the bridge's hangers and cables at five places along it, the airfields' masts, the shore's, the quay's and the lanes' posts; 45 m and 110 m short of each, heading at it: ${banged.length} bangs, ${banged.filter(r => r.water).length} on water) -- whole again where it happened, clear of every dusk solid, and on hands-off for ${AFTER / 60} s with no second bang`,
         banged.length >= (card === "prop" ? 20 : 1) && bad.length === 0, J({ runs: mine.length, banged: banged.length, bad: bad.slice(0, 6) }));
     }
-    for (const idx of [1, 2, 3, 4, 5, 6, 7]) {
-      const b = await page.evaluate(i => dk3.boatInto("pier", false, i), idx);
-      if (b.out === "unreachable") { console.log(`INFO  DK3d: no pier number ${idx + 1} the speedboat can be driven at`); continue; }
-      check(`DK3d: the speedboat driven at the dusk's pier number ${idx + 1} along the bridges -- a bang, whole again and afloat where it happened, and off under a held finger with no second bang`,
-        b.bang && b.whole && b.afloat && b.backDist <= 80 && b.moved >= 8 && b.again === 0 && b.frameErrors === 0, J(b));
-    }
+    // (v266, the review: the piers were not solid before this release and are not now -- TUNE.dusk.solid.pass. In
+    // place of the seven pier rows and DK3b's: the river through every pier line, a finger held, no bang of any kind)
+    const rv = await page.evaluate(() => dkRiverRun(dk3.recs("pier").map(b => b.o3 ? [b.o3.c[0], b.o3.c[2]] : [b.x, b.z])));
+    console.log("INFO  DK3d river: " + J(rv.all.map(q => [q.pier, q.h, q.bang ? "BANG" : q.past ? "past" : "short", q.speedThere])));
+    check(`DK3d (v266): the speedboat with a finger held, from 60 m off straight through where each of the bridges' piers stands and 25 m on, along up to four headings of open water through it (${rv.runs} drives through ${rv.driven} of ${rv.piers} piers) -- NO bang of any kind, and he comes out the far side every time`,
+      rv.runs >= 8 && rv.driven >= 2 && rv.driven + rv.dry.length === rv.piers && rv.bangs.length === 0 && rv.short.length === 0 && rv.frameErrors === 0, J({ piers: rv.piers, runs: rv.runs, driven: rv.driven, noWaterThrough: rv.dry, bangs: rv.bangs, short: rv.short }));
     beat("DK3d");
   };
   if (only === "d") { await dk3d(); await r.ctx.close(); return; }
-  check(`DK3: under ?look=new every kind of thing the dusk draws has records in the one registry (${WANT.join(", ")})`, WANT.every(k => kinds[k] > 0), J(kinds));
+  const PS = await page.evaluate(() => dk3.pass());
+  const SOLIDS = WANT.filter(k => !PS.list.includes(k));
+  check(`DK3: every kind of thing the dusk draws that is solid has records in the one registry (${SOLIDS.join(", ")})`, SOLIDS.every(k => kinds[k] > 0), J(kinds));
+  check(`DK3 (v266, the parent: "thin decorations may stay pass-through for now; a bang on a lamp post is worse than none"): the thin kinds (${PS.list.join(", ")}) are drawn and not solid -- each has its shapes in the list of its own, not one of them is in the registry, and the crash alarm's thin-rod sweep has nothing to ask`,
+    PS.list.every(k => PS.n[k] > 0) && Object.keys(PS.inReg).length === 0 && PS.thin === 0 && PS.ahead === false, J(PS));
 
   // ---- DK3a ----
   const sw = await page.evaluate(([s, t, e]) => dk3.sweep(s, t, e), [SMALL, TOL, EXEMPT]);
@@ -411,12 +466,19 @@ module.exports = async function duskSolids({ newPage, check, beat, open, J, stre
       f.bang && (f.against === what || (BOATS.includes(what) && BOATS.includes(f.against))) && f.warn >= 20 && (!f.thin || f.thinWarn >= 30) && f.whole && f.backDist <= 150 && f.again === 0 && f.flying && f.frameErrors === 0, J(f));
   }
   beat("DK3b plane");
-  for (const what of ["streetPost", "landPost"]) {
+  for (const what of ["streetPost", "landPost", "shorePost", "quayPost"]) {
     const c = await page.evaluate(w => dk3.carInto(w), what);
-    check(`DK3b: the car driven at a ${what} at speed -- a bang against it, whole again where it happened, and off under a held finger with no second bang`,
-      c.bang && c.against === what && c.whole && c.backDist <= 60 && c.moved >= 8 && c.again === 0 && c.frameErrors === 0, J(c));
+    if (c.out === "unreachable") { console.log(`INFO  DK3b ${what}: no straight run at one for the car (${c.n} of them)`); continue; }
+    check(`DK3b (v266): the car driven at a ${what} at speed passes through it -- no bang, and he is past it`,
+      c.n > 0 && c.bang === false && c.endDist > 20, J(c));
   }
-  for (const what of ["pier", "ferry", "tug"]) {
+  for (const what of ["cable", "hanger", "mast"]) {   // (a street lamp's arm and a fire escape stand against a wall: flown at, the wall is what he meets)
+    const f = await page.evaluate(w => dk3.fly(w, false), what);
+    if (f.out === "unreachable") { console.log(`INFO  DK3b ${what}: no level run at one for the plane or the helicopter clear of everything else (${f.n} of them) -- not flown at`); continue; }
+    check(`DK3b (v266): the ${f.veh === "helicopter" ? "helicopter" : "plane"} flown level at a ${what} passes through it -- no alarm from the thin-rod sweep, and he flies on past it (no bang there: if he bangs later it is ${f.frames > 0 ? "at least two seconds on, " : ""}against what stands behind it -- the bridge's own truss or tower)`,
+      f.thinWarn === 0 && (f.bang === false ? f.endDist > 60 : f.against !== what && f.frames >= 120), J(f));
+  }
+  for (const what of ["ferry", "tug"]) {
     const b = await page.evaluate(([w, mv]) => dk3.boatInto(w, mv), [what, what !== "pier"]);
     check(`DK3b: the speedboat driven at the dusk's ${what} -- a bang against it, whole again and afloat where it happened, and off under a held finger with no second bang`,
       b.bang && b.against === what && b.whole && b.afloat && b.backDist <= 80 && b.moved >= 8 && b.again === 0 && b.frameErrors === 0, J(b));
@@ -443,4 +505,4 @@ module.exports = async function duskSolids({ newPage, check, beat, open, J, stre
   beat("DK3c");
   await r.ctx.close();
 };
-module.exports.pageFns = [dk3Install];
+module.exports.pageFns = [dk3Install, dkRiverRun]; module.exports.dkRiverRun = dkRiverRun;

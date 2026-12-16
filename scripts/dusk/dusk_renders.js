@@ -54,10 +54,11 @@ function duskView(view) {
   else if (view === "approachLow") s = lookScene("approach", 60);   // the same approach, 60 m out and low: where he judges his height by his shadow
   else if (view === "touchdown") { const ap = AIRPORTS[0]; fly(0, ap.elev + TUNE.gearHeight + 0.05, ap.cz + 380, 0, 0, 90); }   // (v265) his wheels on the asphalt: the shadow meets him
   else if (/^blend[0-4]$/.test(view)) {   // (v265) five places on the straight flight from California's light into New York's dusk (lookDuskPlace 0 .. 1)
-    const P = TUNE.dusk.place.z, z = P[0] + (P[1] - P[0]) * (+view.slice(5)) / 4; let top = 0;
+    const P = lookDuskBand(), z = P[0] + (P[1] - P[0]) * (+view.slice(5)) / 4; let top = 0;
     for (let d = -200; d <= 900; d += 50) top = Math.max(top, terrainEff(620, z + d));
     fly(620, Math.max(top, TUNE.waterLevel) + 140, z, Math.PI, -3, 90);
   }
+  else if (view === "toys") { const ap = AIRPORTS[0]; fly(0, ap.elev + 130, ap.cz + 760, 0, 0, 90); }   // (v266) the paint clouds over New York's runway: its rings, rainbow and paint clouds keep their colour
   else if (view === "runwayLow") { const ap = AIRPORTS[0]; fly(0, ap.elev + (window.__duskAlt || 5), ap.cz + 420, 0, 0, 90); }   // the last seconds of a landing: over the asphalt, a few m up
   else if (view === "slope" || view === "deck") {
     // slope: the steepest open land (to 0.3) within 1.5 km of the airport, 7 m over it; deck: the first solid top 6 to 80 m over the sea ahead of the river view, 7 m over it
@@ -234,7 +235,9 @@ function duskLookalike(only) {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4, d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
       if (d > 60) { sig++; if (y < y0) y0 = y; if (y > y1) y1 = y;
-        const p = hsv(a[i], a[i + 1], a[i + 2]); if (p[2] < 110) continue; nS++; hx += Math.cos(p[0] * Math.PI / 180); hy += Math.sin(p[0] * Math.PI / 180); sS += p[1]; vS += p[2]; dS += d;
+        const p = hsv(a[i], a[i + 1], a[i + 2]); if (p[2] < 110) continue;
+        { let d0 = Math.abs(p[0] - h0); if (d0 > 180) d0 = 360 - d0; if (d0 > 25 && p[1] > 0.5) continue; }   // (v266) another colour's lamp: the cross street's heads show theirs now (every head that faces him), and this row is this colour's
+        nS++; hx += Math.cos(p[0] * Math.PI / 180); hy += Math.sin(p[0] * Math.PI / 180); sS += p[1]; vS += p[2]; dS += d;
         let dp = Math.abs(p[0] - h0); if (dp > 180) dp = 360 - dp; if (dp < 16 && p[1] > 0.7 && p[2] > 180) core++;
         continue; }
       const q = hsv(b[i], b[i + 1], b[i + 2]); let dh = Math.abs(q[0] - h0); if (dh > 180) dh = 360 - dh;
@@ -264,7 +267,7 @@ function duskShadow() {
 
 async function side(browser, name, views, rows) {
   const seen = new Map();
-  const { pg } = await openPage(browser, PORT, { old: true, q: "rig=1" + (name === "new" ? "&look=new" : ""), width: W, height: H, log: seen });
+  const { pg } = await openPage(browser, PORT, { old: true, q: "rig=1" + (name === "new" ? "" : "&look=v265"), width: W, height: H, log: seen });
   if (!rows.gl) { rows.gl = await rendererString(pg); console.log("GL:", rows.gl); }
   await pg.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookPlane, LK.lookPts, LK.lookRunway, LK.lookHide, LK.lookSignals, LC.lcScene, duskView, duskSettle, duskMeasure, duskSignals3, duskShadow, duskLookalike].map(f => f.toString()).join("\n") });
   for (const view of views) {

@@ -613,16 +613,21 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
           // (v243, EDITED: the jetpack ride, a fifth act on the kit -- its payoff reached by its own staging door,
           // shmJetStage, at its last step: one tap on the glint at the Earth's edge, put down on its target and lifted)
           shmJetStage(shmJetRows.length); for (let i = 0; i < 60; i++) L.update(1 / 60);
+          // (v266) the tap is put down once the glint is IN THE PICTURE (the act's camera brings it there): put down on a
+          // point three screens off the edge, as this row was, the tap only landed while that point held still to a pixel
+          let onAt = -1; for (let i = 0; i < 60 * 20; i++) { const q = shmJetRows[shmJetRows.length - 1].targets(sh.m)[0]; if (q && !q.off && q.x > 20 && q.x < innerWidth - 20 && q.y > 20 && q.y < innerHeight - 20) { onAt = i; break; } L.update(1 / 60); }
           const t = shmJetRows[shmJetRows.length - 1].targets(sh.m)[0]; L.state.startX = t.x; L.state.startY = t.y; L.api.setTouch(t.x / innerWidth * 2 - 1, 1 - t.y / innerHeight * 2);
+          window.__spDbg = { onAt, t: [Math.round(t.x), Math.round(t.y), !!t.off, +(t.r || 0).toFixed(1)], far: shmCamFar(sh.m, SHJ.cam.settle), doors: shmJetDoors(sh.m), step: sh.m.step, sunBase: !!sh.m.sunBase, cam: [camera.near, camera.far], w: shmJetSunW(sh.m, SHJ.sunrise.glintEl, SHJ.sunrise.dist, new THREE.Vector3()).toArray().map(Math.round), cp: camera.position.toArray().map(Math.round), cd: camera.getWorldDirection(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), shP: sh.P.toArray().map(Math.round), delta: +sh.m.sunBase.delta.toFixed(3), dir: sh.m.sunBase.dir.toArray().map(v => +v.toFixed(2)), bcam: sh.m.sunBase.cam.toArray().map(Math.round), earth: sh.built.earth.position.toArray().map(Math.round), es: sh.built.earth.scale.x, fov: camera.fov, asp: +camera.aspect.toFixed(2), isNew: LOOK.isNew, phase: typeof lookState !== "undefined" ? lookState.phase : null, fe: L.frameErrors || 0 };
           for (let i = 0; i < 3; i++) L.update(1 / 60); L.api.clearStick();
-          for (let i = 0; i < 60 * 6 && !sh.m.given; i++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60);
+          let w8 = 0; for (; w8 < 60 * 20 && !sh.m.given; w8++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60);
+          window.__spDbg.waited = w8; window.__spDbg.given = !!sh.m.given; window.__spDbg.step2 = sh.m.step; window.__spDbg.sun = !!sh.m.sun;
         } else if (c.startsWith("after")) { const p0 = L.flags.shmPayoffs || 0; for (let i = 0; i < 60 * 90 && (L.flags.shmPayoffs || 0) === p0; i++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60); }
         if (c.startsWith("mid-mission")) { for (let i = 0; i < 60 * 4; i++) { L.api.setStick(-1, 0); L.update(1 / 60); } L.api.clearStick(); }
         if (c.includes("yaw")) { const s = c.includes("+") ? -1 : 1; for (let i = 0; i < 60 * 4; i++) { L.api.setStick(s, 0); L.update(1 / 60); } L.api.clearStick(); }
         const yaw = +sh.look.yaw.toFixed(1), near = H.padNear();
         shHome();
         const idx = sh.w ? sh.w.idx : null, dz = sh.w ? sh.w.dz : null;
-        return { key, c, m, orbit, yaw, near, idx, dz, homes: H.flags().homes - f0.homes };
+        return { key, c, m, orbit, yaw, near, idx, dz, homes: H.flags().homes - f0.homes, dbg: key === "jetride" && c.includes("+70") ? window.__spDbg : undefined };
       }, [key, c]));
     }
     await page.evaluate(() => { window.__lp.api.setVehicle("prop"); window.__lp.api.spawnAt(0, 0); window.__lp.api.skipScreens(); });

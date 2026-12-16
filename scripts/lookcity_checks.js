@@ -344,8 +344,8 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   await A.ctx.close();
 
   // ================================ with ?look=new: the look, and the city as it ships (the file withheld) ==============
-  const B = await open(newPage, 1024, 768, "", { serve: serveLook, withhold: PLANT === "nolook" });
-  const C = await open(newPage, 1024, 768, "", { withhold: true });
+  const B = await open(newPage, 1024, 768, "?look=v265", { serve: serveLook, withhold: PLANT === "nolook" });
+  const C = await open(newPage, 1024, 768, "?look=v265", { withhold: true });
   const st = await B.page.evaluate(() => ({
     state: typeof lookCity === "undefined" ? "none" : lookCity.state, error: typeof lookCity === "undefined" ? null : lookCity.error,
     lookKind: !!cities.ny.lookKind, stats: typeof lookCity !== "undefined" && lookCity.state === "ready" ? lcStats() : [],
@@ -495,7 +495,7 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   });
   const isOld = r => r.state === "failed" && !r.lookKind && !r.onAssign && r.near === r.types && r.cityMat && r.inScene && r.calls > 20 && r.solids === a.solids.n;
   {
-    const E = await open(newPage, 1024, 768, "", { serve: [["lookcity.js", src => src.replace("!renderer.capabilities.isWebGL2", "true")]] });
+    const E = await open(newPage, 1024, 768, "?look=v265", { serve: [["lookcity.js", src => src.replace("!renderer.capabilities.isWebGL2", "true")]] });
     const e = await old(E.page);
     check("LC10: without WebGL2 (the guard forced) the look gives up before it touches anything: New York is city.js's own meshes, in the scene, drawn, and as solid as ever",
       PLANT !== "webgl1" && isOld(e) && /WebGL2/.test(e.error || ""), J(e));
@@ -510,7 +510,7 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   const pumpFn = "const pump = n => { for (let i = 0; i < n; i++) { const q = window.__rafQueue; window.__rafQueue = []; window.__simTime += 1000 / 60; for (const cb of q) cb(window.__simTime); } };";
   {
     let held = null;
-    const G = await open(newPage, 1024, 768, "", { noWait: true, glb: rt => { held = rt; }, serve: [["lookcity.js", guardPlant]] });
+    const G = await open(newPage, 1024, 768, "?look=v265", { noWait: true, glb: rt => { held = rt; }, serve: [["lookcity.js", guardPlant]] });
     await G.page.waitForFunction(() => (art.ready || art.failed) && citiesSettled() && !!cities.ny.ready, null, { timeout: 180000 });
     const g1 = await G.page.evaluate(new Function(pumpFn + `
       const L = window.__lp, out = { menu0: menuOpen(), state0: lookCity.state };
@@ -543,7 +543,7 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
   {
     // the picker never left: the harness's wait (artReady) gives up after waitS of frames, and the file, when it comes, swaps at once
     let held = null;
-    const G = await open(newPage, 1024, 768, "", { noWait: true, glb: rt => { held = rt; }, serve: [["lookcity.js", guardPlant]] });
+    const G = await open(newPage, 1024, 768, "?look=v265", { noWait: true, glb: rt => { held = rt; }, serve: [["lookcity.js", guardPlant]] });
     await G.page.waitForFunction(() => (art.ready || art.failed) && citiesSettled() && !!cities.ny.ready, null, { timeout: 180000 });
     const g1 = await G.page.evaluate(new Function(pumpFn + `
       const L = window.__lp, out = { waiting: L.artReady() };
@@ -571,7 +571,7 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
     ];
     const out = [];
     for (const [name, opt] of cases) {
-      const H = await open(newPage, 1024, 768, "", opt);
+      const H = await open(newPage, 1024, 768, "?look=v265", opt);
       const h = await old(H.page);
       out.push({ name, ok: isOld(h), h, errors: H.errors.filter(e => !/Failed to load resource|lookcity: build failed/.test(e)).slice(0, 2) });
       await H.ctx.close();
@@ -587,14 +587,14 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
     const quiet = errs => errs.filter(e => !/THREE\.WebGLProgram|THREE\.WebGLShader|forced failure|Failed to load resource/.test(e));
     const oldSig = pg => pg.evaluate(() => { lcScene("city"); lookTod("day"); return lcSignature(); });
     // (1) broken everywhere: the probe finds it, nothing is swapped
-    const P = await open(newPage, 1024, 768, "", { serve: [["lookcity.js", force("probe")]] });
+    const P = await open(newPage, 1024, 768, "?look=v265", { serve: [["lookcity.js", force("probe")]] });
     const p1 = await old(P.page), ps = sigOff(await oldSig(P.page));
     check(`LC15: the look's shader forced to fail (in the probe and everywhere): the probe finds it BEFORE anything is swapped -- New York is city.js's own meshes, in the scene, drawn, as solid as ever, its picture from the high spot the old city's (at most ${SIG_SHARE * 100}% of the cells off), and no page error but three.js's own shader log`,
       isOld(p1) && /probe/.test(p1.error || "") && ps <= SIG_SHARE * 192 && quiet(P.errors).length === 0, J({ p1, cellsOff: ps, errors: quiet(P.errors).slice(0, 2) }));
     await P.ctx.close();
     beat();
     // (2) whole in the probe, broken as the real scene compiles it: found after the first frame that drew it
-    const Q = await open(newPage, 1024, 768, "", { serve: [["lookcity.js", force("scene")]] });
+    const Q = await open(newPage, 1024, 768, "?look=v265", { serve: [["lookcity.js", force("scene")]] });
     const q0 = await Q.page.evaluate(new Function(pumpFn + `
       const c = cities.ny, out = { swapped: lookCity.state, lookKind: c.lookKind !== undefined, kept: lookCity.kept };
       lcScene("city"); lookTod("day");

@@ -1,5 +1,6 @@
 "use strict";
-// WORKING RULES -- THE DUSK'S SOLIDS (v263; `?look=new` only)
+// WORKING RULES -- THE DUSK'S SOLIDS (v263; LIVE since v266, with the look: `?look=old` / `?look=v265` turn it off.
+// v266: the THIN kinds -- cables, hangers, masts, posts, arms, fire escapes -- are drawn and NOT solid, TUNE.dusk.solid.pass)
 //
 // The parent, 2026-12-15: "Everything he can see is solid or out of reach (bridge cables and piers, lamp posts,
 // boats), registered the normal way." and "Nothing he can see and pass through."
@@ -41,7 +42,19 @@ function lkSolTile(x, z) {
   return R;
 }
 // one record, registered by `fn` the normal way (solids.js), into the tile it stands in
+// (v266, the parent, 2026-12-15: "thin decorations (bridge cables, lamp posts, flood masts) may stay pass-through for
+// now. A bang on a lamp post is worse than none.") The kinds in TUNE.dusk.solid.pass are DRAWN AND NOT SOLID: their
+// record is made the same way and kept in a list of its own that the registry never sees (lkSol.pass: what a check
+// reads, and the way back -- take a kind out of `pass` and it is solid again, alarm and put-back and all).
 function lkSolIn(x, z, what, fn, thin) {
+  if (TUNE.dusk.solid.pass.indexOf(what) >= 0) {
+    const P = lkSol.pass || (lkSol.pass = { name: "dusk:pass", list: [], n: {}, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity }), prev = solidInto;
+    let b;
+    solidInto = P;
+    try { b = fn(); } finally { solidInto = prev; }
+    b.dusk = what; b.pass = true; P.n[what] = (P.n[what] || 0) + 1;
+    return b;
+  }
   const R = lkSolTile(x, z), prev = solidInto;
   let b;
   solidInto = R;
@@ -74,6 +87,47 @@ function lkSolPost(what, x, y, z, h, pad) {
   const K = TUNE.dusk.solid;
   return lkSolRod(what, x, y - 0.5, z, x, y + h, z, K.postR, "pillar", pad);
 }
+
+// (v266) WHERE HE DRIVES IS HIS. "A held finger never bangs on a road": v265 stood the lanes' lamps on a grid that
+// asked the registry for solids and never asked for a ROAD (a carriageway is not a solid), and ten posts stood in the
+// motorway. Everything the dusk stands on the ground asks lookDuskOnRoad first. The ways are the built world's own:
+// streets.js's rxRoutes() (the motorway, every exit spur, every street, ramp and link: a new road claims itself there)
+// and rxSurfaces() (each airfield's runway, taxiway and connectors; the apron is where the flood masts stand), and
+// every race venue's lap and shortcuts with the kerb and the run-off. Indexed once, on the first question (after the
+// streets and the venues are laid: lookDuskBuild waits for both), dropped when the builders are done (lkRoadsDone).
+const lkRoads = LOOK.isNew ? { G: null, rects: null } : null;
+function lkRoadsBuild() {
+  const K = TUNE.dusk.clear, c = K.cell, G = lkRoads.G = new Map();
+  const seg = (a, b, half, what) => {
+    const e = [a.x, a.z, b.x, b.z, half, what];
+    for (let i = Math.floor((Math.min(a.x, b.x) - half) / c); i <= Math.floor((Math.max(a.x, b.x) + half) / c); i++) for (let j = Math.floor((Math.min(a.z, b.z) - half) / c); j <= Math.floor((Math.max(a.z, b.z) + half) / c); j++) {
+      const k = i * 65537 + j; let A = G.get(k); if (!A) G.set(k, A = []); A.push(e);
+    }
+  };
+  if (typeof rxRoutes === "function") for (const rt of rxRoutes()) {
+    const half = rt.halfW + (rt.kind === "grid" ? K.street : K.road);
+    for (let i = 1; i < rt.pts.length; i++) seg(rt.pts[i - 1], rt.pts[i], half, rt.kind);
+  }
+  if (typeof race !== "undefined" && race.venues) for (const id in race.venues) {
+    const T = race.venues[id].track, S = T.S, n = S.length, st = 8;
+    for (let i = 0; i < n; i += st) { const a = S[i], b = S[(i + st) % n]; seg(a, b, Math.max(a.hw, b.hw) + RC.kerbW + K.track, "race"); }
+    for (const sc of T.sc || []) if (sc.S) for (let i = st; i < sc.S.length; i += st) seg(sc.S[i - st], sc.S[i], sc.half + RC.kerbW + K.track, "race");
+  }
+  lkRoads.rects = typeof rxSurfaces === "function" ? rxSurfaces().filter(s => !/^apron/.test(s.name)) : [];
+}
+// is (x, z) on a way he drives, or within its margin (and `r` m more)? What it is on, or null.
+function lookDuskOnRoad(x, z, r) {
+  if (!lkRoads.G) lkRoadsBuild();
+  const K = TUNE.dusk.clear, A = lkRoads.G.get(Math.floor(x / K.cell) * 65537 + Math.floor(z / K.cell)), R = r || 0;
+  if (A) for (const e of A) {
+    const dx = e[2] - e[0], dz = e[3] - e[1], t = clamp(((x - e[0]) * dx + (z - e[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    if (Math.hypot(x - e[0] - dx * t, z - e[1] - dz * t) < e[4] + R) return e[5];
+  }
+  const f = K.field + R;
+  for (const s of lkRoads.rects) if (x > s.x0 - f && x < s.x1 + f && z > s.z0 - f && z < s.z1 + f) return s.name;
+  return null;
+}
+function lkRoadsDone() { lkRoads.G = null; lkRoads.rects = null; }
 
 // the square of the least distance between segment p (p0 -> p1) and segment q (a -> b)
 function lkSolSegDist2(p0x, p0y, p0z, p1x, p1y, p1z, a, b) {
@@ -179,8 +233,9 @@ function lkSolBoatsPose() {
 }
 // (from flight.js's update, every simulated frame under the param) the look is built in the sim, so its solids are
 // there for a frame that is never drawn, and the boats' boxes are where the boats are
-function lookDuskSim() {
+function lookDuskSim(dt) {
   if (!lkSol) return;
+  lookDuskMoved(dt);   // (v266) where he is, followed every simulated frame: what a jump is (lookdusk.js lookDuskCut)
   lookDuskBuild();
   if (lkSol.boats.length) lkSolBoatsPose();
 }
@@ -192,15 +247,39 @@ function lookDuskSim() {
 // level along it for `safeT` s at his cruise nothing that blocks aircraft comes within `safePathR` of his line (sampled
 // every `safeGap` m: a 24 cm hanger cannot slip between two balls of that radius). Beside the bridge the shared place
 // faced the hangers and the cable, a second bang inside a second. Still where it happened: only ever higher.
-function lookDuskSafe(p, heading) {
+// (v266) ONLY THE DUSK'S OWN SOLIDS ARE ASKED. v265 asked every solid everywhere: a plane made whole beside any
+// building of any city was lifted, up to 240 m above where today's game puts it. Now: out of reach of every dusk solid
+// (none within `safeR`, none on the way on) the place is not touched -- exactly today's, to the metre. Beside one it
+// goes up `safeStep` at a time and stops at the first height that is clear of them, where his own body (`safeBody`)
+// and the way on are clear of everything: only as far as needed.
+function lkSolDuskAt(x, y, z, r) {
+  let hit = false;
+  forEachSolid(b => { if (!hit && b.dusk && solidBlocks(b, SOLID.AIR) && !isSolidHidden(b) && solidTest(b, x, y, z, r)) hit = true; }, x, z, r + 2);
+  return hit;
+}
+function lookDuskSafe(p, heading, rec) {
   if (!lkSol) return;
+  // (v266) a bang AGAINST one of the dusk's own is the dusk's to make good: until he is put back, the way on is owed
+  // clear of everything (a street lamp's post stands among towers: today's put-back there faces one of them)
+  if (rec && rec.dusk) lkSol.owed = true;
+  const owed = !!lkSol.owed; if (heading !== undefined) lkSol.owed = false;
   const K = TUNE.dusk.solid;
   const blocked = () => {
-    if (solidQuery(p.x, p.y, p.z, K.safeR, SOLID.AIR)) return true;
+    if (lkSolDuskAt(p.x, p.y, p.z, K.safeR)) return true;
+    if (heading === undefined) return false;
+    const fx = -Math.sin(heading), fz = -Math.cos(heading), far = K.safeT * (state.vp.cruiseSpeed || TUNE.cruiseSpeed);
+    for (let s = K.safeGap; s <= far; s += K.safeGap) if (lkSolDuskAt(p.x + fx * s, p.y, p.z + fz * s, K.safePathR)) return true;
+    return false;
+  };
+  if (!blocked() && !owed) return;
+  // beside the dusk's: the lifted place is clear of them, his body is clear of everything, and so is the way on (a
+  // bridge's own tower stands beside its cables: lifted over the hangers he must not be faced at the portal)
+  const wayOn = () => {
+    if (solidQuery(p.x, p.y, p.z, K.safeBody, SOLID.AIR)) return true;
     if (heading === undefined) return false;
     const fx = -Math.sin(heading), fz = -Math.cos(heading), far = K.safeT * (state.vp.cruiseSpeed || TUNE.cruiseSpeed);
     for (let s = K.safeGap; s <= far; s += K.safeGap) if (solidQuery(p.x + fx * s, p.y, p.z + fz * s, K.safePathR, SOLID.AIR)) return true;
     return false;
   };
-  for (let up = 0; up < K.safeMax && blocked(); up += K.safeStep) p.y += K.safeStep;
+  for (let up = 0; up < K.safeMax && (blocked() || wayOn()); up += K.safeStep) p.y += K.safeStep;
 }

@@ -35,10 +35,12 @@ module.exports = async function auditHarnessChecks({ newPage, check }) {
     const { ctx, page } = await newPage(1024, 768);
     let rewired = false;
     await ctx.route("**/cockpit/js/input.js", async route => {
-      const r = await route.fetch(); let body = await r.text();
+      // (v266) the context may close while a reload it caused is still fetching (the page loads more now: the look):
+      // a fetch that dies with its context is the scenario ending, not an error
+      let r, body; try { r = await route.fetch(); body = await r.text(); } catch (e) { return; }
       const b2 = body.replace(/location\.protocol === "https:"/g, '(location.protocol === "https:" || window.__swTest === true)');
       rewired = rewired || b2 !== body;
-      await route.fulfill({ response: r, body: b2 });
+      await route.fulfill({ response: r, body: b2 }).catch(() => {});
     });
     await ctx.addInitScript(() => {
       window.__swTest = true; window.__ccListeners = 0;

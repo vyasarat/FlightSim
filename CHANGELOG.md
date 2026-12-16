@@ -10,6 +10,26 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v266 (2026-12-15): New York is at dusk
+
+His game has a new look, with no switch: **New York is always at dusk** -- ten minutes after sunset, the sky hot at
+the horizon and violet overhead, the windows lit, lamps along the streets, the bridges and the shore, two boats on the
+river. California is as sunny as it was, London is as it was, and the light changes gradually as he travels between
+them (one table says where: `TUNE.dusk.place.table`). Off Earth (Mars, the Moon, orbit, the station) and anywhere in
+dad mode the light is the day's. `?look=old` is the way back: the game exactly as v265 drew it (the random stream is
+the same with it and without it). What had to be true first, and is checked: **the signals** -- every head whose lens
+he can see shows its lit lamp as a whole disc, narrowed only as the lens itself is seen narrowed, and green and amber
+are as big, as bright and as saturated as red, which is kept exactly (DK14 measures every head in the frame from the
+stop line and a block back; v265 drew the cross street's heads as a pinpoint or dark). **Nothing new can bang him**:
+the dusk's thin things (bridge cables and hangers, every lamp post and arm, the flood masts, fire escapes) and the
+bridges' piers are drawn and not solid -- a bang on a lamp post is worse than none, and the river under the bridges
+is as open as it was (the speedboat through the two piers that stand in the water, a finger held, never bangs;
+the other six stand on land); the bridges' stonework and truss, roof tanks and the two boats are solid, with the alarm first and a put-back that is clear of them. No post stands on a road, a runway or a race's
+lap (DK11). Nothing of the dusk is built outside New York (DK12). The cull that keeps New York inside 300 draws never
+hides a thing of the game's: the race in progress, the rings, what the set-pieces own, anything that moves (DK13).
+Nothing reads a stale shadow at dusk (LM4b). Also: the land now loses its green late, with the sky, on the way in;
+the boats' wakes are light and short; the paint clouds, rainbow and rings over the airfield keep their colour.
+
 ## v265 (2026-12-15): the dusk goes where New York is, behind `?look=new` only
 
 One thing changes in his game, and it puts something back: a lit window's glow in New York is exactly what v263

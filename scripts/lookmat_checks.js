@@ -253,7 +253,53 @@ function lmPlant(p) {
   if (p === "latch") Object.defineProperty(lookMat, "waterDrew", { get: () => true, set() {} });
 }
 function lmFrame64() { const a = lookDrawRead(); let s = ""; for (let i = 0; i < a.px.length; i += 0x8000) s += String.fromCharCode.apply(null, a.px.subarray(i, i + 0x8000)); return btoa(s); }
-const PAGE_FNS = [lmScene, lmLive, lmDraw, lmPump, lmMats, lmVeh, lmCalls, lmSet, lmDiff, lmShadowState, lmSeaState, lmWorld, lmPlant, lmFrame64];
+// (v266) LM4b -- NOTHING READS THE FROZEN SHADOW MAP. At dusk the sun's shadows are faded by a uniform and the shadow pass
+// is not drawn: the map holds whatever the last day frame left in it. v265's LM4 passed by construction (with no pass
+// drawn, his body's casting cannot change a pixel) -- a lit material WITHOUT the fade (no fog, so no `lkAtmo2`; or a
+// shader of the game's own) would go on reading that stale map and nobody would know. So the map itself is written:
+// once all near (everything that reads it is in shadow) and once all far (nothing is), and the frame drawn under
+// each. A pixel that differs is a material reading the frozen map. TEETH: a white lit sheet with `fog: false` laid
+// under him must turn it red (it reads the map), and does not once it fogs.
+function lmFrozen(scenes) {
+  const out = { scenes: {}, state: null }, L = window.__lp, st = L.state;
+  const fill = near => {
+    const rt = renderer.getRenderTarget(), c = new THREE.Color(), sm = sunLight.shadow.map; renderer.getClearColor(c); const a = renderer.getClearAlpha();
+    if (!sm) return false;
+    renderer.setRenderTarget(sm); renderer.setClearColor(near ? 0x000000 : 0xffffff, near ? 0 : 1); renderer.clear(true, true, true);
+    renderer.setRenderTarget(rt); renderer.setClearColor(c, a);
+    return true;
+  };
+  const pair = () => { const ok = fill(true), a = lookDrawRead().px; fill(false); const b = lookDrawRead().px; return ok ? lmDiff(a, b, 8) : -1; };
+  // a day frame first: the shadow pass is drawn once, so there is a map to go stale
+  lmScene("plane"); lookTod("day"); lookDrawRead(); lookDrawRead();
+  out.dayPass = renderer.shadowMap.autoUpdate; out.map = !!sunLight.shadow.map;
+  // by day the same pair MUST differ (the method sees a shadow when there is one to see): the pass held still for it
+  { const keep = renderer.shadowMap.autoUpdate; let d = -1; const au = Object.getOwnPropertyDescriptor(renderer.shadowMap, "autoUpdate");
+    try { Object.defineProperty(renderer.shadowMap, "autoUpdate", { get() { return false; }, set() {}, configurable: true }); d = pair(); }
+    finally { if (au) Object.defineProperty(renderer.shadowMap, "autoUpdate", au); else { delete renderer.shadowMap.autoUpdate; } renderer.shadowMap.autoUpdate = keep; }
+    out.dayDiff = d; }
+  for (const name of scenes) {
+    const lk = /^look:/.test(name);
+    if (lk) lookScene(name.slice(5), "chase"); else if (/^dusk:/.test(name)) { duskView(name.slice(5)); } else lmScene(name);
+    st.sky = 0; st.nightF = lookDuskF(); st.rainF = 0; st.snowF = 0;
+    updateSky(0); updateLightMood(10, st.nightF, SKY_MOODS[0]); updateSky(0); updateAtmosphere(0); updateSunRig();
+    lookDrawRead();
+    const s = lmShadowState(), row = { nightF: +st.nightF.toFixed(2), gone: s.gone, pass: s.pass, cast: s.lights.length };
+    row.diff = pair();
+    if (name === "plane") {
+      // the teeth: a lit sheet that does not fog, under him
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set(st.x, st.y + 0.6, st.z); m.receiveShadow = true; m.userData.noSolid = true; m.userData.lookDusk = true;
+      scene.add(m); m.updateMatrixWorld(true);
+      try { row.teeth = pair(); m.material = new THREE.MeshLambertMaterial({ color: 0xffffff }); row.teethFogged = pair(); }
+      finally { scene.remove(m); }
+    }
+    out.scenes[name] = row;
+  }
+  out.frameErrors = L.frameErrors || 0;
+  return out;
+}
+const PAGE_FNS = [lmScene, lmLive, lmDraw, lmPump, lmMats, lmVeh, lmCalls, lmSet, lmDiff, lmShadowState, lmSeaState, lmWorld, lmPlant, lmFrame64, lmFrozen];
 
 // a page on the game: `q` its query; `stub`: lookmat.js served as a file that does nothing (the look before v259)
 async function lmOpen(newPage, q, stub) {
@@ -452,6 +498,22 @@ module.exports = async function lookmatChecks({ newPage, check }) {
   }
   const world = await page.evaluate(() => lmWorld());
   const errs = errors.filter(e => !/flatShading/.test(e));
+  // ---- LM4b (v266): nothing reads the frozen shadow map at dusk (last on this page: it writes the shadow map and moves him) ----
+  {
+    const isDusk = await page.evaluate(() => typeof TUNE.dusk === "object" && TUNE.dusk.on && !TUNE.dusk.shadows && typeof lookAtmo !== "undefined" && !!lookAtmo && lookAtmo.shadowFade);
+    if (isDusk) {
+      const DR = require("./dusk/dusk_renders.js");
+      await page.addScriptTag({ content: [DR.duskView, require("./lookcity_checks.js").lcScene].map(x => x.toString()).join("\n") });
+      const SC = ["plane", "car", "dusk:river", "dusk:canyon", "dusk:roofs", "dusk:approach", "dusk:street", "dusk:seat", "dusk:touchdown"];
+      const f = await page.evaluate(s => lmFrozen(s), SC);
+      const rows = Object.entries(f.scenes), bad = rows.filter(([, x]) => x.diff !== 0), T = f.scenes.plane;
+      console.log("INFO  LM4b [scene: pixels that differ between the frozen shadow map written all-shadow and all-lit]: " + rows.map(([k, x]) => k + " " + x.diff).join(", ") + `; by day ${f.dayDiff}; the teeth ${T.teeth} (fogged: ${T.teethFogged})`);
+      check(`LM4b: at dusk nothing reads the frozen shadow map -- in ${SC.length} scenes (his plane at the take-off, his car, and the dusk's seven views) the shadows are wholly faded and no pass is drawn, and the frame drawn with the map written all-shadow is pixel for pixel the frame drawn with it written all-lit`,
+        f.map && rows.length === SC.length && rows.every(([, x]) => x.gone === 1 && !x.pass && x.nightF > 0.45) && bad.length === 0 && f.frameErrors === 0, J({ bad: bad.slice(0, 5), rows: rows.length }));
+      check("LM4b has teeth: by day the same two writes of the map change the frame (there is a shadow to see); at dusk a white lit sheet that does not fog, laid under him, reads the frozen map and turns the check red (hundreds of pixels), and the same sheet fogged does not",
+        f.dayDiff > 500 && T.teeth > 300 && T.teethFogged === 0, J({ day: f.dayDiff, teeth: T.teeth, fogged: T.teethFogged }));
+    }
+  }
   check("LM: no page error under ?look=new through every spot and switch", !errs.length, J(errs.slice(0, 4)));
   await page.close();
 
@@ -498,7 +560,7 @@ module.exports = async function lookmatChecks({ newPage, check }) {
 
   // ================================ HIS GAME (no param): the sea is live ================================================
   {
-    const { page: p, errors: e } = await lmOpen(newPage, "");
+    const { page: p, errors: e } = await lmOpen(newPage, "?look=v265");   // (v266: his game as v265 shipped it -- the sea alone of the look; the live game is the whole look, above)
     if (PLANT) await p.evaluate(pl => lmPlant(pl), PLANT);
     // ---- LW1: only the sea ----
     const a = await p.evaluate(() => {

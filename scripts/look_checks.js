@@ -975,7 +975,7 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
 
   // ================================ without the param ===================================================================
   {
-    const { page: p2, errors: e2 } = await openAt(newPage, 1024, 768, "");
+    const { page: p2, errors: e2 } = await openAt(newPage, 1024, 768, "?look=v265");   // (v266: the look is the game; "without the param" is now `?look=v265`, the game as v265 shipped it)
     const climbOld = await p2.evaluate(() => { lookScene("climb", "chase"); return lookFrame64(); });
     {
       // LK6: step 1 changes nothing he sees -- the climb, chase, the same frame both ways
