@@ -160,9 +160,9 @@ function dk11Install() {
   return true;
 }
 
-module.exports = async function duskRoads({ newPage, check, beat, open, J, fast }) {
+module.exports = async function duskRoads({ newPage, check, beat, open, openV265, J, fast }) {
   if (process.env.DK11_BASE) {   // (a tool, not a check: the same drives in his game today, for the bangs that are not the dusk's)
-    const b = await newPage(1024, 768);
+    const b = await openV265(newPage, 1024, 768);
     await b.page.addScriptTag({ content: dk11Install.toString() });
     await b.page.evaluate(() => dk11Install());
     const S = await b.page.evaluate(() => dk11.start());

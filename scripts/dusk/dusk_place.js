@@ -201,7 +201,7 @@ function dk12Eject(where) {
 const BOXES = { "California (its airfield, city, harbour and coast)": [-3000, -9000, 3000, -2700], "London (the crossing's end, its airfield and city)": [-3000, 10700, 3000, 17000] };
 const VIEWS = { "California's airfield": [0, 130, -5100, Math.PI, -4], "California's city": [640, 190, -4200, Math.PI, -6], "London's airfield": [0, 130, 12400, 0, -4], "London's city": [-800, 200, 13300, 0, -6] };
 
-module.exports = async function duskPlace({ newPage, check, beat, open, J, fast, only }) {
+module.exports = async function duskPlace({ newPage, check, beat, open, openV265, J, fast, only }) {
   const run = k => !only || only === k;
   if (run("a")) {
     const r = await open(newPage, 1024, 768);
@@ -214,14 +214,14 @@ module.exports = async function duskPlace({ newPage, check, beat, open, J, fast,
     beat("DK12a");
   }
   if (run("b")) {
-    const r = await open(newPage, 1024, 768), d = await newPage(1024, 768);
+    const r = await open(newPage, 1024, 768), d = await openV265(newPage, 1024, 768);
     await d.page.evaluate(() => window.__lp.api.skipScreens());
     await d.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
     const LK = require("../look_checks.js"), DR = require("./dusk_renders.js");
     await d.page.addScriptTag({ content: [LK.lookDrawRead, DR.duskSettle, "function dkPump(n) { for (let i = 0; i < n; i++) { const q = window.__rafQueue; window.__rafQueue = []; window.__simTime += 1000 / 60; for (const cb of q) cb(window.__simTime); } }", dk12Solids, dk12Drawn].map(x => x.toString()).join("\n") });
     for (const p of [r.page, d.page]) await p.evaluate(() => { const L = window.__lp; L.noRender = true; L.api.setVehicle("car"); L.api.spawnAt(0, 0); for (let i = 0; i < 90; i++) L.update(1 / 60); });
     const any = await r.page.evaluate(() => dk12DuskAnywhere());
-    check("DK12b: every solid the dusk registered stands where the light is wholly the dusk's (New York): none over California, the middle of the country's day or London", any.records > 300 && any.outside === 0,   // (v266: 413 -- the thin kinds are no longer solid; 1500 was with them) J(any));
+    check("DK12b: every solid the dusk registered stands where the light is wholly the dusk's (New York): none over California, the middle of the country's day or London", any.records > 300 && any.outside === 0, J(any));
     const sol = {};
     for (const name in BOXES) { const a = await d.page.evaluate(b => dk12Solids(b), BOXES[name]), b = await r.page.evaluate(b => dk12Solids(b), BOXES[name]); sol[name] = { today: a.n, look: b.n, same: a.n === b.n && a.hash === b.hash, dusk: b.dusk }; }
     check("DK12b: over California and over London the one registry's solids under the param are record for record his game's today (the same count, the same boxes), not one of them the dusk's",

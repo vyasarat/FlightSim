@@ -10,29 +10,24 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v266 (2026-12-15): the dusk's go-live blockers, behind `?look=new` only
+## v266 (2026-12-15): New York is at dusk
 
-Nothing changes in his game: every line of this is behind the switch (the random stream is the same as v265's, the
-pictures of his game are the same eight). Under the switch, what the review of v265 said had to be true before New
-York's dusk can go live is now true and checked. **No post of the dusk stands on a road**: the lanes' lamps, the
-quay's and the shore's rows and the street lamps ask the built world for every way he drives (the motorway, its exit
-spurs, every street, ramp and link, each airfield's runway and taxiway, every race's lap, kerb and run-off) before
-they stand anywhere (`lookDuskOnRoad`); nine lane posts had stood in the motorway's carriageway and two on exit
-spurs. DK11 sweeps every dusk solid against every such way and drives the motorway, the spurs and the links with a
-held finger. **Nothing of the dusk is outside its place**: off Earth (Mars hangs over New York's band and had its
-light; the Moon, orbit, the station, a dad mission's own sky) the time of day is the day's exactly; the flood masts,
-the runway's lamps and every other thing the dusk builds are built at New York only (California's and London's
-airfields each had five solid masts); the put-back's lift asks only the dusk's own solids, so anywhere out of their
-reach a plane is made whole exactly where today's game puts it, and beside a cable it goes up five metres at a time
-and no further than it must; and what counts as being put somewhere (a cut of the light) is followed every simulated
-frame, so a mode that moves him without the sky running, or one long frame of a fast flight, eases instead of
-snapping (DK12; a rescue over the cables and the roofs' tanks was driven too and is safe as it is). **The cull never
-hides a thing of the game's**: the race in progress (every racer and part, item boxes, the venue, its track events),
-the landing rings, what the set-pieces and events own within reach, and anything that moves (DK13, over the beach
-race and the sky race; the views still draw in at most 258 calls). **LM4 has teeth again**: at dusk the frozen shadow
-map is written all-shadow and all-lit and the frame must not change by a pixel, and a lit sheet that does not fog
-turns it red (LM4b; no such material was found). And where the dusk is is now **one table** (`TUNE.dusk.place.table`:
-place, from, to, light; the blends are the gaps), so the parent's answer about the middle of the country is a number.
+His game has a new look, with no switch: **New York is always at dusk** -- ten minutes after sunset, the sky hot at
+the horizon and violet overhead, the windows lit, lamps along the streets, the bridges and the shore, two boats on the
+river. California is as sunny as it was, London is as it was, and the light changes gradually as he travels between
+them (one table says where: `TUNE.dusk.place.table`). Off Earth (Mars, the Moon, orbit, the station) and anywhere in
+dad mode the light is the day's. `?look=old` is the way back: the game exactly as v265 drew it (the random stream is
+the same with it and without it). What had to be true first, and is checked: **the signals** -- every head whose lens
+he can see shows its lit lamp as a whole disc, narrowed only as the lens itself is seen narrowed, and green and amber
+are as big, as bright and as saturated as red, which is kept exactly (DK14 measures every head in the frame from the
+stop line and a block back; v265 drew the cross street's heads as a pinpoint or dark). **Nothing new can bang him**:
+the dusk's thin things (bridge cables and hangers, every lamp post and arm, the flood masts, fire escapes) are drawn
+and not solid -- a bang on a lamp post is worse than none; bridge piers and stonework, roof tanks and the two boats
+are solid, with the alarm first and a put-back that is clear of them. No post stands on a road, a runway or a race's
+lap (DK11). Nothing of the dusk is built outside New York (DK12). The cull that keeps New York inside 300 draws never
+hides a thing of the game's: the race in progress, the rings, what the set-pieces own, anything that moves (DK13).
+Nothing reads a stale shadow at dusk (LM4b). Also: the land now loses its green late, with the sky, on the way in;
+the boats' wakes are light and short; the paint clouds, rainbow and rings over the airfield keep their colour.
 
 ## v265 (2026-12-15): the dusk goes where New York is, behind `?look=new` only
 

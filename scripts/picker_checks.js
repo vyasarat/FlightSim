@@ -614,14 +614,14 @@ function PK_FRAME(MIN) {
     const lum = s / (d.length / 4);
     const unhid = state.viewChase ? unhidden(m, top, Hh) : null;
     if (wall) scene.remove(wall);
-    return { unhid: unhid === null ? null : +unhid.toFixed(2), share: share === null ? null : +share.toFixed(2), size: size === null ? null : +size.toFixed(3), lum: +lum.toFixed(3), night: +(state.nightF || 0).toFixed(2) };
+    return { unhid: unhid === null ? null : +unhid.toFixed(2), share: share === null ? null : +share.toFixed(2), size: size === null ? null : +size.toFixed(3), lum: +lum.toFixed(3), night: +(state.nightF || 0).toFixed(2), nightWant: +(typeof LOOK !== "undefined" && LOOK.isNew && typeof lookDuskF === "function" ? lookDuskF() : 0).toFixed(2) };   // (v266) the time of day is the place's: New York's dusk, the day everywhere else
   };
   window.__pkFrameWalk = (plant) => {
     const H = window.__pkH, out = [];
     for (const n of [1, 1, 9, 20, 30]) { H.step(n); out.push(window.__pkFrame(plant)); }
     const seat = out.some(f => f.share === null);
     const min = { share: seat ? null : Math.min(...out.map(f => f.share)), size: seat ? null : Math.min(...out.map(f => f.size)), unhid: seat ? null : Math.min(...out.map(f => f.unhid === null ? 0 : f.unhid)), lum: Math.min(...out.map(f => f.lum)) };
-    const ok = (seat || (min.share >= MIN.share && min.size >= MIN.size && min.unhid >= MIN.unhid)) && min.lum >= MIN.lum && out.every(f => f.night === 0);
+    const ok = (seat || (min.share >= MIN.share && min.size >= MIN.size && min.unhid >= MIN.unhid)) && min.lum >= MIN.lum && out.every(f => Math.abs(f.night - f.nightWant) <= 0.02);
     return { ok, min, frames: out };
   };
 }

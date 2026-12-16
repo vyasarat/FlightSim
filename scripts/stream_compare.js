@@ -28,7 +28,7 @@ if (require.main === module) require("./testlock.js").acquire("stream_compare " 
 
 // (SPEED) STREAM_GL_A / STREAM_GL_B (swiftshader|metal, default swiftshader): the GL each side's Chrome runs on, so the
 // same tree can be compared against itself across backends (the stream must not depend on the GL)
-async function count(root, port, gl, engine) {
+async function count(root, port, gl, engine, query) {
   const srv = serve(path.resolve(root), port), browser = await launch(gl || "swiftshader");
   const pg = await browser.newPage({ viewport: { width: 1024, height: 768 } });
   await pg.addInitScript((gameOnly) => {
@@ -45,7 +45,8 @@ async function count(root, port, gl, engine) {
     window.__rafQueue = []; window.__simTime = 0;
     window.requestAnimationFrame = cb => { window.__rafQueue.push(cb); return window.__rafQueue.length; };
   }, !!engine);
-  await pg.goto(`http://127.0.0.1:${port}/cockpit/index.html${engine ? "?engine=" + engine : ""}`);
+  { const qs = [engine ? "engine=" + engine : "", query || ""].filter(Boolean).join("&");   // (v266) STREAM_Q_A / STREAM_Q_B: a query for that side (look=old: the game as it was before the dusk went live)
+    await pg.goto(`http://127.0.0.1:${port}/cockpit/index.html${qs ? "?" + qs : ""}`); }
   await pg.waitForFunction(() => window.__lp && window.__lp.state && (!window.__lp.artReady || window.__lp.artReady()), null, { timeout: 120000 });
   await pg.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   const out = await pg.evaluate((profile) => {
@@ -76,7 +77,7 @@ if (require.main === module) {
     const As = [], Bs = [], key = o => o.load + "|" + o.after.join();
     let same = false;
     for (let i = 0; i < 3 && !same; i++) {
-      const A = await count(a, 8211 + 2 * i, process.env.STREAM_GL_A, eng && eng[0]), B = await count(b, 8212 + 2 * i, process.env.STREAM_GL_B, eng && eng[1]);
+      const A = await count(a, 8211 + 2 * i, process.env.STREAM_GL_A, eng && eng[0], process.env.STREAM_Q_A), B = await count(b, 8212 + 2 * i, process.env.STREAM_GL_B, eng && eng[1], process.env.STREAM_Q_B);
       if (eng && (A.rev !== WANT[eng[0]] || B.rev !== WANT[eng[1]])) { console.error(`--engines=${engArg}: the pages run r${A.rev} and r${B.rev}`); process.exit(2); }
       As.push(A); Bs.push(B);
       console.log("A", JSON.stringify(A)); console.log("B", JSON.stringify(B));

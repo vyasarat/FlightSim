@@ -61,7 +61,14 @@
 // the parent want one in his game) must meet: everything he must see at least as readable as by day (LK15).
 
 const LOOK = (() => {
-  const isNew = typeof location !== "undefined" && /[?&]look=new(&|$)/.test(location.search);
+  // (v266, the parent, 2026-12-15: "ship dusk New York into his real game") THE LOOK IS THE GAME: on with no parameter
+  // (the home-screen app has no address bar). `?look=old` is the way back -- the game exactly as it was (no object
+  // built, no chunk patched, the random stream untouched); `?look=new` says what the default says.
+  // `?look=v265` is the game as v265 shipped it (the sea and New York's buildings of the look, nothing else of it:
+  // no dusk, the old renderer) -- what a device WITHOUT WebGL2 gets too (the look's shaders are WebGL2's: an iPad
+  // before iOS 15 keeps v265's game, asked once here with a canvas of its own, its context given back at once).
+  const gl2 = () => { try { const g = document.createElement("canvas").getContext("webgl2"); if (!g) return false; const e = g.getExtension("WEBGL_lose_context"); if (e) e.loseContext(); return true; } catch (e) { return false; } };
+  const isNew = typeof location !== "undefined" && typeof document !== "undefined" && !/[?&]look=(old|v265)(&|$)/.test(location.search) && gl2();
   return Object.freeze({ isNew });
 })();
 

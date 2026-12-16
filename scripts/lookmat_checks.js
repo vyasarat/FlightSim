@@ -560,7 +560,7 @@ module.exports = async function lookmatChecks({ newPage, check }) {
 
   // ================================ HIS GAME (no param): the sea is live ================================================
   {
-    const { page: p, errors: e } = await lmOpen(newPage, "");
+    const { page: p, errors: e } = await lmOpen(newPage, "?look=v265");   // (v266: his game as v265 shipped it -- the sea alone of the look; the live game is the whole look, above)
     if (PLANT) await p.evaluate(pl => lmPlant(pl), PLANT);
     // ---- LW1: only the sea ----
     const a = await p.evaluate(() => {

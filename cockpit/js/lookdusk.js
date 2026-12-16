@@ -80,8 +80,11 @@ function lookDuskBand() {
   const T = TUNE.dusk.place.table, i = T.findIndex(r => r.light >= 1);
   return i < 0 ? null : [i > 0 ? T[i - 1].to : T[i].from, T[i].from, T[i].to, i < T.length - 1 ? T[i + 1].from : T[i].to];
 }
+// (v266) DAD MODE IS THE PARENT'S AND KEEPS THE DAY: anywhere inside it (dad.on -- a mission's own sky or not) there is
+// no dusk, no cull, no blob: the light and the draw list are the unswitched game's
+function lookDuskDad() { return typeof dad !== "undefined" && !!dad.on; }
 function lookDuskEarth() {
-  if (typeof dadEnv === "function" && dadEnv()) return 0;
+  if (lookDuskDad()) return 0;
   if (typeof rk !== "undefined" && rk && rk.onBody) return 0;
   return 1 - clamp((state.spaceF || 0) * 3, 0, 1);
 }
@@ -99,6 +102,7 @@ function lookDuskF() { return TUNE.dusk.on ? TUNE.dusk.f * lookDuskPlace() : 0; 
 function lookDuskMoved(dt) {
   const S = lookAtmo, P = TUNE.dusk.place, a = S.at;
   if (!a) { S.at = [state.x, state.y, state.z]; S.jump = true; return; }
+  { const dm = lookDuskDad(); if (S.dadWas !== dm) { S.dadWas = dm; S.jump = true; } }   // (v266) into dad mode or out of it is a cut: its day at once, and New York's dusk at once on the way out
   const d = Math.hypot(state.x - a[0], state.y - a[1], state.z - a[2]);
   a[0] = state.x; a[1] = state.y; a[2] = state.z;
   if (d > Math.max(P.cut, P.cutV * (dt > 0 ? dt : 1 / 60))) S.jump = true;
@@ -108,12 +112,15 @@ function lookDuskCut(mode, dt) {
   lookDuskMoved(dt);
   if (!(dt > 0) || mode === 3 || !TUNE.dusk.on) return;
   const f = lookDuskF();
-  if (S.jump || Math.abs(state.nightF - f) < TUNE.dusk.place.rest) state.nightF = f;   // (and at rest it IS the place's light, exactly: off Earth and over California a 0, not a millionth)
+  // (v266) coming home from space the Earth's share is itself an ease (the space blend's): the time of day follows it
+  // exactly, not a second ease behind it (leave_matrix Q-26: the picture home is the same from the Moon as from the pad)
+  const e = lookDuskEarth(), eMoves = S.earthWas !== undefined && Math.abs(e - S.earthWas) > 1e-6; S.earthWas = e;
+  if (S.jump || eMoves || Math.abs(state.nightF - f) < TUNE.dusk.place.rest) state.nightF = f;   // (and at rest it IS the place's light, exactly: off Earth and over California a 0, not a millionth)
   S.jump = false;
 }
 // where the cull was judged: New York's share of where he is, on Earth, outside dad mode's own worlds
 function lookDuskCullW() {
-  if (currentLightEnv() !== "earth" || (typeof dadEnv === "function" && dadEnv())) return 0;
+  if (currentLightEnv() !== "earth" || (lookDuskDad())) return 0;
   return lookDuskPlace() * (1 - clamp((state.spaceF || 0) * 3, 0, 1));
 }
 // how much of the dusk this time of day is: 0 by day and at night, 1 at nightF 0.5
@@ -218,7 +225,7 @@ float lkPool1( vec2 w, float cz, float sx ) {
 
 // (from updateSky, under the param, after the fog's distances are set) the dusk's haze, and the afterglow's uniform
 function lookDuskFog(sf) {
-  const D = TUNE.dusk, w = lookDuskW() * (1 - clamp(sf * 3, 0, 1)) * (1 - Math.max(state.rainF || 0, state.snowF || 0));
+  const D = TUNE.dusk, w = lookDuskW() * (1 - Math.max(state.rainF || 0, state.snowF || 0));   // (v266: the time of day already carries the Earth's share, lookDuskEarth -- asked twice the haze came home from space late, leave_matrix Q-26)
   lookAtmo.w = w;
   const dEnv = typeof dadEnv === "function" ? dadEnv() : null;
   if (!dEnv && w > 0) { scene.fog.near = lerp(scene.fog.near, D.fog.near, w); scene.fog.far = lerp(scene.fog.far, D.fog.far, w); }
@@ -743,7 +750,7 @@ function lookDuskBlob() {
     });
   }
   const B = S.blob;
-  const on = K.on && !S.blobOff && TUNE.dusk.on && !TUNE.dusk.shadows && m && !state.exploding && (state.spaceF || 0) < 0.3 && !(typeof dadEnv === "function" && dadEnv());
+  const on = K.on && !S.blobOff && TUNE.dusk.on && !TUNE.dusk.shadows && m && !state.exploding && (state.spaceF || 0) < 0.3 && !(lookDuskDad());
   B.m.visible = !!on;
   if (!on) return;
   const x = m.position.x, z = m.position.z, land = terrainEff(x, z), sea = seaLevelAt(x, z), wet = land < sea;
@@ -1700,7 +1707,7 @@ function lookDuskFrame() {
   const S = lookAtmo, w = S.w;
   // THE LAMPS STAY ON THROUGH THE NIGHT (lw): `w` is the dusk alone (the haze, the afterglow: gone by night); a lamp
   // lit at dusk is lit until morning. Not in space, not in dad mode's own sky.
-  const lw = TUNE.dusk.on && !(typeof dadEnv === "function" && dadEnv()) ? clamp((state.nightF || 0) * 2, 0, 1) * (1 - clamp((state.spaceF || 0) * 3, 0, 1)) : 0;
+  const lw = TUNE.dusk.on && !(lookDuskDad()) ? clamp((state.nightF || 0) * 2, 0, 1) * (1 - clamp((state.spaceF || 0) * 3, 0, 1)) : 0;
   lookDuskBuild();
   if (S.glowMat) {
     S.glowMat.uniforms.uAmt.value = lw; S.glowMat.uniforms.uSeat.value = (S.seat || 0) * TUNE.dusk.signal.seatLamps;

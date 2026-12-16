@@ -216,6 +216,15 @@ function dkTwo(view) {
   return out;
 }
 
+// (v266) the look is the game now: "his game today / without the param" in the checks below is `?look=v265`, the game
+// as v265 shipped it (no dusk, the old renderer; look.js)
+async function openV265(newPage, w, h) {
+  const r = await newPage(w, h);
+  await r.page.goto(r.page.url().replace(/[?#].*$/, "") + "?look=v265", { timeout: 120000 });
+  await r.page.waitForFunction(() => !!window.__lp, null, { timeout: 180000 });
+  await r.page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 180000 });
+  return r;
+}
 async function open(newPage, w, h) {
   const r = await newPage(w, h);
   await r.page.goto(r.page.url().replace(/[?#].*$/, "") + "?look=new", { timeout: 120000 });
@@ -301,7 +310,7 @@ async function dk8({ newPage, check, beat, blends, sizes }) {
   const fast = !sizes && fastSkip("dusk_checks", "DK8, the signals table, upright (the fast tier measures it landscape)", "the lamps and their discs are the same objects either way; the upright picture is taller, never tighter");
   for (const [w, h] of sizes || (fast ? [[1024, 768]] : [[1024, 768], [820, 1180]])) {
     const tag = w + "x" + h; T[tag] = {};
-    const d = await newPage(w, h);
+    const d = await openV265(newPage, w, h);
     await d.page.evaluate(() => window.__lp.api.skipScreens());
     await d.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
     await d.page.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookHide, LC.lcScene, DR.duskView, DR.duskSettle, DR.duskLookalike, dkTable].map(f => f.toString()).join("\n") });
@@ -415,7 +424,7 @@ async function dk10({ newPage, check, beat }) {
   beat("DK10 flight");
   if (fastSkip("dusk_checks", "DK10's pictures of California and London under the param against his game today", "the flight above already says the light over them is the day's; the pictures are a second page and a minute")) { await r.ctx.close(); return; }
   // the places that are not New York, under the param and without it
-  const d = await newPage(1024, 768);
+  const d = await openV265(newPage, 1024, 768);
   await d.page.evaluate(() => window.__lp.api.skipScreens());
   await d.page.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   await d.page.addScriptTag({ content: [LK.lookDrawRead, DR.duskSettle, dkPump, dkPlaceView].map(x => x.toString()).join("\n") });
@@ -601,7 +610,7 @@ module.exports = async function duskChecks({ newPage, check, beat }) {
     check("DK4: undo puts back exactly what apply found (the pixel ratio and the canvas's size, the time of day, the sky's mood)", b.available && b.undone.pr && b.undone.nightF && b.undone.sky && b.undone.w && b.undone.applied === false, J(b.undone || {}));
     await r.ctx.close();
     // without the param: the global is there and says no
-    const p = await newPage(1024, 768);
+    const p = await openV265(newPage, 1024, 768);
     const n = await p.page.evaluate(() => ({ has: typeof window.lookDuskBench === "object", available: window.lookDuskBench.available(), isNew: LOOK.isNew, atmo: lookAtmo === null, sol: typeof lkSol !== "undefined" ? lkSol === null : null, tiles: solidRegions.filter(R => /^dusk:/.test(R.name)).length }));
     check("DK4: without the param lookDuskBench.available() is false (the look cannot be turned on at run time: the bench's row appears on ?bench=1&look=new only), and nothing of the dusk is built or registered (no dusk region in the solids registry)",
       n.has && n.available === false && n.isNew === false && n.atmo && n.sol === true && n.tiles === 0, J(n));
@@ -616,15 +625,15 @@ module.exports.dk2b = async ({ newPage, check }) => { const r = await open(newPa
     // (the fast tier drives one New York street in 8; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)
     streetsEvery: fastSkip("dusk_checks", "DK3c on every New York street (the fast tier drives one in 8)", "the same drive on every street: a post is placed by one rule, and the three-minute loop runs per change") ? 8 : 1 }, ctx))]; module.exports.pageFns = SOL.pageFns; }
 { const RD = require("./dusk/dusk_roads.js");   // (v266) DK11: nothing of the dusk stands on a road (RUN_EXPORT=dk11)
-  module.exports.dk11 = ctx => RD(Object.assign({ J, open, fast: fastSkip("dusk_checks", "DK11b on the whole motorway in every lane, the exit spurs and every ramp and link (the fast tier: the motorway through New York, one lane each way)", "DK11a's sweep asks every dusk solid against every road he drives, per change; the drives say the same of the same posts") }, ctx));
+  module.exports.dk11 = ctx => RD(Object.assign({ J, open, openV265, fast: fastSkip("dusk_checks", "DK11b on the whole motorway in every lane, the exit spurs and every ramp and link (the fast tier: the motorway through New York, one lane each way)", "DK11a's sweep asks every dusk solid against every road he drives, per change; the drives say the same of the same posts") }, ctx));
   module.exports.parts.push(module.exports.dk11); module.exports.pageFns = module.exports.pageFns.concat(RD.pageFns); }
 { const PL = require("./dusk/dusk_place.js");   // (v266) DK12: nothing of the dusk outside its place (RUN_EXPORT=dk12; DK12_ONLY=a..e)
-  module.exports.dk12 = ctx => PL(Object.assign({ J, open, only: process.env.DK12_ONLY, fast: fastSkip("dusk_checks", "DK12a on the Moon and climbed into orbit, DK12b's drawn tree over the two cities, DK12e's two rescues (the fast tier: Mars, the registry, the airfields, the put-back, the cut)", "Mars is the one off-Earth place inside New York's band; the registry's count is the whole of California and London; a rescue asks no solids") }, ctx));
+  module.exports.dk12 = ctx => PL(Object.assign({ J, open, openV265, only: process.env.DK12_ONLY, fast: fastSkip("dusk_checks", "DK12a on the Moon and climbed into orbit, DK12b's drawn tree over the two cities, DK12e's two rescues (the fast tier: Mars, the registry, the airfields, the put-back, the cut)", "Mars is the one off-Earth place inside New York's band; the registry's count is the whole of California and London; a rescue asks no solids") }, ctx));
   module.exports.parts.push(module.exports.dk12); module.exports.pageFns = module.exports.pageFns.concat(PL.pageFns); }
 { const KP = require("./dusk/dusk_keep.js");   // (v266) DK13: the cull never hides a thing of the game's (RUN_EXPORT=dk13)
-  module.exports.dk13 = ctx => KP(Object.assign({ J, open, fast: fastSkip("dusk_checks", "DK13 over the sky race and the river, and 45 s of each race (the fast tier: 20 s of the beach race, the approach)", "the never-list is one rule for every owner; the beach race is the one wholly inside the dusk") }, ctx));
+  module.exports.dk13 = ctx => KP(Object.assign({ J, open, openV265, fast: fastSkip("dusk_checks", "DK13 over the sky race and the river, and 45 s of each race (the fast tier: 20 s of the beach race, the approach)", "the never-list is one rule for every owner; the beach race is the one wholly inside the dusk") }, ctx));
   module.exports.parts.push(module.exports.dk13); module.exports.pageFns = module.exports.pageFns.concat(KP.pageFns); }
 { const HD = require("./dusk/dusk_heads.js");   // (v266) DK14: every head that faces him shows its lamp, green and amber as red (RUN_EXPORT=dk14)
-  module.exports.dk14 = ctx => HD(Object.assign({ J, open, fast: fastSkip("dusk_checks", "DK14 upright (the fast tier: landscape, the stop line and a block back)", "the disc's rule is one shader for every head; the orientation changes its size only") }, ctx));
+  module.exports.dk14 = ctx => HD(Object.assign({ J, open, openV265, fast: fastSkip("dusk_checks", "DK14 upright (the fast tier: landscape, the stop line and a block back)", "the disc's rule is one shader for every head; the orientation changes its size only") }, ctx));
   module.exports.parts.push(module.exports.dk14); module.exports.pageFns = module.exports.pageFns.concat(HD.pageFns); }
 module.exports.J = J;
