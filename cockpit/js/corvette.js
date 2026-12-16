@@ -334,6 +334,9 @@ function cvMirror() {
   if (typeof car === "undefined" || !car.cabin) return;
   if (!cv.mirror) vkQuiet(0, cvMirrorBuild);
   cv.mirror.visible = true;
+  // (v267) and the whole glass, flames too, by `duskGlass` at the full dusk: its brightest and most vivid are the
+  // flames, and at the dusk the world he drives into is quieter than by day (cvMirrorLit)
+  { const M = CORVETTE.mirror, g = M.glass * (1 + (M.duskGlass - 1) * cvMirrorDusk()); cv.mirror.children[1].material.color.setRGB(g, g, g); }
   cvMirrorPaint();
 }
 function cvMirrorBuild() {
@@ -361,9 +364,18 @@ function cvMirrorBuild() {
 // shade for the ground under it -- the hemisphere light's strength against its daytime
 // value (rain, snow and night all bring it down), never under `CORVETTE.mirror.darkest`
 const cvMirrorC = new THREE.Color();
+// (v267) UNDER THE LOOK the hemisphere says nothing of how dark the world got: the dusk's fill is brighter than the
+// day's (TUNE.look.light.dusk.hemiI 0.62 against 0.50), so at New York's dusk the glass stayed at the day's shade, the
+// loudest thing in the seat (corvette_checks k, v266's nightly). There the glass takes the place's light: by the time of
+// day's share of the dusk (state.nightF against TUNE.dusk.f, so on to night as well) its ground goes down to
+// `CORVETTE.mirror.dusk` of the day's and its sky to `duskSky`. The flames are painted over it as ever.
+function cvMirrorDusk() {
+  return (typeof LOOK !== "undefined" && LOOK.isNew && TUNE.dusk.f > 0) ? clamp(state.nightF / TUNE.dusk.f, 0, 1) : 0;
+}
 function cvMirrorLit() {
-  const hex = c => "#" + cvMirrorC.copy(c).getHexString();
-  const day = lightMood.hemiI || 1, f = clamp(hemiLight.intensity / day, CORVETTE.mirror.darkest, 1);
+  const M = CORVETTE.mirror, d = cvMirrorDusk();
+  const hex = c => "#" + cvMirrorC.copy(c).multiplyScalar(1 + (M.duskSky - 1) * d).getHexString();
+  const day = lightMood.hemiI || 1, f = clamp(hemiLight.intensity / day, M.darkest, 1) * (1 + (M.dusk - 1) * d);
   const top = hex(skyUniforms.topColor.value), hor = hex(skyUniforms.horizonColor.value);
   return { top, hor, key: top + hor + Math.round(f * 40),
     shade: rgb => `rgb(${Math.round(rgb[0] * f)},${Math.round(rgb[1] * f)},${Math.round(rgb[2] * f)})` };
