@@ -21,9 +21,10 @@ the same with it and without it). What had to be true first, and is checked: **t
 he can see shows its lit lamp as a whole disc, narrowed only as the lens itself is seen narrowed, and green and amber
 are as big, as bright and as saturated as red, which is kept exactly (DK14 measures every head in the frame from the
 stop line and a block back; v265 drew the cross street's heads as a pinpoint or dark). **Nothing new can bang him**:
-the dusk's thin things (bridge cables and hangers, every lamp post and arm, the flood masts, fire escapes) are drawn
-and not solid -- a bang on a lamp post is worse than none; bridge piers and stonework, roof tanks and the two boats
-are solid, with the alarm first and a put-back that is clear of them. No post stands on a road, a runway or a race's
+the dusk's thin things (bridge cables and hangers, every lamp post and arm, the flood masts, fire escapes) and the
+bridges' piers are drawn and not solid -- a bang on a lamp post is worse than none, and the river under the bridges
+is as open as it was (the speedboat through the two piers that stand in the water, a finger held, never bangs;
+the other six stand on land); the bridges' stonework and truss, roof tanks and the two boats are solid, with the alarm first and a put-back that is clear of them. No post stands on a road, a runway or a race's
 lap (DK11). Nothing of the dusk is built outside New York (DK12). The cull that keeps New York inside 300 draws never
 hides a thing of the game's: the race in progress, the rings, what the set-pieces own, anything that moves (DK13).
 Nothing reads a stale shadow at dusk (LM4b). Also: the land now loses its green late, with the sky, on the way in;

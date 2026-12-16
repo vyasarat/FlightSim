@@ -128,7 +128,7 @@ function dk12Safe() {
     out.far.push({ name, n, moved, reach });
   }
   // beside the dusk's own: 30 m from a cable's and a mast's middle, each way
-  for (const what of ["pier", "portal", "truss", "tank"]) {   // (v266: the dusk's solids that are left; the thin kinds are not solid)
+  for (const what of ["portal", "truss", "tank"]) {   // (v266: the dusk's solids that are left; the thin kinds are not solid)
     const list = []; forEachSolid(b => { if (b.dusk === what) list.push(b); });
     let n = 0, lifted = 0, bad = 0, notMin = 0, maxUp = 0;
     for (let i = 0; i < list.length; i += Math.max(1, Math.floor(list.length / 12))) {
@@ -241,7 +241,7 @@ module.exports = async function duskPlace({ newPage, check, beat, open, openV265
       const s = await r.page.evaluate(() => dk12Safe());
       check("DK12c: out of reach of every dusk solid the put-back's lift leaves the place exactly where his game puts it today -- beside California's and London's towers and airfields, the lake, the demolition block and New York's statue, at three heights and four headings each",
         s.far.every(f => f.moved === 0) && s.far.filter(f => f.n >= 100).length >= 5, J(s.far));
-      check(`DK12c: beside a bridge's pier, portal and truss and a roof's tank the put-back lifts him to a place clear of every dusk solid with the way on clear, and no more than needed (one step, ${s.step} m, lower is not clear of them, or his body or his way on is not clear there)`,
+      check(`DK12c: beside a bridge's portal and truss and a roof's tank the put-back lifts him to a place clear of every dusk solid with the way on clear, and no more than needed (one step, ${s.step} m, lower is not clear of them, or his body or his way on is not clear there)`,
         s.near.every(n => n.bad === 0 && n.notMin === 0) && s.near.filter(n => n.lifted > 0).length >= 2 && s.step <= 5, J(s.near));
       beat("DK12c");
     }

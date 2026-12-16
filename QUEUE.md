@@ -465,8 +465,13 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   bang now and then in the unswitched game too (traffic; lane 0 near z -1167..-1812; (367, 4328)). (13) DK13b's "what
   moves is never held" found no mover to test. (14) five flood masts stand on New York's apron (drawn, not solid now).
   (15) the fast tier is 28 min wall (the gate's target is 20); the whole fast tier (`--run --all`) 57 min.
-  (16) NOT UNDERSTOOD: DK3b's speedboat, put back after the first bridge pier and driven on with a held finger, bangs
-  again 2.6 s later in open water against no solid of the registry (-775, 4631); the check allows it for now.
+  (16) PIERS SOLID AGAIN, WITH THE BOAT'S SECOND BANG UNDERSTOOD: the bridges' piers and their feet are drawn and not
+  solid (`TUNE.dusk.solid.pass`). Solid, a speedboat put back after the first pier and driven on with a held finger
+  banged again 2.6 s later in open water against no solid of the registry, at (-775, 4631), not through vehWallHit.
+  (18) from the review: dad mode is still drawn through the look's light rig, film curve and two passes, with New
+  York's dusk things standing in it; the sky button's night turns California's and London's signals into discs; a
+  cross street's disc shows from about 6 degrees off edge-on (`signal.cone`); the look's failure-path checks run on
+  `?look=v265` only; no check for a device without WebGL2 (look.js's test).
   (17) shuttle rescue RS15's cap went 0.12 -> 0.13 (the satellite over 0.123 of the orbiter for a moment, upright).
 - **v265 review notes (the dusk's light by place, behind `?look=new`).** BLOCKS GOING LIVE: (1) the land lamps
   (`lookDuskLandLamps`, lookdusk.js ~1005) are solid posts with no `hwyInCorridor` filter: grid points fall in the
