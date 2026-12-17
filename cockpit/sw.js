@@ -1,4 +1,4 @@
-const CACHE_NAME = "little-pilot-cockpit-v267";
+const CACHE_NAME = "little-pilot-cockpit-v269";
 const ASSETS = [
   "./",
   "./index.html",
@@ -312,6 +312,21 @@ const ASSETS = [
   "./audio/voice/picker/moon.mp3",
   "./audio/voice/picker/mars.mp3",
   "./audio/voice/picker/station.mp3",
+  "./audio/voice/tower/takeoff1.mp3",
+  "./audio/voice/tower/takeoff2.mp3",
+  "./audio/voice/tower/takeoff3.mp3",
+  "./audio/voice/tower/landing1.mp3",
+  "./audio/voice/tower/landing2.mp3",
+  "./audio/voice/tower/landing3.mp3",
+  "./audio/voice/tower/touchdown1.mp3",
+  "./audio/voice/tower/touchdown2.mp3",
+  "./audio/voice/tower/touchdown3.mp3",
+  "./audio/voice/tower/hello_ny1.mp3",
+  "./audio/voice/tower/hello_ny2.mp3",
+  "./audio/voice/tower/hello_ca1.mp3",
+  "./audio/voice/tower/hello_ca2.mp3",
+  "./audio/voice/tower/hello_ldn1.mp3",
+  "./audio/voice/tower/hello_ldn2.mp3",
   "./js/hud.js",
   "./js/explosion.js",
   "./js/toyfinish.js",

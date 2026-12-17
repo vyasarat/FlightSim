@@ -477,8 +477,10 @@ async function install(cfg) {
   // (v245) the voice is his only in the act he is flying (v247: any of the five): in the shuttle, the act not left by the
   // house, not behind the cards, not in pieces (voice.js voQuiet) -- or (v247) a mission's name, said at its card's tap:
   // in the shuttle, not behind the cards, not in pieces (voice.js voNameQuiet) -- or (v255) a picker card's line, said at
-  // its tap: anywhere, behind the cards too, but not in pieces (voice.js voPickQuiet)
-  const voiceMine = () => vo.cur && vo.cur.kind === "pick" ? !st.exploding : vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
+  // its tap: anywhere, behind the cards too, but not in pieces (voice.js voPickQuiet) -- or (v269) the planes' tower: in
+  // a plane, not behind the cards, not in pieces, not in dad mode (voice.js voTowerQuiet)
+  const voiceMine = () => vo.cur && vo.cur.kind === "tower" ? vehKind() === "plane" && !menuOpen() && !st.exploding && !dadActive() :
+    vo.cur && vo.cur.kind === "pick" ? !st.exploding : vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
     (vo.cur && vo.cur.kind === "name" ? true : !!sh.m && typeof VO_ACTS !== "undefined" && !!VO_ACTS[sh.m.key] && !sh.m.skipped && sh.m.step !== "home");
   function strayTones() {
     const bad = [];

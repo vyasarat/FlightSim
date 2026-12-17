@@ -85,6 +85,19 @@
 // the picker (the game started) a name not decoded is dropped that frame: it never arrives late over the game. One
 // decoded and waiting only for the audio to run (his first touch) is said over the start if the audio runs within
 // pickUnlock of the tap. The page hidden drops whatever waits (the clock stands still while hidden). voPickWaits.
+// (v269) THE PLANES' TOWER (the parent, QUEUE.md 1b; VOICE.md "The planes' tower"): a second voice, Matilda, for the
+// planes only (vehKind() "plane": the little plane, both jets, the fighter). voTowerFrame READS the flight once a frame
+// (state.phase, state.approachLatch, flags.touchdown, where he is against AIRPORTS) and writes none of it. Four events:
+// the take-off (TAXI -> ROLL), lined up (the approach latch rising; never twice within tower.approachGap), the
+// touchdown (flags.touchdown up, LANDED), the hello (the first time this session he is airborne within
+// tower.helloDist of an airport whose place he has not been at; on the ground in range -- where he starts -- counts as
+// been, silently). A few variants each (VO_TOWER), never the same twice running, on the tower's own stream. Same-frame
+// events: the last of [take-off, lined up, hello, touchdown] wins (the skip button: the hello beats lined up). ONE
+// line: the newest of hers cuts hers (cutFade); Brian speaking (a picker line, a name) -- hers waits up to tower.wait,
+// else is dropped; a newer card tap cuts hers. QUIET (cut, nothing queued, nothing said for it after): a bang or the
+// eject, dad mode, out of a plane, behind the picker, the page hidden, the voice off. A hello found in range during a
+// bang, the picker or the page hidden waits for him to be back (it is not used up). Her files (tower/, VO_TOWER_FILES)
+// are fetched and decoded as the page loads, with the picker's (VO_EARLY_FILES), so the first take-off has its line.
 // ---------------------------------------------------------------------------
 const VO = TUNE.voice;
 // each act: its folder, its rows' lines by KEY (the number in VOICE.md: stepN and hintN; { home, boost } by his choice),
@@ -142,6 +155,18 @@ const VO_PICK = {
 };
 const VO_PICK_DIR = "picker/";
 const VO_PICK_FILES = [].concat(VO_PICK.veh, VO_PICK.place, VO_PICK.dest).map(k => VO_PICK_DIR + k);
+// (v269) the planes' tower (Matilda): each event's variants, the hello's by the place (vehicles.js PLACES); VOICE.md
+// `### act tower` holds their words
+const VO_TOWER = {
+  takeoff: ["takeoff1", "takeoff2", "takeoff3"],
+  landing: ["landing1", "landing2", "landing3"],
+  touchdown: ["touchdown1", "touchdown2", "touchdown3"],
+  hello: { ny: ["hello_ny1", "hello_ny2"], ca: ["hello_ca1", "hello_ca2"], ldn: ["hello_ldn1", "hello_ldn2"] },
+};
+const VO_TOWER_DIR = "tower/";
+const VO_TOWER_FILES = [].concat(VO_TOWER.takeoff, VO_TOWER.landing, VO_TOWER.touchdown, ...Object.values(VO_TOWER.hello)).map(k => VO_TOWER_DIR + k);
+// the lines decoded as the page loads, before any touch: the picker's and the tower's
+const VO_EARLY_FILES = VO_PICK_FILES.concat(VO_TOWER_FILES);
 // a table entry, by his choice where it has two
 function voPick(v, m) { return v && typeof v === "object" && !Array.isArray(v) ? v[m && m.choice === "boost" ? "boost" : "home"] : v; }
 // every file of one act (its opening, a step line and a hint per row, its celebration(s), the satellite's count)
@@ -177,6 +202,10 @@ const vo = {
   // being decoded, how often each failed, the ones decoded in the game's own context; the load-time decoder (undefined:
   // not asked for yet; null: this browser has none); the one tap waiting to be said ({ id, file, t })
   pickBytes: {}, pickBufs: {}, pickBusy: {}, pickFails: {}, pickLive: {}, pickCtx: undefined, pickWant: null,
+  // (v269) the tower: last frame's flight (in a plane, its phase, the approach latch, the touchdowns), the places he
+  // has been at this session, the one line waiting ({ id, file, ev, t }), each event's last variant, the last "lined
+  // up", its own stream
+  tw: { on: false, phase: null, latch: false, td: 0, seen: {}, pend: null, last: {}, apAt: -1e9, seed: ((VO.tower && VO.tower.seed) || 1) >>> 0 },
 };
 
 // ---- the files ----------------------------------------------------------------------------------------------
@@ -233,7 +262,7 @@ function voPickFetch() {
     const again = () => { if (left > 0) get(f, left - 1); else vo.failed++; };
     fetch(voPickUrl(f)).then(r => (r.ok ? r.arrayBuffer() : null)).then(ab => { if (ab) { vo.pickBytes[f] = ab; voPickDecode(); } else again(); }).catch(again);
   };
-  for (const f of VO_PICK_FILES) get(f, VO.pickRetry);
+  for (const f of VO_EARLY_FILES) get(f, VO.pickRetry);
 }
 function voPickLoadCtx() {
   if (vo.pickCtx === undefined) {
@@ -249,7 +278,7 @@ function voPickLoadCtx() {
 function voPickDecode() {
   const live = voCanLoad() ? audioCtx : null, ctx = live || voPickLoadCtx();
   if (!ctx) return;
-  for (const f of VO_PICK_FILES) {
+  for (const f of VO_EARLY_FILES) {
     const ab = vo.pickBytes[f], b = vo.pickBufs[f];
     if (!ab || vo.pickBusy[f]) continue;
     const first = !b && (vo.pickFails[f] || 0) <= VO.pickRetry;
@@ -404,6 +433,75 @@ function voPickFrame() {
   else if (vo.t >= c.t1 - 1e-9) { vo.cur = null; vo.lastEnd = c.t1; vo.breathUntil = c.t1 + VO.breath; voDuckSet(); }
 }
 
+// ---- (v269) the planes' tower ---------------------------------------------------------------------------------
+// why the tower may not speak: "" if it may
+function voTowerQuiet() {
+  if (vo.off) return "off";
+  if (typeof dadActive === "function" && dadActive()) return "dad";
+  if (typeof vehKind !== "function" || vehKind() !== "plane") return "left";
+  if (state.exploding || (typeof eject !== "undefined" && eject.active)) return "bang";
+  if (typeof menuOpen === "function" && menuOpen()) return "picker";
+  if (typeof document !== "undefined" && document.hidden) return "hidden";
+  return "";
+}
+// one of an event's variants, never the one it said last (the tower's own stream)
+function voTowerPick(key, list) {
+  const W = vo.tw;
+  W.seed = (W.seed * 1664525 + 1013904223) >>> 0;
+  const from = list.length > 1 ? list.filter(id => id !== W.last[key]) : list;
+  const id = from[Math.floor((W.seed / 4294967296) * from.length) % from.length];
+  W.last[key] = id;
+  return id;
+}
+// every frame out of an act (voFrame): the flight read, its events found, the one line said or dropped
+function voTowerFrame() {
+  const W = vo.tw, TT = VO.tower, quiet = voTowerQuiet();
+  const plane = typeof vehKind === "function" && vehKind() === "plane" && !(typeof dadActive === "function" && dadActive());
+  const ph = state.phase, latch = !!state.approachLatch, td = flags.touchdown || 0;
+  const ev = [];
+  if (plane && W.on) {
+    if (W.phase === "TAXI" && ph === "ROLL") ev.push({ ev: "takeoff", key: "takeoff", list: VO_TOWER.takeoff });
+    if (!W.latch && latch && ph === "AIRBORNE" && vo.t - W.apAt >= TT.approachGap) { W.apAt = vo.t; ev.push({ ev: "landing", key: "landing", list: VO_TOWER.landing }); }
+    if (td > W.td && ph === "LANDED") ev.push({ ev: "touchdown", key: "touchdown", list: VO_TOWER.touchdown });
+  }
+  if (plane && typeof AIRPORTS !== "undefined" && typeof placeOfAirport === "function") {
+    const ground = !W.on || ph === "TAXI" || ph === "ROLL" || ph === "LANDED";
+    for (let i = 0; i < AIRPORTS.length; i++) {
+      const p = placeOfAirport(i), dz = state.z - AIRPORTS[i].cz;
+      if (W.seen[p] || !VO_TOWER.hello[p] || state.x * state.x + dz * dz > TT.helloDist * TT.helloDist) continue;
+      if (ground) { W.seen[p] = true; continue; }
+      if (quiet === "bang" || quiet === "picker" || quiet === "hidden") continue;   // said once he is back
+      W.seen[p] = true;
+      ev.push({ ev: "hello", key: "hello_" + p, list: VO_TOWER.hello[p] });
+    }
+  }
+  W.on = plane; W.phase = ph; W.latch = latch; W.td = td;
+  if (quiet) {
+    if (W.pend) { voDrop(W.pend.id, quiet); W.pend = null; }
+    for (const e of ev) voDrop("tower:" + e.ev, quiet);
+    if (vo.cur && vo.cur.kind === "tower") { voCut(quiet); voDuckSet(); }
+    return;
+  }
+  if (ev.length) {
+    for (let j = 0; j < ev.length - 1; j++) voDrop("tower:" + ev[j].ev, "together");
+    if (W.pend) voDrop(W.pend.id, "newer");
+    const e = ev[ev.length - 1], id = voTowerPick(e.key, e.list);
+    W.pend = { id, file: VO_TOWER_DIR + id, ev: e.ev, t: vo.t };
+  }
+  const c = vo.cur;
+  if (c && c.kind === "tower" && vo.t >= c.t1 - 1e-9) { vo.cur = null; vo.lastEnd = c.t1; }
+  const P = W.pend;
+  if (P) {
+    if (vo.cur && vo.cur.kind !== "tower") { if (vo.t - P.t > TT.wait) { voDrop(P.id, "busy"); W.pend = null; } }   // Brian speaking: wait, briefly
+    else {
+      W.pend = null;
+      if (vo.cur) voCut("newer");   // the newest of hers cuts the last
+      voSay(P.id, "tower", -1, P.file);
+    }
+  }
+  // (the duck: voLoose, right after)
+}
+
 // ---- the act ------------------------------------------------------------------------------------------------
 function voAct() { return typeof sh !== "undefined" && sh.m && VO_ACTS[sh.m.key] && sh.m.k ? sh.m : null; }
 // a row's line (`kind` step or hint): its id, the file's name in the act's folder
@@ -451,7 +549,7 @@ function voLoose() {
     const why = voNameQuiet();
     if (why) voStop(why, false);
     else if (vo.t >= c.t1 - 1e-9) { vo.cur = null; vo.lastEnd = c.t1; vo.breathUntil = c.t1 + VO.breath; }
-  } else if (c && c.kind !== "pick") voStop("left", false);
+  } else if (c && c.kind !== "pick" && c.kind !== "tower") voStop("left", false);   // (v269: the tower's are voTowerFrame's)
   if (vo.cur || vo.duck !== 1) voDuckSet();
 }
 
@@ -463,7 +561,7 @@ function voFrame(dt) {
   voPickFrame();
   const m = voAct();
   if (m !== vo.m) { voStop("left", false, true); voBegin(m); }
-  if (!m) { voLoose(); return; }
+  if (!m) { voTowerFrame(); voLoose(); return; }
   const why = voQuiet(m);
   if (why) { if (vo.cur || vo.pend.cheer || vo.pend.celeb1 || vo.pend.celeb2 || vo.digit || vo.duck !== 1) voStop(why, why !== "left" && why !== "off"); return; }
   const A = VO_ACTS[m.key], k = m.k, row = k.rows[k.i];

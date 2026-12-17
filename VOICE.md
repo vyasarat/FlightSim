@@ -162,6 +162,45 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
 - mars: "Mars!"
 - station: "Space station!"
 
+## The planes' tower (v269; the parent, 2026-12-13, QUEUE.md 1b)
+
+The parent's brief: "the planes' tower voice (Matilda): cleared for take-off, lined up to land, a touchdown cheer, a
+hello at a new city or airport, quiet while flying."
+
+- **Voice: Matilda** (ElevenLabs premade, `XrExE9yKIg1WjnnlVkGX`), a warm woman, the airport's tower talking to a
+  little pilot. Mission Control stays Brian. `scripts/voice_record.py --acts tower` records this section in her voice.
+- **The planes only**: the little plane, both jets and the fighter (`vehKind() === "plane"`; not the helicopter, the
+  rockets, the shuttle, dad's jet or a race).
+- **When she speaks**, and nowhere else:
+  - the take-off: as he starts the take-off roll (his finger down on the runway: TAXI to ROLL);
+  - lined up: as an approach to a runway begins (flight.js's approach latch rising), once an approach;
+  - the touchdown: the wheels on the runway (a landing, `flags.touchdown`);
+  - the hello: the first time this session he flies into range of an airport's city he was not at (the one he starts
+    from counts as been-to). Same frame as "lined up" (the skip button puts him on the approach): the hello wins.
+- **Quiet while flying** otherwise. Never a word on a bang (a crash cuts her and says nothing), in dad mode, behind the
+  picker, or with the page hidden. One line at a time: the newest of hers cuts the last; a newer card tap cuts hers.
+  She never talks over Brian: if a picker line or a mission name is speaking, her line waits up to
+  `TUNE.voice.tower.wait`, else is dropped. Nothing waits on her: the game never does.
+- A few of each, so it does not repeat: never the same one twice in a row (the voice's own stream).
+- The lines are decoded as the page loads, with the picker's (small), so the first take-off is never silent.
+
+### act tower
+- takeoff1: "Cleared for take-off!"
+- takeoff2: "All clear, pilot. Up you go!"
+- takeoff3: "Runway's clear. Off you go!"
+- landing1: "Lined up. Nice and steady!"
+- landing2: "There's the runway. Nice and gentle!"
+- landing3: "Right on the line. Lovely!"
+- touchdown1: "Lovely landing!"
+- touchdown2: "Touchdown! Well done, pilot!"
+- touchdown3: "What a smooth landing!"
+- hello_ny1: "Hello, pilot! Welcome to New York!"
+- hello_ny2: "Hello from New York!"
+- hello_ca1: "Hello, pilot! Welcome to California!"
+- hello_ca2: "Hello from California!"
+- hello_ldn1: "Hello, pilot! Welcome to London!"
+- hello_ldn2: "Hello from London!"
+
 ## The cheers (v252; the parent, 2026-12-13: "Mission Control is so proud" came up too often)
 
 He played all five voiced missions and loved the voice; the one complaint was the same cheer again and again. So:
