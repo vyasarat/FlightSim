@@ -3609,6 +3609,12 @@ const TUNE = {
     results: { hold: 2.5 },      // seconds of the aftermath before the card
   },
 
+  // (v270) the picker answers every tap (index.html's early-tap script, input.js pickerChoose): a finger that moves
+  // further than slopPx between down and up was a scroll, not a choice (the early script, which runs before this file
+  // has loaded, carries the same number until it has); answerMs is the most a tap may wait for the card to react
+  // (picker_tap_checks: pointerdown to the card's change on the screen)
+  pickerTap: { slopPx: 12, answerMs: 100 },
+
   vehicles: {
     prop:             { cruiseSpeed: 60, turnRateDeg: 18, pitchLimitDeg: 30, bankLimitDeg: 45, accel: 16, capped: true, size: 1.0, hasGear: true },
     helicopter:       { cruiseSpeed: 90, turnRateDeg: 55, pitchLimitDeg: 22, bankLimitDeg: 26, accel: 10, capped: true, size: 1.05, hasGear: false, heli: true },   // its own model: TUNE.heli
