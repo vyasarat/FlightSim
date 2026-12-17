@@ -10,6 +10,14 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v272 (2026-12-17): the tower's line stops on the frame he bangs
+
+The 2026-12-17 nightly found a tower line ("Right on the line. Lovely!") still speaking for one frame after a bang in
+the plane: the voice is read at the top of the frame and the bang comes later in it, so the cut came a frame late. Now
+`update()` (flight.js) is the frame (`updateFrame`) and then `voTowerAfter()` (voice.js), which cuts a tower line the
+same frame a bang or an eject begins. Nothing else in the frame moved; the random stream is untouched. The nightly
+rolled the server back to v262 for it (v271 went out at 05:54 on top).
+
 ## v271 (2026-12-17): his game looks as it did before the dusk; the dusk waits behind ?look=new
 
 The parent, after playing v266: the F-35 had lost its shading, and New York at dusk is not wanted in his game. So his

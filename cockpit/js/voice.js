@@ -445,6 +445,13 @@ function voTowerQuiet() {
   return "";
 }
 // one of an event's variants, never the one it said last (the tower's own stream)
+// (v272) after the frame (flight.js update): a bang or an eject this frame cuts her line now, not a frame later
+function voTowerAfter() {
+  if (typeof vo === "undefined" || !vo.cur || vo.cur.kind !== "tower") return;
+  if (!(state.exploding || (typeof eject !== "undefined" && eject.active))) return;
+  if (vo.tw.pend) { voDrop(vo.tw.pend.id, "bang"); vo.tw.pend = null; }
+  voCut("bang"); voDuckSet();
+}
 function voTowerPick(key, list) {
   const W = vo.tw;
   W.seed = (W.seed * 1664525 + 1013904223) >>> 0;
