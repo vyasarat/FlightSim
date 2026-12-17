@@ -180,7 +180,11 @@ function dk12Cut(STEP) {
 function dk12Eject(where) {
   const L = window.__lp, st = L.state, out = { where };
   L.noRender = true;
+  // (v267, EDITED) since v266 a cable is drawn and NOT solid (TUNE.dusk.solid.pass): its record is in lkSol.pass, not the
+  // registry -- read from there, so the plane still comes down through where it stands (v266's check threw on none)
   let list = []; forEachSolid(b => { if (b.dusk === where) list.push(b); });
+  if (!list.length && lkSol && lkSol.pass) list = lkSol.pass.list.filter(b => b.dusk === where);
+  out.pass = !!(list[0] && list[0].pass);
   const b = list[Math.floor(list.length / 2)], m = b.cap ? [(b.cap.a[0] + b.cap.b[0]) / 2, (b.cap.a[1] + b.cap.b[1]) / 2, (b.cap.a[2] + b.cap.b[2]) / 2] : [b.x, b.y1, b.z];
   L.api.skipScreens(); L.api.setVehicle("prop"); L.api.setView(true); L.api.spawnAt(0, 0); st.spaceF = 0; dkPump(5);
   L.api.setThrottle(true); L.api.clearStick();
