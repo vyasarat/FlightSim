@@ -622,8 +622,9 @@ module.exports.open = open;
 module.exports.dk5 = dk5; module.exports.dk7 = dk7; module.exports.dk8 = dk8; module.exports.dk9 = dk9; module.exports.dk10 = dk10; module.exports.dk6 = dk6;   // (RUN_EXPORT=dk6: this part alone)
 module.exports.dk2b = async ({ newPage, check }) => { const r = await open(newPage, 1024, 768); await dk2b(r.page, check); await r.ctx.close(); };   // (RUN_EXPORT=dk2b)
 { const SOL = require("./dusk/dusk_solids.js"); module.exports.parts = [ctx => SOL(Object.assign({ J,
-    // (the fast tier drives one New York street in 8; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)
-    streetsEvery: fastSkip("dusk_checks", "DK3c on every New York street (the fast tier drives one in 8)", "the same drive on every street: a post is placed by one rule, and the three-minute loop runs per change") ? 8 : 1 }, ctx))]; module.exports.pageFns = SOL.pageFns; }
+    // (the fast tier drives one New York street in 8; v267: the nightly one in 4, a different quarter each night -- every
+    // street within four nights -- not every one: 177 streets, six drives of 9 s each, was a long stretch of v266's night)
+    streetsEvery: fastSkip("dusk_checks", "DK3c on one New York street in 4 (the fast tier drives one in 8)", "the same drive on every street: a post is placed by one rule, and the three-minute loop runs per change") ? 8 : 4 }, ctx))]; module.exports.pageFns = SOL.pageFns; }
 { const RD = require("./dusk/dusk_roads.js");   // (v266) DK11: nothing of the dusk stands on a road (RUN_EXPORT=dk11)
   module.exports.dk11 = ctx => RD(Object.assign({ J, open, openV265, fast: fastSkip("dusk_checks", "DK11b on the whole motorway in every lane, the exit spurs and every ramp and link (the fast tier: the motorway through New York, one lane each way)", "DK11a's sweep asks every dusk solid against every road he drives, per change; the drives say the same of the same posts") }, ctx));
   module.exports.parts.push(module.exports.dk11); module.exports.pageFns = module.exports.pageFns.concat(RD.pageFns); }

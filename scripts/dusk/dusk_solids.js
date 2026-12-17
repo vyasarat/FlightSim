@@ -15,7 +15,7 @@
 //   DK3d (v265) THE GROUND AND THE WATER BANG TOO. The plane brought down 45 m and 110 m short of a hanger, a cable (five
 //        places along the bridge), a mast and a post, heading at it: put back where it happened, clear, and on hands-off
 //        for 5 s with no second bang (lookDuskSafe asks the way on). The helicopter lands. The boat at a second pier. (v266, the review: the piers are drawn and NOT solid now; the boat goes THROUGH every pier line, a finger held, with no bang -- dkRiverRun.)
-//   DK3c THE CAR'S NEW YORK. Every street, both ways, a finger held: straight, and with a full steer held left and held
+//   DK3c THE CAR'S NEW YORK (v267: one street in 4 a night, a different quarter each night). Each street, both ways, a finger held: straight, and with a full steer held left and held
 //        right. Straight: not one bang against anything the dusk added. A full steer held between junctions takes him
 //        off the street into the wall today (a bang); with the posts it may be the post beside that wall instead, but
 //        NEVER while his car's middle is on the carriageway (the record the wall law hit is read, and where he was).
@@ -489,15 +489,20 @@ module.exports = async function duskSolids({ newPage, check, beat, open, J, stre
 
   // ---- DK3c ----
   const n = await page.evaluate(() => dk3.carStart());
-  // (the fast tier drives every EVERY-th street; the nightly every one: 177 streets, six drives of 9 s each, is a quarter of an hour)
+  // (the fast tier drives every EVERY-th street; v267: the nightly one in 4 -- see dusk_checks.js -- starting at a street
+  // that moves on by one each night (the day's number mod 4; DK3C_OFFSET=k replays a night), so every street is driven
+  // within four nights. v266's every-street drive was a quarter of an hour alone and far more under six workers, and since
+  // v266 the posts and lamps it was written for are drawn and NOT solid: what is left to meet on a street is the
+  // stonework, truss and planters, which DK11 already holds off every street and lane; this drive is the sample's proof.)
   const EVERY = streetsEvery || 1;
-  const tot = { bangs: 0, dusk: 0, straight: 0, onRoad: 0, where: [], runs: 0, m: 0, frameErrors: 0 };
-  for (let i = 0; i < n; i += EVERY) {
+  const OFF = EVERY === 1 ? 0 : (process.env.DK3C_OFFSET !== undefined ? +process.env.DK3C_OFFSET : Math.floor(Date.now() / 864e5)) % EVERY;
+  const tot = { bangs: 0, dusk: 0, straight: 0, onRoad: 0, where: [], runs: 0, m: 0, frameErrors: 0, every: EVERY, offset: OFF };
+  for (let i = OFF; i < n; i += EVERY) {
     const t = await page.evaluate(([a, b]) => dk3.carRoads(a, b, 9), [i, i + 1]);
     tot.bangs += t.bangs; tot.dusk += t.dusk; tot.straight += t.straight; tot.onRoad += t.onRoad; tot.runs += t.runs; tot.m += t.m; tot.frameErrors = t.frameErrors; tot.where = tot.where.concat(t.where).slice(0, 8);
-    if (i % 24 === 0) beat("DK3c streets " + i + "/" + n);
+    if ((i - OFF) % (6 * EVERY) === 0) beat("DK3c streets " + i + "/" + n);
   }
-  check(`DK3c: New York's streets (${EVERY === 1 ? "every one" : "one in " + EVERY}), both ways, a finger held -- straight, a full steer held left, a full steer held right (${tot.runs} drives of 9 s, ${tot.m} m): driving straight not one bang against anything the dusk added; with a full steer held (it takes him off the street between junctions, into the wall as today) never one while his car's middle is on the carriageway`,
+  check(`DK3c: New York's streets (${EVERY === 1 ? "every one" : "one in " + EVERY + ", from street " + OFF}), both ways, a finger held -- straight, a full steer held left, a full steer held right (${tot.runs} drives of 9 s, ${tot.m} m): driving straight not one bang against anything the dusk added; with a full steer held (it takes him off the street between junctions, into the wall as today) never one while his car's middle is on the carriageway`,
     tot.runs >= 30 && tot.m > 3000 && tot.straight === 0 && tot.onRoad === 0 && tot.frameErrors === 0, J(tot));
   const lp = await page.evaluate(() => dk3.carLoop(180));
   check("DK3c: three minutes round New York from the first avenue, a finger and a full steer held (he turns at every junction): he keeps moving, and not one bang against anything the dusk added",

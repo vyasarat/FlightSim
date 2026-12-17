@@ -137,6 +137,17 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- **v267 leftovers** (2026-12-16):
+  - The dusk leaves on a climb to space in the first third of the sky's blend (`lookDuskEarth`: `spaceF * 3`): up to
+    0.024 of the time of day a frame on a fast climb. Over the whole blend (`TUNE.dusk.place.leave: 1`, a patch is in
+    the v267 builder's notes) it stays under 0.012; DK12a would go back to 0.012. Look only.
+  - corvette_checks k/l measure the glass with a bare render (no sky pass): lookRender's cull and glows are judged
+    across frames, so two grabs of one frame differ (3093 px). A check that draws as the game does needs the cull
+    held still for the grab.
+  - The car's centre screen is a lit display and is not dimmed at the dusk (the Corvette's mirror is, v267). Fine as
+    a control he taps; worth a look in the seat at New York's dusk.
+  - bench_checks' quick run took 30 min in the full run with the dusk on (21 min a night before): the next COST.
+
 - **Dusk look, two small real losses the checks now pin at their size** (2026-12-15, `look_checks`): at NIGHT under
   `?look=new` his plane at take-off stands out 9% less in total than today (the look's lit runway behind it; LK12
   holds night at 90%, day and dusk at 97%); his boat with the iPad upright has 9% fewer pixels standing out by 60 at

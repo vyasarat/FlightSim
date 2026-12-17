@@ -489,6 +489,10 @@ module.exports = async function corvetteChecks({ newPage, check }) {
       const L = window.__lp, S = L.state, T = THREE, out = {};
       L.noRender = false; window.__hold = () => {};
       const gl = L.renderer.getContext();
+      // (v267) a bare render, also at the dusk: it draws the world with no sky behind it (the look's sky is its own
+      // pass), so the world it measures is DARKER than the one he sees -- the stricter bar for the glass. (lookRender
+      // was tried: its cull and its glows are judged across frames, so two grabs of one frame are not one picture.)
+      // The glass's dusk is the game's (corvette.js cvMirrorLit, v267): v266's nightly failed this at New York's dusk.
       const grab = () => { const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4);
         L.renderer.render(L.scene, L.camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); return { a, w, h }; };
       const stats = (g, box) => {
@@ -517,7 +521,7 @@ module.exports = async function corvetteChecks({ newPage, check }) {
         const g = grab(), box = glassBox(g), m = stats(g, box);
         L.car.cabin.visible = false; const w = grab(); L.car.cabin.visible = true;
         const world = stats(w, { x0: 0, x1: w.w, y0: 0, y1: w.h });
-        return { on: L.cv.on, k: +L.cv.k.toFixed(2), px: (box.x1 - box.x0) * (box.y1 - box.y0), mirror: m, world,
+        return { near: +L.camera.near.toFixed(2), glassAt: +new T.Vector3().setFromMatrixPosition(L.cv.mirror.children[1].matrixWorld).distanceTo(L.camera.position).toFixed(2), on: L.cv.on, k: +L.cv.k.toFixed(2), px: (box.x1 - box.x0) * (box.y1 - box.y0), mirror: m, world,
           street: !!(L.car.onStreet && L.stPlan.road && L.stPlan.road.city === "ny"), race: L.race.on && L.race.phase === "race", kind: L.vehKind() };
       };
       const drive = (n, pitch) => { for (let i = 0; i < n; i++) { S.touching = true; S.touchIsPoint = false; S.ctrlBank = 0; S.ctrlPitch = pitch; L.update(1 / 60); } };

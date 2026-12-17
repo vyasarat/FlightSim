@@ -36,16 +36,33 @@ const fs = require("fs"), path = require("path"), http = require("http"), { spaw
 // and are not here); what SPEED changed since from each module alone, x1.1 for a shard's load: the shuttle's six
 // (shuttle_checks.js holds them all), titan and the track (their noisy fingers in the page), leave_matrix (pages reused),
 // noisy_drive (unpaced). Before, 39 of 70 rows were out by more than x1.6 (titan 9.5 for 20, leave_matrix 5 for 12.3).
+// (v267) RE-MEASURED from the last whole night (2026-12-15, v265: evidence/harness-times.json, minutes in a shard under
+// six workers); dusk_checks, new since, set from v266's night (its every-street drive now one in 4). v266's night, the
+// first with the dusk on, claimed shuttle_rescue (41 min), shuttle_ride (32), shuttle_tele (18), touch_reach (15) and
+// dusk_checks LAST, costed 1.0 for not being here: they ran one after another on the last shard alone.
 const COST = {
-  "shuttle_apron_checks": 13.5, "titan_checks": 13.4, "race_track_checks": 13.2, "shuttle_field_checks": 11.8,
-  "shuttle_round2_checks": 10.2, "shuttle_home_checks": 10.0, "corner_cam_checks": 9.4, "shuttle_noisy_checks": 8.4,
-  "leave_matrix_checks": 8.3, "city_checks": 8.0, "solidity_checks": 7.1, "fireworksbarge_checks": 6.3,
-  "race_checks": 5.0, "track_checks": 4.7, "road_checks": 3.9, "cleanup_checks": 3.8, "frame_budget_checks": 3.6,
-  "heli_control_checks": 2.6, "robot_play_checks": 2.6, "workshop_play_checks": 2.5, "garden_play_checks": 2.4,
-  "toyworld_checks": 2.3, "race_event_checks": 2.2, "corvette_checks": 2.2, "shuttle_checks": 2.1, "shuttle_mission_checks": 6.0, "shuttle_sat_checks": 10.5, "shuttle_dock_checks": 13.0, "shuttle_picker_checks": 7.0,
-  "heli_play_checks": 2.1, "event_pool_checks": 1.9, "payoff_size_checks": 1.8, "london_thames_checks": 1.7,
-  "dadmissions_checks": 1.6, "engine_sound_checks": 1.6, "audit_dad_checks": 1.3, "dadmode_checks": 1.2,
-  "london_checks": 1.2, "lights_police_checks": 1.1, "london_race_checks": 1.0,
+  "shuttle_sat_checks": 56.3, "dusk_checks": 45, "leave_matrix_checks": 51, "race_track_checks": 41.9,
+  "shuttle_rescue_checks": 40.9, "shuttle_dock_checks": 33.8, "shuttle_ride_checks": 32.4, "titan_checks": 29.6,
+  "shuttle_round2_checks": 27.1, "shuttle_home_checks": 25.5, "shuttle_apron_checks": 24.1, "city_checks": 23.7,
+  "picker_checks": 22.3, "shuttle_mission_checks": 21.3, "corner_cam_checks": 21.2, "bench_checks": 20.9,
+  "race_checks": 20.5, "solidity_checks": 19.7, "shuttle_noisy_checks": 19.4, "shuttle_field_checks": 18.2,
+  "fireworksbarge_checks": 17.9, "shuttle_tele_checks": 17.8, "lookcity_checks": 16.8, "track_checks": 15.1,
+  "touch_reach_checks": 15.1, "event_pool_checks": 15, "race_event_checks": 14.4, "road_checks": 13.5,
+  "lookmat_checks": 11.2, "look_checks": 10.2, "frame_budget_checks": 9.5, "speed_horn_checks": 7.2,
+  "shuttle_picker_checks": 6.9, "corvette_checks": 6.2, "toyworld_checks": 5.3, "dadmissions_checks": 5.2,
+  "shuttle_checks": 4.9, "cleanup_checks": 4.9, "race_item_checks": 4.8, "engine_sound_checks": 4.4,
+  "voice_checks": 4.3, "heli_control_checks": 4, "payoff_size_checks": 3.8, "robot_play_checks": 3.4,
+  "garden_play_checks": 3.3, "dadmode_checks": 3.3, "london_thames_checks": 3.3, "hardening_checks": 3.2,
+  "audit_flight_checks": 3, "lights_police_checks": 2.9, "workshop_play_checks": 2.9, "audit_dad_checks": 2.9,
+  "slot_checks": 2.8, "heli_play_checks": 2.7, "london_drive_checks": 2.7, "london_checks": 2.6, "sea_checks": 2.5,
+  "noisy_drive": 2.5, "audit_space_checks": 2.5, "monster_checks": 2.2, "heli_land_checks": 2.2, "yacht_checks": 2,
+  "audit_race_checks": 1.8,
+  "drag_shape_checks": 1.8, "london_race_checks": 1.7, "audit_london_checks": 1.6, "crane_checks": 1.6,
+  "audit_harness_checks": 1.4, "audit_cars_checks": 1.3, "visual_checks": 1.2,
+  "boat_checks": 1.2, "audit_hud_checks": 1.2, "cybertruck_checks": 0.9, "workshop_offline_check": 0.7,
+  "sledride_checks": 0.7, "vehicle_contract_checks": 0.6, "heavy_checks": 0.6, "car_feel_checks": 0.6,
+  "robot_checks": 0.5, "eject_framing_checks": 0.4, "lock_checks": 0.4, "toyfinish_checks": 0.2,
+  "aircraft_orientation_checks": 0.2, "workshop_checks": 0.1, "state_semantics_checks": 0.1,
 };
 const DEFAULT = 1.0;
 // (v194) launchsite_checks and monstertruck_checks render frame after frame: 38 s and 2 min alone, 12-17 and 9 min
@@ -200,7 +217,10 @@ const switchesLine = set => set.map(x => `${x.k}=${x.v}${x.weak ? " (WEAKENING: 
 //                       after they began, whatever they say, as a module is. (The whole serial harness, inline checks
 //                       and every module, is about an hour on a quiet night; the inline checks are a part of it.)
 // It returns null (alive) or the line to print, which always starts `HARNESS STALLED` (the verdict reads that).
-const STALL_MIN = 20, MODULE_CEILING_MIN = 90, INLINE_CEILING_MIN = 120;
+// (v267) MODULE_CEILING_MIN 90 -> 150: shuttle_sat_checks was 56 min in a shard on v265's night and is dearer at the
+// dusk (each drawn frame up to half again); v266's night stopped it at 90 while it was still beating (SAT10 of 22).
+// A page still simulating frames is now a sign of life too (headless_test.js bootPage, PAGE_ALIVE).
+const STALL_MIN = 20, MODULE_CEILING_MIN = 150, INLINE_CEILING_MIN = 120;
 function stallVerdict({ now, lastSignAt, mod, modStartAt, inlineStartAt, lastCheck }) {
   const last = lastCheck || "(none)";
   if (now - lastSignAt >= STALL_MIN * 60000)
