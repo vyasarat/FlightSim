@@ -697,7 +697,7 @@ module.exports = async function shuttleRescueChecks({ newPage, check, beat }) {
     for (const [w, h] of VP4) {
       await resize(page, w, h);
       for (const chase of [false, true]) for (const choice of ["home", "boost"]) rows.push(await page.evaluate(([chase, vp, choice]) => {
-        const L = window.__lp, A = window.__rsH, H = window.__satH, cap = 0.13, cam = L.camera;   // (v266: 0.12 -> 0.13. Upright, the chase view, one moment of the ride home: the satellite over 0.123 of the orbiter -- the framing's own noise moved with the page's random stream, which the live look moves; the planted cover reads 0.27)
+        const L = window.__lp, A = window.__rsH, H = window.__satH, cap = 0.12, cam = L.camera;
         A.toOrbit({ chase }); const m = sh.m, B = shm.built.rescue;
         const out = { vp, chase, choice, frames: 0, worst: {}, at: {} };
         const note = (k, v) => { if (!(v <= (out.worst[k] || 0))) { out.worst[k] = +v.toFixed(3); out.at[k] = m.step + (m.k && m.k.phase === "pay" ? "/pay" : ""); } };

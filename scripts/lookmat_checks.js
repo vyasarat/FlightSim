@@ -560,7 +560,7 @@ module.exports = async function lookmatChecks({ newPage, check }) {
 
   // ================================ HIS GAME (no param): the sea is live ================================================
   {
-    const { page: p, errors: e } = await lmOpen(newPage, "?look=v265");   // (v266: his game as v265 shipped it -- the sea alone of the look; the live game is the whole look, above)
+    const { page: p, errors: e } = await lmOpen(newPage, "?look=v265");   // (v266: his game as v265 shipped it -- the sea alone of the look. v271: his game is ?look=old's again, TUNE.lookMat.live.on false; ?look=v265 asks for the sea by name, so LW1 wants live.on OFF and the sea still the look's here)
     if (PLANT) await p.evaluate(pl => lmPlant(pl), PLANT);
     // ---- LW1: only the sea ----
     const a = await p.evaluate(() => {
@@ -575,7 +575,7 @@ module.exports = async function lookmatChecks({ newPage, check }) {
     });
     const L = a.live || {};
     check("LW1: in his game (no param) ONLY the sea is the new look's -- TUNE.lookMat.live lists water and nothing else; the sea is the game's own quad (4 corners, at TUNE.waterLevel) under the look's material, its shore baked; the renderer is his (log depth, no tone mapping, three.js's own chunks), no environment, his boat's materials its own, the game's shadow box and softness",
-      !a.isNew && a.log && L.on && L.water && !L.tone && !L.env && !L.veh && !L.shadow && a.scene.ok && a.sea.look && !a.bad && a.sea.verts === 4 && a.sea.y === a.sea.level && a.shore &&
+      !a.isNew && a.log && !L.on && L.water && !L.tone && !L.env && !L.veh && !L.shadow && a.scene.ok && a.sea.look && !a.bad && a.sea.verts === 4 && a.sea.y === a.sea.level && a.shore &&
       a.tm === a.none && a.chunk && !a.env && a.mats.swapped === 0 && a.mats.kept === 0 && a.shadow.soft === a.gameSoft && a.shadow.half >= a.gameHalf - 0.06 && a.shadow.half <= a.gameMax &&
       !a.built.pmrem && !a.built.env && !a.built.tone && !a.built.shadowOn, J({ live: a.live, sea: a.sea, tm: a.tm, env: a.env, mats: a.mats.kinds, shadow: a.shadow, built: a.built, scene: a.scene }));
     { let differ = 0; for (let i = 0; i < world.length; i++) if (world[i] !== a.world[i]) differ++;

@@ -104,7 +104,7 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
     absentOk(a0), JSON.stringify(a0));
 
   // ---- BN1: the quick run ---------------------------------------------------------------------------------------------
-  const url = page.url().replace(/[?#].*$/, "") + "?bench=1&quick=1&look=v265";   // (v266) the bench is measured here on the game as v265 shipped it: its rows and words still speak of ?look=new and a dusk row (QUEUE: the bench on the live game)
+  const url = page.url().replace(/[?#].*$/, "") + "?bench=1&quick=1";
   await page.goto(url, { timeout: 120000 });
   await page.waitForFunction(() => !!window.__lp, null, { timeout: 60000 });
   const loaded = await pumpUntil(page, "window.__bench", 600);

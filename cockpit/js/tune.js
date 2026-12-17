@@ -841,7 +841,7 @@ const TUNE = {
     on: true,
     // WHAT IS LIVE IN HIS GAME (no param). The parent: ship each piece when it passes. Only the sea so far; the
     // rest stays behind `?look=new` until it has passed too. `?look=old` in the address is his game with none of it.
-    live: { on: true, water: true, tone: false, env: false, veh: false, shadow: false },
+    live: { on: false, water: true, tone: false, env: false, veh: false, shadow: false },   // (v271) on: false -- his game is ?look=old's again (the parent); ?look=v265 still has the sea
     // 1. the film curve, on LIT surfaces only (unlit things -- rings, lamps, glows, paint -- and the sky are never
     // tone-mapped: scene.js). The palette is authored in display space, so the curve works there too: below `knee`
     // a colour is left exactly as it is; above, it rolls off to 1 instead of clipping (a white wing in full sun keeps
@@ -4221,7 +4221,7 @@ const TUNE = {
 
   // (v258) ?look=new: New York's blocks from their own model (lookcity.js; made by scripts/city/look_city.py).
   lookCity: {
-    live: true,                           // New York's look is on in his game (?look=old switches it off; ?look=new has it too)
+    live: false,                          // (v271) off in his game again, with the dusk (the parent: his game is ?look=old's); ?look=new and ?look=v265 have it
     glb: "models/city-ny-look.glb",
     waitS: 8,                             // main.js artReady (the harness's and the bench's wait) gives the look's file this long; in his game the swap is only ever behind the picker, or before his first frame out of it
     nearDist: 120,                        // a building nearer than this is its full model; past it, its LOD1 (CITY.nearDist is 650)

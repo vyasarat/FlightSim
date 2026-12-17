@@ -44,7 +44,7 @@
 // and the pictures' "before": the city as city.js alone draws it).
 const LC_ON = (() => {
   const q = typeof location !== "undefined" ? location.search : "";
-  return !/[?&]look=old(&|$)/.test(q) && (!!TUNE.lookCity.live || LOOK.isNew);
+  return !/[?&]look=old(&|$)/.test(q) && (!!TUNE.lookCity.live || LOOK.isNew || /[?&]look=v265(&|$)/.test(q));   // (v271) ?look=v265: the game as v265 shipped it
 })();
 const lookCity = {
   on: LC_ON,

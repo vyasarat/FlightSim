@@ -267,7 +267,7 @@ function duskShadow() {
 
 async function side(browser, name, views, rows) {
   const seen = new Map();
-  const { pg } = await openPage(browser, PORT, { old: true, q: "rig=1" + (name === "new" ? "" : "&look=v265"), width: W, height: H, log: seen });
+  const { pg } = await openPage(browser, PORT, { old: true, q: "rig=1" + (name === "new" ? "&look=new" : ""), width: W, height: H, log: seen });
   if (!rows.gl) { rows.gl = await rendererString(pg); console.log("GL:", rows.gl); }
   await pg.addScriptTag({ content: [LK.lookScene, LK.lookDrawRead, LK.lookPlane, LK.lookPts, LK.lookRunway, LK.lookHide, LK.lookSignals, LC.lcScene, duskView, duskSettle, duskMeasure, duskSignals3, duskShadow, duskLookalike].map(f => f.toString()).join("\n") });
   for (const view of views) {
