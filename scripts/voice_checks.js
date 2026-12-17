@@ -41,6 +41,8 @@
 //   VO13 the opening queues after the name: the act begun while its name speaks -- the name never cut, the opening after
 //   VO14 memory: only the current act's lines decoded (with the cheers and the names); another act chosen drops them;
 //        out of the shuttle, no act's lines
+//   VT1-VT5 (v269) the planes' tower (Matilda): its files; a whole flight's four lines once each and a cruise's silence;
+//        never over Brian or two at once; a bang and dad mode silent (voiceTowerChecks)
 //   VO0  the judges themselves: a planted overlap, repeated cheer, late hint, out-of-order line, wrong file, a table
 //        that misses a row, a celebration late or cut, a name cut by the opening, and a stale or malformed CACHE_NAME each found
 // The leaving rows (every way out of every act mid-line: the house, the menu, a bang, a vehicle switch, another
@@ -78,7 +80,7 @@ function readTable() {
   if (!fs.existsSync(p)) return null;
   try {
     return vm.runInNewContext(fs.readFileSync(p, "utf8") + ";({ acts: VO_ACTS, any: VO_CHEER_ANY, proud: VO_PROUD, cdir: VO_CHEER_DIR, cheers: [...new Set([].concat(...Object.keys(VO_ACTS).map(k => voActCheers(k))))].map(id => VO_CHEER_DIR + id), names: VO_NAME_FILES, files: Object.fromEntries(Object.keys(VO_ACTS).map(k => [k, voActFiles(k)])), " +
-      "pick: typeof VO_PICK !== 'undefined' ? VO_PICK : null, pickFiles: typeof VO_PICK_FILES !== 'undefined' ? VO_PICK_FILES : [] })",
+      "pick: typeof VO_PICK !== 'undefined' ? VO_PICK : null, pickFiles: typeof VO_PICK_FILES !== 'undefined' ? VO_PICK_FILES : [], towerFiles: typeof VO_TOWER_FILES !== 'undefined' ? VO_TOWER_FILES : [] })",
       { TUNE: { voice: { seed: 1 } }, console });
   } catch (e) { return null; }
 }
@@ -636,9 +638,13 @@ async function voicePickerChecks({ newPage, check, beat }) {
     await page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 60000 });
     await page.evaluate(() => window.__lp.api.skipScreens());
     // before any touch: everything not held is decoded (the one that failed once among them)
-    await page.waitForFunction(() => typeof VO_PICK_FILES !== "undefined" && VO_PICK_FILES.filter(f => !/\/(helicopter|yacht|ca|rocket|ny|moon)$/.test(f)).every(f => !!vo.pickBufs[f]), null, { timeout: 8000, polling: 100 }).catch(() => {});
-    const pre = await page.evaluate(() => ({ mars: !!vo.pickBufs["picker/mars"], moon: !!vo.pickBufs["picker/moon"], calls: Object.assign({}, window.__vpHold.calls), ctx: audioCtx === null ? null : audioCtx.state, failed: vo.failed,
-      rates: [...new Set(Object.values(vo.pickBufs).map(b => b.sampleRate))], n: Object.keys(vo.pickBufs).length, all: window.__vpHold.all, offline: window.__vpHold.offline || 0 }));
+    // (v269: the tower's lines too, decoded by the same load-time decoder: all of them done before the touch, so the
+    // count of decodes after it is exact)
+    await page.waitForFunction(() => typeof VO_PICK_FILES !== "undefined" && VO_PICK_FILES.filter(f => !/\/(helicopter|yacht|ca|rocket|ny|moon)$/.test(f)).every(f => !!vo.pickBufs[f]) &&
+      (typeof VO_TOWER_FILES === "undefined" || VO_TOWER_FILES.every(f => !!vo.pickBufs[f])), null, { timeout: 8000, polling: 100 }).catch(() => {});
+    await page.evaluate(() => { window.__vpPk = () => Object.keys(vo.pickBufs).filter(f => f.startsWith(VO_PICK_DIR)).map(f => vo.pickBufs[f]); });
+    const pre = await page.evaluate(() => ({ tower: typeof VO_TOWER_FILES === "undefined" ? 0 : VO_TOWER_FILES.length, mars: !!vo.pickBufs["picker/mars"], moon: !!vo.pickBufs["picker/moon"], calls: Object.assign({}, window.__vpHold.calls), ctx: audioCtx === null ? null : audioCtx.state, failed: vo.failed,
+      rates: [...new Set(window.__vpPk().map(b => b.sampleRate))], n: window.__vpPk().length, all: window.__vpHold.all, offline: window.__vpHold.offline || 0 }));
     const audio2 = await unlock();
     await rig();
     await page.evaluate(() => { window.__lp.update(1 / 60); });
@@ -646,12 +652,15 @@ async function voicePickerChecks({ newPage, check, beat }) {
       ["helicopter", "yacht", "ca", "rocket", "ny"].every(n => (window.__vpHold.held[n] || []).length > 0), null, { timeout: 30000, polling: 100 }).catch(() => {});
     // ---- VP14: the load-time decoder ran at 32 kHz here; the game's audio at its own rate ----
     {
+      // (v269) the tower's lines are decoded once more too; holdScript counts only files under 20000 bytes
+      const towerSmall = ((T && T.towerFiles) || []).filter(f => fs.statSync(path.join(ROOT, "cockpit/audio/voice", f + ".mp3")).size < 20000).length;
       await page.waitForFunction(() => Object.values(vo.pickBufs).every(b => b.sampleRate === audioCtx.sampleRate), null, { timeout: 8000, polling: 100 }).catch(() => {});
       const r = await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__lp.update(1 / 60);
-        return { live: audioCtx.sampleRate, rates: [...new Set(Object.values(vo.pickBufs).map(b => b.sampleRate))], n: Object.keys(vo.pickBufs).length, all: window.__vpHold.all,
-                 lens: Object.values(vo.pickBufs).map(b => +b.duration.toFixed(2)).filter(d => d < 0.4 || d > 1.5).length }; });
+        const pk = window.__vpPk();
+        return { live: audioCtx.sampleRate, rates: [...new Set(pk.map(b => b.sampleRate))], n: pk.length, all: window.__vpHold.all,
+                 lens: pk.map(b => +b.duration.toFixed(2)).filter(d => d < 0.4 || d > 1.5).length }; });
       check("voice VP14 (v256): where the game's audio runs at another rate than the load-time decode, each line is decoded once more in the game's own context, once -- a page whose load-time decoder runs at 32 kHz: before a touch its 17 free lines are decoded at 32 kHz (playable as they are); once the audio runs each is decoded again at the audio's own rate, once each and no more over the next frames, every line still 0.4-1.5 s long",
-        pre.offline === 1 && pre.n === 17 && pre.rates.join() === "32000" && r.live !== 32000 && r.n === 17 && r.rates.join() === String(r.live) && r.lens === 0 && r.all - pre.all === 17, { pre: { n: pre.n, rates: pre.rates, all: pre.all, offline: pre.offline }, r });
+        pre.offline === 1 && pre.n === 17 && pre.rates.join() === "32000" && r.live !== 32000 && r.n === 17 && r.rates.join() === String(r.live) && r.lens === 0 && r.all - pre.all === 17 + towerSmall, { pre: { n: pre.n, rates: pre.rates, all: pre.all, offline: pre.offline, tower: pre.tower }, r });   // (v269: + the tower's lines, each decoded once more too)
     }
     // ---- VP7: tapped at t = 0, ready 3 s later, the picker still up ----
     {
@@ -777,15 +786,224 @@ async function voicePickerChecks({ newPage, check, beat }) {
   beat("picker voice");
 }
 
+// ---- (v269) THE PLANES' TOWER (Matilda; VOICE.md "The planes' tower") -----------------------------------------------
+//   VT1 the files: every tower line the table names is on disk under cockpit/audio/voice/tower/, in sw.js ASSETS, in
+//       VOICE.md's `### act tower`, and decoded as the page loads (before any touch), each 0.8-3.2 s and not silent
+//   VT2 a whole flight in the little plane: New York, the take-off roll, a minute's cruise, into California's range, the
+//       approach, the touchdown -- each of the four said exactly once (the take-off as the roll starts, the hello as he
+//       comes into range, "lined up" as the approach latches, the cheer on the touchdown), the hello California's;
+//       NOTHING in the 60 s of cruise; nothing for the rollout, the arrival show and the next take-off's parking
+//   VT3 never two at once: no line starts before the last ended or was cut (both clocks), over every scenario here;
+//       Brian's picker line speaking, the take-off's waits for it and starts after it; the tower's newest cuts its last
+//   VT4 a bang: a tower line speaking is cut the frame he is in pieces, nothing is said in pieces, nor for 6 s after
+//   VT5 dad mode: every one of the four events made to happen inside it, and nothing said
+async function voiceTowerChecks({ newPage, check }) {
+  const T = readTable();
+  // ---- VT1 (node side) ----
+  {
+    const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8"), md = readScript("tower");
+    const files = (T && T.towerFiles) || [], bad = [];
+    for (const f of files) {
+      const p = path.join(ROOT, "cockpit/audio/voice", f + ".mp3");
+      if (!fs.existsSync(p) || fs.statSync(p).size < 4000) bad.push(f + ": not on disk");
+      if (!sw.includes(`"./audio/voice/${f}.mp3"`)) bad.push(f + ": not in ASSETS");
+    }
+    const ids = files.map(f => f.split("/")[1]).sort(), got = Object.keys(md || {}).sort();
+    if (JSON.stringify(ids) !== JSON.stringify(got)) bad.push(`VOICE.md ${got} vs the table ${ids}`);
+    for (const [id, words] of Object.entries(md || {})) { const n = words.split(/\s+/).length; if (n < 2 || n > 6) bad.push(`${id}: ${n} words`); }
+    check(`voice VT1 (v269): the planes' tower lines (${files.length}: take-off, lined up, touchdown, a hello for each of New York, California and London) are on disk under cockpit/audio/voice/tower/, in sw.js ASSETS, word for word VOICE.md's \`### act tower\`, 2-6 words each`,
+      files.length === 15 && !bad.length, { bad, n: files.length });
+  }
+  const { page, errors } = await newPage(1024, 768);
+  const audio = await page.evaluate(async () => { const L = window.__lp; L.noRender = true; try { await L.audio.unlock(); } catch (e) {} for (let i = 0; i < 40 && L.audio.ctxState() !== "running"; i++) await new Promise(r => setTimeout(r, 50)); return L.audio.ctxState(); });
+  await page.evaluate(() => window.__lp.update(1 / 60));
+  await page.waitForFunction(() => typeof VO_TOWER_FILES !== "undefined" && VO_TOWER_FILES.every(f => !!vo.pickBufs[f]), null, { timeout: 30000, polling: 100 }).catch(() => {});
+  {
+    const r = await page.evaluate(() => {
+      if (typeof VO_TOWER_FILES === "undefined") return { none: true };
+      return VO_TOWER_FILES.map(f => { const b = vo.pickBufs[f]; if (!b) return { f, none: true };
+        let peak = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i])); }
+        return { f, len: +b.duration.toFixed(2), peak: +peak.toFixed(2) }; });
+    });
+    const bad = r.none ? ["none"] : r.filter(x => x.none || x.len < 0.8 || x.len > 3.2 || x.peak < 0.1);
+    check("voice VT1b (v269): the tower's lines are fetched and decoded as the page loads, with the picker's -- each 0.8-3.2 s, none silent",
+      !r.none && r.length === 15 && !bad.length, { bad, lines: r.none ? null : r.map(x => `${x.f.split("/")[1]} ${x.len}s`).join(", ") });
+  }
+  await page.evaluate(() => {
+    const L = window.__lp, st = L.state;
+    const tw = (n0) => vo.log.filter(e => e.n >= n0 && e.kind === "tower");
+    window.__vtH = {
+      tw,
+      ent: (n0) => vo.log.filter(e => e.n >= n0).map(e => ({ n: e.n, id: e.id, kind: e.kind, t0: e.t0, t1: e.t1, cut: e.cut, why: e.why, at: e.at, stop: e.stop })),
+      ids: (n0) => tw(n0).map(e => e.id + (e.cut !== null && e.cut !== undefined ? "(cut:" + e.why + ")" : "")),
+      // n frames; what started, by the frame's state
+      run(n, each) { for (let i = 0; i < n; i++) { L.update(1 / 60); if (each) each(i); } },
+      // airborne, level, high, at (x, z) on heading h (rad), the way teleportAirborne puts him
+      air(z, h, agl) {
+        st.x = 0; st.z = z; st.heading = h; st.y = Math.max(L.terrainEff ? L.terrainEff(0, z) : 0, TUNE.waterLevel) + (agl || 600);
+        st.pitch = 0; st.bank = 0; st.speed = st.vp.cruiseSpeed; st.airVy = null; st.phase = "AIRBORNE";
+        st.liftoffTimer = 0; st.climbAwayTimer = 0; st.maxAglSinceLiftoff = 1e9; st.approachLatch = false; st.engaged = false; st.celebrated = false;
+      },
+    };
+  });
+  // ---- VT2: the whole flight ----
+  const flight = await page.evaluate(() => {
+    const L = window.__lp, st = L.state, H = window.__vtH, out = { stages: {} };
+    if (typeof voTowerFrame !== "function") return { none: true };
+    if (L.menuOpen()) L.api.skipScreens();
+    L.api.setVehicle("prop"); L.api.spawnAt(0, 0);
+    H.run(10);
+    const n0 = vo.seq; out.n0 = n0;
+    out.stages.parked = H.ids(n0);
+    // the take-off roll: his finger down on the runway
+    L.api.setThrottle(true);
+    let rollAt = -1, tkAt = -1;
+    H.run(60 * 40, (i) => { if (rollAt < 0 && st.phase === "ROLL") rollAt = i; if (tkAt < 0 && vo.cur && vo.cur.kind === "tower") tkAt = i;
+      if (st.canRotate && st.phase === "ROLL") L.api.setStick(0, 0.6); });
+    // (it runs until airborne and well climbed: the loop above is 40 s; stop it early is not needed)
+    out.rollAt = rollAt; out.tkAt = tkAt; out.airborne = st.phase; out.agl = +(st.y - Math.max(L.terrainEff(st.x, st.z), TUNE.waterLevel)).toFixed(0);
+    L.api.clearStick(); L.api.setThrottle(false);
+    out.stages.takeoff = H.ids(n0);
+    // a minute's cruise, mid-route, high, flying south (to California), nothing touched
+    H.air(1500, 0, 700);
+    const n1 = vo.seq; let bang = 0;
+    H.run(60 * 60, () => { if (st.exploding) bang++; });
+    out.cruise = { said: H.ids(n1), bang, z: Math.round(st.z), phase: st.phase };
+    // on into California's range (the hello), then the skip button's approach (lined up), then down to the touchdown
+    const n2 = vo.seq, ca = AIRPORTS[1].cz; let helloAt = null;
+    for (let i = 0; i < 60 * 90 && helloAt === null; i++) { L.update(1 / 60); if (vo.cur && vo.cur.kind === "tower") helloAt = Math.round(Math.hypot(st.x, st.z - ca)); }
+    out.helloAt = helloAt;
+    H.run(60 * 4);   // her hello said whole
+    skipToLanding();
+    let lineAt = null;
+    for (let i = 0; i < 60 * 3 && lineAt === null; i++) { L.update(1 / 60); if (vo.cur && vo.cur.kind === "tower" && vo.cur.e.n >= vo.seq - 1 && /^landing/.test(vo.cur.id)) lineAt = { latch: st.approachLatch, engaged: st.engaged }; }
+    out.lineAt = lineAt;
+    L.api.setStick(0, -0.18);
+    let tdAt = null, landed = false;
+    for (let i = 0; i < 60 * 100 && !landed; i++) { L.update(1 / 60); if (L.flags.touchdown > 0 && st.phase === "LANDED") landed = true; }
+    L.api.clearStick();
+    for (let i = 0; i < 30 && tdAt === null; i++) { L.update(1 / 60); if (vo.cur && /^touchdown/.test(vo.cur.id)) tdAt = { phase: st.phase, i }; }
+    out.tdAt = tdAt; out.landed = landed;
+    out.stages.arrive = H.ids(n2);
+    // the rollout, the arrival show and the next take-off's parking at California: nothing more
+    const n3 = vo.seq;
+    H.run(60 * 16);
+    out.after = { said: H.ids(n3).filter(id => !/^touchdown/.test(id)), phase: st.phase, origin: st.originIdx };
+    out.all = H.tw(n0).map(e => e.id);
+    out.drops = vo.drops.filter(d => /^tower|^takeoff|^landing|^touchdown|^hello/.test(d.id)).map(d => d.id + ":" + d.why);
+    out.log = H.ent(n0);
+    return out;
+  });
+  {
+    const F = flight, all = F.none ? [] : F.all, n = (re) => all.filter(id => re.test(id)).length;
+    const okEach = n(/^takeoff\d$/) === 1 && n(/^hello_ca\d$/) === 1 && n(/^landing\d$/) === 1 && n(/^touchdown\d$/) === 1 && all.length === 4;
+    const order = all.map(id => id.replace(/\d$/, "")).join(",") === "takeoff,hello_ca,landing,touchdown";
+    check("voice VT2 (v269): a whole flight in the little plane, New York to California -- the take-off said as the roll starts, California's hello as he comes into its range, \"lined up\" as the approach latches, the touchdown cheer as the wheels land: each exactly once, in that order, and nothing else (parked, cruising, rolling out, the arrival show)",
+      !F.none && okEach && order && F.rollAt >= 0 && F.tkAt >= F.rollAt && F.tkAt <= F.rollAt + 2 && F.helloAt !== null && F.helloAt <= 2500 && F.helloAt > 2300 && !!F.lineAt && F.lineAt.latch && F.landed && !!F.tdAt && F.tdAt.phase === "LANDED" && !F.after.said.length && !F.stages.parked.length,
+      F.none ? { none: true } : { all, rollAt: F.rollAt, tkAt: F.tkAt, helloAt: F.helloAt, lineAt: F.lineAt, landed: F.landed, tdAt: F.tdAt, after: F.after, parked: F.stages.parked, drops: F.drops, airborne: F.airborne, agl: F.agl });
+    check("voice VT2b (v269): quiet while flying -- a minute's cruise between the cities, nothing touched: not one line, and no bang",
+      !F.none && F.cruise.said.length === 0 && F.cruise.bang === 0 && F.cruise.phase === "AIRBORNE", F.none ? { none: true } : F.cruise);
+  }
+  // ---- VT3: never two at once; Brian first; her newest cuts her last ----
+  const two = await page.evaluate(() => {
+    const L = window.__lp, st = L.state, H = window.__vtH, out = {};
+    // at California's runway (been there), the fighter's card said by Brian, and his finger down at once
+    L.api.setVehicle("fighter"); L.api.spawnAt(1, 1); H.run(5);
+    if (vo.cur) voCut("test");
+    const n0 = vo.seq;
+    voCard("veh", "fighter");
+    out.pick = vo.cur ? vo.cur.kind : null;
+    L.api.setThrottle(true);
+    H.run(60 * 3, () => { if (st.canRotate && st.phase === "ROLL") L.api.setStick(0, 0.6); });
+    out.wait = H.ent(n0).map(e => ({ id: e.id, kind: e.kind, t0: +e.t0.toFixed(3), t1: +e.t1.toFixed(3), cut: e.cut, why: e.why }));
+    // her take-off speaking, he flies into London's range (never been): the hello cuts it
+    if (vo.cur) voCut("test");
+    L.api.setThrottle(false); L.api.clearStick();
+    L.api.spawnAt(1, 1); H.run(3); L.api.setThrottle(true); H.run(2);
+    out.tk = vo.cur ? vo.cur.id : null;
+    const n1 = vo.seq;
+    L.api.setThrottle(false);
+    H.air(AIRPORTS[2].cz - 2000, Math.PI, 600);
+    H.run(60 * 8);
+    out.cut = H.ent(n1 - 1).map(e => ({ id: e.id, t0: +e.t0.toFixed(3), t1: +e.t1.toFixed(3), cut: e.cut, why: e.why }));
+    return out;
+  });
+  {
+    const W = two, pk = W.wait.find(e => e.kind === "pick"), tk = W.wait.find(e => e.kind === "tower");
+    // (flying straight in, London's approach latches a moment after its hello: "lined up" waits for the hello, whole)
+    const cutOk = W.cut.length === 3 && /^takeoff/.test(W.cut[0].id) && W.cut[0].why === "newer" && /^hello_ldn/.test(W.cut[1].id) && W.cut[1].cut === null &&
+      /^landing/.test(W.cut[2].id) && W.cut[2].t0 >= W.cut[1].t1 - 1e-6 && W.cut[2].cut === null;
+    check("voice VT3 (v269): she never talks over Brian or herself -- the fighter's card speaking (Brian) as his finger goes down on the runway, her take-off waits for it and starts after it, within TUNE.voice.tower.wait; her take-off still speaking as he comes into London's range, the hello cuts it (faded) and is said whole; the approach latching under the hello, \"lined up\" waits for it and is said after",
+      W.pick === "pick" && !!pk && !!tk && tk.t0 >= (pk.cut !== null && pk.cut !== undefined ? pk.cut : pk.t1) - 1e-6 && tk.t0 - pk.t0 <= 1.5 + 1e-6 && !!W.tk && cutOk, W);
+  }
+  // ---- VT4: a bang ----
+  const bang = await page.evaluate(() => {
+    const L = window.__lp, st = L.state, H = window.__vtH, out = {};
+    // the skip button's approach at New York: "lined up" speaking, then he is in pieces
+    L.api.setVehicle("prop"); L.api.spawnAt(1, 1); H.run(5);
+    H.air(-1500, Math.PI, 500); H.run(5);
+    if (vo.cur) voCut("test");
+    vo.tw.apAt = -1e9;
+    skipToLanding();
+    H.run(10);
+    out.before = vo.cur ? vo.cur.id : null;
+    const n0 = vo.seq, e = vo.cur && vo.cur.e;
+    st.exploding = true; st.explodeTimer = TUNE.reassembleDelay;
+    L.triggerExplosion(st.x, st.y, st.z, 0.5);
+    L.update(1 / 60);
+    out.cutNow = { cur: vo.cur ? vo.cur.id : null, cut: !!e && e.cut !== null, why: e ? e.why : null };
+    let inPieces = 0, spoke = 0, after = 0;
+    H.run(60 * (TUNE.reassembleDelay + 6), () => { if (st.exploding) { inPieces++; if (vo.cur) spoke++; } else if (vo.cur) after++; });
+    out.inPieces = inPieces; out.spoke = spoke; out.after = after; out.said = H.ids(n0);
+    return out;
+  });
+  check("voice VT4 (v269): a bang says nothing -- \"lined up\" speaking as he goes to pieces is cut that frame (why: bang), nothing is said in pieces, and nothing for 6 s after he is put back",
+    !!bang.before && /^landing/.test(bang.before) && !bang.cutNow.cur && bang.cutNow.cut && bang.cutNow.why === "bang" && bang.inPieces > 30 && bang.spoke === 0 && bang.after === 0 && bang.said.length === 0, bang);
+  // ---- VT5: dad mode ----
+  const dadR = await page.evaluate(() => {
+    const L = window.__lp, st = L.state, H = window.__vtH, out = {};
+    if (vo.cur) voCut("test");
+    L.dadEnter();
+    H.run(30);
+    out.on = L.dadActive(); out.kind = L.vehKind();
+    const n0 = vo.seq, seen0 = Object.assign({}, vo.tw.seen);
+    vo.tw.seen = {}; vo.tw.apAt = -1e9;   // every place new again
+    // every event, made to happen inside it: a roll, an approach latched, a touchdown, a new place's range
+    st.phase = "TAXI"; H.run(2); st.phase = "ROLL"; H.run(2);
+    st.phase = "AIRBORNE"; st.approachLatch = false; H.run(2); st.approachLatch = true; H.run(2);
+    st.phase = "LANDED"; L.flags.touchdown++; H.run(2);
+    st.x = 0; st.z = AIRPORTS[2].cz - 1000; st.phase = "AIRBORNE"; H.run(2);
+    H.run(60 * 3);
+    out.said = H.ids(n0); out.speaking = vo.cur ? vo.cur.id : null;
+    vo.tw.seen = seen0;
+    L.dadExit(); H.run(10);
+    out.offAfter = L.dadActive();
+    return out;
+  });
+  check("voice VT5 (v269): dad mode is silent -- inside it, a take-off roll, an approach latched, a touchdown and a new place's range each made to happen, and the tower says nothing",
+    dadR.on && dadR.said.length === 0 && !dadR.speaking && !dadR.offAfter, dadR);
+  // VT3b: the whole page's log, every line, never two at once (both clocks)
+  {
+    const log = await page.evaluate(() => vo.log.map(e => ({ n: e.n, id: e.id, kind: e.kind, step: e.step, t0: e.t0, t1: e.t1, cut: e.cut, at: e.at, stop: e.stop })));
+    const bad = judgeOverlap(log);
+    check("voice VT3b (v269): over every tower scenario on this page, never two lines at once -- each starts after the last ended or was cut, on the game clock and the audio clock",
+      log.filter(e => e.kind === "tower").length >= 8 && !bad.length, { bad: bad.slice(0, 5), n: log.length });
+  }
+  check("voice VT (v269): the audio running, and no page errors", audio === "running" && errors.length === 0, { audio, errors: errors.slice(0, 5) });
+  await page.close().catch(() => {});
+}
+
 module.exports = async function voiceChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
+  // (v269) VOICE_ONLY=tower (iterating, never the gate): the tower's checks alone
+  if (process.env.VOICE_ONLY === "tower") return voiceTowerChecks({ newPage, check });
   const T = readTable();
   const ACTS = ["satellite", "dock", "telescope", "rescue", "jetride"];
   const NEW = ["dock", "telescope", "rescue", "jetride"];
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {
     const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8"), html = fs.readFileSync(path.join(ROOT, "cockpit/index.html"), "utf8");
-    const want = T ? [...new Set([].concat(...Object.values(T.files), T.cheers, T.names, T.pickFiles))] : [];   // (v255: the picker's lines, picker/)
+    const want = T ? [...new Set([].concat(...Object.values(T.files), T.cheers, T.names, T.pickFiles, T.towerFiles))] : [];   // (v255: the picker's lines, picker/; v269: the tower's, tower/)
     const missing = [], unlisted = [], small = [];
     for (const f of want) {
       const rel = `audio/voice/${f}.mp3`, p = path.join(ROOT, "cockpit", rel);
@@ -825,6 +1043,9 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
       // (v255) the picker's lines: `### act picker`
       const pk = T.pickFiles.map(f => f.split("/")[1]).sort(), gotP = (sec.picker || []).slice().sort();
       if (!pk.length || JSON.stringify(pk) !== JSON.stringify(gotP)) bad.push(`picker: the table ${pk.filter(x => gotP.indexOf(x) < 0)} not in VOICE.md; VOICE.md ${gotP.filter(x => pk.indexOf(x) < 0)} not in the table`);
+      // (v269) the planes' tower: `### act tower`
+      const tw = T.towerFiles.map(f => f.split("/")[1]).sort(), gotT = (sec.tower || []).slice().sort();
+      if (!tw.length || JSON.stringify(tw) !== JSON.stringify(gotT)) bad.push(`tower: the table ${tw.filter(x => gotT.indexOf(x) < 0)} not in VOICE.md; VOICE.md ${gotT.filter(x => tw.indexOf(x) < 0)} not in the table`);
     }
     check("voice VO1c: the table matches the script -- each act's `### act` section of VOICE.md (dock, telescope, rescue, jetride, names, v252's cheers and v255's picker) lists exactly the files the voice's table plays for it",
       !bad.length, { bad });
@@ -1194,6 +1415,8 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   await page.close().catch(() => {});
   // (v255) the picker's voice, on a page of its own
   await voicePickerChecks({ newPage, check, beat });
+  // (v269) the planes' tower, on a page of its own
+  await voiceTowerChecks({ newPage, check });
 };
 module.exports.judgeOverlap = judgeOverlap;
 module.exports.judgeOrder = judgeOrder;
@@ -1201,4 +1424,5 @@ module.exports.judgeCheerLaw = judgeCheerLaw;
 module.exports.judgeLineLate = judgeLineLate;
 module.exports.voInstall = voInstall;
 module.exports.voicePickerChecks = voicePickerChecks;
+module.exports.voiceTowerChecks = voiceTowerChecks;
 module.exports.judgePickCards = judgePickCards;

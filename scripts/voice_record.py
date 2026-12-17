@@ -15,6 +15,7 @@ text_to_speech and voices_read permissions.
       (v252) `cheers` is the cheers' section: every act's cheers, the general ones and "so proud", shared by the acts
       (cockpit/audio/voice/cheers/). (The satellite's own cheers are its cheers there, like every act's.)
       (v255) `picker` is the picker's: every vehicle card's name, every place and destination (cockpit/audio/voice/picker/).
+      (v269) `tower` is the planes' tower, in its own voice (Matilda, ACT_VOICES), to cockpit/audio/voice/tower/.
 """
 import json, os, sys, urllib.request, urllib.error
 
@@ -68,6 +69,8 @@ def tts(voice_id, text, out):
 
 # The chosen voice (the parent, 2026-12-12: "number 2, Brian"), used for every line of every act.
 VOICE = ("Brian", "nPczCjzI2devNBz1zQrb")
+# (v269) an act recorded in another voice: the planes' tower is Matilda (the parent, QUEUE.md 1b); every other is Brian
+ACT_VOICES = {"tower": ("Matilda", "XrExE9yKIg1WjnnlVkGX")}
 
 # The satellite act's APPROVED script (VOICE.md, with the parent's three changes). Ids are the file names.
 SAT = [("open", OPENING)] + [(f"step{i + 1}", t) for i, t in enumerate([
@@ -111,17 +114,18 @@ NAMES = [
 
 
 def record_act(name, lines):
-    """Every line of one act in the chosen voice, to reference/voice-<act>/ (gitignored) for listening first; the
-    build copies them into the game."""
+    """Every line of one act in the chosen voice (ACT_VOICES, else Brian), to reference/voice-<act>/ (gitignored) for
+    listening first; the build copies them into the game."""
     out_dir = os.path.join(ROOT, "reference", f"voice-{name}")
     os.makedirs(out_dir, exist_ok=True)
-    vid = voice_ids().get(VOICE[0], VOICE[1])
+    voice = ACT_VOICES.get(name, VOICE)
+    vid = voice_ids().get(voice[0], voice[1])
     total = 0
     for lid, text in lines:
         n = tts(vid, text, os.path.join(out_dir, f"{lid}.mp3"))
         total += n
         print(f"{lid}: {n // 1024} KB")
-    print(f"{len(lines)} lines, {total // 1024} KB, voice {VOICE[0]}, in {out_dir}")
+    print(f"{len(lines)} lines, {total // 1024} KB, voice {voice[0]}, in {out_dir}")
 
 
 def samples():

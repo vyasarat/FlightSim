@@ -196,6 +196,14 @@ const TUNE = {
     // the celebration in celebrate.mp3: "Lift off! ... in space." as it fires, "And look, ... Mission complete!" as the
     // picture arrives (its silence at 3.29-3.74 s)
     celebrate: [[0.0, 3.5], [3.5, 5.7]],
+    // (v269) the planes' tower (Matilda; VOICE.md "The planes' tower"): voice.js voTowerFrame
+    tower: {
+      helloDist: 2500,    // m from an airport's middle: inside it, the first time this session, its city says hello
+      approachGap: 20,    // s: "lined up" never twice within this (a go-around straight into the next approach)
+      wait: 1.5,          // s: a line waits at most this for Brian (a picker line, a mission name) to finish, else dropped
+      helloHold: 3.0,     // s: "lined up" waits at most this for her hello to finish (never cuts it), else dropped
+      seed: 269269,       // the tower's own stream for its variants (never the page's, never the cheers')
+    },
   },
 
   // ---- Traffic signals (js/lights.js) -------------------------------------

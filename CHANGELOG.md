@@ -10,6 +10,21 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v269 (2026-12-16): the planes' tower talks to him
+
+In the **little plane, both big jets and the fighter**, a friendly airport tower (a new voice: **Matilda**, a warm
+woman; Mission Control stays Brian) now talks to him at the four moments of a flight, and is quiet in between: **"Cleared
+for take-off!"** as his finger starts the roll, **"Lined up. Nice and steady!"** as an approach to a runway locks on
+(once an approach), **"Lovely landing!"** as the wheels touch, and **"Hello, pilot! Welcome to California!"** the first
+time this session he flies into range of a city he has not been at (New York, California, London; where he starts
+counts as been). Two or three wordings of each, never the same twice running; 15 lines, 221 KB, recorded once on this
+Mac (`scripts/voice_record.py --acts tower`, VOICE.md's `### act tower`), cached for offline and decoded as the page
+loads with the picker's names, so the first take-off is never silent. One line at a time: her newest cuts her last; she
+never talks over Brian (a card's name speaking: hers waits up to 1.5 s, else is dropped); nothing in the game waits on
+her. Silent on a bang (a line speaking is cut and nothing is said), in dad mode, behind the picker, and in every other
+vehicle (the helicopter included). Every number in `TUNE.voice.tower`; `voice_checks` VT1-VT5 (a whole flight New York
+to California: each line once, in order; a minute's cruise silent; never two at once; a bang and dad mode silent).
+
 ## v267 (2026-12-16): the night's checks finish again, with the dusk on
 
 The first whole night with the dusk on (v266's) ran out its 300 minutes and judged nothing. Why: four of the six

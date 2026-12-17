@@ -74,7 +74,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
      start, the newest tap cuts the last. Every vehicle card and every place card, the mission cards as now. Lines
      in VOICE.md, recorded once on this Mac, shipped as files.
    - Then the planes' tower voice (Matilda): cleared for take-off, lined up to land, a touchdown cheer, a hello at
-     a new city or airport, quiet while flying. Then three lines to the parent on which vehicles to voice next.
+     a new city or airport, quiet while flying. **Built in v269** (the four planes; VOICE.md "The planes' tower").
+     Still to do: three lines to the parent on which vehicles to voice next.
 2. **Mission Control's voice on his other vehicles, planes first** (the parent, 2026-12-13 sitting: "wants voice on
    other vehicles, planes first"). What it says on a free flight (no steps to cheer) is a design question: ask the
    parent in the next batch (take-off, landing, a ring, a bang's restore?). Brian, the same tone, short; recorded
