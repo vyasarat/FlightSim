@@ -24,6 +24,7 @@ never talks over Brian (a card's name speaking: hers waits up to 1.5 s, else is 
 her. Silent on a bang (a line speaking is cut and nothing is said), in dad mode, behind the picker, and in every other
 vehicle (the helicopter included). Every number in `TUNE.voice.tower`; `voice_checks` VT1-VT5 (a whole flight New York
 to California: each line once, in order; a minute's cruise silent; never two at once; a bang and dad mode silent).
+
 ## v267 (2026-12-16): the night's checks finish again, with the dusk on
 
 The first whole night with the dusk on (v266's) ran out its 300 minutes and judged nothing. Why: four of the six
