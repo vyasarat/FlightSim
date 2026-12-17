@@ -10,6 +10,25 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v267 (2026-12-16): the night's checks finish again, with the dusk on
+
+The first whole night with the dusk on (v266's) ran out its 300 minutes and judged nothing. Why: four of the six
+shards were stopped as "stalled" in the middle of one long page call each (twenty events and five shuttle acts flown
+in one go: four minutes alone, past the 20-minute line under six workers with every frame dearer at the dusk), and
+the rescue, the ride, the telescope, the touch-reach and the dusk's own checks, missing from the cost table, were
+claimed last -- so they ran one after another on the one shard left. Now a page still simulating frames says it is
+alive (a stuck page still stalls; a module that runs for ever is still stopped, at 150 minutes now: the satellite act
+is an hour and more at the dusk), the cost table is re-measured from the last whole night, and the drive down every
+New York street is one street in four a night, a different quarter each night (every street within four nights; the
+lamp posts it was written for have not been solid since v266, and DK11 holds every street clear). In his game: **the
+Corvette's mirror is quieter at the dusk** -- its glass, flames and all, takes the place's light (at New York's dusk
+it was the brightest, most vivid thing in the seat view; the flames still show). Re-aimed to the dusk being the game:
+the sky's moods (rain, snow and night show in New York and in California, and the sun brings back that place's light:
+New York's dusk with its windows lit, California's day), the rocket's plume (it lights New York's pad at the dusk, as a
+real launch does, and never California's by day), and the car screen's second tap (made where the screen is on the
+frame he taps, through the canvas's own touch: the old one tapped where a still-rolling car's screen had been 50
+frames before).
+
 ## v266 (2026-12-15): New York is at dusk
 
 His game has a new look, with no switch: **New York is always at dusk** -- ten minutes after sunset, the sky hot at

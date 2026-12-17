@@ -148,7 +148,13 @@ const harnessMain = async () => {
   // that came back -- is a hang; a module past MODULE_CEILING_MIN is stopped though it still shows them)
   let lastSignAt = Date.now();
   harnessTick = () => { lastSignAt = Date.now(); };
+  // (v267) A MACHINE ASLEEP IS NOT A HANG: the watchdog asks once a minute, so a gap of minutes between two of its own
+  // asks means the whole machine was suspended (v267's first full run: the Mac slept 84 minutes on a flat battery,
+  // and on waking every shard read 84 minutes of silence and stopped). The gap is taken off the silence and the ceiling.
+  let lastAskAt = Date.now();
   const watchdog = setInterval(() => {
+    { const n = Date.now(), gap = n - lastAskAt - 60 * 1000; lastAskAt = n;
+      if (gap > 2 * 60 * 1000) { lastSignAt += gap; if (modStartAt != null) modStartAt += gap; if (inlineStartAt != null) inlineStartAt += gap; console.log(`INFO  the machine was suspended for ${(gap / 60000).toFixed(1)} min: not counted as silence`); } }
     const line = SHARDING.stallVerdict({ now: Date.now(), lastSignAt, mod: curMod, modStartAt, inlineStartAt, lastCheck: results.length ? results[results.length - 1].name.slice(0, 120) : null });
     if (!line) return;
     console.error(line);
@@ -1973,7 +1979,7 @@ const harnessMain = async () => {
         tap(); settle(); o.rain = { mode: st.sky, precip: L.precip.visible, rainF: +st.rainF.toFixed(2) };
         tap(); settle(); o.snow = { mode: st.sky, precip: L.precip.visible, snowF: +st.snowF.toFixed(2) };
         tap(); settle(); o.night = { mode: st.sky, windows: L.windowInst.visible, nightF: +st.nightF.toFixed(2) };
-        tap(); settle(); o.sun = { mode: st.sky, precip: L.precip.visible, windows: L.windowInst.visible, nightF: +st.nightF.toFixed(2) };
+        tap(); settle(); settle(); o.sun = { mode: st.sky, precip: L.precip.visible, windows: L.windowInst.visible, nightF: +st.nightF.toFixed(2) };   // (back from night the light eases: 10 s, where it is within a hundredth of the place)
         return o;
       };
       out.here = cycle();                                   // where the fresh page puts him: New York
