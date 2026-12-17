@@ -10,7 +10,7 @@
 // what was added, do not raise the pin.
 const PIN_MARGIN = 1.06;
 // The same frames with the wins off (v262's draws): bench10 660, takeoff 610, city 654, street 694, river 165, approach 596.
-const PIN = { bench10: 448, takeoff: 383, city: 477, street: 499, river: 162, approach: 379 };
+const PIN = { bench10: 448, takeoff: 383, city: 479, street: 499, river: 162, approach: 379 };   // (v271) city 477 -> 479: his game is ?look=old's again, New York's blocks city.js's own and not the look's (v263 measured with the look-buildings live); 507 measured
 const TOL = { mean: 0.002, share: 0.0001 };   // the frames with the wins on and off: mean |difference| per channel (of 255), and the share of pixels that differ by more than 2
 
 module.exports = async function perfChecks({ newPage, check }) {

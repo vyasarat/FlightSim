@@ -684,7 +684,7 @@ module.exports = async function lookmatChecks({ newPage, check }) {
         const G = HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return type === "webgl2" ? null : G.call(this, type, ...rest); };
       });
-      await r1.page.goto(r1.page.url().replace(/[?#].*$/, ""), { timeout: 120000 });
+      await r1.page.goto(r1.page.url().replace(/[?#].*$/, "") + "?look=v265", { timeout: 120000 });   // (v271) his game has no look sea now (?look=old's): the sea's WebGL1 shader is measured where it still runs, ?look=v265
       await r1.page.waitForFunction(() => !!window.__lp && (!window.__lp.artReady || window.__lp.artReady()), null, { timeout: 120000 });
       await r1.page.evaluate(() => window.__lp.api.skipScreens());
       await r1.page.addScriptTag({ content: [LK.lookScene, LK.lookTod, LK.lookDrawRead, LK.lookPlane].concat(PAGE_FNS).map(f => f.toString()).join("\n") });
