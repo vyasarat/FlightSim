@@ -917,14 +917,16 @@ async function voiceTowerChecks({ newPage, check }) {
     const n1 = vo.seq;
     L.api.setThrottle(false);
     H.air(AIRPORTS[2].cz - 2000, Math.PI, 600);
-    H.run(60 * 4);
-    out.cut = H.ent(n1 - 1).map(e => ({ id: e.id, cut: e.cut, why: e.why }));
+    H.run(60 * 8);
+    out.cut = H.ent(n1 - 1).map(e => ({ id: e.id, t0: +e.t0.toFixed(3), t1: +e.t1.toFixed(3), cut: e.cut, why: e.why }));
     return out;
   });
   {
     const W = two, pk = W.wait.find(e => e.kind === "pick"), tk = W.wait.find(e => e.kind === "tower");
-    const cutOk = W.cut.length === 2 && /^takeoff/.test(W.cut[0].id) && W.cut[0].why === "newer" && /^hello_ldn/.test(W.cut[1].id) && W.cut[1].cut === null;
-    check("voice VT3 (v269): she never talks over Brian or herself -- the fighter's card speaking (Brian) as his finger goes down on the runway, her take-off waits for it and starts after it, within TUNE.voice.tower.wait; her take-off still speaking as he comes into London's range, the hello cuts it (faded) and is said whole",
+    // (flying straight in, London's approach latches a moment after its hello: "lined up" waits for the hello, whole)
+    const cutOk = W.cut.length === 3 && /^takeoff/.test(W.cut[0].id) && W.cut[0].why === "newer" && /^hello_ldn/.test(W.cut[1].id) && W.cut[1].cut === null &&
+      /^landing/.test(W.cut[2].id) && W.cut[2].t0 >= W.cut[1].t1 - 1e-6 && W.cut[2].cut === null;
+    check("voice VT3 (v269): she never talks over Brian or herself -- the fighter's card speaking (Brian) as his finger goes down on the runway, her take-off waits for it and starts after it, within TUNE.voice.tower.wait; her take-off still speaking as he comes into London's range, the hello cuts it (faded) and is said whole; the approach latching under the hello, \"lined up\" waits for it and is said after",
       W.pick === "pick" && !!pk && !!tk && tk.t0 >= (pk.cut !== null && pk.cut !== undefined ? pk.cut : pk.t1) - 1e-6 && tk.t0 - pk.t0 <= 1.5 + 1e-6 && !!W.tk && cutOk, W);
   }
   // ---- VT4: a bang ----

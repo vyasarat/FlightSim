@@ -178,7 +178,9 @@ hello at a new city or airport, quiet while flying."
   - the hello: the first time this session he flies into range of an airport's city he was not at (the one he starts
     from counts as been-to). Same frame as "lined up" (the skip button puts him on the approach): the hello wins.
 - **Quiet while flying** otherwise. Never a word on a bang (a crash cuts her and says nothing), in dad mode, behind the
-  picker, or with the page hidden. One line at a time: the newest of hers cuts the last; a newer card tap cuts hers.
+  picker, or with the page hidden. One line at a time: the newest of hers cuts the last (but "lined up" never cuts her hello: flying straight in,
+  the approach latches a few seconds after it, so it waits for the hello, up to `TUNE.voice.tower.helloHold`); a newer
+  card tap cuts hers.
   She never talks over Brian: if a picker line or a mission name is speaking, her line waits up to
   `TUNE.voice.tower.wait`, else is dropped. Nothing waits on her: the game never does.
 - A few of each, so it does not repeat: never the same one twice in a row (the voice's own stream).

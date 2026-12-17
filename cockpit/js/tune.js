@@ -201,6 +201,7 @@ const TUNE = {
       helloDist: 2500,    // m from an airport's middle: inside it, the first time this session, its city says hello
       approachGap: 20,    // s: "lined up" never twice within this (a go-around straight into the next approach)
       wait: 1.5,          // s: a line waits at most this for Brian (a picker line, a mission name) to finish, else dropped
+      helloHold: 3.0,     // s: "lined up" waits at most this for her hello to finish (never cuts it), else dropped
       seed: 269269,       // the tower's own stream for its variants (never the page's, never the cheers')
     },
   },

@@ -93,7 +93,7 @@
 // tower.helloDist of an airport whose place he has not been at; on the ground in range -- where he starts -- counts as
 // been, silently). A few variants each (VO_TOWER), never the same twice running, on the tower's own stream. Same-frame
 // events: the last of [take-off, lined up, hello, touchdown] wins (the skip button: the hello beats lined up). ONE
-// line: the newest of hers cuts hers (cutFade); Brian speaking (a picker line, a name) -- hers waits up to tower.wait,
+// line: the newest of hers cuts hers (cutFade; but "lined up" waits for her hello, helloHold); Brian speaking (a picker line, a name) -- hers waits up to tower.wait,
 // else is dropped; a newer card tap cuts hers. QUIET (cut, nothing queued, nothing said for it after): a bang or the
 // eject, dad mode, out of a plane, behind the picker, the page hidden, the voice off. A hello found in range during a
 // bang, the picker or the page hidden waits for him to be back (it is not used up). Her files (tower/, VO_TOWER_FILES)
@@ -492,7 +492,10 @@ function voTowerFrame() {
   if (c && c.kind === "tower" && vo.t >= c.t1 - 1e-9) { vo.cur = null; vo.lastEnd = c.t1; }
   const P = W.pend;
   if (P) {
-    if (vo.cur && vo.cur.kind !== "tower") { if (vo.t - P.t > TT.wait) { voDrop(P.id, "busy"); W.pend = null; } }   // Brian speaking: wait, briefly
+    // Brian speaking: wait, briefly (tower.wait). Her hello speaking and "lined up" due (flying straight in, the approach
+    // latches a few seconds after the hello): it waits for the hello to end (at most tower.helloHold), never cuts it
+    const brian = vo.cur && vo.cur.kind !== "tower", hello = vo.cur && vo.cur.kind === "tower" && /^hello_/.test(vo.cur.id) && P.ev === "landing";
+    if (brian || hello) { if (vo.t - P.t > (brian ? TT.wait : TT.helloHold)) { voDrop(P.id, "busy"); W.pend = null; } }
     else {
       W.pend = null;
       if (vo.cur) voCut("newer");   // the newest of hers cuts the last
