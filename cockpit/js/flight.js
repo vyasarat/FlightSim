@@ -577,7 +577,15 @@ function frameControls(tail) {
   updateHud();
 }
 
+// (v272) the frame, then the tower's same-frame cut: voFrame runs at the top of the frame, before the bang this frame
+// can happen, so a tower line still speaking when he bangs is cut here, the same frame (voice.js voTowerAfter; the
+// 2026-12-17 nightly's leave matrix: "voice:landing3" in pieces for one frame)
 function update(dt) {
+  updateFrame(dt);
+  if (typeof voTowerAfter === "function") voTowerAfter();
+}
+
+function updateFrame(dt) {
   frameCount++;
   if (typeof PERF !== "undefined") PERF.idle();   // (v263) no draw is under way: a batch's originals answer every question again, whatever became of the last draw (perf.js)
   missionScreenTick();   // (v238) the shuttle's mission cards come up full once the tap rule's frames have passed (input.js)
