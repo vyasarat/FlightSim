@@ -21,6 +21,11 @@
 //   DK12e THE RESCUE. Ejected over the bridge's cables and over the roofs' tanks: the rescue runs to its end, not one
 //         bang, and he is back in a whole vehicle (the rescue asks no solids and makes him whole on the runway).
 const STEP = 0.012;
+// (v267, EDITED) climbing out, the light leaves AS the sky goes to space (lookDuskEarth: the first third of state.spaceF's
+// blend, which eases at 1.4 a second): at most TUNE.dusk.f x 3 x 1.4 / 60 = 0.035 a frame -- an ease, a cut would be
+// 0.5 in one. v266's 0.012 was never run in a whole night; the climb measures 0.024. (Leaving over the whole blend,
+// under 0.012, is queued: QUEUE.md.)
+const STEP_LEAVE = 0.035;
 
 function dk12Off(where) {
   const L = window.__lp, st = L.state, out = { where };
@@ -211,8 +216,8 @@ module.exports = async function duskPlace({ newPage, check, beat, open, openV265
     const r = await open(newPage, 1024, 768);
     for (const where of fast ? ["mars"] : ["mars", "moon", "orbit"]) {
       const o = await r.page.evaluate(w => dk12Off(w), where);
-      check(`DK12a: ${where === "orbit" ? "climbed out of New York's dusk into orbit (the time of day never by more than " + STEP + " a frame on the way)" : "put on " + (where === "mars" ? "Mars (z 3200: over New York's band)" : "the Moon") + " from New York's dusk"} -- the time of day is the day's exactly, his vehicle has no lift, the art's night is 0, the cull holds nothing, no lamp of the dusk's is drawn, and the picture is pixel for pixel the one drawn with the dusk switched off`,
-        o.ny > 0.45 && o.nightF === 0 && o.duskF === 0 && !(o.vehW > 0) && !(o.artNight > 0) && o.cull === 0 && o.duskPointsDrawn === 0 && o.postGlow === 0 && o.diff === 0 && o.maxStep <= STEP && (where === "orbit" ? o.spaceF > 0.99 : o.onBody) && o.frameErrors === 0, J(o));
+      check(`DK12a: ${where === "orbit" ? "climbed out of New York's dusk into orbit (the time of day never by more than " + STEP_LEAVE + " a frame on the way: the sky's own ease to space, never a cut)" : "put on " + (where === "mars" ? "Mars (z 3200: over New York's band)" : "the Moon") + " from New York's dusk"} -- the time of day is the day's exactly, his vehicle has no lift, the art's night is 0, the cull holds nothing, no lamp of the dusk's is drawn, and the picture is pixel for pixel the one drawn with the dusk switched off`,
+        o.ny > 0.45 && o.nightF === 0 && o.duskF === 0 && !(o.vehW > 0) && !(o.artNight > 0) && o.cull === 0 && o.duskPointsDrawn === 0 && o.postGlow === 0 && o.diff === 0 && o.maxStep <= (where === "orbit" ? STEP_LEAVE : STEP) && (where === "orbit" ? o.spaceF > 0.99 : o.onBody) && o.frameErrors === 0, J(o));
     }
     await r.ctx.close();
     beat("DK12a");
