@@ -638,9 +638,13 @@ async function voicePickerChecks({ newPage, check, beat }) {
     await page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 60000 });
     await page.evaluate(() => window.__lp.api.skipScreens());
     // before any touch: everything not held is decoded (the one that failed once among them)
-    await page.waitForFunction(() => typeof VO_PICK_FILES !== "undefined" && VO_PICK_FILES.filter(f => !/\/(helicopter|yacht|ca|rocket|ny|moon)$/.test(f)).every(f => !!vo.pickBufs[f]), null, { timeout: 8000, polling: 100 }).catch(() => {});
-    const pre = await page.evaluate(() => ({ mars: !!vo.pickBufs["picker/mars"], moon: !!vo.pickBufs["picker/moon"], calls: Object.assign({}, window.__vpHold.calls), ctx: audioCtx === null ? null : audioCtx.state, failed: vo.failed,
-      rates: [...new Set(Object.values(vo.pickBufs).map(b => b.sampleRate))], n: Object.keys(vo.pickBufs).length, all: window.__vpHold.all, offline: window.__vpHold.offline || 0 }));
+    // (v269: the tower's lines too, decoded by the same load-time decoder: all of them done before the touch, so the
+    // count of decodes after it is exact)
+    await page.waitForFunction(() => typeof VO_PICK_FILES !== "undefined" && VO_PICK_FILES.filter(f => !/\/(helicopter|yacht|ca|rocket|ny|moon)$/.test(f)).every(f => !!vo.pickBufs[f]) &&
+      (typeof VO_TOWER_FILES === "undefined" || VO_TOWER_FILES.every(f => !!vo.pickBufs[f])), null, { timeout: 8000, polling: 100 }).catch(() => {});
+    await page.evaluate(() => { window.__vpPk = () => Object.keys(vo.pickBufs).filter(f => f.startsWith(VO_PICK_DIR)).map(f => vo.pickBufs[f]); });
+    const pre = await page.evaluate(() => ({ tower: typeof VO_TOWER_FILES === "undefined" ? 0 : VO_TOWER_FILES.length, mars: !!vo.pickBufs["picker/mars"], moon: !!vo.pickBufs["picker/moon"], calls: Object.assign({}, window.__vpHold.calls), ctx: audioCtx === null ? null : audioCtx.state, failed: vo.failed,
+      rates: [...new Set(window.__vpPk().map(b => b.sampleRate))], n: window.__vpPk().length, all: window.__vpHold.all, offline: window.__vpHold.offline || 0 }));
     const audio2 = await unlock();
     await rig();
     await page.evaluate(() => { window.__lp.update(1 / 60); });
@@ -650,10 +654,11 @@ async function voicePickerChecks({ newPage, check, beat }) {
     {
       await page.waitForFunction(() => Object.values(vo.pickBufs).every(b => b.sampleRate === audioCtx.sampleRate), null, { timeout: 8000, polling: 100 }).catch(() => {});
       const r = await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__lp.update(1 / 60);
-        return { live: audioCtx.sampleRate, rates: [...new Set(Object.values(vo.pickBufs).map(b => b.sampleRate))], n: Object.keys(vo.pickBufs).length, all: window.__vpHold.all,
-                 lens: Object.values(vo.pickBufs).map(b => +b.duration.toFixed(2)).filter(d => d < 0.4 || d > 1.5).length }; });
+        const pk = window.__vpPk();
+        return { live: audioCtx.sampleRate, rates: [...new Set(pk.map(b => b.sampleRate))], n: pk.length, all: window.__vpHold.all,
+                 lens: pk.map(b => +b.duration.toFixed(2)).filter(d => d < 0.4 || d > 1.5).length }; });
       check("voice VP14 (v256): where the game's audio runs at another rate than the load-time decode, each line is decoded once more in the game's own context, once -- a page whose load-time decoder runs at 32 kHz: before a touch its 17 free lines are decoded at 32 kHz (playable as they are); once the audio runs each is decoded again at the audio's own rate, once each and no more over the next frames, every line still 0.4-1.5 s long",
-        pre.offline === 1 && pre.n === 17 && pre.rates.join() === "32000" && r.live !== 32000 && r.n === 17 && r.rates.join() === String(r.live) && r.lens === 0 && r.all - pre.all === 17, { pre: { n: pre.n, rates: pre.rates, all: pre.all, offline: pre.offline }, r });
+        pre.offline === 1 && pre.n === 17 && pre.rates.join() === "32000" && r.live !== 32000 && r.n === 17 && r.rates.join() === String(r.live) && r.lens === 0 && r.all - pre.all === 17 + pre.tower, { pre: { n: pre.n, rates: pre.rates, all: pre.all, offline: pre.offline, tower: pre.tower }, r });   // (v269: + the tower's lines, each decoded once more too)
     }
     // ---- VP7: tapped at t = 0, ready 3 s later, the picker still up ----
     {
