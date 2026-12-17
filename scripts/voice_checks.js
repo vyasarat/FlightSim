@@ -652,13 +652,15 @@ async function voicePickerChecks({ newPage, check, beat }) {
       ["helicopter", "yacht", "ca", "rocket", "ny"].every(n => (window.__vpHold.held[n] || []).length > 0), null, { timeout: 30000, polling: 100 }).catch(() => {});
     // ---- VP14: the load-time decoder ran at 32 kHz here; the game's audio at its own rate ----
     {
+      // (v269) the tower's lines are decoded once more too; holdScript counts only files under 20000 bytes
+      const towerSmall = ((T && T.towerFiles) || []).filter(f => fs.statSync(path.join(ROOT, "cockpit/audio/voice", f + ".mp3")).size < 20000).length;
       await page.waitForFunction(() => Object.values(vo.pickBufs).every(b => b.sampleRate === audioCtx.sampleRate), null, { timeout: 8000, polling: 100 }).catch(() => {});
       const r = await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__lp.update(1 / 60);
         const pk = window.__vpPk();
         return { live: audioCtx.sampleRate, rates: [...new Set(pk.map(b => b.sampleRate))], n: pk.length, all: window.__vpHold.all,
                  lens: pk.map(b => +b.duration.toFixed(2)).filter(d => d < 0.4 || d > 1.5).length }; });
       check("voice VP14 (v256): where the game's audio runs at another rate than the load-time decode, each line is decoded once more in the game's own context, once -- a page whose load-time decoder runs at 32 kHz: before a touch its 17 free lines are decoded at 32 kHz (playable as they are); once the audio runs each is decoded again at the audio's own rate, once each and no more over the next frames, every line still 0.4-1.5 s long",
-        pre.offline === 1 && pre.n === 17 && pre.rates.join() === "32000" && r.live !== 32000 && r.n === 17 && r.rates.join() === String(r.live) && r.lens === 0 && r.all - pre.all === 17 + pre.tower, { pre: { n: pre.n, rates: pre.rates, all: pre.all, offline: pre.offline, tower: pre.tower }, r });   // (v269: + the tower's lines, each decoded once more too)
+        pre.offline === 1 && pre.n === 17 && pre.rates.join() === "32000" && r.live !== 32000 && r.n === 17 && r.rates.join() === String(r.live) && r.lens === 0 && r.all - pre.all === 17 + towerSmall, { pre: { n: pre.n, rates: pre.rates, all: pre.all, offline: pre.offline, tower: pre.tower }, r });   // (v269: + the tower's lines, each decoded once more too)
     }
     // ---- VP7: tapped at t = 0, ready 3 s later, the picker still up ----
     {
