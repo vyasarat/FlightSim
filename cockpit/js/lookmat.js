@@ -69,13 +69,14 @@ const lookMat = {
 };
 // `?look=old`: his game as it was before any of this went live (the kill switch: checks and before/after pictures)
 const lookMatOld = typeof location !== "undefined" && /[?&]look=old(&|$)/.test(location.search);
+const lookMatV265 = typeof location !== "undefined" && /[?&]look=v265(&|$)/.test(location.search);   // (v271) the game as v265 shipped it
 
 // Does this part run? Under `?look=new`: its own switch. In HIS GAME (no param): only what TUNE.lookMat.live lists.
 function lookMatWants(k) {
   const T = TUNE.lookMat;
   if (!T.on || !T[k].on || lookMatOld) return false;
   if (k === "water" && lookMat.waterBad) return false;   // its shader did not compile on this device: today's sea, for good
-  return LOOK.isNew || !!(T.live.on && T.live[k]);
+  return LOOK.isNew || !!((T.live.on || lookMatV265) && T.live[k]);   // (v271) ?look=v265: the sea, as v265 shipped it
 }
 
 // ---- 1. the film curve --------------------------------------------------------------------------------------------

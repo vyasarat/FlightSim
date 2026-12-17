@@ -61,14 +61,16 @@
 // the parent want one in his game) must meet: everything he must see at least as readable as by day (LK15).
 
 const LOOK = (() => {
-  // (v266, the parent, 2026-12-15: "ship dusk New York into his real game") THE LOOK IS THE GAME: on with no parameter
-  // (the home-screen app has no address bar). `?look=old` is the way back -- the game exactly as it was (no object
-  // built, no chunk patched, the random stream untouched); `?look=new` says what the default says.
-  // `?look=v265` is the game as v265 shipped it (the sea and New York's buildings of the look, nothing else of it:
-  // no dusk, the old renderer) -- what a device WITHOUT WebGL2 gets too (the look's shaders are WebGL2's: an iPad
-  // before iOS 15 keeps v265's game, asked once here with a canvas of its own, its context given back at once).
+  // (v271, the parent, 2026-12-17: "Put his game back to the look it had before dusk (what ?look=old shows) as the
+  // default, everywhere ... Keep the dusk work in the code behind ?look=new, untouched") THE LOOK IS BEHIND THE PARAM
+  // AGAIN: on only with `?look=new` (and WebGL2: the look's shaders are WebGL2's). With no parameter -- the home-screen
+  // app -- his game is `?look=old`'s, exactly: no object built, no chunk patched, the random stream untouched; New
+  // York's look-buildings and the look's sea are off too (TUNE.lookCity.live, TUNE.lookMat.live.on: false).
+  // `?look=old` still works (the same as no parameter). `?look=v265` is the game as v265 shipped it (the sea and New
+  // York's buildings of the look, no dusk, the old renderer: lookcity.js / lookmat.js ask for it by name).
+  // (v266 to v270 had it the other way: the dusk on with no parameter, `?look=old` the way back.)
   const gl2 = () => { try { const g = document.createElement("canvas").getContext("webgl2"); if (!g) return false; const e = g.getExtension("WEBGL_lose_context"); if (e) e.loseContext(); return true; } catch (e) { return false; } };
-  const isNew = typeof location !== "undefined" && typeof document !== "undefined" && !/[?&]look=(old|v265)(&|$)/.test(location.search) && gl2();
+  const isNew = typeof location !== "undefined" && typeof document !== "undefined" && /[?&]look=new(&|$)/.test(location.search) && gl2();
   return Object.freeze({ isNew });
 })();
 

@@ -1990,8 +1990,9 @@ const harnessMain = async () => {
     const moodsOk = o => o.rain.mode === 1 && o.rain.precip && o.rain.rainF > 0.9 && o.snow.mode === 2 && o.snow.precip && o.snow.snowF > 0.9 &&
       o.night.mode === 3 && o.night.windows && o.night.nightF > 0.9 && o.sun.mode === 0 && !o.sun.precip &&
       Math.abs(o.sun.nightF - o.place) < 0.02 && o.sun.windows === (o.place > 0.05);
-    check("sky moods (code only, no button): sun -> rain (drops) -> snow (flakes) -> night (windows lit) -> sun, in New York and in California -- and sun brings back that place's own light (New York's dusk with its windows lit, California's day with them dark)",
-      sky.noBtn && moodsOk(sky.here) && moodsOk(sky.ca) && sky.ca.place === 0 && sky.ca.sun.windows === false && sky.here.place > 0.3,
+    // (v271) his game is ?look=old's again (the parent, 2026-12-17): New York is day, as at v265; under ?look=new the dusk's own checks (dusk_checks) hold its light
+    check("sky moods (code only, no button): sun -> rain (drops) -> snow (flakes) -> night (windows lit) -> sun, in New York and in California -- and sun brings back that place's own light (in his game both are day again since v271: the windows dark)",
+      sky.noBtn && moodsOk(sky.here) && moodsOk(sky.ca) && sky.ca.place === 0 && sky.ca.sun.windows === false && sky.here.place === 0 && sky.here.sun.windows === false,
       JSON.stringify(sky));
 
     // buzz the airport: low over the apron opens the hangar doors
@@ -2575,8 +2576,8 @@ const harnessMain = async () => {
       L.api.setView(true);
       return out;
     });
-    check("rocket: launch flourishes -- shockwave at T-0, sonic booms as the booster comes down, pad lights strobe through the count, the plume lights the pad only where the place's light is dusk or night (New York's dusk pad and any pad at night; never California's day pad), reentry view leans to the horizon",
-      fx.shockwaves > 0 && fx.booms > 0 && fx.strobed && fx.nightLight && fx.duskPlace > 0.3 && fx.duskLight > 1 && fx.dayPlace === 0 && fx.dayLight === 0 && fx.reentry > 0.5 && fx.lookY < 0.6, JSON.stringify(fx));
+    check("rocket: launch flourishes -- shockwave at T-0, sonic booms as the booster comes down, pad lights strobe through the count, the plume lights the pad only at night (v271: his game is day again, so neither New York's pad nor California's is lit by day), reentry view leans to the horizon",
+      fx.shockwaves > 0 && fx.booms > 0 && fx.strobed && fx.nightLight && fx.duskPlace === 0 && fx.duskLight === 0 && fx.dayPlace === 0 && fx.dayLight === 0 && fx.reentry > 0.5 && fx.lookY < 0.6, JSON.stringify(fx));
 
     await freshR();
     const sea = await page.evaluate(() => {

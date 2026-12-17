@@ -1076,6 +1076,27 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
     }
     await p2.close();
   }
+
+  // ================================ (v271) his game, no param: ?look=old's ===============================================
+  // The parent, 2026-12-17: his game back to the look before the dusk (what ?look=old shows), the dusk kept behind
+  // ?look=new. With no param: no look, no New York look-buildings, no look sea, nothing of the dusk built.
+  {
+    const { page: p0, errors: e0 } = await openAt(newPage, 1024, 768, "");
+    const r = await p0.evaluate(() => {
+      const o = { isNew: LOOK.isNew, log: !!renderer.capabilities.logarithmicDepthBuffer, cityLive: TUNE.lookCity.live, matLive: TUNE.lookMat.live.on,
+        city: typeof lookCity !== "undefined" ? !!lookCity.on : false };
+      lookScene("takeoff", "chase"); lookDrawRead();
+      let dusk = 0; scene.traverse(x => { if (x.userData && x.userData.lookDusk) dusk++; });
+      o.dusk = dusk; o.water = typeof lookMat !== "undefined" ? !!lookMat.water : false; o.nightF = +(window.__lp.state.nightF || 0).toFixed(3);
+      o.tm = renderer.toneMapping === THREE.NoToneMapping;
+      return o;
+    });
+    check("LK0 (v271): with no param his game is ?look=old's -- LOOK.isNew false, log depth as ever, TUNE.lookCity.live and TUNE.lookMat.live.on off, New York's look not on, no look sea built, nothing of the dusk in the scene, day at the New York runway, no tone mapping",
+      !r.isNew && r.log && !r.cityLive && !r.matLive && !r.city && !r.water && r.dusk === 0 && r.nightF === 0 && r.tm, J(r));
+    const errs0 = e0.filter(x => !/flatShading/.test(x));
+    check("LK0: no page error with no param", !errs0.length, J(errs0.slice(0, 4)));
+    await p0.close();
+  }
 };
 module.exports.lookScene = lookScene;
 module.exports.lookDrawRead = lookDrawRead;

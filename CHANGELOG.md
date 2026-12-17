@@ -10,6 +10,19 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v271 (2026-12-17): his game looks as it did before the dusk; the dusk waits behind ?look=new
+
+The parent, after playing v266: the F-35 had lost its shading, and New York at dusk is not wanted in his game. So his
+game (no parameter, the home-screen app) is again exactly what `?look=old` draws: no dusk, no look renderer, and New
+York's look-buildings and the look's sea off too (`LOOK.isNew` only with `?look=new`; `TUNE.lookCity.live` and
+`TUNE.lookMat.live.on` false). Not one dusk file changed: `?look=new` is v267's dusk exactly, and `?look=v265` is
+still v265's game. Kept from since: the voices, the picker's names, the signals' lens fix, the picker-tap fix, v267's
+mirror (it sleeps without the look). The F-35 on the runway, chase view, 1024x768: its pixels' luminance spread is
+0.190 against v262's 0.188 (mean 0.352 against 0.348) -- the shading is back; under the dusk it was 0.156 at a mean
+of 0.52, the washed-out plane he saw. The checks follow: everything that measures the dusk loads `?look=new`, and
+the pins v266 moved for the dusk are v265's again (the race venues' draws from the runway, the bench, the rescue's
+cover, the picture baselines); LK0 holds the default to `?look=old`'s.
+
 ## v269 (2026-12-16): the planes' tower talks to him
 
 In the **little plane, both big jets and the fighter**, a friendly airport tower (a new voice: **Matilda**, a warm
