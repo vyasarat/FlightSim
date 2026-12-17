@@ -36,7 +36,10 @@ function initScript() {
       const n = r.target;
       if (!n || !n.classList) continue;
       let what = null;
-      if (n.classList.contains("vehCard")) what = "card:" + n.dataset.v;
+      // (a card's answer is its bounce, its spinner or its light: not any class change -- input.js toggles `hiddenS` on
+      // every card as it loads, which is no answer to anything)
+      if (n.classList.contains("vehCard") && /\b(tapPop|coming|sel)\b/.test(n.className) && !/\b(tapPop|coming|sel)\b/.test(r.oldValue || "")) what = "card:" + n.dataset.v;
+      else if (n.classList.contains("vehCard") && n.classList.contains("tapPop")) what = "card:" + n.dataset.v;   // (a bounce restarted)
       else if (n.id === "screenVehicle" && n.classList.contains("hiddenS")) what = "pickerGone";
       if (!what) continue;
       const rec = { t, what, painted: null };
@@ -44,7 +47,7 @@ function initScript() {
       raf(() => { rec.painted = now(); });
     }
   });
-  mo.observe(document, { attributes: true, subtree: true, attributeFilter: ["class"] });
+  mo.observe(document, { attributes: true, attributeOldValue: true, subtree: true, attributeFilter: ["class"] });
 }
 
 const code = i => ({ dx: (i % 7) - 3, dy: (Math.floor(i / 7) % 7) - 3 });
@@ -109,19 +112,22 @@ function judge(r) {
     if (!d.v || !d.pickerUp || d.t < fcp) continue;
     const s = r.sends.filter(s => Math.round(s.x) === Math.round(d.x) && Math.round(s.y) === Math.round(d.y) && s.t <= d.t + 5).pop();
     const ans = L.vis.find(v => v.t >= d.t - 1 && (v.what === "pickerGone" || v.what === "card:" + d.v));
-    const at = ans ? (ans.painted || ans.t) : null, from = s ? s.t : d.t;
-    rows.push({ at: Math.round(from - fcp), v: d.v, queued: Math.round(d.t - from), ms: at === null ? null : Math.round(at - from), by: ans ? ans.what : null });
+    // react: his pointerdown reaching the page, to the card's change (the brief's measure: the card's state change against
+    // pointerdown); ms: the tap SENT to that change -- it also holds any wait behind what the page was running when he
+    // touched (the long tasks, printed)
+    const at = ans ? ans.t : null, from = s ? s.t : d.t;
+    rows.push({ at: Math.round(from - fcp), v: d.v, queued: Math.round(d.t - from), react: at === null ? null : Math.round(at - d.t),
+      ms: at === null ? null : Math.round(at - from), by: ans ? ans.what : null });
   }
   const sentAfter = r.sends.filter(s => s.t >= fcp), gone = L.vis.find(v => v.what === "pickerGone");
-  const received = new Set(rows.map(x => x.at));
   return {
     answerMs, fcp: Number.isFinite(fcp) ? Math.round(fcp - r.T0) : null, sentAfterPaint: sentAfter.length, received: rows.length, rows,
     worst: rows.reduce((m, x) => Math.max(m, x.ms === null ? Infinity : x.ms), 0),
-    late: rows.filter(x => x.ms === null || x.ms > answerMs).length,
+    worstReact: rows.reduce((m, x) => Math.max(m, x.react === null ? Infinity : x.react), 0),
+    late: rows.filter(x => x.react === null || x.react > answerMs).length,
     firstTapToStart: sentAfter[0] && gone ? Math.round(gone.t - sentAfter[0].t) : null,
     key: r.log.key, pickerUp: r.log.picker, errors: r.errors,
     long: L.long.filter(x => x[0] >= r.T0).map(x => [x[0] - r.T0, x[1]]), longMax: L.long.reduce((m, x) => Math.max(m, x[1]), 0),
-    _received: received.size,
   };
 }
 
@@ -148,7 +154,7 @@ async function measure(browser, url, { which = ["cold", "warm", "switch"], w = 1
   return out;
 }
 
-const brief = o => JSON.stringify({ fcp: o.fcp, sentAfterPaint: o.sentAfterPaint, received: o.received, late: o.late, worst: o.worst, firstTapToStart: o.firstTapToStart,
+const brief = o => JSON.stringify({ fcp: o.fcp, sentAfterPaint: o.sentAfterPaint, received: o.received, late: o.late, worstReact: o.worstReact, worstFromSent: o.worst, firstTapToStart: o.firstTapToStart,
   key: o.key, longMax: o.longMax, answers: o.rows.slice(0, 12).map(x => x.ms), errors: o.errors.slice(0, 2) });
 
 module.exports = async function ({ newPage, check, beat }) {
