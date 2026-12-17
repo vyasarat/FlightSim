@@ -27,7 +27,11 @@ the sky's moods (rain, snow and night show in New York and in California, and th
 New York's dusk with its windows lit, California's day), the rocket's plume (it lights New York's pad at the dusk, as a
 real launch does, and never California's by day), and the car screen's second tap (made where the screen is on the
 frame he taps, through the canvas's own touch: the old one tapped where a still-rolling car's screen had been 50
-frames before).
+frames before). A machine asleep is no longer read as every shard hung (the first full run was voided by an 84-minute
+battery sleep). Two of the dusk's own checks that had never run in a whole night: DK12e read a cable from the solids
+(cables are drawn and not solid since v266: it threw), and DK12a's climb to orbit is held to the sky's own ease to
+space, never a cut. The whole harness with the dusk on: 134 minutes, 2079 of 2083, the four the above and two
+modules timed out under load (toyworld's screenshot, lights_police's page load), rerun alone.
 
 ## v266 (2026-12-15): New York is at dusk
 
