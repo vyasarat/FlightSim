@@ -6228,6 +6228,7 @@ const harnessMain = async () => {
     ["./perf_game_checks", { newPage, check, beat }],   // v263: the merged draws in the game's own hands -- the drops are drawn, the helicopter's and the Mars drone's picks answer the same
     ["./perf_checks", { newPage, check, beat }],        // v263: the frame's cheap wins (perf.js) -- the frame with them on is the frame with them off, pixel for pixel, at the bench's path and five places; the draw counts pinned; the lazy matrices exact; a disturbed batch gone before the draw; the solids the same
     ["./voice_checks", { newPage, check, beat }],       // v245: Mission Control's voice on the satellite act -- the order, no overlap, the cheers, the hint before the ghost, the 3-2-1, the celebration, the picker, the duck, the other acts silent (VO0-VO11)
+    ["./picker_tap_checks", { newPage, check }],      // v270: every tap on the picker answered at once, cold and warm; a vehicle chosen while loading starts once ready
     ["./picker_checks", { newPage, check }],          // v253: the picker's place screen is honest -- every vehicle's cards are its surveyed places; one place skips it; the relaunch
     ["./shuttle_picker_checks", { newPage, check }],  // v238: the shuttle's mission screen -- a card per mission, the tap rule, the relaunch; A1-A8
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view

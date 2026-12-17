@@ -446,6 +446,9 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
+// (v270) the game can take a tap now: a vehicle he chose while it loaded (its card spinning) starts here, as if tapped
+// now; from here on the cards are input.js's (index.html THE EARLY TAP)
+if (window.__lpTap) { try { window.__lpTap.flush(); } catch (err) { console.error("early tap", err); } }
 // (v246) ART.md step 1: `?bench=1` alone loads the parent's measuring page (bench.js, which loads its own vendored
 // post-processing when it needs it), so the game never parses either
 if (/[?&]bench=1(&|$)/.test(location.search)) {

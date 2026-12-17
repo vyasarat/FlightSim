@@ -314,29 +314,40 @@ document.querySelectorAll(".vehCard").forEach(card => {
   card.addEventListener("pointerup", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 12) { downAt = null; return; }   // that was a scroll
+    if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > TUNE.pickerTap.slopPx) { downAt = null; return; }   // that was a scroll
     downAt = null;
-    applyVehicle(card.dataset.v);
-    try { localStorage.setItem("lp.vehicle", card.dataset.v); } catch (err) {}
-    document.querySelectorAll(".vehCard").forEach(c2 => c2.classList.toggle("sel", c2 === card));
-    el.screenVehicle.classList.add("hiddenS");
-    // (v238) the space shuttle has no places: its missions instead -- behind them he is the shuttle applyVehicle'd,
-    // not yet spawned, as behind the place screen
-    if (state.vp.shuttle) missionScreenOpen();
-    else {
-      // (v253) the place screen shows exactly his vehicle's places (vehicles.js VEHICLE_PLACES); with one, there is no
-      // screen: he starts there as if he had tapped its card. (v215's London branch -- a vehicle picked in London
-      // started there with no screen, the screen's two cards being America's -- is gone: London is a card now.)
-      const places = vehPlaces(card.dataset.v);
-      // (a skip is no choice: it leaves the place memory as his last card left it -- vehicles.js placeStored)
-      if (places.length <= 1) placeChoose(places[0] || "ny", true);
-      else placeScreenOpen(places);
-    }
-    // (v255) the vehicle's name, said over whatever the tap did (voice.js voCard: never before it, never waited for); a
-    // one-place vehicle has started already and says only its own name
-    if (typeof voCard === "function") voCard("veh", card.dataset.v);
+    // (v270) before main.js has finished, the tap is the early-tap script's: his choice waits, spinning, and starts the
+    // moment the game can take it (index.html THE EARLY TAP) -- never applied here half-built, to be undone by the restore
+    if (window.__lpTap && !window.__lpTap.ready) return;
+    pickerChoose(card.dataset.v);
   });
 });
+// (v270) what a vehicle card does -- the tap's whole effect, from the card's own pointerup or, for a tap made while the
+// game was still loading, from main.js the moment it is ready (index.html THE EARLY TAP: __lpTap.flush)
+function pickerChoose(key) {
+  const card = document.querySelector('.vehCard[data-v="' + key + '"]');
+  if (!card || card.classList.contains("hiddenS")) return;
+  applyVehicle(card.dataset.v);
+  try { localStorage.setItem("lp.vehicle", card.dataset.v); } catch (err) {}
+  document.querySelectorAll(".vehCard").forEach(c2 => c2.classList.toggle("sel", c2 === card));
+  el.screenVehicle.classList.add("hiddenS");
+  // (v238) the space shuttle has no places: its missions instead -- behind them he is the shuttle applyVehicle'd,
+  // not yet spawned, as behind the place screen
+  if (state.vp.shuttle) missionScreenOpen();
+  else {
+    // (v253) the place screen shows exactly his vehicle's places (vehicles.js VEHICLE_PLACES); with one, there is no
+    // screen: he starts there as if he had tapped its card. (v215's London branch -- a vehicle picked in London
+    // started there with no screen, the screen's two cards being America's -- is gone: London is a card now.)
+    const places = vehPlaces(card.dataset.v);
+    // (a skip is no choice: it leaves the place memory as his last card left it -- vehicles.js placeStored)
+    if (places.length <= 1) placeChoose(places[0] || "ny", true);
+    else placeScreenOpen(places);
+  }
+  // (v255) the vehicle's name, said over whatever the tap did (voice.js voCard: never before it, never waited for); a
+  // one-place vehicle has started already and says only its own name
+  if (typeof voCard === "function") voCard("veh", card.dataset.v);
+}
+if (window.__lpTap) window.__lpTap.choose = pickerChoose;
 // ---------------------------------------------------------------------------
 // (v253) THE PLACE SCREEN -- the second screen, after his vehicle (it was the direction screen, New York or
 // California, for every vehicle alike).
@@ -708,7 +719,11 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   // the podium all reloaded under him. Off the picker it waits for the next time it opens.
   let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (hadController) { if (menuOpen()) location.reload(); else swReloadWanted = true; }
+    // (v270) never reloaded at once, not even on the picker: the first launch after a release installs the new worker
+    // while he is looking at the vehicles, and reloading then threw away the tap he had just made (the place screen is a
+    // menu too) and put the picker back up to load again -- "he taps and nothing happens". The new code waits for the
+    // next time the picker is opened by its button (the reload there is his own tap's answer) or the next launch.
+    if (hadController) swReloadWanted = true;
     hadController = true;
   });
 }

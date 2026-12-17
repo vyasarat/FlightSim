@@ -10,6 +10,26 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v273 (2026-12-17): every tap on the picker is answered at once
+
+In his game: **the card he taps bounces and lights the instant he touches it, even while the game is still opening**,
+and if the game is not ready yet a spinner turns on that card and his vehicle starts by itself the moment it can -- no
+second tap, and a tap on another card meanwhile changes his mind (the newest tap wins). The parent: "sometimes when the
+game opens, he taps a vehicle on the picker and nothing happens. He keeps tapping, and only after a while does it
+respond." Why: the picker is plain markup, on the screen from the first paint, but nothing listened to it until
+input.js had loaded (about 1.4 s into ~80 files on a warm start, 3 s cold, at an iPad-like CPU), and the game is not
+built until main.js has run (12-15 s here, the CPU slowed four times); a tap before input.js went nowhere, and one in
+between was half-applied and could be undone by the relaunch restore. And on the first launch after every release the
+new service worker reloaded the page if he was on the picker or the place screen, throwing his tap away and loading
+again. Now a small script ahead of all the game's files catches every tap from the first paint (index.html THE EARLY
+TAP), the choice is held and started by main.js as its last act (input.js pickerChoose, the same path a tap takes, the
+same voice), and a new release waits for the picker's own button or the next launch. Measured (picker_tap_checks: the
+page cold with the network slowed, and warm, the CPU slowed four times, a tap every 100 ms from the first paint): before,
+cold, no tap answered for 3.1 s and none until input.js had loaded; warm, 1.1-1.4 s; after, every tap's card reacts
+within 2 ms of the touch reaching the page (cold, warm, and A-then-B, which starts B). Still to do (QUEUE): a tap that
+lands while one big file is being run still waits for it -- race.js (4.2 s at four times slower), london.js (2.3 s),
+streets.js (1.2 s) and the first frame build their whole worlds in one go at load.
+
 ## v272 (2026-12-17): the tower's line stops on the frame he bangs
 
 The 2026-12-17 nightly found a tower line ("Right on the line. Lovely!") still speaking for one frame after a bang in

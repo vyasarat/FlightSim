@@ -119,7 +119,7 @@ const MODULES = {
   "eject.js": ["eject_framing_checks", "audit_cars_checks", "audit_flight_checks", "leave_matrix_checks"], "toyfinish.js": ["toyfinish_checks"],
   "toyworld.js": ["toyworld_checks", "audit_race_checks"], "workshop.js": ["workshop_checks", "workshop_play_checks"],
   "marsbase.js": ["robot_checks", "robot_play_checks", "audit_space_checks"], "rover.js": ["robot_play_checks", "audit_space_checks"],
-  "input.js": ["picker_checks", "crane_checks", "sledride_checks", "shuttle_picker_checks", "hardening_checks", "slot_checks", "london_checks", "audit_flight_checks", "audit_harness_checks", "audit_london_checks", "audit_hud_checks"],
+  "input.js": ["picker_tap_checks", "picker_checks", "crane_checks", "sledride_checks", "shuttle_picker_checks", "hardening_checks", "slot_checks", "london_checks", "audit_flight_checks", "audit_harness_checks", "audit_london_checks", "audit_hud_checks"],
   "london.js": ["picker_checks", "audit_london_checks", "london_checks", "shuttle_dock_checks", "london_drive_checks", "london_thames_checks", "london_race_checks", "city_checks", "slot_checks", "solidity_checks", "frame_budget_checks", "dadmissions_checks", "sea_checks"],
   // the world's shape and what stands on it: v197 moved them and only the full harness saw the
   // Doolittle carrier land in Britain (dadmissions) and a runway drawn from every venue (frame budget)
@@ -178,6 +178,7 @@ const TUNE_MODULES = {
   police: {},
   ambient: { partial: "T-BIRDS (the birds, gulls and whale) is inline in headless_test.js" },
   models: { add: ["vehicle_contract_checks", "solidity_checks"] },
+  pickerTap: { add: ["picker_tap_checks"] },   // (v270) the picker's early tap: index.html and input.js read it
   burner: {},
   highway: { add: ["solidity_checks"] },
   city: {},
@@ -1256,7 +1257,7 @@ for (const f of changedList) {
   // a helper the modules require (audit_eject.js, race_drive.js, art_rig.js ...): one level, the modules that require it
   const h = /^scripts\/([\w.-]+)\.js$/.exec(f);
   if (h) for (const n of HARNESS_MODS) if (n !== h[1] && new RegExp(`require\\(\\s*["']\\./${h[1].replace(/[.-]/g, "\\$&")}(\\.js)?["']`).test(modSrc(n))) mods.add(n);
-  if (f === "cockpit/index.html" || f === "cockpit/sw.js") mods.add("hardening_checks");
+  if (f === "cockpit/index.html" || f === "cockpit/sw.js") { mods.add("hardening_checks"); if (f === "cockpit/index.html") mods.add("picker_tap_checks"); }   // (v270) the early tap lives in index.html
 }
 // (v262) --all: every module the harness runs, whatever changed -- an ENGINE answers to all of them (with --run: the
 // whole fast tier; with HARNESS_ENGINE=187, the whole fast tier on r187)
