@@ -10,6 +10,12 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v274 (2026-12-18): the jumbo jets' cards say "Emirates!" and "Delta!"
+
+The parent: "for the jumbo jets there is an emirates plane call it Emirates ... it's delta airlines". The two airliner
+cards on the picker now say "Emirates!" and "Delta!" (were "Jumbo jet!" and "Big jet!"), Brian as every card, recorded
+once on this Mac (VOICE.md is the script). Nothing else changed.
+
 ## v273 (2026-12-17): every tap on the picker is answered at once
 
 In his game: **the card he taps bounces and lights the instant he touches it, even while the game is still opening**,
