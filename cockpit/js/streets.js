@@ -742,7 +742,8 @@ function stForcedAhead(arm, dist, speed) {
 // straight on is taken straight on, which is what hands-off does. So a finger
 // held from the off-ramp goes round and out again, and a finger held from
 // anywhere else in the grid finds its way to the same place.
-function stBuildPolicy(city) {
+function stBuildPolicy(city) { bootNow(stPolicyPieces(city)); }
+function* stPolicyPieces(city) {
   const states = [];
   for (const n of city.nodes) for (const a of n.arms) states.push({ n, a, cost: Infinity, pick: null });
   const byKey = new Map(states.map(s => [s.a, s]));
@@ -753,6 +754,7 @@ function stBuildPolicy(city) {
     return null;
   };
   for (let it = 0; it < 400; it++) {
+    if (it % ST.boot.policy === 0) yield;
     let changed = false;
     for (const st of states) {
       const choices = stChoices(st.n, st.a);
@@ -1315,7 +1317,7 @@ function stBuildGantry(c, s, g) {
 const stGantryLamps = [];
 
 // ---- one city's three ramps ----------------------------------------------------
-function stBuildRamps(city, spec0, g, tarmac) {
+function* stBuildRamps(city, spec0, g, tarmac) {
   const R = ST.ramp, S = spec0.side, key = city.key;
   const land = city.nodeMap.get(stKey(spec0.land[0], spec0.land[1]));
   const outNode = city.nodeMap.get(stKey(spec0.out.node[0], spec0.out.node[1]));
@@ -1421,6 +1423,7 @@ function stBuildRamps(city, spec0, g, tarmac) {
   // clearing the motorway. So the merge stands at the height the far ramp is at
   // where the decks begin to overlap; the near ramp climbs to it before then,
   // and the link takes the drop to the city instead.
+  yield;
   for (let pass = 0; pass < 4; pass++) {
     let top = -Infinity, nearAt = [];
     for (const p of far) {
@@ -1447,7 +1450,9 @@ function stBuildRamps(city, spec0, g, tarmac) {
   const fly = [{ pts: far, needs: farNeeds, solve: () => stRampHeights(far, 0, mY, farNeeds, "start") },
                { pts: out, needs: outNeeds, solve: () => stRampHeights(out, oY, 0, outNeeds, "end") }];
   const all = [{ pts: near, atM: true }, { pts: link, atM: true }, { ...fly[0], atM: true }, fly[1]];
+  yield;
   for (let pass = 0; pass < 6; pass++) {
+    yield;
     let fixed = false;
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const A = all[i], B = all[j];
@@ -1468,11 +1473,15 @@ function stBuildRamps(city, spec0, g, tarmac) {
   }
   // --- lay them, near first so the flyovers know to keep their piers off it
   const paint = R.paintOn;
+  yield;
   stLayRamp(city, near, W, g, tarmac, paint, laid);
   laid.push({ pts: link, halfW: W });
   stStrip(link, link.map(() => W), tarmac, g); hwyClaimCorridor(link);
+  yield;
   stLayRamp(city, far, W, g, tarmac, paint, laid);
+  yield;
   stLayRamp(city, out, W, g, tarmac, 0, laid, true);
+  yield;
   // --- the planner's roads: one-way ramps, a two-way link
   const nearRoad = stRoad({ city: key, kind: "exit", pts: near.map(p => ({ x: p.x, z: p.z, y: p.y })), halfW: W, lo: 0,
                             drape: false, railed: true });
@@ -1671,7 +1680,8 @@ function* stBuildLinks(g) {
     // its traffic. The seeded stream carries on exactly as v125's two city
     // spurs left it -- 88 draws each -- so no traffic anywhere is reshuffled by
     // the shape of a ramp.
-    vkQuiet(ST_V125_LINK_DRAWS, () => stBuildRamps(city, L, g, tarmac));
+    yield* bootQuiet(vkRand, stBuildRamps(city, L, g, tarmac));
+    for (let i = 0; i < ST_V125_LINK_DRAWS; i++) Math.random();
     yield;
     if (k === "ny") stBuildBridge(city, g, tarmac);
     if (k === "ca") stBuildBoulevard(city, g, tarmac);
@@ -2686,8 +2696,7 @@ function* stBuild() {
   yield* stBuildLinks(g);
   for (const k in streets.cities) {
     const city = streets.cities[k];
-    yield;
-    stBuildPolicy(city);
+    yield* stPolicyPieces(city);
     yield;
     yield* stBuildPaint(city, g);
     yield;

@@ -304,7 +304,8 @@ function cityLoad(c, rand) {
     }, undefined, () => { c.failed = true; });
     return;
   }
-  fetch(c.data.glb).then(r => r.arrayBuffer()).then(buf => {
+  (c.file || fetch(c.data.glb).then(r => r.arrayBuffer())).then(buf => {
+    c.file = null;
     const R = Math.random;
     Math.random = rand;
     const done = () => { Math.random = R; };

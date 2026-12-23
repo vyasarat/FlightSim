@@ -10,6 +10,20 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v277 (2026-12-23): he can open the game and tap straight away
+
+In his game: **the card he taps answers at once whenever he taps it, from the moment the vehicles are on the screen, and
+his vehicle starts sooner.** The parent: "the race tracks, London and the streets are all built in one go as the game
+opens, so an early tap waits ... He should be able to open the game and tap straight away, every time." Each of those
+builds held the whole page, for seconds on a slow start, and a tap that landed in one was not even heard until it was over. Now
+everything is built in small pieces, a few milliseconds each, with the page free to hear him between any two
+(`cockpit/js/boot.js`: the game's files run one at a time in the same order as ever, and the next one waits for the last one's pieces). And
+there is less than half as much building to do: the roads' map was laid again from nothing ten times over, London's
+streets asked about every solid thing in the world for every street, and the ground under each kerb was worked out over
+and over. The world is exactly the same one, piece for piece: the same 10,540 solid things and the same meshes, and not one random draw
+moved. NUMBERS Checks: `picker_tap_checks` PT5 (the page is never busy for longer than `TUNE.pickerTap.taskMs` in one go
+before the game takes a tap) and PT6 (nothing is left out).
+
 ## v276 (2026-12-22): Captain Kite, the swinging hero
 
 He can now swing between the skyscrapers of New York. There is a new card on the picker, a hero in an orange and teal suit,

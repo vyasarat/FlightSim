@@ -104,6 +104,7 @@ function* rcLayTrack(def) {
   const site = def.site || RC.site, h = site.heading * DEG;
   const start = { p: new THREE.Vector3(site.x, 0, site.z), f: new THREE.Vector3(-Math.sin(h), 0, -Math.cos(h)), u: new THREE.Vector3(0, 1, 0) };
   const laid = tkLay(start, def.sections, "race:" + def.id);
+  yield;
   const pc = laid.pieces[0], S = pc.S, n = S.length, W = WD / 2 + RC.kerbW;
   let nq = 0;
   yield;
@@ -159,16 +160,18 @@ function* rcLayTrack(def) {
   // (v170) a track with jumps rides its slopes: the deck eased once more (the
   // highest-under-it pass leaves corners a car at speed would leave the deck on),
   // then its dunes heaped on it, and the slope kept for the cars to pitch with
+  yield;
   const jumps = def.sections.some(sc => sc.jump);
   if (jumps) {
     const B = Math.max(1, Math.round(RC.jump.ease / TK.ds)), raw = S.map(q => q.gy);
-    for (let i = 0; i < n; i++) { let a = 0; for (let j = -B; j <= B; j++) a += raw[(i + j + n) % n]; S[i].gy = a / (2 * B + 1); }
+    for (let i = 0; i < n; i++) { if (i % RC.boot.lay === 0) yield; let a = 0; for (let j = i - B; j <= i + B; j++) a += raw[j < 0 ? j + n : j >= n ? j - n : j]; S[i].gy = a / (2 * B + 1); }
   }
   // (v176) a SKY ROAD: each section's `sky` is the deck's height at its end, in metres
   // over the line's own deck (none or 0: on the ground), straight from the last section's
   // end to it and eased over `RC.sky.ease` m -- and never under the ground (its own
   // highest under it, plus the lift). Where it stands `RC.sky.minUp` over that it is
   // up in the air: on pylons, solid, glowing (rcBuildSky).
+  yield;
   const sky = def.sections.some(sc => sc.sky !== undefined);
   if (sky) {
     const from = {}, to = {}, base = S[0].gy, hs = def.sections.map(sc => sc.sky || 0), raw = new Array(n);
@@ -179,7 +182,8 @@ function* rcLayTrack(def) {
     }
     const B = Math.max(1, Math.round(RC.sky.ease / TK.ds));
     for (let i = 0; i < n; i++) {
-      let a = 0; for (let j = -B; j <= B; j++) a += raw[(i + j + n) % n];
+      if (i % RC.boot.lay === 0) yield;
+      let a = 0; for (let j = i - B; j <= i + B; j++) a += raw[j < 0 ? j + n : j >= n ? j - n : j];
       const q = S[i], h = a / (2 * B + 1);
       q.gy = Math.max(q.gy, q.g, lerp(q.gy, base + h, Math.min(1, h / RC.sky.blend)));   // (off the ground over the first `blend` m: no step where it leaves it)
       q.up = q.gy - q.g + LIFT > RC.sky.minUp;              // (up in the air: over the ground under it, not its lift)
@@ -192,6 +196,7 @@ function* rcLayTrack(def) {
   // coast's own (terrainEff under seaLevelAt, CLAUDE.md's one definition); nothing is
   // reshaped and nothing new answers "is this water".
   const splashes = [];
+  yield;
   def.sections.forEach((sc, k) => {
     if (sc.surface !== "splash") return;
     let a = Infinity, b = -Infinity, y = -Infinity;
@@ -444,13 +449,16 @@ function* rcChunkVenue(v) {
     yield;
     const geo = g0.index ? g0.toNonIndexed() : g0, pos = geo.attributes.position, cells = new Map();
     for (let t = 0; t < pos.count / 3; t++) {
+      if (t % RC.boot.tris === RC.boot.tris - 1) yield;
       const i = t * 3, cx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
       const key = Math.floor(cx / C.cell) + "," + Math.floor(cz / C.cell);
       let a = cells.get(key); if (!a) cells.set(key, a = []); a.push(t);
     }
     if (cells.size < 2) { if (geo !== g0) geo.dispose(); continue; }
     const st = race.cullStats; st.before += pos.count / 3; st.from++; st.into += cells.size;
+    let cut = 0;
     for (const tris of cells.values()) {
+      if ((cut += tris.length) > RC.boot.tris) { cut = tris.length; yield; }
       const ng = new THREE.BufferGeometry();
       for (const name in geo.attributes) {
         const src = geo.attributes[name], k = src.itemSize, arr = new Float32Array(tris.length * 3 * k);
@@ -527,6 +535,7 @@ function* rcBuildVenue(def) {
   race.track = yield* rcLayTrack(def);
   yield;
   race.track.sc = (def.shortcuts || []).map(rcLayShortcut);
+  yield;
   const T = race.track, S = T.S, n = T.n, P = TUNE.palette, W = rcW() / 2, KW = RC.kerbW;
   const g = new THREE.Group();
   g.userData.noSolid = false;

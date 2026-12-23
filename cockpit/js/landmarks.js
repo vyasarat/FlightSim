@@ -278,6 +278,7 @@ function suspensionBridge(cableColor, len, towerH, deckY, deckW, roadway) {
 }
 
 (function buildRouteLandmarks() {
+  terLatticeMemo = new Map();       // (v277, city.js: for the two cities' footings, and dropped after them: the tunnel is not cut yet)
   const RS = ROUTE_SCALE();
   const half = ROUTE_HALF();
 
@@ -401,6 +402,7 @@ function suspensionBridge(cableColor, len, towerH, deckY, deckW, roadway) {
   // Beside the approach, not under it: the corridor is clear of solids for
   // ringStartDistance beyond both runway ends (see inCorridor + harness check).
   addRouteLandmark(downtown, 460, -half + 1080 * RS, "downtown");
+  terLatticeMemo = null;
 })();
 cityLoadAll();
 

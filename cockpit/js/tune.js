@@ -522,7 +522,7 @@ const TUNE = {
 
   // ---- The city streets (js/streets.js): both block cities, driveable.
   city: {
-    boot: { blocks: 12, nodes: 12, kerbs: 6 },   // (v277, boot.js) how much of a city's streets is laid in one piece as the game opens
+    boot: { blocks: 12, nodes: 12, kerbs: 6, policy: 4 },   // (v277, boot.js) how much of a city's streets is laid in one piece as the game opens
     hashCell: 64,                // the street lookup's bucket
     wideHalf: 10,                // a street this half-wide has two lanes and parking
     laneWide: 3.75, laneNarrow: 3.5,   // lane centres from the centreline: wide / narrow street
@@ -3738,8 +3738,8 @@ const TUNE = {
     cart: { halfW: 1.15, halfH: 1.1, halfL: 4.9, zOff: -3.4 },
   },
   race: {
-    // (v277, boot.js) how much of a venue is built in one piece as the game opens: samples laid, samples decked, rows of snow, meshes cut and boxed
-    boot: { lay: 120, deck: 80, snowRows: 3, cull: 60 },
+    // (v277, boot.js) how much of a venue is built in one piece as the game opens: samples laid, samples decked, rows of snow, meshes boxed, triangles cut
+    boot: { lay: 120, deck: 80, snowRows: 3, cull: 60, tris: 8000 },
     site: { x: 1050, z: -3150, heading: 180 },   // (surveyed: flat to 4 m, 500 m off the motorway, nothing near) the start line's middle; heading as the game's (forward = -sin, -cos): the main straight (v173: raced south, along +z; it ran north)
     width: 26, kerbW: 1.8, kerbStep: 4, wallH: 1.1,
     lift: 0.25, smooth: 40,            // the deck this far over the ground under it, its height smoothed over this many metres

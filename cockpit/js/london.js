@@ -947,7 +947,7 @@ function* ldBuildPieces() {
     const has = typeof CITY_DATA !== "undefined" && !!CITY_DATA.ldn;
     if (has) cityRegister("ldn", g, ax, az);
     addRouteLandmark(g, ax, az, "london");
-    if (has) ldCityLoadWhenAlone();
+    if (has) { cities.ldn.file = fetch(cities.ldn.data.glb).then(r => r.arrayBuffer()); cities.ldn.file.catch(() => {}); ldCityLoadWhenAlone(); }
   }
   // (v198) its streets, now that every landmark a street must clear stands
   yield;
@@ -963,7 +963,7 @@ function* ldBuildPieces() {
 // game is timed by it, and the harness waits for every city before it runs one.
 function ldCityLoadWhenAlone() {
   const others = () => Object.keys(cities).every(k => k === "ldn" || cities[k].ready || cities[k].failed);
-  // (v277: and the building is over -- the file is asked for when it starts, below)
+  // (v277: and once the building is over, whose pieces draw from the page's stream; its file is asked for meanwhile: ldBuildPieces)
   if (boot.done && others() && (art.ready || art.failed)) { cityLoad(cities.ldn, ldRand); return; }
   setTimeout(ldCityLoadWhenAlone, 50);
 }
@@ -1023,8 +1023,7 @@ function* ldStreets() {
   for (const k in LDD.bridges) ldn.roads[k] = ldBridgeRoad(city, g, tarmac, sk, k);
   ldn.roads.airport = ldAirportRoad(city, g, tarmac, sk);
   if (sk.length) g.add(new THREE.Mesh(ldSkirtGeo(sk), skirt));
-  yield;
-  stBuildPolicy(city);
+  yield* stPolicyPieces(city);
   yield;
   yield* stBuildPaint(city, g);
   streets.g.add(g);

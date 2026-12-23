@@ -87,7 +87,8 @@ function hbRoadY(x) {
 }
 
 // ---------------------------------------------------------------------------
-function hbBuild() {
+// (v277: in pieces as the game opens -- boot.js)
+function* hbBuild() {
   if (harbor.built) return;
   const C = TUNE.palette, W = TUNE.waterLevel;
   const g = new THREE.Group();
@@ -105,12 +106,16 @@ function hbBuild() {
   hbBuildQuays(conc, dark, bed);
   hbBuildBreakwater(conc, dark, white);
   hbBuildTerminal(conc, steel, white, rust, bed);
+  yield;
   hbBuildMarina(conc, white, dark, bed);
   hbBuildFuelDock(conc, white, bed);
   hbBuildBridge(conc, steel, dark);
+  yield;
   hbBuildRoad(dark);
+  yield;
   hbBuildFerry(white, dark);
   hbBuildTug(rust, dark, white);
+  yield;
   hbBuildRamp(white);
   hbBuildBuoys();
   hbBuildGulls();
@@ -978,4 +983,4 @@ function hbHorn(x, y, z, hz, dur) {
   synthBlip("sine", hz * 2, hz * 1.94, dur * 0.6, 0.035, 0.03);
 }
 
-hbBuild();
+bootBuild(hbBuild);

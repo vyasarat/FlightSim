@@ -378,10 +378,13 @@ function hwyStrip(pts, halfL, halfR, yOff, mat, closeEnds) {
   return m;
 }
 
-function hwyBuild() {
+// (v277: in pieces as the game opens -- boot.js)
+function* hwyBuild() {
   if (highway.built) return;
   hwyBuildSpline();
+  yield;
   hwyGrade();
+  yield;
   hwyClaimCorridor(highway.pts);
   const C = TUNE.palette;
   const pts = highway.pts;
@@ -429,11 +432,15 @@ function hwyBuild() {
     g.add(pm);
     highway.piers = piers;
   }
+  yield;
   if (tunnels.length) hwyBuildBore(g, conc, steel);
-
+  yield;
   hwyBuildInterchanges(g, conc, steel);
+  yield;
   hwyBuildExits(g);
+  yield;
   hwyBuildTraffic(g);
+  yield;
 
   // A NaN anywhere in the profile silently poisons every geometry built from it,
   // and the only symptom is a console warning from computeBoundingSphere.
@@ -1224,4 +1231,4 @@ function updateHighway(dt) {
 
 // Built once, at load: it is scenery for every vehicle, not just the car, and
 // the aeroplanes should be able to fly over it from the first frame.
-hwyBuild();
+bootBuild(hwyBuild);

@@ -143,13 +143,6 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Bugs he could meet (any crash, stuck, text or unwarned bang goes to the top)
 
-- (v270 leftover) The picker now answers every tap the moment the page can run it, but a tap that lands while one big
-  file runs its load-time build still waits for it: race.js (4.2 s with the CPU slowed 4x; rcBuild, every venue),
-  london.js (2.3 s, ldBuild), streets.js (1.2 s, stBuild), highway.js (0.6 s), and main.js's first frame (update 2.2 s,
-  render 1.1 s, SwiftShader). Breaking those builds into pieces the browser can answer between (or building a venue
-  when it is first used) gets every tap under 100 ms; they are stream- and order-sensitive (vkQuiet, the snow ground
-  before the first chunk), so stream_compare SAME is the receipt. picker_tap_checks prints each tap's wait (ms).
-
 - After a bang in chase, at the frame he is whole again a big shard of his own bang covers most of the plane, with
   the camera low and in front; behind-view only by 0.75 s (v250 render-critic, evidence/v250/bang b2-b3). Clear the
   shards from around him at the restore, or ease the camera behind sooner.
