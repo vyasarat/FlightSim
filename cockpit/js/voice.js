@@ -129,6 +129,12 @@ const VO_ACTS = {
     cheers: { clip: ["clipped_on"], go: ["off_we_go"], hoops: ["through_the_hoops"], wave: ["hello_camera"], window: ["squeaky_clean"], pilot: ["pilot_waved"],
               tools: ["tools_away"], loop: ["what_a_loop"], sparkles: ["pop_pop"], lights: ["lights_on"], tail: ["up_at_tail"], bell: ["ding_ding"],
               slalom: ["zig_zag"], earth: ["look_glow"], stars: ["twinkle"], comet: ["whoosh"], swoop: ["home_again"], land: ["soft_landing"] } },
+  // (v275) the helicopter's mountain rescue (helirescue.js; rsq.m, not sh.m): recorded 2026-12-22. A rescue whose lines have
+  // no files yet carries `unrecorded: true` (none asked for, only its shared cheers); scripts/voice_install.js takes it out
+  climber: { dir: "climber", end: "land", celebrate: "celebrate", kind: "heli",
+    rows: { fly: "1", hover: "2", door: "3", lower: "4", hook: "5", clip: "6", up: "7", aboard: "8", home: "9", land: "10" },
+    cheers: { fly: ["right_there"], hover: ["nice_and_close"], door: ["door_open"], lower: ["nice_and_gentle"], hook: ["hooked_on"], clip: ["clipped_on"],
+              up: ["up_it_goes"], aboard: ["all_aboard"], home: ["home_again"] } },
 };
 // the general pool (every act), and the end's "so proud" (said once, right before the celebration)
 const VO_CHEER_ANY = ["great_job", "you_did_it", "perfect", "well_done", "brilliant", "thats_it", "nice_flying"];
@@ -144,11 +150,11 @@ function voActCheers(key) {
   add(VO_PROUD);
   return out;
 }
-const VO_NAME_FILES = Object.keys(VO_ACTS).map(k => "names/" + k);
+const VO_NAME_FILES = Object.keys(VO_ACTS).filter(k => !VO_ACTS[k].kind).map(k => "names/" + k);
 // (v255) the picker's lines, by the card's own key (index.html: a vehicle card's data-v, a place card's data-place and
 // the globe's data-city, a destination card's data-dest); VOICE.md `### act picker` holds their words
 const VO_PICK = {
-  veh: ["car", "cybertruck", "corvette", "monster", "sled", "crane", "speedboat", "yacht", "prop", "helicopter", "starship", "rocket", "heavy",
+  veh: ["car", "cybertruck", "corvette", "monster", "sled", "crane", "hero", "speedboat", "yacht", "prop", "helicopter", "starship", "rocket", "heavy",
         "shuttle", "airlinerDelta", "airlinerEmirates", "fighter"],
   place: ["ny", "ca", "ldn"],
   dest: ["moon", "mars", "station"],
@@ -172,6 +178,11 @@ function voPick(v, m) { return v && typeof v === "object" && !Array.isArray(v) ?
 // every file of one act (its opening, a step line and a hint per row, its celebration(s), the satellite's count)
 function voActFiles(key) {
   const A = VO_ACTS[key];
+  return !A ? [] : (A.unrecorded ? [] : voActLines(key)).concat(voActCheers(key).map(id => VO_CHEER_DIR + id));
+}
+// ... its own lines alone, recorded or not (v275)
+function voActLines(key) {
+  const A = VO_ACTS[key];
   if (!A) return [];
   const out = [A.dir + "/open"];
   const each = v => (v && typeof v === "object" ? Object.values(v) : [v]);
@@ -179,7 +190,6 @@ function voActFiles(key) {
   for (const r of Object.values(A.rows)) for (const s of each(r)) out.push(A.dir + "/hint" + s);
   for (const c of each(A.celebrate)) out.push(A.dir + "/" + c);
   if (A.count) out.push(A.dir + "/count");
-  for (const id of voActCheers(key)) out.push(VO_CHEER_DIR + id);
   return out;
 }
 const vo = {
@@ -241,7 +251,11 @@ function voDropAct() {
 // out of it, no act's lines
 function voLoadFrame() {
   const inShuttle = typeof vehKind === "function" && vehKind() === "shuttle";
-  if (!inShuttle) { if (vo.actKey) voDropAct(); return; }
+  if (!inShuttle) {   // (v275) a rescue's vehicle: its act's lines, ready before it calls
+    const R = typeof vehKind === "function" ? Object.keys(VO_ACTS).find(k => VO_ACTS[k].kind && VO_ACTS[k].kind === vehKind()) : null;
+    if (!R) { if (vo.actKey) voDropAct(); } else if (voCanLoad()) voLoadAct(R);
+    return;
+  }
   if (!voCanLoad()) return;
   voLoadNames();
   const want = typeof sh !== "undefined" && sh.m ? sh.m.key
@@ -512,16 +526,50 @@ function voTowerFrame() {
   // (the duck: voLoose, right after)
 }
 
+// ---- (v276) the hero's whoops: Captain Kite's own boy's voice (hero.js; VOICE.md) -----------------------------------
+// asked for at a fast bottom or a big letting-go; said only now and then, never the same twice running, never over a line
+const VO_HERO = ["woohoo", "whee", "herewego", "yippee"], VO_HERO_DIR = "hero/";
+const VO_HERO_FILES = VO_HERO.map(k => VO_HERO_DIR + k);
+const voHero = { loading: false, next: 0, last: null, ask: -1e9, seed: ((TUNE.hero && TUNE.hero.voice.seed) || 1) >>> 0 };
+function voHeroRnd() { voHero.seed = (voHero.seed * 1664525 + 1013904223) >>> 0; return voHero.seed / 4294967296; }
+function voHeroWhoop() { voHero.ask = vo.t; }
+function voHeroQuiet() {
+  if (vo.off) return "off";
+  if (typeof heActive !== "function" || !heActive()) return "left";
+  if (menuOpen()) return "picker";
+  return document.hidden ? "hidden" : "";
+}
+function voHeroFrame() {
+  const H = voHero, V = TUNE.hero.voice, why = voHeroQuiet(), c = vo.cur;
+  if (c && c.kind === "hero") {
+    if (why) { voCut(why); voDuckSet(); } else if (vo.t >= c.t1 - 1e-9) { vo.cur = null; vo.lastEnd = c.t1; }
+  }
+  if (why) { H.ask = -1e9; return; }
+  if (!H.loading && voCanLoad()) { H.loading = true; for (const f of VO_HERO_FILES) voFetch(f, () => true); }
+  if (vo.t - H.ask > V.late) return;
+  H.ask = -1e9;
+  if (vo.cur || vo.t < H.next || voHeroRnd() > V.odds) return;
+  const from = VO_HERO.filter(id => id !== H.last && vo.bufs[VO_HERO_DIR + id]);
+  if (!from.length) return;   // (none here: silent)
+  const id = from[Math.floor(voHeroRnd() * from.length) % from.length];
+  if (voSay(id, "hero", -1, VO_HERO_DIR + id)) { H.last = id; H.next = vo.t + V.gap; }
+}
+
 // ---- the act ------------------------------------------------------------------------------------------------
-function voAct() { return typeof sh !== "undefined" && sh.m && VO_ACTS[sh.m.key] && sh.m.k ? sh.m : null; }
+function voAct() {
+  if (typeof sh !== "undefined" && sh.m && VO_ACTS[sh.m.key] && sh.m.k) return sh.m;
+  const r = typeof rsqAct === "function" ? rsqAct() : null;   // (v275) a rescue, from its radio call to its end (rescuekit.js)
+  return r && VO_ACTS[r.key] && r.k ? r : null;
+}
 // a row's line (`kind` step or hint): its id, the file's name in the act's folder
 function voLineId(m, i, kind) { const A = VO_ACTS[m.key], s = voPick(A.rows[m.k.rows[i].key], m); return s ? kind + s : null; }
 // why it may not speak now: "" if it may
 function voQuiet(m) {
   if (vo.off) return "off";
   if (m.skipped || m.step === "home" || m.gone) return "left";
-  if (typeof vehKind === "function" && vehKind() !== "shuttle") return "left";
-  if (typeof shActive === "function" && !shActive()) return "left";
+  const kind = VO_ACTS[m.key].kind || "shuttle";
+  if (typeof vehKind === "function" && vehKind() !== kind) return "left";
+  if (kind === "shuttle" && typeof shActive === "function" && !shActive()) return "left";
   if (state.exploding) return "bang";
   if (typeof menuOpen === "function" && menuOpen()) return "picker";
   if (typeof document !== "undefined" && document.hidden) return "hidden";
@@ -559,7 +607,7 @@ function voLoose() {
     const why = voNameQuiet();
     if (why) voStop(why, false);
     else if (vo.t >= c.t1 - 1e-9) { vo.cur = null; vo.lastEnd = c.t1; vo.breathUntil = c.t1 + VO.breath; }
-  } else if (c && c.kind !== "pick" && c.kind !== "tower") voStop("left", false);   // (v269: the tower's are voTowerFrame's)
+  } else if (c && c.kind !== "pick" && c.kind !== "tower" && c.kind !== "hero") voStop("left", false);   // (v269: the tower's are voTowerFrame's)
   if (vo.cur || vo.duck !== 1) voDuckSet();
 }
 
@@ -571,10 +619,10 @@ function voFrame(dt) {
   voPickFrame();
   const m = voAct();
   if (m !== vo.m) { voStop("left", false, true); voBegin(m); }
-  if (!m) { voTowerFrame(); voLoose(); return; }
+  if (!m) { voTowerFrame(); voHeroFrame(); voLoose(); return; }
   const why = voQuiet(m);
   if (why) { if (vo.cur || vo.pend.cheer || vo.pend.celeb1 || vo.pend.celeb2 || vo.digit || vo.duck !== 1) voStop(why, why !== "left" && why !== "off"); return; }
-  const A = VO_ACTS[m.key], k = m.k, row = k.rows[k.i];
+  const A = VO_ACTS[m.key], k = m.k, row = k.rows[k.i];   // (`unrecorded`, v275: voSay drops a line with no file)
   // what he has done since the last frame (a step the harness's staging door wrote done is not his: no cheer)
   for (let i = 0; i < k.done.length; i++) {
     if (!k.done[i] || vo.doneSeen[i]) continue;

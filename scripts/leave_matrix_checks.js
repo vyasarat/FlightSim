@@ -111,6 +111,8 @@ const MODES = [
   { id: "planeParked", kind: "plane",      card: "prop",        say: "the prop parked on the runway (the picker button and the globe)" },
   { id: "planeDemo",   kind: "plane",      card: "prop",        say: "the prop over the demolition, counting" },
   { id: "heli",        kind: "heli",       card: "helicopter",  say: "the helicopter flying" },
+  { id: "heliRescueCall", kind: "heli",    card: "helicopter",  say: "the helicopter, a climber's flare up over the mountain (v275)" },
+  { id: "heliRescueLine", kind: "heli",    card: "helicopter",  say: "the helicopter over the peak, the climber half way up on the line (v275)" },
   { id: "planeTitan",  kind: "plane",      card: "prop",        say: "the prop beside the giant robot, just after a missile hit it (v218)" },
   { id: "heliTitan",   kind: "heli",       card: "helicopter",  say: "the helicopter beside the giant robot, just after a missile hit it (v218)" },
   { id: "planeTitanAttack", kind: "plane",  card: "prop",        say: "the prop flying at the giant robot, its boulder winding up at him -- the mark, the dotted path, the scrap in its hands (v219)" },
@@ -126,6 +128,7 @@ const MODES = [
   { id: "monster",     kind: "monster",    card: "monster",     say: "the monster truck in the arena" },
   { id: "sled",        kind: "sled",       card: "sled",        say: "the rocket sled mid-count" },
   { id: "crane",       kind: "crane",      card: "crane",       say: "the crane mid-count" },
+  { id: "hero",        kind: "hero",       card: "hero",        say: "Captain Kite mid-swing over New York, his line out (v276)" },
   { id: "boat",        kind: "boat",       card: "speedboat",   say: "the speedboat under way (its hull up)" },
   { id: "boatSeat",    kind: "boat",       card: "speedboat",   say: "the speedboat under way, from the helm", exits: SEAT_EXITS },
   { id: "yacht",       kind: "yacht",      card: "yacht",       say: "the yacht under way (her hull up)" },
@@ -175,9 +178,9 @@ const MODES = [
 // each row's OWN voice, which the before-reading must hear (else "no tone after" means nothing); a row with
 // none says why in NO_OWN_TONE
 const OWN_TONE = {
-  plane: "tone:dive", planeDemo: "tone:demo", heli: "engine:heli", planeTitan: "engine:prop", heliTitan: "engine:heli", planeTitanAttack: "engine:prop", heliTitanAttack: "engine:heli", car: "tone:carTyre", carSeat: "tone:carTyre",
+  plane: "tone:dive", planeDemo: "tone:demo", heli: "engine:heli", heliRescueCall: "engine:heli", heliRescueLine: "engine:heli", planeTitan: "engine:prop", heliTitan: "engine:heli", planeTitanAttack: "engine:prop", heliTitanAttack: "engine:heli", car: "tone:carTyre", carSeat: "tone:carTyre",
   cybertruck: "tone:carTyre", corvette: "tone:cvRoar", police: "tone:policeSiren", track: "tone:trkRattle", race: "tone:raceCrowd",
-  monster: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", boat: "tone:boatHull", boatSeat: "tone:boatHull",
+  monster: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", hero: "reentry", boat: "tone:boatHull", boatSeat: "tone:boatHull",
   yacht: "tone:yachtHull", yachtSeat: "tone:yachtHull", rocket: "rocket", rover: "tone:rover", drone: "tone:rover", astro: "tone:fans",
   dad: "engine:jet", shuttlePad: "rocket", shuttleClimb: "rocket",
   shuttleBurn: "rocket", shuttleReentry: "reentry", shuttleGlide: "reentry", shuttleRoll: "reentry",
@@ -258,7 +261,7 @@ const EJECT_FRAME = "Q-19 (new): on the frame he bangs, the eject button is stil
 const KNOWN = {
   "plane/bang:mid/button/ejectBtn": EJECT_FRAME,
   "planeDemo/bang:mid/button/ejectBtn": EJECT_FRAME,
-  "heli/bang:mid/button/ejectBtn": EJECT_FRAME,
+  "heli/bang:mid/button/ejectBtn": EJECT_FRAME, "heliRescueCall/bang:mid/button/ejectBtn": EJECT_FRAME, "heliRescueLine/bang:mid/button/ejectBtn": EJECT_FRAME,
   "planeTitan/bang:mid/button/ejectBtn": EJECT_FRAME,
   "heliTitan/bang:mid/button/ejectBtn": EJECT_FRAME,
   "planeTitanAttack/bang:mid/button/ejectBtn": EJECT_FRAME,
@@ -275,7 +278,7 @@ const KNOWN = {
   "plane/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "planeDemo/bang:mid/tone/engine:prop": HUD7,
   "planeDemo/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
-  "heli/bang:mid/tone/engine:heli": HUD7,
+  "heli/bang:mid/tone/engine:heli": HUD7, "heliRescueCall/bang:mid/tone/engine:heli": HUD7, "heliRescueLine/bang:mid/tone/engine:heli": HUD7,
   "planeTitan/bang:mid/tone/engine:prop": HUD7,
   "planeTitan/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "heliTitan/bang:mid/tone/engine:heli": HUD7,
@@ -284,7 +287,7 @@ const KNOWN = {
   "planeTitanAttack/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "heliTitanAttack/bang:mid/tone/engine:heli": HUD7,
   "heliTitanAttack/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
-  "heli/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
+  "heli/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "heliRescueCall/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "heliRescueLine/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "car/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "cybertruck/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "corvette/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
@@ -331,7 +334,7 @@ const NA_PIN = {
     "astro/bang", "astro/eject", "astro/globe", "astro/own", "astro/race", "boat/globe", "boat/own", "boat/race",
     "car/globe", "car/own", "corvette/globe", "corvette/own", "crane/bang", "crane/eject", "crane/globe", "crane/own",
     "crane/race", "cybertruck/globe", "cybertruck/own", "dad/bang", "dad/eject", "dad/globe", "dad/picker", "dad/race",
-    "drone/bang", "drone/globe", "drone/own", "drone/race", "heli/globe", "heli/own", "heli/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
+    "drone/bang", "drone/globe", "drone/own", "drone/race", "hero/bang", "hero/eject", "hero/globe", "hero/own", "hero/race", "heli/globe", "heli/own", "heli/race", "heliRescueCall/globe", "heliRescueCall/own", "heliRescueCall/race", "heliRescueLine/globe", "heliRescueLine/own", "heliRescueLine/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
     "monster/bang", "monster/globe", "monster/own", "plane/globe", "plane/own", "plane/race", "planeDemo/globe", "planeDemo/own",
     "planeDemo/race", "planeParked/bang", "planeParked/own", "planeParked/race", "planeTitan/globe", "planeTitan/own", "planeTitan/race", "planeTitanAttack/globe", "planeTitanAttack/own", "planeTitanAttack/race", "police/own", "race/bang", "race/eject", "race/globe",
     "race/race", "rocket/globe", "rocket/own", "rocket/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
@@ -363,7 +366,7 @@ const NA_PIN = {
     "sled/bang", "sled/eject", "sled/globe", "sled/own", "sled/race", "track/globe", "track/own", "track/race",
     "yacht/globe", "yacht/own", "yacht/race"],
   landscape: [
-    "astro/eject", "crane/eject", "dad/eject", "dad/picker", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
+    "astro/eject", "crane/eject", "dad/eject", "dad/picker", "hero/eject", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
     "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleSat01Doors/eject", "shuttleSat02Choose/eject", "shuttleSat03Reach/eject", "shuttleSat04Capture/eject", "shuttleSat05Lift/eject", "shuttleSat06Antennas/eject", "shuttleSat07Wings/eject", "shuttleSat08Release/eject", "shuttleSat09Back/eject", "shuttleSat10Count/eject", "shuttleSatLit/eject", "shuttleDockAim/eject", "shuttleDockJoin/eject", "shuttleDockLit/eject", "shuttleDockMod/eject", "shuttleTelWalk/eject", "shuttleTelPic/eject", "shuttleResPlug/eject", "shuttleResFire/eject", "shuttleJetTool/eject", "shuttleJetSun/eject"],
 };
 
@@ -481,7 +484,7 @@ async function install(cfg) {
   // its tap: anywhere, behind the cards too, but not in pieces (voice.js voPickQuiet) -- or (v269) the planes' tower: in
   // a plane, not behind the cards, not in pieces, not in dad mode (voice.js voTowerQuiet)
   const voiceMine = () => vo.cur && vo.cur.kind === "tower" ? vehKind() === "plane" && !menuOpen() && !st.exploding && !dadActive() :
-    vo.cur && vo.cur.kind === "pick" ? !st.exploding : vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
+    vo.cur && vo.cur.kind === "pick" ? !st.exploding : typeof rsqAct === "function" && rsqAct() ? vehKind() === "heli" && !menuOpen() && !st.exploding : vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
     (vo.cur && vo.cur.kind === "name" ? true : !!sh.m && typeof VO_ACTS !== "undefined" && !!VO_ACTS[sh.m.key] && !sh.m.skipped && sh.m.step !== "home");
   function strayTones() {
     const bad = [];
@@ -588,7 +591,7 @@ async function install(cfg) {
     if (!quiet) {
       // (in the cockpit view his own body is not drawn, by design -- vehicle.js updateVehicleModel -- except the three
       // drawn from their own seats: the monster truck, the sled and the crane)
-      if ((state.viewChase || ["monster", "sled", "crane"].includes(k)) && (!vm || !shownObj(vm))) b("his model hidden", `his ${state.vehicleKey} (${k}) hidden`);
+      if ((state.viewChase || ["monster", "sled", "crane", "hero"].includes(k)) && (!vm || !shownObj(vm))) b("his model hidden", `his ${state.vehicleKey} (${k}) hidden`);
       if (k === "rover" && !(rover.mesh && shownObj(rover.mesh))) b("rover hidden", "the rover he drives hidden");
       if (k === "drone" && !(mars.drone && shownObj(mars.drone.g))) b("drone hidden", "the drone he flies hidden");
     }
@@ -654,6 +657,15 @@ async function install(cfg) {
         a.vehicles.forEach((v, i) => { v.tx = saved[i][0]; v.tz = saved[i][1]; v.x = saved[i][2]; v.z = saved[i][3]; }); a.twWelcome = tw;
         if (held || moved) b("apron trucks held", "airport " + a.idx + "'s apron trucks held at home out of the shuttle (in the " + state.vehicleKey + ")");
       }
+    }
+    // (v275) a rescue: any of it (its call, flare, hoops, climber, family, winch, the kit's strip and rings) where none is on
+    if (typeof rsq !== "undefined" && hr.built) {
+      const on = k === "heli" && !menuOpen() && !dadActive() && !eject.active;
+      if (rsq.m && !on) b("rescue left on", "a rescue still on in the " + state.vehicleKey);
+      const V = [["climber", hr.cl], ["tent", hr.tent], ["rainbow", hr.bow], ["winch", hr.kit.g], ["rope", hr.kit.rope], ["hook", hr.kit.hook], ["flare", rsq.flare && rsq.flare.g], ["the lead's arrow", rsqLd.arrow]].concat(hr.folk.map((g, i) => ["person " + i, g]), rsq.hoops ? rsq.hoops.list.map((q, i) => ["hoop " + i, q]) : []);
+      const left = V.filter(q => q[1] && q[1].visible).map(q => q[0]);
+      if (left.length && !(rsq.m || rsq.after)) b("rescue left drawn", "a rescue's things drawn with none on: " + left.join(", "));
+      if (k !== "heli" && hr.mts.some(q => q.visible)) b("rescue mountain left", "the helicopter's mountain drawn in the " + state.vehicleKey);
     }
     // (v218) the giant robot: its edge arrow up where nothing wants it (behind the cards, in the rescue, in dad mode,
     // in something that cannot shoot, or with the robot not up), and any of its solids live where it is not drawn
@@ -726,7 +738,7 @@ async function install(cfg) {
       if (st.exploding) on.push("in pieces");
       if (eject.active) on.push("eject");
       const flags = { race: raceOn(), "toy track": trk.on, police: police.active, dad: dadActive(), station: astroActive(),
-                      rover: roverActive(), drone: marsDroneActive(), sled: srActive(), crane: crActive(), monster: !!(state.vp && state.vp.monster),
+                      rover: roverActive(), drone: marsDroneActive(), sled: srActive(), crane: crActive(), hero: vehKind() === "hero", monster: !!(state.vp && state.vp.monster),
                       heli: heliActive(), boat: !!(state.vp && state.vp.boat), car: vehIsCar() };
       for (const k in flags) if (flags[k]) on.push(k);
       // (only now, after the reading: the demolition a row set off is world state, re-armed so the next row starts the same)
@@ -771,6 +783,12 @@ async function install(cfg) {
       for (let i = 0; i < 60 * 12 && !numUp(); i++) L.update(1 / 60);
     },
     heli() { L.api.setVehicle("helicopter"); L.api.spawnAt(0, 0); step(10); heli.vertical = 1; step(120); heli.vertical = 0; step(30); },
+    // (v275) the climber's rescue: calling; and at its seventh step, the climber hanging on the line, the shot on
+    heliRescueCall() { SETUP.heli(); st.heading = -69 * Math.PI / 180; rsqForce("climber"); step(60); },
+    heliRescueLine() {
+      SETUP.heliRescueCall(); const m = rsq.m; if (!m) return;
+      rsqJoin(m); const p = hrStation(m); hrPut(p.x, p.y, p.z, p.h); mkStageTo(m, m.k, 7); Object.assign(m.s, { doorOn: true, line: 1, off: 0, snap: true, clip: true, lift: 0.5 }); rsqGlide(m, hrStation(m), 0.2, () => { m.on = true; }); step(80);
+    },
     // (v218) beside the giant robot, a missile just into it: up, watching him, staggering
     planeTitan() { L.api.setVehicle("prop"); L.api.teleportAirborne(1200, 0, 320, 0); step(5); titanShot("plane"); },
     heliTitan() { SETUP.heli(); titanShot("heli"); },
@@ -818,6 +836,7 @@ async function install(cfg) {
       for (let i = 0; i < 60 * 3 && !numUp(); i++) L.update(1 / 60);
       step(40);   // into the count: its rumble rises from zero (crane.js:271, x (1 - t/count))
     },
+    hero() { L.api.setVehicle("hero"); L.api.spawnAt(0, 0); closeScreens(); step(10); finger(60 * 5); },
     boat() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
     boatSeat() { SETUP.boat(); L.api.setView(false); step(10, () => L.api.setStick(0, 0)); },
     yacht() { L.api.setVehicle("yacht"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
@@ -949,6 +968,9 @@ async function install(cfg) {
     planeDemo: () => demo.phase === "charging" && numUp(),
     heli: () => air(),
     planeTitan: () => air() && titan.phase === "up" && titan.watching && titan.tnRowHit === 1 && titan.stagger > 0,
+    // (v275) calling, its flare's rescue under way; and the climber half way up on the line, the shot on
+    heliRescueCall: () => air() && !!rsq.m && rsq.m.key === "climber" && rsq.m.call,
+    heliRescueLine: () => air() && !!rsq.m && rsq.m.on && rsq.m.k.rows[rsq.m.k.i].key === "up" && rsq.m.s.lift > 0 && rsq.m.s.lift < 1 && hr.cl.visible && rsqShotOn(),
     heliTitan: () => air() && titan.phase === "up" && titan.watching && titan.tnRowHit === 1 && titan.stagger > 0,
     planeTitanAttack: () => air() && !!titan.atk && titan.atk.on && titan.atk.kind === "boulder" && titan.atk.stage === "wind" && titan.boulder.visible && titan.atkRing.visible,
     heliTitanAttack: () => air() && !!titan.atk && titan.atk.on && titan.atk.kind === "beam" && titan.atk.stage === "wind" && titan.atkGlow.visible && titan.atkRing.visible,
@@ -959,6 +981,7 @@ async function install(cfg) {
     track: () => trk.on && !trk.lift,
     race: () => race.phase === "race",
     monster: () => st.speed > 1,
+    hero: () => vehKind() === "hero" && he.mode !== "stand" && st.speed > 5,
     sled: () => sled.phase === "count" && numUp(), crane: () => cr.phase === "count" && numUp(),
     boat: () => st.speed > 2, boatSeat: () => st.speed > 2 && !state.viewChase && !!boat.helm && shownObj(boat.helm),
     yacht: () => st.speed > 1, yachtSeat: () => st.speed > 1 && !state.viewChase && !!yacht.bridgeG && shownObj(yacht.bridgeG),
@@ -1696,13 +1719,13 @@ const CFG = { HOLD, FROZEN, SETTLE, CLEAN, TONE_OWNER, SOURCE_TONES, DISTANCE_TO
 
 // (v222) each place's rows, in the order it runs them: written out, never read from state.js
 const LEAVE_ORDER = {
-  "vehicle:plane":  ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold",
+  "vehicle:plane":  ["monster", "robot", "hero", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold",
                      "reentry", "reentryRoar", "rocketButtons", "rover", "astro", "recovery", "body"],
-  "vehicle:boat":   ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "tones", "audioHold",
+  "vehicle:boat":   ["monster", "robot", "hero", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "tones", "audioHold",
                      "reentry", "reentryRoar", "rocketButtons", "rover", "astro", "recovery", "body"],
-  "vehicle:rocket": ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold"],
-  "start":          ["audioHold", "race", "demo", "robot", "police", "track", "events", "towerCatch", "carrier", "heli"],
-  "picker":         ["throttle", "keys", "finger", "stick", "pieces", "rover", "astro", "recovery", "heli", "cannon", "horn", "race", "police"],   // (v223: police, Q-21)
+  "vehicle:rocket": ["monster", "robot", "hero", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold"],
+  "start":          ["audioHold", "race", "demo", "robot", "police", "track", "events", "towerCatch", "carrier", "heli", "rescue"],   // (v275: a rescue under way)
+  "picker":         ["throttle", "keys", "finger", "stick", "pieces", "rover", "astro", "recovery", "heli", "rescue", "cannon", "horn", "race", "police"],   // (v223: police, Q-21)
 };
 const LEAVE_ORDER_SAY = {
   "vehicle:plane": "a vehicle change to a plane (applyVehicle: not a boat, not a rocket)", "vehicle:boat": "a vehicle change to a boat",

@@ -566,6 +566,7 @@ function framePicture(dt, tail) {
     updateSky(dt);
     updateFx(dt);
   }
+  if (typeof rsqLate === "function") rsqLate();   // (v275) a rescue's rings and hoops, on the camera this frame is drawn with
 }
 function frameControls(tail) {
   const C = FRAME_TAILS[tail].controls;

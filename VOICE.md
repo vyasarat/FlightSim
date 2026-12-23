@@ -144,6 +144,7 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
 - monster: "Monster truck!"
 - sled: "Rocket sled!"
 - crane: "Big crane!"
+- hero: "Captain Kite!"
 - speedboat: "Speedboat!"
 - yacht: "Big boat!"
 - prop: "Little plane!"
@@ -161,6 +162,24 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
 - moon: "The Moon!"
 - mars: "Mars!"
 - station: "Space station!"
+
+## Captain Kite's whoops (v276; the parent, 2026-12-22: "a younger boy's voice")
+
+- **A boy's voice, his own, for these lines only.** The service's own voices have no boy, so they are the bright young
+  voice of the samples (Jessica, `cgSgspJ2msm6clMCkdW9`) raised to a boy's pitch on this Mac (`voice_record.py --acts
+  hero`, ffmpeg). His card's name stays Brian's.
+- **When:** now and then, at the fast bottom of a swing or a big letting-go: at most one in `TUNE.hero.voice.gap` seconds,
+  and not every time (`odds`). Never the same one twice running.
+- **Never over anything:** a whoop never waits and never cuts; with any line speaking (his card's name), it is not said.
+  It stops with him: the picker, another vehicle, the page hidden (`voHeroFrame`; the leaving matrix).
+- In `cockpit/audio/voice/hero/` (`VO_HERO` in `voice.js`), fetched when he is first picked. Not there: silent.
+- **His name and colours** are each in one place: the `hero` line of `### act picker`, and `TUNE.hero.suit`.
+
+### act hero
+- woohoo: "Woo-hoo!"
+- whee: "Wheee!"
+- herewego: "Here we go!"
+- yippee: "Yippee!"
 
 ## The planes' tower (v269; the parent, 2026-12-13, QUEUE.md 1b)
 
@@ -453,3 +472,35 @@ The map, by each act's row keys (`VO_ACTS[act].cheers` in `cockpit/js/voice.js`;
 - hint18: "Hold your finger down."
 - hint19: "Tap the glow."
 - celebrate: "Good morning, sun! What a ride. You flew it all, pilot. Mission complete!"
+
+## The rescues (v275; the parent, 2026-12-22: "a voice saying what is happening and why")
+
+Mission Control's voice (Brian) tells the rescues of his other vehicles too (`js/rescuekit.js`). The opening is the radio
+call, heard as the flare goes up. The cheers are the shuttle's own files; "so proud" is said once, before the celebration.
+
+Recorded and installed on 2026-12-22 (`python3 scripts/voice_record.py --acts climber`, then
+`node scripts/voice_install.js climber`). A rescue whose lines are not recorded yet plays with its cheers alone.
+
+### act climber
+- open: "Calling the helicopter! A climber is stuck on top of the mountain, and can't get down. Can you help?"
+- step1: "Follow the glowing hoops, up to the mountain."
+- step2: "There's the climber! Fly right over the top, so our rope can reach."
+- step3: "Tap the door to open it, and get the rope ready."
+- step4: "Pull the hook down, nice and slow, all the way to the climber."
+- step5: "The wind blew the hook away. Bring it over to the climber's hands."
+- step6: "Tap the climber to clip on the safety belt, so nobody can fall."
+- step7: "All safe. Now pull the climber up, up, up!"
+- step8: "Tap the door, and let the climber in where it's warm."
+- step9: "The climber's family is waiting. Follow the hoops home!"
+- step10: "See the big green heart? Tap it to land."
+- hint1: "Tap the glowing hoop."
+- hint2: "Tap the ring over the mountain."
+- hint3: "Tap the yellow door."
+- hint4: "Drag your finger down."
+- hint5: "Drag the hook to the climber."
+- hint6: "Tap the climber."
+- hint7: "Drag your finger up."
+- hint8: "Tap the helicopter's door."
+- hint9: "Tap the glowing hoop."
+- hint10: "Tap the green heart."
+- celebrate: "The climber is home, and everybody is so happy! You flew up the mountain and saved the day."

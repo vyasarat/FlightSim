@@ -93,6 +93,14 @@ function buildVehicleModel(key) {
     vehicleModel = vehTagPlayer(g);
     return;
   }
+  if (key === "hero") {
+    // v276: Captain Kite (hero.js), his line, his scarf and the air round him
+    const g = buildHeroModel();
+    g.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.heroFx && !o.isInstancedMesh; });
+    scene.add(g);
+    vehicleModel = vehTagPlayer(g);
+    return;
+  }
   if (key === "crane") {
     // v145: the wrecking-ball crane (crane.js), posed every frame on its lot
     const g = crBuildModel();
@@ -243,11 +251,13 @@ function updateVehicleModel(dt) {
   // v235: the space shuttle poses itself, stack, boosters, flames and doors (shuttle.js)
   if (state.vp.shuttle) { shPoseModel(vehicleModel, dt); return; }
   // (while the camera watches the heavy's boosters home, his rocket waits out of the picture)
-  const chaseVisible = state.viewChase && !state.exploding && !(typeof heavyWatching === "function" && heavyWatching());
+  const chaseVisible = (state.viewChase || (typeof rsqShotOn === "function" && rsqShotOn())) && !state.exploding && !(typeof heavyWatching === "function" && heavyWatching());
   // the monster truck is drawn from its own seat too: he sits over its bonnet and wheels (v143)
   if (state.vp.monster && !state.exploding) { vehicleModel.visible = true; monPoseModel(vehicleModel); return; }
   // the rocket sled too (v144): from the seat on its nose he looks down the white cone at the wall
   if (state.vp.sledRide && !state.exploding) { vehicleModel.visible = true; srPoseModel(vehicleModel); return; }
+  // Captain Kite (v276) has one view, from behind him
+  if (state.vp.hero) { vehicleModel.visible = true; hePoseModel(vehicleModel, dt); return; }
   // and the crane (v145): from the cab he looks along its boom; its cab is not drawn there
   if (state.vp.crane && !state.exploding) { vehicleModel.visible = true; crPoseModel(vehicleModel); return; }
   vehicleModel.visible = chaseVisible;
@@ -390,6 +400,7 @@ function shakeNow() {
 // the shuttle already snap on their own spawn.)
 let camSpawnSeen = -1, camSpawnCut = false;
 function applyCamera(dt) {
+  if (typeof rsqCamera === "function" && rsqCamera(dt)) return;   // (v275) a rescue's shot, eased over the camera below
   const cut = flags.repositioned !== camSpawnSeen;
   camSpawnSeen = flags.repositioned;
   camSpawnCut = cut;
@@ -404,7 +415,7 @@ function applyCamera(dt) {
     camDesired.set(state.x - fx * (H.cameraBack + rope * H.cameraRopeLook), state.y + H.cameraHeight, state.z - fz * (H.cameraBack + rope * H.cameraRopeLook));
     if (cut) camera.position.copy(camDesired); else camera.position.lerp(camDesired, 1 - Math.exp(-H.cameraResponse * dt));
     const yard = twNearYard();
-    const aimY = yard ? Math.min(state.y - rope * H.cameraRopeLook, Math.max(yard.y + 10, state.y - H.cameraGroundLook)) : state.y - rope * H.cameraRopeLook;
+    const aimY = yard ? Math.min(state.y - rope * H.cameraRopeLook, Math.max(yard.y + 10, state.y - H.cameraGroundLook)) : state.y - rope * H.cameraRopeLook + (typeof rsqLookUp === "function" ? rsqLookUp() : 0);
     if (heli.cameraY === null || cut) heli.cameraY = aimY;
     heli.cameraY += (aimY - heli.cameraY) * (1 - Math.exp(-H.cameraAimResponse * dt));
     heli.cameraAhead += ((yard ? 0 : H.cameraLookAhead) - heli.cameraAhead) * (1 - Math.exp(-H.cameraAimResponse * dt));

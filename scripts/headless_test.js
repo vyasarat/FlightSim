@@ -531,8 +531,8 @@ const harnessMain = async () => {
       const visible = [...sv.querySelectorAll(".card:not(.hiddenS)")];
       const hidden = [...sv.querySelectorAll(".card.hiddenS")];
       // Thirteen since v144: the rocket sled's card joined the picker (sledride.js); fourteen since v145,
-      // the wrecking-ball crane's (crane.js); fifteen since v146, the Cybertruck's; sixteen since v159, the Corvette's; seventeen since v235, the space shuttle's -- deliberate counts, not drift.
-      if (visible.length !== 17) return { ok: false, why: "visible=" + visible.length };
+      // the wrecking-ball crane's (crane.js); fifteen since v146, the Cybertruck's; sixteen since v159, the Corvette's; seventeen since v235, the space shuttle's; eighteen since v276, Captain Kite's -- deliberate counts, not drift.
+      if (visible.length !== 18) return { ok: false, why: "visible=" + visible.length };
       const sized = visible.every(c => {
         const r = c.getBoundingClientRect();
         return r.width >= 100 && r.height >= 100;
@@ -542,9 +542,9 @@ const harnessMain = async () => {
       const fromTune = hidden.every(c => window.__lp.TUNE.vehicles[c.dataset.v].hidden === true);
       // nothing is shelved any more: the helicopter came back off the shelf to fight
       // the rig fire. The TUNE.hidden mechanism itself is still exercised below.
-      return { ok: sized && hidden.length === 0 && hiddenGone && fromTune && keys.includes("fighter") && keys.includes("rocket") && keys.includes("helicopter") && keys.includes("car") && keys.includes("speedboat") && keys.includes("yacht") && keys.includes("monster") && keys.includes("heavy") && keys.includes("sled") && keys.includes("crane") && keys.includes("cybertruck") && keys.includes("corvette") && keys.includes("shuttle"), why: keys.join(",") + (hiddenGone ? "" : " HIDDEN CARDS STILL RENDER") };
+      return { ok: sized && hidden.length === 0 && hiddenGone && fromTune && keys.includes("fighter") && keys.includes("rocket") && keys.includes("helicopter") && keys.includes("car") && keys.includes("speedboat") && keys.includes("yacht") && keys.includes("monster") && keys.includes("heavy") && keys.includes("sled") && keys.includes("crane") && keys.includes("hero") && keys.includes("cybertruck") && keys.includes("corvette") && keys.includes("shuttle"), why: keys.join(",") + (hiddenGone ? "" : " HIDDEN CARDS STILL RENDER") };
     });
-    check("vehicles: picker shows all 17 incl the car, the Cybertruck (v146), the Corvette (v159), the space shuttle (v235), monster truck (v141), speedboat, yacht, helicopter, fighter, rocket, booster rocket (v142), rocket sled (v144), crane (v145) and starship; a TUNE.hidden card would not render at all", bootOk.ok, bootOk.why);
+    check("vehicles: picker shows all 18 incl Captain Kite (v276), the car, the Cybertruck (v146), the Corvette (v159), the space shuttle (v235), monster truck (v141), speedboat, yacht, helicopter, fighter, rocket, booster rocket (v142), rocket sled (v144), crane (v145) and starship; a TUNE.hidden card would not render at all", bootOk.ok, bootOk.why);
 
     const combos = await page.evaluate(() => {
       const vs = Object.values(window.__lp.TUNE.vehicles).filter(v => !v.hidden);
@@ -559,8 +559,8 @@ const harnessMain = async () => {
     // the Cybertruck (v146) and still twelve: it drives on the car's own numbers. Sixteen
     // with the Corvette (v159), still twelve, for the same reason. Seventeen with the space shuttle
     // (v235), still twelve: its row carries the rocket's flight numbers (it flies a path, not them).
-    check("vehicles: seventeen available, the Cybertruck and the Corvette on the car's numbers, the space shuttle on the rocket's, car / monster / speedboat / yacht / fighter / rocket / starship / rocket sled / crane distinct, the airliners share stats and the booster rocket flies as the rocket",
-      combos.n === 17 && combos.uniq === 12, `n=${combos.n} uniq=${combos.uniq}`);
+    check("vehicles: eighteen available, Captain Kite (v276) on his own numbers, the Cybertruck and the Corvette on the car's numbers, the space shuttle on the rocket's, car / monster / speedboat / yacht / fighter / rocket / starship / rocket sled / crane distinct, the airliners share stats and the booster rocket flies as the rocket",
+      combos.n === 18 && combos.uniq === 13, `n=${combos.n} uniq=${combos.uniq}`);
 
     await page.evaluate(() => {
       document.getElementById("screenDir").classList.add("hiddenS");
@@ -6225,6 +6225,7 @@ const harnessMain = async () => {
     ["./shuttle_dock_checks", { newPage, check }],    // v237: its second mission, the dock; v240: rebuilt as the twelve-step act (DA1-DA23, the DK checks kept or re-pointed)
     ["./shuttle_tele_checks", { newPage, check }],    // v241: its third mission, the telescope on a spacewalk (TE1-TE14)
     ["./shuttle_rescue_checks", { newPage, check }],  // v242: its fourth mission, rescue the tumbling satellite (RS1-RS17)
+    ["./heli_rescue_checks", { newPage, check, beat }],  // v275: the helicopter's mountain rescue -- the call, the ten steps by touch, hands off, away and a bang at each step (HR1-HR9)
     ["./shuttle_ride_checks", { newPage, check }],  // v243: its fifth mission, the free jetpack ride (JR1-JR19)
     ["./touch_reach_checks", { newPage, check, beat }],  // v244: everything he must touch on the screen and clear, every step of every act (TR1-TR3)
     ["./drag_shape_checks", { newPage, check, beat }],   // v252: every drag-a-thing-into-its-shape step -- the thing and its shape seen, the shape the thing's own outline at its size and turn (DS1-DS4)
@@ -6244,6 +6245,7 @@ const harnessMain = async () => {
     ["./sledride_checks", { newPage, check }],
     // v145: the wrecking-ball crane -- portrait, a whole go in each camera view, the drag that turns it
     ["./crane_checks", { newPage, check }],
+    ["./hero_checks", { newPage, check, beat }],   // v276: Captain Kite, the swinging hero -- held, scribbled and let go; never a bang, never in a building, always seen (K1-K11)
     ["./cybertruck_checks", { newPage, check }],   // v146: the Cybertruck, a second body on the car
     ["./corvette_checks", { newPage, check }],     // v159: the Corvette, a third, and its rocket booster
     ["./race_checks", { newPage, check }],         // v164: the race -- his idea; the one place he can lose

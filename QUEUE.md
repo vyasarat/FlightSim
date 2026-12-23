@@ -87,13 +87,40 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    - **The voice on the big flight**, once it ships (the acts' lines are reused).
    - **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
      parent places them (ask then).
-4. **PARKED: rescues with his other vehicles** (the parent, 2026-12-12). Don't start until the
-   parent says how the shuttle's satellite rescue (v242) went with him. Same act format: about
-   2 minutes, about ten brisk steps, a big payoff, nobody ever hurt.
-   - The helicopter winches a climber off a peak, or lifts a broken-down car.
-   - The speedboat tows a drifting ship off the rocks.
-   - The monster truck pulls a stuck bus out of the mud.
-   - The rocket fetches a stranded astronaut from the Moon.
+3b. **Things for the hero to do** (Captain Kite, v276; the parent, 2026-12-22): after the parent has watched him swing. Not
+   before: v276 is only the swinging. (A new name or colours for him: VOICE.md's `### act picker` `hero` line, `TUNE.hero.suit`.)
+   - From the law review of v276, for later: his map of the city is built once a page and never again (a box that has gone is an
+     unseen wall to him, one that comes later he swings through), and it does not ask `isSolidHidden`; before New York's model
+     has loaded he would stand on buildings not drawn yet; a few numbers left in `hero.js` (heLegTo, heHome, heShoot, heLegFly,
+     heZipFly) belong in `TUNE.hero`; dad mode in and out from him is not in `hero_checks`.
+4. **Rescues with his other vehicles** (the parent, 2026-12-22, unparked; in this order). About 2 minutes, ten brisk
+   steps, a big payoff, a voice saying what and why, nobody ever hurt. Found by playing: a flare and a radio call.
+   - ~~The helicopter winches a climber off a peak~~: v275 (`helirescue.js` on `rescuekit.js`).
+     - **Its spoken lines are not recorded** (the key was not set where it was built): VOICE.md "The rescues" has the
+       script and the two commands. Until then it plays with its cheers and no story.
+     - Looks, left for later: in portrait in California the flare can start half behind the left-hand buttons (its ring
+       is always clear of them); over New York's mountain the helicopter's near side is in shade.
+     - From its review: a hoop tapped after drifting flies him straight there and can head into a tower's side (warned);
+       the missile button goes at the call, not at the join; skin tones and positions in `helirescue.js` are literals;
+       the hook's own ring is small beside the climber's (`MK.cue.handle`, shared with the acts). Not checked: joining
+       with a toy on the magnet; turning the iPad round at the station. (An eject mid-rescue is: the leaving matrix.)
+     - **The helicopter's alarm comes late under a scribbling finger** (found 2026-12-23, in v274 too, no rescue needed): re-aimed several times a second close to a wall, he can meet its side with under 0.5 s of alarm, or none (v274: 4 of 9 bangs in 18 two-minute wild runs). An idea: slow it near a wall when the aim has just changed. Flight feel is tuned with him: ask first.
+     - A competent hand does it in just over a minute; if he wants it "longer!", add steps, not longer pulls.
+   - **Next: the speedboat** tows a drifting ship off the rocks. **Then the monster truck** pulls a stuck bus out of the
+     mud. Each is a new def for `rescuekit.js` (its header lists the fields): the kit gives them the call and flare, the
+     join, quiet end and re-arm, the way of hoops, the glide on to a spot and the hold there, the side-on shot, whose the
+     finger is, every way out, people that wave, and the voice. Each needs its own go / steered / still / put for its
+     vehicle (the kit has no steering of its own), its touch let through in input.js where the drag drives it, and a
+     `VO_ACTS` row with `kind`.
+   - Later: the rocket fetches a stranded astronaut from the Moon.
+
+4b. **Open and tap straight away** (the parent, 2026-12-23; nightly PT1 on v274: a first tap waited 12 s): the race
+   tracks, London and the streets are built in one go as the game opens. Build each when first needed, or in small
+   pieces. Ships straight after v276, before the truck and boat rescues.
+
+4c. **Dad mode leaks graphics memory on every visit** (DAD-2; the parent, 2026-12-23: behind the rescues). All six
+   missions (Canyon Strike 258, Doolittle 125, Dambusters 98, X-1 41.5, Apollo 18, Hudson 15; limit 8). Fix the leak in
+   `dadmode.js`, then add `"DAD-2"` to `FIXED` in `scripts/audit_dad_checks.js` so the check counts.
 
 ## Process (small; next to whatever is in flight)
 

@@ -336,7 +336,7 @@ function mkGhostDraw(gh, t) {
 function mkDraw(m, k, t) {
   const N = mkNodes();
   if (!k || k.fin) { mkHide(); return; }
-  mkStripShow(k, m);
+  if (!m.noStrip) mkStripShow(k, m);   // (v275) a rescue that is only calling shows its ring, not its strip
   if (N.layer && !mk.layerOn) { N.layer.classList.remove("mkHidden"); mk.layerOn = true; }
   const row = k.rows[k.i];
   // (v244 r2) `m.kitWait`: the act's camera is still coming -- nothing of the step drawn yet
