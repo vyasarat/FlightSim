@@ -366,7 +366,8 @@ module.exports = async function sledRideChecks({ newPage, check }) {
   try {
     await page.click("#menuBtn", { timeout: 5000 });
     await page.click('.vehCard[data-v="car"]', { timeout: 5000 });
-    await page.click('[data-d="0"]', { timeout: 5000 });
+    // (v253) a one-place vehicle has no place screen: he starts at once. Tap a place card only when one is shown.
+    if (await page.isVisible('[data-d="0"]')) await page.click('[data-d="0"]', { timeout: 5000 });
     tapped = true;
   } catch (e) { tapped = String(e && e.message || e).slice(0, 160); }
   const leave = await page.evaluate(() => {
@@ -465,7 +466,8 @@ module.exports = async function sledRideChecks({ newPage, check }) {
       relaunch.hasCard = !!(await p1.$('.vehCard[data-v="sled"]'));
       if (relaunch.hasCard) {
         await p1.click('.vehCard[data-v="sled"]', { timeout: 10000 });
-        await p1.click('[data-d="0"]', { timeout: 10000 });
+        // (v253) a one-place vehicle has no place screen: he starts at once. Tap a place card only when one is shown.
+        if (await p1.isVisible('[data-d="0"]')) await p1.click('[data-d="0"]', { timeout: 10000 });
         await p1.evaluate(() => { window.__lp.noRender = true; for (let i = 0; i < 10; i++) window.__lp.update(1 / 60); });
         const p2 = await ctx.newPage();
         await p2.addInitScript(stub);

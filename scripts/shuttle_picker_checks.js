@@ -31,7 +31,10 @@
 // v237's plane direction screen and rocket destination screen, outerHTML (shown), sha-256's first 16 hex
 // (evidence/v238/dirdom-v237.txt, read on v237 = de8d53f)
 const V237_DIR = "fb715a42d0fa4f73", V237_DEST = "56f06eecbe96fcdb";
-const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock" || k === "telescope" || k === "rescue" || k === "jetride" || k === "big";   // (v241: the telescope; v242: the rescue; v243: the jetpack ride; v244, EDITED: the big flight's card)
+// (v253) the direction screen became the place screen (New York, the Golden Gate, Big Ben: vehicles.js VEHICLE_PLACES), its
+// outerHTML read the same way after the same taps
+const V253_DIR = "758b42d2566c99d0";   // (v253 review: the New York card in colour)
+const SHM_KEYS_OK = (k) => k === "satellite" || k === "dock" || k === "telescope" || k === "rescue" || k === "jetride" || k === "big";   // (v241: the telescope; v242: the rescue; v243: the jetpack ride; the big flight's card)
 
 function spInstall() {
   const L = window.__lp;
@@ -445,7 +448,7 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
       out.length === 2 && out.every(r => r.opened.join() === "screenMission" && r.r.menu && r.r.counts === 0 && r.r.rep === 0 && r.r.spawns === 0 && r.r.key === "shuttle"), JSON.stringify(out.map(r => r.r)));
     check("shuttle picker SP5 (round 2: no way back -- the mission screen is left as the direction screen is): on both, landscape and portrait, the only controls inside are its cards, and what else a finger can reach over it (a 12 x 12 grid) is exactly what it reaches over the direction screen; opened by MISTAKE the answer is the plane's -- a card (he is on the pad, the screens down), then the menu button, and he is on the vehicles",
       out.length === 2 && out.every(r => { const a = r.after; return a.mTouch.inside.length >= 2 && a.mTouch.inside.every(c => /missionCard/.test(c)) && JSON.stringify(a.mTouch.other.slice().sort()) === JSON.stringify(a.dTouch.other.slice().sort()) &&
-        a.dTouch.inside.length === 2 && a.dTouch.inside.every(c => /dirCard/.test(c)) &&
+        a.dTouch.inside.length === 3 && a.dTouch.inside.every(c => /dirCard/.test(c)) &&   // (v253) the plane's place screen: New York, California, London
         a.mistake.screens.length === 0 && a.mistake.key === "shuttle" && a.mistake.phase === "pad" && a.mistake.menu.join() === "screenVehicle" &&
         a.dMistake.screens.length === 0 && a.dMistake.key === "prop" && a.dMistake.menu.join() === "screenVehicle"; }), JSON.stringify(out.map(r => ({ vp: r.vp, after: r.after }))));
     check("shuttle picker SP5 (A5): every path that puts the card screens away puts the mission screen away -- skipScreens, the picker button (openPicker), dad mode's way in and out, the relaunch's restore",
@@ -540,7 +543,7 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
         if (c.classList.contains("hiddenS")) continue;
         H.toVehicles(); localStorage.removeItem("lp.start");
         tap(c); H.step(1);
-        per.push({ v: c.dataset.v, screens: H.screens() });
+        per.push({ v: c.dataset.v, screens: H.screens(), places: typeof vehPlaces === "function" ? vehPlaces(c.dataset.v).length : 2, rocket: !!TUNE.vehicles[c.dataset.v].rocket });
       }
       H.toVehicles(); tap(document.querySelector('.vehCard[data-v="prop"]'));
       const dir = await hash(document.getElementById("screenDir").outerHTML);
@@ -551,10 +554,11 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
       return { per, dir, dest };
     });
     console.log("PICKER OTHER SCREENS\n  " + JSON.stringify(r));
-    check("shuttle picker SP8: the shuttle's card opens the mission screen and never the direction screen; every other vehicle's card still opens the direction screen (and nothing else)",
-      r.per.length > 10 && r.per.every(p => p.v === "shuttle" ? p.screens.join() === "screenMission" : p.screens.join() === "screenDir"), JSON.stringify(r.per));
-    check("shuttle picker SP8: after a visit to the mission screen on the same page, the plane's direction screen is v237's byte-for-byte (" + V237_DIR + ") and the rocket's destination screen too (" + V237_DEST + ")",
-      r.dir === V237_DIR && r.dest === V237_DEST, JSON.stringify({ dir: r.dir, dest: r.dest }));
+    // (v253) the direction screen is the place screen: a vehicle with one place has none (a rocket goes on to its destinations)
+    check("shuttle picker SP8: the shuttle's card opens the mission screen and never the place screen; every other vehicle's card opens the place screen (and nothing else) -- or, with one place (v253), no screen (a rocket: its destinations)",
+      r.per.length > 10 && r.per.every(p => p.v === "shuttle" ? p.screens.join() === "screenMission" : p.places >= 2 ? p.screens.join() === "screenDir" : p.screens.join() === (p.rocket ? "screenDest" : "")), JSON.stringify(r.per));
+    check("shuttle picker SP8: after a visit to the mission screen on the same page, the plane's place screen is v253's byte-for-byte (" + V253_DIR + ") and the rocket's destination screen v237's (" + V237_DEST + ")",
+      r.dir === V253_DIR && r.dest === V237_DEST, JSON.stringify({ dir: r.dir, dest: r.dest }));
     beat("SP8");
   });
 
@@ -613,16 +617,21 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
           // (v243, EDITED: the jetpack ride, a fifth act on the kit -- its payoff reached by its own staging door,
           // shmJetStage, at its last step: one tap on the glint at the Earth's edge, put down on its target and lifted)
           shmJetStage(shmJetRows.length); for (let i = 0; i < 60; i++) L.update(1 / 60);
+          // (v266) the tap is put down once the glint is IN THE PICTURE (the act's camera brings it there): put down on a
+          // point three screens off the edge, as this row was, the tap only landed while that point held still to a pixel
+          let onAt = -1; for (let i = 0; i < 60 * 20; i++) { const q = shmJetRows[shmJetRows.length - 1].targets(sh.m)[0]; if (q && !q.off && q.x > 20 && q.x < innerWidth - 20 && q.y > 20 && q.y < innerHeight - 20) { onAt = i; break; } L.update(1 / 60); }
           const t = shmJetRows[shmJetRows.length - 1].targets(sh.m)[0]; L.state.startX = t.x; L.state.startY = t.y; L.api.setTouch(t.x / innerWidth * 2 - 1, 1 - t.y / innerHeight * 2);
+          window.__spDbg = { onAt, t: [Math.round(t.x), Math.round(t.y), !!t.off, +(t.r || 0).toFixed(1)], far: shmCamFar(sh.m, SHJ.cam.settle), doors: shmJetDoors(sh.m), step: sh.m.step, sunBase: !!sh.m.sunBase, cam: [camera.near, camera.far], w: shmJetSunW(sh.m, SHJ.sunrise.glintEl, SHJ.sunrise.dist, new THREE.Vector3()).toArray().map(Math.round), cp: camera.position.toArray().map(Math.round), cd: camera.getWorldDirection(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), shP: sh.P.toArray().map(Math.round), delta: +sh.m.sunBase.delta.toFixed(3), dir: sh.m.sunBase.dir.toArray().map(v => +v.toFixed(2)), bcam: sh.m.sunBase.cam.toArray().map(Math.round), earth: sh.built.earth.position.toArray().map(Math.round), es: sh.built.earth.scale.x, fov: camera.fov, asp: +camera.aspect.toFixed(2), isNew: LOOK.isNew, phase: typeof lookState !== "undefined" ? lookState.phase : null, fe: L.frameErrors || 0 };
           for (let i = 0; i < 3; i++) L.update(1 / 60); L.api.clearStick();
-          for (let i = 0; i < 60 * 6 && !sh.m.given; i++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60);
+          let w8 = 0; for (; w8 < 60 * 20 && !sh.m.given; w8++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60);
+          window.__spDbg.waited = w8; window.__spDbg.given = !!sh.m.given; window.__spDbg.step2 = sh.m.step; window.__spDbg.sun = !!sh.m.sun;
         } else if (c.startsWith("after")) { const p0 = L.flags.shmPayoffs || 0; for (let i = 0; i < 60 * 90 && (L.flags.shmPayoffs || 0) === p0; i++) L.update(1 / 60); for (let i = 0; i < 60; i++) L.update(1 / 60); }
         if (c.startsWith("mid-mission")) { for (let i = 0; i < 60 * 4; i++) { L.api.setStick(-1, 0); L.update(1 / 60); } L.api.clearStick(); }
         if (c.includes("yaw")) { const s = c.includes("+") ? -1 : 1; for (let i = 0; i < 60 * 4; i++) { L.api.setStick(s, 0); L.update(1 / 60); } L.api.clearStick(); }
         const yaw = +sh.look.yaw.toFixed(1), near = H.padNear();
         shHome();
         const idx = sh.w ? sh.w.idx : null, dz = sh.w ? sh.w.dz : null;
-        return { key, c, m, orbit, yaw, near, idx, dz, homes: H.flags().homes - f0.homes };
+        return { key, c, m, orbit, yaw, near, idx, dz, homes: H.flags().homes - f0.homes, dbg: key === "jetride" && c.includes("+70") ? window.__spDbg : undefined };
       }, [key, c]));
     }
     await page.evaluate(() => { window.__lp.api.setVehicle("prop"); window.__lp.api.spawnAt(0, 0); window.__lp.api.skipScreens(); });

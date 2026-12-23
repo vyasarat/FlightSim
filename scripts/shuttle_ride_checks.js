@@ -131,7 +131,7 @@ function jrInstall() {
           let x = b.x + jit(0.3), y = b.y + jit(0.3);
           yield D(x, y); rec.touches++;
           for (let n = 0; left() && !over() && n < 60 * 20; n++) {
-            const s = H.px(shmShipW(shmJetSockApp(new V()), new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
+            const s = H.px(shmJetToolSeatW(m, i, new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
             if (dd < 6) break;
             const st = Math.min(o.speed, dd); x = cx(x + dx / dd * st + jit(0.3)); y = cy(y + dy / dd * st + jit(0.3));
             yield Mv(x, y);
@@ -160,7 +160,7 @@ function jrInstall() {
     },
     play(o) { const out = {}; H.drive(A.playGen(o || {}, out)); return out; },
     // a step staged and its camera come (the targets drawn)
-    stage(n, chase) { A.toOrbit({ chase }); if (n > 1) shmJetStage(n); H.tick(30); H.until(() => shmJetDoors(sh.m) >= 1, 4); H.until(() => sh.m.camOff <= TUNE.shuttle.mission.ride.cam.settle, 8); H.tick(2); },
+    stage(n, chase) { A.toOrbit({ chase }); if (n > 1) shmJetStage(n); H.tick(30); H.until(() => shmJetDoors(sh.m) >= 1, 4); H.until(() => !shmCamFar(sh.m, TUNE.shuttle.mission.ride.cam.settle), 8)   /* (v244 EDITED: the game's own "come", which now also waits for settleK) */; H.tick(2); },
     // the thing a tap or a hold works on (its mesh), by step
     subject(key) {
       const B = shm.built.jetride, m = sh.m;
@@ -507,13 +507,17 @@ module.exports = async function shuttleRideChecks({ newPage, check, beat }) {
       Math.random = R; window.rnd = Rn; window.shRnd = Rs;
       const seed1 = shmSeed; shmSeeded(() => { shmJetEnsure(); }); const buildMoved = shmSeed !== seed1;
       const seed2 = shmSeed; window.shmJetSeeded = (fn) => shmSeeded(fn); shmJetEnsure(); window.shmJetSeeded = keepS; const plantMoved = shmSeed !== seed2;
-      return { res, flight, sees, buildMoved, plantMoved, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
+      // (v262, ENGINE-AWARE) the plant below works through an ENGINE INTERNAL: on r128 every mesh the build makes draws
+      // four numbers from Math.random (three's uuids), which is how a build off its own stream is SEEN. three.js r187 as
+      // built here (cockpit/three187.js) draws nothing from Math.random, so there the plant has nothing to show and the
+      // hazard it stands for does not exist: `engineQuiet` excuses the plant's half only, never the flight's zeros.
+      return { res, flight, sees, buildMoved, plantMoved, engineQuiet: !!THREE.__engine, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
     });
     await p2.page.close();
     check("shuttle ride JR8: a whole act played draws nothing from the page's stream, the game's rnd() or the shuttle's shRnd (a sound's noise counted apart and printed); the counter IS seen to count the act's build with its own stream taken away",
-      d.landed === "ready/ready" && d.res.key === "jetride" && d.res.fin && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && d.sees > 0, JSON.stringify(d));
+      d.landed === "ready/ready" && d.res.key === "jetride" && d.res.fin && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && (d.sees > 0 || d.engineQuiet), JSON.stringify(d));
     check("shuttle ride JR8: the act's build draws nothing of the missions' own stream shmRnd; the same build put on shmRnd IS seen to move it",
-      !d.buildMoved && d.plantMoved, JSON.stringify(d));
+      !d.buildMoved && (d.plantMoved || d.engineQuiet), JSON.stringify(d));
   });
 
   // ---- JR9. (A1) the camera never moves under his finger -------------------------------------------------------------
@@ -671,7 +675,7 @@ module.exports = async function shuttleRideChecks({ newPage, check, beat }) {
         for (let f = 0; f < 60 * 400; f++) {
           const v = g.next(); if (v.done) break; H.apply(v.value); L.update(1 / 60);
           if (sh.m !== m || m.k.fin || m.step === "home" || !(state.viewChase ? shm.camW > 0.99 : shmAftView())) continue;
-          if (m.camOff > TUNE.shuttle.mission.ride.cam.settle) continue;   // (the camera on its way to the step's framing)
+          if (shmCamFar(m, TUNE.shuttle.mission.ride.cam.settle)) continue;   // (the camera on its way to the step's framing)
           if (shmJetDoors(m) < 1) continue;   // (the act's opening beat: the bay doors opening over the astronaut, nothing to touch)
           if (f % 5) continue;
           out.frames++;

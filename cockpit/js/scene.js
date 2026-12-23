@@ -47,6 +47,7 @@ scene.fog = new THREE.Fog(TUNE.skyHorizonColor, TUNE.fogNear, TUNE.fogFar);
 // Near plane 0.6 (nothing renders closer: the HUD is DOM) + logarithmic depth
 // buffer: with 0.05..6000 the depth buffer had no precision at distance, so
 // ground paint, building bases and the water plane z-fought (shimmered).
+// (v248) ?look=new (look.js): no log depth; near/far per phase from TUNE.look, the far sky in its own pass.
 const camera = new THREE.PerspectiveCamera(TUNE.fov, window.innerWidth / window.innerHeight, 0.6, 6000);
 camera.rotation.order = "YXZ";
 scene.add(camera);
@@ -58,9 +59,9 @@ scene.add(camera);
 // the first inspection rig lied about what was on screen.
 const RIG_CAPTURE = typeof location !== "undefined" && /[?&]rig=1/.test(location.search);
 const renderer = new THREE.WebGLRenderer({
-  antialias: true, logarithmicDepthBuffer: true, preserveDrawingBuffer: RIG_CAPTURE,
+  antialias: true, logarithmicDepthBuffer: !LOOK.isNew, preserveDrawingBuffer: RIG_CAPTURE,   // (v248) ?look=new: none (look.js)
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TUNE.maxPixelRatio));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, typeof LOOK !== "undefined" && LOOK.isNew ? TUNE.dusk.pixelRatio : TUNE.maxPixelRatio));
 if (TUNE.light.toneMap.on) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = TUNE.light.toneMap.exposure;
@@ -171,6 +172,7 @@ function shadowRadiusWanted() {
 }
 
 function updateSunRig() {
+  if (LOOK.isNew && lookMatShadow()) return;   // (v259) ?look=new: the box on HIM, sized to him (lookmat.js)
   const S = TUNE.light.shadow;
   const want = shadowRadiusWanted();
   if (Math.abs(want - shadowR) > 0.05) {
@@ -257,6 +259,7 @@ function updateLightMood(dt, weatherW, weatherMood) {
   } else {
     sunDirection(lightMood.elev, null);
   }
+  if (LOOK.isNew) lookLight(dt, env);   // (v251) ?look=new: one lighting rig per time of day (look.js)
 }
 
 // Marking things up. Casters are deliberately few: the vehicle he is flying, the
@@ -478,6 +481,7 @@ scene.add(waterMesh);
 // never reads as one sheet sliding past. Driven in updateWater below.
 let waterClock = 0;
 function updateWater(dt) {
+  if (!LOOK.isNew) lookMatFrame();   // (v259) the sea as his game now shows it (lookmat.js; TUNE.lookMat.live; `?look=old` is the sea before)
   if (!waterMesh.visible) return;
   waterClock += dt;
   const W = TUNE.water;

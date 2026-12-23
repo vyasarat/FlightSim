@@ -314,35 +314,75 @@ document.querySelectorAll(".vehCard").forEach(card => {
   card.addEventListener("pointerup", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 12) { downAt = null; return; }   // that was a scroll
+    if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > TUNE.pickerTap.slopPx) { downAt = null; return; }   // that was a scroll
     downAt = null;
-    applyVehicle(card.dataset.v);
-    try { localStorage.setItem("lp.vehicle", card.dataset.v); } catch (err) {}
-    document.querySelectorAll(".vehCard").forEach(c2 => c2.classList.toggle("sel", c2 === card));
-    el.screenVehicle.classList.add("hiddenS");
-    // (v215) Started in London -- by the globe, or a relaunch that brought London back -- a vehicle that
-    // can start there starts there. The direction screen's two cards are America's (New York,
-    // California): carrying on through it took him out of London. The globe is the way back over the sea.
-    // Started there AND there now: out over the sea or landed in New York (his start moves only after the
-    // celebration), the direction screen as ever.
-    if (typeof ldn !== "undefined" && state.originIdx === ldn.airportIdx && typeof ldNear === "function" && ldNear(state.x, state.z) &&
-        typeof ldCanStart === "function" && ldCanStart()) { ldStart(); return; }
-    // (v238) the space shuttle has no direction: its missions instead -- behind them he is the shuttle applyVehicle'd,
-    // not yet spawned, as behind the direction screen
-    if (state.vp.shuttle) { missionScreenOpen(); return; }
-    el.screenDir.classList.remove("hiddenS");
+    // (v270) before main.js has finished, the tap is the early-tap script's: his choice waits, spinning, and starts the
+    // moment the game can take it (index.html THE EARLY TAP) -- never applied here half-built, to be undone by the restore
+    if (window.__lpTap && !window.__lpTap.ready) return;
+    pickerChoose(card.dataset.v);
   });
 });
+// (v270) what a vehicle card does -- the tap's whole effect, from the card's own pointerup or, for a tap made while the
+// game was still loading, from main.js the moment it is ready (index.html THE EARLY TAP: __lpTap.flush)
+function pickerChoose(key) {
+  const card = document.querySelector('.vehCard[data-v="' + key + '"]');
+  if (!card || card.classList.contains("hiddenS")) return;
+  applyVehicle(card.dataset.v);
+  try { localStorage.setItem("lp.vehicle", card.dataset.v); } catch (err) {}
+  document.querySelectorAll(".vehCard").forEach(c2 => c2.classList.toggle("sel", c2 === card));
+  el.screenVehicle.classList.add("hiddenS");
+  // (v238) the space shuttle has no places: its missions instead -- behind them he is the shuttle applyVehicle'd,
+  // not yet spawned, as behind the place screen
+  if (state.vp.shuttle) missionScreenOpen();
+  else {
+    // (v253) the place screen shows exactly his vehicle's places (vehicles.js VEHICLE_PLACES); with one, there is no
+    // screen: he starts there as if he had tapped its card. (v215's London branch -- a vehicle picked in London
+    // started there with no screen, the screen's two cards being America's -- is gone: London is a card now.)
+    const places = vehPlaces(card.dataset.v);
+    // (a skip is no choice: it leaves the place memory as his last card left it -- vehicles.js placeStored)
+    if (places.length <= 1) placeChoose(places[0] || "ny", true);
+    else placeScreenOpen(places);
+  }
+  // (v255) the vehicle's name, said over whatever the tap did (voice.js voCard: never before it, never waited for); a
+  // one-place vehicle has started already and says only its own name
+  if (typeof voCard === "function") voCard("veh", card.dataset.v);
+}
+if (window.__lpTap) window.__lpTap.choose = pickerChoose;
+// ---------------------------------------------------------------------------
+// (v253) THE PLACE SCREEN -- the second screen, after his vehicle (it was the direction screen, New York or
+// California, for every vehicle alike).
+//
+// WORKING RULES. One picture card per place his vehicle can really start, from vehicles.js VEHICLE_PLACES and nothing
+// else: New York's skyline, the Golden Gate, Big Ben. The cards are index.html's #screenDir .dirCard, one per place
+// (data-place); the ones not his are hidden, so the screen never shows a card that does nothing or leads where he
+// cannot be (and a hidden card's tap is refused all the same). The card of his stored place is lit (placeStored; with
+// none stored, the place he started at), so
+// carrying on is a tap on the lit one. `data-n` is how many are up (index.html: three fit one row both ways up).
+// A card does what the old direction card did: STORE (placeStore: lp.dir / lp.start), SPAWN, the screen down, and a
+// rocket on to its destination screen. Like the direction screen, nothing on it but its cards.
+function placeScreenOpen(places) {
+  // (his stored place; with none stored, the place he started at, if it is one of this vehicle's)
+  const here = placeOfAirport(state.originIdx), lit = placeStored(state.vehicleKey) || (places.includes(here) ? here : null);
+  for (const c of el.screenDir.querySelectorAll(".dirCard")) {
+    c.classList.toggle("hiddenS", !places.includes(c.dataset.place));
+    c.classList.toggle("sel", c.dataset.place === lit);
+  }
+  el.screenDir.dataset.n = String(places.length);
+  el.screenDir.classList.remove("hiddenS");
+}
+function placeChoose(p, skip) {
+  if (skip) placeSpawn(p); else placeStart(p);
+  el.screenDir.classList.add("hiddenS");
+  if (state.vp.rocket) el.screenDest.classList.remove("hiddenS");   // the rocket picks where it is going
+  unlockAudio();
+}
 document.querySelectorAll(".dirCard").forEach(card => {
   card.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const d = parseInt(card.dataset.d, 10) === 1 ? 1 : 0;
-    try { localStorage.setItem("lp.dir", String(d)); localStorage.removeItem("lp.start"); } catch (err) {}
-    spawnForTakeoff(d === 1 ? 1 : 0, d);
-    el.screenDir.classList.add("hiddenS");
-    if (state.vp.rocket) el.screenDest.classList.remove("hiddenS");   // the rocket picks where it is going
-    unlockAudio();
+    if (card.classList.contains("hiddenS") || !vehPlaces().includes(card.dataset.place)) return;   // never his: no start
+    placeChoose(card.dataset.place);
+    if (typeof voCard === "function") voCard("place", card.dataset.place);   // (v255) the place's name, over the start
   });
 });
 // ---------------------------------------------------------------------------
@@ -360,10 +400,14 @@ document.querySelectorAll(".dirCard").forEach(card => {
 // And it SHOWS: for those frames the screen carries `notReady` (index.html: the cards dimmed, not pressing in), set and
 // cleared by the frame count (missionScreenTick, from update()), so a tap that does nothing looks like it does nothing.
 // Nothing is ever locked: every card is there every time.
+// (v247) Its tap is also Mission Control's cue: the mission's name is said as the screen closes (voice.js voName), and the
+// names are decoded as the screen opens (voLoadNames). (v255) The name cuts the shuttle card's own line ("Space
+// shuttle!"), the newest tap winning, as every picker card's line does (voice.js voCard).
 let missionScreenAt = -Infinity, missionReadyShown = true;
 function missionScreenReady() { return frameCount - missionScreenAt >= TUNE.shuttle.mission.picker.freshFrames; }
 function missionScreenOpen() {
   shmCards();   // (his choice lit)
+  if (typeof voLoadNames === "function") voLoadNames();   // (v247) the names decoded now, so his tap never misses one
   missionScreenAt = frameCount;
   missionReadyShown = false;
   el.screenMission.classList.add("notReady");
@@ -386,6 +430,8 @@ el.screenMission.addEventListener("pointerdown", (e) => {
   try { localStorage.removeItem("lp.start"); } catch (err) {}
   spawnAtAirport(shmPadAirport());
   el.screenMission.classList.add("hiddenS");
+  // (v247) Mission Control says the mission's name at the tap that closed the screen (voice.js; the launch never waits)
+  if (typeof voName === "function") voName(card.dataset.m);
 });
 document.querySelectorAll(".destCard").forEach(card => {
   card.addEventListener("pointerdown", (e) => {
@@ -397,6 +443,7 @@ document.querySelectorAll(".destCard").forEach(card => {
     eventsOnDest();   // the draw was made before he chose: redraw against where he is going
     el.screenDest.classList.add("hiddenS");
     unlockAudio();
+    if (typeof voCard === "function") voCard("dest", card.dataset.dest);   // (v255) where he is going, said over it
   });
 });
 
@@ -631,7 +678,7 @@ function resize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TUNE.maxPixelRatio));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, typeof LOOK !== "undefined" && LOOK.isNew ? TUNE.dusk.pixelRatio : TUNE.maxPixelRatio));
   resizeFx();
 }
 
@@ -672,7 +719,11 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   // the podium all reloaded under him. Off the picker it waits for the next time it opens.
   let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (hadController) { if (menuOpen()) location.reload(); else swReloadWanted = true; }
+    // (v270) never reloaded at once, not even on the picker: the first launch after a release installs the new worker
+    // while he is looking at the vehicles, and reloading then threw away the tap he had just made (the place screen is a
+    // menu too) and put the picker back up to load again -- "he taps and nothing happens". The new code waits for the
+    // next time the picker is opened by its button (the reload there is his own tap's answer) or the next launch.
+    if (hadController) swReloadWanted = true;
     hadController = true;
   });
 }

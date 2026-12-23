@@ -36,21 +36,38 @@ const fs = require("fs"), path = require("path"), http = require("http"), { spaw
 // and are not here); what SPEED changed since from each module alone, x1.1 for a shard's load: the shuttle's six
 // (shuttle_checks.js holds them all), titan and the track (their noisy fingers in the page), leave_matrix (pages reused),
 // noisy_drive (unpaced). Before, 39 of 70 rows were out by more than x1.6 (titan 9.5 for 20, leave_matrix 5 for 12.3).
+// (v267) RE-MEASURED from the last whole night (2026-12-15, v265: evidence/harness-times.json, minutes in a shard under
+// six workers); dusk_checks, new since, set from v266's night (its every-street drive now one in 4). v266's night, the
+// first with the dusk on, claimed shuttle_rescue (41 min), shuttle_ride (32), shuttle_tele (18), touch_reach (15) and
+// dusk_checks LAST, costed 1.0 for not being here: they ran one after another on the last shard alone.
 const COST = {
-  "shuttle_apron_checks": 13.5, "titan_checks": 13.4, "race_track_checks": 13.2, "shuttle_field_checks": 11.8,
-  "shuttle_round2_checks": 10.2, "shuttle_home_checks": 10.0, "corner_cam_checks": 9.4, "shuttle_noisy_checks": 8.4,
-  "leave_matrix_checks": 8.3, "city_checks": 8.0, "solidity_checks": 7.1, "fireworksbarge_checks": 6.3,
-  "race_checks": 5.0, "track_checks": 4.7, "road_checks": 3.9, "cleanup_checks": 3.8, "frame_budget_checks": 3.6,
-  "heli_control_checks": 2.6, "robot_play_checks": 2.6, "workshop_play_checks": 2.5, "garden_play_checks": 2.4,
-  "toyworld_checks": 2.3, "race_event_checks": 2.2, "corvette_checks": 2.2, "shuttle_checks": 2.1, "shuttle_mission_checks": 6.0, "shuttle_sat_checks": 10.5, "shuttle_dock_checks": 13.0, "shuttle_picker_checks": 7.0,
-  "heli_play_checks": 2.1, "event_pool_checks": 1.9, "payoff_size_checks": 1.8, "london_thames_checks": 1.7,
-  "dadmissions_checks": 1.6, "engine_sound_checks": 1.6, "audit_dad_checks": 1.3, "dadmode_checks": 1.2,
-  "london_checks": 1.2, "lights_police_checks": 1.1, "london_race_checks": 1.0,
+  "shuttle_sat_checks": 56.3, "dusk_checks": 45, "leave_matrix_checks": 51, "race_track_checks": 41.9,
+  "shuttle_rescue_checks": 40.9, "shuttle_dock_checks": 33.8, "shuttle_ride_checks": 32.4, "titan_checks": 29.6,
+  "shuttle_round2_checks": 27.1, "shuttle_home_checks": 25.5, "shuttle_apron_checks": 24.1, "city_checks": 23.7,
+  "picker_checks": 22.3, "shuttle_mission_checks": 21.3, "corner_cam_checks": 21.2, "bench_checks": 20.9,
+  "race_checks": 20.5, "solidity_checks": 19.7, "shuttle_noisy_checks": 19.4, "shuttle_field_checks": 18.2,
+  "fireworksbarge_checks": 17.9, "shuttle_tele_checks": 17.8, "lookcity_checks": 16.8, "track_checks": 15.1,
+  "touch_reach_checks": 15.1, "event_pool_checks": 15, "race_event_checks": 14.4, "road_checks": 13.5,
+  "lookmat_checks": 11.2, "look_checks": 10.2, "frame_budget_checks": 9.5, "speed_horn_checks": 7.2,
+  "shuttle_picker_checks": 6.9, "corvette_checks": 6.2, "toyworld_checks": 5.3, "dadmissions_checks": 5.2,
+  "shuttle_checks": 4.9, "cleanup_checks": 4.9, "race_item_checks": 4.8, "engine_sound_checks": 4.4,
+  "voice_checks": 4.3, "heli_control_checks": 4, "payoff_size_checks": 3.8, "robot_play_checks": 3.4,
+  "garden_play_checks": 3.3, "dadmode_checks": 3.3, "london_thames_checks": 3.3, "hardening_checks": 3.2,
+  "audit_flight_checks": 3, "lights_police_checks": 2.9, "workshop_play_checks": 2.9, "audit_dad_checks": 2.9,
+  "slot_checks": 2.8, "heli_play_checks": 2.7, "london_drive_checks": 2.7, "london_checks": 2.6, "sea_checks": 2.5,
+  "noisy_drive": 2.5, "audit_space_checks": 2.5, "monster_checks": 2.2, "heli_land_checks": 2.2, "yacht_checks": 2,
+  "audit_race_checks": 1.8,
+  "drag_shape_checks": 1.8, "london_race_checks": 1.7, "audit_london_checks": 1.6, "crane_checks": 1.6,
+  "audit_harness_checks": 1.4, "audit_cars_checks": 1.3, "visual_checks": 1.2,
+  "boat_checks": 1.2, "audit_hud_checks": 1.2, "cybertruck_checks": 0.9, "workshop_offline_check": 0.7,
+  "sledride_checks": 0.7, "vehicle_contract_checks": 0.6, "heavy_checks": 0.6, "car_feel_checks": 0.6,
+  "robot_checks": 0.5, "eject_framing_checks": 0.4, "lock_checks": 0.4, "toyfinish_checks": 0.2,
+  "aircraft_orientation_checks": 0.2, "workshop_checks": 0.1, "state_semantics_checks": 0.1,
 };
 const DEFAULT = 1.0;
 // (v194) launchsite_checks and monstertruck_checks render frame after frame: 38 s and 2 min alone, 12-17 and 9 min
 // beside three busy shards -- in v194's runs past the 20-minute stall line between two checks. Alone, at the end.
-const SOLO = ["events_perf_checks", "launchsite_checks", "monstertruck_checks", "rocketsled_checks"];   // the whole module, alone (v195: the rocket sled's smash-on-screen check at every viewport, 7-18 min in a shard, crossed the line too)
+const SOLO = ["events_perf_checks", "picker_tap_checks", "launchsite_checks", "monstertruck_checks", "rocketsled_checks"];   // the whole module, alone (v195: the rocket sled's smash-on-screen check at every viewport, 7-18 min in a shard, crossed the line too)
 const PERF_PARTS = ["boat_checks", "sea_checks", "yacht_checks", "dadmode_checks"];   // their timing part, alone
 const BASE_PORT = 8177;
 
@@ -149,6 +166,8 @@ async function orchestrate(file, shards) {
 const SWITCHES = {
   HARNESS_ONLY: { weak: true, why: "a subset of the modules" },
   HARNESS_TIER: { weak: v => v === "fast", why: "=fast: the fast tier (gate.js --run's), which leaves slow groups to the nightly" },
+  HARNESS_ENGINE: { weak: true, why: "=187: every page on three.js r187 (cockpit/three187.js) through the page's engine switch, not the engine the game ships on" },
+  HARNESS_STREAM: { weak: true, why: "=game: the engine's own draws served from a second generator (run_module.js), so r128 deals the game the numbers r187 does" },
   HARNESS_GL_FORCE: { weak: true, why: "puts the pixel and timing modules on the GPU" },
   HARNESS_CHROME_EXTRA: { weak: true, why: "unproved Chrome flags" },
   SHM_ONLY: { weak: true, why: "runs a subset of shuttle_mission_checks' sections" },
@@ -180,6 +199,38 @@ function switchesSet(env = process.env) {
     .map(([k, d]) => ({ k, v: env[k], weak: typeof d.weak === "function" ? d.weak(env[k]) : d.weak, why: d.why }));
 }
 const switchesLine = set => set.map(x => `${x.k}=${x.v}${x.weak ? " (WEAKENING: " + x.why + ")" : ""}`).join(", ");
+
+// THE STALL WATCHDOG'S RULE (v261), as a function so a test can drive it (headless_test.js asks it once a minute).
+// Two lines, each a named number:
+//   STALL_MIN           no SIGN OF LIFE for this long is a hang. A sign of life is a finished check, a module's BEAT,
+//                       or a call into the page that came back (page.evaluate: the harness wraps it on every page it
+//                       boots). A check and a BEAT always counted; the page call is new: on 2026-12-14 the machine ran
+//                       three times slower than usual and four shards were stopped as "stalled" while their sweeps
+//                       were working -- shuttle_apron's and shuttle_field's third airport (12 minutes between two
+//                       BEATs on a quiet machine, so over 30 that night), titan's real route, leave_matrix's chase
+//                       rows -- and shuttle_apron, shuttle_field, titan and leave_matrix never finished. Each of
+//                       those works through hundreds of page calls, every one of which came back.
+//   MODULE_CEILING_MIN  a module still running this long after it started is stopped whatever it says: one that
+//                       beats, or polls its page, for ever must still die. (The dearest module, shuttle_apron, is 25
+//                       minutes in a shard on a quiet night; three times that is 75.)
+//   INLINE_CEILING_MIN  the inline checks (headless_test.js's own, before the modules: shard 0's) are stopped this long
+//                       after they began, whatever they say, as a module is. (The whole serial harness, inline checks
+//                       and every module, is about an hour on a quiet night; the inline checks are a part of it.)
+// It returns null (alive) or the line to print, which always starts `HARNESS STALLED` (the verdict reads that).
+// (v267) MODULE_CEILING_MIN 90 -> 150: shuttle_sat_checks was 56 min in a shard on v265's night and is dearer at the
+// dusk (each drawn frame up to half again); v266's night stopped it at 90 while it was still beating (SAT10 of 22).
+// A page still simulating frames is now a sign of life too (headless_test.js bootPage, PAGE_ALIVE).
+const STALL_MIN = 20, MODULE_CEILING_MIN = 150, INLINE_CEILING_MIN = 120;
+function stallVerdict({ now, lastSignAt, mod, modStartAt, inlineStartAt, lastCheck }) {
+  const last = lastCheck || "(none)";
+  if (now - lastSignAt >= STALL_MIN * 60000)
+    return `HARNESS STALLED: no sign of life (a check, a BEAT, a page call that came back) for ${STALL_MIN} minutes${mod ? " in " + mod : ""}; the last check was: ${last}`;
+  if (mod && modStartAt != null && now - modStartAt >= MODULE_CEILING_MIN * 60000)
+    return `HARNESS STALLED: ${mod} has run past its ceiling of ${MODULE_CEILING_MIN} minutes (still showing signs of life: stopped all the same); the last check was: ${last}`;
+  if (inlineStartAt != null && now - inlineStartAt >= INLINE_CEILING_MIN * 60000)
+    return `HARNESS STALLED: the inline checks have run past their ceiling of ${INLINE_CEILING_MIN} minutes (still showing signs of life: stopped all the same); the last check was: ${last}`;
+  return null;
+}
 
 // A MODULE THAT THROWS (A1). Every module, in every way one runs -- serial, a shard, the solo
 // phase, run_module.js -- runs through here: a throw out of it is ONE failed check,
@@ -254,6 +305,42 @@ function selftest() {
   run("a module run twice is red", r => { r.jsons[1] = done(1, ["b_checks", "a_checks"]); }, "red");
   run("a solo phase missing a timing part is red", r => { r.jsons[2] = done(2, soloMods.slice(1)); }, "red");
   run("a stalled shard is red", r => { r.texts[0] += "HARNESS STALLED: no check for 20 minutes\n"; }, "red");
+  // (v261) the watchdog's rule: what is alive, what is stalled, what is past its ceiling
+  const M = 60000;
+  const sv = (label, a, want) => {
+    const line = stallVerdict(a);
+    cases.push({ label, ok: want === "alive" ? line === null : !!line && line.startsWith("HARNESS STALLED") && want.test(line), code: line ? 3 : 0, problems: line ? [line] : [] });
+  };
+  sv("a slow sweep 60 minutes into its module whose last sign of life (a BEAT, a page call) was 19 minutes ago is alive",
+    { now: 60 * M, lastSignAt: 41 * M, mod: "shuttle_apron_checks", modStartAt: 0 }, "alive");
+  sv("no sign of life for STALL_MIN minutes is stalled, and the line names the module and the last check",
+    { now: 30 * M, lastSignAt: (30 - STALL_MIN) * M, mod: "titan_checks", modStartAt: 5 * M, lastCheck: "titan: the last one" }, /no sign of life.*in titan_checks.*titan: the last one/);
+  sv("a module that beats for ever is stopped at MODULE_CEILING_MIN, a second after its last BEAT",
+    { now: MODULE_CEILING_MIN * M, lastSignAt: MODULE_CEILING_MIN * M - 1000, mod: "x_checks", modStartAt: 0 }, /x_checks has run past its ceiling/);
+  sv("a minute short of its ceiling, still beating, it is alive",
+    { now: (MODULE_CEILING_MIN - 1) * M, lastSignAt: (MODULE_CEILING_MIN - 1) * M - 1000, mod: "x_checks", modStartAt: 0 }, "alive");
+  sv("the modules after the inline checks (no module running, the inline phase over): three hours in, a check a minute ago, alive",
+    { now: 180 * M, lastSignAt: 179 * M, mod: null, modStartAt: null, inlineStartAt: null }, "alive");
+  sv("the inline checks are stopped at INLINE_CEILING_MIN, a check a second ago all the same",
+    { now: (5 + INLINE_CEILING_MIN) * M, lastSignAt: (5 + INLINE_CEILING_MIN) * M - 1000, mod: null, modStartAt: null, inlineStartAt: 5 * M }, /the inline checks have run past their ceiling/);
+  sv("... and a minute short of it, alive -- with a module of theirs (the picture comparison) running too",
+    { now: (4 + INLINE_CEILING_MIN) * M, lastSignAt: (4 + INLINE_CEILING_MIN) * M - 1000, mod: "visual_checks", modStartAt: (INLINE_CEILING_MIN - 2) * M, inlineStartAt: 5 * M }, "alive");
+  sv("the inline checks stall like anything else",
+    { now: 180 * M, lastSignAt: (180 - STALL_MIN) * M, mod: null, modStartAt: null }, /no sign of life/);
+  run("a shard stopped at a module's ceiling is red (the line the watchdog prints is one the verdict reads)",
+    r => { r.texts[0] += stallVerdict({ now: MODULE_CEILING_MIN * M, lastSignAt: MODULE_CEILING_MIN * M, mod: "x_checks", modStartAt: 0 }) + "\n"; }, "red");
+  {
+    // the wiring, from the file (the watchdog itself needs a browser's run to drive): a check, a BEAT and a page call
+    // that came back each move the one clock the watchdog reads, and the watchdog asks stallVerdict
+    let src = ""; try { src = fs.readFileSync(path.join(__dirname, "headless_test.js"), "utf8"); } catch (e) {}
+    const body = name => { const m = new RegExp("\\nfunction " + name + "\\([^)]*\\) \\{\\n([^]*?)\\n\\}").exec(src); return m ? m[1] : ""; };
+    const ok = /harnessTick\(\);/.test(body("check")) && /harnessTick\(\);/.test(body("beat"))
+      && /harnessTick = \(\) => \{ lastSignAt = Date\.now\(\); \};/.test(src)
+      && /page\.evaluate = async \(\.\.\.a\) => \{ const r = await ev\(\.\.\.a\); harnessTick\(\); return r; \};/.test(src)
+      && /SHARDING\.stallVerdict\(\{ now: Date\.now\(\), lastSignAt, mod: curMod, modStartAt, inlineStartAt,/.test(src)
+      && /inlinePhase = true; inlineStartAt = Date\.now\(\);/.test(src) && /inlinePhase = false; inlineStartAt = null;/.test(src);
+    cases.push({ label: "headless_test.js: a check, a BEAT and a page call that came back each feed the watchdog's clock, and the watchdog asks stallVerdict with the module and when it started", ok, code: ok ? 0 : "the wiring is not as the test reads it", problems: [] });
+  }
   return cases;
 }
 
@@ -332,4 +419,4 @@ if (require.main === module && process.argv.includes("--selftest")) (async () =>
   process.exit(cases.every(c => c.ok) ? 0 : 1);
 })();
 
-module.exports = { SWITCHES, switchesSet, switchesLine, COST, DEFAULT, SOLO, PERF_PARTS, BASE_PORT, order, claim, orchestrate, verdict, selftest, selftestGuard, guardModule };
+module.exports = { STALL_MIN, MODULE_CEILING_MIN, INLINE_CEILING_MIN, stallVerdict, SWITCHES, switchesSet, switchesLine, COST, DEFAULT, SOLO, PERF_PARTS, BASE_PORT, order, claim, orchestrate, verdict, selftest, selftestGuard, guardModule };

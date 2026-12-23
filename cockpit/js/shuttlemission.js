@@ -200,6 +200,44 @@ const shmCamV = new THREE.Vector3();
 // hold the cut back)
 // (v241) and the telescope's, the same way; (v242) and the rescue's
 function shmCamCut() { const m = sh.m; return !!(m && (m.key === "dock" || m.key === "telescope" || m.key === "rescue" || m.key === "jetride") && !m.skipped && m.step !== "home" && m.k && m.k.i === 0 && m.T < (m.key === "dock" ? SHD.cam.cutIn : m.key === "rescue" ? SHM.rescue.cam.cutIn : SHT.cam.cutIn) && (!state.touching || m.carried)); }
+// (v244, the reach) the act's camera not yet come to its framing, for its targets: further than `settle` (raw m) or, until
+// the step's targets are first drawn, than `reach.settleK` of its own distance to what it looks at -- a close framing's
+// half metre was a whole touch radius on the screen, and a finger down then held it there, a target under the dials.
+// (Once drawn in a step they stay drawn while it is within `settle`: a target never blinks out under his finger.)
+function shmCamFar(m, settle) {
+  if (m.camOff > settle) return true;
+  const k = m.k;
+  if (k && m.tsShownI === k.i) return false;
+  const D = m.tP && m.tL ? m.tP.distanceTo(m.tL) / shScale() : Infinity;
+  if (m.camOff > MK.reach.settleK * D) return true;
+  if (k) m.tsShownI = k.i;
+  return false;
+}
+// (v244 r2, the review) nothing of a step drawn for him -- its targets, its cue, the ring he slides the satellite into --
+// while its camera is still coming (shmCamFar): a cue drawn as the camera came round lay under the dials for a second
+function shmKitWait(m, settle) { const k = m.k; return !!(k && !k.fin && k.phase === "do" && m.step !== "home" && shmCamFar(m, settle)); }
+// (v244) the camera all but come, for a reframe: the act's own and, in chase, the chase view's ease after it, within
+// `reach.refitK` of its distance (a camera still a few px short is not a step out of the rect)
+function shmCamFarAll(m, settle) {
+  const off = Math.max(m.camOff, state.viewChase && shm.camW > 0 ? (sh.camLag || 0) / shScale() : 0);
+  const D = m.tP && m.tL ? m.tP.distanceTo(m.tL) / shScale() : Infinity;
+  return off > settle || off > MK.reach.refitK * D;
+}
+// (v244, the reach) a step whose points have moved out of the safe rect since it was framed (a second wing, the next
+// tool, a part that came round) is framed again -- only once its camera has come and with no finger down (the camera
+// never moves under his finger), at most `reach.refits` times a step. A thing he carried and let go of is framed again
+// at once, where he left it: the camera then eases between two framings that both hold it
+function shmReachRefit(m, settle) {
+  const k = m.k;
+  if (!k || k.fin || k.phase !== "do" || m.step === "home" || m.skipped) return;
+  if (m.reachI !== k.i) { m.reachI = k.i; m.reachN = 0; m.reachHeld = false; }
+  if (state.touching) { if (!m.reachHeld) { const row = k.rows[k.i], c = row.cue ? row.cue(m, row.targets ? row.targets(m) : null) : null; m.reachHeld = !!(c && c.handle); } return; }
+  if (m.reachHeld) { m.reachHeld = false; m.camKey = ""; return; }
+  // (framed in the payoff of the step before, before this step's things were there to measure: framed again at once)
+  if (m.reachFitI !== k.i) { m.camKey = ""; return; }
+  if (shmCamFarAll(m, settle) || m.reachN >= MK.reach.refits) return;
+  if (!mkReachOk(m, k)) { m.reachN++; m.camKey = ""; }
+}
 function shmCamChase(nose, v, what) {
   const M = shmMission();
   if (!M || shm.camW <= 0 || !M.chase) return;
@@ -543,7 +581,13 @@ const shmSatRows = [
       const j = shmWingCur(m); if (j < 0) return null;
       const t = ts && ts[j]; if (!t || t.off) return null;
       const ax = shmWingAxis(m, j);
-      if (shmSatPartsOf(m).skirt) { shmSkirtTrack(m, ax); return { kind: "along", run: true, track: { x0: shmSkT.x0, y0: shmSkT.y0, x1: shmSkT.x1, y1: shmSkT.y1 } }; }
+      if (shmSatPartsOf(m).skirt) {
+        shmSkirtTrack(m, ax);
+        // (v244, the reach: its track's end runs on past the half's own end by up to two chevrons as he pulls it home --
+        // that far end framed from the start: `reach`, measured by mkReachPts only)
+        const ex = shmSkT.x0 + ax.ux * (ax.len * (1 - m.wing[Math.max(0, j)]) + MK.cue.chev * 2), ey = shmSkT.y0 + ax.uy * (ax.len * (1 - m.wing[Math.max(0, j)]) + MK.cue.chev * 2);
+        return { kind: "along", run: true, track: { x0: shmSkT.x0, y0: shmSkT.y0, x1: shmSkT.x1, y1: shmSkT.y1 }, reach: [{ x: ex, y: ey, r: MK.cue.chev / 2 }] };
+      }
       return mkCueAlong(t, ax, (1 - shmWingStartU(m, j, ax)) * ax.len, m.wing[j] < 1);   // (v239 r5: to the wing's tip, no floor)
     },
     assistTime(kind) { return SHM_SAT_PARTS[SHM_SAT_KINDS.indexOf(kind)].wings.length * SHS.wings.assist; } },
@@ -573,9 +617,10 @@ const shmSatRows = [
     ghost(m) { shmPx(shmShipW(shmA.set(0, SHS.bay[0][1], 0), shmB), shmPxA); shmPx(shmWorld(shmA.set(0, SHS.bay[0][1], SHS.back.fore), shmB), shmPxB); return { kind: "drag", x: shmPxA.x, y: shmPxA.y, tx: shmPxB.x, ty: shmPxB.y }; },
     // (C5: a bullseye where the ship goes, a track to it from where it is, chevrons the way to drag)
     cue(m) {
+      if (!shmCamSettled(m)) return null;   // (v244 r2, the review: not while the camera is still coming -- it was drawn under the dials)
       shmPx(shmShipW(shmA.set(0, SHS.bay[0][1], 0), shmB), shmPxA); shmPx(shmWorld(shmA.set(0, SHS.bay[0][1], SHS.back.fore), shmB), shmPxB);
       if (shmPxA.off || shmPxB.off) return null;
-      return { kind: "dest", dest: { x: shmPxB.x, y: shmPxB.y }, track: { x0: shmPxA.x, y0: shmPxA.y, x1: shmPxB.x, y1: shmPxB.y } };
+      return { kind: "dest", dest: { x: shmPxB.x, y: shmPxB.y }, track: { x0: shmPxA.x, y0: shmPxA.y, x1: shmPxB.x, y1: shmPxB.y }, reach: shmBackRingReach() };
     },
     assistTime() { return SHS.back.assist; } },
   { key: "booster", icon: SHM_ICON.booster, gesture: "hold", pay: SHS.booster.pay,
@@ -854,6 +899,7 @@ function shmOffOut(m, dur) { if (m.lat === 0 && m.fore === 0) return; m.offFrom 
 function shmSatDraw(m) {
   if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
   mk.numAvoid = m.k.rows[m.k.i].key === "booster" && !m.k.fin ? shmNumAvoid(m) : null;
+  m.kitWait = shmKitWait(m, SHS.cam.settle);
   mkDraw(m, m.k, state.gameT || 0);
   const capt = m.k.rows[m.k.i].key === "capture" && !m.k.fin;
   mkSightShow(capt, capt ? mk.sight : null);
@@ -1173,10 +1219,45 @@ function shmSatCamFrame(m, dt) {
   // (v239 r5: a view may fill the picture further than the rest -- the skirt's, framed close)
   mkFitFill(shmCamFwd, pts, rect, shmCamPos, shmCamLook, SHS.cam.passes, (SV && SV.fill) || SHS.cam.fill, SHS.cam.near * shScale());
   shmCamPos.sub(sh.P); shmCamLook.sub(sh.P);
+  shmSatReach(m);
   if (m.cSnap || !m.cP) { m.cP = shmCamPos.clone(); m.cL = shmCamLook.clone(); m.cSnap = false; }
   else { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(shmCamPos, k); m.cL.lerp(shmCamLook, k); }
   // (v239 r5) how far the camera still has to come to its framing (raw m): a cue that must lie inside the picture waits
   m.camOff = Math.max(m.cP.distanceTo(shmCamPos), m.cL.distanceTo(shmCamLook)) / shScale();
+}
+// (v244, the reach) the satellite's framing is measured every frame: the kit's correction (pulled back, slid sideways)
+// measured with no finger down, and the same correction (its pull-back and its slide, in the look's own frame) kept
+// while his finger is down -- what he touches never jumps under it
+const shmRcR = new THREE.Vector3(), shmRcU = new THREE.Vector3(), shmRcF = new THREE.Vector3(), shmRcL = new THREE.Vector3(), shmRcP = new THREE.Vector3();
+function shmSatReach(m) {
+  shmRcF.subVectors(shmCamLook, shmCamPos); const D = shmRcF.length(); if (!(D > 1e-6)) return;
+  shmRcF.multiplyScalar(1 / D); shmRcR.crossVectors(shmRcF, shmCamUp).normalize(); shmRcU.crossVectors(shmRcR, shmRcF).normalize();
+  // (the correction kept in the base framing's own axes, both ends of the look, as a share of its length: under his
+  // finger the same correction is put back on the framing as it moves, so the camera does not jump)
+  const C = m.reachC || (m.reachC = { p: [0, 0, 0], l: [0, 0, 0] });
+  if (!state.touching || !m.reachSet) {
+    shmRcL.copy(shmCamLook); shmRcP.copy(shmCamPos);
+    mkReachFit(m, m.k, sh.P, shmCamPos, shmCamLook, shmCamUp);
+    shmRcP.subVectors(shmCamPos, shmRcP); shmRcL.subVectors(shmCamLook, shmRcL);
+    C.p[0] = shmRcP.dot(shmRcR) / D; C.p[1] = shmRcP.dot(shmRcU) / D; C.p[2] = shmRcP.dot(shmRcF) / D;
+    C.l[0] = shmRcL.dot(shmRcR) / D; C.l[1] = shmRcL.dot(shmRcU) / D; C.l[2] = shmRcL.dot(shmRcF) / D;
+    m.reachSet = true;
+  } else {
+    shmCamPos.addScaledVector(shmRcR, C.p[0] * D).addScaledVector(shmRcU, C.p[1] * D).addScaledVector(shmRcF, C.p[2] * D);
+    shmCamLook.addScaledVector(shmRcR, C.l[0] * D).addScaledVector(shmRcU, C.l[1] * D).addScaledVector(shmRcF, C.l[2] * D);
+  }
+}
+// (v244, the reach) the ring he slides it into as DRAWN (shmSatDraw: flat in the ship's plane, at the top of its pulse,
+// its rim and dark edge): `back.reachN` points round it, each its tube's width on the screen -- measured by the kit's fit
+const shmBackRP = [], shmBackRW = new THREE.Vector3();
+function shmBackRingReach() {
+  const K = SHS.back, y = SHS.bay[0][1], R = K.ringR * (1 + K.pulse), n = K.reachN, tube = (K.tube / 2 + K.edge) * shScale();
+  shmBackRP.length = 0;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2; shmWorld(shmA.set(Math.cos(a) * R, y, K.fore + Math.sin(a) * R), shmBackRW); shmPx(shmBackRW, shmPxA);
+    shmBackRP.push({ x: shmPxA.x, y: shmPxA.y, r: Math.max(MK.cue.chev / 2, tube / shmPxSize(shmBackRW, 1)), off: !!shmPxA.off });
+  }
+  return shmBackRP;
 }
 // the chase framing: the mission's camera, as an offset (`what` "off") or a look (`what` "look") from him
 function shmSatChase(m, nose, out, what) {
@@ -1486,7 +1567,7 @@ function shmSatPose(m, g, seat) {
     B.picMat.color.copy(shmTmpC.setHex(0x0b0e14)).lerp(shmTmpC.setHex(0xffffff), m.pic);
   }
   // the ring behind (step 9): yellow pulsing, green once he is in
-  const ringOn = !!m && !pieces && m.step === "back";
+  const ringOn = !!m && !pieces && m.step === "back" && !m.kitWait;   // (v244 r2: once its camera has come)
   B.ring.visible = B.ringEdge.visible = ringOn;
   if (ringOn) {
     const R = SHS.back.ringR * s * (m.inRing ? 1 : 1 + SHS.back.pulse * Math.sin(t * SHS.back.pulseRate));
@@ -1536,9 +1617,9 @@ shmRegister("satellite", {
   start: shmSatStart, frame: shmSatFrame, skip: shmSatSkip, reset: shmSatReset, pose: shmSatPose, cam: shmSatCamW,
   aft: shmSatAft, dragMine: shmSatDragMine, ensure: shmSatEnsure, model: shmSatModel, chase: shmSatChase, seat: shmSatSeat,
   houseCalm: shmSatHouseCalm, doors: shmSatDoors,
-  // (v238) its card on the mission screen: the gold satellite with its blue panels, tilted, on the white arm's hand over
-  // the open bay -- in colour and at an angle, so no part of it reads as a letter
-  card: '<svg viewBox="0 0 220 160"><path d="M8 156 L56 118 L164 118 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 112 L48 106 L56 118 Z M212 156 L218 112 L172 106 L164 118 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M44 132 L60 66 L104 84" fill="none" stroke="#f2f4f7" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="66" r="7" fill="#ffd23e"/><circle cx="104" cy="84" r="7" fill="#ffd23e"/><g transform="rotate(-24 146 70)"><rect x="86" y="60" width="40" height="20" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="3"/><rect x="166" y="60" width="40" height="20" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="3"/><path d="M99 60 V80 M112 60 V80 M179 60 V80 M192 60 V80" stroke="#5ff1ff" stroke-width="2"/><rect x="126" y="52" width="40" height="36" rx="6" fill="#d4a72c" stroke="#8a6a12" stroke-width="3"/><path d="M134 52 Q146 30 158 52 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><circle cx="146" cy="70" r="5" fill="#e0483e"/></g></svg>',
+  // (v247, the parent: each card a picture of what he DOES, told apart at a glance) its card: the big white robot arm
+  // reaching up out of the open bay, the gold satellite in its hand with its blue wings, an arrow up: lifted out
+  card: '<svg viewBox="0 0 220 160"><path d="M8 156 L56 120 L164 120 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 114 L48 108 L56 120 Z M212 156 L218 114 L172 108 L164 120 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M180 112 L180 82 M166 96 L180 80 L194 96" fill="none" stroke="#5ff1ff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 136 L52 62 L124 72" fill="none" stroke="#23282f" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 136 L52 62 L124 72" fill="none" stroke="#f2f4f7" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="134" r="9" fill="#ffd23e" stroke="#23282f" stroke-width="3"/><circle cx="52" cy="62" r="9" fill="#ffd23e" stroke="#23282f" stroke-width="3"/><path d="M120 76 L124 62 L150 62 L154 76 Z" fill="#9aa2ad" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><rect x="76" y="26" width="38" height="16" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="2.5"/><rect x="160" y="26" width="38" height="16" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="2.5"/><rect x="114" y="10" width="46" height="50" rx="6" fill="#d4a72c" stroke="#7a5a08" stroke-width="3"/><circle cx="137" cy="35" r="7" fill="#e0483e" stroke="#7a5a08" stroke-width="2"/></svg>',
 });
 
 // ===========================================================================================================
@@ -1581,6 +1662,11 @@ const SHD_STEPS = ["approach", "lock", "park", "flip", "arc", "cross", "hooks", 
 const shdA = new THREE.Vector3(), shdB = new THREE.Vector3(), shdC = new THREE.Vector3(), shdD = new THREE.Vector3(), shdE = new THREE.Vector3();
 const shdAimV = [0, 1, 2, 3, 4, 5, 6].map(() => new THREE.Vector3());   // (v240 r3: the step-1 marker's own)
 const shdQ = new THREE.Quaternion(), shdQ2 = new THREE.Quaternion(), shdQI = new THREE.Quaternion();
+// (v252) the seats' own temps: where each drag-to thing will sit, for its outline (missionkit.js mkSeatAt)
+const shmSeatA = new THREE.Vector3(), shmSeatB = new THREE.Vector3(), shmSeatQ = new THREE.Quaternion(), shmSeatQ2 = new THREE.Quaternion(), shmSeatZ = new THREE.Vector3(0, 0, 1), shmSeatX = new THREE.Vector3(1, 0, 0);
+// (v252 r2) each drag-to step's ONE seat point (world): where the thing is drawn once in -- the outline is built there,
+// the let-go (mkSeatTake) measures to it, the cue's socket and the ghost hand's end are it
+const shmSeatT = new THREE.Vector3(), shmSeatT2 = new THREE.Vector3(), shmSeatW = new THREE.Vector3(), shmSeatTh = new THREE.Vector3();
 const shdFoot = new THREE.Vector3().fromArray(SHDC.at);
 const shdPiv = new THREE.Vector3().fromArray(SHD.flip.pivot);
 const shdX = new THREE.Vector3(1, 0, 0), shdZ = new THREE.Vector3(0, 0, 1);
@@ -1697,6 +1783,9 @@ function shmDockBagHome(m, i, out) { return out.fromArray((m.bagTall ? SHD.bags.
 function shmDockSlot(i, out) { return out.fromArray(SHD.bags.slots[i]).add(shdHatchL); }
 // (v240 r3) where a bag rests on its shape: just out in front of it, its own half-size off the face -- never into the hull
 function shmDockSlotBag(i, out) { shmDockSlot(i, out); out.x += SHD.bags.size * SHD.bags.bagK * 0.5 + SHD.bags.rest; return out; }
+// (v252) bag i's outline where it goes: the bag itself as it will sit in front of its shape (turned and sized as drawn)
+function shmDockBagSeatW(m, i, out) { return shmStW(m, shmDockSlotBag(i, shmSeatT), out); }
+function shmDockBagShape(m, i) { const B = shm.built && shm.built.dock; return B ? mkSeatAt(B.bags[i].geometry, shmDockBagSeatW(m, i, shmSeatB), m.camQ, shScale()) : null; }
 
 // ---- the steps (the kit's rows) ---------------------------------------------------------------------------------
 const SHD_ICON = {
@@ -1716,7 +1805,7 @@ const SHD_ICON = {
 function shmDockTs(m) { for (const t of m.ts) { t.off = true; t.green = false; } return m.ts; }
 // (v240, as the satellite's: a step's targets wait for its camera -- it eases only while no finger is down, and a finger
 // put down while it was still coming held it short of its framing, the bags' rings at the dash line)
-function shmDockTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (m.camOff > SHD.cam.settle) t.off = true; return t; }
+function shmDockTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (shmCamFar(m, SHD.cam.settle)) t.off = true; return t; }
 const shdPx = { x: 0, y: 0 }, shdPx2 = { x: 0, y: 0 };
 // a polyline of world points on the screen ({ x, y } px), into a pool; `null` if any point is behind the camera
 const shdPoly = []; for (let i = 0; i < 48; i++) shdPoly.push({ x: 0, y: 0 });
@@ -1956,7 +2045,12 @@ const shmDockRows = [
     targets(m) { const ts = shmDockTs(m); shmDockTsAt(m, 0, shmShipW(shmDockBerthTip(m, shdA), shdB)); return ts; },
     ghost(m) { const t = m.ts[0]; if (t.off) return null; const pp = shmDockPolyPx(shmDockModPts(m)); return pp ? shmDockPolyGhost(pp, (1 - m.modU) * shmDockModRouteLen(m) / SHD.module.rate) : null; },
     // (its route drawn from the module to the berth, chevrons the way to pull: it goes along it, round the station)
-    cue(m) { return shmDockPolyCue(shmDockPolyPx(shmDockModPts(m)), !m.berthed && m.modSnapT < 0); },
+    cue(m) {
+      if (m.ts[0].off) return null;   // (v244 r2, the review: as its target, not while the camera is still coming)
+      const c = shmDockPolyCue(shmDockPolyPx(shmDockModPts(m)), !m.berthed && m.modSnapT < 0);
+      if (c) c.reach = shmDockModReach(m);   // (v244, the reach: the hand and the module, at their size, all the way)
+      return c;
+    },
     assistTime() { return SHD.module.assist + SHD.module.snapT; } },
   { key: "bags", icon: SHD_ICON.bags, gesture: "drag", pay: SHD.bags.pay,
     enter(m) { m.bagHeld = -1; mkCarryBegin(m.k); },
@@ -1979,15 +2073,15 @@ const shmDockRows = [
     },
     ghost(m) {
       const i = shmDockBagNext(m); if (i < 0) return null;
-      shmPx(shmStW(m, m.bagP[i], shdA), shdPx); shmPx(shmStW(m, shmDockSlot(i, shdB), shdC), shdPx2);
+      shmPx(shmStW(m, m.bagP[i], shdA), shdPx); shmPx(shmDockBagSeatW(m, i, shdC), shdPx2);
       return shdPx.off || shdPx2.off ? null : { kind: "drag", x: shdPx.x, y: shdPx.y, tx: shdPx2.x, ty: shdPx2.y };
     },
     // (A5) the bag he carries (or the next) and ITS shape: a ring round it (hollow: the bag's colour and shape are what
     // he matches), a socket on its shape
     cue(m) {
       const i = m.bagHeld >= 0 ? m.bagHeld : shmDockBagNext(m); if (i < 0) return null;
-      shmPx(shmStW(m, m.bagP[i], shdA), shdPx); shmPx(shmStW(m, shmDockSlot(i, shdB), shdC), shdPx2);
-      return shdPx.off || shdPx2.off ? null : { kind: "to", handle: { x: shdPx.x, y: shdPx.y }, socket: { x: shdPx2.x, y: shdPx2.y }, ring: true };
+      shmPx(shmStW(m, m.bagP[i], shdA), shdPx); shmPx(shmDockBagSeatW(m, i, shdC), shdPx2);
+      return shdPx.off || shdPx2.off ? null : { kind: "to", handle: { x: shdPx.x, y: shdPx.y }, socket: { x: shdPx2.x, y: shdPx2.y }, ring: true, shape: shmDockBagShape(m, i) };
     },
     assistTime() { return 3 * SHD.bags.assist + SHD.bags.snapT; } },
   { key: "undock", icon: SHD_ICON.undock, gesture: "hold", pay: SHD.undock.loopT + SHD.undock.flashT,
@@ -2111,6 +2205,22 @@ function shmDockModRoute(m, u, out) {
   const S = m.modStart, B = shmDockBerthTip(m, shdMR1), C = shdMR2.set(B.x - SHD.module.h * 0.6, B.y, S.z), k = clamp(u, 0, 1);
   return out.copy(S).multiplyScalar((1 - k) * (1 - k)).addScaledVector(C, 2 * k * (1 - k)).addScaledVector(B, k * k);
 }
+// (v244, the reach) the module's whole route, start to berth, as DRAWN: at `module.reachN` points along it the hand
+// (the route is its grip) and the module hanging `grip` under it, each at its own size on the screen -- measured by the
+// kit's fit only, so the step is framed once for all of it
+const shdReachP = [], shdReachW = new THREE.Vector3(), shdReachL = new THREE.Vector3();
+function shmDockModReach(m) {
+  const P = SHD.module, n = P.reachN, s = shScale(), rMod = Math.hypot(P.r, P.h / 2) * s, rHand = P.handR * s;
+  shdReachP.length = 0;
+  for (let i = 0; i <= n; i++) {
+    shmDockModRoute(m, i / n, shdReachL);
+    shmShipW(shdReachL, shdReachW); shmPx(shdReachW, shdPx);
+    shdReachP.push({ x: shdPx.x, y: shdPx.y, r: rHand / shmPxSize(shdReachW, 1), off: !!shdPx.off });
+    shmShipW(shdReachL.addScaledVector(shmUp, -P.grip), shdReachW); shmPx(shdReachW, shdPx);
+    shdReachP.push({ x: shdPx.x, y: shdPx.y, r: rMod / shmPxSize(shdReachW, 1), off: !!shdPx.off });
+  }
+  return shdReachP;
+}
 function shmDockModRouteLen(m) { let L = 0; shmDockModRoute(m, 0, shdMRa); for (let i = 1; i <= 24; i++) { shmDockModRoute(m, i / 24, shdMRb); L += shdMRa.distanceTo(shdMRb); shdMRa.copy(shdMRb); } return L; }
 // the route on the screen, from where the module is now to the berth (the ghost's path)
 function shmDockModPts(m) { const out = shdWpts; let c = 0; for (let i = 0; i <= 16; i++) shmShipW(shmDockModRoute(m, m.modU + (1 - m.modU) * i / 16, shdMRa), out[c++]); return out.slice(0, c); }
@@ -2161,8 +2271,7 @@ function shmDockBagsFrame(m, g, dt) {
   if (g.up || !g.touch) {
     // (A5) let go: inside its own shape's snap radius it pops in; anywhere else it stays where it was let go
     m.bagHeld = -1;
-    shmPx(shmStW(m, m.bagP[i], shdA), shdPx); shmPx(shmStW(m, shmDockSlot(i, shdB), shdC), shdPx2);
-    if (!shdPx.off && !shdPx2.off && Math.hypot(shdPx.x - shdPx2.x, shdPx.y - shdPx2.y) <= SHD.bags.snapK * mkHitR()) shmDockBagSnap(m, i);
+    if (mkSeatTake(shmStW(m, m.bagP[i], shmSeatTh), shmDockBagSeatW(m, i, shmSeatW), shmDockBagShape(m, i), SHD.bags.snapK)) shmDockBagSnap(m, i);
     return false;
   }
   if (!g.dx && !g.dy) return true;
@@ -2170,7 +2279,8 @@ function shmDockBagsFrame(m, g, dt) {
   camera.updateMatrixWorld();
   shdCamR.setFromMatrixColumn(camera.matrixWorld, 0); shdCamU.setFromMatrixColumn(camera.matrixWorld, 1);
   const w = shmStW(m, m.bagP[i], shdA), mpp = shmPxSize(w, 1) / shScale();
-  shdB.copy(shdCamR).multiplyScalar(g.dx * mpp).addScaledVector(shdCamU, -g.dy * mpp);
+  const K = mkCarryKeep(w, g.dx, g.dy);   // (v244, the reach: never carried off the screen or under a control)
+  shdB.copy(shdCamR).multiplyScalar(K.dx * mpp).addScaledVector(shdCamU, -K.dy * mpp);
   shdQ.copy(m.camQ).invert(); shdB.applyQuaternion(shdQ);
   m.bagP[i].add(shdB);
   return true;
@@ -2284,6 +2394,7 @@ function shmDockPoseOut(m, dur) {
 // the kit's displays for this frame (none in pieces, after the house or the end)
 function shmDockDraw(m) {
   if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  m.kitWait = shmKitWait(m, SHD.cam.settle);
   mkDraw(m, m.k, state.gameT || 0);
   const cr = m.k.rows[m.k.i].key === "cross" && m.k.phase === "do" && !m.k.fin;
   mkSightShow(cr, cr ? mk.sight : null, cr ? "dock" : null);
@@ -2509,12 +2620,15 @@ function shmDockCamFrame(m, dt) {
     // (kept in the act's frame, as offsets from his origin: the station's frame does not move with sh.P once frozen)
     const o = m.frameP || sh.P;
     m.tP.copy(shdPos).sub(o); m.tL.copy(shdLook).sub(o);
+    // (v244, the reach) corrected until every target with its touch radius, its track and where it goes sit in the safe rect
+    mkReachFit(m, m.k, o, m.tP, m.tL, shdUp);
     if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
   }
   if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
   // (A1) never under his finger: eased only while no finger is down
-  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / (SHM.cam.ease * (m.camOff > SHD.cam.settle ? 1 : MK.reach.tail))); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }   // (v244: its last half metre quicker)
   m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+  shmReachRefit(m, SHD.cam.settle);
 }
 function shmDockChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
 function shmDockSeat(m, dt) {
@@ -2636,8 +2750,10 @@ function shmDockEnsure() {
     // floor; the shapes on the rack, a metre apart, stay as they are)
     const zb = z * Q.bagK;
     const bagGeo = [new THREE.BoxGeometry(zb, zb, zb), new THREE.SphereGeometry(zb * 0.58, 14, 10), place(new THREE.ConeGeometry(zb * 0.62, zb * 1.05, 4), 0, 0, 0, 0, Math.PI / 4)];
-    const zs = z * Q.slotK / 1.08;   // (v240 r2: the shapes `slotK` of `size` across)
-    const slotGeo = [place(new THREE.PlaneGeometry(zs * 1.08, zs * 1.08), 0, 0, 0, 0, Math.PI / 2), place(new THREE.CircleGeometry(zs * 0.62, 20), 0, 0, 0, 0, Math.PI / 2), place(new THREE.CircleGeometry(zs * 0.68, 3, Math.PI / 2), 0, 0, 0, 0, Math.PI / 2)];
+    // (v252, the parent: "the shape doesn't match the thing") each shape on the rack IS its bag's outline, seen along the
+    // rack's face (+x) as the bag sits in front of it: same shape, same size, same turn (v240-v251: a square, a disc and a
+    // triangle `slotK` of `size` across, a third bigger than the bags, the triangle not the pyramid's)
+    const slotGeo = bagGeo.map(g => mkSeatFlat(g, 0));
     B.bags = []; B.slots = []; B.slotMats = [];
     for (let i = 0; i < 3; i++) {
       const b = new THREE.Mesh(bagGeo[i], new THREE.MeshLambertMaterial({ color: Q.colors[i], emissive: new THREE.Color(Q.colors[i]).multiplyScalar(0.25) }));
@@ -2928,7 +3044,9 @@ shmRegister("dock", {
   start: shmDockStart, frame: shmDockFrame, skip: shmDockSkip, reset: shmDockReset, pose: shmDockPose, cam: shmDockCamW,
   aft: shmDockAft, dragMine: shmDockDragMine, ensure: shmDockEnsure, model: shmDockModel, chase: shmDockChase, seat: shmDockSeat,
   houseCalm: shmDockHouseCalm, camHeld: shmDockCamHeld,
-  card: '<svg viewBox="0 0 220 160"><path d="M8 156 L56 118 L164 118 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 112 L48 106 L56 118 Z M212 156 L218 112 L172 106 L164 118 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><rect x="100" y="96" width="20" height="26" fill="#9aa2ad" stroke="#23282f" stroke-width="3"/><ellipse cx="110" cy="96" rx="17" ry="6" fill="none" stroke="#ff7a1a" stroke-width="5"/><g transform="rotate(-12 110 46)"><path d="M12 22 L50 30 L50 44 L12 36 Z M12 54 L50 50 L50 64 L12 68 Z M208 22 L170 30 L170 44 L208 36 Z M208 54 L170 50 L170 64 L208 68 Z" fill="#d4a72c" stroke="#8a6a12" stroke-width="2"/><path d="M50 47 H170" stroke="#9aa2ad" stroke-width="6"/><rect x="62" y="34" width="96" height="26" rx="12" fill="#cfd6df" stroke="#23282f" stroke-width="3"/><circle cx="76" cy="47" r="4" fill="#ffd23e"/><circle cx="92" cy="47" r="4" fill="#ffd23e"/><circle cx="108" cy="47" r="4" fill="#ffd23e"/><circle cx="124" cy="47" r="4" fill="#ffd23e"/><circle cx="140" cy="47" r="4" fill="#ffd23e"/><rect x="101" y="60" width="18" height="12" fill="#9aa2ad" stroke="#23282f" stroke-width="3"/><circle cx="110" cy="76" r="4" fill="#36c46a"/></g></svg>',
+  // (v247) its card: the space station -- its long truss, its eight gold wings, its modules -- and the shuttle, seen from
+  // above (white, its black nose), joined under its middle by a glowing green ring
+  card: '<svg viewBox="0 0 220 160"><path d="M8 34 H212" stroke="#9aa2ad" stroke-width="8"/><rect x="10" y="4" width="22" height="24" fill="#d4a72c" stroke="#8a6a12" stroke-width="2.5"/><rect x="10" y="40" width="22" height="24" fill="#d4a72c" stroke="#8a6a12" stroke-width="2.5"/><rect x="38" y="4" width="22" height="24" fill="#d4a72c" stroke="#8a6a12" stroke-width="2.5"/><rect x="38" y="40" width="22" height="24" fill="#d4a72c" stroke="#8a6a12" stroke-width="2.5"/><rect x="160" y="4" width="22" height="24" fill="#d4a72c" stroke="#8a6a12" stroke-width="2.5"/><rect x="160" y="40" width="22" height="24" fill="#d4a72c" stroke="#8a6a12" stroke-width="2.5"/><rect x="188" y="4" width="22" height="24" fill="#d4a72c" stroke="#8a6a12" stroke-width="2.5"/><rect x="188" y="40" width="22" height="24" fill="#d4a72c" stroke="#8a6a12" stroke-width="2.5"/><rect x="70" y="24" width="80" height="20" rx="9" fill="#cfd6df" stroke="#23282f" stroke-width="3"/><rect x="98" y="38" width="24" height="26" rx="5" fill="#cfd6df" stroke="#23282f" stroke-width="3"/><ellipse cx="110" cy="66" rx="17" ry="6" fill="#36c46a" stroke="#23282f" stroke-width="2.5"/><path d="M110 66 Q124 68 126 92 L127 116 L168 146 L168 154 L52 154 L52 146 L93 116 L94 92 Q96 68 110 66 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M110 66 Q120 67 122 80 L98 80 Q100 67 110 66 Z" fill="#23282f"/><path d="M100 96 H120 V128 H100 Z" fill="#1f2328" stroke="#9aa2ad" stroke-width="2"/><path d="M70 150 H150" stroke="#1f2328" stroke-width="5"/></svg>',
 });
 
 // ===========================================================================================================
@@ -3023,6 +3141,11 @@ function shmTelCamOutL(out) { return shmTelCamInL(out).add(shtE.set(SHT.camera.t
 function shmTelGyHome(i, out) { return out.copy(shtDoorL).add(shtE.fromArray(SHT.gyros.homes[i])); }
 function shmTelSockL(i, out) { return out.copy(shtDoorL).add(shtE.fromArray(SHT.gyros.sockets[i])).add(shtE.set(0.02, 0, 0)); }
 function shmTelGyIn(i, out) { return shmTelSockL(i, out).add(shtE.set(-SHT.gyros.size * 0.75, 0, 0)); }
+// (v252) a gyro's own geometry (a red ball, a blue cube, a yellow drum): the gyro, and its socket's outline (mkSeatFlat)
+function shmTelGyGeo(i) { const gz = SHT.gyros.size; return i === 0 ? new THREE.SphereGeometry(gz * 0.55, 14, 10) : i === 1 ? new THREE.BoxGeometry(gz * 0.9, gz * 0.9, gz * 0.9) : new THREE.CylinderGeometry(gz * 0.42, gz * 0.42, gz, 14); }
+// gyro i's outline where it goes: the gyro on its socket's face, turned and sized as the telescope draws it
+function shmTelGySeatW(m, i, out) { return shmTelW(m, shmTelSockL(i, shmSeatT), out); }
+function shmTelGyShape(m, i) { const B = shm.built && shm.built.telescope; return B ? mkSeatAt(B.gyros[i].geometry, shmTelGySeatW(m, i, shmSeatB), shmSeatQ.copy(m.camQ).multiply(shtYawQ), shScale()) : null; }
 // the wings' roots (telescope-local): the old one's at +z, the new one's in the same place
 function shmTelWingRoot(out) { return out.set(0, SHTS.wingY, SHTS.r + SHTS.mast); }
 
@@ -3070,7 +3193,7 @@ const SHT_ICON = {
 };
 function shmTelTs(m) { for (const t of m.ts) { t.off = true; t.green = false; } return m.ts; }
 // (as the dock's: a step's targets wait for its camera -- it eases only while no finger is down)
-function shmTelTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (m.camOff > SHT.cam.settle) t.off = true; return t; }
+function shmTelTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (shmCamFar(m, SHT.cam.settle)) t.off = true; return t; }
 // a straight way on the screen between two world points, as a kit axis
 function shmTelAxisW(wa, wb, out) {
   shmPx(wa, shmPxA); shmPx(wb, shmPxB);
@@ -3273,14 +3396,14 @@ const shmTelRows = [
     targets(m) { const ts = shmTelTs(m); for (let i = 0; i < 3; i++) if (!m.gyIn[i] && !m.gySnap[i]) shmTelTsAt(m, i, shmTelW(m, m.gyP[i], shtA)); return ts; },
     ghost(m) {
       const i = shmTelGyNext(m); if (i < 0) return null;
-      shmPx(shmTelW(m, m.gyP[i], shtA), shtPx); shmPx(shmTelW(m, shmTelSockL(i, shtB), shtC), shtPx2);
+      shmPx(shmTelW(m, m.gyP[i], shtA), shtPx); shmPx(shmTelGySeatW(m, i, shtC), shtPx2);
       return shtPx.off || shtPx2.off ? null : { kind: "drag", x: shtPx.x, y: shtPx.y, tx: shtPx2.x, ty: shtPx2.y };
     },
     // (the one he carries -- or the next -- and ITS shape: a ring round it, a socket on its shape)
     cue(m) {
       const i = m.gyHeld >= 0 ? m.gyHeld : shmTelGyNext(m); if (i < 0) return null;
-      shmPx(shmTelW(m, m.gyP[i], shtA), shtPx); shmPx(shmTelW(m, shmTelSockL(i, shtB), shtC), shtPx2);
-      return shtPx.off || shtPx2.off ? null : { kind: "to", handle: { x: shtPx.x, y: shtPx.y }, socket: { x: shtPx2.x, y: shtPx2.y }, ring: true };
+      shmPx(shmTelW(m, m.gyP[i], shtA), shtPx); shmPx(shmTelGySeatW(m, i, shtC), shtPx2);
+      return shtPx.off || shtPx2.off ? null : { kind: "to", handle: { x: shtPx.x, y: shtPx.y }, socket: { x: shtPx2.x, y: shtPx2.y }, ring: true, shape: shmTelGyShape(m, i), bright: true };
     },
     assistTime() { return 3 * SHT.gyros.assist + SHT.gyros.snapT; } },
   { key: "release", icon: SHT_ICON.release, gesture: "hold", pay: SHT.release.pay,
@@ -3422,8 +3545,7 @@ function shmTelGyrosFrame(m, g, dt) {
   if (g.up || !g.touch) {
     // let go: within its own shape's snap radius it goes in; anywhere else it stays where it was let go
     m.gyHeld = -1;
-    shmPx(shmTelW(m, m.gyP[i], shtA), shtPx); shmPx(shmTelW(m, shmTelSockL(i, shtB), shtC), shtPx2);
-    if (!shtPx.off && !shtPx2.off && Math.hypot(shtPx.x - shtPx2.x, shtPx.y - shtPx2.y) <= SHT.gyros.snapK * mkHitR()) shmTelGySnap(m, i);
+    if (mkSeatTake(shmTelW(m, m.gyP[i], shmSeatTh), shmTelGySeatW(m, i, shmSeatW), shmTelGyShape(m, i), SHT.gyros.snapK)) shmTelGySnap(m, i);
     return false;
   }
   if (!g.dx && !g.dy) return true;
@@ -3431,7 +3553,8 @@ function shmTelGyrosFrame(m, g, dt) {
   camera.updateMatrixWorld();
   shtCamR.setFromMatrixColumn(camera.matrixWorld, 0); shtCamU.setFromMatrixColumn(camera.matrixWorld, 1);
   const w = shmTelW(m, m.gyP[i], shtA), mpp = shmPxSize(w, 1) / shScale();
-  shtB.copy(shtCamR).multiplyScalar(g.dx * mpp).addScaledVector(shtCamU, -g.dy * mpp);
+  const K = mkCarryKeep(w, g.dx, g.dy);   // (v244, the reach: never carried off the screen or under a control)
+  shtB.copy(shtCamR).multiplyScalar(K.dx * mpp).addScaledVector(shtCamU, -K.dy * mpp);
   shtQ.copy(m.camQ).invert(); shtB.applyQuaternion(shtQ).applyQuaternion(shtYawQi);
   m.gyP[i].add(shtB);
   return true;
@@ -3530,6 +3653,7 @@ function shmTelBody(m, dt) {
 // the kit's displays for this frame (none in pieces, after the house or the end)
 function shmTelDraw(m) {
   if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  m.kitWait = shmKitWait(m, SHT.cam.settle);
   mkDraw(m, m.k, state.gameT || 0);
   const capt = m.k.rows[m.k.i].key === "capture" && m.k.phase === "do" && !m.k.fin;
   mkSightShow(capt, capt ? mk.sight : null);
@@ -3637,12 +3761,15 @@ function shmTelCamFrame(m, dt) {
     shmDockFit(shtFwd, shtUp, pts, shmTelRect(key), shtPos, shtLook, SHT.cam.passes, SHT.cam.fill, SHT.cam.near * shScale());
     const o = m.frameP || sh.P;
     m.tP.copy(shtPos).sub(o); m.tL.copy(shtLook).sub(o);
+    // (v244, the reach) corrected until every target with its touch radius, its track and where it goes sit in the safe rect
+    mkReachFit(m, m.k, o, m.tP, m.tL, shtUp);
     if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
   }
   if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
   // (A1) never under his finger: eased only while no finger is down
-  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / (SHM.cam.ease * (m.camOff > SHT.cam.settle ? 1 : MK.reach.tail))); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }   // (v244: its last half metre quicker)
   m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+  shmReachRefit(m, SHT.cam.settle);
 }
 function shmTelChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
 function shmTelSeat(m, dt) {
@@ -3761,8 +3888,10 @@ function shmTelEnsure() {
     parts.push(["pinKnob", place(new THREE.SphereGeometry(0.24, 8, 6), shtPinL.x, shtPinL.y, 0), K.pin]);
     const D = SHTS.door;
     parts.push(["panel", place(new THREE.BoxGeometry(0.04, D.h, D.w), shtEqF + 0.02, D.y, 0), K.panel]);
-    const G = SHT.gyros, sr = G.sockR;
-    const sockGeo = [place(new THREE.CircleGeometry(sr, 18), 0, 0, 0, 0, Math.PI / 2), place(new THREE.PlaneGeometry(sr * 1.75, sr * 1.75), 0, 0, 0, 0, Math.PI / 2), place(new THREE.PlaneGeometry(sr * 1.4, sr * 2.1), 0, 0, 0, 0, Math.PI / 2)];
+    const G = SHT.gyros;
+    // (v252, the parent: "the shape doesn't match the thing") each socket IS its gyro's outline seen along the door's face
+    // (+x), as it goes in: same shape, same size (v241-v251: `sockR` shapes smaller than the gyros)
+    const sockGeo = [0, 1, 2].map(i => mkSeatFlat(shmTelGyGeo(i), 0));
     for (let i = 0; i < 3; i++) { const p = shmTelSockL(i, new THREE.Vector3()); parts.push(["sock" + i, sockGeo[i].translate(p.x + 0.03, p.y, p.z), G.colors[i]]); }
     parts.push(["port", place(new THREE.BoxGeometry(0.03, SHT.camera.size * 1.1, SHT.camera.size * 1.1), shtEqF + 0.035, D.y + SHT.camera.y, 0), K.lens]);
     const WY = SHTS.wingY, M = SHTS.mast;
@@ -3809,8 +3938,7 @@ function shmTelEnsure() {
     B.roll = new THREE.Mesh(place(new THREE.CylinderGeometry(0.22, 0.22, WW * 1.04, 12), 0, 0, 0), new THREE.MeshLambertMaterial({ color: K.wing, emissive: 0x101830 }));
     B.roll.name = "shmTelRoll"; B.newWing.add(B.roll);
     // the gyros (a red ball, a blue cube, a yellow drum)
-    const gz = G.size, gyGeo = [new THREE.SphereGeometry(gz * 0.55, 14, 10), new THREE.BoxGeometry(gz * 0.9, gz * 0.9, gz * 0.9), new THREE.CylinderGeometry(gz * 0.42, gz * 0.42, gz, 14)];
-    B.gyros = [0, 1, 2].map(i => { const o = new THREE.Mesh(gyGeo[i], new THREE.MeshLambertMaterial({ color: G.colors[i], emissive: new THREE.Color(G.colors[i]).multiplyScalar(0.25) })); o.name = "shmTelGyro" + i; B.tel.add(o); return o; });
+    B.gyros = [0, 1, 2].map(i => { const o = new THREE.Mesh(shmTelGyGeo(i), new THREE.MeshLambertMaterial({ color: G.colors[i], emissive: new THREE.Color(G.colors[i]).multiplyScalar(0.25) })); o.name = "shmTelGyro" + i; B.tel.add(o); return o; });
     B.tel.visible = false; scene.add(B.tel);
     // the bay's things (one mesh, riding with him): the turntable on its pedestal (its rim recoloured by id), the
     // astronaut's post, the rack
@@ -4010,8 +4138,9 @@ shmRegister("telescope", {
   start: shmTelStart, frame: shmTelFrame, skip: shmTelSkip, reset: shmTelReset, pose: shmTelPose, cam: shmTelCamW,
   aft: shmTelAft, dragMine: shmTelDragMine, ensure: shmTelEnsure, chase: shmTelChase, seat: shmTelSeat,
   houseCalm: shmTelHouseCalm, camHeld: shmTelCamHeld,
-  // its card: the telescope standing over the open bay, its lid open, its two blue wings out, a nebula's glow behind it
-  card: '<svg viewBox="0 0 220 160"><circle cx="176" cy="34" r="30" fill="#ff4fa0" opacity=".35"/><circle cx="160" cy="50" r="22" fill="#5ff1ff" opacity=".3"/><circle cx="186" cy="52" r="14" fill="#ffa040" opacity=".4"/><path d="M178 20 L181 29 L190 32 L181 35 L178 44 L175 35 L166 32 L175 29 Z" fill="#fff4d0"/><path d="M8 156 L56 118 L164 118 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 112 L48 106 L56 118 Z M212 156 L218 112 L172 106 L164 118 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><ellipse cx="110" cy="122" rx="30" ry="7" fill="#6a727d" stroke="#ffd23e" stroke-width="4"/><g transform="rotate(14 110 70)"><rect x="18" y="56" width="52" height="22" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="3"/><rect x="150" y="56" width="52" height="22" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="3"/><path d="M31 56 V78 M44 56 V78 M57 56 V78 M163 56 V78 M176 56 V78 M189 56 V78" stroke="#5ff1ff" stroke-width="2"/><path d="M70 67 H150" stroke="#9aa2ad" stroke-width="5"/><rect x="88" y="58" width="44" height="58" rx="6" fill="#b9c0c9" stroke="#23282f" stroke-width="3"/><rect x="104" y="74" width="16" height="22" rx="2" fill="#23282f" stroke="#5ff1ff" stroke-width="2.5"/><rect x="86" y="50" width="48" height="8" fill="#d4a72c" stroke="#8a6a12" stroke-width="2"/><rect x="92" y="14" width="36" height="38" rx="4" fill="#dfe3e8" stroke="#23282f" stroke-width="3"/><path d="M92 14 L76 0" stroke="#c9ced6" stroke-width="7" stroke-linecap="round"/></g></svg>',
+  // (v247) its card: the tall silver telescope, its lid open, and the astronaut beside it on the arm's yellow foot plate,
+  // reaching into its glowing open door with a spanner (no wings: nothing of it reads as a satellite)
+  card: '<svg viewBox="0 0 220 160"><circle cx="190" cy="26" r="22" fill="#ff4fa0" opacity=".3"/><path d="M190 17 L192.7 23.3 L199 26 L192.7 28.7 L190 35 L187.3 28.7 L181 26 L187.3 23.3 Z" fill="#fff4d0"/><circle cx="26" cy="20" r="2.5" fill="#fff4d0"/><circle cx="206" cy="120" r="2.5" fill="#fff4d0"/><rect x="112" y="40" width="64" height="104" rx="8" fill="#b9c0c9" stroke="#23282f" stroke-width="3"/><rect x="108" y="118" width="72" height="12" fill="#d4a72c" stroke="#8a6a12" stroke-width="2.5"/><rect x="114" y="22" width="60" height="22" rx="3" fill="#dfe3e8" stroke="#23282f" stroke-width="3"/><ellipse cx="144" cy="22" rx="28" ry="6" fill="#1f2328" stroke="#23282f" stroke-width="3"/><path d="M116 20 L96 4" stroke="#23282f" stroke-width="11" stroke-linecap="round"/><path d="M116 20 L96 4" stroke="#dfe3e8" stroke-width="6" stroke-linecap="round"/><rect x="118" y="64" width="26" height="36" rx="3" fill="#1f2328" stroke="#5ff1ff" stroke-width="3"/><path d="M10 154 L40 136 L64 134" fill="none" stroke="#23282f" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 154 L40 136 L64 134" fill="none" stroke="#f2f4f7" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><rect x="54" y="126" width="46" height="10" rx="3" fill="#ffd23e" stroke="#23282f" stroke-width="2.5"/><g transform="translate(78 88) scale(1.45)"><rect x="-20" y="-10" width="13" height="28" rx="4" fill="#cfd6df" stroke="#23282f" stroke-width="3"/><rect x="-9" y="17" width="8" height="15" rx="3" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="2" y="17" width="8" height="15" rx="3" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="-11" y="-6" width="23" height="27" rx="8" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><path d="M6 0 L22 -6" fill="none" stroke="#23282f" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 0 L22 -6" fill="none" stroke="#f2f4f7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="1" cy="-17" r="13" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="0" y="-24" width="13" height="12" rx="5" fill="#d4a72c" stroke="#23282f" stroke-width="2"/><path d="M20 -6 L32 -10" stroke="#9aa2ad" stroke-width="5" stroke-linecap="round"/></g></svg>',
 });
 
 // ===========================================================================================================
@@ -4100,7 +4229,19 @@ function shmResTowAt(u, out) { return shmResQuad(shrSat, shrTowC, shrOver, u, ou
 function shmResPlugHome(i, out) { return out.copy(shrSat).add(shrE.fromArray(SHR.plugs.homes[i])); }
 function shmResSockL(i, out) { return out.fromArray(SHR.plugs.sockets[i]); }
 function shmResPlugInL(i, out) { return shmResSockL(i, out).add(shrE.set(0, SHR.plugs.size * 0.3, 0)); }
-function shmResPlugSockApp(i, out) { const m = sh.m; return shmResSatL(m, shmResSockL(i, shrD).add(shrE.set(0, SHR.plugs.size * 0.6, 0)), out); }
+// (v252) a plug's own geometry (a red ball, a blue cube, a yellow drum lying down -- from above, a bar, not a second
+// disc): the plug, and its socket's outline (mkSeatFlat, seen from above)
+function shmResPlugGeo(i) { const pz = SHR.plugs.size; return i === 0 ? new THREE.SphereGeometry(pz * 0.55, 14, 10) : i === 1 ? new THREE.BoxGeometry(pz * 0.9, pz * 0.9, pz * 0.9) : new THREE.CylinderGeometry(pz * 0.42, pz * 0.42, pz, 14).rotateZ(Math.PI / 2); }
+// each drag-to thing's outline where it goes (v252): the thing as it will sit there, turned and sized as drawn
+function shmResSeatQ(m) { return shmResFrameQ(m, shmSeatQ).multiply(m.satQ); }
+function shmResPlugSeatW(m, i, out) { return shmResW(m, shmResSatL(m, shmResPlugInL(i, shmSeatT), shmSeatT2), out); }
+function shmResDebrisSeatW(m, out) { return shmShipW(shmResBagAt(m, shmSeatT), out); }
+function shmResPatchSeatW(m, out) { return shmResW(m, shmResPatchApp(m, shmSeatT), out); }
+function shmResBoostSeatW(m, out) { return shmResW(m, shmResBoostSockApp(m, shmSeatT), out); }
+function shmResPlugShape(m, i) { const B = shm.built && shm.built.rescue; return B ? mkSeatAt(B.plugs[i].geometry, shmResPlugSeatW(m, i, shmSeatB), shmResSeatQ(m), shScale()) : null; }
+function shmResDebrisShape(m) { const B = shm.built && shm.built.rescue; return B ? mkSeatAt(B.debris.geometry, shmResDebrisSeatW(m, shmSeatB), sh.Q, shScale()) : null; }
+function shmResPatchShape(m) { const B = shm.built && shm.built.rescue; return B ? mkSeatAt(B.patch.geometry, shmResPatchSeatW(m, shmSeatB), shmResSeatQ(m), shScale()) : null; }
+function shmResBoostShape(m) { const B = shm.built && shm.built.rescue; return B ? mkSeatAt(B.booster.geometry, shmResBoostSeatW(m, shmSeatB), shmResSeatQ(m), shScale()) : null; }
 const shrBoostInL = new THREE.Vector3(0, 0, shrBD + SHRS.cone.len * 0.4 + SHR.booster.len / 2);
 function shmResBoostSockApp(m, out) { return shmResSatL(m, shrBoostInL, out); }
 function shmResLidAt(m, out) { return shmResSatL(m, shrE.set(0, shrBH + 0.05, 0), out); }
@@ -4198,7 +4339,7 @@ const SHR_ICON = {
   finishBoost: '<svg viewBox="0 0 40 40"><path d="M30 2 L31.6 6.6 L36.2 8 L31.6 9.4 L30 14 L28.4 9.4 L23.8 8 L28.4 6.6 Z" fill="#fff4d0"/><path d="M22 14 L27 10" stroke="#5ff1ff" stroke-width="2" stroke-dasharray="2 3"/><rect x="12" y="12" width="12" height="11" fill="#d4a72c" stroke="#7a5a08" stroke-width="1.4"/><path d="M6 17.5 H12 M24 17.5 H30" stroke="#2b4fb0" stroke-width="3.5" stroke-linecap="round"/><rect x="14" y="23" width="8" height="6" fill="#f2f4f7" stroke="#23282f" stroke-width="1.2"/><path d="M14.5 29 L18 39 L21.5 29 Z" fill="#ff7a1a" stroke="#ffd23e" stroke-width="1.2"/><circle cx="18" cy="31.5" r="1.6" fill="#ffe27a"/></svg>',
 };
 function shmResTs(m) { for (const t of m.ts) { t.off = true; t.green = false; } return m.ts; }
-function shmResTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (m.camOff > SHR.cam.settle) t.off = true; return t; }
+function shmResTsAt(m, i, w) { const t = m.ts[i]; shmPx(w, t); t.green = false; if (shmCamFar(m, SHR.cam.settle)) t.off = true; return t; }
 // the dotted paths on the screen: the astronaut's chest from where it is to the hold place; the satellite from where it
 // is to over the bay
 // (v242: the way out in two legs -- to the hoop at `ring`, then on to the satellite: the current leg's rest)
@@ -4264,14 +4405,14 @@ function shmResCarry(m, p, g) {
   camera.updateMatrixWorld();
   shrCamR.setFromMatrixColumn(camera.matrixWorld, 0); shrCamU.setFromMatrixColumn(camera.matrixWorld, 1);
   const w = shmResW(m, p, shrA), mpp = shmPxSize(w, 1) / shScale();
-  shrB.copy(shrCamR).multiplyScalar(g.dx * mpp).addScaledVector(shrCamU, -g.dy * mpp);
+  const K = mkCarryKeep(w, g.dx, g.dy);   // (v244, the reach: never carried off the screen or under a control)
+  shrB.copy(shrCamR).multiplyScalar(K.dx * mpp).addScaledVector(shrCamU, -K.dy * mpp);
   shmResFrameQ(m, shrQ).invert(); shrB.applyQuaternion(shrQ);
   p.add(shrB);
   // (never carried into the astronaut: held off `keep` m from their chest)
   const ch = shrC.copy(m.astP).add(shrE.set(0, SHRA.chest, 0)), d = p.distanceTo(ch), keep = SHR.plugs.size * 1.6;
   if (d < keep) p.sub(ch).multiplyScalar(keep / Math.max(d, 1e-3)).add(ch);
 }
-function shmResSnapNear(m, a, b, k) { shmPx(shmResW(m, a, shrA), shrPx); shmPx(shmResW(m, b, shrB), shrPx2); return !shrPx.off && !shrPx2.off && Math.hypot(shrPx.x - shrPx2.x, shrPx.y - shrPx2.y) <= k * mkHitR(); }
 const shrIcon = (k) => (m) => !m || !m.choice ? SHR_ICON[k + "0"] : m.choice === "boost" ? SHR_ICON[k + "Boost"] : SHR_ICON[k + "Home"];
 // the poly pull's ghost and cue
 function shmResPolyGhost(pp, dur) { return shmDockPolyGhost(pp, dur); }
@@ -4365,13 +4506,13 @@ const shmResRows = [
     targets(m) { const ts = shmResTs(m); if (!m.deIn && !m.deSnap) shmResTsAt(m, 0, shmResW(m, m.deP, shrB)); return ts; },
     ghost(m) {
       if (m.ts[0].off) return null;
-      shmPx(shmResW(m, m.deP, shrA), shrPx); shmPx(shmResW(m, shmResBagAt(m, shrB), shrC), shrPx2);
+      shmPx(shmResW(m, m.deP, shrA), shrPx); shmPx(shmResDebrisSeatW(m, shrC), shrPx2);
       return shrPx.off || shrPx2.off ? null : { kind: "drag", x: shrPx.x, y: shrPx.y, tx: shrPx2.x, ty: shrPx2.y };
     },
     cue(m) {
       if (m.deIn || m.deSnap) return null;
-      shmPx(shmResW(m, m.deP, shrA), shrPx); shmPx(shmResW(m, shmResBagAt(m, shrB), shrC), shrPx2);
-      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true };
+      shmPx(shmResW(m, m.deP, shrA), shrPx); shmPx(shmResDebrisSeatW(m, shrC), shrPx2);
+      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true, shape: shmResDebrisShape(m) };
     },
     assistTime() { return SHR.debris.assist + SHR.debris.snapT; } },
   { key: "probe", icon: SHR_ICON.probe, gesture: "drag", pay: SHR.probe.pay,
@@ -4418,7 +4559,7 @@ const shmResRows = [
       const i = shmResPlugNext(m); if (i < 0) return;
       if (m.aLastF !== frameCount - 1 || m.aPl !== i) { m.aFrom = m.plP[i].clone(); m.aT = 0; m.aPl = i; }
       m.aLastF = frameCount; m.aT += dt;
-      m.plP[i].copy(m.aFrom).lerp(shmResPlugSockApp(i, shrA), smoothstep(0, 1, clamp(m.aT / SHR.plugs.assist, 0, 1)));
+      m.plP[i].copy(m.aFrom).lerp(shmResSatL(m, shmResPlugInL(i, shrD), shrA), smoothstep(0, 1, clamp(m.aT / SHR.plugs.assist, 0, 1)));
       if (m.aT >= SHR.plugs.assist) shmResPlugSnap(m, i);
     },
     done(m) { return m.plIn[0] && m.plIn[1] && m.plIn[2]; },
@@ -4426,13 +4567,13 @@ const shmResRows = [
     targets(m) { const ts = shmResTs(m); for (let i = 0; i < 3; i++) if (!m.plIn[i] && !m.plSnap[i]) shmResTsAt(m, i, shmResW(m, m.plP[i], shrA)); return ts; },
     ghost(m) {
       const i = shmResPlugNext(m); if (i < 0) return null;
-      shmPx(shmResW(m, m.plP[i], shrA), shrPx); shmPx(shmResW(m, shmResPlugSockApp(i, shrB), shrC), shrPx2);
+      shmPx(shmResW(m, m.plP[i], shrA), shrPx); shmPx(shmResPlugSeatW(m, i, shrC), shrPx2);
       return shrPx.off || shrPx2.off ? null : { kind: "drag", x: shrPx.x, y: shrPx.y, tx: shrPx2.x, ty: shrPx2.y };
     },
     cue(m) {
       const i = m.plHeld >= 0 ? m.plHeld : shmResPlugNext(m); if (i < 0) return null;
-      shmPx(shmResW(m, m.plP[i], shrA), shrPx); shmPx(shmResW(m, shmResPlugSockApp(i, shrB), shrC), shrPx2);
-      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true };
+      shmPx(shmResW(m, m.plP[i], shrA), shrPx); shmPx(shmResPlugSeatW(m, i, shrC), shrPx2);
+      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true, shape: shmResPlugShape(m, i) };
     },
     assistTime() { return 3 * SHR.plugs.assist + SHR.plugs.snapT; } },
   { key: "antenna", icon: SHR_ICON.antenna, gesture: "drag", pay: SHR.antenna.pay,
@@ -4478,13 +4619,13 @@ const shmResRows = [
     targets(m) { const ts = shmResTs(m); if (!m.paIn && !m.paSnap) shmResTsAt(m, 0, shmResW(m, m.paP, shrB)); return ts; },
     ghost(m) {
       if (m.ts[0].off) return null;
-      shmPx(shmResW(m, m.paP, shrA), shrPx); shmPx(shmResW(m, shmResPatchApp(m, shrB), shrC), shrPx2);
+      shmPx(shmResW(m, m.paP, shrA), shrPx); shmPx(shmResPatchSeatW(m, shrC), shrPx2);
       return shrPx.off || shrPx2.off ? null : { kind: "drag", x: shrPx.x, y: shrPx.y, tx: shrPx2.x, ty: shrPx2.y };
     },
     cue(m) {
       if (m.paIn || m.paSnap) return null;
-      shmPx(shmResW(m, m.paP, shrA), shrPx); shmPx(shmResW(m, shmResPatchApp(m, shrB), shrC), shrPx2);
-      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true };
+      shmPx(shmResW(m, m.paP, shrA), shrPx); shmPx(shmResPatchSeatW(m, shrC), shrPx2);
+      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true, shape: shmResPatchShape(m) };
     },
     assistTime() { return SHR.patch.assist + SHR.patch.snapT; } },
   { key: "rivets", icon: SHR_ICON.rivets, gesture: "tap", pay: SHR.rivets.pay,
@@ -4589,14 +4730,14 @@ const shmResRows = [
     ghost(m) {
       if (m.ts[0].off) return null;
       if (m.choice !== "boost") return shmResPolyGhost(shmDockPolyPx(shmResTowPts(m)), (1 - m.towU) / SHR.tow.creep);
-      shmPx(shmResW(m, m.bP, shrA), shrPx); shmPx(shmResW(m, shmResBoostSockApp(m, shrB), shrC), shrPx2);
+      shmPx(shmResW(m, m.bP, shrA), shrPx); shmPx(shmResBoostSeatW(m, shrC), shrPx2);
       return shrPx.off || shrPx2.off ? null : { kind: "drag", x: shrPx.x, y: shrPx.y, tx: shrPx2.x, ty: shrPx2.y };
     },
     cue(m) {
       if (m.choice !== "boost") return shmDockPolyCue(shmDockPolyPx(shmResTowPts(m)), m.towU < 1 && m.towSnapT < 0);
       if (m.bIn || m.bSnap) return null;
-      shmPx(shmResW(m, m.bP, shrA), shrPx); shmPx(shmResW(m, shmResBoostSockApp(m, shrB), shrC), shrPx2);
-      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true };
+      shmPx(shmResW(m, m.bP, shrA), shrPx); shmPx(shmResBoostSeatW(m, shrC), shrPx2);
+      return shrPx.off || shrPx2.off ? null : { kind: "to", handle: { x: shrPx.x, y: shrPx.y }, socket: { x: shrPx2.x, y: shrPx2.y }, ring: true, shape: shmResBoostShape(m) };
     },
     assistTime(m) { return (m || sh.m) && (m || sh.m).choice === "boost" ? SHR.booster.assist + SHR.booster.snapT : SHR.tow.assist; } },
   { key: "ret", icon: SHR_ICON.ret, gesture: "drag", pay: SHR.ret.pay,
@@ -4663,7 +4804,7 @@ function shmResPlugsFrame(m, g, dt) {
   if (i < 0) return false;
   if (g.up || !g.touch) {
     m.plHeld = -1;
-    if (shmResSnapNear(m, m.plP[i], shmResPlugSockApp(i, shrD), SHR.plugs.snapK)) shmResPlugSnap(m, i);
+    if (mkSeatTake(shmResW(m, m.plP[i], shmSeatTh), shmResPlugSeatW(m, i, shmSeatW), shmResPlugShape(m, i), SHR.plugs.snapK)) shmResPlugSnap(m, i);
     return false;
   }
   if (!g.dx && !g.dy) return true;
@@ -4691,7 +4832,7 @@ function shmResDebrisFrame(m, g, dt) {
   if (!m.deHeld) return false;
   if (g.up || !g.touch) {
     m.deHeld = false;
-    if (shmResSnapNear(m, m.deP, shmResBagAt(m, shrD), P.snapK)) m.deSnap = { from: m.deP.clone(), t: 0 };
+    if (mkSeatTake(shmResW(m, m.deP, shmSeatTh), shmResDebrisSeatW(m, shmSeatW), shmResDebrisShape(m), P.snapK)) m.deSnap = { from: m.deP.clone(), t: 0 };
     return false;
   }
   if (!g.dx && !g.dy) return true;
@@ -4708,7 +4849,7 @@ function shmResPatchFrame(m, g, dt) {
   if (!m.paHeld) return false;
   if (g.up || !g.touch) {
     m.paHeld = false;
-    if (shmResSnapNear(m, m.paP, shmResPatchApp(m, shrD), P.snapK)) m.paSnap = { from: m.paP.clone(), t: 0 };
+    if (mkSeatTake(shmResW(m, m.paP, shmSeatTh), shmResPatchSeatW(m, shmSeatW), shmResPatchShape(m), P.snapK)) m.paSnap = { from: m.paP.clone(), t: 0 };
     return false;
   }
   if (!g.dx && !g.dy) return true;
@@ -4727,7 +4868,7 @@ function shmResBoosterFrame(m, g, dt) {
   if (!m.bHeld) return false;
   if (g.up || !g.touch) {
     m.bHeld = false;
-    if (shmResSnapNear(m, m.bP, shmResBoostSockApp(m, shrD), B.snapK)) m.bSnap = { from: m.bP.clone(), t: 0 };
+    if (mkSeatTake(shmResW(m, m.bP, shmSeatTh), shmResBoostSeatW(m, shmSeatW), shmResBoostShape(m), B.snapK)) m.bSnap = { from: m.bP.clone(), t: 0 };
     return false;
   }
   if (!g.dx && !g.dy) return true;
@@ -4822,6 +4963,7 @@ function shmResBody(m, dt) {
 // the kit's displays for this frame (none in pieces, after the house or the end)
 function shmResDraw(m) {
   if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  m.kitWait = shmKitWait(m, SHR.cam.settle);
   mkDraw(m, m.k, state.gameT || 0);
   mkSightShow(false);
 }
@@ -4913,11 +5055,14 @@ function shmResCamFrame(m, dt) {
     shmDockFit(shrFwd, shrUp, shmResCamPts(m, key), shmResRect(), shrPos, shrLook, SHR.cam.passes, SHR.cam.fill, SHR.cam.near * shScale());
     const o = m.frameP || sh.P;
     m.tP.copy(shrPos).sub(o); m.tL.copy(shrLook).sub(o);
+    // (v244, the reach) corrected until every target with its touch radius, its track and where it goes sit in the safe rect
+    mkReachFit(m, m.k, o, m.tP, m.tL, shrUp);
     if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
   }
   if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
-  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / (SHM.cam.ease * (m.camOff > SHR.cam.settle ? 1 : MK.reach.tail))); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }   // (v244: its last half metre quicker)
   m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+  shmReachRefit(m, SHR.cam.settle);
 }
 function shmResChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
 function shmResSeat(m, dt) {
@@ -4983,8 +5128,11 @@ function shmResEnsure() {
     // (v242) the hole in its top (the patch's), dark in a grey rim
     { const H = SHR.patch.hole, hr = SHR.patch.size * 0.36; sp.push([place(new THREE.CircleGeometry(hr + 0.05, 14), H[0], bh + 0.012, H[1], -Math.PI / 2), SHR.patch.colors.rim]); sp.push([place(new THREE.CircleGeometry(hr, 7), H[0], bh + 0.02, H[1], -Math.PI / 2), SHR.patch.colors.hole]); }
     sp.push([place(new THREE.BoxGeometry(SHR.lid.w * 0.95, 0.03, SHR.lid.d * 0.95), 0, bh + 0.01, 0), K.plate]);
-    const sockGeo = [place(new THREE.CircleGeometry(sr, 16), 0, 0, 0, -Math.PI / 2), place(new THREE.PlaneGeometry(sr * 1.75, sr * 1.75), 0, 0, 0, -Math.PI / 2), place(new THREE.PlaneGeometry(sr * 1.4, sr * 2.1), 0, 0, 0, -Math.PI / 2)];
-    for (let i = 0; i < 3; i++) { const p = shmResSockL(i, new THREE.Vector3()); sp.push([sockGeo[i].translate(p.x, bh + 0.035, p.z), P.colors[i]]); }
+    // (v252, the parent: "the shape doesn't match the thing") each socket IS its plug's outline seen from above, as it
+    // goes in: same shape, same size (v242-v251: `sockR` shapes smaller than the plugs, a bar for an upright drum)
+    const sockGeo = [0, 1, 2].map(i => mkSeatFlat(shmResPlugGeo(i), 1));
+    B.satSock = [];
+    for (let i = 0; i < 3; i++) { const p = shmResSockL(i, new THREE.Vector3()); B.satSock.push(sp.length); sp.push([sockGeo[i].translate(p.x, bh + 0.035, p.z), P.colors[i]]); }
     B.bodyMat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 70, specular: 0x6a5a30, emissive: S.glow });
     B.satBody = new THREE.Mesh(shmDockMerge(sp), B.bodyMat); B.satBody.name = "shmResSatBody"; B.sat.add(B.satBody);
     // the wings: each from its mast's end outward (scaled along x to draw them in), blue with cyan cell lines
@@ -5071,7 +5219,7 @@ function shmResEnsure() {
     B.bag = new THREE.Mesh(new THREE.BoxGeometry(dz * 1.5, dz * 1.3, dz * 1.5), new THREE.MeshBasicMaterial({ color: DE.colors.bag, wireframe: true, fog: false })); B.bag.name = "shmResBag"; B.bag.visible = false; scene.add(B.bag);
     // the fuel's hose (a unit cylinder stretched each frame) and the patch (a plate)
     B.hose = new THREE.Mesh(place(new THREE.CylinderGeometry(SHR.fuel.hose, SHR.fuel.hose, 1, 6, 1, true), 0, 0.5, 0), new THREE.MeshBasicMaterial({ color: SHR.fuel.colors.hose, fog: false })); B.hose.name = "shmResHose"; B.hose.visible = false; scene.add(B.hose);
-    B.patch = new THREE.Mesh(new THREE.BoxGeometry(SHR.patch.size, 0.05, SHR.patch.size), new THREE.MeshLambertMaterial({ color: SHR.patch.colors.plate, emissive: 0x2a2e34 })); B.patch.name = "shmResPatch"; B.patch.visible = false; scene.add(B.patch);
+    B.patch = new THREE.Mesh(new THREE.BoxGeometry(SHR.patch.size, 0.05, SHR.patch.size), new THREE.MeshLambertMaterial({ color: SHR.patch.colors.plate, emissive: SHR.patch.glow })); B.patch.name = "shmResPatch"; B.patch.visible = false; scene.add(B.patch);
     B.jetArms = new THREE.Group(); B.jetArms.position.set(0, J.y + 0.35, -0.45);
     B.jetArms.add(new THREE.Mesh(shmDockMerge([-1, 1].map(sx => [place(new THREE.BoxGeometry(0.08, 0.08, 0.75), sx * (J.w / 2 + 0.05), 0, 0.37), KJ.rail])), new THREE.MeshLambertMaterial({ vertexColors: true }))); B.jet.add(B.jetArms);
     B.jetLampMat = new THREE.MeshBasicMaterial({ color: J.lampOff, fog: false });
@@ -5080,8 +5228,7 @@ function shmResEnsure() {
       [place(new THREE.BoxGeometry(J.probe.jaw, 0.05, 0.05), 0, SHRA.chest, 0.25 + J.probe.len), KJ.probe], [place(new THREE.BoxGeometry(0.05, J.probe.jaw, 0.05), 0, SHRA.chest, 0.25 + J.probe.len), KJ.probe]]), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3a2c06 }));
     B.probe.name = "shmResProbe"; B.probe.visible = false; scene.add(B.probe);
     // THE PLUGS (a red ball, a blue cube, a yellow drum) and their cables (unit cylinders stretched each frame)
-    const pz = P.size, plGeo = [new THREE.SphereGeometry(pz * 0.55, 14, 10), new THREE.BoxGeometry(pz * 0.9, pz * 0.9, pz * 0.9), new THREE.CylinderGeometry(pz * 0.42, pz * 0.42, pz, 14)];
-    B.plugs = [0, 1, 2].map(i => { const o = new THREE.Mesh(plGeo[i], new THREE.MeshLambertMaterial({ color: P.colors[i], emissive: new THREE.Color(P.colors[i]).multiplyScalar(0.25) })); o.name = "shmResPlug" + i; o.visible = false; scene.add(o); return o; });
+    B.plugs = [0, 1, 2].map(i => { const o = new THREE.Mesh(shmResPlugGeo(i), new THREE.MeshLambertMaterial({ color: P.colors[i], emissive: new THREE.Color(P.colors[i]).multiplyScalar(P.glow[i]) })); o.name = "shmResPlug" + i; o.visible = false; scene.add(o); return o; });
     const cg = place(new THREE.CylinderGeometry(P.cable, P.cable, 1, 5, 1, true), 0, 0.5, 0);
     B.cables = [0, 1, 2].map(i => { const o = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: P.colors[i], fog: false })); o.name = "shmResCable" + i; o.visible = false; scene.add(o); return o; });
     // THE BOOSTER (along z, its nozzle at +z) and its flame (a cone, from the nozzle out along +z, scaled each frame)
@@ -5275,9 +5422,9 @@ shmRegister("rescue", {
   start: shmResStart, frame: shmResFrame, skip: shmResSkip, reset: shmResReset, pose: shmResPose, cam: shmResCamW,
   aft: shmResAft, dragMine: shmResDragMine, ensure: shmResEnsure, chase: shmResChase, seat: shmResSeat,
   houseCalm: shmResHouseCalm, camHeld: shmResCamHeld, doors: shmResDoors,
-  // its card: the jetpack astronaut on a glowing tether reaching a gold satellite, its blue wings, the circle's arrows
-  // round it
-  card: '<svg viewBox="0 0 220 160"><path d="M8 156 L56 128 L164 128 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 122 L48 116 L56 128 Z M212 156 L218 122 L172 116 L164 128 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M92 126 Q70 96 66 78" fill="none" stroke="#5ff1ff" stroke-width="3"/><path d="M150 18 A44 44 0 1 1 112 34" fill="none" stroke="#5ff1ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 9"/><path d="M104 26 L113 35 L101 40" fill="none" stroke="#5ff1ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><g transform="rotate(-18 150 62)"><rect x="96" y="54" width="36" height="16" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="2.5"/><rect x="168" y="54" width="36" height="16" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="2.5"/><rect x="132" y="44" width="36" height="36" fill="#d4a72c" stroke="#7a5a08" stroke-width="3"/><circle cx="150" cy="62" r="5" fill="#ffe27a"/></g><rect x="44" y="58" width="22" height="34" rx="5" fill="#e8ecf0" stroke="#23282f" stroke-width="3"/><circle cx="76" cy="52" r="11" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="73" y="47" width="10" height="8" rx="3" fill="#d4a72c"/><rect x="66" y="62" width="20" height="28" rx="6" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><path d="M86 72 L122 68" stroke="#ffd23e" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="64" r="3" fill="#5ff1ff"/></svg>',
+  // (v247) its card: the jetpack astronaut (flames out of the pack) flying in, arms out, to catch the satellite tumbling
+  // in its two big spinning arrows -- no bay, only space
+  card: '<svg viewBox="0 0 220 160"><circle cx="20" cy="18" r="2.5" fill="#fff4d0"/><circle cx="110" cy="150" r="2.5" fill="#fff4d0"/><circle cx="204" cy="150" r="2.5" fill="#fff4d0"/><path d="M100 13 L102.1 17.9 L107 20 L102.1 22.1 L100 27 L97.9 22.1 L93 20 L97.9 17.9 Z" fill="#fff4d0"/><path d="M154 18 A48 48 0 0 1 200 92" fill="none" stroke="#5ff1ff" stroke-width="6" stroke-linecap="round"/><path d="M190 86 L201 96 L208 82" fill="none" stroke="#5ff1ff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M152 130 A48 48 0 0 1 110 64" fill="none" stroke="#5ff1ff" stroke-width="6" stroke-linecap="round"/><path d="M119 68 L108 58 L102 72" fill="none" stroke="#5ff1ff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g transform="rotate(-35 156 74)"><rect x="104" y="66" width="30" height="16" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="2.5"/><rect x="178" y="66" width="30" height="16" fill="#2b4fb0" stroke="#5ff1ff" stroke-width="2.5"/><rect x="134" y="54" width="44" height="40" rx="5" fill="#d4a72c" stroke="#7a5a08" stroke-width="3"/><path d="M146 94 L156 108 L166 94 Z" fill="#9aa2ad" stroke="#23282f" stroke-width="2.5" stroke-linejoin="round"/></g><g transform="translate(56 92) rotate(18) scale(1.5)"><rect x="-20" y="-10" width="13" height="28" rx="4" fill="#cfd6df" stroke="#23282f" stroke-width="3"/><path d="M-18 18 L-13 34 L-8 18 Z" fill="#ffa040" stroke="#ff7a1a" stroke-width="2" stroke-linejoin="round"/><rect x="-9" y="17" width="8" height="15" rx="3" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="2" y="17" width="8" height="15" rx="3" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="-11" y="-6" width="23" height="27" rx="8" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><path d="M6 0 L26 -10 M6 4 L28 2" fill="none" stroke="#23282f" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 0 L26 -10 M6 4 L28 2" fill="none" stroke="#f2f4f7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="1" cy="-17" r="13" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="0" y="-24" width="13" height="12" rx="5" fill="#d4a72c" stroke="#23282f" stroke-width="2"/></g><path d="M8 120 L22 118 M10 132 L24 128" stroke="#ffa040" stroke-width="4" stroke-linecap="round"/></svg>',
 });
 
 // ===========================================================================================================
@@ -5357,7 +5504,12 @@ const shjWinN = new THREE.Vector3(0, 1, 0).applyQuaternion(shjWinQ), shjPilot = 
 function shmJetToolHome(m, i, out) { return out.fromArray(SHJ.tools.homes[i]); }
 function shmJetToolDrawn(m, i, out) { out.copy(m.tlP[i]); if (!m.tlMoved[i] && !m.tlIn[i] && !m.tlSnap[i]) out.y += SHJ.tools.bob * Math.sin(m.t * 1.3 + i * 2.1); return out; }
 function shmJetSlot(i, out) { return out.fromArray(SHJ.tools.slots[i]).add(shjBox); }
-function shmJetSockApp(out) { return out.copy(shjBox).add(shjE.set(0, SHJ.tools.boxSize[1] / 2 + SHJ.tools.size * 0.8, 0)); }
+// (v252) tool i's outline where it goes: the tool lying in its slot in the box, turned and sized as drawn there
+function shmJetToolSeatW(m, i, out) { return shmShipW(shmJetSlot(i, shmSeatT), out); }
+function shmJetToolShape(m, i) { const B = shm.built && shm.built.jetride; return B ? mkSeatAt(B.tools[i].geometry, shmJetToolSeatW(m, i, shmSeatB), shmSeatQ.copy(sh.Q).multiply(shmJetToolLie(shmSeatQ2)), shScale()) : null; }
+// (v252) a tool in the box stands up in it, its head out of the top, side by side with the others (it lay flat along the
+// box: from the camera above, 11-16 px of it, its outline a sliver)
+function shmJetToolLie(out) { return out.identity(); }
 function shmJetToolNext(m) { for (let i = 0; i < 3; i++) if (!m.tlIn[i] && !m.tlSnap[i]) return i; return -1; }
 
 // ---- the start --------------------------------------------------------------------------------------------------
@@ -5411,7 +5563,7 @@ function shmJetTs(m) { for (const t of m.ts) { t.off = true; t.green = false; t.
 function shmJetTsAt(m, i, w, rr) {
   const t = m.ts[i]; shmPx(w, t); t.green = false;
   t.r = rr > 0 && !t.off ? (rr * shScale() / shmPxSize(w, 1) + MK.ring.width + MK.ring.edge) / (1 - MK.pulse.strong) : 0;
-  if (m.camOff > SHJ.cam.settle || shmJetDoors(m) < 1) t.off = true;   // (nothing to touch until the doors are open)
+  if (shmCamFar(m, SHJ.cam.settle) || shmJetDoors(m) < 1) t.off = true;   // (nothing to touch until the doors are open)
   return t;
 }
 // a thing on a path (at `u` of it) goes see-through as the astronaut comes close: never over them as they pass it
@@ -5426,7 +5578,19 @@ function shmJetPathW(key, u, out) { shmJetCurveAt(key, u, shjA); if (key !== "st
 function shmJetPathPts(m, key) { const C = SHJ[key], n = C.samples, out = shdWpts, p = m.P[key], e = shmJetLegEnd(m, key); let c = 0; for (let i = 0; i <= n; i++) shmJetPathW(key, p.u + (e - p.u) * i / n, out[c++]); return out.slice(0, c); }
 // (a pull's way as drawn -- the cue, the ghost -- is off, as its targets are, until the step's camera has come and the
 // doors are open; the pull itself (`raw`) works wherever his finger drags, so a finger down early still pulls)
-function shmJetAxisOn(m, ax) { if (m.camOff > SHJ.cam.settle || shmJetDoors(m) < 1) ax.off = true; return ax; }
+function shmJetAxisOn(m, ax) { if (shmCamFar(m, SHJ.cam.settle) || shmJetDoors(m) < 1) ax.off = true; return ax; }
+// (v244, the reach) the whole of a path still to go, every leg of it, as points with his touch radius (the thing he
+// pulls travels all of it): measured by the kit's fit only (mkReachPts), so the step is framed once for all its legs
+const shjReachW = [], shjReachP = [];
+function shmJetPathReach(m, key) {
+  const p = m.P[key], n = MK.reach.pathN, R = mkHitR(); shjReachP.length = 0;
+  for (let i = 0; i <= n; i++) {
+    const w = shjReachW[i] || (shjReachW[i] = new THREE.Vector3());
+    shmJetPathW(key, p.u + (1 - p.u) * i / n, w); shmPx(w, shdPx);
+    shjReachP.push({ x: shdPx.x, y: shdPx.y, r: R, off: !!shdPx.off });
+  }
+  return shjReachP;
+}
 function shmJetPathAxisRaw(m, key) { return shmDockPolyAxis(shmDockPolyPx(shmJetPathPts(m, key))); }
 function shmJetPathAxis(m, key) { return shmJetAxisOn(m, shmJetPathAxisRaw(m, key)); }
 // a pull along a path: `creep` of the whole way a second while his finger pulls along it; past `snapU` of the leg it
@@ -5461,7 +5625,12 @@ function shmJetPathRow(key, icon, extra) {
     end(m) { const p = m.P[key]; p.u = 1; p.snapT = -1; for (const r of shmJetLegs(key)) shmJetLeg(m, key, r, true); },
     targets(m) { const ts = shmJetTs(m); shmJetTsAt(m, 0, shmJetPathW(key, m.P[key].u, shjB), 0); return ts; },
     ghost(m) { if (m.ts[0].off) return null; return shmDockPolyGhost(shmDockPolyPx(shmJetPathPts(m, key)), (shmJetLegEnd(m, key) - m.P[key].u) / C.creep); },
-    cue(m) { if (m.ts[0].off) return null; return shmDockPolyCue(shmDockPolyPx(shmJetPathPts(m, key)), m.P[key].u < 1 && m.P[key].snapT < 0); },
+    cue(m) {
+      if (m.ts[0].off) return null;
+      const c = shmDockPolyCue(shmDockPolyPx(shmJetPathPts(m, key)), m.P[key].u < 1 && m.P[key].snapT < 0);
+      if (c) c.reach = shmJetPathReach(m, key);   // (v244, the reach: the whole way still to go, every leg, framed from the start)
+      return c;
+    },
     assistTime() { return C.assist; },
   };
   return Object.assign(row, extra || {});
@@ -5509,7 +5678,8 @@ function shmJetCarry(m, p, g) {
   camera.updateMatrixWorld();
   shjCamR.setFromMatrixColumn(camera.matrixWorld, 0); shjCamU.setFromMatrixColumn(camera.matrixWorld, 1);
   const w = shmShipW(p, shjA), mpp = shmPxSize(w, 1) / shScale();
-  shjB.copy(shjCamR).multiplyScalar(g.dx * mpp).addScaledVector(shjCamU, -g.dy * mpp);
+  const K = mkCarryKeep(w, g.dx, g.dy);   // (v244, the reach: never carried off the screen or under a control)
+  shjB.copy(shjCamR).multiplyScalar(K.dx * mpp).addScaledVector(shjCamU, -K.dy * mpp);
   shjQ.copy(sh.Q).invert(); shjB.applyQuaternion(shjQ);
   p.add(shjB);
   // (never carried into the astronaut: held off `keep` m from their chest)
@@ -5517,7 +5687,6 @@ function shmJetCarry(m, p, g) {
   if (d < keep) p.sub(ch).multiplyScalar(keep / Math.max(d, 1e-3)).add(ch);
 }
 const shjPx = { x: 0, y: 0 }, shjPx2 = { x: 0, y: 0 };
-function shmJetSnapNear(a, b, k) { shmPx(shmShipW(a, shjA), shjPx); shmPx(shmShipW(b, shjB), shjPx2); return !shjPx.off && !shjPx2.off && Math.hypot(shjPx.x - shjPx2.x, shjPx.y - shjPx2.y) <= k * mkHitR(); }
 function shmJetToolSnap(m, i) { if (m.tlIn[i] || m.tlSnap[i]) return; m.tlSnap[i] = { from: m.tlP[i].clone(), t: 0 }; if (m.tlHeld === i) m.tlHeld = -1; }
 function shmJetToolsFrame(m, g, dt) {
   const T = SHJ.tools;
@@ -5532,7 +5701,7 @@ function shmJetToolsFrame(m, g, dt) {
   if (i < 0) return false;
   if (g.up || !g.touch) {
     m.tlHeld = -1;
-    if (shmJetSnapNear(m.tlP[i], shmJetSockApp(shjD), T.snapK)) shmJetToolSnap(m, i);
+    if (mkSeatTake(shmShipW(m.tlP[i], shmSeatTh), shmJetToolSeatW(m, i, shmSeatW), shmJetToolShape(m, i), T.snapK)) shmJetToolSnap(m, i);
     return false;
   }
   if (!g.dx && !g.dy) return true;
@@ -5572,13 +5741,22 @@ function shmJetCities(m) {
   };
   // the candidates inside the picture, the nearest clear one to each city's own spot, apart from the others
   const R = shmResRect(), cand = [];
-  for (let nx = R.x0; nx <= R.x1 + 1e-9; nx += K.step) for (let ny = R.y0; ny <= R.y1 + 1e-9; ny += K.step) cand.push([nx, ny]);
   const px = (q) => [(q[0] + 1) / 2 * innerWidth, (1 - q[1]) / 2 * innerHeight];
-  // (the clearance steps down -- `pad`, half, none -- until all three find a clear sight; failing that, their own spots)
-  for (const pk of [1, 0.5, 0]) {
+  // (v244, the reach: only where a city with his touch radius sits inside the safe rect -- the camera then needs no turn)
+  const S = mkSafeRect(), sr = mkHitR() + MK.reach.slack;
+  const inS = (q) => { const p = px(q); return p[0] - sr >= S.x0 && p[0] + sr <= S.x1 && p[1] - sr >= S.y0 && p[1] + sr <= S.y1; };
+  for (let nx = R.x0; nx <= R.x1 + 1e-9; nx += K.step) for (let ny = R.y0; ny <= R.y1 + 1e-9; ny += K.step) cand.push([nx, ny]);
+  const candS = cand.filter(inS);
+  // (and each city's own spot, `ndc` of the screen, taken as that share of the safe rect: the same layout, inside it)
+  const qx0 = S.x0 / innerWidth * 2 - 1, qx1 = S.x1 / innerWidth * 2 - 1, qy0 = 1 - S.y1 / innerHeight * 2, qy1 = 1 - S.y0 / innerHeight * 2;
+  const wants = K.ndc.map(([x, y]) => [(qx0 + qx1) / 2 + x * (qx1 - qx0) / 2, (qy0 + qy1) / 2 + y * (qy1 - qy0) / 2]);
+  // (the clearance steps down -- `pad`, half, none -- until all three find a clear sight; failing that, their own spots.
+  // v244: at each clearance, first only where they sit in the safe rect, then anywhere in the picture, the fit turning
+  // the camera to bring them in: a clear sight comes before needing no turn)
+  for (const pk of [1, 0.5, 0]) for (const C of [candS, cand]) {
     pad = K.pad * pk; const chosen = [];
-    for (const want of K.ndc) {
-      const order = cand.slice().sort((a, b) => Math.hypot(a[0] - want[0], (a[1] - want[1]) / camera.aspect) - Math.hypot(b[0] - want[0], (b[1] - want[1]) / camera.aspect));
+    for (const want of wants) {
+      const order = C.slice().sort((a, b) => Math.hypot(a[0] - want[0], (a[1] - want[1]) / camera.aspect) - Math.hypot(b[0] - want[0], (b[1] - want[1]) / camera.aspect));
       for (const q of order) {
         const qp = px(q); if (chosen.some(c => Math.hypot(c.px[0] - qp[0], c.px[1] - qp[1]) < K.gap)) continue;
         const w = sight(q[0], q[1], true); if (w) { chosen.push({ w, px: qp }); break; }
@@ -5656,7 +5834,7 @@ const shmJetRows = [
       const i = shmJetToolNext(m); if (i < 0) return;
       if (m.aLastF !== frameCount - 1 || m.aTl !== i) { m.aFrom = m.tlP[i].clone(); m.aT = 0; m.aTl = i; }
       m.aLastF = frameCount; m.aT += dt;
-      m.tlMoved[i] = true; m.tlP[i].copy(m.aFrom).lerp(shmJetSockApp(shjA), smoothstep(0, 1, clamp(m.aT / SHJ.tools.assist, 0, 1)));
+      m.tlMoved[i] = true; m.tlP[i].copy(m.aFrom).lerp(shmJetSlot(i, shjA), smoothstep(0, 1, clamp(m.aT / SHJ.tools.assist, 0, 1)));
       if (m.aT >= SHJ.tools.assist) shmJetToolSnap(m, i);
     },
     done(m) { return m.tlIn[0] && m.tlIn[1] && m.tlIn[2]; },
@@ -5666,13 +5844,13 @@ const shmJetRows = [
     targets(m) { const ts = shmJetTs(m), i = m.tlHeld >= 0 ? m.tlHeld : shmJetToolNext(m); if (i >= 0 && !m.tlSnap[i]) shmJetTsAt(m, 0, shmShipW(shmJetToolDrawn(m, i, shjA), shjB), 0); return ts; },
     ghost(m) {
       const i = shmJetToolNext(m); if (i < 0 || m.ts[0].off) return null;
-      shmPx(shmShipW(shmJetToolDrawn(m, i, shjTa), shjA), shjPx); shmPx(shmShipW(shmJetSockApp(shjB), shjC), shjPx2);
+      shmPx(shmShipW(shmJetToolDrawn(m, i, shjTa), shjA), shjPx); shmPx(shmJetToolSeatW(m, i, shjC), shjPx2);
       return shjPx.off || shjPx2.off ? null : { kind: "drag", x: shjPx.x, y: shjPx.y, tx: shjPx2.x, ty: shjPx2.y };
     },
     cue(m) {
       const i = m.tlHeld >= 0 ? m.tlHeld : shmJetToolNext(m); if (i < 0 || m.tlSnap[i]) return null;
-      shmPx(shmShipW(shmJetToolDrawn(m, i, shjTa), shjA), shjPx); shmPx(shmShipW(shmJetSockApp(shjB), shjC), shjPx2);
-      return shjPx.off || shjPx2.off ? null : { kind: "to", handle: { x: shjPx.x, y: shjPx.y }, socket: { x: shjPx2.x, y: shjPx2.y }, ring: true };
+      shmPx(shmShipW(shmJetToolDrawn(m, i, shjTa), shjA), shjPx); shmPx(shmJetToolSeatW(m, i, shjC), shjPx2);
+      return shjPx.off || shjPx2.off ? null : { kind: "to", handle: { x: shjPx.x, y: shjPx.y }, socket: { x: shjPx2.x, y: shjPx2.y }, ring: true, shape: shmJetToolShape(m, i) };
     },
     assistTime() { return 3 * SHJ.tools.assist + SHJ.tools.snapT; } },
   { key: "loop", icon: SHJ_ICON.loop, gesture: "drag", pay: SHJ.loop.pay,
@@ -5821,6 +5999,7 @@ function shmJetBody(m) {
 // the kit's displays for this frame (none in pieces, after the house or the end)
 function shmJetDraw(m) {
   if (m.step === "home" || m.fin || state.exploding || !shActive()) { mkHide(); return; }
+  m.kitWait = shmKitWait(m, SHJ.cam.settle);
   mkDraw(m, m.k, state.gameT || 0);
   mkSightShow(false);
 }
@@ -5901,14 +6080,21 @@ function shmJetCamFrame(m, dt) {
     shmDockFit(shjFwd, shjUp, pts, shjRectN, shjPos, shjLook, SHJ.cam.passes, SHJ.cam.fill, SHJ.cam.near * shScale());
     const o = m.frameP || sh.P;
     m.tP.copy(shjPos).sub(o); m.tL.copy(shjLook).sub(o);
+    // (v244, the reach) corrected until every target with its touch radius, its track and where it goes sit in the safe
+    // rect. The cities are placed by the framed camera, so placed first (the fit then measures them), the fit made, and
+    // placed again from the camera as fitted (seen, and clear of the orbiter and the astronaut from there) and fitted again
+    if (key === "earth" && m.cP) m.cityW = shmJetCities(m) || m.cityW;
+    mkReachFit(m, m.k, o, m.tP, m.tL, shjUp);
+    if (key === "earth" && m.cP) { m.cityW = shmJetCities(m) || m.cityW; mkReachFit(m, m.k, o, m.tP, m.tL, shjUp); }
     if (!m.cP) { m.cP = m.tP.clone(); m.cL = m.tL.clone(); m.cSnap = false; }
     // (what the step's camera decides: where the cities lie on the Earth, where the sun will rise)
     if (key === "earth") m.cityW = shmJetCities(m) || m.cityW;
     if (key === "sunrise") m.sunBase = shmJetSunBase(m) || m.sunBase;
   }
   if (m.cSnap) { m.cP.copy(m.tP); m.cL.copy(m.tL); m.cSnap = false; }
-  else if (!state.touching) { const k = 1 - Math.exp(-dt / SHM.cam.ease); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }
+  else if (!state.touching) { const k = 1 - Math.exp(-dt / (SHM.cam.ease * (m.camOff > SHJ.cam.settle ? 1 : MK.reach.tail))); m.cP.lerp(m.tP, k); m.cL.lerp(m.tL, k); }   // (v244: its last half metre quicker)
   m.camOff = Math.max(m.cP.distanceTo(m.tP), m.cL.distanceTo(m.tL)) / shScale();
+  shmReachRefit(m, SHJ.cam.settle);
 }
 function shmJetChase(m, nose, out, what) { if (!m.cP) return out.set(0, 0, 0); return out.copy(what === "off" ? m.cP : m.cL); }
 function shmJetSeat(m, dt) {
@@ -6090,7 +6276,7 @@ function shmJetPose(m, g, seat) {
   for (let j = 0; j < 3; j++) {
     const o = B.tools[j], on = live && (m.tlIn[j] ? bay : !home && !m.away && !m.fin);
     o.visible = on;
-    if (on) { o.scale.setScalar(s * (m.tlHeld >= 0 && m.tlHeld !== j ? 0.85 : 1)); shmShipW(shmJetToolDrawn(m, j, shjTa), o.position); o.quaternion.copy(sh.Q).multiply(shjQ.setFromAxisAngle(shjZ, m.tlIn[j] ? Math.PI / 2 : 0.5 * Math.sin(m.t * 0.9 + j))); }
+    if (on) { o.scale.setScalar(s * (m.tlHeld >= 0 && m.tlHeld !== j ? 0.85 : 1)); shmShipW(shmJetToolDrawn(m, j, shjTa), o.position); o.quaternion.copy(sh.Q).multiply(m.tlIn[j] ? shmJetToolLie(shjQ) : shjQ.setFromAxisAngle(shjZ, 0.5 * Math.sin(m.t * 0.9 + j))); }
   }
   // THE SPARKLES (their step: waiting along the way, each popping as it is passed)
   for (let j = 0; j < 5; j++) {
@@ -6170,8 +6356,8 @@ shmRegister("jetride", {
   start: shmJetStart, frame: shmJetFrame, skip: shmJetSkip, reset: shmJetReset, pose: shmJetPose, cam: shmJetCamW,
   aft: shmJetAft, dragMine: shmJetDragMine, ensure: shmJetEnsure, chase: shmJetChase, seat: shmJetSeat,
   houseCalm: shmJetHouseCalm, camHeld: shmJetCamHeld, doors: shmJetDoors,
-  // its card: the jetpack astronaut flying a dotted loop through two hoops of light over his orbiter's open bay, a star
-  card: '<svg viewBox="0 0 220 160"><rect x="0" y="0" width="220" height="160" fill="#0b1024"/><path d="M10 156 L60 126 L160 126 L210 156 Z" fill="#1f2328"/><path d="M10 156 L4 122 L52 114 L60 126 Z M210 156 L216 122 L168 114 L160 126 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M40 120 Q30 60 90 50 Q150 40 150 80 Q150 108 120 100" fill="none" stroke="#5ff1ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/><ellipse cx="56" cy="74" rx="9" ry="18" fill="none" stroke="#5ff1ff" stroke-width="5"/><ellipse cx="146" cy="62" rx="9" ry="18" fill="none" stroke="#5ff1ff" stroke-width="5"/><g transform="translate(104 64) rotate(-20)"><rect x="8" y="-10" width="12" height="20" rx="3" fill="#e8ecf0" stroke="#23282f" stroke-width="2"/><path d="M11 10 L14 22 L17 10 Z" fill="#ffa040"/><circle cx="0" cy="-16" r="9" fill="#f2f4f7" stroke="#23282f" stroke-width="2.4"/><rect x="-5" y="-20" width="10" height="6" rx="3" fill="#d4a72c"/><rect x="-8" y="-7" width="16" height="20" rx="5" fill="#f2f4f7" stroke="#23282f" stroke-width="2.4"/><path d="M-8 -2 L-20 -14" stroke="#f2f4f7" stroke-width="6" stroke-linecap="round"/></g><path d="M188 22 L191 31 L200 34 L191 37 L188 46 L185 37 L176 34 L185 31 Z" fill="#fff4d0"/><circle cx="30" cy="30" r="2.5" fill="#fff4d0"/><circle cx="196" cy="96" r="2.5" fill="#fff4d0"/></svg>',
+  // (v247) its card: the astronaut, big, flying a dotted loop-the-loop through two hoops of light over the bay, a star
+  card: '<svg viewBox="0 0 220 160"><path d="M196 12 L199 19 L206 22 L199 25 L196 32 L193 25 L186 22 L193 19 Z" fill="#fff4d0"/><circle cx="24" cy="24" r="2.5" fill="#fff4d0"/><circle cx="206" cy="96" r="2.5" fill="#fff4d0"/><circle cx="120" cy="10" r="2.5" fill="#fff4d0"/><path d="M8 156 L56 132 L164 132 L212 156 Z" fill="#1f2328"/><path d="M8 156 L2 126 L48 120 L56 132 Z M212 156 L218 126 L172 120 L164 132 Z" fill="#f2f4f7" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/><path d="M30 126 Q20 40 96 34 Q170 28 172 80 Q172 116 128 108" fill="none" stroke="#5ff1ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 11"/><ellipse cx="38" cy="80" rx="11" ry="25" fill="none" stroke="#5ff1ff" stroke-width="6"/><ellipse cx="170" cy="74" rx="11" ry="25" fill="none" stroke="#5ff1ff" stroke-width="6"/><g transform="translate(104 60) rotate(-24) scale(1.6)"><rect x="-20" y="-10" width="13" height="28" rx="4" fill="#cfd6df" stroke="#23282f" stroke-width="3"/><path d="M-18 18 L-13 34 L-8 18 Z" fill="#ffa040" stroke="#ff7a1a" stroke-width="2" stroke-linejoin="round"/><rect x="-9" y="17" width="8" height="15" rx="3" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="2" y="17" width="8" height="15" rx="3" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="-11" y="-6" width="23" height="27" rx="8" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><path d="M6 -2 L20 -16" fill="none" stroke="#23282f" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 -2 L20 -16" fill="none" stroke="#f2f4f7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="1" cy="-17" r="13" fill="#f2f4f7" stroke="#23282f" stroke-width="3"/><rect x="0" y="-24" width="13" height="12" rx="5" fill="#d4a72c" stroke="#23282f" stroke-width="2"/></g></svg>',
 });
 
 // ===========================================================================================================

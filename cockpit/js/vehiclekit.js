@@ -507,7 +507,7 @@ const VK_VERT_COLOR = `
 vVkCol = color.xyz;
 vVkGlow = vkFx.y;
 `;
-const VK_FRAG_PARS = `
+const VK_FRAG_PARS = (LOOK.isNew ? LK_ATMO_GLSL : "") + `
 varying vec3 vVkCol;
 varying float vVkGlow;
 `;
@@ -515,7 +515,7 @@ varying float vVkGlow;
 const VK_FRAG_GLOW = `
 if (vVkGlow > 0.0) {
   diffuseColor.rgb = mix(diffuseColor.rgb, vVkCol * 0.5, min(vVkGlow, 1.0));
-  totalEmissiveRadiance += vVkCol * vVkGlow * (0.8 + 0.6 * artNight);
+  totalEmissiveRadiance += vVkCol * vVkGlow * (0.8 + 0.6 * artNight${LOOK.isNew ? " + " + (+TUNE.dusk.traffic.lamps).toFixed(3) + " * lkAtmo.z" : ""});
 }
 `;
 function vkOnBeforeCompile(shader, renderer) {

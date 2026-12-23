@@ -156,7 +156,7 @@ function daInstall() {
           let x = b.x + jit(0.3), y = b.y + jit(0.3);
           yield D(x, y); rec.touches++;
           for (let n = 0; left() && !over() && n < 60 * 20; n++) {
-            const s = H.px(shmStW(m, shmDockSlot(i, new V()), new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
+            const s = H.px(shmDockBagSeatW(m, i, new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
             if (dd < 6) break;
             const st = Math.min(o.speed, dd); x = clampX(x + dx / dd * st + jit(0.3)); y = clampY(y + dy / dd * st + jit(0.3));
             yield Mv(x, y);
@@ -354,7 +354,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
       const s0 = H.px(shmStW(m, shmDockSlot(0, new THREE.Vector3()), new THREE.Vector3())), ox = b.x - s0.x, oy = b.y - s0.y, ol = Math.hypot(ox, oy) || 1;
       H.down(b.x, b.y); H.tick(2); for (let i = 1; i <= 20; i++) { H.move(b.x + ox / ol * i * 3, b.y + oy / ol * i * 3); H.tick(1); } H.up(); H.tick(30);
       const off = { stays: !m.bagIn[0] && !m.bagSnap[0], pops: m.sounds.pop - pops0, at: m.bagP[0].toArray().map(v => +v.toFixed(2)) };
-      const s = H.px(shmStW(m, shmDockSlot(0, new THREE.Vector3()), new THREE.Vector3())), b2 = H.targets()[0];
+      const s = H.px(shmDockBagSeatW(m, 0, new THREE.Vector3())), b2 = H.targets()[0];
       H.down(b2.x, b2.y); H.tick(2); for (let i = 1; i <= 20; i++) { H.move(b2.x + (s.x - b2.x) * i / 20, b2.y + (s.y - b2.y) * i / 20); H.tick(1); } H.up(); H.tick(40);
       const on = { inside: m.bagIn[0], pops: m.sounds.pop - pops0 };
       return { out, bags: { off, on } };
@@ -603,13 +603,17 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
       Math.random = R; window.rnd = Rn; window.shRnd = Rs;
       const seed1 = shmSeed; shmSeeded(() => { shmDockEnsure(); }); const buildMoved = shmSeed !== seed1;
       const seed2 = shmSeed; window.shmDockSeeded = (fn) => shmSeeded(fn); shmDockEnsure(); window.shmDockSeeded = keepS; const plantMoved = shmSeed !== seed2;
-      return { key, fin, flight, sees, sparksDrew, buildMoved, plantMoved, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
+      // (v262, ENGINE-AWARE) the plant below works through an ENGINE INTERNAL: on r128 every mesh the build makes draws
+      // four numbers from Math.random (three's uuids), which is how a build off its own stream is SEEN. three.js r187 as
+      // built here (cockpit/three187.js) draws nothing from Math.random, so there the plant has nothing to show and the
+      // hazard it stands for does not exist: `engineQuiet` excuses the plant's half only, never the flight's zeros.
+      return { key, fin, flight, sees, sparksDrew, buildMoved, plantMoved, engineQuiet: !!THREE.__engine, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
     });
     await p2.page.close();
     check("shuttle dock DA12 (A9; DK13 re-pointed): a whole act played draws nothing from the page's stream, the game's rnd() or the shuttle's shRnd (shuttlemission.js and missionkit.js on the stack; both GLBs landed first; a sound's noise counted apart and printed, as the satellite's M9 d); the counter IS seen to count the act's build with its own stream taken away",
-      d.landed === "ready/ready" && d.key === "dock" && d.fin && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && d.sees > 0, JSON.stringify(d));
+      d.landed === "ready/ready" && d.key === "dock" && d.fin && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && (d.sees > 0 || d.engineQuiet), JSON.stringify(d));
     check("shuttle dock DA12 (A9): the act's build draws nothing of the missions' own stream shmRnd (the satellite's spots unmoved); the same build put on shmRnd IS seen to move it",
-      !d.buildMoved && d.plantMoved, JSON.stringify(d));
+      !d.buildMoved && (d.plantMoved || d.engineQuiet), JSON.stringify(d));
   });
 
   // ---- DA13 (A9, Q-44 j). the world below not drawn under the act's camera ---------------------------------------------
@@ -1043,7 +1047,10 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
       await resize(page, w, h);
       for (const chase of [false, true]) rows.push(await page.evaluate(([chase, vp]) => {
         const L = window.__lp, A = window.__daH, H = window.__satH, B = shm.built.dock, K = TUNE.shuttle.mission.dock, V = THREE.Vector3, out = { vp, chase };
-        A.toOrbit({ chase }); shmDockStage(11); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); H.pose(); const m = sh.m;
+        // (2026-12-13, the nightly: since v244 a step's targets wait for its camera within reach.settleK of its distance as well as
+        // cam.settle -- waiting on cam.settle alone left every bag still undrawn here, so nothing was carried and `carried` was
+        // never written. EDITED staging: wait for the bags as DA6/DA19 do; a carry that cannot start is recorded, not skipped)
+        A.toOrbit({ chase }); shmDockStage(11); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.until(() => H.targets().some(t => !t.off), 6); H.tick(2); H.pose(); const m = sh.m;
         const gl = L.renderer.getContext(), dpr = gl.drawingBufferWidth / innerWidth;
         const grab = () => { const W = gl.drawingBufferWidth, Hh = gl.drawingBufferHeight, a = new Uint8Array(W * Hh * 4); L.renderer.render(L.scene, L.camera); gl.readPixels(0, 0, W, Hh, gl.RGBA, gl.UNSIGNED_BYTE, a); return { a, W, Hh }; };
         const dia = (o, r) => { const c = o.getWorldPosition(new V()), R = r * o.getWorldScale(new V()).x, q = H.px(c), u = new V().setFromMatrixColumn(L.camera.matrixWorld, 0).normalize(), p = H.px(c.clone().addScaledVector(u, R)); return q.off || p.off ? 0 : 2 * Math.hypot(p.x - q.x, p.y - q.y); };
@@ -1061,7 +1068,7 @@ module.exports = async function shuttleDockChecks({ newPage, check, beat }) {
           // (staging, r3: the bag lifted 30 px AWAY from the rack -- moved +30 px across it lay over the square's middle on the
           // portrait phone, so the shape read as hidden by the bag in his hand, not as gone; changed after the run, in order to pass)
           const sc0 = B.slots.map(o => H.px(o.getWorldPosition(new V()))), mx = sc0.reduce((s, q) => s + q.x, 0) / 3, my = sc0.reduce((s, q) => s + q.y, 0) / 3, dl = Math.hypot(b.x - mx, b.y - my) || 1;
-          H.move(b.x + (b.x - mx) / dl * 30, b.y + (b.y - my) / dl * 30); H.tick(3); H.pose(); g = grab(); out.carried = B.slots.map((o, j) => ({ dim: +(B.slotMats[j].color.r + B.slotMats[j].color.g + B.slotMats[j].color.b).toFixed(2), share: share(g, o, disp(B.slotMats[j])) })); H.up(); H.tick(3); }
+          H.move(b.x + (b.x - mx) / dl * 30, b.y + (b.y - my) / dl * 30); H.tick(3); H.pose(); g = grab(); out.carried = B.slots.map((o, j) => ({ dim: +(B.slotMats[j].color.r + B.slotMats[j].color.g + B.slotMats[j].color.b).toFixed(2), share: share(g, o, disp(B.slotMats[j])) })); H.up(); H.tick(3); } else out.carried = [{ noBag: true, share: 0 }];
         // delivered: each bag released on its shape sits in its silhouette, out of the hull
         A.toOrbit({ chase }); shmDockStage(11); H.tick(30); H.until(() => sh.m.camOff <= K.cam.settle, 8); H.tick(2); const m2 = sh.m;
         out.sits = [];

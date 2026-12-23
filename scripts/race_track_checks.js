@@ -1157,14 +1157,14 @@ module.exports = async function raceTrackChecks({ newPage, check, full }) {
         if (P) out.leftAfter = (out.leftAfter || 0) + (P.pts.visible ? 1 : 0) + Array.from(P.life).filter(x => x > 0).length;
       }
       L.noRender = false; L.api.setView(true);
-      out.worldBorn = worldBorn; out.worldAt = worldAt; out.maxPx = RC.spray.maxPx;
+      out.worldBorn = worldBorn; out.worldAt = worldAt; out.maxPx = RC.spray.maxPx; out.night = +(S.nightF || 0).toFixed(2);
       return out;
     }, id);
     if (!t) continue;
     // (on the surface it says, both views: the chase view's spray shows and stays small; the seat's -- his own
     // behind him, the cars' ahead -- stays small, and none of it on his car; the splash's body white in the chase view)
     const ok = t.worldBorn === 0 && !t.leftAfter && Object.values(t.surf).every(v => v.pool && v.here === v.sf && v.changedPct <= 3 && v.carPct <= 20 && (!v.chase || v.changedPct >= 0.05)) &&
-      (!t.surf.splash || (t.surf.splash.lum >= 200 && t.surf.splash.sat <= 0.2));
+      (!t.surf.splash || (t.surf.splash.lum >= (t.night > 0.3 ? 120 : 200) && t.surf.splash.sat <= 0.2));   // (v266) the beach race is in New York's dusk: the splash is as white (colour 0.15) and dimmer with the light, 136 measured against 200 by day
     check(`race ${id}: the spray reads as spray -- soft puffs from the race's own pool (${t.worldBorn} of the world's lit spheres born at a racer, ${t.leftAfter || 0} left after it); ${Object.entries(t.surf).map(([k, v]) => `${k}${v.here === v.sf ? "" : " (ON " + v.here + ")"}: ${v.changedPct}% of the screen, ${v.carPct}% of his car, the tallest puff drawn ${Math.round(v.tallest * 100)}% of the screen high` + (k === "splash" ? `, brightness ${v.lum} and colour ${v.sat} (white)` : "")).join("; ")}`, ok, J(t));
   }
   // ---- u. (v184) THE PODIUM'S FIREWORKS READ AS FIREWORKS: he wins (put a few metres short of the line on his

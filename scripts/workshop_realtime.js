@@ -10,7 +10,7 @@ if(polishOut)fs.mkdirSync(polishOut,{recursive:true});
 (async()=>{
   const server=process.env.LP_PLAY_URL?null:serve(path.resolve(__dirname,'..'),0);
   if(server)await once(server,'listening');
-  const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  require("./testlock.js").acquire("workshop_realtime");const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try{
     const videoEpoch=Date.now();
     const context=await browser.newContext({viewport:{width:844,height:390},hasTouch:true,recordVideo:{dir:polishOut?path.join(polishOut,'video'):path.resolve(__dirname,'../qa-screenshots/workshop-video'),size:{width:844,height:390}}});

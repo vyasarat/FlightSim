@@ -12,6 +12,10 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Sittings (newest first)
 
+- 2026-12-13, v250: played all five voiced missions; loved the voice. 'Mission Control is so proud' repeats too often; the drag-into-its-shape steps are janky (can't see where it goes, or the shape doesn't match). Wants voice on other vehicles, planes first.
+- 2026-12-12, v245: played the voiced satellite act; "the voice works: he and his dad both like it."
+  Keep Brian, the same tone and amount of talking, on the other acts. The three satellite-looking
+  mission cards can't be told apart.
 - 2026-12-12, v242/v243: flew the shuttle acts; follows the steps mechanically but doesn't know
   what he's doing or why (nor did the parent). The acts have no story → a spoken Mission Control.
 - 2026-12-07, v236: flew the satellite mission; first word "longer?".
@@ -27,6 +31,15 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v269: he says "cleared for take-off!" back to the tower within a few flights, and flies to London to hear its hello.
+- v263: he will notice nothing in the picture (fewer draws and less work a frame, every pixel the same); if the
+  iPad's bench confirms it, the game is a little smoother in the climb and over the city than in v262.
+- v262: he will notice nothing (a second engine beside the game, switched off): every vehicle, city and mission is
+  as in v261.
+- v261: he notices nothing (a guard and tooling): New York looks as it did in v260, and the city never changes on his
+  screen while he is driving or flying -- only behind the picker.
+- v260: he will drive slower down a New York street and name things on the pavement ("a bench!", "a fire thing");
+  the parent will say the city looks finished before he says anything about the runway.
 - v239: he does the satellite act himself, picks a satellite on purpose, and talks about the 3-2-1
   and the star.
 - v240: he says "it's coming!" as the station grows, puts the bags in their shapes unshown, and
@@ -37,5 +50,23 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
   the star, and taps the telescope's gallery through to Saturn twice.
 - v243: he picks the jetpack ride again straight after it ends, laughs at the pilot waving back
   and the loop, and says "the sun!" at the sunrise.
-- v244: he picks the big flight card, steers himself through the hoop toward the next picture
-  without the ghost, and taps the big star as soon as it shows.
+- v244: he finds every drag without help: nothing he must touch is ever off the edge or under the
+  strip, a button or the dials, and a thing he drops astray is still there to pick up.
+- v245: he repeats a line or answers Mission Control out loud (a cheer, "three, two, one"), and
+  can say why he opens the doors (so the satellite can get out) and what the satellite is for.
+- v247: he picks a mission by its card's picture without trying the others first, says its name
+  along with Mission Control, and in the dock, telescope, rescue or ride can say what he is doing and why.
+- v250: after picking his plane again from the menu in chase, he sees it waiting on the runway at once, never a
+  swoop with it gone under the dials.
+- v253: he picks Big Ben on the second screen by himself to fly or drive in London, and the monster truck, sled,
+  crane, yacht and heavy just start with one tap, no "which one?" for him.
+- v252: he drops each bag, gyro, plug and tool into its shape without the ghost, never says "where?", and hears
+  a different cheer at each step, "so proud" only once at the very end.
+- v254: nothing changes for him (it is all behind the hidden `?look=new`); shown the slice, the parent sees a smooth sky
+  with no line in it, a warm low sun at dusk, and his plane and the runway clearer at night than today.
+- v255: he says the vehicle's name along with the voice as he taps it ("Helicopter!"), taps through several cards
+  just to hear them, and still starts as fast as before.
+- v256: the very first card he taps after opening the game says its name, every time; nothing else is different.
+- v259: he notices the sea without being asked the first time he takes a boat out (points at the wake or the foam, or
+  says the water is "moving"); he does not ask where the white puffs went; nothing about steering the boat changes.
+- v266: New York is at dusk. He says something about the lights or the sunset without being asked the first time he flies or drives there; he stops at a red and goes on a green in New York as he did by day; he does not ask why it got dark, and nothing bangs that did not before.

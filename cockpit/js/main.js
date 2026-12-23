@@ -245,9 +245,9 @@ function updateHud() {
 // comes back as the shuttle on its pad, his mission chosen (or none, if that mission
 // has gone: no card lit), and the vehicles up.
 function lpRestoreChoice() {
-  let v = null, d = null;
+  let v = null;
   try {
-    v = localStorage.getItem("lp.vehicle"); d = localStorage.getItem("lp.dir");
+    v = localStorage.getItem("lp.vehicle");
     localStorage.removeItem("lp.sky");   // the sky button is gone; the sky is always the sunny one
   } catch (err) {}
   state.sky = 0;
@@ -267,16 +267,15 @@ function lpRestoreChoice() {
   // (v238, A3) the space shuttle has no direction (it starts from the airport nearest its pad): a shuttle stored with no
   // lp.dir -- his first pick ever was the shuttle -- comes back as the shuttle, never the prop
   const noDir = !!(v && TUNE.vehicles[v] && TUNE.vehicles[v].shuttle && typeof shmPadAirport === "function");
-  if (!v || (d === null && !noDir) || !TUNE.vehicles[v] || TUNE.vehicles[v].hidden) return;
-  const di = d === "1" ? 1 : 0;
+  // (v253) his place, as the place cards stored it (lp.dir, or lp.start for London -- v252 needed lp.dir even then),
+  // checked against the vehicle's own places (vehicles.js VEHICLE_PLACES): a stored place it does not have -- a card
+  // a release took away, London for a rocket, nonsense -- comes back as the first of its own
+  const place = v && TUNE.vehicles[v] && !noDir ? placeStored(v) : null;
+  if (!v || (place === null && !noDir) || !TUNE.vehicles[v] || TUNE.vehicles[v].hidden) return;
   applyVehicle(v);
   document.querySelectorAll(".vehCard").forEach(c2 => c2.classList.toggle("sel", c2.dataset.v === v));
-  // (v197) a London start, from the globe, comes back as London -- if this vehicle can start there
-  let start = null;
-  try { start = localStorage.getItem("lp.start"); } catch (err) {}
   if (noDir) spawnAtAirport(shmPadAirport());
-  else if (start === "ldn" && typeof ldCanStart === "function" && ldCanStart()) ldStart();
-  else spawnForTakeoff(di, di);
+  else placeSpawn(place);
   // the card he used last is already lit, so carrying on is a tap on the thing
   // that is already highlighted rather than a choice he has to make again
   el.screenVehicle.classList.remove("hiddenS");
@@ -305,7 +304,7 @@ window.__lp = {
   feel, cameraPunch, cameraHitStop, cameraNod, updateFeel, shakeNow, speedLines, triggerExplosion,
   nozoom, NOZOOM,
   art, ART_LAYER, cities, citiesSettled, terrainMeshY, cityCovers, CITY,
-  artReady() { return (art.ready || art.failed) && citiesSettled(); },
+  artReady() { return (art.ready || art.failed) && citiesSettled() && (typeof lookCitySettled !== "function" || lookCitySettled()); },
   MODELS, modelStore, modelState, modelInstance, modelPrototype, modelsPreload,
   highway, HW, hwyNearest, hwySampleAt, hwyBuild, updateHighway, hwyTrafficNear, hwyKnockTraffic, hwyPlaceTraffic,
   hwyInCorridor, hwyCorridorDist, inCorridor, hwyBoreCut, hwyBoreCeiling, hwyBores,
@@ -429,9 +428,11 @@ function frame(now) {
   // Schedule the next frame first so a thrown exception can never end the loop
   // (the game runs under Guided Access -- there is no way to reload it).
   requestAnimationFrame(frame);
+  // (v246) the parent's measuring page (`?bench=1`, bench.js) owns the frame while it runs; without the param nothing sets it
+  if (window.__benchFrame) { window.__benchFrame(now); return; }
   try {
     update(dt);
-    if (!(window.__lp && window.__lp.noRender)) renderer.render(scene, camera);
+    if (!(window.__lp && window.__lp.noRender)) { if (LOOK.isNew) lookRender(); else renderer.render(scene, camera); }   // (v248) ?look=new: look.js draws
     if (state.photoPending) {
       // grab the frame we just drew (still in the buffer until the next clear)
       state.photoPending = false;
@@ -445,3 +446,13 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
+// (v270) the game can take a tap now: a vehicle he chose while it loaded (its card spinning) starts here, as if tapped
+// now; from here on the cards are input.js's (index.html THE EARLY TAP)
+if (window.__lpTap) { try { window.__lpTap.flush(); } catch (err) { console.error("early tap", err); } }
+// (v246) ART.md step 1: `?bench=1` alone loads the parent's measuring page (bench.js, which loads its own vendored
+// post-processing when it needs it), so the game never parses either
+if (/[?&]bench=1(&|$)/.test(location.search)) {
+  const benchTag = document.createElement("script");
+  benchTag.src = "js/bench.js";
+  document.body.appendChild(benchTag);
+}

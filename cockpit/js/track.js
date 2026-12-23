@@ -551,7 +551,21 @@ function tkBuildSigns(g) {
       // the ride
       const ic = new THREE.Group(); ic.position.set(cx, cy + S.panel * 0.12, 0.4); gg.add(ic);
       if (w.ride === "loop") { const r = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.55, 8, 24), orange); ic.add(r); }
-      else if (w.ride === "spring") { for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.4, 6, 18), orange); r.position.x = (k - 1) * 1.5; r.rotation.y = 0.5; ic.add(r); } }
+      else if (w.ride === "spring") {
+        // (v253 review 3) ONE COIL: a road running in along the bottom, curling up into three joined loops and running
+        // out again, one unbroken line. The old three separate rings, turned, read as the letters "CC" (render-critic).
+        // Still three meshes and three geometries, one per loop (the first carries the road in, the last the road
+        // out), added in the same order; a Curve draws no random number, so the stream is unchanged.
+        const K = TK.sign, coil = (t) => new THREE.Vector3(K.coilAdvance * t - K.coilLoop * Math.sin(t), K.coilR * Math.cos(t), 0);
+        for (let k = 0; k < 3; k++) {
+          const pts = [];
+          const t0 = (2 * k - 3) * Math.PI, end = coil((k === 0 ? -3 : 3) * Math.PI);
+          if (k === 0) pts.push(end.clone().setX(end.x - K.coilLead));
+          for (let j = 0; j <= 20; j++) pts.push(coil(t0 + j / 20 * 2 * Math.PI));
+          if (k === 2) pts.push(end.clone().setX(end.x + K.coilLead));
+          ic.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.4, 6, false), orange));
+        }
+      }
       else {
         // a ramp rising the way he goes, a gap, the landing falling away, the car over the gap
         const ramp = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 0.3), orange); ramp.position.set(-w.side * 2.4, -1.6, 0); ramp.rotation.z = w.side * 0.45; ic.add(ramp);

@@ -165,6 +165,47 @@ const TUNE = {
     },
   },
 
+  // ---- Mission Control's voice (js/voice.js, v245, every act v247; VOICE.md) --------------
+  // The satellite act only. Every time is GAME time (the frame's dt), in s.
+  voice: {
+    dir: "audio/voice/",         // the recorded lines (Brian), one folder an act and the names', cached offline (sw.js ASSETS)
+    gain: 1.0,                   // the voice's level into the master
+    duck: 0.35,                  // the engine (engines.js) and the roar under the voice; back to 1 when it stops
+    cutFade: 0.04,               // a line cut: faded out over this, then stopped (no click), before anything new starts
+    breath: 0.5,                 // the short breath after a line, before the next step's line (the parent's pacing)
+    breathOpen: 0.5,             // ... and after the opening, before step 1's line
+    openLate: 4.0,               // the opening plays only within this of the act's start (the files still loading: skipped)
+    cheerLate: 1.2,              // a cheer not started within this of his step (v252: of the opening's end, or of the cheer before) is dropped
+    lineLate: 2.5,               // (v252 r2) a cheer never holds the step's line past this of when it could start (its step's start, the line before's breath)
+    celebLate: 3.0,              // the celebration's two halves, the same (counted from the end of "so proud" before it)
+    cheerAny: 0.25,              // (v252) the share of cheers drawn from the general pool; the rest are the step's own
+    hintAt: 12,                  // s of no progress in a step before its spoken hint (the kit's ghost hand is at t3, 24)
+    hintGap: 2.5,                // ... and at least this since the voice last spoke
+    hintClear: 1.0,              // ... and the hint ends at least this before the ghost hand (else it is not said)
+    // (v256) the picker card lines are decoded as the page loads, before any touch (voice.js voPickDecode), at
+    // `pickRate` Hz (the iPad output rate; where the real audio context turns out to run at another, they are decoded
+    // once more in it); a decode that fails is tried `pickRetry` more time(s), and a fetch the same
+    pickRate: 48000, pickRetry: 1,
+    // a name not ready at his tap is said the frame it is, with no time limit, while he is still on the picker. Off
+    // the picker (the game started) a name not decoded is dropped; one decoded and waiting only for the audio to run
+    // (his very first touch: the permission to play) is still said if the audio runs within this of the tap
+    pickUnlock: 1.0,
+    seed: 245245,                // the cheers' own stream (never the page's)
+    // the 3-2-1 in count.mp3, as [offset, length] s: "Three..." at the 3, "two..." at the 2, "one..." at the 1
+    count: [[0.0, 0.64], [0.70, 0.70], [1.45, 0.83]],
+    // the celebration in celebrate.mp3: "Lift off! ... in space." as it fires, "And look, ... Mission complete!" as the
+    // picture arrives (its silence at 3.29-3.74 s)
+    celebrate: [[0.0, 3.5], [3.5, 5.7]],
+    // (v269) the planes' tower (Matilda; VOICE.md "The planes' tower"): voice.js voTowerFrame
+    tower: {
+      helloDist: 2500,    // m from an airport's middle: inside it, the first time this session, its city says hello
+      approachGap: 20,    // s: "lined up" never twice within this (a go-around straight into the next approach)
+      wait: 1.5,          // s: a line waits at most this for Brian (a picker line, a mission name) to finish, else dropped
+      helloHold: 3.0,     // s: "lined up" waits at most this for her hello to finish (never cuts it), else dropped
+      seed: 269269,       // the tower's own stream for its variants (never the page's, never the cheers')
+    },
+  },
+
   // ---- Traffic signals (js/lights.js) -------------------------------------
   // Junctions on the SURFACE ROADS, never on the open motorway: the seven exit
   // spurs are the roads the car can actually leave the highway onto, and each
@@ -757,7 +798,7 @@ const TUNE = {
     // and its flames are painted `fade` of the way to a deep `ember` red -- still fire
     // (toward the grey road they went olive), never the brightest or most vivid thing
     // in the seat (corvette_checks k).
-    mirror: { w: 0.34, h: 0.09, inboard: 0.14, drop: -0.24, z: -1.0, tilt: -0.12, glass: 0.68, fade: 0.5, ember: [100, 45, 35], darkest: 0.25 },   // (v182 darkest: the ground in the glass at its dimmest, of its daytime shade)
+    mirror: { w: 0.34, h: 0.09, inboard: 0.14, drop: -0.24, z: -1.0, tilt: -0.12, glass: 0.68, fade: 0.5, ember: [100, 45, 35], darkest: 0.25, dusk: 0.45, duskSky: 0.5, duskGlass: 0.62 },   // (v182 darkest: the ground in the glass at its dimmest, of its daytime shade; v267 dusk, duskSky: its ground and sky at the full dusk under the look, of their day shade; duskGlass: the whole glass, flames too -- corvette.js cvMirror, cvMirrorLit)
   },
 
   // ---- The palette. Every colour in the game snaps to one of these unless it
@@ -791,6 +832,87 @@ const TUNE = {
     driftX: 0.010, driftY: 0.006,
     foamBand: 1.1,              // how far above the waterline the foam colour reaches
     foamColor: 0xf2f4f7,
+  },
+
+  // ---- (v259) The new look's materials, shadow and water (js/lookmat.js). THE SEA IS LIVE in his game (`live`
+  // below); the rest is `?look=new` only. Four parts, each with its own off switch (`on: false` gives that part back as the look had it
+  // before, at once, in the running game), should the iPad struggle; `on` is all four.
+  lookMat: {
+    on: true,
+    // WHAT IS LIVE IN HIS GAME (no param). The parent: ship each piece when it passes. Only the sea so far; the
+    // rest stays behind `?look=new` until it has passed too. `?look=old` in the address is his game with none of it.
+    live: { on: false, water: true, tone: false, env: false, veh: false, shadow: false },   // (v271) on: false -- his game is ?look=old's again (the parent); ?look=v265 still has the sea
+    // 1. the film curve, on LIT surfaces only (unlit things -- rings, lamps, glows, paint -- and the sky are never
+    // tone-mapped: scene.js). The palette is authored in display space, so the curve works there too: below `knee`
+    // a colour is left exactly as it is; above, it rolls off to 1 instead of clipping (a white wing in full sun keeps
+    // its shading). `whiten`: how far a clipping colour goes to white (0 keeps its hue, 1 per channel, as film does).
+    // `hot`: between these brightnesses (1 is white) it goes all the way: a glint of the sun on paint is white, not
+    // a paler red. `contrast`: a gentle S; `sat`: saturation. exposure 1 / contrast 0 / sat 1: mid-tones are the palette's own.
+    tone: { on: true, exposure: 1.0, knee: 0.85, whiten: 0.35, hot: [0.95, 1.8], contrast: 0.10, sat: 1.06 },
+    // 2. the environment: one small map of the look sky's own colours (the dome's gradient, the sun's glow, the
+    // ground's bounce below), remade only when the time of day, the weather or space moves by `step` (never more often
+    // than every `minFrames` frames). It lights every standard material in the scene (the GLB bodies), and his
+    // vehicle's built materials are moved to standard ones by `veh`.
+    env: {
+      on: true,
+      step: 0.1, minFrames: 30,
+      diffuse: 0.12,                         // the share of the map's own ambient light kept (the hemisphere fill is the game's ambient)
+      ground: 0x8a93a0, groundAmt: 0.55,     // below the horizon: the palette's grey, dimmed (a runway's bounce)
+      sun: 36, sunExp: 70,                   // the sun in the map: this many times its glow colour, this tight (HDR, wide as a softbox: the paint's hot spot)
+      glow: 0.55, glowExp: 6,                // ... and its wide glow
+      sigma: 0.03,                           // the map's own blur
+    },
+    // his vehicle's materials, by what the colour is (TUNE.palette names; the colour itself is never changed):
+    // rough / metal / env are MeshStandardMaterial's roughness, metalness and envMapIntensity
+    veh: {
+      on: true,
+      glass: { colors: [0xbfeaff, 0x1b2430, 0x2f74b8], rough: 0.12, metal: 0.55, env: 1.5 },   // (and anything transparent)
+      tyre:  { below: 0.2, rough: 0.92, metal: 0.0, env: 0.35 },                              // darker than this luminance: rubber, struts
+      metal: { colors: [0xc9ced6, 0x8a93a0, 0xb8bec9], rough: 0.32, metal: 0.8, env: 1.0 },   // steel, grey: trim
+      paint: { rough: 0.14, metal: 0.06, env: 1.6 },                                          // everything else: glossy paint
+      // the GLB bodies' own (already standard) materials: the environment's strength, and by the material's NAME in
+      // the file a class above (the car's body was built matte, roughness 0.44: paint); the rest keep their own
+      glbEnv: 1.0, glb: { body: "paint", paint: "paint", glass: "glass", window: "glass" },
+    },
+    // 3. the one real shadow, on HIM: the game's own shadow light and map (scene.js; TUNE.light.shadow's size and
+    // bias), its box centred on his vehicle and sized to it -- `fit` times the body's radius, held in [min, max] m
+    // (half-width) -- so the map's 1024 texels are spent on him and what stands next to him.
+    shadow: { on: true, fit: 3.2, min: 30, max: 64, rate: 2.5, soft: 2.4, farPad: 60, maxAgl: 400 },
+    // 4. the sea: the same one quad at the same height (nothing is displaced: the water is `terrainEff < seaLevelAt`,
+    // as ever), its shading replaced. Three trains of ripple (the sea's own normal map at three sizes, each drifting
+    // its own way with the game's clock), the look sky mirrored by the angle (fresnel), the sun's glitter, the bed
+    // showing through in the shallows, foam where it meets the land, a wake behind his boat.
+    water: {
+      on: true,
+      deep: 0x1f5a9e, shallow: 0x3fb6c8,           // the open sea (the palette's sea, a shade deeper) and the shallows
+      waves: [[53, 0.9, 0.35, 1.0, 0], [19, -1.3, 0.8, 0.7, 37], [6.1, 0.6, -1.7, 0.45, 71]],   // [metres per tile, drift x, drift z (m/s), strength, its angle (deg): no two on one grid]
+      // the ripple's tile: crossed swells [cycles across x, cycles across y, height, phase] (whole cycles: it wraps),
+      // `swellRes` texels a side; `slope`: its steepest slope as the shader reads it
+      swell: [[1, 2, 0.50, 0.3], [3, 1, 0.38, 2.1], [2, 3, 0.30, 4.0], [4, -1, 0.20, 1.1], [1, -5, 0.16, 5.0], [5, 3, 0.12, 2.9], [-3, 6, 0.08, 0.6]],
+      swellRes: 256, slope: 0.8,
+      trainFar: [9, 30],                           // the two smaller trains ease out between these many of their own tiles from the eye
+      ripple: 0.55,                                // how steep the summed ripple is, near the surface
+      rippleFar: [120, 1000],                      // ... easing to `rippleFarAmt` between these distances from the eye
+      rippleFarAmt: 0.12,
+      f0: 0.04, fresnelPow: 5, reflect: 0.9,       // the mirror: straight down, the curve, and its most
+      glitter: 0.8, glitterExp: 70, sunPath: 0.35, sunPathExp: 24,   // the sun: its tight glitter and the broad path under it
+      // the shore: how far out from the land a point of the sea is, baked from terrainEff into one small texture
+      // round him (`size` m across, `res` texels, `rows` of it a frame; rebaked when he has moved `move` m). Each
+      // texel is the bed's depth held to +-`range` m, then blurred over `blur` texels each way: so the field runs
+      // from land to open water over about `reach` m whatever the bank's slope (a steep bank's own depth gave a foam
+      // line too thin to see).
+      shore: { size: 2048, res: 256, rows: 12, move: 320, jump: 0.4, range: 2.5, blur: 2, reach: 26 },   // `jump`: moved this share of `size` at once (a spawn): baked whole, that frame
+      shallowWidth: 22,                            // the bed shows through this far out from the land (m)
+      foamWidth: 6, foam: 0.92,                    // foam from the waterline this far out, at most this opaque
+      lap: [5.5, 0.22, 0.5],                       // the lapping bands: metres between them, how fast they run in (bands per second), strength
+      crest: 0.10,                                 // the open sea's own whitecaps (0 none)
+      wake: { from: 6.5, len: 80, width: 1.6, spread: 0.2, amt: 0.9, full: 0.3 },   // `from`: it begins this far astern of his middle (never on the hull); `full`: all of it from this share of his cruise speed up   // behind his boat: metres, half-width at the stern, widening per metre
+      nightFloor: 0.4,                             // the sea's own colour is never darker than this share of the day's: a dark hull at night still stands on it (as on today's sea)
+      foamDark: 0.25,                              // foam's brightness in the dark, against the day's (it follows the light: a white line at night glowed)
+      calm: { amt: 0.85, r: [25, 90], big: 2.2 },          // round his boat the mirror and glitter are down by `amt`, back to full between these distances (m): his hull against deep water (`big`: the distances times this for the yacht)
+      shadow: 0.45,                                // how dark his shadow lies on the sea
+      puff: 0,                                     // the boat's own spray puffs (boat.js) at this share of their size: the wake is on the surface now
+    },
   },
 
   // ---- Atmosphere (js/sky.js). Billboards and fog only: a full-screen bloom
@@ -945,6 +1067,10 @@ const TUNE = {
     satAlt: 1400,                   // satellite button above this height (as the capsule)
     pad: { dx: 200, dz: 0, mountH: 4 },   // launch complex on the far side of the runway; the rocket stands on the mount
     catch: { dz: -30, armY: 44 },         // the catch tower's arms: where a Super Heavy booster is caught (relative to the pad)
+    // (v253 review) the chase camera on an airport's pad looks from the pad's open side (+z), not from behind the
+    // strongback and the catch tower: within `near` m of the mount, held to holdH m above it, turned round to his
+    // heading's back by clearH m (above the 62 m catch tower)
+    padCam: { near: 60, holdH: 40, clearH: 160 },
     starship: { thrust: [32, 22], fuel: [70], stageAlt: [450] },   // Super Heavy + Ship: one drop
     moon: { x: 1500, y: 7000, z: -2500, r: 520, g: 2.2 },
     mars: { x: -2600, y: 10800, z: 3200, r: 680, g: 3.0 },
@@ -1140,7 +1266,8 @@ const TUNE = {
     // over the stem `ahead` metres before the fork's approach, an arrow each way
     // and the ride that way drawn on it (a loop, a jump, a corkscrew). Big, so
     // he sees the choice coming from far off.
-    sign: { ahead: 15, h: 9, panel: 9 },   // the chase rides the track behind him; the seat is the car's own
+    sign: { ahead: 15, h: 9, panel: 9,
+            coilAdvance: 0.34, coilLoop: 1.0, coilR: 1.5, coilLead: 0.8 },   // (v253) the corkscrew board's coil: metres per radian along, each loop's half-width, its half-height, the road in and out   // the chase rides the track behind him; the seat is the car's own
     net: { start: 5, len: 84, w: 48, drop: 7, farH: 17, flight: 3.6, arc: 48 },
     // v140: a toy car he is closing on, within `yieldR` ahead, OUTRUNS him by
     // `yieldMatch` -- the motorway's promise (fast is his; a held finger never
@@ -1817,6 +1944,25 @@ const TUNE = {
         // clear of his target and the thing he holds (and of the strip and the dash); else the clearest; smaller, by
         // `shrink`, only where nothing is clear at its own size
         place: { xs: [0.5, 0.25, 0.75, 0.12, 0.88], ys: [0.22, 0.36, 0.5, 0.64, 0.78, 0, 0.92], shrink: [1, 0.8, 0.65] },
+        // (v244, the parent from his playtest: "everything he must touch is on screen and clear") THE REACH: the safe rect
+        // is the screen less `margin` px on every side and less every control shown (the buttons, the strip, the dials,
+        // the cockpit's frame), measured from the live page; each step's camera is corrected (turned where it stands, so
+        // nothing passes in front of anything else, and pulled back along its look) until every target with its touch radius, its track and where it goes sit in
+        // it, in at most `passes` measured tries; a step whose points move out of it is framed again only with no finger
+        // down, at most `refits` times a step; a thing he carries is held inside it (its middle a touch radius and
+        // `keepPad` px in: its carry is measured a frame ahead of where it is drawn, and the camera may still come a few px
+        // after he lets go -- reframed at once where he left it, the camera easing between two framings that both hold
+        // it, up to ~25 px on the iPad upright); a fit lands `slack` px inside the rect, so the camera's last 2% and the next frame's rounding never ask for a refit)
+        // (`settleK`: a step's targets first wait until its camera is within this share of its own distance, as well as its act's
+        // `cam.settle` metres; inside `cam.settle` the camera eases its last part in `tail` of its usual time, so the
+        // wait is hardly longer; a step is framed again only once its camera is within `refitK` of its distance, all but
+        // come: framed again sooner, the few px it still had to come were taken for a step out of the rect; a pull along a
+        // path of several legs is framed for the whole way still to go, `pathN` points of it, his touch radius each)
+        reach: { margin: 24, passes: 10, grow: 1.04, refits: 3, keepPad: 32, slack: 8, settleK: 0.02, refitK: 0.004, tail: 0.35, pathN: 24 },
+        // (v252, the parent: "sometimes the shape doesn't match the thing") where a thing goes is drawn as its OWN outline
+        // as it will sit there (missionkit.js mkSeatShape): `grid` cells across the thing's box it is traced on, at most
+        // `pts` points; its dashes run `dashRate` px a second; `w` its drawn half-width (stroke and edge), for the reach
+        shape: { grid: 56, pts: 72, dashRate: 24, w: 6 },
       },
       // v239: THE SATELLITE, REBUILT LONG (shuttlemission.js), ten steps. Raw metres (the orbiter's frame) unless named.
       sat: {
@@ -1901,7 +2047,7 @@ const TUNE = {
         // (on the house, `offOut`)
         // (`pulse`: the ring's breathing, a share of its size at `pulseRate` rad/s, until he is in)
         // (v239 r5, the parent's briskS: `rate` 1.7, a full drag in 4.3 s -- was 0.9, 8.0 s)
-        back: { lat: 7, fore: 9, rate: 1.7, ringR: 4.2, rIn: 1.8, assist: 4, pay: 2.0, offOut: 0.6, undockT: 2.5, tube: 0.18, edge: 0.07, pulse: 0.06, pulseRate: 6 },
+        back: { lat: 7, fore: 9, rate: 1.7, ringR: 4.2, rIn: 1.8, assist: 4, pay: 2.0, offOut: 0.6, undockT: 2.5, tube: 0.18, edge: 0.07, pulse: 0.06, pulseRate: 6, reachN: 16 },   // (v244 `reachN`: points round the ring the reach frames)
         // 10 BOOSTER: a finger held on the satellite counts 3-2-1 (the launch's law: let go and it stands down, the next
         // hold starts from 3) at one digit every `beat` s; at its end the booster lights and it climbs `climb` m over
         // `climbT` to a star, and the picture arrives on the bay's control screen. `pay`: the climb and the picture held
@@ -2049,7 +2195,8 @@ const TUNE = {
         // within `pad` m of that line; within `snapR` m (or drawn within `snapK` of a touch radius) it snaps on to the
         // berth over `snapT`. Payoff: docked to the berth, a clunk, the arm stowed (`stowT`)
         // (`pole`: the side its elbow bends to while out of its stow -- blended in over `poleD` m of the hand from home)
-        module: { pole: [-1, 0.15, 0], poleD: 3, r: 1.25, h: 3.2, bay: [0.6, 3.9, 4.5], grip: 1.5, grabT: 2.2, rate: 4.0, pad: 1.5, snapR: 1.6, snapK: 0.6, snapT: 0.6, assist: 5, pay: 2.0, stowT: 2.0,
+        // (v244, the reach: the route framed at `reachN` points, the hand `handR` m and the module at their size)
+        module: { reachN: 12, handR: 0.7, pole: [-1, 0.15, 0], poleD: 3, r: 1.25, h: 3.2, bay: [0.6, 3.9, 4.5], grip: 1.5, grabT: 2.2, rate: 4.0, pad: 1.5, snapR: 1.6, snapK: 0.6, snapT: 0.6, assist: 5, pay: 2.0, stowT: 2.0,
                   // (v240 r2, the critic: the berth lost against the docking ring) its ring `berthR` of the module's radius,
                   // `berthTube` m thick, warning yellow
                   berthR: 1.75, berthTube: 0.3 },
@@ -2061,7 +2208,7 @@ const TUNE = {
         // `tall` in a column (a tall one): along the long side, or on a phone they were too close to tell apart
         // (v240 r2, A5: the shapes on the rack over the bag's floor on every screen) the shapes `slotK` of `size` across, in a
         // triangle inside the doorway; the bags laid nearer them
-        bags: { size: 0.78, bagK: 1.2, slotK: 1.6, bags: [[1.3, 0.5, -3.2], [1.3, 0.5, 3.2], [1.3, 0.5, 6.6]],   /* (v240 r3: one to the rack's left, two to its right, none in front of it -- at [1.6, -0.5, 0] the middle bag stood over the triangle's shape, DA30; stacked or closer, the landscape phone's rings overlapped, DA21) */ tall: [[1.3, 1.8, 1.3], [1.3, -0.2, -1.4], [1.3, -2.3, 1.3]], slots: [[0.16, 0.62, -0.68], [0.16, 0.62, 0.68], [0.16, -0.7, 0]],
+        bags: { size: 0.78, bagK: 1.2, slotK: 1.2 /* (v252: the shapes ARE the bags' outlines, so the bags' size; was 1.6) */, bags: [[1.3, 0.5, -3.2], [1.3, 0.5, 3.2], [1.3, 0.5, 6.6]],   /* (v240 r3: one to the rack's left, two to its right, none in front of it -- at [1.6, -0.5, 0] the middle bag stood over the triangle's shape, DA30; stacked or closer, the landscape phone's rings overlapped, DA21) */ tall: [[1.3, 1.8, 1.3], [1.3, -0.2, -1.4], [1.3, -2.3, 1.3]], slots: [[0.16, 0.62, -0.68], [0.16, 0.62, 0.68], [0.16, -0.7, 0]],
                 // (v240 r3) `slots` IN FRONT of the hatch's face (at -0.25 they stood inside the node's hull, never drawn); `dim`
                 // 0.55 (was 0.35): the shapes not being carried clearly there, dimmed not gone
                 snapK: 1.0, snapT: 0.35, dim: 0.55,
@@ -2191,7 +2338,7 @@ const TUNE = {
         // on one carries it; let go within `snapK` of a touch radius of ITS shape it goes in over `snapT` (a pop); anywhere
         // else it stays. While one is carried the other shapes are `dim`. Payoff: the door shuts, the arm carries the
         // astronaut back (`backT`) and they step home (`homeT`)
-        gyros: { size: 0.5, homes: [[1.15, -1.75, -0.45], [1.15, -1.75, 0.35], [1.15, -1.75, 1.15]], sockets: [[0, 0.5, -0.42], [0, 0.5, 0], [0, 0.5, 0.42]], sockR: 0.17,
+        gyros: { size: 0.44 /* (v252: was 0.5; its sockets are now its own outline, and three of 0.5 overlapped on the 1.4 m door) */, homes: [[1.15, -1.75, -0.45], [1.15, -1.75, 0.35], [1.15, -1.75, 1.15]], sockets: [[0, 0.5, -0.47], [0, 0.5, 0], [0, 0.5, 0.47]], sockR: 0.17,
                  snapK: 1.0, snapT: 0.35, dim: 0.5, assist: 1.6, pay: 3.3, backT: 2.2, homeT: 0.9, popT: 0.3,
                  colors: [0xe0483e, 0x2f6fd0, 0xffd23e] },
         // 10 RELEASE (a hold anywhere): the clamps open and the telescope rises `scope.rise` m, `rate` of it a second while
@@ -2270,7 +2417,8 @@ const TUNE = {
         // 6 THE LOOSE PART (a drag TO): a bit knocked off it (`size` m, grey with a yellow stripe) floating at `home`
         // (from the satellite's middle); dragged to the jetpack's net bag (`bag`, from the astronaut's feet) and let go
         // within `snapK` of a touch radius it goes in over `snapT`, and rides home with them
-        debris: { home: [-1.2, 0.9, -1.0], bag: [-0.5, 1.0, 0.1], size: 0.34, snapK: 1.1, snapT: 0.35, assist: 2.0, pay: 1.0, colors: { part: 0x9aa2ad, stripe: 0xffd23e, bag: 0x5ff1ff } },
+        // (v252, the parent: "can't see where it goes": in its bag it was 14-23 px) 0.34 -> 0.56, the bag out beside him
+        debris: { home: [-1.2, 0.9, -1.0], bag: [-0.5, 1.0, 0.1], size: 0.56, snapK: 1.1, snapT: 0.35, assist: 2.0, pay: 1.0, colors: { part: 0x9aa2ad, stripe: 0xffd23e, bag: 0x5ff1ff } },
         // 7 THE PROBE (a pull along the short way from the astronaut to the cone): they drift in `creep` of the way a
         // second; past `snapU` the probe slides home by itself over `snapT`; the jaws close. The astronaut stops `dock` m
         // behind the satellite's middle (the probe's tip in the cone's throat)
@@ -2286,13 +2434,13 @@ const TUNE = {
         // within `snapK` of a touch radius of ITS shape it goes in over `snapT`; anywhere else it stays
         plugs: { size: 0.42, homes: [[-1.5, -0.5, 2.3], [-1.5, 0.25, 2.3], [-1.5, 1.0, 2.3]], sockets: [[-0.45, 0.82, 0.05], [0, 0.82, 0.05], [0.45, 0.82, 0.05]], sockR: 0.15,
                  snapK: 1.0, snapT: 0.35, dim: 0.5, assist: 1.6, pay: 1.2, popT: 0.3, cable: 0.035,
-                 colors: [0xe0483e, 0x2f6fd0, 0xffd23e] },
+                 colors: [0xe0483e, 0x2f6fd0, 0xffd23e], glow: [0.25, 0.6, 0.25] },   // (v252 r2: the blue cube lit up, to show inside its outline)
         // 12 THE WINGS (two pulls along, root to tip, one wing then the other): space dust on each (`dust`, `dustOp`) wiped
         // `creep` of a wing a second as he pulls; each wiped wing's cells shine. Payoff: both shining
         wipe: { creep: 0.55, assist: 2.5, pay: 1.2, dust: 0x8a7a5a, dustOp: 0.9 },
         // 13 THE PATCH (a drag TO): a hole in its top (`hole`, [x, z]), a plate (`size` m) floating at `home` (from the
         // satellite's middle) by the jetpack; let go within `snapK` of a touch radius of the hole it goes on over `snapT`
-        patch: { hole: [-0.5, 0.68], size: 0.5, home: [-1.6, 1.7, 1.6], snapK: 1.1, snapT: 0.35, assist: 2.0, pay: 1.0, colors: { plate: 0xcfd6df, hole: 0x14161a, rim: 0x6a727d } },
+        patch: { hole: [-0.5, 0.68], size: 0.5, home: [-1.6, 1.7, 1.6], snapK: 1.1, snapT: 0.35, assist: 2.0, pay: 1.0, colors: { plate: 0xcfd6df, hole: 0x14161a, rim: 0x6a727d }, glow: 0x6a7078 },   // (v252 r2: lit, to show inside its outline)
         // 14 THE RIVETS (four taps): yellow marks at the patch's corners (`k` of its half size); each tap a rivet in
         rivets: { k: 0.72, r: 0.075, assist: 1.0, pay: 1.0, colors: { mark: 0xffd23e, on: 0x9aa2ad } },
         // 15 THE DISH (a pull along its arc): knocked `bent` deg round about its foot (`at`, its own frame), it turns back
@@ -2396,9 +2544,15 @@ const TUNE = {
         pilot: { r: 1.4, head: 0.34, out: 0.18, rate: 9, popT: 0.35, assist: 1.5, pay: 1.8, colors: { helmet: 0xf2f4f7, visor: 0xd4a72c, glove: 0xf2f4f7 } },
         // 7 THE TOOLS (three drags TO, one tool at a time): a wrench, a hammer and a torch (`size` m) floating at `homes`,
         // bobbing `bob` m; each dragged to the open toolbox in the bay (`box`, its middle; `boxSize`) and let go within
-        // `snapK` of a touch radius goes in over `snapT`, into its own slot (`slots`, from the box's middle)
-        tools: { astro: [0.4, 7.6, -6.5], homes: [[-2.4, 8.4, -4.0], [3.0, 9.2, -3.4], [-0.6, 10.4, -2.0]], size: 0.6, bob: 0.1, box: [-1.0, 2.6, -3.0], boxSize: [1.6, 0.8, 1.0],
-                 slots: [[-0.5, 0.35, 0], [0, 0.35, 0], [0.5, 0.35, 0]], snapK: 1.1, snapT: 0.35, assist: 1.8, pay: 1.2,
+        // `snapK` of a touch radius goes in over `snapT`, into its own slot (`slots`, from the box's middle). (2026-12-13, the
+        // nightly's JR15: the torch at z -2.0 floated in front of the astronaut in the hoops, 13.2% of it hidden on the
+        // landscape iPad in chase; 1.2 m toward the nose it clears the hoops' line of sight)
+        // (v252, the parent: "can't see where it goes") the tools 0.6 -> 1.0 and the box up off the bay's floor (was at
+        // [-1.0, 2.6, -3.0], [1.6, 0.8, 1.0]: each tool's place in it 11-16 px), floating just under them; they stand up in
+        // it side by side, each in its own outline; and they float low beside it (were at y 8.4-10.4, x -2.4..3.0: grown,
+        // they hid the astronaut flying the hoops, JR15), out of the line from the camera to his hoops
+        tools: { astro: [0.4, 7.6, -6.5], homes: [[-1.8, 7.6, -3.0], [2.4, 7.4, -3.2], [0.4, 7.8, -1.6]], size: 1.0, bob: 0.1, box: [0.4, 6.4, -3.6], boxSize: [1.2, 0.8, 1.7],
+                 slots: [[0, 0.35, -0.6], [0, 0.35, 0], [0, 0.35, 0.6]], snapK: 1.1, snapT: 0.35, assist: 1.8, pay: 1.2,
                  colors: { wrench: 0xffd23e, hammer: 0xe0483e, handle: 0x7a5a08, torch: 0x2f6fd0, lamp: 0xfff4d0, box: 0xe0483e, rim: 0x5ff1ff } },
         // 8 THE LOOP (THE CIRCLE, v242's control): his finger round the astronaut the way the arrows go -- past `minR` px
         // and at least `minW` rad/s -- `turns` turns loop them head over heels once round. The track `ringR` m out
@@ -3501,6 +3655,12 @@ const TUNE = {
     results: { hold: 2.5 },      // seconds of the aftermath before the card
   },
 
+  // (v270) the picker answers every tap (index.html's early-tap script, input.js pickerChoose): a finger that moves
+  // further than slopPx between down and up was a scroll, not a choice (the early script, which runs before this file
+  // has loaded, carries the same number until it has); answerMs is the most a tap may wait for the card to react
+  // (picker_tap_checks: pointerdown to the card's change on the screen)
+  pickerTap: { slopPx: 12, answerMs: 100 },
+
   vehicles: {
     prop:             { cruiseSpeed: 60, turnRateDeg: 18, pitchLimitDeg: 30, bankLimitDeg: 45, accel: 16, capped: true, size: 1.0, hasGear: true },
     helicopter:       { cruiseSpeed: 90, turnRateDeg: 55, pitchLimitDeg: 22, bankLimitDeg: 26, accel: 10, capped: true, size: 1.05, hasGear: false, heli: true },   // its own model: TUNE.heli
@@ -4111,6 +4271,332 @@ const TUNE = {
     },
   },
 
+  // (v258) ?look=new: New York's blocks from their own model (lookcity.js; made by scripts/city/look_city.py).
+  lookCity: {
+    live: false,                          // (v271) off in his game again, with the dusk (the parent: his game is ?look=old's); ?look=new and ?look=v265 have it
+    glb: "models/city-ny-look.glb",
+    waitS: 8,                             // main.js artReady (the harness's and the bench's wait) gives the look's file this long; in his game the swap is only ever behind the picker, or before his first frame out of it
+    nearDist: 120,                        // a building nearer than this is its full model; past it, its LOD1 (CITY.nearDist is 650)
+    decoDist: 160, tankDist: 900,         // trees, lamps and props are drawn within this of the camera; the water towers within this
+    skyGlow: 0.9,                         // glass gives back this much of the sky whether or not the sun is on its wall
+    fadeSpan: 1.0, fadeMax: 9, fadeEvery: 30,   // the fade's tube is at least this share of his vehicle's half width (and its height), at most this; measured every so many frames
+    fadeR: 3.0,                           // trees, lamps and beds fade within this of the line from the camera to his vehicle
+    lit: { day: 0.02, night: 0.55, shop: 0.35, warm: "lit", blind: "cream" },   // the share of windows lit by day, by night; of shop windows by day
+    // The look's own palette: calm walls and soft greens. The brightest, most saturated colours stay TUNE.palette's --
+    // his vehicle's and the things he acts on. The generator's LP table (look_city.py) must match (lookcity_checks LC2).
+    palette: {
+      stone: 0xe0d9cb, stoneDark: 0x9d978f, coping: 0xd8d1c4, frame: 0xeee8da, cream: 0xf0e6cf,
+      roofA: 0x6d7078, roofB: 0x7a6c63, roofC: 0x8b8d90, roofD: 0xa8a297, roofE: 0xbcab90,
+      roofF: 0x94705e, roofG: 0xd3d0c8, roofH: 0x86a37c, iron: 0x3b4048, door: 0x4a3b33,
+      wood: 0x9a6f52, woodDark: 0x6e4d3a, metal: 0xb8bec4, metalDark: 0x868d95,
+      glass: 0x7ea3c4, glassTower: 0x9ccbe8, shop: 0xb9d6e2, solar: 0x34507c, copper: 0x74ad9f,
+      brass: 0xb99658, leafA: 0x6fae5c, leafB: 0x5a9c56, leafC: 0x8fc163, leafD: 0x4a8a58,
+      blossom: 0xe8b0bb, trunk: 0x735240, bed: 0xa89b88, lawn: 0x7cb562, lamp: 0x444a52,
+      awnRed: 0xe2574a, awnGreen: 0x3fae7e, awnBlue: 0x3f86d6, awnGold: 0xf5b83a, white: 0xffffff,
+      lit: 0xf6d58e, pavement: 0xc4bcad,
+      // the walls: what each of citydata.js's tints becomes (tints, below)
+      brick: 0xc9654a, terracotta: 0xdd8c5e, oxblood: 0xb25a48, brownstone: 0xbb8862,
+      warmGrey: 0xd6cdbb, taupe: 0xcbb99e, slateBlue: 0xa9b9cb, ash: 0xc4c2ba,
+      ochre: 0xe5c97c, sage: 0xc0ca9b, creamWall: 0xf1e0b5, buff: 0xe8d1a0,
+      ivory: 0xf1ece0, pale: 0xe4e8ea, mist: 0xcfdbe5, glassBlue: 0xb7cee2,
+      teal: 0x7dbad4, azure: 0x8fc1e8, duskBlue: 0x8497b3, navy: 0x7f97c4, clay: 0xe28163,
+      sun: 0xf0c75c, apricot: 0xeca562, rose: 0xdf9c8e,
+    },
+    tints: {                              // citydata's tint (a TUNE.palette colour) -> the look's family; a building takes one by its index
+      0xb5522e: ["brick", "terracotta", "oxblood", "brownstone", "clay", "rose"],    // rust
+      0x9a9ea6: ["warmGrey", "taupe", "creamWall", "ash"],                           // concrete
+      0x8a93a0: ["slateBlue", "buff", "ash", "sage"],                                // grey
+      0xa8a06b: ["ochre", "sage", "buff", "apricot"],                                // grassHigh
+      0xd9c27e: ["creamWall", "sun", "buff", "apricot"],                             // sand
+      0xf2f4f7: ["ivory", "pale", "creamWall"],                                      // white
+      0xc9ced6: ["mist", "glassBlue", "pale", "ivory", "creamWall"],                 // steel
+      0x2f74b8: ["teal", "azure", "glassBlue", "apricot"],                           // sea
+      0x2f3a48: ["duskBlue", "slateBlue", "azure", "buff", "rose"],                  // night
+      0x2b4fb0: ["navy"], 0xe0483e: ["clay"], 0xd4a72c: ["sun"], 0x3c4350: ["duskBlue"],   // blue, red, gold, slate
+    },
+  },
+
+  // (v263) ?look=new: NEW YORK AT DUSK (js/lookdusk.js). Under the param the time of day is held at dusk (`f`: the
+  // look's nightF; the sky button's night still goes on to night). Everything here is the param's alone.
+  dusk: {
+    on: true, f: 0.5,
+    // (v265, v266) WHERE THE DUSK IS: PLACE -> LIGHT (lookDuskPlaceAt). The world is one line along z. Each row of
+    // `table` is a place: the stretch of z it holds (`from`..`to`, m) and its LIGHT there (the dusk's share: 0 the
+    // day as today, 1 the dusk). BETWEEN two rows the light eases from the one's to the other's across the gap (a
+    // smoothstep: the blend band is the gap). Rows in order of z, never overlapping. To make a place the day's or
+    // the dusk's, change its `light`; to move where a blend starts or ends, move a `from` or a `to`; to give the
+    // middle of the country a light of its own, add a row for it (e.g. { place: "the middle", from: -2000, to:
+    // 1900, light: 0 }) -- nothing else reads where the dusk is.
+    //   today: California's day holds to z -2600; the blend is the whole middle of the country (-2600 .. 2400: the
+    //   desert, the mountains, the plains, the lake and the farm are part-dusk); New York 2400 .. 7400; the
+    //   crossing's blend 7400 .. 10600; London's day from 10600.
+    // `build`: the dusk's own things (lamps, masts, posts) are built only where the light is at least this.
+    // `cut`: moved more than this many m in one frame (and faster than `cutV` m/s: a long frame of a fast flight
+    // is not a jump) he was PUT there: the light is that place's at once. Off Earth the light is 0 (lookDuskEarth).
+    place: {
+      table: [
+        { place: "California", from: -1e9,  to: -2600, light: 0 },
+        { place: "New York",   from: 2400,  to: 7400,  light: 1 },
+        { place: "London",     from: 10600, to: 1e9,   light: 0 },
+      ],
+      build: 0.5, cut: 400, cutV: 12000, rest: 5e-5,   // rest: this near its place's light the time of day IS it (the ease's tail ends; with the frame's own ease the step stays under 0.0001)
+         
+    },
+    shadow: { gone: 0.6 },                // (v265) the sun's shadows are gone by this share of the way from day to dusk (lookDuskShadow)
+    sunFade: [0.25, 0.6],                 // (v265) the sun's disc and halo fade out between these shares of the dusk (lookDuskSunK)
+    stars: 0,                             // the stars' share at dusk (ten minutes after sunset there are none yet)
+    shadows: false,                       // the sun is down: no hard shadows (the shadow pass is not drawn at all under the param)
+    // the afterglow: toward the sun's bearing the horizon is a hot band -- `hot` at the line, `orange` over it, `pink`
+    // higher and wider -- each [share, how tight round the bearing (pow of the half-cosine), how fast it dies with height (per sin)]
+    band: { hot: 0xffc266, hotP: [0.85, 9, 26], orange: 0xff7e28, orangeP: [0.95, 2.6, 11], pink: 0xd85a8c, pinkP: [0.8, 1.2, 4.2],
+            guard: [0.4, 0.56, 0.62] },   // the signal wins: the band's red (between its orange and its pink) is paled to salmon (lkGlow)
+    // the haze: the fog begins and ends here at dusk (the day's are TUNE.fogNear/fogFar), and takes `warm` of the
+    // afterglow toward it: far buildings go violet, and toward the west orange-pink
+    fog: { near: 220, far: 2300, warm: 0.75, h: 0.10, cityCap: 0.7, skylineFar: 3700, landmarkFar: 2000 },   // cityCap: the most haze a building of the city ever takes (the far skyline is a shape in the haze)
+    // the cloud banks in the dome (lookDuskCloudGLSL): a flat ceiling (`curve`: how fast it runs to the horizon), noise
+    // stretched [across, along] the sun's bearing; cloud where the noise passes cover[0] (all of it by cover[1]);
+    // between `low` and `top` (sin of the height, each a fade); `body` its dark colour (`sky` of the sky behind kept),
+    // `lit` its underside toward the afterglow (litP how tight round the bearing, litH how fast it dies with height,
+    // `thick`: how much less of it a thick part shows); `amount` its opacity
+    clouds: { on: true, curve: 0.1, scale: [0.42, 2.6], seed: 11.3, cover: [0.5, 0.66], low: [0.02, 0.08], top: [0.28, 0.55],
+              body: 0x3a2850, sky: 0.35, lit: 0xee6a90, litP: 1.6, litH: 4.5, thick: 0.7, amount: 0.9 },
+    cirrus: 0xf58aa0, cirrusOpacity: 0.9,   // the high cloud, lit from under by the afterglow
+    // the sea: its own colour at dusk (deep, shallows), how steep the ripple (a sheet), the sun path's strength
+    // (`mirror`: at dusk the sea mirrors at least this much of the sky whatever the angle: a sheet of the sky's own colour)
+    // (`squeeze`: the mirrored height pulled toward the horizon: the ripple's tilt still finds the band)
+    water: { deep: 0x2a2050, shallow: 0x3a4a78, ripple: 0.3, mirror: 0.7, squeeze: 0.25 },
+    // the lamps (lookDuskGlows): no smaller on the screen than minPx, no bigger than maxPx
+    glow: { minPx: 4, maxPx: 90, streetFar: [70, 240, 0.8, 14] },   // streetFar: a street-level lamp seen from within [3] m above it (none of this from 3x that) gives up [2] of its light between [0] and [1] m away
+    // the city's street lamps: the glow at the lamp's head (colour, size in m, height) and the pool at its foot
+    // (lookDuskStreetLamps) one every `every` m, `inset` m outside the carriageway, `clear` m short of a road's ends; the post
+    // (`h` tall, `post` thick, an `arm` over the road); the glow at its head and the pool of light at its foot
+    // (`far`, `postFar`: the lamps and the posts are drawn from within this of the city)
+    street: { every: 22, inset: 1.4, clear: 30, h: 7.2, post: 0.24, arm: 2.4, lift: 0.1, iron: 0x2e3038, head: 0xffe2b0,
+              lamp: 0xffe9c4, lampSize: 6.0, pool: 0x8a7458, poolSize: 26, poolY: 1.0, far: 1800, postFar: 500, postTop: 130 },
+    // the runways: the edge lamps' glow, the centreline's, the thresholds' green and the approach lights' (colour,
+    // size in m); a centreline lamp every `centreEvery` m; `approachN` approach lamps `approachEvery` m apart with a
+    // crossbar at the `approachBar`th; `lift`: the asphalt's own glow under them
+    runway: { edge: 0xffe2a8, edgeSize: 11, centre: 0xfff4dc, centreSize: 5, centreEvery: 25, threshold: 0x58ff9a, thresholdSize: 8,
+              approach: 0xfff0d0, approachSize: 8, approachN: 10, approachEvery: 30, approachBar: 5, lift: 0x30343f,
+              pierN: 24, pierBar: 4, pierH: 3.2, pierRed: 0xff4a3a, pierSize: 4.6,   // over water the approach lights go on, on piles: to the `pierN`th, a wide bar every `pierBar`th, `pierH` m over the sea
+              // the apron: flood masts at `mastX` m to the airport's side, at these z; lamp, pool; the terminal's lit hall; the tower's cab
+              apron: { mastX: 122, mastH: 22, masts: [-330, -165, 0, 165, 330], iron: 0x3a3d46, flood: 0xfff2d8, floodSize: 15, pool: 0x5a5444, poolSize: 70,
+                       hall: 0xffd9a0, hallSize: 7, hallEvery: 7, cab: 0xc8ffe0, cabSize: 9 },
+              taxi: 0x3f78ff, taxiSize: 5.5, taxiEvery: 30 },   // the taxiway's blue edge lamps
+    // the bridges (lookDuskBridges): stone and its lighter courses; the cables' colour and thickness (m), the main
+    // span's lowest point over the deck (`sag`), `segs` straight pieces a cable, a suspender every `hangEvery` m; the
+    // string courses' heights up a leg; the arch under the portal [depth at its point, at the legs, the curve] in
+    // `archSteps` slabs; the piers go `pierDown` m below the group's foot, with a footing at `pierFoot`; the lamps
+    // (colour, size in m, spacing) along the cables and the deck; the beacon on each leg
+    bridge: { stone: 0x5a4e52, stoneLight: 0xa08c90, cableCol: 0x2c2a34, cable: 1.1, sag: 5, segs: 62, hanger: 0.35, hangEvery: 12,
+              courses: [0.22, 0.48, 0.74], course: [16.4, 2.2, 14.4], arch: [2.5, 20, 1.7], archSteps: 12, pierDown: 12, pierFoot: 1.0, girder: 2.6,
+              lamp: 0xffe6b0, lampSize: 5.5, lampEvery: 11, deckLamp: 0xffb060, deckLampSize: 8, deckLampEvery: 36,
+              beacon: 0xff4030, beaconSize: 10,
+              truss: [14, 5.5],   // under the deck: a panel every [m], this deep
+              // the bridge's traffic from afar: `n` cars' head and tail lamps at about `v` m/s; faded out between hide[1] and hide[0] m of the deck
+              cars: { n: 22, v: 15, head: 0xfff0d0, headSize: 6, tail: 0xff2418, tailSize: 4.6, hide: [60, 130] } },
+    // two boats on New York's harbour (lookDuskBoats): kind 0 the ferry, 1 the tug; each on an ellipse (centre x z,
+    // radii x z) at `v` m/s from `phase`; `draft`: the water under the whole loop is at least this deep; `far`: drawn
+    // from within this. Their wakes in the sea's shader: from `from` m astern over `len` m, `width` at the stern
+    // widening by `spread` a metre; `dark` of the way to `zenith` times the sky's top colour; `core`: the churned middle.
+    boats: { draft: 0.4, bob: 0.1, far: 1700,
+             // (v266) A WAKE, NOT A DARK SNAKE: short (`len`), a V of two thin arms opening at `spread` from `width` at the stern with little between them (`core`), and LIGHTER than the water (`col`, `light`: broken water catches what light is left)
+             wake: { from: 7, len: 120, width: 3.2, spread: 0.34, col: 0xaab4cf, light: 0.62, core: 0.22, wob: [0.11, 0.08] },   // wob: the edge wanders [per m astern, share of its width] (v265: smooth)
+             paint: { hull: 0x1e2233, trim: 0x8a8480, house: 0xcfc8ba, funnel: 0xc4552c, tug: 0x4a2a2c,
+                      window: 0xffd590, mast: 0xfff4e0, port: 0xff3a30, starboard: 0x40ff80, work: 0xffc070 },
+             list: [{ kind: 0, c: [-650, 4665], r: [112, 34], v: 5, phase: 1.97, scale: 2.0 },
+                    { kind: 1, c: [-582, 4700], r: [85, 30], v: 7.5, phase: 4.3, scale: 2.0 }] },
+    // the bloom (lookDuskBloomTarget): what is brighter than threshold[0] (all of it from threshold[1]) glows; taken at
+    // 1/`down` of the size, blurred at these radii (texels of the small target), added back at `strength`; `samples`: the
+    // target's multisampling (the screen's own antialiasing is lost to a target otherwise). on false: no bloom, no target.
+    bloom: { on: false, down: 4, threshold: [0.5, 0.9], radius: [1.3, 3.6], strength: 1.15, samples: 4 },   // (two blurs each way, not three: two draws saved)
+    // New York's roofs (lookDuskRoofs)
+    roofs: { beaconFrom: 70, beacon: 0xff3a2a, beaconSize: 7, lampShare: 0.55, lamp: 0xffc98a, lampSize: 4.5,
+             gardenShare: 0.15, garden: 0xffdc9a, gardenSize: 2.4, gardenEvery: 3.2, far: 2400, every: 30,
+             // the street front: a pool of shop light on the pavement every `shopEvery` m of frontage, `shopOut` m out
+             // (`shopCool` of them a cooler white); a lamp over a door
+             shopEvery: 9, shopOut: 2.4, shopY: 0.9, shop: 0x8c7658, shopCoolCol: 0x6a7890, shopCool: 0.18, shopSize: 13, door: 0xffe2c0, doorY: 3.1, doorSize: 2.2,
+             // the roof's own surface (lookcity.js's shader at dusk): patches `cell` m across, each tone[0] + tone[1] x its hash;
+             // this share of patches a lit skylight; on this share of buildings, beds of planting
+             cell: 4.5, tone: [0.5, 0.95], skylightShare: 0.2, skylight: 0xffc47a, skylightGlow: 1.7, bedShare: 0.3, bed: 0x2c4a30,
+             // what faces up on a roof is lit by the zenith (`sky` x skyK) and, at a glancing angle toward the afterglow, shines with it
+             sky: 0x8a78c8, skyK: 0.55, glance: 0xff9a60, glanceK: 1.1, glanceP: 3 },
+    // the land round New York (lookDuskLandLamps): over `box` (x0 z0 x1 z1) a grid of `cell` m; a hamlet is a `hamlet` m
+    // square, `hamletShare` of them; the share of cells with a lamp [open land, in a hamlet, on a hamlet's lane (every
+    // `lane`th row)]; clear of the airfield (half-width, half-length round the runway), the city by `clear`, a
+    // landmark by `landmark`, anything solid by `solid`
+    land: { box: [-1700, 2900, 1500, 7000], cell: 46, hamlet: 380, hamletShare: 0.5, lane: 3, share: [0.02, 0.06, 0.6],
+            airfield: [330, 1150], clear: 90, landmark: 170, solid: 16, h: 5.5, post: 0.22, iron: 0x2e3038,
+            lamp: 0xffb868, white: 0xfff0dc, whiteShare: 0.2, lampSize: 5.0, pool: 0x6a4a30, poolSize: 22,
+            // the airfield's sea wall: a lamp every `every` m for `half` m either side of the runway's line (not within `clear` of it), `inland` m back from the water
+            shore: { half: 900, every: 36, clear: 50, inland: 7, lamp: 0xffd9a0, lampSize: 5.5 },
+            // the embankments: inside `box`, on a grid of `cell` m, a lamp on one land cell in `every` that has water within `reach` m and stands no more than `maxUp` m over it
+            quay: { box: [-1500, 4380, 500, 5150], cell: 12, every: 3, reach: 14, maxUp: 5, lamp: 0xffe2b4, lampSize: 4.6 } },
+    // New York's furniture seen from afar (lookDuskFurniture): roofs up to `tankMax` m get a cornice [how far out, how
+    // deep] and `tankShare` of them a water tower (`tank`: its size, 1 is 2.1 m across); `escapeShare` of the walk-ups
+    // and tenements a fire escape standing `escapeOut` m off the front. Painted once with the dusk's light: `amb` on
+    // every face, `warm` toward the afterglow, `cool` away from it, `up` toward the sky. `night`: its share at night.
+    furn: { tankMax: 75, tankShare: 0.62, tank: 1.25, escapeShare: 0.6, escapeOut: 1.1, cornice: [0.5, 0.7], far: 1500, night: 0.4,
+            wood: 0xb07a52, woodLight: 0xc48e60, cap: 0x6a5450, iron: 0x4a4c5a, escape: 0x6c6e84, stone: 0xb8a8a8, planter: 0x8a7868, leafA: 0x4f8a50, leafB: 0x6a9a4a,
+            amb: 0.36, warm: 0xff9a58, cool: 0x30407a, up: 0x3a3264 },
+    // brick close up (the city's shader): a brick [long, high] m, the joint's share [across, up], each brick's tone
+    // [floor, span], the mortar's tone
+    brick: { size: [0.46, 0.17], joint: [0.05, 0.14], tone: [0.78, 0.44], mortar: 1.3 },
+    crown: { from: 100, over: 70, col: 0xffa860, k: 0.7 },   // a tall tower's stone above `from` m is floodlit, fully `over` m higher
+    signalHead: 0x1d2030,                 // a signal head's own slate at dusk (emissive): seen from behind it is a box, not a hole
+    signalBack: { on: true, col: 0x04050a, size: 1.0, op: 0.95, above: 60 },   // behind each lit signal lamp a soft dark disc: this share of the glow's size, this opaque; not drawn from `above` m up
+    // the lit lamp at dusk (lookDuskSignalDisc; the parent: a crisp saturated disc, a small glow): the three pure colours;
+    // `disc`: the disc's radius in lens radii; `edge`: the disc's share of the sprite (the rest is the rim, `halo` strong
+    // at the disc's edge); `minPx`: the disc's radius is never under this share of the picture's height, out to `far` m
+    // (fading: [from, gone]); `push`: m toward the camera, clear of the lens; `back`: the dark backing's size in m
+    // (v265) minPx 0.017 (was 0.011: 8 px one block back, out-shone by the street's lamps); `lens` 0: every lens is
+    // neutral dark glass, no tint of its own colour; `cone`: the disc is whole from within acos(cone[1]) of its head's
+    // axis (52 degrees: a kerb lane at the stop line) and gone by acos(cone[0]) (63, as it was: nothing edge-on, and a cross street's red is never a red ball beside his green); `order`: drawn
+    // after the dusk's lamp glows; `seatWhite`: the street's own lamps give up this much from the driving seat
+    // (v266, the parent: "green and amber must be the same size and brightness as red ... every head that faces him shows its lit lamp") signal.colors: amber and green as bright and as saturated as red (red is v265's, kept); cone: a lamp is gone only edge-on [cosines] -- every head whose lens face he can see shows it whole; oblique / obliqueBy: seen from the side the disc narrows as the lens does, never under `oblique` of its width, whole from obliqueBy[1] (so the head he faces is v265's disc, pixel for pixel)
+    // (v266) signal.airMin: the share of minPx kept when he is NOT in the driving seat -- from the air a disc held bigger than its head is a ball floating over the street; there it is its own size, on its head
+    marker: { lift: 0.8 },                // (v266) the game's own markers (the toy yard's rings, rainbow and paint clouds) keep their colour at dusk: lit by this share of it, never fallen
+    signal: { on: true, colors: { red: 0xff2218, amber: 0xffb018, green: 0x18ff60 }, disc: 1.04, edge: 0.66, halo: 0.3, minPx: 0.017, airMin: 1, far: [240, 420], push: 0.75, back: 6, lens: 0, cone: [0.02, 0.10], oblique: 0.5, obliqueBy: [0.1, 0.9], order: 4, seatWhite: 0.45, fade: [0.05, 0.3], haloFade: [0.25, 0.5], haloGain: 0.4, seatEase: 0.04, seatLamps: 0.9, seatGlass: 0.9, seatWin: 1 },   // seatEase: the driving seat's share, a frame; seatLamps: a red or green lamp that is no signal gives up this much from the seat;   // lens: the lens sphere's own colour times this (dark glass)
+    signalAmber: 1.12,                    // the amber glow's own gain at dusk (its mean stood a hair under the day's, upright)
+    signalGlow: 2.1,                      // a lit signal lamp's glow, this many times the day's size at dusk
+    // the land falls into dusk (lookDuskFall): each kind's colour goes this share of the way to `col` at its own
+    // lightness times `gain` (the runway's paint and every lamp are unlit materials: they never ask)
+    // (v266) `late`: the land falls by the dusk's share to this power -- half-way between California's light and New
+    // York's the sky is still mostly blue, and the land must still be mostly green (it had lost all of it there: 1 is
+    // v265's straight line; at the dusk itself nothing changes)
+    fall: { col: 0x4c5290, gain: 3.0, ground: 0.75, trees: 0.8, houses: 0.6, airfield: 0.75, late: 2.2,
+            // whatever else stands on an airfield (set-pieces' sheds and toys) falls `clutter` of the way: inside clutterBox [x half-width, z half-length] of a runway, asked every clutterEvery frames
+            clutter: 0.6, clutterBox: [700, 1000], clutterEvery: 240,
+            // the airfield's lamps on the ground: beside the runway's edge (edgeOut m outside it, edgeR wide, edgeK strong), under the apron masts (apronIn m toward the terminal,
+            // apronR wide, apronK strong, `ripple`: how much darker between two masts); the lit ground is its own colour (+ floor) times col x gain
+            pools: { edgeOut: 4, edgeR: 18, edgeK: 0, apronIn: 30, apronR: 62, apronK: 1.0, ripple: 0.3, col: 0xffd8a2, gain: 3.2, floor: 0.05 },   // (edgeK 0: a lit strip beside the runway took 19 off the runway-against-grass contrast, and the runway wins)
+            // the terminal's lit windows: one every `every` m for `half` m either way along its glass (x from the runway's line, y), `dark` of them unlit, a share cool; the tower's cab
+            windows: { x: 210, y: 8, half: 105, every: 9, dark: 0.3, coolShare: 0.12, warm: 0xffcf8a, cool: 0xa8c8ff, size: 5.0, cab: 0xd8ffe8, cabSize: 6 } },
+    ground: 0xd486b4,                     // the terrain's own colours times this at dusk: grass goes to a dull olive-violet, sand to rose
+    oldWindows: 0.95,                     // the landmarks' own window quads (landmarks.js), this opaque at dusk
+    // the draw count is the budget on his iPad (the parent, 2026-12-14): a lit mesh under `px` pixels across (of a
+    // 768-high picture) is not drawn (lookDuskCull): back at px*back; never a material glowing over `glow`; a share
+    // `per` of the list a frame, the list rebuilt every `rescan` frames; `layer`: the layer no camera looks at
+    // the bench's row (lookDuskBench, for `?bench=1&look=new`): the pixel ratio his iPad draws at; `evening` s into the
+    // evening (the windows on); the path: x, `from` m short of the first bridge (z if the bridge is not found), `up` m
+    // over the water, heading, m/s
+    bench: { pixelRatio: 2, evening: 120, path: { x: -560, z: 4850, from: 700, up: 27, heading: 0.05, speed: 28 } },
+    // THE DUSK'S SOLIDS (lookdusksolids.js): `tile` m: each tile of the world's dusk solids is a region of the registry;
+    // `cell` m: the grid the alarm sweeps for rods; `warnPad` m past his own radius; a post's, a mast's and a hanger's
+    // radius; `postPad`: a street post trims the ball the registry asks with (his car is 1.9 m wide, as for a parked
+    // car's flank); each boat's boxes in her own metres: [from y, to y, half beam, from z, to z]
+    solid: { tile: 600, cell: 48, warnPad: 1.5, postR: 0.2, postPad: -1.8, mastR: 0.4, hangerR: 0.25,
+             ferry: [[-0.8, 5.0, 4.7, -21, 15.2], [5.0, 12.8, 3.3, -7.2, 6.2]], tug: [[-0.6, 2.4, 2.7, -9.8, 7.2], [1.95, 9.1, 1.85, -4.2, 2.1]],
+             // (v266) pass: the kinds that are drawn and NOT solid (the parent: thin decorations pass through for now -- a bang on a lamp post is worse than none). Piers, stonework, truss, roof tanks, pergolas, planters and the two boats stay solid.
+             // (the review, 2026-12-15: the bridges' piers and their feet too -- they were not solid before v266, and a speedboat put back after the first one banged again 2.6 s on in open water, not understood: QUEUE "piers solid again")
+             pass: ["cable", "hanger", "mast", "mastArm", "streetPost", "streetArm", "landPost", "shorePost", "quayPost", "escape", "pier", "pierFoot"],
+             safeR: 45, safeStep: 5, safeMax: 240, safeBody: 9,   // (v266) up by safeStep (only as far as needed) while a DUSK solid is within safeR or on the way on; safeBody: the lifted place itself is this clear of everything
+             safeT: 6, safeGap: 10, safePathR: 14 },   // (v265) the way on from a put-back: clear for safeT s at cruise, a ball of safePathR every safeGap m
+    // (v266) WHERE HE DRIVES IS HIS (lookDuskOnRoad, lookdusksolids.js): nothing the dusk stands on the ground may be
+    // within a way's half width and this many m -- `road` the motorway, its spurs and the cities' ramps and links;
+    // `street` a city street (its own lamps stand `street.inset` outside the kerb); `track` beyond a race's kerb (the
+    // run-off); `field` round a runway, a taxiway and its connectors. `cell` m: the index's grid.
+    clear: { road: 8, street: 1, track: 16, field: 12, cell: 80 },
+    cull: { on: true, px: 6, far: [250, 1100, 2.2], pxUnlit: 2.5, back: 1.3, glow: 0.3, per: 0.25, rescan: 240, instMoves: 6, instPad: 1.05, aimR: 1800, moved: 0.25 },   // (v266) moved: a thing that has moved this many m since the cull first saw it is not scenery (never held within aimR)   // pxUnlit: an unlit mesh (a lamp's bulb) under this; an instanced field outside the picture is not drawn (instPad: its sphere, padded), one that has moved more than instMoves times is left alone
+    pixelRatio: 2,                        // sharper for free (the parent: pixels are nearly free on his iPad): the cap under the param (TUNE.maxPixelRatio by day)
+    veh: { lift: 0.84 },
+    post: { shaft: 0x596078 },            // (v265) every post's and mast's own light at dusk (lookDuskPostMat): a pale shaft, never an invisible wall
+    cabin: { lift: 0.3, floor: 0x1c1e30 }, // (v265) the car's cabin from the seat (lookDuskCabin): lit by this share of its own colours, over a floor nothing in it is darker than
+    // the shadow under him (lookDuskBlob): a dark disc `lift` m over the ground or sea beneath him; its radius his
+    // vehicle's own (at least rMin) times `scale`, growing by `grow` a metre of height up to `fade` m; its darkness
+    // `op` up to `strong` m over the ground, then dying by e every `len` m, not drawn under `gone` (v265)
+    blob: { on: true, solids: true, under: 0.6, runway: 0.3, span: 0.8, lift: 0.3, wheels: 0.8, rMin: 3, scale: 1.25, grow: 0.012, fade: 160, op: 0.96, strong: 6, len: 18, gone: 0.02, offset: [-2, -6] },   // offset: its polygon offset [factor, units], really applied (v265)
+    // his own lamps (lookDuskHisLamps): a plane's navigation lights (red left, green right, white tail; `wingY`: how far
+    // up its box the wingtips are); a car's headlamps, their pool `throw` m ahead, its tail lamps (colour, size in m)
+    his: { nav: { port: 0xff3028, star: 0x30ff70, tail: 0xffffff, tailSize: 0, size: 1.0, wingY: 0.5 },
+           car: { head: 0xfff2d0, headSize: 1.5, pool: 0x7a6a48, poolSize: 15, throw: 8, tail: 0xff2010, tailSize: 1.2 } },
+    // (lookDuskTrafficStep: each driving car's headlamp glow `y` m up at its nose, the pool `throw` m ahead, the tail's red)
+    traffic: { lamps: 2.4, head: 0xfff0d0, headSize: 5.6, half: 0.68, pool: 0x8a7858, poolSize: 24, tail: 0xa81c14, tailSize: 2.6, y: 0.75, throw: 7 },              // the traffic's own head and tail lamps, this much brighter at dusk (vehiclekit.js's glow)                  // his vehicle's own colours, glowing by this share at dusk (lookDuskVehicle)
+    // the city's windows (lookdusk.js lookDuskCityGLSL): `home` the share of a house's windows lit; an office tower
+    // lights by the floor -- `floors` of them on, a lit floor `floorOn` of its bays, a dark one `floorOff`; `shop` the
+    // shopfronts; `coolFloors` of the lit office floors are a cool white; `tv_share` of the homes' lit windows are a
+    // television's blue; `vary`: each pane's own brightness [floor, span]; `glow`: how bright a lit pane is.
+    // Unlit glass mirrors the sky at its bearing: `mirror` its share, towers `towerMirror` times that, `mirrorPaint`
+    // how much of it is painted into the pane; `mirrorH`: the mirrored height squeezed toward the horizon (the band is
+    // low: a pane looking level at it shows it); `faceBias`: how much the wall's own facing counts over the eye's angle.
+    // `canyon`: a wall's light at the pavement, and the height (m) over which it comes back to full.
+    win: { home: 0.38, floors: 0.5, floorOn: 0.64, floorOff: 0.17, shop: 0.92, coolFloors: 0.3, tv_share: 0.1,
+           warm: 0xffd58a, amber: 0xffc47c, coolWhite: 0xdfeaff, tv: 0x6aa8ff, vary: [0.38, 0.8], busy: [0.35, 1.5], floorDim: [0.55, 0.6], glow: 1.0,   // busy: a building's lit share times this, by its hash; floorDim: a lit office floor's own brightness
+          
+           mirror: 0.95, towerMirror: 1.5, mirrorPaint: 0.7, mirrorH: 0.5, faceBias: 1.5, canyon: [0.38, 30],
+           // close up: a tower bay's mullion (half-width, in bays of 1.5 m) and transom [height up the floor, half-thickness], how dark;
+           // a lit room's brightness from sill to head; a house's blind [share of windows, how far down at most, how much it dims]
+           spill: 0x5a3c22, spillH: 6,   // the street lamps' light on the foot of a wall: its colour (times the wall's own) and the height it dies over (m)
+           mullion: 0.035, transom: [0.66, 0.02], mullionDark: 0.4, spandrel: [0.2, 0.5], lobby: [0.7, 1.15],   // spandrel: [the share of a floor under its glass, how dark]; lobby: [the share of towers with a lit ground floor, how bright]
+           room: [0.6, 1.12], blind: [0.45, 0.6, 0.5],
+           // the room behind a lit pane, close up: a home's and an office floor's [width, depth] m; how bright the back
+           // wall, the dark thing against it, a side wall, the floor, the ceiling [base, its lamp]; `deep`: at the back
+           // wall; `curtains` of homes are drawn: [base, fold] brightness, a fold every `fold` m
+           inside: { home: [3.4, 4.2], office: [24, 12], back: 0.95, thing: 0.5, side: 0.85, floor: 0.58, ceiling: [0.85, 0.7], deep: 0.78,
+                     curtains: 0.3, curtain: [0.72, 0.13], fold: 0.3, glowNear: 1.0, officeFloor: [1.15, -0.3] },
+           eve: [0.62, 150],          // the windows come on: this share of them lit when the game opens, all of them this many seconds later
+           dark: [0.62, 0.7, 0.55],
+           glassCanyon: [0.45, 55, 0.5] },   // dark glass low in a street: the sky in it down to this share at the pavement, back to all of it this many m up; how bright a window opposite shows in it // a dark pane close up: the sky in it [at the sill, more at the head], how dark the sash's meeting rail   // glowNear: a near pane glows this share (it is a room now, not a lamp)
+  },
+  // (v263) the frame's cheap wins (perf.js): nothing he sees changes. `batch`: still meshes on one parent with one plain
+  // material are drawn as one (after `stableFrames` renders without moving; at least `minBatch` of them; the meshes
+  // within `cell` metres of the first; at most `maxBuild` batches made per render; a batch the game disturbed re-forms
+  // after `cooldownFrames`; one whose parent has been out of the scene `awayFrames` renders is dropped); the originals
+  // stay where they are and say no to the draw alone. The scene is looked over `scanStep` objects a render. `seed`: the private
+  // stream its three.js objects draw. `warnOneWalk`: the crash warning's "structure ahead" asks the registry once for
+  // its five points, not five times (flight.js).
+  perf: { on: true, batch: true, warnOneWalk: true, cell: 1024, stableFrames: 90, minBatch: 2, maxBuild: 8, cooldownFrames: 600, awayFrames: 120, scanStep: 120, seed: 0x9E3779B1 },
+
+  // (v248) ?look=new, the art sprint's slice (look.js): step 1, no log depth. Near/far per phase -- near is nearFrac of
+  // the camera's distance to his vehicle, held in [min, max] -- and the far sky's own pass (backLayer, back.near/far).
+  look: {
+    backLayer: 5,
+    back: { near: 10, far: 40000 },       // the sky dome (3000), the sun (2400), the Moon and Mars (to ~13 km)
+    spaceAt: 0.3,                         // state.spaceF above this: space (the old far plane's own switch)
+    groundAgl: 120,                       // the camera below this over the ground or sea: ground, else flight
+    bodyNear: 2000,                       // within this of a body's surface, the body is the world's (he lands on it)
+    ground: { near: [0.6, 2.5], nearFrac: 0.25, far: 4000 },
+    flight: { near: [0.6, 6], nearFrac: 0.25, far: 6000 },
+    space:  { near: [0.6, 0.6], nearFrac: 0, far: 6000 },
+    body:   { near: [0.6, 0.6], nearFrac: 0, far: 6000 },
+    // (v249) step 2, the sky (look.js lookSky): a three-colour dome and the sun's glow in it, per time of day (the
+    // sky button's night mood: nightF 0 day, 0.5 dusk, 1 night). The fog always takes `hor`; its distances are today's.
+    sky: {
+      on: true,                               // false: today's sky under the param (look_checks LK6)
+      day:   { top: 0x2c7bd4, mid: 0x74b3ec, hor: 0xd6ecf8, glow: 0xfff0d2, glowWide: 0.30, glowTight: 0.55 },
+      dusk:  { top: 0x1d1a52, mid: 0x4d3a8a, hor: 0x7e68a8, glow: 0xff9a5c, glowWide: 0.0, glowTight: 0.0 },   // (v263, lookdusk.js) ten minutes after sunset: deep violet overhead, a violet haze at the horizon (the fog's colour); the hot band is TUNE.dusk.band's
+      night: { top: 0x05080f, mid: 0x0f1733, hor: 0x1f2a4f, glow: 0x000000, glowWide: 0, glowTight: 0 },
+      exponent: 0.55,                         // the gradient's curve: pow of the height above the horizon (sin)
+      midAt: 0.30,                            // ... where the middle band sits along it (0 the horizon, 1 the top)
+      band: 0.02,                             // the horizon's colour held flat this far above the line (sin; ~1.1 deg)
+      glowExp: [7, 90],                       // the glow's spread: wide and tight (pow of the cosine to the sun)
+      // space: the horizon to a thin bright rim until spaceF `rimUntil`, then to space's own; the curve tighter; the
+      // glow this share of the day's
+      space: { rim: 0x6aa6e8, hor: 0x0b1024, top: 0x04050d, rimUntil: 0.6, exponent: 0.38, glow: 0.45 },
+      // (v254) the seam: the curve eased in over its first `soft` above the band (sin; 0 is v249's hard edge), and
+      // the stars faded in between these heights (sin; [0, 0] is v250's stars, cut at the bottom of their shell)
+      soft: 0.12,
+      starFade: [0.02, 0.22],
+    },
+    // (v254) step 3, one lighting rig (look.js lookLight): the game's sun and hemisphere fill, per time of day, on
+    // Earth. sun/sunI/elev/az the key (colour, intensity, height and bearing in deg: day's is the game's own 133, so its
+    // shadows still fall across the runway; dusk and night swing it round to his right at the take-off, so the low
+    // sun lights the faces of his plane he sees and its glow sits off the runway's line); sky/ground/hemiI the fill (above,
+    // below, intensity). Rain and snow still dim it by their own SKY_MOODS. on false: today's lights under the param.
+    light: {
+      on: true,
+      day:   { sun: 0xfff1d4, sunI: 1.02, elev: 44, az: 133, sky: 0xbfd9ff, ground: 0x6f8f57, hemiI: 0.50 },   // the game's own day (a warmer ground cost the runway some contrast on the approach)
+      // dusk: a golden key, low (20 deg) and strong: a flat face takes sin 20 deg of it, so the ground stays near the
+      // day's light, while the faces of his plane, car and boat turned to it read at least as well as by day (LK15).
+      // Its bearing (80) puts it at his right, off the take-off's line, behind and beside the chase camera's view
+      dusk:  { sun: 0xff8a4a, sunI: 0.6, elev: 8, az: 200, sky: 0x7458c0, ground: 0x4a3050, hemiI: 0.62 },   // (v263) the sun is down: the key is the afterglow itself, low and orange from the west; the fill the violet sky
+      night: { sun: 0x9db4ec, sunI: 0.45, elev: 50, az: 80, sky: 0x5468a8, ground: 0x2c3244, hemiI: 0.50 },
+      // the junctions' signal glows this much bigger from dusk on (nightF 0.5 and up; eased in from day): against the
+      // warm dusk horizon the day's size stood out less than by day (LK15)
+      signalGlow: 1.3,
+      runwayGlow: 1.4,                        // ... and the runways' edge-light glows (landmarks.js)
+    },
+  },
   vehicleColors: {
     prop:             ["#e0483e", "#f2f4f7"],
     helicopter:       ["#20a39e", "#f2f4f7"],

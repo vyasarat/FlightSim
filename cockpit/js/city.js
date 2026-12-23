@@ -177,15 +177,17 @@ function cityShowBuilding(c, i) {
 // Hand every standing building to its type's near or far set, by distance.
 // Seven hundred buildings, a few times a second: nothing.
 function cityAssign(c) {
-  const D = c.data, p = camera.position, nd2 = CITY.nearDist * CITY.nearDist;
+  // (v258; live in his game since v260: lookcity.js) the look's own near distance, its variant of a type, its tint --
+  // unset under ?look=old, and when the look failed or was undone
+  const D = c.data, p = camera.position, nd = c.nearDist || CITY.nearDist, nd2 = nd * nd;
   for (const m of c.near) m.count = 0;
   for (const m of c.farI) m.count = 0;
   D.buildings.forEach((b, i) => {
     if (c.hidden[i]) return;
     const dx = b[1] - p.x, dz = b[2] - p.z;
-    const m = dx * dx + dz * dz < nd2 ? c.near[b[0]] : c.farI[b[0]];
+    const m = dx * dx + dz * dz < nd2 ? c.near[c.lookKind ? c.lookKind[i] : b[0]] : c.farI[b[0]];
     m.setMatrixAt(m.count, cityMatrix(c, i, cityM));
-    m.setColorAt(m.count, cityCol.setHex(b[4]));
+    m.setColorAt(m.count, cityCol.setHex(c.lookTint ? c.lookTint[i] : b[4]));
     m.count++;
   });
   for (const m of c.near.concat(c.farI)) {
@@ -193,6 +195,7 @@ function cityAssign(c) {
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     m.visible = m.count > 0 && !c.far;
   }
+  if (c.onAssign) c.onAssign();
   c.camX = p.x; c.camZ = p.z;
 }
 
@@ -316,6 +319,7 @@ function cityLoadAll() {
 // Within lodDist of the district's edge: the instanced sets, re-sorted near/far
 // every so often. Beyond it: the one merged mesh.
 function cityUpdate(dt) {
+  if (typeof lookCity !== "undefined" && lookCity.on) lookCityUpdate(dt);   // (v258) New York's look (lookcity.js)
   for (const k in cities) {
     const c = cities[k];
     if (!c.ready || !c.group.visible) continue;

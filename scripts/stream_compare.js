@@ -11,27 +11,50 @@
 // Identical counts: the change left the stream alone. Different: find the caller (PROFILE=1).
 // The load itself is a little noisy (a callback's order on the clock: v197's own load read 38618 and
 // 38620; a later spawn moves with it), so each build runs up to three times and any exact match is SAME.
+//
+// TWO ENGINES (v262): --engines=old,new (side A's, side B's; `old` is r128, `new` is r187 through the page's own
+// switch, ?engine=) compares THE GAME'S OWN DRAWS. r128 draws four numbers for every object it makes (its uuids) from
+// the same Math.random as the game; r187 as built here (cockpit/three187.js) has a generator of its own and draws
+// none. So a raw count can never match across engines, and the numbers the game is dealt differ too. To make it
+// fair, on BOTH sides a draw whose caller is the engine's file (three.min.js, GLTFLoader.js, three187.js) is served
+// from a second seeded generator and not counted: each side's game then sees the same numbers in the same order as
+// long as it asks the same questions, and the counts are the game's alone. SAME then means the game drew exactly as
+// often, at load and through the spawns, on both engines. This mode writes NO receipt (the gate's receipt is the
+// plain comparison: the default page, engine draws and all), and it leaves the default page's stream as it is.
 const path = require("path");
 const { launch, serve } = require("./art_rig.js");
+// (2026-12-13) one browser job at a time: run as a script, it takes the test lock (gate.js only reads streamHash)
+if (require.main === module) require("./testlock.js").acquire("stream_compare " + process.argv.slice(2).join(" "));
 
 // (SPEED) STREAM_GL_A / STREAM_GL_B (swiftshader|metal, default swiftshader): the GL each side's Chrome runs on, so the
 // same tree can be compared against itself across backends (the stream must not depend on the GL)
-async function count(root, port, gl) {
+async function count(root, port, gl, engine, query) {
   const srv = serve(path.resolve(root), port), browser = await launch(gl || "swiftshader");
   const pg = await browser.newPage({ viewport: { width: 1024, height: 768 } });
-  await pg.addInitScript(() => {
-    let seed = 0x2F6E2B1; window.__draws = 0;
+  await pg.addInitScript((gameOnly) => {
+    let seed = 0x2F6E2B1; window.__draws = 0; window.__engineDraws = 0;
     Math.random = () => { window.__draws++; seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    if (gameOnly) {
+      let seedE = 0x51ED270B; window.__streamDepth = 2;
+      const game = Math.random, NL = String.fromCharCode(10), ENGINE = /\/(three\.min|GLTFLoader|three187)\.js/;
+      Math.random = function () {
+        if (ENGINE.test(new Error().stack.split(NL)[window.__streamDepth] || "")) { window.__engineDraws++; seedE = (seedE * 1664525 + 1013904223) >>> 0; return seedE / 4294967296; }
+        return game();
+      };
+    }
     window.__rafQueue = []; window.__simTime = 0;
     window.requestAnimationFrame = cb => { window.__rafQueue.push(cb); return window.__rafQueue.length; };
-  });
-  await pg.goto(`http://127.0.0.1:${port}/cockpit/index.html`);
+  }, !!engine);
+  { const qs = [engine ? "engine=" + engine : "", query || ""].filter(Boolean).join("&");   // (v266) STREAM_Q_A / STREAM_Q_B: a query for that side (look=old: the game as it was before the dusk went live)
+    await pg.goto(`http://127.0.0.1:${port}/cockpit/index.html${qs ? "?" + qs : ""}`); }
   await pg.waitForFunction(() => window.__lp && window.__lp.state && (!window.__lp.artReady || window.__lp.artReady()), null, { timeout: 120000 });
   await pg.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   const out = await pg.evaluate((profile) => {
     const L = window.__lp, o = { load: window.__draws, after: [] }, by = {};
+    if (window.__engineDraws) o.engine = window.__engineDraws;
+    o.rev = THREE.REVISION;
     L.noRender = true; L.api.skipScreens();
-    if (profile) { const R0 = Math.random; Math.random = function () { const k = new Error().stack.split(String.fromCharCode(10)).slice(2, 5).map(l => (l.match(/at (\S+)/) || [])[1]).join("<"); by[k] = (by[k] || 0) + 1; return R0(); }; }
+    if (profile) { const R0 = Math.random; if (window.__streamDepth) window.__streamDepth++; Math.random = function () { const k = new Error().stack.split(String.fromCharCode(10)).slice(2, 5).map(l => (l.match(/at (\S+)/) || [])[1]).join("<"); by[k] = (by[k] || 0) + 1; return R0(); }; }
     for (const [v, at] of [["prop", 0], ["car", 0], ["corvette", 1], ["helicopter", 1]]) {
       L.api.setVehicle(v); L.api.spawnAt(at, 0);
       for (let i = 0; i < 120; i++) L.update(1 / 60);
@@ -46,14 +69,23 @@ async function count(root, port, gl) {
 
 if (require.main === module) {
   (async () => {
-    const [a, b] = process.argv.slice(2);
+    const [a, b] = process.argv.slice(2).filter(x => !x.startsWith("--"));
+    const engArg = (process.argv.find(x => x.startsWith("--engines=")) || "").slice(10);
+    const eng = engArg ? engArg.split(",") : null;
+    if (eng && (eng.length !== 2 || eng.some(e => e !== "old" && e !== "new"))) { console.error("--engines=old,new (side A's, side B's; each old or new)"); process.exit(2); }
+    const WANT = { old: "128", new: "187" };
     const As = [], Bs = [], key = o => o.load + "|" + o.after.join();
     let same = false;
     for (let i = 0; i < 3 && !same; i++) {
-      const A = await count(a, 8211 + 2 * i, process.env.STREAM_GL_A), B = await count(b, 8212 + 2 * i, process.env.STREAM_GL_B);
+      const A = await count(a, 8211 + 2 * i, process.env.STREAM_GL_A, eng && eng[0], process.env.STREAM_Q_A), B = await count(b, 8212 + 2 * i, process.env.STREAM_GL_B, eng && eng[1], process.env.STREAM_Q_B);
+      if (eng && (A.rev !== WANT[eng[0]] || B.rev !== WANT[eng[1]])) { console.error(`--engines=${engArg}: the pages run r${A.rev} and r${B.rev}`); process.exit(2); }
       As.push(A); Bs.push(B);
       console.log("A", JSON.stringify(A)); console.log("B", JSON.stringify(B));
       same = As.some(x => Bs.some(y => key(x) === key(y)));
+    }
+    if (eng) {
+      console.log(same ? `SAME: the game draws the same on both engines (A ${eng[0]}, B ${eng[1]}; the engines' own draws apart)` : `DIFFERENT: the game's own draws differ between the engines (A ${eng[0]}, B ${eng[1]}; PROFILE=1 names the callers)`);
+      process.exit(same ? 0 : 1);   // (no receipt: the gate's is the plain comparison)
     }
     console.log(same ? "SAME: the stream is untouched" : "DIFFERENT: something draws from the page's stream that did not before (PROFILE=1 names the callers)");
     // (v201 retro) the receipt the gate asks for: the B side's game files as they stand, and the verdict.

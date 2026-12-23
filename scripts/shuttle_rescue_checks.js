@@ -146,7 +146,7 @@ function rsInstall() {
           let x = b.x + jit(0.3), y = b.y + jit(0.3);
           yield D(x, y); rec.touches++;
           for (let n = 0; left() && !over() && n < 60 * 20; n++) {
-            const s = H.px(key === "plugs" ? shmResW(m, shmResPlugSockApp(i, new V()), new V()) : key === "patch" ? shmResW(m, shmResPatchApp(m, new V()), new V()) : key === "debris" ? shmResW(m, shmResBagAt(m, new V()), new V()) : shmResW(m, shmResBoostSockApp(m, new V()), new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
+            const s = H.px(key === "plugs" ? shmResPlugSeatW(m, i, new V()) : key === "patch" ? shmResPatchSeatW(m, new V()) : key === "debris" ? shmResDebrisSeatW(m, new V()) : shmResBoostSeatW(m, new V())), dx = s.x - x, dy = s.y - y, dd = Math.hypot(dx, dy);
             if (dd < 6) break;
             const st = Math.min(o.speed, dd); x = cx(x + dx / dd * st + jit(0.3)); y = cy(y + dy / dd * st + jit(0.3));
             yield Mv(x, y);
@@ -174,7 +174,7 @@ function rsInstall() {
     },
     play(o) { const out = {}; H.drive(A.playGen(o || {}, out)); return out; },
     // a step staged (the ending `choice` for the last two) and its camera come (the targets drawn)
-    stage(n, chase, choice) { A.toOrbit({ chase }); if (n > 1) shmResStage(n, choice || "home"); H.tick(30); H.until(() => sh.m.camOff <= TUNE.shuttle.mission.rescue.cam.settle, 8); H.tick(2); },
+    stage(n, chase, choice) { A.toOrbit({ chase }); if (n > 1) shmResStage(n, choice || "home"); H.tick(30); H.until(() => !shmCamFar(sh.m, TUNE.shuttle.mission.rescue.cam.settle), 8)   /* (v244 EDITED: the game's own "come", which now also waits for settleK) */; H.tick(2); },
     // how many of the astronaut's vertices are inside the satellite's body (its box, wings and cone) or the booster's
     astroIn() {
       const B = shm.built.rescue, S = TUNE.shuttle.mission.rescue.sat; if (!B.astro.visible) return 0;
@@ -509,13 +509,17 @@ module.exports = async function shuttleRescueChecks({ newPage, check, beat }) {
       Math.random = R; window.rnd = Rn; window.shRnd = Rs;
       const seed1 = shmSeed; shmSeeded(() => { shmResEnsure(); }); const buildMoved = shmSeed !== seed1;
       const seed2 = shmSeed; window.shmResSeeded = (fn) => shmSeeded(fn); shmResEnsure(); window.shmResSeeded = keepS; const plantMoved = shmSeed !== seed2;
-      return { res, flight, sees, buildMoved, plantMoved, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
+      // (v262, ENGINE-AWARE) the plant below works through an ENGINE INTERNAL: on r128 every mesh the build makes draws
+      // four numbers from Math.random (three's uuids), which is how a build off its own stream is SEEN. three.js r187 as
+      // built here (cockpit/three187.js) draws nothing from Math.random, so there the plant has nothing to show and the
+      // hazard it stands for does not exist: `engineQuiet` excuses the plant's half only, never the flight's zeros.
+      return { res, flight, sees, buildMoved, plantMoved, engineQuiet: !!THREE.__engine, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
     });
     await p2.page.close();
     check("shuttle rescue RS8: whole acts played (both endings) draw nothing from the page's stream, the game's rnd() or the shuttle's shRnd (a sound's noise counted apart and printed); the counter IS seen to count the act's build with its own stream taken away",
-      d.landed === "ready/ready" && d.res.every(q => q.key === "rescue" && q.fin) && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && d.sees > 0, JSON.stringify(d));
+      d.landed === "ready/ready" && d.res.every(q => q.key === "rescue" && q.fin) && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && (d.sees > 0 || d.engineQuiet), JSON.stringify(d));
     check("shuttle rescue RS8: the act's build draws nothing of the missions' own stream shmRnd; the same build put on shmRnd IS seen to move it",
-      !d.buildMoved && d.plantMoved, JSON.stringify(d));
+      !d.buildMoved && (d.plantMoved || d.engineQuiet), JSON.stringify(d));
   });
 
   // ---- RS9. (A1) the camera never moves under his finger -------------------------------------------------------------

@@ -37,8 +37,8 @@ measures it; no phone viewports.
 Its report: what he sees now, the red-then-green check, every existing check it edited, and
 anything it was unsure of.
 
-While it runs, keep a 30-minute fallback wake-up (a background `sleep 1800` that prints what is
-running).
+While it runs, keep a 30-minute fallback wake-up (a background `sleep 1800` that then prints
+`node scripts/testlock.js status`; never search the process list).
 
 ## 3. Review — one round
 

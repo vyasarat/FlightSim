@@ -7,6 +7,7 @@ const path = require('path');
   const server = serve(process.env.LP_POLISH_ROOT||path.resolve(__dirname, '..'), 0); await once(server, 'listening');
   let browser;
   try {
+    require("./testlock.js").acquire("workshop_test");
     browser = await chromium.launch({ executablePath: process.env.CHROME_HEADLESS_SHELL, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const results = [];
     const newPage = async (w, h) => {

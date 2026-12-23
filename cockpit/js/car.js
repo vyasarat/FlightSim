@@ -1213,7 +1213,8 @@ function carCamera(dt) {
     const back = CAR.camChase[0] * (1 + cvCamK() * CORVETTE.cam.back);
     if (duck === null) camY += CAR.camChase[1] * cvCamK() * CORVETTE.cam.up;
     camDesired.set(state.x - fx * back, camY, state.z - fz * back);
-    camera.position.lerp(camDesired, Math.min(1, CAR.camLag * (1 + cvCamK() * (CORVETTE.cam.lag - 1)) * dt));
+    if (camSpawnCut) camera.position.copy(camDesired);   // (v253) a spawn is a cut
+    else camera.position.lerp(camDesired, Math.min(1, CAR.camLag * (1 + cvCamK() * (CORVETTE.cam.lag - 1)) * dt));
     // NEVER IN A BUILDING (v163). On a corner the lagging camera swings wide round
     // the inside of the turn -- through the building on the corner, or the signal
     // head hanging over it at its own height: the picture a wall. Where it has got

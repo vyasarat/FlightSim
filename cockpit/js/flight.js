@@ -206,6 +206,50 @@ function updateCloudWhoosh(dt) {
 // will hit terrain, water or a structure within crashWarnTime at its current
 // velocity. Silent on a proper approach over the runway (that's a landing).
 const warnP = { x: 0, y: 0, z: 0 };
+// "Structure ahead": is any point of his path over the next crashWarnTime (one every 0.4 s) inside a solid that is
+// there, its box and 3 m? As it was asked until v263, a walk of the whole registry for every point (kept: the
+// reference perf_checks holds the fast one to, and the fallback past 30 points).
+function crashWarnStructureEach(vx, vy, vz) {
+  let warn = false;
+  for (let t = 0.4; t <= TUNE.crashWarnTime && !warn; t += 0.4) {
+    warnP.x = state.x + vx * t; warnP.y = state.y + vy * t; warnP.z = state.z + vz * t;
+    forEachSolid(b => {
+      if (warn || isSolidHidden(b)) return;
+      if (warnP.x > b.x - b.hw - 3 && warnP.x < b.x + b.hw + 3 &&
+          warnP.z > b.z - b.hd - 3 && warnP.z < b.z + b.hd + 3 &&
+          warnP.y > b.y0 - 3 && warnP.y < b.y1 + 3) warn = true;
+    }, warnP.x, warnP.z, 4);
+  }
+  return warn;
+}
+// (v263) The same question in ONE walk (solids.js forEachSolidNear): a record whose box (and 3 m) the points' own box
+// does not touch is passed at once; else each point is asked exactly as above, where its own walk would have reached
+// the record, and only a record a point is inside is asked whether it is hidden. The answer is the same one, always
+// (it is a yes or a no, and no question in it changes anything): a fifth of the work in the frame's dearest loop.
+const warnXs = new Float64Array(32), warnYs = new Float64Array(32), warnZs = new Float64Array(32);
+let crashWarnEach = false;   // (the bench page's row: the walk as it was)
+function crashWarnStructure(vx, vy, vz) {
+  if (!TUNE.perf.on || !TUNE.perf.warnOneWalk || crashWarnEach) return crashWarnStructureEach(vx, vy, vz);
+  let n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let t = 0.4; t <= TUNE.crashWarnTime; t += 0.4) {
+    if (n >= 30) return crashWarnStructureEach(vx, vy, vz);
+    const x = state.x + vx * t, y = state.y + vy * t, z = state.z + vz * t;
+    warnXs[n] = x; warnYs[n] = y; warnZs[n] = z; n++;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  let hit = false;
+  forEachSolidNear(b => {
+    if (hit) return;
+    if (!(x1 > b.x - b.hw - 3 && x0 < b.x + b.hw + 3 && z1 > b.z - b.hd - 3 && z0 < b.z + b.hd + 3 && y1 > b.y0 - 3 && y0 < b.y1 + 3)) return;
+    const mask = solidNearMask;
+    for (let i = 0; i < n; i++) {
+      if ((mask >> i & 1) && warnXs[i] > b.x - b.hw - 3 && warnXs[i] < b.x + b.hw + 3 &&
+          warnZs[i] > b.z - b.hd - 3 && warnZs[i] < b.z + b.hd + 3 &&
+          warnYs[i] > b.y0 - 3 && warnYs[i] < b.y1 + 3) { if (!isSolidHidden(b)) hit = true; return; }
+    }
+  }, warnXs, warnZs, n, 4);
+  return hit;
+}
 function updateCrashWarning(dt) {
   let warn = false;
   // Over the demolition block the alarm stays quiet: flying straight at those towers
@@ -249,19 +293,12 @@ function updateCrashWarning(dt) {
         }
       }
       // structure ahead
-      if (!warn) {
-        for (let t = 0.4; t <= TUNE.crashWarnTime && !warn; t += 0.4) {
-          warnP.x = state.x + vx * t; warnP.y = state.y + vy * t; warnP.z = state.z + vz * t;
-          forEachSolid(b => {
-            if (warn || isSolidHidden(b)) return;
-            if (warnP.x > b.x - b.hw - 3 && warnP.x < b.x + b.hw + 3 &&
-                warnP.z > b.z - b.hd - 3 && warnP.z < b.z + b.hd + 3 &&
-                warnP.y > b.y0 - 3 && warnP.y < b.y1 + 3) warn = true;
-          }, warnP.x, warnP.z, 4);
-        }
-      }
+      if (!warn) warn = crashWarnStructure(vx, vy, vz);
     }
   }
+  // (v263) ?look=new: a post, a mast or a cable is thinner than the gap between two of the samples above -- his whole
+  // path for the alarm's time is swept against the dusk's rods (lookdusksolids.js)
+  if (LOOK.isNew && !warn && !muted && !state.exploding && (state.phase === "AIRBORNE" || state.phase === "CLIMB_AWAY") && lookDuskThinAhead()) warn = true;
   if (warn !== state.alarmOn) {
     state.alarmOn = warn;
     el.alarm.classList.toggle("on", warn);
@@ -280,7 +317,8 @@ function updateSky(dt) {
   const k = Math.min(1, 0.6 * dt);
   state.rainF += ((mode === 1 ? 1 : 0) - state.rainF) * k;
   state.snowF += ((mode === 2 ? 1 : 0) - state.snowF) * k;
-  state.nightF += ((mode === 3 ? 1 : 0) - state.nightF) * k;
+  state.nightF += ((mode === 3 ? 1 : LOOK.isNew ? lookDuskF() : 0) - state.nightF) * k;   // (v263) ?look=new: the place's light (lookdusk.js: dusk over New York)
+  if (LOOK.isNew) lookDuskCut(mode, dt);   // (v265) put somewhere else, he finds that place's light there already
   const sf = state.spaceF;
   const mood = SKY_MOODS[mode] || SKY_MOODS[0];
   const w = Math.max(state.rainF, state.snowF, state.nightF);   // weight of the non-sun mood
@@ -290,6 +328,7 @@ function updateSky(dt) {
   let fogNear = mood.fogNear ? lerp(TUNE.fogNear, mood.fogNear, w) : TUNE.fogNear;
   let fogFar = mood.fogFar ? lerp(TUNE.fogFar, mood.fogFar, w) : TUNE.fogFar;
   if (sf > 0.001) { top.lerp(SPACE_TOP, sf); hor.lerp(SPACE_HOR, sf); fogNear = lerp(fogNear, 4000, sf); fogFar = lerp(fogFar, 16000, sf); }
+  if (LOOK.isNew) lookSky(top, hor, sf);   // (v249) ?look=new: the sky's own palette (look.js); the fog takes its horizon below
   // (v235) the space shuttle's Earth is a sphere of its own that fades in over the ground: the ground fades into
   // the haze first, so nothing of it (its roads) shows through (shuttle.js shFogVeil; no other vehicle has one)
   if (state.vp.shuttle && typeof shFogVeil === "function") { const v = shFogVeil(sf); if (v > 0) { fogNear = lerp(fogNear, TUNE.shuttle.earthVeil[0], v); fogFar = lerp(fogFar, TUNE.shuttle.earthVeil[1], v); } }
@@ -298,6 +337,7 @@ function updateSky(dt) {
   scene.fog.color.copy(hor);
   scene.fog.near = fogNear;
   scene.fog.far = fogFar;
+  if (LOOK.isNew) lookDuskFog(sf);   // (v263) ?look=new: the dusk's haze (lookdusk.js)
   // Standing on another world the space fog is wrong: Mars has air full of dust
   // and wants a pink haze at the horizon, the Moon has none and wants a knife
   // edge. Eased, so arriving and leaving is never a cut.
@@ -434,7 +474,7 @@ function frameWorld(dt, tail, dadOn) {
     }
     updateSky(dt);
     const sf = state.spaceF;
-    stars.material.opacity = Math.max(sf, state.nightF);
+    stars.material.opacity = Math.max(sf, LOOK.isNew ? lookDuskStars(state.nightF) : state.nightF);
     earthMesh.material.opacity = sf * 0.96;
     // the Earth follows along below, but stops rising once you're in deep space so it
     // looks like a ball far beneath the Moon rather than a wall next to it
@@ -468,6 +508,7 @@ function frameWorld(dt, tail, dadOn) {
     updateMissiles(dt);
     updateRewards(dt);
   }
+  if (LOOK.isNew) lookDuskSim(dt);   // (v263) ?look=new: the dusk's solids are built and its boats' boxes moved in the sim (lookdusksolids.js)
   updateCrashWarning(dt);   // (behind the picker it is muted: an alarm already sounding goes off)
   if (W.still) {
     // the world's own pieces go on: a dropped stage still flies home, a fairing still chutes into the
@@ -536,10 +577,22 @@ function frameControls(tail) {
   updateHud();
 }
 
+// (v272) the frame, then the tower's same-frame cut: voFrame runs at the top of the frame, before the bang this frame
+// can happen, so a tower line still speaking when he bangs is cut here, the same frame (voice.js voTowerAfter; the
+// 2026-12-17 nightly's leave matrix: "voice:landing3" in pieces for one frame)
 function update(dt) {
+  updateFrame(dt);
+  if (typeof voTowerAfter === "function") voTowerAfter();
+}
+
+function updateFrame(dt) {
   frameCount++;
+  if (typeof PERF !== "undefined") PERF.idle();   // (v263) no draw is under way: a batch's originals answer every question again, whatever became of the last draw (perf.js)
   missionScreenTick();   // (v238) the shuttle's mission cards come up full once the tap rule's frames have passed (input.js)
   state.gameT += dt;   // (v203) the game's own clock: every bob and pulse times off it
+  // (v245) Mission Control's voice (voice.js): first, on every frame of every path below -- the picker's hold, a bang,
+  // the eject -- so a way out of the satellite act silences it that frame; it reads the act and writes none of it
+  if (typeof voFrame === "function") voFrame(dt);
   // v147: dad mode's pad lockout and, inside dad mode, its sortie (dadmode.js)
   if (typeof dadTick === "function") dadTick(dt);
   updateEjectControl();
@@ -600,6 +653,7 @@ function update(dt) {
           state.y = Math.max(state.y, b.y1 + 40);
         }
       }, state.x, state.z, 7);
+      if (LOOK.isNew && (vehKind() === "plane" || vehKind() === "heli")) lookDuskSafe(state, state.heading);   // (v265) ?look=new only: every put-back of an aircraft is clear of the dusk's rods, and so is the way on (lookdusksolids.js)
       state.speed = state.vp.cruiseSpeed * 0.6;
       state.pitch = 0;
       state.bank = 0;

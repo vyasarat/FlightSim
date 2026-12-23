@@ -1,5 +1,19 @@
 # Little Pilot — working rules
 
+## How we work (the parent, 2026-12-16; these override anything below)
+
+1. **Results in his game are the measure.** Every report opens with what he can now do or see
+   that he couldn't before. If the answer is nothing, say so in the first line.
+2. **Spend on building, not watching.** No check-ins every 30 minutes on your own jobs, and no
+   supervisor sitting idle while a builder waits on a test. Use subagents and parallel work where
+   they genuinely make the build faster or better.
+3. **Ship in days, not weeks.** A visible change goes into his game as soon as it works and breaks
+   nothing. Polish happens afterwards, in the game, not behind a hidden switch.
+4. **Testing guards against crashes, getting stuck, an unwarned bang and breaking the kid rules.**
+   It does not hold up looks or polish. The nightly guards the rest and rolls back by itself.
+5. **Anything that will take more than half a day:** tell the parent first, in two lines, what he
+   gets and roughly how long.
+
 A no-reading, no-failing flying game for a 4-year-old. The goal: his requests reach the iPad
 fast, feel deep and real, and never break in front of him. `README.md` says what it is,
 `CHANGELOG.md` what shipped, `QUEUE.md` what is next, `PLAYTEST.md` what he did. How a feature
@@ -42,7 +56,8 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
 2. **Build** with one subagent, check first. Every number goes in `TUNE`. Work on `cockpit-3d`.
    Bump `CACHE_NAME` in `cockpit/sw.js` and write the `CHANGELOG.md` paragraph.
 3. **Gate**: `node scripts/gate.js` (one second; the Stop hook), then `node scripts/gate.js --run`: the
-   mapped modules' FAST tier, parallel, <20 min (`harness_tiers.js`; slow, noisy and unplayed: nightly).
+   mapped modules' FAST tier, parallel (`harness_tiers.js`; slow, noisy and unplayed: nightly). It guards
+   crashes, stuck, unwarned bangs and the kid rules; a red on looks or polish does not hold a release.
 4. **One review round**: `law-reviewer` on the diff and `render-critic` on renders, together, iPad
    only (1024x768 and 820x1180). A finding **blocks only** if it is a crash or throw, a way to get
    stuck, visible text, a bang with no warning, something that hides his vehicle, or a thing he
@@ -58,15 +73,15 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
   changes only if the parent says he uses a phone.
 - **Ask the parent only real design questions**, in one batch at a time. Decide everything else
   and say what you decided in the report.
-- The main session supervises: it plans, briefs one builder, reads the diff, runs the review and
-  ships. It writes game code itself only after a builder has failed twice.
+- The main session builds or briefs builders, whichever is faster; it never sits idle waiting on a
+  builder's test. Parallel subagents where they make the build faster or better.
 - A refactor changes no behaviour: same check names pass, `scripts/stream_compare.js` SAME.
 
 ## Running things
 
 - Harness: `CHROME_HEADLESS_SHELL=… NODE_PATH=… node scripts/headless_test.js > file 2>&1`
-  (the FULL tier, about 60 min, nightly; paths in memory). One module: `node scripts/run_module.js <name>`.
-- Long runs go in the background with output to a file; one browser job at a time.
+  (the FULL tier, nightly; paths in memory). One module: `node scripts/run_module.js <name>`.
+- Long runs in the background, output to a file. One browser job at a time: `scripts/testlock.js`.
 - Game code never times off `performance.now()` (the harness stubs rAF). A check that passes
   alone but fails in the full run is a harness bug: something carried over on the page.
 

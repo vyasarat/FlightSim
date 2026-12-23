@@ -20,8 +20,9 @@
 //                                        under cockpit/ or scripts/ changed; exit 2 with the
 //                                        failures on stderr otherwise, which sends the agent
 //                                        back to work. Never loops: honours stop_hook_active.
-//   node scripts/gate.js --bash          PreToolUse hook on Bash: refuses a command that waits on the
-//                                        harness with pgrep -f (check 13), before it runs
+//   node scripts/gate.js --bash          PreToolUse hook on Bash: refuses a command that decides "is a test
+//                                        running" by searching the process list (check 13), before it runs
+//   node scripts/gate.js --scan-waits=f  check 13's file scan on the files named (comma-separated); exit 2 on a find
 //
 // A new lesson that a FILE can prove belongs here as a check (see /retro). A
 // lesson that needs the game running belongs in a harness module.
@@ -36,20 +37,37 @@ const flag = n => args.includes("--" + n);
 const opt = n => (args.find(a => a.startsWith("--" + n + "=")) || "").slice(n.length + 3);
 const HOOK = flag("hook");
 
-// A waiter that polls `pgrep -f` for the harness matches its OWN command line, which holds the
-// same words, so it never ends: it stalled the loop for hours, more than once (v188, v189). The
-// harness runs as a background command and its exit is the signal. (Built in pieces, so this
-// file does not match itself.)
-const WAIT_ON_HARNESS = new RegExp("pg" + "rep\\s+(-\\w+\\s+)*-\\w*f\\w*\\s+(-\\w+\\s+)*[\"']?[^\\s\"']*head" + "less_test");
+// (v188, v189, 2026-12-13) A waiter that searches the process list for the harness matches its OWN command line,
+// which holds the same words, so it never ends: it stalled the loop for hours, more than once. "Is another test
+// running" is the test lock's question (scripts/testlock.js: one lock file, the holder's pid inside), so nothing in
+// scripts/, deploy/ or .claude/ -- and no Bash command -- may ask the process list: no process-grep, no pid-of, no
+// process-status piped into grep or awk. (Built in pieces, so this file does not match itself.)
+const PROC_WAIT = new RegExp("\\b(?:p" + "grep|pid" + "of)\\b|(?:^|[\\s;&|(`])p" + "s(?:\\s+[-\\w=,]+)*\\s*\\|\\s*(?:e?grep|awk)\\b");
+const PROC_WAIT_MSG = "decides whether a test is running by searching the process list, which matches its own command line and waits " +
+  "on itself forever -- use the test lock: node scripts/testlock.js wait|run|status";
+// a script that starts the headless browser takes the test lock (in pieces, as above)
+const LAUNCHES = new RegExp("chromium\\.launch" + "(?:PersistentContext)?\\s*\\(");
+function scanWaits(f, src) {
+  const out = [];
+  src.split("\n").forEach((l, i) => { if (PROC_WAIT.test(l)) out.push(`${f}:${i + 1}: ${PROC_WAIT_MSG}`); });
+  if (/\.js$/.test(f) && LAUNCHES.test(src) && !/testlock/.test(src))
+    out.push(`${f}: launches the headless browser without the test lock -- require("./testlock.js").acquire("<label>") first (one browser job at a time)`);
+  return out;
+}
 if (flag("bash")) {
   let input = {};
   try { input = JSON.parse(fs.readFileSync(0, "utf8") || "{}"); } catch (e) {}
   const cmd = (input.tool_input && input.tool_input.command) || "";
-  if (WAIT_ON_HARNESS.test(cmd)) {
-    process.stderr.write("gate 13: this command polls pgrep -f for the harness -- it matches its own command line and never ends. " +
-      "Run the harness itself as a background command (its exit notifies you) and keep a 30-minute fallback wake-up.\n");
+  if (cmd.split("\n").some(l => PROC_WAIT.test(l))) {
+    process.stderr.write(`gate 13: this command ${PROC_WAIT_MSG}. To run a browser job when the last one ends: node scripts/testlock.js run -- <cmd>.\n`);
     process.exit(2);
   }
+  process.exit(0);
+}
+if (opt("scan-waits")) {
+  const found = [];
+  for (const f of opt("scan-waits").split(",")) { try { found.push(...scanWaits(f, fs.readFileSync(f, "utf8"))); } catch (e) { found.push(`${f}: unreadable (${e.message})`); } }
+  if (found.length) { process.stderr.write(found.join("\n") + "\n"); process.exit(2); }
   process.exit(0);
 }
 
@@ -65,31 +83,48 @@ const MODULES = {
   "corvette.js": ["corvette_checks", "slot_checks", "engine_sound_checks"],
   "highway.js": ["road_checks", "car_feel_checks"],
   "streets.js": ["city_checks", "road_checks", "solidity_checks", "corvette_checks", "london_drive_checks"],
-  "city.js": ["city_checks"], "citydata.js": ["city_checks", "solidity_checks"],
+  "city.js": ["city_checks", "lookcity_checks", "visual_checks"], "citydata.js": ["city_checks", "solidity_checks"],
   "lights.js": ["lights_police_checks", "road_checks"], "police.js": ["lights_police_checks", "cybertruck_checks", "corvette_checks"],
   "vehiclekit.js": ["road_checks", "city_checks", "london_drive_checks"],
   "solids.js": ["solidity_checks", "corner_cam_checks"], "collision.js": ["solidity_checks"],
-  "track.js": ["track_checks", "race_checks"], "race.js": ["audit_race_checks", "race_checks", "london_race_checks", "race_track_checks", "race_item_checks", "frame_budget_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "raceitems.js": ["race_item_checks", "race_checks", "race_track_checks", "slot_checks"], "raceevents.js": ["race_event_checks", "race_track_checks", "race_item_checks", "solidity_checks", "frame_budget_checks"], "launchsite.js": ["launchsite_checks", "payoff_size_checks", "heavy_checks"], "heavy.js": ["heavy_checks", "launchsite_checks"], "shuttle.js": ["shuttle_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_home_checks", "shuttle_noisy_checks", "shuttle_round2_checks", "shuttle_field_checks", "shuttle_apron_checks", "launchsite_checks", "heavy_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "rocketsled.js": ["rocketsled_checks", "payoff_size_checks", "sledride_checks"], "sledride.js": ["sledride_checks", "rocketsled_checks", "slot_checks", "solidity_checks"], "crane.js": ["crane_checks", "slot_checks", "solidity_checks", "vehicle_contract_checks", "state_semantics_checks"], "dadmode.js": ["audit_hud_checks", "dadmode_checks", "dadmissions_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks"], "valley.js": ["dadmode_checks", "solidity_checks"], "dadair.js": ["dadmissions_checks"], "dad_dam.js": ["dadmissions_checks"], "fireworksbarge.js": ["fireworksbarge_checks", "payoff_size_checks"], "titan.js": ["titan_checks", "leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"], "monstertruck.js": ["monstertruck_checks", "payoff_size_checks", "monster_checks"], "monster.js": ["monster_checks", "solidity_checks", "slot_checks", "corner_cam_checks"],
+  "track.js": ["track_checks", "race_checks"], "race.js": ["audit_race_checks", "race_checks", "london_race_checks", "race_track_checks", "race_item_checks", "frame_budget_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "raceitems.js": ["race_item_checks", "race_checks", "race_track_checks", "slot_checks"], "raceevents.js": ["race_event_checks", "race_track_checks", "race_item_checks", "solidity_checks", "frame_budget_checks"], "launchsite.js": ["launchsite_checks", "payoff_size_checks", "heavy_checks"], "heavy.js": ["heavy_checks", "launchsite_checks"], "shuttle.js": ["touch_reach_checks", "shuttle_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_home_checks", "shuttle_noisy_checks", "shuttle_round2_checks", "shuttle_field_checks", "shuttle_apron_checks", "launchsite_checks", "heavy_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "rocketsled.js": ["rocketsled_checks", "payoff_size_checks", "sledride_checks"], "sledride.js": ["sledride_checks", "rocketsled_checks", "slot_checks", "solidity_checks"], "crane.js": ["crane_checks", "slot_checks", "solidity_checks", "vehicle_contract_checks", "state_semantics_checks"], "dadmode.js": ["audit_hud_checks", "dadmode_checks", "dadmissions_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks"], "valley.js": ["dadmode_checks", "solidity_checks"], "dadair.js": ["dadmissions_checks"], "dad_dam.js": ["dadmissions_checks"], "fireworksbarge.js": ["fireworksbarge_checks", "payoff_size_checks"], "titan.js": ["titan_checks", "leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"], "monstertruck.js": ["monstertruck_checks", "payoff_size_checks", "monster_checks"], "monster.js": ["monster_checks", "solidity_checks", "slot_checks", "corner_cam_checks"],
   "boat.js": ["boat_checks", "sea_checks", "london_thames_checks"], "harbor.js": ["boat_checks", "lock_checks", "sea_checks", "audit_hud_checks"],
   "lock.js": ["lock_checks"], "yacht.js": ["yacht_checks"], "seaevents.js": ["sea_checks"],
   "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
-  "buttons.js": ["slot_checks", "leave_matrix_checks"], "speed.js": ["speed_horn_checks"],
-  "engines.js": ["engine_sound_checks", "leave_matrix_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks"],
-  "missionkit.js": ["shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_big_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
-  "shuttlemission.js": ["shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_big_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
+  "buttons.js": ["slot_checks", "leave_matrix_checks", "touch_reach_checks"], "speed.js": ["speed_horn_checks"],
+  "engines.js": ["engine_sound_checks", "leave_matrix_checks", "voice_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks", "voice_checks"],
+  // (v261) visual_checks: the picture comparison (eight fixed scenes of his game against scripts/visual_baseline.json),
+  // on every file that decides how his game looks -- v259's sea shipped with a stale baseline the nightly met a day late
+  // (v261) lookcity.js answers to lookmat_checks too: LM8 measures his car on a New York street -- v260's buildings moved
+  // it under its line (94.8% of 97%) and no module the change ran said so
+  "lookcity.js": ["lookcity_checks", "look_checks", "lookmat_checks", "visual_checks"],   // (v260) New York's look (live; ?look=old is the city as it was)
+  "lookdusk.js": ["dusk_checks", "look_checks", "lookcity_checks", "lookmat_checks", "visual_checks"],   // (v263) the dusk (?look=new only)
+  "lookdusksolids.js": ["dusk_checks", "solidity_checks", "visual_checks"],   // (v263) the dusk's solids (?look=new only; nothing registered without the param)
+  "lookmat.js": ["lookmat_checks", "look_checks", "frame_budget_checks", "visual_checks"],   // (v259) the look's materials, shadow and water (the sea is live in his game; the rest ?look=new only)
+  "sky.js": ["visual_checks"], "art.js": ["visual_checks"],   // (v261) PARTIAL, below: the pictures only
+  "look.js": ["look_checks", "visual_checks"],   // (v248) the art slice's switch, ?look=new: its own module (nothing of it runs without the param; LK5 proves that)
+  "perf.js": ["perf_checks", "perf_game_checks", "dusk_checks", "bench_checks", "frame_budget_checks", "visual_checks", "solidity_checks", "look_checks", "heavy_checks", "shuttle_checks", "event_pool_checks", "events_perf_checks", "heli_control_checks", "heli_play_checks", "heli_land_checks", "robot_checks", "robot_play_checks", "audit_space_checks"],   // (v263) the frame's cheap wins: its own proof (the pixels on and off, the pins), the page's rows, the budgets, the pictures, the walls, the layers
+  "bench.js": ["bench_checks", "dusk_checks"],   // (v246) the parent's measuring page, ?bench=1: its own module (it runs only on that param)
+  // (v246) three.js r128's own post-processing, vendored unchanged: only bench.js loads them (its bloom setting)
+  ...Object.fromEntries(["CopyShader", "LuminosityHighPassShader", "EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass"].map(n => [`vendor/three-r128/${n}.js`, ["bench_checks"]])),
+  "voice.js": ["voice_checks", "leave_matrix_checks"],   // (v245) Mission Control's voice: its own module, and the leaving matrix's voice row (0g) and tone probe
+  "missionkit.js": ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_big_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
+  "shuttlemission.js": ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_big_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
   "eventpool.js": ["event_pool_checks", "shuttle_picker_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
-  "vehicles.js": ["vehicle_contract_checks", "state_semantics_checks", "solidity_checks", "cybertruck_checks", "corvette_checks", "leave_matrix_checks"],
+  // (v261) crane_checks and sledride_checks: each picks its vehicle through the picker (the menu, its card, a place card)
+  // and relaunches onto it -- v253's place screen left both stale for a day, seen only by the nightly
+  "vehicles.js": ["picker_checks", "crane_checks", "sledride_checks", "vehicle_contract_checks", "state_semantics_checks", "solidity_checks", "cybertruck_checks", "corvette_checks", "leave_matrix_checks"],
   "state.js": ["state_semantics_checks", "vehicle_contract_checks", "audit_hud_checks", "audit_cars_checks", "leave_matrix_checks"], "setpieces.js": ["audit_hud_checks"],
-  "vehicle.js": ["aircraft_orientation_checks", "cybertruck_checks", "corvette_checks"], "models.js": ["aircraft_orientation_checks", "cybertruck_checks", "corvette_checks"],
+  "vehicle.js": ["aircraft_orientation_checks", "cybertruck_checks", "corvette_checks", "audit_flight_checks"], "models.js": ["aircraft_orientation_checks", "cybertruck_checks", "corvette_checks"],   // (v250) audit_flight: the chase camera (applyCamera) framing the plane above the dials on the runway; the other three are nightly-only
   "eject.js": ["eject_framing_checks", "audit_cars_checks", "audit_flight_checks", "leave_matrix_checks"], "toyfinish.js": ["toyfinish_checks"],
   "toyworld.js": ["toyworld_checks", "audit_race_checks"], "workshop.js": ["workshop_checks", "workshop_play_checks"],
   "marsbase.js": ["robot_checks", "robot_play_checks", "audit_space_checks"], "rover.js": ["robot_play_checks", "audit_space_checks"],
-  "input.js": ["shuttle_picker_checks", "hardening_checks", "slot_checks", "london_checks", "audit_flight_checks", "audit_harness_checks", "audit_london_checks", "audit_hud_checks"],
-  "london.js": ["audit_london_checks", "london_checks", "shuttle_dock_checks", "london_drive_checks", "london_thames_checks", "london_race_checks", "city_checks", "slot_checks", "solidity_checks", "frame_budget_checks", "dadmissions_checks", "sea_checks"],
+  "input.js": ["picker_tap_checks", "picker_checks", "crane_checks", "sledride_checks", "shuttle_picker_checks", "hardening_checks", "slot_checks", "london_checks", "audit_flight_checks", "audit_harness_checks", "audit_london_checks", "audit_hud_checks"],
+  "london.js": ["picker_checks", "audit_london_checks", "london_checks", "shuttle_dock_checks", "london_drive_checks", "london_thames_checks", "london_race_checks", "city_checks", "slot_checks", "solidity_checks", "frame_budget_checks", "dadmissions_checks", "sea_checks"],
   // the world's shape and what stands on it: v197 moved them and only the full harness saw the
   // Doolittle carrier land in Britain (dadmissions) and a runway drawn from every venue (frame budget)
-  "terrain.js": ["dadmissions_checks", "sea_checks", "frame_budget_checks", "london_checks"],
-  "scene.js": ["frame_budget_checks", "london_checks"], "landmarks.js": ["frame_budget_checks", "london_checks", "toyworld_checks"],
+  "terrain.js": ["dadmissions_checks", "sea_checks", "frame_budget_checks", "london_checks", "visual_checks"],
+  "scene.js": ["frame_budget_checks", "london_checks", "visual_checks"], "landmarks.js": ["frame_budget_checks", "london_checks", "toyworld_checks"],
   // (A3) the plane model and the frame loop: the modules that put him in a plane and fly, land, eject, bang
   // and leave it (audit_flight, eject_framing, aircraft_orientation, cleanup), pin each vehicle's numbers
   // (vehicle_contract), and run every mode through update() -- its buttons, solids, engines, events, sounds
@@ -102,11 +137,13 @@ const MODULES = {
     "cleanup_checks", "solidity_checks", "engine_sound_checks", "slot_checks", "speed_horn_checks", "vehicle_contract_checks", "state_semantics_checks"],
   // the HUD's elements, its dials, the progress strip and the confetti: the modules that read them
   // (slot_checks and hardening measure every element; audit_flight reads the strip's dots; race_checks the confetti)
-  "hud.js": ["slot_checks", "audit_hud_checks", "hardening_checks", "audit_flight_checks", "race_checks"],
+  "hud.js": ["slot_checks", "audit_hud_checks", "hardening_checks", "audit_flight_checks", "race_checks", "touch_reach_checks"],
 };
 // (A3) Files whose map above is knowingly a subset: --run runs it, and still says the full harness is the
 // only complete judge for them -- a partial map must not read as "covered".
 const PARTIAL = {
+  "sky.js": "the picture comparison alone (visual_checks: eight fixed scenes) -- the sky's colours by hour, its stars, moon and weather are inline T- sections of headless_test.js and other modules' own scenes",
+  "art.js": "the picture comparison alone (visual_checks: eight fixed scenes) -- the atlas, the detail textures and every material that wears them are judged across the full harness",
   "flight.js": "flight.js is the plane AND the frame loop every mode runs through; the plane's take-off, landing rings, the go-around and the rocket's recovery are inline T- sections of headless_test.js (v212's own find, the fairing never reaching the net boat, was one)",
   "rocket.js": "the rocket's ascent, its three drops, the droneship and net-boat recovery and the tower catch are inline T- sections of headless_test.js",
   "hud.js": "headless_test.js checks the HUD inline, where no module runs it: the three dials fully on-screen in every viewport, \"view: chase active, frame hidden, dials kept\", the zero-text audit and the #bigNum numerals",
@@ -136,10 +173,12 @@ const TUNE_MODULES = {
   light: { partial: PICTURE },
   camera: { add: ["vehicle_contract_checks"], partial: PICTURE },
   audio: {},
+  voice: { add: ["voice_checks", "leave_matrix_checks"] },   // (v245) TUNE.voice: Mission Control's timings, read by voice.js alone
   lights: {},
   police: {},
   ambient: { partial: "T-BIRDS (the birds, gulls and whale) is inline in headless_test.js" },
   models: { add: ["vehicle_contract_checks", "solidity_checks"] },
+  pickerTap: { add: ["picker_tap_checks"] },   // (v270) the picker's early tap: index.html and input.js read it
   burner: {},
   highway: { add: ["solidity_checks"] },
   city: {},
@@ -161,7 +200,7 @@ const TUNE_MODULES = {
   fireworksBarge: { add: ["monster_checks", "monstertruck_checks"] },
   titan: { add: ["leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"] },
   heavy: {},
-  shuttle: { add: ["shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_big_checks"] },   // (v236) TUNE.shuttle.mission and .traffic
+  shuttle: { add: ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_big_checks"] },   // (v236) TUNE.shuttle.mission and .traffic
   sledRide: {},
   crane: {},
   monster: { add: ["corner_cam_checks"] },
@@ -186,6 +225,11 @@ const TUNE_MODULES = {
   "london.river": { add: ["london_thames_checks", "audit_london_checks", "london_race_checks"] },
   "london.drive": { add: ["london_drive_checks"] },
   vehicleColors: { partial: PICTURE },
+  lookCity: { add: ["lookcity_checks"] },   // (v260) TUNE.lookCity: New York's look, read by lookcity.js alone
+  lookMat: { add: ["lookmat_checks", "look_checks"] },   // (v259) TUNE.lookMat: read by lookmat.js alone (?look=new)
+  dusk: { add: ["dusk_checks", "look_checks", "lookcity_checks", "lookmat_checks"] },   // (v263) TUNE.dusk: the dusk under ?look=new, read by lookdusk.js (and the shaders it splices into)
+  perf: { add: ["perf_checks", "perf_game_checks"] },   // (v263) TUNE.perf: the cheap wins' numbers, read by perf.js alone
+  look: { add: ["look_checks"] },   // (v248) TUNE.look: the art slice's depth per phase, read by look.js alone (?look=new)
 };
 const CITY_FILES = new Set(["car.js", "streets.js", "city.js", "citydata.js", "lights.js", "highway.js"]);
 // (v235) fireworksbarge_checks' numeral source check reads EVERY game file for these calls and the sky class: v235's
@@ -515,8 +559,15 @@ fs.readdirSync(path.join(ROOT, "scripts")).filter(n => n.endsWith(".js")).forEac
   const tags = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
   const assets = gateAssetsOf(sw);   // a commented-out entry is not cached
   const held = new Set(assets);
+  // (v246) a file the game never parses: injected by main.js on its own URL param alone, so it has no tag (and must
+  // not have one), but main.js must name it and ASSETS must cache it like any other
+  const LAZY = { "bench.js": "the parent's measuring page (?bench=1, ART.md step 1): main.js injects it on that param alone" };
+  const mainSrc = read("cockpit/js/main.js");
   for (const f of jsFiles) {
-    if (!tags.includes("js/" + f)) fail("wiring", `cockpit/js/${f} has no <script> tag in cockpit/index.html -- it never loads`);
+    if (LAZY[f]) {
+      if (tags.includes("js/" + f)) fail("wiring", `cockpit/js/${f} is lazy (${LAZY[f]}) but index.html loads it -- the game would parse it on every launch`);
+      if (!mainSrc.includes(`"js/${f}"`)) fail("wiring", `cockpit/js/${f} is lazy but main.js never injects "js/${f}" -- it never loads`);
+    } else if (!tags.includes("js/" + f)) fail("wiring", `cockpit/js/${f} has no <script> tag in cockpit/index.html -- it never loads`);
     if (!held.has("js/" + f)) fail("wiring", `cockpit/js/${f} is not in ASSETS in cockpit/sw.js -- the game breaks offline`);
   }
   for (const t of tags) if (!/^https?:/.test(t) && !fs.existsSync(path.join(ROOT, "cockpit", t))) fail("wiring", `index.html loads ${t}, which is not on disk`);
@@ -677,7 +728,7 @@ for (const f of fs.readdirSync(path.join(ROOT, "cockpit", "js")).filter(f => f.e
 // a different picture, and a different resting height, every run. Game time is state.gameT (gameMs()).
 // The frame loop, the audio retry and the zoom guard are real time by nature, and only they may ask it.
 {
-  const WALL_OK = new Set(["cockpit/js/main.js", "cockpit/js/audio.js", "cockpit/js/nozoom.js"]);
+  const WALL_OK = new Set(["cockpit/js/main.js", "cockpit/js/audio.js", "cockpit/js/nozoom.js", "cockpit/js/bench.js"]);   // (v246) the bench measures real time: it is its job
   for (const f of fs.readdirSync(path.join(ROOT, "cockpit", "js")).filter(f => f.endsWith(".js")).map(f => "cockpit/js/" + f)) {
     if (WALL_OK.has(f)) continue;
     const lines = fs.readFileSync(path.join(ROOT, f), "utf8").split("\n");
@@ -802,13 +853,23 @@ if (fs.existsSync(path.join(ROOT, "scripts", "harness_shards.js"))) {
   if (!rcalls || rcalls !== rguarded) fail("harness", `scripts/run_module.js: ${rcalls - rguarded} of ${rcalls} module call(s) not inside guardModule -- a throw there would not be the harness's \`<module>: module threw\``);
 }
 
-// ---------- 13. nothing waits on the harness with pgrep -f (it matches itself: see WAIT_ON_HARNESS) ----------
+// ---------- 13. nothing asks the process list whether a test is running (it matches itself: PROC_WAIT, above) ----------
+// The file side of the --bash hook: scripts/, deploy/ and .claude/ (its skills, agents and hooks). And a script that
+// starts the headless browser takes the test lock (scripts/testlock.js), so two browser jobs never overlap.
 {
   for (const f of REPO_FILES) {
-    if (!/\.(js|sh|md|json|py|txt)$/.test(f) || /^(evidence|docs)\//.test(f)) continue;
+    if (!/^(scripts|deploy|\.claude)\//.test(f) || /^\.claude\/worktrees\//.test(f) || !/\.(js|sh|md|json|py|txt|plist)$/.test(f)) continue;
     let src; try { src = read(f); } catch (e) { continue; }
-    src.split("\n").forEach((l, i) => { if (WAIT_ON_HARNESS.test(l)) fail("harness", `${f}:${i + 1}: waits on the harness with pgrep -f, which matches its own command line and never ends -- run the harness as a background command and let its exit notify`); });
+    for (const m of scanWaits(f, src)) fail("harness", m);
   }
+}
+
+// ---------- 13b. the test lock's own checks, when the lock, its checks, this gate or the nightly changed (~2 s) ----------
+// scripts/testlock_checks.js: plain node on a temp lock with short clocks (it never touches the real lock)
+if (changedList.some(f => /^scripts\/(testlock(_checks)?\.js|gate\.js|nightly\.sh)$/.test(f))) {
+  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "testlock_checks.js")], { cwd: ROOT, encoding: "utf8", timeout: 60000 });
+  const bad = String(r.stdout || "").split("\n").filter(l => l.startsWith("FAIL "));
+  if (r.status !== 0 || bad.length) fail("harness", `node scripts/testlock_checks.js exits ${r.status}${bad.length ? ": " + bad.join(" | ") : ""}${r.error ? " -- " + r.error.message : ""}`);
 }
 
 // ---------- 14. every shipped file the game fetches is in ASSETS (A2; v215: London's city GLB) ----------
@@ -819,6 +880,7 @@ if (fs.existsSync(path.join(ROOT, "scripts", "harness_shards.js"))) {
 {
   const NEVER_FETCHED = {
     "cockpit/audio/engines/README.md": "the brief for the engine recordings; engines.js fetches only index.json and the clips it names",
+    "cockpit/js/vendor/three-r128/LICENSE": "three.js's MIT notice, shipped beside the vendored r128 post-processing it covers (v246); bench.js fetches only the scripts",
   };
   const held = new Set(gateAssetsOf(read("cockpit/sw.js")).map(a => "cockpit/" + a));
   const shipPaths = read("deploy/shipped-paths.txt").split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#"));
@@ -848,6 +910,7 @@ if (fs.existsSync(path.join(ROOT, "scripts", "harness_shards.js"))) {
     live_release_check: "keeps an installed release open across a real deployment, waits for Enter; run by hand when shipping",
     eject_live_check: "the same across a deployment, for the eject rescue; run by hand when shipping",
     helicopter_live_check: "the same across a deployment, for the helicopter release; run by hand when shipping",
+    testlock_checks: "the test lock's own checks: plain node, no browser, a temp lock -- gate 13b runs them when the lock, the gate or the nightly changes",
   };
   if (!HARNESS_MODS_READ) fail("harness", "scripts/headless_test.js: no MODULES list found -- gate 15 reads `const MODULES = [` up to its first `];`, every line a [\"./name\", {...}] row, blank or a comment; the gate's reader needs updating, or the list was broken");
   else for (const f of fs.readdirSync(path.join(ROOT, "scripts")).filter(f => /_checks?\.js$/.test(f)).sort()) {
@@ -1128,6 +1191,43 @@ const TIERS = require("./harness_tiers.js");
   for (const [label, ok] of cases) if (!ok) fail("gate", `gate 22: ${label} -- the tiers' reader went blind`);
 }
 
+// ---------- 23. the new engine's file is what its inputs build, and its harness switch can never ship (v262) ----------
+// cockpit/three187.js (three.js r187 behind the r128 shim; index.html's engine switch loads it on a device told to)
+// is a BUILT file: scripts/next/build_three187.js names in its header a hash of every input and a hash of its own
+// body. A hand edit, a change to the shim or to the vendored three without a rebuild, or another esbuild, is found
+// here in milliseconds (the whole rebuild: node scripts/next/build_three187.js --check). And HARNESS_ENGINE, which
+// puts every harness page on r187, must stay a weakening switch (a run with it set exits 4) that the nightly unsets.
+function gateEngineProblems(fastProblems, switches, nightlySh, html, assets) {
+  const out = fastProblems.slice();
+  for (const k of ["HARNESS_ENGINE", "HARNESS_STREAM"]) {
+    if (!switches[k] || switches[k].weak !== true) out.push(`scripts/harness_shards.js SWITCHES does not hold ${k} as weakening -- a whole run on the other engine (or the other stream) could be taken for a run that ships`);
+    if (!new RegExp(`^\\s*unset\\s+${k}\\b`, "m").test(nightlySh)) out.push(`scripts/nightly.sh does not \`unset ${k}\` -- the nightly judges the engine the game ships on, whatever the shell it starts from`);
+  }
+  if (!/<script src="three\.min\.js"><\/script>\s*<script src="js\/nozoom\.js"><\/script>\s*<script src="GLTFLoader\.js"><\/script>/.test(html)) out.push("cockpit/index.html no longer loads three.min.js, js/nozoom.js, GLTFLoader.js as three plain tags in that order -- the default engine must load exactly as it always has (the engine switch retargets those tags; it never writes them)");
+  if (/document\.write\s*\(/.test(html)) out.push("cockpit/index.html calls document.write -- the engine switch retargets the two engine tags through a MutationObserver; nothing in the page is written");
+  if (!assets.includes("three187.js") || !assets.includes("three.min.js") || !assets.includes("GLTFLoader.js")) out.push("cockpit/sw.js ASSETS must hold three.min.js, GLTFLoader.js AND three187.js -- offline must work on either engine");
+  return out;
+}
+{
+  let fast = [], nightly = "";
+  try { fast = require("./next/build_three187.js").checkFast(ROOT); } catch (e) { fast = ["scripts/next/build_three187.js: " + String(e && e.message || e)]; }
+  try { nightly = read("scripts/nightly.sh"); } catch (e) {}
+  const SW0 = require("./harness_shards.js").SWITCHES || {};
+  for (const p of gateEngineProblems(fast, SW0, nightly, gateStripComments(read("cockpit/index.html")), gateAssetsOf(read("cockpit/sw.js")))) fail("engine", p);
+  // its own cases: the reader turns red on each mistake it exists for
+  const W = { HARNESS_ENGINE: { weak: true }, HARNESS_STREAM: { weak: true } }, NS = "unset HARNESS_ENGINE\nunset HARNESS_STREAM\n";
+  const H = '<script src="three.min.js"></script>\n<script src="js/nozoom.js"></script>\n<script src="GLTFLoader.js"></script>', A = ["three.min.js", "GLTFLoader.js", "three187.js"];
+  const cases = [
+    ["a clean tree passes", gateEngineProblems([], W, NS, H, A).length === 0],
+    ["a stale or hand-edited bundle is passed on", gateEngineProblems(["x"], W, NS, H, A).length === 1],
+    ["a switch that is not weakening is found", gateEngineProblems([], { ...W, HARNESS_ENGINE: { weak: false } }, NS, H, A).length === 1 && gateEngineProblems([], { HARNESS_STREAM: { weak: true } }, NS, H, A).length === 1],
+    ["a nightly.sh that does not unset the switch is found", gateEngineProblems([], W, "unset HARNESS_STREAM\n", H, A).length === 1],
+    ["engine tags moved or written by script are found", gateEngineProblems([], W, NS, H.replace("three.min.js", "three187.js"), A).length === 1 && gateEngineProblems([], W, NS, H + "<script>document.write('x')</script>", A).length === 1],
+    ["an engine file missing from ASSETS is found", gateEngineProblems([], W, NS, H, A.slice(0, 2)).length === 1],
+  ];
+  for (const [label, ok] of cases) if (!ok) fail("gate", `gate 23: ${label} -- the engine's reader went blind`);
+}
+
 // ---------- which modules the change answers to ----------
 const mods = new Set(), fullFiles = [], partNotes = [], TUNE_NOISY = new Set(["city", "car", "highway", "lights"]);
 let tuneNoisy = false;
@@ -1157,8 +1257,16 @@ for (const f of changedList) {
   // a helper the modules require (audit_eject.js, race_drive.js, art_rig.js ...): one level, the modules that require it
   const h = /^scripts\/([\w.-]+)\.js$/.exec(f);
   if (h) for (const n of HARNESS_MODS) if (n !== h[1] && new RegExp(`require\\(\\s*["']\\./${h[1].replace(/[.-]/g, "\\$&")}(\\.js)?["']`).test(modSrc(n))) mods.add(n);
-  if (f === "cockpit/index.html" || f === "cockpit/sw.js") mods.add("hardening_checks");
+  if (f === "cockpit/index.html" || f === "cockpit/sw.js") { mods.add("hardening_checks"); if (f === "cockpit/index.html") mods.add("picker_tap_checks"); }   // (v270) the early tap lives in index.html
 }
+// (v262) --all: every module the harness runs, whatever changed -- an ENGINE answers to all of them (with --run: the
+// whole fast tier; with HARNESS_ENGINE=187, the whole fast tier on r187)
+if (flag("all")) for (const n of HARNESS_MODS) mods.add(n);
+// --only=a_checks,b_checks: just those modules, whatever changed (for measuring one engine against the other; with
+// --run it exits 4 like any run that is not the change's own fast tier)
+if (opt("only")) { mods.clear(); for (const n of opt("only").split(",").filter(Boolean)) mods.add(n); }
+const ENGINE_FILES = /^(cockpit\/three187\.js|scripts\/next\/(three187_shim|three187_entry|build_three187)\.js|cockpit\/look\/vendor\/three\/.*)$/;
+const engineChanged = changedList.some(f => ENGINE_FILES.test(f));
 // only what the harness runs as a module: a hand-run tool that matches _check.js (polish_check ...) is not one
 const modList = [...mods].filter(n => HARNESS_MODS_READ ? HARNESS_MODS.has(n) : fs.existsSync(path.join(ROOT, "scripts", n + ".js"))).sort();
 const noisy = tuneNoisy || changedList.some(f => CITY_FILES.has(path.basename(f)) && /^cockpit\/js\//.test(f));
@@ -1179,6 +1287,7 @@ for (const w of warns) out.push(`WARN ${w.rule}: ${w.detail}`);
 const next = [];
 if (modList.length) next.push(`modules this change answers to: ${modList.map(n => `node scripts/run_module.js ${n}`).join(" ; ")}`);
 if (noisy) next.push("city or car code changed: the noisy drive (noisy_drive.js) runs nightly, in the full tier -- by hand, node scripts/noisy_drive.js 300 <seed> on more than one seed");
+if (engineChanged) next.push("the new engine (cockpit/three187.js or what it is built from) changed: no module runs on it by default -- HARNESS_ENGINE=187 node scripts/gate.js --run --all runs the whole fast tier on it (never a shipping verdict), and node scripts/next/next_tour.js tours it");
 if (fullFiles.length) next.push(`shared code changed (no module owns it: ${fullFiles.join(", ")}): only the full harness says anything about it`);
 for (const n of partNotes) next.push(n);
 
@@ -1200,7 +1309,15 @@ if (next.length) console.log("\nnext:\n- " + next.join("\n- "));
 // It prints its tier, its wall time and that the nightly run (the full tier) is the full judge.
 if (flag("run") && !fails.length) {
   if (!process.env.CHROME_HEADLESS_SHELL) { console.error("\n--run needs CHROME_HEADLESS_SHELL and NODE_PATH, as the harness does"); process.exit(1); }
+  // (v261) UPDATE_VISUAL writes the picture baseline and makes no check: here it would pass visual_checks unseen
+  if (process.env.UPDATE_VISUAL) { console.error("\n--run refuses UPDATE_VISUAL: it writes the picture baseline and checks nothing. It is for the narrow run only: UPDATE_VISUAL=1 node scripts/run_module.js visual_checks"); process.exit(1); }
+  // (2026-12-13) one browser job at a time: the test lock, held for the whole fast tier (its run_module workers run under it)
+  require("./testlock.js").acquire("gate --run");
   const SH = require("./harness_shards.js");
+  // (v262) a weakening switch that changes what every page IS (the engine, the stream) is said at the start and the
+  // end, and such a run exits 4 whatever it found: it is a measurement, never the release's fast tier
+  const ODD = ["HARNESS_ENGINE", "HARNESS_STREAM"].filter(k => process.env[k]).map(k => `${k}=${process.env[k]}`).concat(opt("only") ? ["--only (a subset)"] : []).join(", ");
+  if (ODD) console.log(`\n--run: ${ODD} -- this run is NOT the change's own fast tier on the game as it ships. A measurement: it exits 4 and is never a shipping verdict.`);
   const fastList = modList.filter(n => !TIERS.NIGHTLY_ONLY[n]), nightlyOnly = modList.filter(n => TIERS.NIGHTLY_ONLY[n]);
   const W = Math.max(1, Math.floor(+(process.env.GATE_RUN_WORKERS || 6)));
   console.log(`\n--run: the FAST tier -- ${fastList.length} module(s) in ${Math.min(W, fastList.length) || 0} worker(s)${nightlyOnly.length ? `; nightly only (not run here): ${nightlyOnly.join(", ")}` : ""}`);
@@ -1208,7 +1325,7 @@ if (flag("run") && !fails.length) {
   const cost = n => (TIERS.FAST_COST && TIERS.FAST_COST[n]) || SH.COST[n] || SH.DEFAULT;
   const pool = fastList.filter(n => !SH.SOLO.includes(n)).sort((x, y) => cost(y) - cost(x) || (x < y ? -1 : 1));
   const solo = fastList.filter(n => SH.SOLO.includes(n));
-  const LOGS = path.join(ROOT, "evidence", "gate-run"); fs.mkdirSync(LOGS, { recursive: true });
+  const LOGS = path.join(ROOT, "evidence", "gate-run" + (process.env.HARNESS_ENGINE ? "-r" + process.env.HARNESS_ENGINE : "") + (process.env.HARNESS_STREAM ? "-stream-" + process.env.HARNESS_STREAM : "")); fs.mkdirSync(LOGS, { recursive: true });
   const { spawn } = require("child_process");
   const T0 = Date.now(), results = [];
   const runOne = (n, port) => new Promise(resolve => {
@@ -1243,9 +1360,9 @@ if (flag("run") && !fails.length) {
     }
     const wall = (Date.now() - T0) / 60000, bad = results.filter(r => r.code || r.fail || r.none);
     const P = results.reduce((a, r) => a + r.pass, 0), F = results.reduce((a, r) => a + r.fail, 0), S = results.reduce((a, r) => a + r.skips, 0);
-    console.log(`\nTIME  ${wall.toFixed(1)} min wall, ${results.length} module(s) in ${Math.min(W, pool.length)} worker(s)${solo.length ? ` then ${solo.length} alone` : ""}; slowest: ${results.slice().sort((x, y) => y.s - x.s).slice(0, 5).map(r => `${r.n} ${(r.s / 60).toFixed(1)}`).join(", ")} (logs evidence/gate-run/)`);
-    console.log(`--run (FAST tier): ${P}/${P + F} checks passed in ${results.length} module(s), ${S} slow group(s) left to the nightly${nightlyOnly.length ? `, ${nightlyOnly.length} module(s) nightly only` : ""}${bad.length ? ` -- ${bad.length} module(s) red: ${bad.map(r => r.n).join(", ")}` : ""}`);
+    console.log(`\nTIME  ${wall.toFixed(1)} min wall, ${results.length} module(s) in ${Math.min(W, pool.length)} worker(s)${solo.length ? ` then ${solo.length} alone` : ""}; slowest: ${results.slice().sort((x, y) => y.s - x.s).slice(0, 5).map(r => `${r.n} ${(r.s / 60).toFixed(1)}`).join(", ")} (logs ${path.relative(ROOT, LOGS)}/)`);
+    console.log(`--run (FAST tier${ODD ? ", " + ODD + ": NOT A SHIPPING RUN" : ""}): ${P}/${P + F} checks passed in ${results.length} module(s), ${S} slow group(s) left to the nightly${nightlyOnly.length ? `, ${nightlyOnly.length} module(s) nightly only` : ""}${bad.length ? ` -- ${bad.length} module(s) red: ${bad.map(r => r.n).join(", ")}` : ""}`);
     console.log("--run is the fast tier only: the nightly run (scripts/nightly.sh: the full harness and the race sweep on main) is the full judge.");
-    process.exit(bad.length ? 1 : 0);
+    process.exit(ODD ? 4 : bad.length ? 1 : 0);
   })();
 } else process.exit(fails.length ? 1 : 0);

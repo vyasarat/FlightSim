@@ -31,6 +31,17 @@
 // RINGS (one per target of the current step, its hit radius exactly); the GHOST HAND; the SIGHT (a round window with a
 // big circle and a target mark, drawn in 2-D). The strip and the sight are BANDS the mission's cameras keep clear
 // (mkBands, asked by shuttlemission.js shmRect): nothing he must touch is ever drawn under them.
+//
+// WHERE A THING GOES (v252, the parent: "can't see where it goes, or the shape doesn't match"). A drag-to cue ({ kind:
+// "to" }) whose row gives `shape` (mkSeatAt: the thing's own geometry at the pose it will sit in, projected and traced)
+// is drawn as THAT outline -- the thing's own silhouette, its size and its turn -- not a round socket; the reach fit
+// (mkReachPts) keeps every point of it in the safe rect. A shape built into the world for a thing to go in is made the
+// same way (mkSeatFlat: the thing's outline seen along the face it goes into). drag_shape_checks holds both, every step.
+// THE MARKED PLACE IS THE PLACE (v252 r2, the review): each drag-to step has ONE seat point (the act's `...SeatW`
+// function) -- the outline is built there, the cue's socket and the ghost hand's end are it, the help carries the
+// thing to it, and the let-go (mkSeatTake) takes the thing within snapK touch radii of it OR anywhere inside the
+// outline drawn. The reach fit keeps that point (at its touch radius) as well as the outline. DS5 drops each thing on
+// its outline's middle and edge by a real finger drag, every step, the iPad both ways, seat and chase.
 // ---------------------------------------------------------------------------
 const MK = TUNE.shuttle.mission.kit;
 const mk = { noLadder: false, nodes: null, stripKey: "", strip: null, sight: null, sightOn: false, stripOn: false, layerOn: false, ghostOn: false, numPlaced: false, cue: null, numAvoid: null, numK: 1, numFont: 0, keep: false };
@@ -244,7 +255,11 @@ function mkBandsKey() { return (mk.stripOn && mk.strip ? "S" + Math.round(mk.str
 function mkSightPlace(rect, size, sizePx) {
   const w = rect.x1 - rect.x0, h = rect.y1 - rect.y0, wide = w > h;
   const D = clamp(size * 2 * Math.min(w, h), sizePx[0], sizePx[1]), R = D / 2, p = MK.strip.pad;
-  return wide ? { cx: rect.x1 - p - R, cy: (rect.y0 + rect.y1) / 2, R, edge: "right" } : { cx: (rect.x0 + rect.x1) / 2, cy: rect.y1 - p - R, R, edge: "bottom" };
+  const o = wide ? { cx: rect.x1 - p - R, cy: (rect.y0 + rect.y1) / 2, R, edge: "right" } : { cx: (rect.x0 + rect.x1) / 2, cy: rect.y1 - p - R, R, edge: "bottom" };
+  // (v244, the reach) never nearer the screen's edge than the reach's margin
+  const M = MK.reach.margin + R;
+  o.cx = Math.max(M, Math.min(innerWidth - M, o.cx)); o.cy = Math.max(M, Math.min(innerHeight - M, o.cy));
+  return o;
 }
 function mkSightShow(on, place, mode) {
   const N = mkNodes();
@@ -325,9 +340,10 @@ function mkDraw(m, k, t) {
   mkStripShow(k, m);
   if (N.layer && !mk.layerOn) { N.layer.classList.remove("mkHidden"); mk.layerOn = true; }
   const row = k.rows[k.i];
-  const ts = k.phase === "do" && row.targets ? row.targets(m) : null;
+  // (v244 r2) `m.kitWait`: the act's camera is still coming -- nothing of the step drawn yet
+  const ts = k.phase === "do" && !m.kitWait && row.targets ? row.targets(m) : null;
   // (v239 r2, C5) the step's own cue: the plain ring is a TAP's only
-  const cue = k.phase === "do" && row.cue ? row.cue(m, ts) : null;
+  const cue = k.phase === "do" && !m.kitWait && row.cue ? row.cue(m, ts) : null;
   mk.cue = cue;
   mkRingsDraw(k, cue && cue.kind === "tap" ? ts : null, t);
   mkCuesDraw(k, cue, ts, t);
@@ -418,7 +434,7 @@ function mkCueNodes() {
   const h = q("mkCueHold"); if (h) C.hold = { g: h, base: h.querySelector(".base"), edge: h.querySelector(".edge"), fill: h.querySelector(".fill") };
   const t = q("mkCueTap"); if (t) C.tap = { g: t, pops: [...t.querySelectorAll(".pop")] };
   const k = q("mkCueTrack"); if (k) C.track = { g: k, edge: k.querySelector(".edge"), line: k.querySelector(".line"), chevs: [...k.querySelectorAll(".chev")] };
-  const o = q("mkCueTo"); if (o) C.to = { g: o, socket: o.querySelector(".socket"), sEdge: o.querySelector(".sedge"), handle: o.querySelector(".handle") };
+  const o = q("mkCueTo"); if (o) C.to = { g: o, socket: o.querySelector(".socket"), sEdge: o.querySelector(".sedge"), handle: o.querySelector(".handle"), shape: o.querySelector(".shape"), shEdge: o.querySelector(".shedge") };
   const d = q("mkCueDest"); if (d) C.dest = { g: d, rings: [...d.querySelectorAll(".bull")] };
   return C;
 }
@@ -469,10 +485,17 @@ function mkCuesDraw(k, c, ts, t) {
   // along, dest: the track with its chevrons
   const tr = (kind === "along" || kind === "dest") && c.track;
   if (mkCueShow(C, "mkCueTrack", C.track, !!tr)) mkTrackDraw(C.track, tr, t);
-  // to: a handle on what he moves, a socket where it goes
+  // to: a handle on what he moves, a socket where it goes -- (v252) drawn as the thing's own outline where the act gives
+  // one (`shape`, mkSeatShape's px points: still, its dashes running), else the round socket
   if (mkCueShow(C, "mkCueTo", C.to, kind === "to" && !!c.socket && !!c.handle)) {
-    const O = C.to;
-    for (const e of [O.socket, O.sEdge]) { e.setAttribute("cx", c.socket.x.toFixed(1)); e.setAttribute("cy", c.socket.y.toFixed(1)); e.setAttribute("r", (R * s).toFixed(1)); }
+    const O = C.to, sp = c.shape && c.shape.length > 2 ? c.shape : null;
+    for (const e of [O.socket, O.sEdge]) { e.style.display = sp ? "none" : ""; if (!sp) { e.setAttribute("cx", c.socket.x.toFixed(1)); e.setAttribute("cy", c.socket.y.toFixed(1)); e.setAttribute("r", (R * s).toFixed(1)); } }
+    if (O.shape) {
+      const d = sp ? mkPathD(sp) : "";
+      for (const e of [O.shape, O.shEdge]) { e.style.display = sp ? "" : "none"; if (sp) e.setAttribute("d", d); }
+      if (sp) O.shape.style.strokeDashoffset = (-(t * MK.shape.dashRate) % 1000).toFixed(1);
+      O.shape.classList.toggle("bright", !!(sp && c.bright));   // (v252 r2) a dark seat (the telescope's door) gets the brighter fill
+    }
     O.handle.setAttribute("transform", `translate(${c.handle.x.toFixed(1)} ${c.handle.y.toFixed(1)}) scale(${(Q.handle / 20).toFixed(3)})`);
     // (v240) `ring`: what he moves is the thing itself (a bag) -- the handle a hollow ring round it, never a disc over it
     O.handle.classList.toggle("ring", !!c.ring);
@@ -489,6 +512,104 @@ function mkCuesHide() {
   mk.cue = null;
 }
 const MK_NODE_IDS = ["mkStrip", "mkLayer", "mkSight", "mkGhost"].concat(MK_CUE_IDS);
+
+// ---- (v252) THE SHAPE (the parent, 2026-12-13: "sometimes the shape doesn't match the thing"). Where a thing goes is
+// drawn as the thing's OWN outline, as it will sit there: mkSeatShape(geo, M) projects the thing's own geometry placed
+// with M (its world matrix once dropped -- the act's seat, turned and sized as it is drawn there), fills it onto a small
+// grid, and traces round it -- px points (one shared list, read at once), or null when any of it is behind the camera.
+// A drag-to cue giving `shape` has its socket drawn as that outline (mkCuesDraw), and the reach fits it whole
+// (mkReachPts). mkSeatFlat builds the act's own shape in the world the same way: the thing's outline seen along an axis.
+// Checked by scripts/drag_shape_checks.js (DS2: the drawn outline against the thing rasterized at its seat).
+const MKS = MK.shape;
+const mkSS = { v: new THREE.Vector3(), xy: new Float32Array(0), mask: new Uint8Array(MKS.grid * MKS.grid), cells: new Int32Array(MKS.grid * MKS.grid * 4), out: [], M: new THREE.Matrix4(), S: new THREE.Vector3() };
+for (let i = 0; i < MKS.pts + 2; i++) mkSS.out.push({ x: 0, y: 0 });
+const MK_D8 = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+// the outer edge of a filled grid (w x h), traced clockwise from its first cell: cells (x, y) into `out`, their count
+function mkTraceMask(m, w, h, out) {
+  let s = -1;
+  for (let i = 0; i < w * h; i++) if (m[i]) { s = i; break; }
+  if (s < 0) return 0;
+  const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x] === 1;
+  let x = s % w, y = (s / w) | 0, d = 0, n = 0;
+  const sx = x, sy = y, cap = out.length / 2;
+  while (n < cap) {
+    out[2 * n] = x; out[2 * n + 1] = y; n++;
+    let nd = -1;
+    for (let k = 0; k < 8; k++) { const t = (d + 6 + k) % 8; if (at(x + MK_D8[t][0], y + MK_D8[t][1])) { nd = t; break; } }
+    if (nd < 0) break;
+    x += MK_D8[nd][0]; y += MK_D8[nd][1]; d = nd;
+    if (x === sx && y === sy) break;
+  }
+  return n;
+}
+// the thing's outline on the screen (px), its geometry drawn with world matrix M
+function mkSeatShape(geo, M) {
+  const pa = geo && geo.attributes.position; if (!pa) return null;
+  const idx = geo.index, nI = idx ? idx.count : pa.count, S = mkSS, G = MKS.grid, W = innerWidth, H = innerHeight;
+  if (S.xy.length < pa.count * 2) S.xy = new Float32Array(pa.count * 2);
+  camera.updateMatrixWorld();
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < pa.count; i++) {
+    S.v.fromBufferAttribute(pa, i).applyMatrix4(M).project(camera);
+    if (!(S.v.z < 1) || !isFinite(S.v.x) || !isFinite(S.v.y)) return null;
+    const x = (S.v.x + 1) / 2 * W, y = (1 - S.v.y) / 2 * H; S.xy[2 * i] = x; S.xy[2 * i + 1] = y;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const c = Math.max(x1 - x0, y1 - y0, 1) / (G - 4), ox = x0 - 2 * c, oy = y0 - 2 * c, m = S.mask, P = S.xy;
+  m.fill(0);
+  for (let t = 0; t + 2 < nI; t += 3) {
+    const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, e = idx ? idx.getX(t + 2) : t + 2;
+    const ax = (P[2 * a] - ox) / c, ay = (P[2 * a + 1] - oy) / c, bx = (P[2 * b] - ox) / c, by = (P[2 * b + 1] - oy) / c, ex = (P[2 * e] - ox) / c, ey = (P[2 * e + 1] - oy) / c;
+    const dd = (bx - ax) * (ey - ay) - (by - ay) * (ex - ax); if (Math.abs(dd) < 1e-9) continue;
+    const gx0 = Math.max(0, Math.floor(Math.min(ax, bx, ex))), gx1 = Math.min(G - 1, Math.ceil(Math.max(ax, bx, ex))), gy0 = Math.max(0, Math.floor(Math.min(ay, by, ey))), gy1 = Math.min(G - 1, Math.ceil(Math.max(ay, by, ey)));
+    for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+      const X = gx + 0.5, Y = gy + 0.5, w0 = ((bx - X) * (ey - Y) - (by - Y) * (ex - X)) / dd, w1 = ((ex - X) * (ay - Y) - (ey - Y) * (ax - X)) / dd;
+      if (w0 >= 0 && w1 >= 0 && w0 + w1 <= 1) m[gy * G + gx] = 1;
+    }
+  }
+  const n = mkTraceMask(m, G, G, S.cells); if (n < 3) return null;
+  // (each traced cell's middle, pushed half a cell out from the shape's own middle: the outline round the cells, not
+  // through their middles), every `step`-th one
+  let mx = 0, my = 0; for (let i = 0; i < n; i++) { mx += S.cells[2 * i]; my += S.cells[2 * i + 1]; } mx /= n; my /= n;
+  const step = Math.max(1, Math.ceil(n / MKS.pts)), out = S.out; let k = 0;
+  for (let i = 0; i < n && k < out.length; i += step) {
+    const cx = S.cells[2 * i] + 0.5, cy = S.cells[2 * i + 1] + 0.5, dx = cx - mx - 0.5, dy = cy - my - 0.5, dl = Math.hypot(dx, dy) || 1;
+    out[k].x = ox + (cx + 0.5 * dx / dl) * c; out[k].y = oy + (cy + 0.5 * dy / dl) * c; k++;
+  }
+  const r = out.slice(0, k);
+  return r;
+}
+// ... with M composed of a place, a turn and a size
+function mkSeatAt(geo, pos, quat, scale) { return mkSeatShape(geo, mkSS.M.compose(pos, quat, mkSS.S.setScalar(scale))); }
+// (v252 r2, the review: "the marked place must be the place") THE LET-GO onto a seat: the thing (its world point) let
+// go on the place drawn for it goes in -- within k touch radii of the seat's middle, or anywhere inside the outline
+// drawn there (`shape`, px). The act's ONE seat point owns the outline (mkSeatAt), this, the cue's socket and the
+// ghost hand's end.
+const mkTkA = { x: 0, y: 0, off: false }, mkTkB = { x: 0, y: 0, off: false };
+function mkInPoly(P, x, y) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i].y > y) !== (P[j].y > y) && x < (P[j].x - P[i].x) * (y - P[i].y) / (P[j].y - P[i].y) + P[i].x) c = !c; return c; }
+function mkSeatTake(thingW, seatW, shape, k) {
+  shmPx(thingW, mkTkA); shmPx(seatW, mkTkB);
+  if (mkTkA.off || mkTkB.off) return false;
+  if (Math.hypot(mkTkA.x - mkTkB.x, mkTkA.y - mkTkB.y) <= k * mkHitR()) return true;
+  return !!shape && shape.length > 2 && mkInPoly(shape, mkTkA.x, mkTkA.y);
+}
+function mkPathD(P) { let d = "M " + P[0].x.toFixed(1) + " " + P[0].y.toFixed(1); for (let i = 1; i < P.length; i++) d += " L " + P[i].x.toFixed(1) + " " + P[i].y.toFixed(1); return d + " Z"; }
+// THE SHAPE IN THE WORLD: a flat shape that is the thing's own outline seen along one of its axes (`ax` 0 x, 1 y, 2 z):
+// the convex hull of its geometry's points (the things are convex), fanned, lying in the plane through `ax` = 0
+function mkSeatFlat(geo, ax) {
+  const pa = geo.attributes.position, u = ax === 0 ? 2 : 0, w = ax === 1 ? 2 : 1, pts = [];
+  const gc = (i, k) => k === 0 ? pa.getX(i) : k === 1 ? pa.getY(i) : pa.getZ(i);
+  for (let i = 0; i < pa.count; i++) pts.push([gc(i, u), gc(i, w)]);
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 1e-9) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 1e-9) up.pop(); up.push(p); }
+  const h = lo.slice(0, -1).concat(up.slice(0, -1)), pos = [], v = (p) => { const q = [0, 0, 0]; q[u] = p[0]; q[w] = p[1]; return q; };
+  let cu = 0, cw = 0; for (const p of h) { cu += p[0] / h.length; cw += p[1] / h.length; }
+  for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length]; pos.push(...v([cu, cw]), ...v(a), ...v(b)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  return g;
+}
 
 // ---- (v240, A13) THE SHARED HELPERS, lifted out of the satellite (shuttlemission.js) so every act has one owner of each:
 // the help's own clock, the hands-off sum, the cues, the pull along a line, the slide by the screen and its mapping, the
@@ -653,4 +774,147 @@ function mkTrackDrawPath(T, P, t) {
     c.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(p.a * 180 / Math.PI).toFixed(1)}) scale(${(Q.chev / 20).toFixed(3)})`);
     c.style.opacity = String(Math.min(1, u * 6, (1 - u) * 6).toFixed(2));
   }
+}
+
+// ---- (v244) THE REACH: everything he must touch is on the screen and clear (the parent, 2026-12-12, from his playtest:
+// "the thing to drag sat in the top right, off the edge or under the strip or the buttons; one was under the fly-home
+// button"). One owner for every act: the SAFE RECT (the screen less `reach.margin`, less every control shown, read from
+// the live page); THE FIT (a step's camera corrected -- turned where it stands and pulled back along its look --
+// until each target with its touch radius, the cue's track and where it goes sit in it); THE KEEP (a thing he carries
+// never leaves it). Checked by scripts/touch_reach_checks.js at every step of every act, through the whole gesture.
+const MKR = MK.reach;
+const mkRect = { f: -1, key: "", r: { x0: 0, y0: 0, x1: 0, y1: 0 } };
+// every control on the glass now (px boxes): the buttons, the strip and its band, the dials, the cockpit's frame
+function mkControls() {
+  const out = [], add = (e) => { if (!mkShown(e)) return; const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1) out.push({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }); };
+  for (const id in BUTTONS) add(el[id]);
+  const N = mkNodes();
+  if (N.strip && mk.stripOn && mk.strip) { const p = MK.strip.pad; out.push({ x0: mk.strip.x0 - p, y0: mk.strip.y0 - p, x1: mk.strip.x1 + p, y1: mk.strip.y1 + p }); const b = N.strip.querySelector(".mkBand"); if (b) add(b); }
+  add(el.dash || document.getElementById("dash"));
+  for (const id of ["brow", "pillarL", "pillarR"]) add(document.getElementById(id));
+  return out;
+}
+// the safe rect (px): the screen less the margin, then each control (the biggest first) cut away by whichever of its
+// four sides keeps the most of what is left -- a corner button takes a strip off one side, never a quarter of the screen
+function mkSafeRect() {
+  if (mkRect.f === frameCount && mkRect.key === innerWidth + "x" + innerHeight) return mkRect.r;
+  const W = innerWidth, H = innerHeight, M = MKR.margin, R = mkRect.r;
+  R.x0 = M; R.y0 = M; R.x1 = W - M; R.y1 = H - M;
+  const C = mkControls().sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0));
+  for (const c of C) {
+    if (c.x1 <= R.x0 || c.x0 >= R.x1 || c.y1 <= R.y0 || c.y0 >= R.y1) continue;
+    const opts = [[c.x1, R.y0, R.x1, R.y1], [R.x0, R.y0, c.x0, R.y1], [R.x0, c.y1, R.x1, R.y1], [R.x0, R.y0, R.x1, c.y0]];
+    let best = null, ba = -1;
+    for (const o of opts) { const a = Math.max(0, o[2] - o[0]) * Math.max(0, o[3] - o[1]); if (a > ba) { ba = a; best = o; } }
+    R.x0 = best[0]; R.y0 = best[1]; R.x1 = best[2]; R.y1 = best[3];
+  }
+  mkRect.f = frameCount; mkRect.key = W + "x" + H;
+  return R;
+}
+// the points a step needs this frame ({ x, y, r } px; `off` behind the camera): its targets with their touch radius, a
+// hold's ring, a drag-to's handle and socket, a bullseye, the cue's track every `step` px and its end
+const mkRP = []; for (let i = 0; i < 192; i++) mkRP.push({ x: 0, y: 0, r: 0, off: false });   // (v252: room for a shape's outline)
+let mkRN = 0;
+function mkRPush(x, y, r, off) { if (mkRN >= mkRP.length || !isFinite(x) || !isFinite(y)) return; const p = mkRP[mkRN++]; p.x = x; p.y = y; p.r = r; p.off = !!off; }
+function mkReachPts(m, k) {
+  mkRN = 0;
+  if (!k || k.fin || k.phase !== "do") return mkRN;
+  const row = k.rows[k.i], R = mkHitR();
+  const ts = row.targets ? row.targets(m) : null;
+  if (ts) for (const t of ts) if (t && !t.off) mkRPush(t.x, t.y, mkTR(t));
+  const c = row.cue ? row.cue(m, ts) : null;
+  if (c) {
+    // (each cue ring at its DRAWN size, at the top of its pulse and with its line and edges, where that is wider than
+    // the touch radius -- mkCuesDraw's own sizes)
+    const w = MK.ring.width / 2 + MK.ring.edge, k = 1 + MK.pulse.strong, drawn = (r) => Math.max(R, (r - MK.ring.width / 2) * k + w);
+    if (c.kind === "hold") mkRPush(c.x, c.y, drawn(Math.max(R, c.r || 0)));
+    if (c.handle) mkRPush(c.handle.x, c.handle.y, Math.max(R, MK.cue.handle / 2 + w));
+    // (v252) a socket drawn as the thing's outline: every point of it, at its stroke's width; else the round socket
+    // (v252 r2, the review: the camera keeps the real drop point too -- the seat's middle, at its touch radius)
+    if (c.shape && c.shape.length > 2) { for (const p of c.shape) mkRPush(p.x, p.y, MK.shape.w); if (c.socket) mkRPush(c.socket.x, c.socket.y, R); }
+    else if (c.socket) mkRPush(c.socket.x, c.socket.y, drawn(R));
+    if (c.dest) mkRPush(c.dest.x, c.dest.y, Math.max(drawn(R * MK.cue.bull[0]), c.dest.r || 0));
+    if (c.reach) for (const q of c.reach) mkRPush(q.x, q.y, q.r || R, q.off);   // (where a moving end will get to: framed now)
+    const tr = c.track;
+    if (tr) {
+      const P = tr.pts && tr.pts.length > 1 ? tr.pts : [{ x: tr.x0, y: tr.y0 }, { x: tr.x1, y: tr.y1 }], len = mkPathLen(P);
+      if (isFinite(len)) { const n = Math.min(40, Math.max(1, Math.ceil(len / 24))); for (let i = 0; i <= n; i++) { const p = mkPathAt(P, i / n); mkRPush(p.x, p.y, MK.cue.chev / 2); } }
+    }
+  }
+  return mkRN;
+}
+// are the step's points (as the camera draws them now) all inside the safe rect?
+function mkReachOk(m, k) {
+  const n = mkReachPts(m, k), S = mkSafeRect();
+  for (let i = 0; i < n; i++) { const p = mkRP[i]; if (p.x - p.r < S.x0 || p.x + p.r > S.x1 || p.y - p.r < S.y0 || p.y + p.r > S.y1) return false; }
+  return true;
+}
+// THE FIT: the step's camera, at `o` + `tP` looking at `o` + `tL` (its up `up`), corrected in place until the step's
+// points sit inside the safe rect -- each try measured as the camera would draw it (the step's own targets and cue, its
+// camera taken as come), turned where it stands and pulled back along the look (never nearer); the camera itself put back after.
+// The act calls it once as a step is framed (and again only with no finger down): the camera never moves under his
+// finger. Returns false when no try fitted (too wide a spread: the act moves the thing instead), else true.
+const mkRF = { pos: new THREE.Vector3(), q: new THREE.Quaternion(), up: new THREE.Vector3(), look: new THREE.Vector3(), f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), d: new THREE.Vector3(), p0: new THREE.Vector3() };
+function mkReachFit(m, k, o, tP, tL, up) {
+  if (!k || k.fin || k.phase !== "do") return true;
+  m.reachFitI = k.i;   // (the step it measured: a framing made in the step before's payoff is made again once this one is on)
+  const F = mkRF, W = innerWidth, H = innerHeight, tv = Math.tan(camera.fov * DEG / 2), th = tv * camera.aspect;
+  F.pos.copy(camera.position); F.q.copy(camera.quaternion); F.up.copy(camera.up);
+  const off0 = m.camOff, shown0 = m.tsShownI;   // (its measuring must not count as the step's targets first drawn)
+  let ok = false;
+  try {
+    for (let it = 0; it < MKR.passes; it++) {
+      camera.position.copy(o).add(tP); camera.up.copy(up); camera.lookAt(F.look.copy(o).add(tL)); camera.updateMatrixWorld();
+      m.camOff = 0;
+      const n = mkReachPts(m, k);
+      if (!n) { ok = true; break; }
+      const S = mkSafeRect();
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, cx0 = 1e9, cx1 = -1e9, cy0 = 1e9, cy1 = -1e9, rx = 0, behind = false;
+      for (let i = 0; i < n; i++) {
+        const p = mkRP[i]; if (p.off) { behind = true; continue; }
+        x0 = Math.min(x0, p.x - p.r); x1 = Math.max(x1, p.x + p.r); y0 = Math.min(y0, p.y - p.r); y1 = Math.max(y1, p.y + p.r);
+        cx0 = Math.min(cx0, p.x); cx1 = Math.max(cx1, p.x); cy0 = Math.min(cy0, p.y); cy1 = Math.max(cy1, p.y); rx = Math.max(rx, p.r);
+      }
+      const q = MKR.slack;   // (fitted a little further in than a refit asks: no refit on the next frame's px)
+      if (!behind && x0 >= S.x0 + q && x1 <= S.x1 - q && y0 >= S.y0 + q && y1 <= S.y1 - q) { ok = true; break; }
+      F.d.subVectors(tP, tL); const D = F.d.length(); if (!(D > 1e-6)) break;
+      F.f.copy(F.d).multiplyScalar(-1 / D); F.r.setFromMatrixColumn(camera.matrixWorld, 0); F.u.setFromMatrixColumn(camera.matrixWorld, 1);
+      // pulled back: the middles' spread into the rect less the widest radius (radii are px: they do not shrink)
+      let k1 = behind ? 1.5 : 1;
+      const sw = S.x1 - S.x0 - 2 * rx, sh_ = S.y1 - S.y0 - 2 * rx;
+      if (sw <= 1 || sh_ <= 1) break;
+      if (cx1 > cx0) k1 = Math.max(k1, (cx1 - cx0) / sw * MKR.grow);
+      if (cy1 > cy0) k1 = Math.max(k1, (cy1 - cy0) / sh_ * MKR.grow);
+      const D1 = D * Math.max(1, k1);
+      // turned: the points' box (its middles scaled about the screen's middle as the pull-back will, radii kept) brought
+      // just inside the rect -- by no more than it is out, so the act's framing is kept as near as it can be; a box wider
+      // than the rect, to its middle
+      const s = D / D1, bx0 = W / 2 + (cx0 - W / 2) * s - rx, bx1 = W / 2 + (cx1 - W / 2) * s + rx, by0 = H / 2 + (cy0 - H / 2) * s - rx, by1 = H / 2 + (cy1 - H / 2) * s + rx;
+      const g = q + MKR.slack;
+      const shift = (b0, b1, s0, s1) => b1 - b0 > s1 - s0 - 2 * g ? (s0 + s1) / 2 - (b0 + b1) / 2 : b0 < s0 + g ? s0 + g - b0 : b1 > s1 - g ? s1 - g - b1 : 0;
+      const dx = shift(bx0, bx1, S.x0, S.x1) / (W / 2), dy = shift(by0, by1, S.y0, S.y1) / (H / 2);
+      // (to move what is drawn right by dx, the camera turns left; down by dy (px down), it turns up -- turned where it
+      // stands, so what stands in front of what is as the act framed it: a slide would look past the hull another way)
+      F.d.copy(F.r).multiplyScalar(-dx * D * th).addScaledVector(F.u, dy * D * tv);
+      F.p0.copy(tP); tL.add(F.d);
+      F.f.subVectors(tL, F.p0).normalize();
+      tP.copy(tL).addScaledVector(F.f, -D1);
+    }
+  } finally {
+    m.camOff = off0; m.tsShownI = shown0;
+    camera.position.copy(F.pos); camera.quaternion.copy(F.q); camera.up.copy(F.up); camera.updateMatrixWorld();
+  }
+  return ok;
+}
+// THE KEEP: a thing he carries, drawn at world `w`, moved by his finger's (dx, dy) px this frame -- the move kept so its
+// middle stays a touch radius inside the safe rect (a thing already outside may come in, never go further out)
+const mkCK = { dx: 0, dy: 0 }, mkCKv = new THREE.Vector3();
+function mkCarryKeep(w, dx, dy) {
+  mkCK.dx = dx; mkCK.dy = dy;
+  mkCKv.copy(w).project(camera); if (!(mkCKv.z < 1)) return mkCK;
+  const x = (mkCKv.x + 1) / 2 * innerWidth, y = (1 - mkCKv.y) / 2 * innerHeight, S = mkSafeRect(), r = mkHitR() + MKR.keepPad;
+  const ax0 = S.x0 + r, ax1 = S.x1 - r, ay0 = S.y0 + r, ay1 = S.y1 - r;
+  if (ax1 > ax0) mkCK.dx = clamp(x + dx, Math.min(ax0, x), Math.max(ax1, x)) - x;
+  if (ay1 > ay0) mkCK.dy = clamp(y + dy, Math.min(ay0, y), Math.max(ay1, y)) - y;
+  return mkCK;
 }

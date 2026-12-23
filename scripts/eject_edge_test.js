@@ -1,7 +1,7 @@
 // Explicit edge fixtures supplement the ordinary touch tours. Only eject/return
 // actions use the UI; setup places uncommon situations reproducibly.
 const {chromium}=require('playwright-core'),{serve}=require('./polish_check'),{once}=require('events'),path=require('path');
-(async()=>{const server=serve(path.resolve(__dirname,'..'),0);await once(server,'listening');const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});try{
+(async()=>{const server=serve(path.resolve(__dirname,'..'),0);await once(server,'listening');require("./testlock.js").acquire("eject_edge_test");const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});try{
 const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript('window.requestAnimationFrame=()=>0');await page.goto(`http://127.0.0.1:${server.address().port}/cockpit/`);await page.waitForFunction(()=>window.__lp);
 const step=s=>page.evaluate(s=>{__lp.noRender=true;for(let i=0;i<s*60;i++)__lp.update(1/60)},s);const tap=()=>page.locator('#ejectBtn').tap();let failures=0;
 const check=(name,ok,detail)=>{console.log(ok?'PASS':'FAIL',name,JSON.stringify(detail));if(!ok)failures++};

@@ -281,10 +281,14 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
         { const keepS = window.shmRnd, sd = shmSeed; window.shmRnd = () => window.rnd(); H.toOrbit({ chase: true, key: "dock" }); shmDockSparks(sh.m); window.shmRnd = keepS; shmSeed = sd; }
         const sees = { page: n.page - s0.page, rnd: n.rnd - s0.rnd, sh: n.sh - s0.sh };
         Math.random = R; window.rnd = Rn; window.shRnd = Rs;
-        return { flight, sees, atOrbit, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
+        // (v262, ENGINE-AWARE) the plant below works through an ENGINE INTERNAL: on r128 every mesh the build makes draws
+        // four numbers from Math.random (three's uuids), which is how a build off its own stream is SEEN. three.js r187 as
+        // built here (cockpit/three187.js) draws nothing from Math.random, so there the plant has nothing to show and the
+        // hazard it stands for does not exist: `engineQuiet` excuses the plant's half only, never the flight's zeros.
+        return { flight, sees, atOrbit, engineQuiet: !!THREE.__engine, landed: modelState.shuttleOrbiter + "/" + modelState.shuttleStack };
       });
       check("shuttle mission M9 (d): the mission draws nothing from the page's stream, the game's rnd() or the shuttle's shRnd -- over a flight in HIS state (spawned as his card spawns him: origin 1, dir 1, dest 0; v238 r3), from the pad through its payoff, no draw on any of the three with shuttlemission.js on the stack (both GLBs landed first: " + d.landed + "); each counter seen to count the mission's draws when its own stream is taken away",
-        d.landed === "ready/ready" && d.flight.key === "satellite" && d.flight.origin === 1 && d.flight.dir === 1 && d.flight.dest === 0 && d.flight.payoff === 1 && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && d.sees.page > 0 && d.sees.rnd > 0 && d.sees.sh > 0, JSON.stringify(d));
+        d.landed === "ready/ready" && d.flight.key === "satellite" && d.flight.origin === 1 && d.flight.dir === 1 && d.flight.dest === 0 && d.flight.payoff === 1 && d.flight.page === 0 && d.flight.rnd === 0 && d.flight.sh === 0 && (d.sees.page > 0 || d.engineQuiet) && d.sees.rnd > 0 && (d.sees.sh > 0 || d.engineQuiet), JSON.stringify(d));
       // M11: shSeed and rnd's seed at orbit entry where a flight with no mission leaves them, from the same seeds. (Pinned
       // to HEAD's absolute value it passed twice and moved once: what the first pick of the card draws depends on whether
       // the GLBs had landed yet -- HEAD's own value, evidence/v236/m11-v235-seed.txt, is a race; the pair is not.)

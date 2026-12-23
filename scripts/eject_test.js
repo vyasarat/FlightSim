@@ -2,7 +2,7 @@
 const {chromium}=require('playwright-core');const {serve}=require('./polish_check');const {once}=require('events');const path=require('path');
 (async()=>{
  const server=serve(path.resolve(__dirname,'..'),0);await once(server,'listening');
- const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ require("./testlock.js").acquire("eject_test");const browser=await chromium.launch({executablePath:process.env.CHROME_HEADLESS_SHELL,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
   const results=[];
   for(const key of (process.argv.includes('--all')?['prop','helicopter','fighter','airlinerDelta','airlinerEmirates','rocket','starship']:['prop','helicopter'])){

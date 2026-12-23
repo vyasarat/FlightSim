@@ -950,10 +950,27 @@
   }
   .card:active { transform: scale(.94); }
   .card.sel { border-color: var(--veh); }
+  /* v270: the picker answers every tap at once (the early-tap script, above the game's scripts): the card he touched
+     bounces and lights; if the game is still loading it carries a spinner (an icon, no text) until his vehicle starts */
+  .vehCard { position: relative; }
+  .vehCard.tapPop { animation: tapPop .32s ease-out; }
+  @keyframes tapPop { 0% { transform: scale(.9); box-shadow: 0 0 0 0 rgba(255,210,62,.9); } 55% { transform: scale(1.06); box-shadow: 0 0 0 10px rgba(255,210,62,.35); } 100% { transform: scale(1); box-shadow: 0 10px 26px rgba(0,0,0,.4); } }
+  .vehCard.coming { border-color: #ffd23e; }
+  .vehCard.coming::after {
+    content: ""; position: absolute; right: 8%; top: 10%; width: 22%; aspect-ratio: 1; box-sizing: border-box;
+    border-radius: 50%; border: clamp(4px, .8vmin, 7px) solid rgba(255,210,62,.3); border-top-color: #ffd23e;
+    animation: tapSpin .8s linear infinite; pointer-events: none;
+  }
+  @keyframes tapSpin { to { transform: rotate(360deg); } }
   .card svg { width: 84%; height: 84%; }
   .dirCard {
     width: clamp(180px, 30vmin, 270px);
     height: clamp(140px, 23vmin, 215px);
+  }
+  /* v253: the place screen's three cards (New York, California, London) on one row both ways up: each no wider than a
+     third of the row (at 820 wide, 30vmin made three too wide and they wrapped 2 + 1) -- the mission screen's rule */
+  #screenDir[data-n="3"] .dirCard {
+    width: min(clamp(180px, 30vmin, 270px), calc((100vw - 64px - env(safe-area-inset-left) - env(safe-area-inset-right) - 2 * clamp(16px, 3vmin, 34px)) / 3 - 1px));
   }
   .destCard { width: clamp(150px, 24vmin, 220px); height: clamp(150px, 24vmin, 220px); }
   /* v238: the shuttle's mission cards are the direction cards' size; four of them fit every screen without a scroll
@@ -1026,6 +1043,10 @@
   #mkCueTrack .chev { fill: #5ff1ff; stroke: #0f1218; stroke-width: 2.5px; stroke-linejoin: round; }
   #mkCueTo .sedge { fill: none; stroke: rgba(15,18,24,.7); stroke-width: 12px; }
   #mkCueTo .socket { fill: rgba(95,241,255,.14); stroke: #5ff1ff; stroke-width: 6px; stroke-dasharray: 12 8; }
+  /* (v252) where a thing goes, drawn as its own outline as it will sit there (missionkit.js mkSeatShape) */
+  #mkCueTo .shedge { fill: none; stroke: rgba(15,18,24,.7); stroke-width: 10px; stroke-linejoin: round; }
+  #mkCueTo .shape { fill: rgba(95,241,255,.22); stroke: #5ff1ff; stroke-width: 4px; stroke-dasharray: 10 6; stroke-linejoin: round; }
+  #mkCueTo .shape.bright { fill: rgba(95,241,255,.42); }
   #mkCueTo .handle .hb { fill: #f2f4f7; stroke: #23282f; stroke-width: 4px; }
   #mkCueTo .handle .hd { fill: #5ff1ff; stroke: #23282f; stroke-width: 3px; }
   #mkCueTo .handle.ring .hb { fill: none; stroke: #f2f4f7; stroke-width: 3px; }
@@ -1098,6 +1119,8 @@
   #hornBtn { position:fixed; right:calc(70px + env(safe-area-inset-right)); bottom:calc(2px + env(safe-area-inset-bottom)); width:56px; height:56px; padding:12px; border:0; background:transparent; color:#ffd23e; z-index:35; touch-action:none; }
   #hornBtn svg { width:32px; height:32px; pointer-events:none; }
   #hornBtn.hidden { display:none; }
+  /* (v253) behind a picker screen the horn is dimmed like the dash under it (it stands over the screens, z 35) */
+  body:has(.screen:not(.hiddenS)) #hornBtn { opacity:.3; }
   #hornBtn.pressed svg, #hornBtn:active svg { transform:scale(.92); filter:drop-shadow(0 0 6px #ffd23e); }
   #ejectBtn:active svg { transform:scale(.92); }
   /* The menu. The MIRROR of eject, in the other unused dashboard corner, and the
@@ -1263,7 +1286,7 @@
   <g id="mkCueHold" class="mkHidden"><circle class="edge" r="40"/><circle class="base" r="40"/><circle class="fill" r="40" transform="rotate(-90)"/></g>
   <g id="mkCueTap" class="mkHidden"><circle class="pop" r="40"/><circle class="pop" r="40"/><circle class="pop" r="40"/></g>
   <g id="mkCueTrack" class="mkHidden"><path class="edge" d="M0 0"/><path class="line" d="M0 0"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/><path class="chev" d="M-9 -10 L9 0 L-9 10 L-3 0 Z" style="display:none"/></g>
-  <g id="mkCueTo" class="mkHidden"><circle class="sedge" r="40"/><circle class="socket" r="40"/><g class="handle"><circle class="hb" r="20"/><circle class="hd" r="8"/></g></g>
+  <g id="mkCueTo" class="mkHidden"><circle class="sedge" r="40"/><circle class="socket" r="40"/><path class="shedge" style="display:none"/><path class="shape" style="display:none"/><g class="handle"><circle class="hb" r="20"/><circle class="hd" r="8"/></g></g>
   <g id="mkCueDest" class="mkHidden"><circle class="bull" r="30"/><circle class="bull" r="12"/></g>
   <g id="mkSight" class="mkHidden">
     <circle class="bg" r="100"/>
@@ -1769,18 +1792,30 @@
   <!-- v197: where to start. New York's skyline, California's palm by the sea, London's clock tower and bridge. -->
   <button class="card cityCard" data-city="ny">
     <svg viewBox="0 0 220 160">
-      <rect x="30" y="70" width="26" height="70" fill="#39404b"/><rect x="66" y="40" width="26" height="100" fill="#39404b"/>
-      <rect x="104" y="16" width="30" height="124" fill="#39404b"/><rect x="146" y="52" width="26" height="88" fill="#39404b"/>
-      <rect x="182" y="80" width="22" height="60" fill="#39404b"/><rect x="48" y="56" width="26" height="84" fill="#4a5260"/>
-      <line x1="10" y1="142" x2="212" y2="142" stroke="#57a344" stroke-width="8" stroke-linecap="round"/>
+      <!-- v253: New York in colour: the skyline with lit windows, the green Statue of Liberty, a yellow taxi -->
+      <path d="M6 136 Q40 130 80 136 T150 134 T214 136 L214 158 L6 158 Z" fill="#3f9bd8"/>
+      <rect x="86" y="44" width="26" height="92" fill="#6f87a8"/><rect x="118" y="16" width="30" height="120" fill="#8aa0bf"/>
+      <path d="M126 16 L133 2 L140 16 Z" fill="#8aa0bf"/><rect x="154" y="56" width="24" height="80" fill="#6f87a8"/><rect x="184" y="78" width="22" height="58" fill="#8aa0bf"/>
+      <path d="M92 54h6M102 54h6M92 70h6M102 70h6M92 86h6M102 86h6M124 30h6M136 30h6M124 48h6M136 48h6M124 66h6M136 66h6M124 84h6M136 84h6M160 68h5M170 68h5M160 86h5M170 86h5M190 90h5" stroke="#ffd23e" stroke-width="5"/>
+      <rect x="22" y="106" width="34" height="30" fill="#8f7a5c"/><rect x="28" y="96" width="22" height="12" fill="#a68d69"/>
+      <path d="M33 96 L31 56 Q39 48 47 56 L45 96 Z" fill="#4fb59a"/><circle cx="39" cy="46" r="7" fill="#4fb59a"/>
+      <path d="M33 40 L30 32 M39 38 L39 30 M45 40 L48 32" stroke="#4fb59a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 58 L54 26" stroke="#4fb59a" stroke-width="5" stroke-linecap="round"/><path d="M54 26 Q50 16 55 10 Q60 18 54 26 Z" fill="#ffb02e"/>
+      <rect x="64" y="118" width="58" height="16" rx="4" fill="#ffd23e"/><path d="M74 118 L80 106 L104 106 L112 118 Z" fill="#ffd23e"/>
+      <path d="M82 116 L85 109 L99 109 L104 116 Z" fill="#bfeaff"/><circle cx="76" cy="135" r="6" fill="#1f2328"/><circle cx="110" cy="135" r="6" fill="#1f2328"/>
     </svg>
   </button>
   <button class="card cityCard" data-city="ca">
+    <!-- v253: the Golden Gate, as the place screen's California card -->
     <svg viewBox="0 0 220 160">
-      <circle cx="168" cy="38" r="22" fill="#ffd23e"/>
-      <path d="M70 142 C70 100 62 78 44 62 M70 142 C70 104 80 84 98 70 M70 142 C70 100 96 92 118 92 M70 142 C70 106 52 96 34 98 M70 142 C71 108 88 104 106 108" fill="none" stroke="#7a5230" stroke-width="9" stroke-linecap="round"/>
-      <path d="M44 62 Q30 48 16 54 Q30 66 44 62 Z M98 70 Q112 52 130 56 Q114 74 98 70 Z M118 92 Q136 80 148 90 Q132 102 118 92 Z M34 98 Q18 90 8 100 Q24 110 34 98 Z M106 108 Q122 96 134 106 Q120 120 106 108 Z" fill="#2f8f4e" stroke="#1d5f33" stroke-width="3"/>
-      <path d="M8 146 Q34 132 60 144 Q86 156 112 144 Q138 132 164 144 Q186 154 212 146 L212 158 L8 158 Z" fill="#3f9bd8" stroke="#2a70a3" stroke-width="3"/>
+      <circle cx="188" cy="30" r="16" fill="#ffd23e"/>
+      <path d="M6 136 Q34 128 60 136 Q86 144 112 136 Q138 128 164 136 Q188 143 214 136 L214 158 L6 158 Z" fill="#3f9bd8" stroke="#2a70a3" stroke-width="3"/>
+      <path d="M78 98V60M88 98V82M100 98V96M120 98V96M132 98V82M142 98V60M30 98V78M46 98V60M174 98V60M190 98V78" stroke="#c94a26" stroke-width="2.5"/>
+      <rect x="56" y="22" width="14" height="118" fill="#d9532c"/><rect x="150" y="22" width="14" height="118" fill="#d9532c"/>
+      <rect x="54" y="36" width="18" height="6" fill="#a63c1e"/><rect x="54" y="66" width="18" height="6" fill="#a63c1e"/>
+      <rect x="148" y="36" width="18" height="6" fill="#a63c1e"/><rect x="148" y="66" width="18" height="6" fill="#a63c1e"/>
+      <path d="M4 96 Q42 84 63 24 Q110 166 157 24 Q178 84 216 96" fill="none" stroke="#d9532c" stroke-width="5" stroke-linecap="round"/>
+      <rect x="4" y="98" width="212" height="10" rx="2" fill="#d9532c"/>
     </svg>
   </button>
   <button class="card cityCard" data-city="ldn">
@@ -1799,21 +1834,47 @@
   <button class="card cityCard back" data-city="back"><svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M30 86V30h40v56" stroke="#5ff1ff" stroke-width="8"/><path d="M50 62C50 40 62 26 86 22M74 12l12 10-12 10" stroke="#f2f4f7" stroke-width="8"/></svg></button>
 </div>
 <div id="screenDir" class="screen hiddenS">
-  <button class="card dirCard" data-d="0">
+  <!-- v253: the PLACE screen -- one card per place his vehicle can really start (vehicles.js VEHICLE_PLACES; input.js
+       hides the others): New York's skyline, the Golden Gate, Big Ben. data-d is the old direction card's (0 New York,
+       1 California), kept for what reads it. -->
+  <button class="card dirCard" data-place="ny" data-d="0">
     <svg viewBox="0 0 220 160">
-      <rect x="30" y="70" width="26" height="70" fill="#39404b"/><rect x="66" y="40" width="26" height="100" fill="#39404b"/>
-      <rect x="104" y="16" width="30" height="124" fill="#39404b"/><rect x="146" y="52" width="26" height="88" fill="#39404b"/>
-      <rect x="182" y="80" width="22" height="60" fill="#39404b"/><rect x="48" y="56" width="26" height="84" fill="#4a5260"/>
-      <line x1="10" y1="142" x2="212" y2="142" stroke="#57a344" stroke-width="8" stroke-linecap="round"/>
+      <!-- v253: New York in colour: the skyline with lit windows, the green Statue of Liberty, a yellow taxi -->
+      <path d="M6 136 Q40 130 80 136 T150 134 T214 136 L214 158 L6 158 Z" fill="#3f9bd8"/>
+      <rect x="86" y="44" width="26" height="92" fill="#6f87a8"/><rect x="118" y="16" width="30" height="120" fill="#8aa0bf"/>
+      <path d="M126 16 L133 2 L140 16 Z" fill="#8aa0bf"/><rect x="154" y="56" width="24" height="80" fill="#6f87a8"/><rect x="184" y="78" width="22" height="58" fill="#8aa0bf"/>
+      <path d="M92 54h6M102 54h6M92 70h6M102 70h6M92 86h6M102 86h6M124 30h6M136 30h6M124 48h6M136 48h6M124 66h6M136 66h6M124 84h6M136 84h6M160 68h5M170 68h5M160 86h5M170 86h5M190 90h5" stroke="#ffd23e" stroke-width="5"/>
+      <rect x="22" y="106" width="34" height="30" fill="#8f7a5c"/><rect x="28" y="96" width="22" height="12" fill="#a68d69"/>
+      <path d="M33 96 L31 56 Q39 48 47 56 L45 96 Z" fill="#4fb59a"/><circle cx="39" cy="46" r="7" fill="#4fb59a"/>
+      <path d="M33 40 L30 32 M39 38 L39 30 M45 40 L48 32" stroke="#4fb59a" stroke-width="3" stroke-linecap="round"/>
+      <path d="M46 58 L54 26" stroke="#4fb59a" stroke-width="5" stroke-linecap="round"/><path d="M54 26 Q50 16 55 10 Q60 18 54 26 Z" fill="#ffb02e"/>
+      <rect x="64" y="118" width="58" height="16" rx="4" fill="#ffd23e"/><path d="M74 118 L80 106 L104 106 L112 118 Z" fill="#ffd23e"/>
+      <path d="M82 116 L85 109 L99 109 L104 116 Z" fill="#bfeaff"/><circle cx="76" cy="135" r="6" fill="#1f2328"/><circle cx="110" cy="135" r="6" fill="#1f2328"/>
     </svg>
   </button>
-  <button class="card dirCard" data-d="1">
+  <button class="card dirCard" data-place="ca" data-d="1">
     <svg viewBox="0 0 220 160">
-      <circle cx="168" cy="38" r="22" fill="#ffd23e"/>
-      <path d="M70 142 C70 100 62 78 44 62 M70 142 C70 104 80 84 98 70 M70 142 C70 100 96 92 118 92 M70 142 C70 106 52 96 34 98 M70 142 C71 108 88 104 106 108" fill="none" stroke="#7a5230" stroke-width="9" stroke-linecap="round"/>
-      <path d="M44 62 Q30 48 16 54 Q30 66 44 62 Z M98 70 Q112 52 130 56 Q114 74 98 70 Z M118 92 Q136 80 148 90 Q132 102 118 92 Z M34 98 Q18 90 8 100 Q24 110 34 98 Z M106 108 Q122 96 134 106 Q120 120 106 108 Z" fill="#2f8f4e" stroke="#1d5f33" stroke-width="3"/>
-      <path d="M8 146 Q34 132 60 144 Q86 156 112 144 Q138 132 164 144 Q186 154 212 146 L212 158 L8 158 Z" fill="#3f9bd8" stroke="#2a70a3" stroke-width="3"/>
-      <path d="M8 146 Q34 134 60 145" fill="none" stroke="#e8f4fc" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="188" cy="30" r="16" fill="#ffd23e"/>
+      <path d="M6 136 Q34 128 60 136 Q86 144 112 136 Q138 128 164 136 Q188 143 214 136 L214 158 L6 158 Z" fill="#3f9bd8" stroke="#2a70a3" stroke-width="3"/>
+      <path d="M78 98V60M88 98V82M100 98V96M120 98V96M132 98V82M142 98V60M30 98V78M46 98V60M174 98V60M190 98V78" stroke="#c94a26" stroke-width="2.5"/>
+      <rect x="56" y="22" width="14" height="118" fill="#d9532c"/><rect x="150" y="22" width="14" height="118" fill="#d9532c"/>
+      <rect x="54" y="36" width="18" height="6" fill="#a63c1e"/><rect x="54" y="66" width="18" height="6" fill="#a63c1e"/>
+      <rect x="148" y="36" width="18" height="6" fill="#a63c1e"/><rect x="148" y="66" width="18" height="6" fill="#a63c1e"/>
+      <path d="M4 96 Q42 84 63 24 Q110 166 157 24 Q178 84 216 96" fill="none" stroke="#d9532c" stroke-width="5" stroke-linecap="round"/>
+      <rect x="4" y="98" width="212" height="10" rx="2" fill="#d9532c"/>
+    </svg>
+  </button>
+  <button class="card dirCard" data-place="ldn">
+    <svg viewBox="0 0 220 160">
+      <path d="M8 138 Q60 128 110 136 T212 134 L212 158 L8 158 Z" fill="#3f9bd8"/>
+      <rect x="38" y="44" width="22" height="94" fill="#d9c27e"/><rect x="36" y="58" width="26" height="22" fill="#cdb26a"/>
+      <circle cx="49" cy="69" r="8" fill="#f6f0dc" stroke="#d4a72c" stroke-width="2"/><path d="M49 69V63M49 69h4" stroke="#1f2328" stroke-width="2" stroke-linecap="round"/>
+      <path d="M38 44 L49 14 L60 44 Z" fill="#3c4350"/>
+      <rect x="112" y="46" width="20" height="92" fill="#d6cdb4"/><rect x="170" y="46" width="20" height="92" fill="#d6cdb4"/>
+      <path d="M110 46 L122 24 L134 46 Z M168 46 L180 24 L192 46 Z" fill="#3c4350"/>
+      <rect x="132" y="58" width="38" height="7" fill="#2b4fb0"/><rect x="88" y="104" width="126" height="8" fill="#2b4fb0"/>
+      <path d="M88 104 Q100 70 112 62 M190 62 Q202 70 212 100" fill="none" stroke="#2b4fb0" stroke-width="4"/>
+      <rect x="76" y="118" width="12" height="20" fill="#e0483e"/>
     </svg>
   </button>
 </div>
@@ -1845,13 +1906,118 @@
     </svg>
   </button>
 </div>
+<!-- WORKING RULES: THE EARLY TAP (v270, the parent, 2026-12-17: "sometimes when the game opens, he taps a vehicle on
+     the picker and nothing happens. He keeps tapping, and only after a while does it respond.").
+     The picker is plain markup, so it is on the screen from the first paint -- seconds before the ~80 script files
+     below have arrived and run, and before main.js has built the world. Until then nothing listened: a tap went
+     nowhere, or (a tap that landed in a gap between two files, after input.js but before main.js) its choice was
+     undone by main.js's relaunch restore. So this script, ahead of all of them, listens from the first paint:
+     - EVERY pointerdown on a vehicle card, ready or not, makes that card bounce and light AT ONCE (`tapPop`, a class
+       set in the handler itself, its animation a compositor one), so no tap is ever a dead tap;
+     - while the game is not ready (`__lpTap.ready`, set by main.js as its last act), a tap -- a down and an up that did
+       not move further than TUNE.pickerTap.slopPx (a scroll is no choice) -- becomes the PENDING choice: that card
+       shows a spinner (`coming`, an icon, no text), and a later tap on another card moves it there (the newest wins);
+     - main.js calls __lpTap.flush() the moment the game can take it, and the pending vehicle starts exactly as if he
+       had tapped then (input.js pickerChoose: the same path, the same voice, the same relaunch memory).
+     Once ready this script only bounces the card; input.js's own card handlers do the rest, as before. It reads no
+     Math.random and builds nothing. -->
+<script>
+(function () {
+  var P = window.__lpTap = { ready: false, pending: null, downs: {}, choose: null };
+  function cardOf(e) { var t = e.target; return t && t.closest ? t.closest(".vehCard") : null; }
+  function pickerUp() { var s = document.getElementById("screenVehicle"); return !!s && !s.classList.contains("hiddenS"); }
+  P.mark = function (key) {
+    var cs = document.querySelectorAll(".vehCard");
+    for (var i = 0; i < cs.length; i++) cs[i].classList.toggle("coming", cs[i].dataset.v === key);
+  };
+  document.addEventListener("pointerdown", function (e) {
+    var c = cardOf(e);
+    if (!c || !pickerUp()) return;
+    c.classList.remove("tapPop");
+    void c.offsetWidth;            // (restarts the bounce on a second tap of the same card)
+    c.classList.add("tapPop");
+    if (P.ready) return;
+    e.preventDefault();
+    P.downs[e.pointerId] = { x: e.clientX, y: e.clientY, c: c };
+  }, true);
+  document.addEventListener("pointerup", function (e) {
+    var d = P.downs[e.pointerId];
+    delete P.downs[e.pointerId];
+    if (P.ready || !d || !pickerUp()) return;
+    var slop = window.TUNE && TUNE.pickerTap ? TUNE.pickerTap.slopPx : 12;   // (TUNE.pickerTap.slopPx, before tune.js has run)
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > slop) return;
+    P.pending = d.c.dataset.v;
+    P.mark(P.pending);
+    if (typeof unlockAudio === "function") unlockAudio();
+  }, true);
+  document.addEventListener("pointercancel", function (e) { delete P.downs[e.pointerId]; }, true);
+  P.flush = function () {
+    P.ready = true;
+    var k = P.pending;
+    P.pending = null;
+    P.mark(null);
+    if (k && P.choose && pickerUp()) P.choose(k);
+  };
+})();
+</script>
+<!-- WORKING RULES: THE ENGINE SWITCH (v262). The game runs on three.js r128 (the two tags below: three.min.js and
+     GLTFLoader.js), and by default this script does NOTHING: the page is the page it was. A device that has been told
+     to (the key ENGINE_KEY set to ENGINE_NEW in localStorage; `?engine=new` sets it, `?engine=old` clears it) runs
+     the same game on three.js r187 instead: three187.js, ONE classic file that defines the same global THREE with
+     THREE.GLTFLoader, shimmed to behave as r128 does (scripts/next/build_three187.js builds it). No game file knows.
+     HOW: the two tags stay as they are. A parser hands every element it inserts to a MutationObserver before it
+     prepares a script, so on the new engine the first tag is pointed at three187.js (still a parser-blocking classic
+     script, in the same place, at the same time) and the second is made a no-op. No document.write, no module.
+     NEVER BROKEN: the new engine is refused where a WebGL2 context cannot be made (r187 has no WebGL1; the probe's
+     context is given back at once); if three187.js did not load, or ran and brought no THREE up, the key is cleared
+     and the page reloads on r128 by itself. If the observer is not asked in time (a browser that prepares a script
+     before it delivers the record), both tags simply run: r128, as ever, with no reload.
+     It draws nothing from Math.random and adds nothing to the page he can see. -->
+<script>
+(function () {
+  var ENGINE_KEY = "lp.engine", ENGINE_NEW = "187", ENGINE_FILE = "three187.js";
+  var q = /[?&]engine=(new|old)(&|$)/.exec(location.search), want = q && q[1] === "new" ? ENGINE_NEW : null;
+  try {
+    if (q && q[1] === "new") localStorage.setItem(ENGINE_KEY, ENGINE_NEW);
+    if (q && q[1] === "old") localStorage.removeItem(ENGINE_KEY);
+    if (!q) want = localStorage.getItem(ENGINE_KEY);
+  } catch (e) {}
+  if (want !== ENGINE_NEW || typeof MutationObserver !== "function") return;
+  try {
+    var gl = document.createElement("canvas").getContext("webgl2"), lose = gl && gl.getExtension("WEBGL_lose_context");
+    if (!gl) return;
+    if (lose) lose.loseContext();
+  } catch (e) { return; }
+  function back() {   // the new engine did not come up: this device goes back to r128, now
+    try { localStorage.removeItem(ENGINE_KEY); } catch (e) {}
+    location.replace(location.pathname + location.search.replace(/([?&])engine=new(&|$)/, "$1engine=old$2") + location.hash);
+  }
+  var mo = new MutationObserver(function (recs) {
+    for (var i = 0; i < recs.length; i++) for (var j = 0; j < recs[i].addedNodes.length; j++) {
+      var n = recs[i].addedNodes[j], src = n.nodeName === "SCRIPT" ? n.getAttribute("src") : null;
+      if (src === "three.min.js") { n.onerror = back; n.setAttribute("src", ENGINE_FILE); }
+      else if (src === "GLTFLoader.js") {
+        mo.disconnect();
+        if (!window.THREE) back();   // neither engine came up
+        else if (window.THREE.REVISION === ENGINE_NEW) n.setAttribute("type", "lp/engine-off");   // r187 brings its own loader
+        // (else r128 ran after all -- the first tag was prepared before this observer was asked: its own loader follows)
+      }
+    }
+  });
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
 <script src="three.min.js"></script>
 <script src="js/nozoom.js"></script>
 <script src="GLTFLoader.js"></script>
 <script src="js/tune.js"></script>
+<script src="js/look.js"></script>
+<script src="js/lookdusk.js"></script>
+<script src="js/lookdusksolids.js"></script>
 <script src="js/terrain.js"></script>
 <script src="js/art.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/lookmat.js"></script>
 <script src="js/sky.js"></script>
 <script src="js/ambient.js"></script>
 <script src="js/landing.js"></script>
@@ -1859,10 +2025,12 @@
 <script src="js/scenery.js"></script>
 <script src="js/citydata.js"></script>
 <script src="js/city.js"></script>
+<script src="js/lookcity.js"></script>
 <script src="js/traffic.js"></script>
 <script src="js/landmarks.js"></script>
 <script src="js/audio.js"></script>
   <script src="js/engines.js"></script>
+  <script src="js/voice.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/explosion.js"></script>
 <script src="js/toyfinish.js"></script>
@@ -1924,6 +2092,7 @@
 <script src="js/dad_apollo.js"></script>
 <script src="js/dad_hudson.js"></script>
 <script src="js/dad_x1.js"></script>
+<script src="js/perf.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

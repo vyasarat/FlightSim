@@ -1599,9 +1599,11 @@ function ldBoatStart() {
 // ===========================================================================================
 // Which vehicles can start in London: the ones that fly from a runway, (v198) the cars and (v199)
 // the speedboat -- on the Thames. (The yacht stays in California: its lock and garage are there.)
+// (v253) The one table says so: vehicles.js VEHICLE_PLACES (London only while it stands; a car's, with its road).
 function ldCanStart(vp) {
   vp = vp || state.vp;
-  return !!vp && !vp.rocket && !vp.shuttle && !vp.monster && !vp.bigBoat && !vp.sledRide && !vp.crane && (!vp.car || !!ldn.roads.airport);   // (v235: the shuttle's pad is in America)
+  const key = vp === state.vp ? state.vehicleKey : Object.keys(TUNE.vehicles).find(k => TUNE.vehicles[k] === vp);
+  return !!vp && !!key && TUNE.vehicles[key] === vp && vehPlaces(key).includes("ldn");
 }
 function ldStart() {
   spawnForTakeoff(ldn.airportIdx, 0);
@@ -1625,8 +1627,12 @@ function ldGlobeSlot() { return innerHeight <= innerWidth ? "topRow" : state.vp 
 function ldGlobeOpen() {
   if (!ldGlobeShows()) return;
   releaseThrottle();
+  // (v253) his vehicle's places only (vehicles.js VEHICLE_PLACES), as the place screen shows them: the speedboat's
+  // New York card was California's marina again
+  const own = vehPlaces();
   for (const c of document.querySelectorAll(".cityCard")) {
     const k = c.dataset.city, at = k === "ny" ? 0 : k === "ca" ? 1 : k === "ldn" ? ldn.airportIdx : -1;
+    if (k !== "back") c.classList.toggle("hiddenS", !own.includes(k));
     c.classList.toggle("sel", at === state.originIdx);
   }
   el.screenGlobe.classList.remove("hiddenS");
@@ -1634,13 +1640,10 @@ function ldGlobeOpen() {
 function ldGlobePick(city) {
   el.screenGlobe.classList.add("hiddenS");
   if (city === "back") return;
-  try {
-    if (city === "ldn") localStorage.setItem("lp.start", "ldn");
-    else { localStorage.removeItem("lp.start"); localStorage.setItem("lp.dir", city === "ca" ? "1" : "0"); }
-  } catch (err) {}
-  if (city === "ldn") ldStart();
-  else spawnForTakeoff(city === "ca" ? 1 : 0, city === "ca" ? 1 : 0);
+  if (!vehPlaces().includes(city)) return;   // (v253) never his: no start (its card is hidden)
+  placeStart(city);                          // (v253) the place card's own store and spawn (vehicles.js)
   flags.globeStarts = (flags.globeStarts || 0) + 1;
+  if (typeof voCard === "function") voCard("place", city);   // (v255) the city's name, said over the start (voice.js)
 }
 function ldGlobeWire() {
   el.globeBtn = document.getElementById("globeBtn");

@@ -5,6 +5,7 @@ cockpit/index.html
 cockpit/js/
 cockpit/three.min.js
 cockpit/GLTFLoader.js
+cockpit/three187.js
 cockpit/manifest.json
 cockpit/icons/
 cockpit/models/

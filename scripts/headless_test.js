@@ -13,12 +13,21 @@ const { spawn } = require("child_process");
 const path = require("path");
 const http = require("http");
 const { chromium } = require("playwright-core");
+// (2026-12-13) one browser job at a time: the test lock (scripts/testlock.js), held for the whole run; the shards
+// it spawns run under it (LP_TESTLOCK). A job already holding it waits here, saying so, up to 20 min.
+require("./testlock.js").acquire("headless_test " + process.argv.slice(2).join(" "));
 
 const ROOT = path.resolve(__dirname, "..");            // repo root: both builds are reachable
 const SHOTS = path.resolve(__dirname, "..", "qa-screenshots");
 // (v177) sharded: with no HARNESS_SHARD this process is the orchestrator and runs
 // HARNESS_SHARDS copies of itself (harness_shards.js); a shard serves on 8177 + k
 const SHARDING = require("./harness_shards.js");
+// (v261) UPDATE_VISUAL writes the picture baseline and makes NO check (visual_checks.js): in a whole run that is eight
+// pictures passed unseen. It is for the narrow run only -- UPDATE_VISUAL=1 node scripts/run_module.js visual_checks.
+if (process.env.UPDATE_VISUAL) {
+  console.error("HARNESS ERROR: UPDATE_VISUAL is set. The whole harness never writes the picture baseline (it would pass the pictures without looking): unset it, or run UPDATE_VISUAL=1 node scripts/run_module.js visual_checks");
+  process.exit(2);
+}
 // (SPEED, C3) six by default: on the same subset, alternated (4, 6, 6, 4), 17.5 / 15.1 / 14.4 / 17.2 min, the same
 // 230 checks passed every time, no boot retried or timed out (evidence/speed/c3-*.txt). HARNESS_SHARDS=4 is the old run.
 const SHARDS = Math.max(1, Math.floor(+(process.env.HARNESS_SHARDS || 6)));
@@ -52,9 +61,10 @@ let harnessTick = () => {};
 // it and the module it came from, and a module's own wall time is kept, so the
 // end of the run says where the time went (and writes evidence/harness-times.json).
 const T0 = Date.now(), modTimes = [];
+const PAGE_ALIVE = "__LP_ALIVE", PAGE_ALIVE_MS = 30000;   // (v267) a page still simulating frames says so (bootPage)
 const modKey = (name, opts) => name.replace("./", "") + (opts && opts.airport ? " (airport)" : "");
 let expectedMods = null;     // every module after the inline checks, for the orchestrator to prove each ran once
-let curMod = null, lastAt = T0;
+let curMod = null, lastAt = T0, modStartAt = null, inlineStartAt = null;   // (modStartAt: when curMod began, for the watchdog's ceiling)
 function check(name, ok, extra) {
   const now = Date.now();
   results.push({ name, ok, mod: curMod, s: (now - lastAt) / 1000 });
@@ -63,7 +73,9 @@ function check(name, ok, extra) {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`);
 }
 // (v235) a module's HEARTBEAT: a long stretch of work between two checks (one noisy flight, one airport's sweep) says
-// it is alive, so the stall watchdog below -- 20 minutes without a check is a hang -- reads it as progress, not a hang.
+// it is alive, so the stall watchdog below -- STALL_MIN minutes with no sign of life is a hang -- reads it as progress.
+// (v261: so does every page call that comes back, newPageOnce; and a module is stopped at MODULE_CEILING_MIN whatever
+// it says -- harness_shards.js stallVerdict holds both numbers and the rule.)
 // It feeds the watchdog and prints one `BEAT  ` line; it is not a check (the count reads PASS/FAIL lines only) and
 // moves no check's clock. Every module is handed it as `beat` (run_module.js hands the same).
 function beat(label) {
@@ -132,13 +144,20 @@ const harnessMain = async () => {
   startServer();
   await new Promise(r => setTimeout(r, 500));
   await waitForServer(URL);
-  // the stall watchdog: no check for 20 minutes is a hang, not a slow module
-  let lastCheckAt = Date.now();
-  harnessTick = () => { lastCheckAt = Date.now(); };
+  // the stall watchdog (harness_shards.js stallVerdict: STALL_MIN with no sign of life -- a check, a BEAT, a page call
+  // that came back -- is a hang; a module past MODULE_CEILING_MIN is stopped though it still shows them)
+  let lastSignAt = Date.now();
+  harnessTick = () => { lastSignAt = Date.now(); };
+  // (v267) A MACHINE ASLEEP IS NOT A HANG: the watchdog asks once a minute, so a gap of minutes between two of its own
+  // asks means the whole machine was suspended (v267's first full run: the Mac slept 84 minutes on a flat battery,
+  // and on waking every shard read 84 minutes of silence and stopped). The gap is taken off the silence and the ceiling.
+  let lastAskAt = Date.now();
   const watchdog = setInterval(() => {
-    if (Date.now() - lastCheckAt < 20 * 60 * 1000) return;
-    const last = results.length ? results[results.length - 1].name.slice(0, 120) : "(none)";
-    console.error(`HARNESS STALLED: no check for 20 minutes; the last was: ${last}`);
+    { const n = Date.now(), gap = n - lastAskAt - 60 * 1000; lastAskAt = n;
+      if (gap > 2 * 60 * 1000) { lastSignAt += gap; if (modStartAt != null) modStartAt += gap; if (inlineStartAt != null) inlineStartAt += gap; console.log(`INFO  the machine was suspended for ${(gap / 60000).toFixed(1)} min: not counted as silence`); } }
+    const line = SHARDING.stallVerdict({ now: Date.now(), lastSignAt, mod: curMod, modStartAt, inlineStartAt, lastCheck: results.length ? results[results.length - 1].name.slice(0, 120) : null });
+    if (!line) return;
+    console.error(line);
     harnessTimes();
     console.log(`\n${results.filter(r => r.ok).length}/${results.length} checks passed (STALLED -- incomplete)`);
     killAll();
@@ -202,7 +221,7 @@ const harnessMain = async () => {
     if (!browsers[gl] || !browsers[gl].isConnected()) browsers[gl] = await launchBrowser(gl);
     browser = browsers[gl];
     const before = new Set(liveCtxs), t = Date.now(), n0 = results.length;
-    curMod = key;
+    curMod = key; modStartAt = t;
     opts = { ...opts, beat };
     if (process.env.HARNESS_TRACE) console.log(`TRACE ${key} at ${((t - T0) / 1000).toFixed(0)} s`);
     lastAt = t;
@@ -236,7 +255,7 @@ const harnessMain = async () => {
       }
       browser = browsers.swiftshader;
       modTimes.push({ mod: curMod, s: (Date.now() - t) / 1000, checks: results.length - n0, at: (t - T0) / 1000 });
-      curMod = null; lastAt = Date.now();
+      curMod = null; modStartAt = null; lastAt = Date.now();
     }
   }
   // Booting a page is retried: a load that times out restarts the server (if it
@@ -273,17 +292,36 @@ const harnessMain = async () => {
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", e => errors.push("pageerror: " + e.message));
-    page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
+    page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); else if (m.text() === PAGE_ALIVE) harnessTick(); });
+    // (v267) A PAGE STILL SIMULATING IS ALIVE. v266's nightly, the first with the dusk on, lost four of its six shards to
+    // the 20-minute watchdog in the MIDDLE of one page call each (event_pool's twenty events and five acts flown in one
+    // evaluate: 4 minutes alone, past 20 under six workers with every frame dearer at the dusk) -- and their queues
+    // fell to the last shard, which ran out the night's 300 minutes. So a frame simulated (a rAF frame the harness pumps,
+    // or a direct __lp.update) says, at most once every PAGE_ALIVE_MS of the page's own clock, that it is alive: a
+    // console line the harness reads as a sign of life. A page stuck in a loop that simulates nothing still stalls, and
+    // one that simulates for ever is still stopped at its module's ceiling. Nothing the game sees changes (the line is
+    // console.debug, no page error; the wrapper calls the same function with the same arguments).
     await page.addInitScript(`
       window.__rafQueue = [];
       window.__simTime = 0;
-      window.requestAnimationFrame = cb => { __rafQueue.push(cb); return __rafQueue.length; };
+      (() => { let last = Date.now();
+        window.__lpAlive = () => { const n = Date.now(); if (n - last > ${PAGE_ALIVE_MS}) { last = n; console.debug(${JSON.stringify(PAGE_ALIVE)}); } };
+      })();
+      window.requestAnimationFrame = cb => { __rafQueue.push(t => { __lpAlive(); return cb(t); }); return __rafQueue.length; };
     `);
     await gotoSafe(page);
     await page.waitForFunction(() => !!window.__lp, null, { timeout: 30000 });
     // the atlas and the two city GLBs arrive after load (art.js, city.js)
     await page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 30000 });
-    await page.evaluate(() => window.__lp.api.skipScreens());
+    await page.evaluate(() => {
+      const L = window.__lp, up = L.update;
+      L.update = function (...a) { __lpAlive(); return up.apply(this, a); };
+      L.api.skipScreens();
+    });
+    // (v261) a call into the page that CAME BACK is a sign of life for the stall watchdog: a sweep that is slow but
+    // working (hundreds of slabs, each a page call) is not a hang. A page that never answers still is.
+    const ev = page.evaluate.bind(page);
+    page.evaluate = async (...a) => { const r = await ev(...a); harnessTick(); return r; };
     return { ctx, page, errors };
   }
 
@@ -312,7 +350,7 @@ const harnessMain = async () => {
   }
 
   // (v177) the inline checks are shard 0's, in their order, one page reused as before
-  inlinePhase = true;
+  inlinePhase = true; inlineStartAt = Date.now();   // (the watchdog's INLINE_CEILING_MIN counts from here)
   // (SPEED) HARNESS_ONLY=a_checks,b_checks[,inline]: those modules (and the inline checks only if named) -- a subset
   // for MEASURING (the shard count, C3), weakening by definition (harness_shards.js SWITCHES): never a shipping run
   const ONLY = process.env.HARNESS_ONLY ? new Set(process.env.HARNESS_ONLY.split(",").map(x => x.trim()).filter(Boolean)) : null;
@@ -1925,22 +1963,36 @@ const harnessMain = async () => {
 
     await fresh();
     // sky button: rain brings precipitation + rain loop, night lights the windows, sun clears it
+    // (v267, EDITED: the dusk is the game since v266) the moods run where he is -- New York, at dusk -- and again in
+    // California's day: rain, snow and night each show in both, and sun brings back THAT PLACE's light (New York's
+    // dusk, its windows lit as the look lights them; California's day, its windows dark). v266's nightly failed the
+    // old pin (sun: windows dark) at New York, where the dusk keeps them lit.
     const sky = await page.evaluate(() => {
       const L = window.__lp, st = L.state;
-      const out = {};
+      const out = { noBtn: !document.getElementById("skyBtn") };
       const tap = () => { st.sky = (st.sky + 1) % 4; };   // the moods stay in code (no button any more)
       const settle = () => { for (let i = 0; i < 60 * 5; i++) L.update(1 / 60); };
-      out.noBtn = !document.getElementById("skyBtn");
-      st.sky = 0; settle();
-      tap(); settle(); out.rain = { mode: st.sky, precip: L.precip.visible, rainF: +st.rainF.toFixed(2), fogFar: Math.round(window.__lp.state.rainF > 0.9 ? 950 : -1) };
-      tap(); settle(); out.snow = { mode: st.sky, precip: L.precip.visible, snowF: +st.snowF.toFixed(2) };
-      tap(); settle(); out.night = { mode: st.sky, windows: L.windowInst.visible, nightF: +st.nightF.toFixed(2), stars: +window.__lp.state.nightF.toFixed(2) };
-      tap(); settle(); out.sun = { mode: st.sky, precip: L.precip.visible, windows: L.windowInst.visible };
+      const placeF = () => (typeof lookDuskF === "function" && LOOK.isNew) ? lookDuskF() : 0;   // the place's own light (0: day)
+      const cycle = () => {
+        const o = {};
+        st.sky = 0; settle(); o.place = +placeF().toFixed(2); o.z = Math.round(st.z);
+        tap(); settle(); o.rain = { mode: st.sky, precip: L.precip.visible, rainF: +st.rainF.toFixed(2) };
+        tap(); settle(); o.snow = { mode: st.sky, precip: L.precip.visible, snowF: +st.snowF.toFixed(2) };
+        tap(); settle(); o.night = { mode: st.sky, windows: L.windowInst.visible, nightF: +st.nightF.toFixed(2) };
+        tap(); settle(); settle(); o.sun = { mode: st.sky, precip: L.precip.visible, windows: L.windowInst.visible, nightF: +st.nightF.toFixed(2) };   // (back from night the light eases: 10 s, where it is within a hundredth of the place)
+        return o;
+      };
+      out.here = cycle();                                   // where the fresh page puts him: New York
+      L.api.spawnAt(1, 0); L.api.skipScreens();             // California's airfield
+      out.ca = cycle();
       return out;
     });
-    check("sky moods (code only, no button): sun -> rain (drops) -> snow (flakes) -> night (windows lit) -> sun",
-      sky.rain.mode === 1 && sky.rain.precip && sky.rain.rainF > 0.9 && sky.snow.mode === 2 && sky.snow.precip && sky.snow.snowF > 0.9 &&
-      sky.night.mode === 3 && sky.night.windows && sky.night.nightF > 0.9 && sky.sun.mode === 0 && !sky.sun.precip && !sky.sun.windows && sky.noBtn,
+    const moodsOk = o => o.rain.mode === 1 && o.rain.precip && o.rain.rainF > 0.9 && o.snow.mode === 2 && o.snow.precip && o.snow.snowF > 0.9 &&
+      o.night.mode === 3 && o.night.windows && o.night.nightF > 0.9 && o.sun.mode === 0 && !o.sun.precip &&
+      Math.abs(o.sun.nightF - o.place) < 0.02 && o.sun.windows === (o.place > 0.05);
+    // (v271) his game is ?look=old's again (the parent, 2026-12-17): New York is day, as at v265; under ?look=new the dusk's own checks (dusk_checks) hold its light
+    check("sky moods (code only, no button): sun -> rain (drops) -> snow (flakes) -> night (windows lit) -> sun, in New York and in California -- and sun brings back that place's own light (in his game both are day again since v271: the windows dark)",
+      sky.noBtn && moodsOk(sky.here) && moodsOk(sky.ca) && sky.ca.place === 0 && sky.ca.sun.windows === false && sky.here.place === 0 && sky.here.sun.windows === false,
       JSON.stringify(sky));
 
     // buzz the airport: low over the apron opens the hangar doors
@@ -2249,68 +2301,9 @@ const harnessMain = async () => {
   }
 
   // ---------- T-V visual regression (perceptual hashes of fixed scenes) ----------
-  {
-    const fs = require("fs");
-    const baselinePath = path.resolve(__dirname, "visual_baseline.json");
-    const update = !!process.env.UPDATE_VISUAL;
-    let baseline = {};
-    try { const raw = JSON.parse(fs.readFileSync(baselinePath, "utf8")); baseline = raw.hashes || raw; } catch (e) {}
-    const { page } = await newPage(1180, 820);
-    await page.evaluate(() => {
-      // Ring pulses and heat shimmer read this clock directly. Freeze them to
-      // the simulated frame time so machine load cannot change visual hashes.
-      performance.now = () => window.__simTime;
-      window.__lp.api.skipScreens(); for (const t of window.__lp.traffic) t.mesh.visible = false;
-    });
-    const scenes = {
-      "runway-ny-cockpit": () => { window.__lp.api.placeOnRunway(); window.__lp.api.setView(false); },
-      "chase-canyon": () => { const T = window.__lp.TUNE; window.__lp.api.setView(true); const st = window.__lp.state; st.phase = "AIRBORNE"; st.x = 0; st.z = -3800 * (T.routeLength / 12000) + 420; st.y = T.waterLevel + 140; st.heading = 0; st.pitch = 0; st.bank = 0; st.speed = 0; },
-      "approach-rings": () => { const T = window.__lp.TUNE; window.__lp.api.setView(false); window.__lp.api.teleportAirborne(700, 0, 3 + 700 * T.glideSlope, 0); window.__lp.state.speed = 0; },
-      "ny-skyline-chase": () => { const T = window.__lp.TUNE; window.__lp.api.setView(true); const st = window.__lp.state; st.phase = "AIRBORNE"; st.x = 0; st.z = T.routeLength / 2 - 1900; st.y = 160; st.heading = 0; st.pitch = 0; st.bank = 0; st.speed = 0; },
-      "night-skyline": () => { const L = window.__lp, T = L.TUNE, st = L.state; st.sky = 3; L.api.setView(true); st.phase = "AIRBORNE"; st.x = -60; st.z = T.routeLength / 2 - 1650; st.y = 90; st.heading = 0; st.pitch = -4; st.bank = 0; st.speed = 0; for (let i = 0; i < 60 * 8; i++) L.update(1 / 60); },
-      "rocket-pad": () => { const L = window.__lp, st = L.state; st.sky = 0; L.api.setVehicle("rocket"); L.api.placeOnRunway(); L.api.setView(true); for (let i = 0; i < 60 * 8; i++) L.update(1 / 60); },
-      "space-capsule": () => { const L = window.__lp, st = L.state, m = L.BODIES[0]; L.api.setView(true); st.phase = "AIRBORNE"; L.rk.stage = 3; L.rk.fuel = [0, 0, Infinity]; if (L.vehicleModel) rocketApplyStages(L.vehicleModel); st.x = m.x; st.y = m.y - m.r - 260; st.z = m.z + 120; st.pitch = 70; st.heading = 0; st.speed = 0; L.rk.vx = L.rk.vy = L.rk.vz = 0; for (let i = 0; i < 60 * 6; i++) L.update(1 / 60); L.rk.vx = L.rk.vy = L.rk.vz = 0; },
-      "ca-airport-chase": () => { const L = window.__lp, T = L.TUNE, st = L.state; L.api.setVehicle("prop"); st.sky = 0; L.api.setView(true); st.phase = "AIRBORNE"; const ap = L.AIRPORTS[1]; st.x = -120; st.z = ap.cz + 620; st.y = ap.elev + 95; st.heading = 0; st.pitch = -22; st.bank = 0; st.speed = 0; for (let i = 0; i < 60 * 6; i++) L.update(1 / 60); },
-    };
-    const got = {};
-    for (const [name, setup] of Object.entries(scenes)) {
-      got[name] = await page.evaluate(async (src) => {
-        const L = window.__lp;
-        L.noRender = true;
-        (new Function(src))();
-        // let the chase camera finish its lerp and scenery stream in before hashing
-        for (let i = 0; i < 150; i++) { const q = window.__rafQueue.splice(0); if (q.length) q[q.length - 1](window.__simTime += 1000 / 60); }
-        L.noRender = false;
-        const q = window.__rafQueue.splice(0); if (q.length) q[q.length - 1](window.__simTime += 1000 / 60);
-        const gl = document.getElementById("gl");
-        const c = document.createElement("canvas"); c.width = 96; c.height = 54;
-        const cx = c.getContext("2d");
-        cx.drawImage(gl, 0, 0, 96, 54);
-        const d = cx.getImageData(0, 0, 96, 54).data;
-        const out = [];
-        for (let i = 0; i < d.length; i += 4) out.push(Math.round((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11)));
-        return out;
-      }, "(" + setup.toString() + ")()");
-      await page.screenshot({ path: path.join(SHOTS, `visual-${name}.png`) });
-    }
-    if (update) {
-      const meta = { rev: require("child_process").execSync("git rev-parse --short HEAD", { cwd: path.resolve(__dirname, "..") }).toString().trim(), date: new Date().toISOString().slice(0, 10), size: "96x54", scenes: Object.keys(got) };
-      fs.writeFileSync(baselinePath, "{\n  \"meta\": " + JSON.stringify(meta) + ",\n  \"hashes\": {\n" + Object.entries(got).map(([k, v]) => "    " + JSON.stringify(k) + ": " + JSON.stringify(v)).join(",\n") + "\n  }\n}\n");
-      console.log("INFO  visual: baseline written to scripts/visual_baseline.json");
-    } else {
-      for (const [name, hash] of Object.entries(got)) {
-        const ref = baseline[name];
-        if (!ref) { check(`visual: ${name} has a baseline`, false, "no baseline: run with UPDATE_VISUAL=1"); continue; }
-        const mean0 = hash.reduce((a, b) => a + b, 0) / hash.length;
-        const sd = Math.sqrt(hash.reduce((a, b) => a + (b - mean0) * (b - mean0), 0) / hash.length);
-        let sum = 0, blank = sd < 8;   // a real scene has contrast; a lost context or bare sky does not
-        for (let i = 0; i < hash.length; i++) sum += Math.abs(hash[i] - ref[i]);
-        const mean = sum / hash.length;
-        check(`visual: ${name} matches baseline`, mean < 6 && !blank, `mean |diff| ${mean.toFixed(1)}/255${blank ? " BLANK FRAME" : ""}`);
-      }
-    }
-    await page.close();
-  }
+  // (v261) its own module now (scripts/visual_checks.js: the look files' fast tier runs it too), still run HERE, inline,
+  // in its old place and order: the same page, the same check names, the same baseline
+  await runModule("./visual_checks", { newPage, check, shots: SHOTS });
 
   // ---------- T-K rocket: staging, booster landing, Moon and Mars ----------
   {
@@ -2557,7 +2550,15 @@ const harnessMain = async () => {
       out.strobed = seen.size >= 2 && !seen.has(c0) || seen.size >= 3;
       out.nightLight = L.vehicleModel.userData.plumeLight.intensity > 1;
       L.api.setThrottle(false);
+      // (v267, EDITED: the dusk is the game since v266) by the place's own light: New York's pad is in the dusk (its
+      // plume lights the pad, as a real launch at dusk does), California's is in the day (it does not)
       st.sky = 0; L.api.placeOnRunway(); for (let i = 0; i < 60 * 4; i++) L.update(1 / 60);
+      L.api.setThrottle(true); for (let i = 0; i < 60 * 1.2; i++) L.update(1 / 60);
+      out.duskPlace = +((typeof lookDuskF === "function" && LOOK.isNew) ? lookDuskF() : 0).toFixed(2);
+      out.duskLight = +L.vehicleModel.userData.plumeLight.intensity.toFixed(2);
+      L.api.setThrottle(false);
+      L.api.spawnAt(1, 0); L.api.skipScreens(); for (let i = 0; i < 60 * 4; i++) L.update(1 / 60);
+      out.dayPlace = +((typeof lookDuskF === "function" && LOOK.isNew) ? lookDuskF() : 0).toFixed(2);
       L.api.setThrottle(true); for (let i = 0; i < 60 * 1.2; i++) L.update(1 / 60);
       out.dayLight = L.vehicleModel.userData.plumeLight.intensity;
       // keep climbing, drop the booster, and it booms on its way down
@@ -2575,8 +2576,8 @@ const harnessMain = async () => {
       L.api.setView(true);
       return out;
     });
-    check("rocket: launch flourishes -- shockwave at T-0, sonic booms as the booster comes down, pad lights strobe through the count, the plume lights the pad only at night, reentry view leans to the horizon",
-      fx.shockwaves > 0 && fx.booms > 0 && fx.strobed && fx.nightLight && fx.dayLight === 0 && fx.reentry > 0.5 && fx.lookY < 0.6, JSON.stringify(fx));
+    check("rocket: launch flourishes -- shockwave at T-0, sonic booms as the booster comes down, pad lights strobe through the count, the plume lights the pad only at night (v271: his game is day again, so neither New York's pad nor California's is lit by day), reentry view leans to the horizon",
+      fx.shockwaves > 0 && fx.booms > 0 && fx.strobed && fx.nightLight && fx.duskPlace === 0 && fx.duskLight === 0 && fx.dayPlace === 0 && fx.dayLight === 0 && fx.reentry > 0.5 && fx.lookY < 0.6, JSON.stringify(fx));
 
     await freshR();
     const sea = await page.evaluate(() => {
@@ -5448,7 +5449,19 @@ const harnessMain = async () => {
       L.car.screenArt.drawPlay(P); out.loops = px() === zero;
       // a tap that is NOT on the screen is not eaten
       out.missTap = carScreenTap(2, 2) === false;
-      out.tapStopped = carScreenTap(sx, sy) && !L.car.screenPlaying;
+      // (v267, EDITED) the second tap is where the screen IS on the frame he taps: the car is still rolling (27 m/s),
+      // and the old pin tapped where it was 50 frames before, against a camera last placed then (noRender leaves the
+      // camera's matrix where the last draw put it). It passed by a few pixels' luck in the day and missed at the dusk
+      // (v266's nightly). Now: one frame drawn the way the game draws it, the screen found on it, and the tap made
+      // through the canvas's own pointerdown (input.js), as his finger makes it.
+      { L.noRender = false; const q = window.__rafQueue.splice(0); if (q.length) q[q.length - 1](window.__simTime += 1000 / 60); L.noRender = true; }
+      const p2 = new THREE.Vector3().setFromMatrixPosition(sc.matrixWorld).project(L.camera);
+      const sx2 = (p2.x * 0.5 + 0.5) * window.innerWidth, sy2 = (-p2.y * 0.5 + 0.5) * window.innerHeight;
+      const cvEl = L.renderer.domElement;
+      cvEl.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 31, clientX: sx2, clientY: sy2 }));
+      cvEl.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true, pointerId: 31, clientX: sx2, clientY: sy2 }));
+      out.tapStopped = !L.car.screenPlaying;
+      out.tap2At = [Math.round(sx2), Math.round(sy2)];
       // and none of it works from outside the car
       L.api.setView(true);
       for (let i = 0; i < 5; i++) L.update(1 / 60);
@@ -6153,7 +6166,7 @@ const harnessMain = async () => {
   }
 
   }
-  inlinePhase = false;
+  inlinePhase = false; inlineStartAt = null;
   // (with SHARD 0 of 1, SHARDS === 1: the serial run, everything in its old order)
 
   // Every module after the inline checks, in order. Serial (HARNESS_SHARDS=1) they run in this order;
@@ -6205,7 +6218,19 @@ const harnessMain = async () => {
     ["./shuttle_rescue_checks", { newPage, check }],  // v242: its fourth mission, rescue the tumbling satellite (RS1-RS17)
     ["./shuttle_ride_checks", { newPage, check }],  // v243: its fifth mission, the free jetpack ride (JR1-JR19)
     ["./shuttle_big_checks", { newPage, check, beat }],  // v244: the big flight -- three acts strung with steering legs, one final payoff (BG1-BG11)
+    ["./touch_reach_checks", { newPage, check, beat }],  // v244: everything he must touch on the screen and clear, every step of every act (TR1-TR3)
+    ["./drag_shape_checks", { newPage, check, beat }],   // v252: every drag-a-thing-into-its-shape step -- the thing and its shape seen, the shape the thing's own outline at its size and turn (DS1-DS4)
     ["./shuttle_sat_checks", { newPage, check, beat }], // v239: the satellite rebuilt long -- the kit, the ten steps, the ladder, the house, the touch law, the sight
+    ["./lookmat_checks", { newPage, check, beat }],     // v259: the look's materials, shadow and water behind ?look=new -- the film curve, the environment and his vehicle's standard materials, the one shadow on him, the sea by the game's clock, no draw call more, each off switch, nothing without the param (LM1-LM11)
+    ["./look_checks", { newPage, check, beat }],        // v248: the art slice behind ?look=new, step 1 -- no log depth, near/far per phase, the far sky's own pass, no z-fighting, nothing without the param (LK1-LK5)
+    ["./lookcity_checks", { newPage, check, beat }],    // v258: New York's new look behind ?look=new -- the model loads, every type has windows and a roof, solids and his car's readability as without it, nothing without the param (LC1-LC9)
+    ["./dusk_checks", { newPage, check, beat }],        // v263: New York at dusk behind ?look=new -- the signals never culled (lenses and lit disc drawn from the seat), the cull hides nothing between frames, every shape the dusk added is solid or listed, the bench's hook (DK1-DK4)
+    ["./bench_checks", { newPage, check, beat }],       // v246: the parent's measuring page, ?bench=1 -- every setting run and really applied, the bars, nothing of it without the param (BN1-BN4)
+    ["./perf_game_checks", { newPage, check, beat }],   // v263: the merged draws in the game's own hands -- the drops are drawn, the helicopter's and the Mars drone's picks answer the same
+    ["./perf_checks", { newPage, check, beat }],        // v263: the frame's cheap wins (perf.js) -- the frame with them on is the frame with them off, pixel for pixel, at the bench's path and five places; the draw counts pinned; the lazy matrices exact; a disturbed batch gone before the draw; the solids the same
+    ["./voice_checks", { newPage, check, beat }],       // v245: Mission Control's voice on the satellite act -- the order, no overlap, the cheers, the hint before the ghost, the 3-2-1, the celebration, the picker, the duck, the other acts silent (VO0-VO11)
+    ["./picker_tap_checks", { newPage, check }],      // v270: every tap on the picker answered at once, cold and warm; a vehicle chosen while loading starts once ready
+    ["./picker_checks", { newPage, check }],          // v253: the picker's place screen is honest -- every vehicle's cards are its surveyed places; one place skips it; the relaunch
     ["./shuttle_picker_checks", { newPage, check }],  // v238: the shuttle's mission screen -- a card per mission, the tap rule, the relaunch; A1-A8
     // v144: the rocket sled, ridden -- portrait, a full ride in each camera view
     ["./sledride_checks", { newPage, check }],

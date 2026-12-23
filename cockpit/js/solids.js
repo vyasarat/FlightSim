@@ -134,6 +134,29 @@ function forEachSolid(cb, x, z, reach) {
   }
 }
 
+// (v263) The same walk for SEVERAL points at once (the crash warning asks at five points along his path, every frame:
+// five walks of ten thousand records were the biggest thing in the frame besides drawing). Every record of the flat
+// lists is handed over once; a region is walked if ANY of the points is within `reach` of it, and `solidNearMask` says
+// for which of the points (bit i) forEachSolid(cb, xs[i], zs[i], reach) would have walked it: the caller asks a point
+// of a record only where its bit is set, so the answer is the one the separate walks gave. At most 30 points.
+let solidNearMask = 0;
+function forEachSolidNear(cb, xs, zs, n, reach) {
+  const m = reach || 0;
+  solidNearMask = n >= 31 ? -1 : (1 << n) - 1;
+  for (const b of buildingBoxes) cb(b);
+  for (const b of staticSolids) cb(b);
+  for (const arr of streamedSolids.values()) for (const b of arr) cb(b);
+  for (const b of trainSolids) cb(b);
+  for (const b of surfSolids) cb(b);
+  for (const R of solidRegions) {
+    let mask = 0;
+    for (let i = 0; i < n; i++) if (!(xs[i] < R.x0 - m || xs[i] > R.x1 + m || zs[i] < R.z0 - m || zs[i] > R.z1 + m)) mask |= 1 << i;
+    if (!mask) continue;
+    solidNearMask = mask;
+    for (const b of R.list) cb(b);
+  }
+}
+
 // The kind of a record that predates kinds (a streamed town building, a train
 // car): building unless it says otherwise.
 function solidKind(b) { return b.kind || (b.car !== undefined ? "parked" : "building"); }
@@ -300,6 +323,11 @@ function solidQuery(x, y, z, r, cls, baseY, skip, flat) {
   let hit = null;
   forEachSolid(b => {
     if (hit) return;
+    // (v263) solidTest's own first question, asked first: of ten thousand records all but a few are nowhere near, and
+    // each used to be asked its class and whether it is hidden before its box. The same answer: the tests below it
+    // change nothing, and solidTest would have said null.
+    const rr = b.pad ? Math.max(0.3, r + b.pad) : r, ex = b.hw + rr, ez = b.hd + rr;   // (solidTest's own radius: a record's pad)
+    if (!(x > b.x - ex && x < b.x + ex && z > b.z - ez && z < b.z + ez)) return;
     if (!solidBlocks(b, cls)) return;
     if (isSolidHidden(b)) return;
     if (skip && skip(b)) return;
@@ -325,13 +353,14 @@ function solidCol(x, z, yLo, yHi, r, cls, skip) {
   let hit = null;
   forEachSolid(b => {
     if (hit) return;
+    // (v263) the box first (it was the fifth question; the four before it change nothing): the same answer
+    const rr = b.pad ? Math.max(0.3, r + b.pad) : r;
+    const ex = b.hw + rr, ez = b.hd + rr;
+    if (!(x > b.x - ex && x < b.x + ex && z > b.z - ez && z < b.z + ez)) return;
     if (!solidBlocks(b, cls)) return;
     if (isSolidHidden(b)) return;
     if (skip && skip(b)) return;
     if (b.y1 < yLo || b.y0 > yHi) return;
-    const rr = b.pad ? Math.max(0.3, r + b.pad) : r;
-    const ex = b.hw + rr, ez = b.hd + rr;
-    if (!(x > b.x - ex && x < b.x + ex && z > b.z - ez && z < b.z + ez)) return;
     let t = null;
     if (b.o3 || b.cap || b.ramp) {
       // sample the exact shape up the column

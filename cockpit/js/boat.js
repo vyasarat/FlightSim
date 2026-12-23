@@ -377,14 +377,15 @@ function boatWake(dt, fx, fz) {
   const back = 7 + boat.plane * 4;
   const rx = -fz, rz = fx;
   const spread = BT.wakeSpread[0] + boat.plane * BT.wakeSpread[1];
+  const puff = lookMatWants("water") ? TUNE.lookMat.water.puff : 1;   // (v259) the wake is drawn on the sea itself (lookmat.js): the puffs smaller, or none
   // SPRAY FALLS BACK, IT DOES NOT CLIMB. This used to rise at up to 7.2 m/s for
   // a second and a half -- ten metres of white ball, straight up through the
   // chase camera's sightline, which sits 22 m astern and 8 m up. Between that
   // and the rooster tail it read as an engine on fire rather than as water.
   // Kept low and short it is still plainly a wake and it is under the shot.
-  for (const s of [-1, 1]) {
+  if (puff > 0) for (const s of [-1, 1]) {
     wakePuff(state.x - fx * back + rx * s * spread, boatSeaY() + 0.4, state.z - fz * back + rz * s * spread,
-      0xf2f4f7, BT.wakeSize[0] + boat.plane * BT.wakeSize[1],
+      0xf2f4f7, (BT.wakeSize[0] + boat.plane * BT.wakeSize[1]) * puff,
       BT.wakeRise[0] + boat.plane * BT.wakeRise[1], BT.wakeLife[0] + boat.plane * BT.wakeLife[1]);
   }
   // The rooster tail that used to live here is GONE -- see TUNE.boat's plume
@@ -599,7 +600,7 @@ function boatCamera(dt) {
   const fx = -Math.sin(state.heading), fz = -Math.cos(state.heading);
   if (state.viewChase) {
     camDesired.set(state.x - fx * BT.camChase[0], state.y + BT.camChase[1], state.z - fz * BT.camChase[0]);
-    camera.position.lerp(camDesired, Math.min(1, BT.camLag * dt));
+    if (camSpawnCut) camera.position.copy(camDesired); else camera.position.lerp(camDesired, Math.min(1, BT.camLag * dt));   // (v253) a spawn is a cut
     lookV.set(state.x + fx * 22, state.y + 1.4, state.z + fz * 22);
     camera.lookAt(lookV);
     camera.rotateZ(-state.bank * DEG * 0.35);

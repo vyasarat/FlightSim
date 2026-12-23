@@ -26,6 +26,12 @@ const READS_PIXELS = {
   shuttle_dock_checks: "readPixels: the shapes on the rack judged by the frame drawn (DA30, v240 r3)",
   race_track_checks: "readPixels: the track's surfaces judged by pixel",
   toyworld_checks: "readPixels: the rainbow trail's visible pixels",
+  lookcity_checks: "readPixels: his car and the signals judged by the frame drawn, with the look and without (v258)",
+  lookmat_checks: "readPixels: his vehicle, the ring, the signals and the sea judged by the frame drawn, two frames compared pixel for pixel (v259)",
+  visual_checks: "the eight scenes' pixels (the canvas drawn to a 96x54 hash) against visual_baseline.json, which is SwiftShader's (v261: lifted out of the inline phase, which was always SwiftShader)",
+  dusk_checks: "readPixels: the signals' lenses and lit disc, a clone of a culled mesh, judged by the frame drawn (v263)",
+  perf_checks: "readPixels: the frame with perf.js's wins on and off, compared pixel for pixel (v263)",
+  look_checks: "readPixels: z-fighting counted in the frame drawn twice, the sky and planets judged drawn by pixel (v248)",
 };
 const MS_INFO_ONLY = {
   lights_police_checks: "the chase perf ms is an INFO line; the check judges draw calls",
@@ -79,6 +85,7 @@ function chromeKids() {
 }
 let launching = Promise.resolve();
 async function launchTracked(chromium, opts) {
+  require("./testlock.js").acquire();   // (2026-12-13) one browser job at a time: the test lock (the entry point took it already)
   // one launch at a time, so "the new child" is this launch's
   const run = launching.then(async () => {
     const before = chromeKids(), b = await chromium.launch(opts), after = chromeKids();
@@ -118,6 +125,7 @@ if (require.main === module && process.argv.includes("--selftest")) {
   const r = selftest(); for (const c of r) console.log(`${c.ok ? "ok  " : "BAD "} ${c.label}`); process.exit(r.every(c => c.ok) ? 0 : 1);
 } else if (require.main === module) (async () => {
   const { chromium } = require("playwright-core");
+  require("./testlock.js").acquire("harness_gl renderer probe");
   for (const mode of ["swiftshader", "metal"]) {
     const b = await chromium.launch({ executablePath: process.env.CHROME_HEADLESS_SHELL, args: glArgs(mode) });
     const p = await b.newPage();

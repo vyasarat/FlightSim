@@ -9,8 +9,9 @@ const FIXED = new Set(["LONDON-2", "LONDON-3"]);
 //             over the raised leaf, and the tall ship sailed through it); once he lifts off and goes,
 //             it opens for her as ever -- she is held, never for good
 //   LONDON-3  a relaunch that restored London: carrying on (a tap on the lit vehicle card) keeps him in
-//             London -- it went through the direction screen, which offers only New York and
-//             California; a vehicle that cannot start in London still gets the direction screen
+//             London -- it went through the direction screen, which offered only New York and
+//             California. (v253) It is the place screen now, Big Ben lit; a vehicle that cannot start in
+//             London (a rocket) gets the place screen with America's cards only
 // Alone: node scripts/run_module.js audit_london_checks
 // ---------------------------------------------------------------------------
 module.exports = async function londonAuditChecks({ newPage, check: report }) {
@@ -195,7 +196,8 @@ module.exports = async function londonAuditChecks({ newPage, check: report }) {
       // carry on: the lit vehicle card, then whatever screen comes up, its first card (all he could do there)
       const carryOn = (v) => {
         const taps = [tap(document.querySelector(`.vehCard[data-v="${v}"]`))];
-        for (const s of ["screenDir", "screenDest"]) if (vis(s)) taps.push(tap(document.querySelector(`#${s} .card`)));
+        // (v253) the place screen: carrying on is the LIT card (his place), else its first shown
+        for (const s of ["screenDir", "screenDest"]) if (vis(s)) { const shown = [...document.querySelectorAll(`#${s} .card`)].filter(c => !c.classList.contains("hiddenS")); taps.push(tap(shown.find(c => c.classList.contains("sel")) || shown[0])); }
         return taps;
       };
       const ap = L.AIRPORTS[2];
@@ -219,8 +221,8 @@ module.exports = async function londonAuditChecks({ newPage, check: report }) {
       out.midSession = { startedIn, menuTap, picker, taps, origin: st.originIdx, inLondon: L.ldNear(st.x, st.z) && Math.abs(st.z - ap.cz) < 3000,
                          screens: ["screenVehicle", "screenDir", "screenDest"].filter(vis), vehicle: st.vehicleKey };
       // (v215) started in London but not IN London now -- out over the sea, or landed in New York with his
-      // start still London (it moves only after the celebration): a card gets the direction screen, as
-      // before v215, and never puts him back in London
+      // start still London (it moves only after the celebration): a card gets the place screen (v253; the
+      // direction screen before), and never puts him back in London
       out.away = {};
       for (const where of ["sea", "newYork"]) {
         L.api.skipScreens(); L.api.setVehicle("prop"); L.ldStart(); for (let i = 0; i < 5; i++) L.update(1 / 60);
@@ -234,11 +236,11 @@ module.exports = async function londonAuditChecks({ newPage, check: report }) {
                             movedM: Math.round(Math.hypot(st.x - before.x, st.z - before.z)) };
         L.api.skipScreens();
       }
-      // a vehicle that cannot start in London, picked there: the direction screen as ever (America)
+      // a vehicle that cannot start in London, picked there: the place screen with America's cards only (v253)
       localStorage.setItem("lp.vehicle", "prop"); localStorage.setItem("lp.dir", "0"); localStorage.setItem("lp.start", "ldn");
       L.lpRestoreChoice(); for (let i = 0; i < 6; i++) L.update(1 / 60);
       const rt = tap(document.querySelector('.vehCard[data-v="rocket"]'));
-      out.rocket = { tapped: rt, dirScreen: vis("screenDir") };
+      out.rocket = { tapped: rt, dirScreen: vis("screenDir"), cards: [...document.querySelectorAll("#screenDir .dirCard")].filter(c => !c.classList.contains("hiddenS")).map(c => c.dataset.place) };
       if (vis("screenDir")) tap(document.querySelector("#screenDir .card"));
       out.rocket.origin = st.originIdx;
       L.api.skipScreens(); localStorage.clear();
@@ -247,12 +249,12 @@ module.exports = async function londonAuditChecks({ newPage, check: report }) {
     });
     const kept = (o) => o.restored.origin === 2 && o.restored.picker && o.restored.lit && o.origin === 2 && o.inLondon && o.start === "ldn" && o.screens.length === 0;
     const m = r.midSession;
-    check(`LONDON-3: a relaunch that restored London, carried on by a tap on the lit vehicle card, keeps him in London -- the plane, a car, the helicopter and the speedboat (on the water); mid-session, the menu then a card keeps him there too; a rocket gets the direction screen${way === "portrait" ? " -- portrait 768x1024" : ""}`,
+    check(`LONDON-3: a relaunch that restored London, carried on by a tap on the lit vehicle card, keeps him in London -- the plane, a car, the helicopter and the speedboat (on the water); mid-session, the menu then a card keeps him there too; a rocket gets the place screen, America's cards only${way === "portrait" ? " -- portrait 768x1024" : ""}`,
       kept(r.prop) && kept(r.car) && kept(r.helicopter) && kept(r.speedboat) && r.speedboat.onWater === true &&
       m.startedIn === 2 && m.picker && m.origin === 2 && m.inLondon && m.vehicle === "car" && m.screens.length === 0 &&
-      r.rocket.dirScreen && r.rocket.origin !== 2, r);
+      r.rocket.dirScreen && r.rocket.cards.length >= 1 && !r.rocket.cards.includes("ldn") && r.rocket.origin !== 2, r);
     const away = (o) => o.before.origin === 2 && o.dirScreen && !o.inLondon && o.movedM < 50;
-    check(`LONDON-3: started in London but no longer there -- out over the sea, or landed in New York -- a card from the menu gets the direction screen and never puts him back in London${way === "portrait" ? " -- portrait 768x1024" : ""}`,
+    check(`LONDON-3: started in London but no longer there -- out over the sea, or landed in New York -- a card from the menu gets the place screen and never puts him back in London${way === "portrait" ? " -- portrait 768x1024" : ""}`,
       away(r.away.sea) && away(r.away.newYork), r.away);
     check(`London audit (relaunch page, ${way}): no page errors`, errors.length === 0, errors.slice(0, 3));
     await ctx.close();

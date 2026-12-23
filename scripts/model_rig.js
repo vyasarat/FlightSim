@@ -55,6 +55,7 @@ if (process.env.RIG_CLOSE) VIEWS.splice(0, VIEWS.length, ["tailClose", 0, 6, 1])
     });
   }).listen(PORT);
 
+  require("./testlock.js").acquire("model_rig");
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_HEADLESS_SHELL,
     args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--disable-dev-shm-usage"],

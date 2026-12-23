@@ -470,8 +470,18 @@ async function install(cfg) {
     if (hornNodes) out.push({ v: "horn", level: hornNodes.on ? L.TUNE.car.horn.gain : 0, age: age("horn"), owner: "horn" });
     const e = engState();
     if (e.up) out.push({ v: "engine:" + e.key, level: e.out > 0.01 ? e.idle + e.high : 0, age: age("engine"), owner: "engine", key: e.key });
+    // (v245) Mission Control's voice (voice.js): a line speaking is a voice up; written by voFrame every frame it runs
+    if (typeof vo !== "undefined" && vo.cur) out.push({ v: "voice:" + vo.cur.id, level: L.TUNE.voice.gain, age: 0, owner: "voice" });
     return out;
   }
+  // (v245) the voice is his only in the act he is flying (v247: any of the five): in the shuttle, the act not left by the
+  // house, not behind the cards, not in pieces (voice.js voQuiet) -- or (v247) a mission's name, said at its card's tap:
+  // in the shuttle, not behind the cards, not in pieces (voice.js voNameQuiet) -- or (v255) a picker card's line, said at
+  // its tap: anywhere, behind the cards too, but not in pieces (voice.js voPickQuiet) -- or (v269) the planes' tower: in
+  // a plane, not behind the cards, not in pieces, not in dad mode (voice.js voTowerQuiet)
+  const voiceMine = () => vo.cur && vo.cur.kind === "tower" ? vehKind() === "plane" && !menuOpen() && !st.exploding && !dadActive() :
+    vo.cur && vo.cur.kind === "pick" ? !st.exploding : vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
+    (vo.cur && vo.cur.kind === "name" ? true : !!sh.m && typeof VO_ACTS !== "undefined" && !!VO_ACTS[sh.m.key] && !sh.m.skipped && sh.m.step !== "home");
   function strayTones() {
     const bad = [];
     for (const x of voices()) {
@@ -482,6 +492,7 @@ async function install(cfg) {
       else if (x.owner === "rocket*") mine = !!(state.vp && (state.vp.rocket || state.vp.shuttle));   // (v235: the shuttle's roar is the rocket's voice)
       else if (x.owner === "horn") mine = carHornCan();
       else if (x.owner === "engine") mine = engKeyFor() === x.key;
+      else if (x.owner === "voice") mine = voiceMine();
       else if (x.owner) mine = owns(x.owner);
       else mine = false;
       const held = x.age > HOLD;
@@ -872,9 +883,9 @@ async function install(cfg) {
     // (v241) the telescope: step 5, the astronaut on the plate carried part way to the door; its payoff, the picture sharpening
     shuttleTelWalk() { SETUP.shuttleOrbit("telescope"); step(10); shmTelStage(5); step(30); const m = sh.m; m.carU = 0.45; shmTelRoute(m.carU, m.tip); step(2); },
     // (v242) the rescue: step 6, plug 0 carried half way to its socket; the boost ending, the flame held through and climbing
-    shuttleResPlug() { SETUP.shuttleOrbit("rescue"); step(10); shmResStage(SHI.plugs + 1); step(30); const m = sh.m; m.plP[0].lerp(shmResPlugSockApp(0, new THREE.Vector3()), 0.5); step(2); },
+    shuttleResPlug() { SETUP.shuttleOrbit("rescue"); step(10); shmResStage(SHI.plugs + 1); step(30); const m = sh.m; m.plP[0].lerp(shmResSatL(m, shmResPlugInL(0, new THREE.Vector3()), new THREE.Vector3()), 0.5); step(2); },
     // (v243) the ride: step 7, the first tool carried half way to the toolbox; the sunrise, the sun part way up
-    shuttleJetTool() { SETUP.shuttleOrbit("jetride"); step(10); shmJetStage(SHJI.tools + 1); step(30); const m = sh.m; m.tlP[0].lerp(shmJetSockApp(new THREE.Vector3()), 0.5); step(2); },
+    shuttleJetTool() { SETUP.shuttleOrbit("jetride"); step(10); shmJetStage(SHJI.tools + 1); step(30); const m = sh.m; m.tlP[0].lerp(shmJetSlot(0, new THREE.Vector3()), 0.5); step(2); },
     shuttleJetSun() { SETUP.shuttleOrbit("jetride"); step(10); shmJetStage(SHJ_STEPS.length); step(30); sh.m.k.rows[SHJI.sunrise].end(sh.m); sh.m.sunT = 0; for (let i = 0; i < 60 * 2; i++) L.update(1 / 60); },
     shuttleResFire() { SETUP.shuttleOrbit("rescue"); step(10); shmResStage(SHR_STEPS.length, "boost"); step(30); sh.m.fire = 1; for (let i = 0; i < 60 * 4 && !(sh.m.climbT > 0.8); i++) L.update(1 / 60); },
     shuttleTelPic() { SETUP.shuttleOrbit("telescope"); step(10); shmTelStage(10); step(30); sh.m.rel = 1; for (let i = 0; i < 60 * 4 && !(sh.m.picT > 0.5); i++) L.update(1 / 60); },
@@ -1028,7 +1039,7 @@ async function install(cfg) {
   function pickCard(key) {
     tap(document.querySelector(`.vehCard[data-v="${key}"]`));
     pickMission();
-    if (onScreen("screenDir")) press(document.querySelector('.dirCard[data-d="0"]'));
+    if (onScreen("screenDir")) press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)')));
     if (onScreen("screenDest")) press(document.querySelector(".destCard"));
   }
   // he carries on from the cards: the lit vehicle, the direction he had, the lit destination
@@ -1036,7 +1047,7 @@ async function install(cfg) {
     const card = document.querySelector(".vehCard.sel") || document.querySelector(`.vehCard[data-v="${state.vehicleKey}"]`);
     if (onScreen("screenVehicle")) tap(card);
     pickMission();
-    if (onScreen("screenDir")) press(document.querySelector(`.dirCard[data-d="${dir === "1" ? 1 : 0}"]`));
+    if (onScreen("screenDir")) press((document.querySelector(`.dirCard[data-d="${dir === "1" ? 1 : 0}"]:not(.hiddenS)`) || document.querySelector(".dirCard.sel:not(.hiddenS)") || document.querySelector(".dirCard:not(.hiddenS)")));
     if (onScreen("screenDest")) press(document.querySelector(".destCard.sel") || document.querySelector(".destCard"));
     step(SETTLE);
     return !menuOpen();
@@ -1155,7 +1166,7 @@ async function install(cfg) {
       tap(document.querySelector(`.vehCard[data-v="${row.card}"]`));
       // (v238) the shuttle: its mission's card -- the dock rows the dock's -- after the tap rule's frames
       if (onScreen("screenMission")) { step(TUNE.shuttle.mission.picker.freshFrames + 1); press(document.querySelector(`#screenMission .missionCard[data-m="${/^shuttleDock/.test(mode) ? "dock" : /^shuttleTel/.test(mode) ? "telescope" : /^shuttleRes/.test(mode) ? "rescue" : /^shuttleJet/.test(mode) ? "jetride" : "satellite"}"]`)); }
-      if (onScreen("screenDir")) press(document.querySelector('.dirCard[data-d="0"]'));
+      if (onScreen("screenDir")) press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)')));
       if (onScreen("screenDest")) press(document.querySelector(`.destCard[data-dest="${row.dest || "moon"}"]`));
       step(10);
       if (row.city === "ldn") { press(el.globeBtn); press(document.querySelector('.cityCard[data-city="ldn"]')); step(10); }
@@ -1176,10 +1187,14 @@ async function install(cfg) {
       if (state.vehicleKey !== saved["lp.vehicle"]) why.push("vehicle not restored");
       // (v238) the shuttle has no direction: its mission is what is restored, and its start is the pad's airport
       const shut = !!(TUNE.vehicles[saved["lp.vehicle"]] && TUNE.vehicles[saved["lp.vehicle"]].shuttle);
-      if (!shut && String(state.dirIdx) !== saved["lp.dir"] && saved["lp.start"] !== "ldn") why.push("direction not restored");
+      // (v253 review) a one-place vehicle writes no place memory (its card is a skip): it is restored at its one place,
+      // whatever an earlier card left in lp.dir
+      const one = !shut && typeof vehPlaces === "function" && vehPlaces(saved["lp.vehicle"]).length === 1 ? vehPlaces(saved["lp.vehicle"])[0] : null;
+      if (one && state.originIdx !== PLACES[one].at) why.push("its one place not restored");
+      if (!shut && !one && String(state.dirIdx) !== saved["lp.dir"] && saved["lp.start"] !== "ldn") why.push("direction not restored");
       if (shut && (shm.chosen !== saved["lp.mission"] || state.originIdx !== shmPadAirport())) why.push("mission not restored");
       if (saved["lp.dest"] && state.dest !== saved["lp.dest"]) why.push("destination not restored");
-      if (saved["lp.start"] === "ldn" && state.originIdx !== ldn.airportIdx) why.push("London not restored");
+      if (!one && saved["lp.start"] === "ldn" && state.originIdx !== ldn.airportIdx) why.push("London not restored");   // (a one-place vehicle: its own place, above)
       if (!((L.flags.repositioned || 0) > r0)) why.push("no fresh start");
       if (!onScreen("screenVehicle")) why.push("not on the vehicles");
       step(SETTLE);
@@ -1219,6 +1234,8 @@ async function install(cfg) {
     carBuildCabin(); car.cabin.visible = true; out.cabin = has(modelProblems(), "cabin left standing"); carHideCabin();
     // T: the horn sounding in a plane (not his: carHornCan)
     setCarHorn(true); out.horn = has(strayTones(), "horn"); setCarHorn(false);
+    // T: (v245) Mission Control speaking in a plane (a line planted, read, taken away before any frame runs)
+    vo.cur = { id: "lmProbe", kind: "open", step: -1 }; out.voice = has(strayTones(), "voice:lmProbe"); vo.cur = null;
     // B: the two null-when buttons up where their modules would hide them
     el.magnetBtn.classList.remove("hidden"); out.magnet = has(strayButtons(), "magnetBtn"); el.magnetBtn.classList.add("hidden");
     st.exploding = true; el.ejectBtn.classList.remove("hidden"); out.ejectBtn = has(strayButtons(), "ejectBtn"); st.exploding = false; step(1);   // up in pieces
@@ -1338,7 +1355,7 @@ function bodyLeaveInPage(arg) {
       press(el.menuBtn); const opened = onScreen("screenVehicle");
       step(30); tap(document.querySelector(`.vehCard[data-v="${to}"]`));
       step(30); const card = Object.assign(snap(), { dirUp: onScreen("screenDir") });
-      press(document.querySelector('.dirCard[data-d="0"]'));
+      press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)')));
       if (onScreen("screenDest")) press(document.querySelector(".destCard.sel") || document.querySelector(".destCard"));
       return { opened, card, away: snap(), up: ["screenVehicle", "screenDir", "screenDest", "screenMission"].filter(onScreen) };
     },
@@ -1379,7 +1396,7 @@ function bodyLeaveInPage(arg) {
       const before = putOn(where);
       press(el.menuBtn); step(30); tap(document.querySelector('.vehCard[data-v="rocket"]')); step(30);
       const card = snap();
-      press(document.querySelector('.dirCard[data-d="0"]'));
+      press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)')));
       if (onScreen("screenDest")) press(document.querySelector(".destCard.sel") || document.querySelector(".destCard"));
       step(60);
       const pad = rocketPad(0), dPad = Math.hypot(st.x - pad.x, st.z - pad.z);
@@ -1439,7 +1456,7 @@ function missionLeaveInPage(row) {
     step(30);
     press(el.menuBtn); step(2);
     out.proof.vehicles = onScreen("screenVehicle") && !onScreen("screenMission");
-    tap(document.querySelector('.vehCard[data-v="prop"]')); step(2); press(document.querySelector('.dirCard[data-d="0"]')); step(60);
+    tap(document.querySelector('.vehCard[data-v="prop"]')); step(2); press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)'))); step(60);
     out.proof.now = { key: state.vehicleKey, kind: vehKind(), menu: L.menuOpen() };
     out.after = LM.measure(true);
     out.pieces = pieces(null);
@@ -1467,6 +1484,58 @@ function missionLeaveInPage(row) {
     out.after = LM.measure(true);
     out.pieces = key === "big" ? pieces(sh.m ? sh.m.key : null).filter(p => !p.startsWith("big.")) : pieces(key);
   }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// (v245) MISSION CONTROL'S VOICE, EVERY WAY OUT OF AN ACT MID-LINE (the voice row; v247: every act). In the act, a line
+// speaking (voice.js vo.cur), then he leaves by `exit`: the house; the menu (the picker's cards up); a bang (in pieces);
+// a vehicle switch (applyVehicle and a fresh start, the matrix's own switch); another mission's card (the menu, the
+// shuttle's card, `other`'s). The frame after, the act's line is cut (its log entry says so, its audio stopped within the
+// cut's fade or never started) and the engine's duck is back to 1 -- but for the other card's own NAME (v247), said at
+// its tap and nothing else; for the next 4 s nothing else speaks (in pieces: every frame of them), and the matrix's own
+// probes (window.__lm.measure: the voice is in the tone probe) read nothing left that is not his.
+function voiceLeaveInPage([exit, key, other]) {
+  const L = window.__lp, st = L.state, LM = window.__lm, H = window.__satH;
+  const out = { exit, key, proof: {} };
+  H.toOrbit({ chase: false, key });
+  for (let i = 0; i < 60 * 3 && !vo.cur; i++) L.update(1 / 60);
+  out.proof.speaking = vo.cur ? vo.cur.id : null;
+  out.proof.act = sh.m ? sh.m.key + ":" + sh.m.step : null;
+  out.proof.file = vo.cur ? vo.cur.file : null;
+  const e = vo.cur && vo.cur.e, n0 = vo.seq;
+  if (exit === "house") H.press(el.skipBtn);
+  else if (exit === "menu") H.press(el.menuBtn);
+  else if (exit === "bang") shBang(st.x, st.y, st.z);
+  else if (exit === "switch") { L.api.setVehicle("prop"); L.api.spawnAt(0, 0); H.shut(); }
+  else if (exit === "mission") {
+    H.press(el.menuBtn); L.update(1 / 60);
+    const card = document.querySelector('.vehCard[data-v="shuttle"]'); card.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 7 })); card.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true, pointerId: 7 }));
+    for (let i = 0; i < TUNE.shuttle.mission.picker.freshFrames + 1; i++) L.update(1 / 60);
+    out.proof.screen = !el.screenMission.classList.contains("hiddenS");
+    H.press(document.querySelector(`#screenMission .missionCard[data-m="${other}"]`));
+  }
+  const nAt = vo.seq;
+  L.update(1 / 60);
+  const now = audioCtx ? audioCtx.currentTime : 0;
+  out.after1 = { cur: vo.cur ? vo.cur.id : null, cut: !!e && e.cut !== null, why: e ? e.why : null, stopOk: !!e && e.stop <= Math.max(now, e.at) + TUNE.voice.cutFade + 1e-3, duck: [engBus.vduck, audioVoDuck], menu: L.menuOpen(), exploding: !!st.exploding, key: state.vehicleKey };
+  let speak = 0, pieces = 0;
+  const reads = [];
+  for (let i = 0; i < 60 * 4; i++) {
+    L.update(1 / 60);
+    if (vo.cur) speak++;
+    if (exit === "bang" && st.exploding) { pieces++; if (vo.cur) speak += 1000; }
+    if (i % 60 === 30) reads.push(LM.measure(false));
+  }
+  out.speak = speak; out.pieces = pieces; out.started = vo.seq - n0;
+  // (v247) what was said from the frame he left: the other card's name, if he left by it, and nothing else
+  out.said = vo.log.filter(q => q.n >= n0).map(q => ({ id: q.id, kind: q.kind, n: q.n, cut: q.cut, why: q.why, at: q.n - nAt }));
+  // (v255) the shuttle's card says its own name ("Space shuttle!") and the mission card's name cuts it: both his
+  if (exit === "mission") { const nm = out.said.filter(q => q.kind === "name"), pk = out.said.filter(q => q.kind === "pick"); out.nameFrames = speak; out.speak = 0;
+    out.started = out.said.filter(q => q.kind !== "name" && q.kind !== "pick").length + Math.max(0, nm.length - 1) + Math.max(0, pk.length - 1); }
+  out.left = reads.flatMap(r => r.tone.map(x => x.id)).filter(id => /^voice:/.test(id));
+  out.at = { act: sh.m ? sh.m.key + ":" + sh.m.step : null, kind: vehKind(), menu: L.menuOpen(), chosen: shm.chosen, phase: sh.phase };
+  H.shut(); L.api.clearStick();
   return out;
 }
 
@@ -1529,7 +1598,7 @@ async function chaseMenuInPage() {
       // (v225, Q-28) opened and parked MEASURED on the press, as menuBehind does, never handed in as literals
       const f0 = frameCount, opened = onScreen("screenVehicle"), parked = vehParked(), behind = series(60 * 4), writes = writesSince(f0);
       tap(document.querySelector('.vehCard[data-v="car"]')); step(10);
-      press(document.querySelector('.dirCard[data-d="0"]'));
+      press((document.querySelector('.dirCard[data-d="0"]:not(.hiddenS)') || document.querySelector('.dirCard.sel:not(.hiddenS)') || document.querySelector('.dirCard:not(.hiddenS)')));
       const after = series(60 * 2);
       out.menu = { before, opened, parked, behind, writes, after, ended: (flags.policeEnded || 0) - e0, up: ["screenVehicle", "screenDir", "screenDest", "screenMission"].filter(onScreen) };
     }
@@ -1855,9 +1924,9 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
     await page.evaluate(install, CFG);
     const st = await page.evaluate(() => window.__lm.selfTest());
     contract = await page.evaluate(() => window.__lm.contract());
-    check("leave: the probes see a leftover put there by hand, every arm -- a tone held, a tone written but not his, a siren with no police, the horn in a plane; a numeral nothing counts, one counted and frozen; a button out of its state, one buttons.js never declared, the magnet and eject buttons where their modules hide them; his model hidden, the car's cabin left standing; a card screen left up for the next start, and a fresh start that did not take (the toy track left on) -- on a live audio context, from a clean start that reads clean",
+    check("leave: the probes see a leftover put there by hand, every arm -- a tone held, a tone written but not his, a siren with no police, the horn in a plane, Mission Control speaking in a plane (v245); a numeral nothing counts, one counted and frozen; a button out of its state, one buttons.js never declared, the magnet and eject buttons where their modules hide them; his model hidden, the car's cabin left standing; a card screen left up for the next start, and a fresh start that did not take (the toy track left on) -- on a live audio context, from a clean start that reads clean",
       st.audio === "running" && st.clean && st.toneHeld && st.toneNotHis && st.toneSourceGone && st.numeral && st.numeralFrozen &&
-      st.button && st.undeclared && st.model && st.cabin && st.horn && st.magnet && st.ejectBtn && st.notFresh && st.screenLeft && st.cleanAfter, st);
+      st.button && st.undeclared && st.model && st.cabin && st.horn && st.voice && st.magnet && st.ejectBtn && st.notFresh && st.screenLeft && st.cleanAfter, st);
     await ctx.close().catch(() => {});
   }
 
@@ -1921,6 +1990,47 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
     check("leave the mission screen (v244): a flight from the big flight's card -- to orbit, the flight on and its first act under way, nothing of the other acts drawn, nothing left sounding, counting or shown",
       (() => { const r = by["flight:big"]; return clean(r) && r.proof.opened && r.proof.started && r.proof.flew && r.proof.big; })(),
       JSON.stringify((() => { const r = by["flight:big"] || {}; return { proof: r.proof, after: r.after && left(r.after), pieces: r.pieces, threw: r.threw }; })()));
+  }
+
+  // ---- 0g. (v245; v247 every act) the voice row: Mission Control speaking in each act, every way out of it mid-line
+  {
+    const { page, ctx } = await newPage(PORTRAIT[0], PORTRAIT[1]);
+    const audio = (await page.evaluate(install, CFG)).audio;
+    await require("./shuttle_sat_checks.js").satSetup(page);
+    await page.waitForFunction(() => { window.__lp.api.setVehicle("shuttle"); return modelState.shuttleOrbiter === "ready" && modelState.shuttleStack === "ready"; }, null, { timeout: 90000, polling: 250 }).catch(() => {});
+    const acts = ["satellite", "dock", "telescope", "rescue", "jetride"], exits = ["house", "menu", "bang", "switch", "mission"], res = [];
+    for (const key of acts) {
+      for (const x of exits) {
+        // (his card chosen, a frame in the shuttle: the act's lines decoded, as voice.js decodes them -- one act at a time)
+        await page.evaluate((k) => { window.__lp.api.setVehicle("shuttle"); shmChoose(k); window.__lp.update(1 / 60); }, key);
+        await page.waitForFunction((k) => typeof voReady === "function" && vo.actKey === k && voReady(), key, { timeout: 30000, polling: 100 }).catch(() => {});
+        res.push(await page.evaluate(voiceLeaveInPage, [x, key, key === "satellite" ? "dock" : "satellite"]).catch(e => ({ exit: x, key, threw: String(e).slice(0, 300) })));
+        await page.evaluate(() => { window.__lp.api.setVehicle("prop"); window.__lp.api.spawnAt(0, 0); window.__satH.shut(); });
+      }
+    }
+    const duck = await page.evaluate(() => TUNE.voice.duck);
+    const bad = [];
+    for (const r of res) {
+      const tag = r.key + "/" + r.exit, other = r.key === "satellite" ? "dock" : "satellite";
+      if (r.threw) { bad.push(`${tag}: threw ${r.threw}`); continue; }
+      if (!r.proof.speaking || r.proof.act.split(":")[0] !== r.key || !(r.proof.file || "").startsWith({ satellite: "sat", dock: "dock", telescope: "telescope", rescue: "rescue", jetride: "jetride" }[r.key] + "/")) { bad.push(`${tag}: not speaking in the act first (${JSON.stringify(r.proof)})`); continue; }
+      const named = r.exit === "mission";
+      if (!r.after1.cut || !r.after1.stopOk) bad.push(`${tag}: the frame after, ${JSON.stringify(r.after1)}`);
+      if (named ? r.after1.cur !== "name:" + other : r.after1.cur !== null) bad.push(`${tag}: the frame after, speaking ${r.after1.cur}`);
+      if (named ? !(Math.abs(r.after1.duck[0] - duck) < 1e-9 && Math.abs(r.after1.duck[1] - duck) < 1e-9) : (r.after1.duck[0] !== 1 || r.after1.duck[1] !== 1)) bad.push(`${tag}: the engine's duck ${r.after1.duck}`);
+      if (r.speak || r.started) bad.push(`${tag}: spoke after (${r.speak} frames, ${r.started} lines: ${JSON.stringify(r.said)})`);
+      // (v255) the shuttle card's own line first, cut by the mission card's name; the name whole
+      if (named && !(r.said.length === 2 && r.said[0].id === "pick:shuttle" && r.said[0].why === "name" && r.said[1].id === "name:" + other && r.said[1].cut === null && r.nameFrames > 30)) bad.push(`${tag}: the cards' lines ${JSON.stringify(r.said)}`);
+      if (r.left.length) bad.push(`${tag}: the matrix's probe reads ${r.left}`);
+      if (r.exit === "menu" && !r.after1.menu) bad.push(`${tag}: the cards did not come up`);
+      if (r.exit === "bang" && !(r.pieces > 30)) bad.push(`${tag}: ${r.pieces} frames in pieces`);
+      if (r.exit === "switch" && r.after1.key !== "prop") bad.push(`${tag}: in the ${r.after1.key}`);
+      if (named && (!r.proof.screen || r.at.chosen !== other || r.at.kind !== "shuttle" || r.at.menu || r.at.act !== null)) bad.push(`${tag}: ${JSON.stringify({ screen: r.proof.screen, at: r.at })}`);   // (the other card: a new flight, on the pad)
+      if (r.exit === "house" && r.at.act !== r.key + ":home") bad.push(`${tag}: ${r.at.act}`);
+    }
+    check("leave the voice (v245; v247 every act, the voice row): Mission Control speaking in each of the five acts, and he leaves mid-line by the house, the menu, a bang, a vehicle switch and another mission's card -- each time the act's line is cut the next frame (faded within cutFade, or never started), the engine's duck back (but under the other card's own name, said at its tap, whole, and nothing else -- v255: the shuttle card's own line before it, cut by it), nothing else spoken for 4 s after (nor in pieces), the matrix's tone probe reading no voice that is not his",
+      audio === "running" && res.length === acts.length * exits.length && bad.length === 0, { audio, bad, res: res.map(r => ({ key: r.key, exit: r.exit, proof: r.proof, after1: r.after1, speak: r.speak, started: r.started, said: r.said, at: r.at })) });
+    await ctx.close().catch(() => {});
   }
 
   // ---- 0d. (v222, Q-18) off a body, the body is gone: rk.onBody, and the bed is the new place's; on it, he stays

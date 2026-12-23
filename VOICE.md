@@ -9,29 +9,40 @@ he is doing or why. A spoken Mission Control tells each act as a little story.
 - One warm, clear, friendly voice, used everywhere.
 - Generated ONCE on this Mac at build time, with ElevenLabs.
   - The key is read from the `ELEVENLABS_API_KEY` environment variable only
-    (`scripts/voice_record.py`). It needs the text_to_speech and voices_read permissions. The DFS
-    project's key is scoped to transcription and has neither.
+    (`scripts/voice_record.py`). It needs the text_to_speech and voices_read permissions. The parent
+    added both to the DFS project's key on 2026-12-12, so a run sets the variable from that key
+    file, for that one command only.
   - The key is never in the repo, in the game or on the server.
 - Small audio files ship with the game, are listed in `sw.js` ASSETS, and are cached for offline.
 - **Playback:**
   - It never talks over itself: a new line waits for the last one, or cuts it cleanly.
   - The voice ducks the engine.
-  - Nothing plays behind the picker.
+  - Nothing plays behind the picker, but the picker's own lines (v255: a card's name, said at its tap).
   - It stops when he leaves; this is a row in the leaving matrix.
 - **The lines:**
   - Short sentences, real words, for a four-year-old.
   - Each step's line plays as the step starts.
   - A varied cheer plays when he does a step, never the same one twice in a row.
+    - (v252, the parent, after he played all five) the cheers are mostly SPECIFIC to what he just did ("Doors
+      open!", "Perfect catch!"), with a few general ones mixed in; never the same cheer twice in one mission; and
+      "Mission Control is so proud!" only once, at the very end, right before the celebration (see "The cheers" below).
   - If he stalls, a gentle spoken hint comes before the ghost hand.
 - **One act first, the satellite.** Ship it, then stop until the parent has watched him play.
+  - Done (v245). The parent watched him play it on 2026-12-12; the other four acts and the mission names
+    followed in v247, the same way (`cockpit/js/voice.js`, its table `VO_ACTS`, by each act's row keys).
+- **Memory** (v247, the iPad): only the chosen act's lines are decoded at a time, with the five names; choosing
+  another act or leaving the shuttle drops them. (v252) The act's lines include its own cheers, the general ones and
+  "so proud"; no other act's cheers are decoded.
 
 ## The satellite act's script (APPROVED by the parent, 2026-12-12, with their three changes)
 
 Pacing (the parent): each cheer lasts one to two seconds, and a short breath comes before the next
 step's line, so it never feels like non-stop talking.
 
-Voice: to be chosen by the parent from three recordings of the opening line (a warm woman, a warm man,
-a playful voice). Everything is recorded in the chosen voice.
+Voice: **Brian** (ElevenLabs premade, the warm man), chosen by the parent on 2026-12-12 from three
+recordings of the opening line. Every line of every act is recorded in it (`VOICE` in
+`scripts/voice_record.py`). The satellite act's 31 lines were recorded on 2026-12-12 with
+`voice_record.py --sat`: 794 KB in all, cheers 0.9-1.9 s, opening 9.7 s, celebration 9.2 s.
 
 **Opening**, as the act starts:
 - "Hello, pilot! This is Mission Control. Today we're taking a new satellite up to space. It will
@@ -54,15 +65,8 @@ a playful voice). Everything is recorded in the chosen voice.
 10. Booster: "Time to light its rocket and send it up high! Hold your finger on it, for three, two,
     one."
 
-**Cheers**, one per finished step, varied, never the same twice running:
-- "Great job!"
-- "You did it!"
-- "Perfect!"
-- "Well done, pilot!"
-- "Wow, nice flying!"
-- "That's it!"
-- "Brilliant!"
-- "Mission Control is so proud!"
+**Cheers**, one per finished step: v245-v250's eight shared cheers ("Great job!" ... "Mission Control is so proud!")
+were replaced in v252 by the cheers below (`### act cheers`), most of them the step's own.
 
 **Hints**, if he stalls, before the ghost hand:
 1. Doors: "Put your finger down anywhere, and hold it there."
@@ -82,4 +86,370 @@ a playful voice). Everything is recorded in the chosen voice.
 - "Lift off! Look at it go! Our satellite is in space. And look, it just sent us its very first
   picture of the Earth. You did that, pilot. Mission complete!"
 
-That is 32 lines in all, about 1,700 characters.
+That is 31 lines in all, about 1,700 characters.
+
+## The other four acts (the parent, 2026-12-12: "The voice works: he and his dad both like it.")
+
+The parent's brief: the same voice (Brian), the same tone and amount of talking as the satellite act. Each step gets one
+short line saying what is happening and WHY, with praise when he does it, and quiet while he works. The long acts (the
+rescue's 23 steps, the ride's 19) get one sentence a step, so the talking never runs on. The cheers were the satellite's
+eight, shared (v252: see "The cheers"). When he taps a mission's card, Mission Control says its name (`names`).
+
+These lines are recorded straight from this file. `scripts/voice_record.py --acts` reads every `- id: "text"` line under
+a `### act <key>` heading, so this list IS the script. Change a line here and record again.
+
+### act names
+- satellite: "Deliver the satellite!"
+- dock: "Dock with the space station!"
+- telescope: "Fix the space telescope!"
+- rescue: "Rescue the spinning satellite!"
+- jetride: "Jetpack ride!"
+
+## The picker (v255; the parent, 2026-12-13: "Add voice to the picker")
+
+The parent's brief: "When he taps a vehicle, a voice says its name ("Helicopter!", "Speedboat!", "Space shuttle!"). When
+he taps a place, it says the place ("New York!", "London!", "California!"). One or two words each, bright and quick, and
+it never delays the start: the game goes as fast as it does now and the voice plays over it. If he taps quickly through
+several, the newest one cuts off the last so they never pile up. Use the same voice as the mission names."
+
+- **Every card speaks.** Each vehicle card says its name; each place card says its place (the place screen's and the
+  globe's: New York, California, London); the rocket's destination cards say where it is going; the shuttle's mission
+  cards say the mission's name (`### act names`, as since v247). A vehicle with one place starts at once and says only
+  its own name.
+- **Plain words a four-year-old says**, no brand names; two cards that differ never say the same thing.
+- **Never in the way.** The start happens at the tap, the same frame as with no voice; the line plays over it, and keeps
+  playing behind the next screen and into the game.
+- **Ready before his first touch** (v256; the parent, 2026-12-13: "Don't leave the silent-first-tap risk to chance.
+  The picker names are tiny: download and decode all of them while the game is loading, before his first touch, so the
+  only thing waiting on the touch is permission to play. Keep them in the service worker's cache so later launches have
+  them instantly. If a name still isn't ready when he taps, play it as soon as it is, as long as he's still on the
+  picker, instead of dropping it after a second."). All 23 are fetched and decoded while the page loads, with no
+  touch, in a decoder of their own; the game's audio is still switched on by his first touch, as ever. They are in the
+  service worker's cache (`sw.js` `ASSETS`), asked for at exactly that URL.
+- **A name not ready at his tap** plays the frame it is, with no time limit, **while he is still on the picker** (any
+  of its screens up). Once he has left the picker (the game started) it is dropped: a name never arrives late over the
+  game. The one exception is his very first touch: a name already decoded, waiting only for the audio to be allowed to
+  play, is said over the start if that comes within `TUNE.voice.pickUnlock`. The page hidden drops whatever waits. One
+  waits at most: the newest. A decode that fails is tried once more, then left; nothing waits on it.
+- **The newest tap wins.** A tap stops whatever picker line or mission name is speaking (faded over `cutFade`) and says
+  its own. Nothing queues. A mission card's name cuts the shuttle card's line, and the act's opening still waits for
+  the name (v247).
+- The lines live in `cockpit/audio/voice/picker/` (`VO_PICK` in `cockpit/js/voice.js`), are decoded as the page
+  loads (they are small) and are kept for the session.
+
+### act picker
+- car: "Car!"
+- cybertruck: "Pickup truck!"
+- corvette: "Race car!"
+- monster: "Monster truck!"
+- sled: "Rocket sled!"
+- crane: "Big crane!"
+- speedboat: "Speedboat!"
+- yacht: "Big boat!"
+- prop: "Little plane!"
+- helicopter: "Helicopter!"
+- starship: "Silver rocket!"
+- rocket: "Rocket!"
+- heavy: "Big rocket!"
+- shuttle: "Space shuttle!"
+- airlinerDelta: "Delta!"
+- airlinerEmirates: "Emirates!"
+- fighter: "Fighter jet!"
+- ny: "New York!"
+- ca: "California!"
+- ldn: "London!"
+- moon: "The Moon!"
+- mars: "Mars!"
+- station: "Space station!"
+
+## The planes' tower (v269; the parent, 2026-12-13, QUEUE.md 1b)
+
+The parent's brief: "the planes' tower voice (Matilda): cleared for take-off, lined up to land, a touchdown cheer, a
+hello at a new city or airport, quiet while flying."
+
+- **Voice: Matilda** (ElevenLabs premade, `XrExE9yKIg1WjnnlVkGX`), a warm woman, the airport's tower talking to a
+  little pilot. Mission Control stays Brian. `scripts/voice_record.py --acts tower` records this section in her voice.
+- **The planes only**: the little plane, both jets and the fighter (`vehKind() === "plane"`; not the helicopter, the
+  rockets, the shuttle, dad's jet or a race).
+- **When she speaks**, and nowhere else:
+  - the take-off: as he starts the take-off roll (his finger down on the runway: TAXI to ROLL);
+  - lined up: as an approach to a runway begins (flight.js's approach latch rising), once an approach;
+  - the touchdown: the wheels on the runway (a landing, `flags.touchdown`);
+  - the hello: the first time this session he flies into range of an airport's city he was not at (the one he starts
+    from counts as been-to). Same frame as "lined up" (the skip button puts him on the approach): the hello wins.
+- **Quiet while flying** otherwise. Never a word on a bang (a crash cuts her and says nothing), in dad mode, behind the
+  picker, or with the page hidden. One line at a time: the newest of hers cuts the last (but "lined up" never cuts her hello: flying straight in,
+  the approach latches a few seconds after it, so it waits for the hello, up to `TUNE.voice.tower.helloHold`); a newer
+  card tap cuts hers.
+  She never talks over Brian: if a picker line or a mission name is speaking, her line waits up to
+  `TUNE.voice.tower.wait`, else is dropped. Nothing waits on her: the game never does.
+- A few of each, so it does not repeat: never the same one twice in a row (the voice's own stream).
+- The lines are decoded as the page loads, with the picker's (small), so the first take-off is never silent.
+
+### act tower
+- takeoff1: "Cleared for take-off!"
+- takeoff2: "All clear, pilot. Up you go!"
+- takeoff3: "Runway's clear. Off you go!"
+- landing1: "Lined up. Nice and steady!"
+- landing2: "There's the runway. Nice and gentle!"
+- landing3: "Right on the line. Lovely!"
+- touchdown1: "Lovely landing!"
+- touchdown2: "Touchdown! Well done, pilot!"
+- touchdown3: "What a smooth landing!"
+- hello_ny1: "Hello, pilot! Welcome to New York!"
+- hello_ny2: "Hello from New York!"
+- hello_ca1: "Hello, pilot! Welcome to California!"
+- hello_ca2: "Hello from California!"
+- hello_ldn1: "Hello, pilot! Welcome to London!"
+- hello_ldn2: "Hello from London!"
+
+## The cheers (v252; the parent, 2026-12-13: "Mission Control is so proud" came up too often)
+
+He played all five voiced missions and loved the voice; the one complaint was the same cheer again and again. So:
+
+- **Specific first.** Each step has its own cheer (or two), saying what he just did: "Doors open!", "Perfect catch!",
+  "In the bag!". About one cheer in four is a general one instead ("Great job!"), for variety.
+- **Never twice in one mission**, and so never twice in a row. Within an act no two steps share a cheer, so every
+  step always has one left to say.
+- **"Mission Control is so proud!" once, at the very end:** it is no longer a step's cheer. It is said right before
+  the celebration (the satellite: between the celebration's two halves, as the first picture arrives).
+- Every step still gets a cheer (the act's last step gets the celebration instead, as before).
+- Same voice (Brian), same tone, short: one to five words.
+
+The map, by each act's row keys (`VO_ACTS[act].cheers` in `cockpit/js/voice.js`; `*` = the general pool):
+
+| act | row: cheer(s) |
+|---|---|
+| satellite | doors: doors_open; choose: good_choice; reach: right_there; capture: perfect_catch; lift: up_it_goes; antennas: antennas_out; wings: wings_open; release: its_free; back: nice_and_safe |
+| dock | approach: here_it_comes; lock: found_it; park: perfect_parking; flip: all_fixed; arc: round_we_go; cross: right_on_target; hooks: were_docked; hatch: door_open; bell: ding_dong; module: its_in; bags: all_packed |
+| telescope | star: here_it_comes; capture: got_it; lower: nice_and_gentle; astronaut: all_aboard; carry: right_there; bolts: bolts_out; camera: new_camera; wing: new_wing; gyros: all_in; release: back_to_work |
+| rescue | jetpack: strapped_in; fly: through_the_hoops; approach: nice_and_close; spin: no_more_spinning; thrusters: all_quiet; debris: in_the_bag; probe: got_it; fuel: full_tank; panel: lid_open; plugs: plugged_in; antenna: nice_and_straight; wipe: sparkly_clean; patch: hole_patched; rivets: nice_and_tight; dish: facing_home; crank: charged_up; wake: rise_and_shine; unplug: cables_free; photo: great_picture; choose: good_choice; carry: hooked_on (home) / rocket_on (boost); ret: welcome_back |
+| jetride | clip: clipped_on; go: off_we_go; hoops: through_the_hoops; wave: hello_camera; window: squeaky_clean; pilot: pilot_waved; tools: tools_away; loop: what_a_loop; sparkles: pop_pop; lights: lights_on; tail: up_at_tail; bell: ding_ding; slalom: zig_zag; earth: look_glow; stars: twinkle; comet: whoosh; swoop: home_again; land: soft_landing |
+| every act | `*`: great_job, you_did_it, perfect, well_done, brilliant, thats_it, nice_flying; at the end: so_proud |
+
+### act cheers
+- doors_open: "Doors open!"
+- good_choice: "Good choice!"
+- right_there: "Right there!"
+- perfect_catch: "Perfect catch!"
+- up_it_goes: "Up it goes!"
+- antennas_out: "Antennas out!"
+- wings_open: "Wings open!"
+- its_free: "It's floating free!"
+- nice_and_safe: "Nice and safe!"
+- here_it_comes: "Here it comes!"
+- found_it: "Found it!"
+- perfect_parking: "Perfect parking!"
+- all_fixed: "All fixed!"
+- round_we_go: "Round we go!"
+- right_on_target: "Right on target!"
+- were_docked: "We're docked!"
+- door_open: "The door is open!"
+- ding_dong: "Ding dong! Hello!"
+- its_in: "It's in!"
+- all_packed: "All packed away!"
+- got_it: "Got it!"
+- nice_and_gentle: "Nice and gentle!"
+- all_aboard: "All aboard!"
+- bolts_out: "Bolts out!"
+- new_camera: "New camera in!"
+- new_wing: "A shiny new wing!"
+- all_in: "All in!"
+- back_to_work: "Back to work, telescope!"
+- strapped_in: "Strapped in!"
+- through_the_hoops: "Through the hoops!"
+- nice_and_close: "Nice and close!"
+- no_more_spinning: "No more spinning!"
+- all_quiet: "All quiet!"
+- in_the_bag: "In the bag!"
+- full_tank: "Full tank!"
+- lid_open: "Lid open!"
+- plugged_in: "Plugged in!"
+- nice_and_straight: "Nice and straight!"
+- sparkly_clean: "Sparkly clean!"
+- hole_patched: "Hole patched!"
+- nice_and_tight: "Nice and tight!"
+- facing_home: "Facing home!"
+- charged_up: "All charged up!"
+- rise_and_shine: "Rise and shine!"
+- cables_free: "Cables free!"
+- great_picture: "Great picture!"
+- hooked_on: "Hooked on!"
+- rocket_on: "Rocket on!"
+- welcome_back: "Welcome back!"
+- clipped_on: "Clipped on!"
+- off_we_go: "Off we go!"
+- hello_camera: "Hello, camera!"
+- squeaky_clean: "Squeaky clean!"
+- pilot_waved: "The pilot waved back!"
+- tools_away: "Tools away!"
+- what_a_loop: "What a loop!"
+- pop_pop: "Pop, pop, pop!"
+- lights_on: "Lights on!"
+- up_at_tail: "Up at the tail!"
+- ding_ding: "Ding, ding, ding!"
+- zig_zag: "Zig, zag, zoom!"
+- look_glow: "Look at them glow!"
+- twinkle: "Twinkle, twinkle!"
+- whoosh: "Whoosh!"
+- home_again: "Home again!"
+- soft_landing: "Soft landing!"
+- great_job: "Great job!"
+- you_did_it: "You did it!"
+- perfect: "Perfect!"
+- well_done: "Well done, pilot!"
+- brilliant: "Brilliant!"
+- thats_it: "That's it!"
+- nice_flying: "Wow, nice flying!"
+- so_proud: "Mission Control is so proud!"
+
+### act dock
+- open: "Hello again, pilot! This is Mission Control. Today we're flying to the space station, where astronauts live and work. They need new supplies, and we're bringing them. Let's go!"
+- step1: "Follow the dotted path, and the space station will come to meet us."
+- step2: "Hold your finger down, so our radar can find the station."
+- step3: "Now park the shuttle in the glowing box, right under the station."
+- step4: "Let's check our heat tiles. They keep us safe. Tap each patch to fix it."
+- step5: "Fly round to the front of the station, where the door is. Pull along the track."
+- step6: "Time to dock! Put our cross on the station's cross, and keep it there."
+- step7: "We're touching! Hold your finger down, and the hooks will hold us tight."
+- step8: "Turn the wheel, to open the door into the station."
+- step9: "Ring the bell, to say hello to the astronauts!"
+- step10: "Now the big cargo box. Move the arm to take it round to its spot."
+- step11: "These bags are full of food and supplies. Put each one in its matching shape."
+- step12: "All done! Hold your finger down to let go, and we'll fly round to wave goodbye."
+- hint1: "Drag along the dotted path."
+- hint2: "Hold your finger down, and keep holding."
+- hint3: "Drag the shuttle into the glowing box."
+- hint4: "Tap the patch on the shuttle."
+- hint5: "Pull along the curved track."
+- hint6: "Drag your cross onto the other cross."
+- hint7: "Hold your finger down."
+- hint8: "Slide your finger round the wheel."
+- hint9: "Tap the shiny bell."
+- hint10: "Drag the arm's hand along the path."
+- hint11: "Drag a bag to its shape."
+- hint12: "Hold your finger down to let go."
+- celebrate: "Goodbye, space station! The astronauts have everything they need, thanks to you. Mission complete!"
+
+### act telescope
+- open: "Hello, pilot! This is Mission Control. A big space telescope needs fixing. It takes pictures of stars far, far away, but its pictures have gone blurry. Let's go and fix it!"
+- step1: "See that bright star? That's the telescope! Pull it closer."
+- step2: "Look through the arm's camera. Put the mark in the circle to grab the telescope."
+- step3: "Bring it down gently onto the turntable, so it holds still while we work."
+- step4: "Now our astronaut climbs onto the robot arm, ready to work."
+- step5: "Move the arm, and carry the astronaut to the telescope's door."
+- step6: "Tap the three bolts, to open the door."
+- step7: "Here's the old camera. Pull it out, and push the new one in."
+- step8: "This old wing is broken. Hold to let it go, then pull out the shiny new one."
+- step9: "These help the telescope point the right way. Put each one in its matching shape."
+- step10: "It's fixed! Hold your finger down to send the telescope back to work."
+- step11: "Look, its very first pictures! Tap to see the next one."
+- hint1: "Drag the star along the dotted path."
+- hint2: "Drag the mark into the big circle."
+- hint3: "Drag the telescope down."
+- hint4: "Drag the astronaut onto the arm."
+- hint5: "Drag the arm to the glowing door."
+- hint6: "Tap a bolt."
+- hint7: "Drag the camera."
+- hint8: "Hold your finger down, then slide along the wing."
+- hint9: "Drag a shape into its hole."
+- hint10: "Hold your finger down."
+- hint11: "Tap the picture."
+- celebrate: "Wow, look how sharp they are! You fixed the telescope, pilot. Mission complete!"
+
+### act rescue
+- open: "Hello, pilot! This is Mission Control. Oh no, a satellite is broken, and it's spinning round and round. Let's fly out with a jetpack and save it!"
+- step1: "First, the jetpack. Tap it, and tap the buckles to strap it on."
+- step2: "Fly the astronaut through the hoops, out to the satellite."
+- step3: "Get close to the satellite, nice and slow."
+- step4: "It's spinning! Go round and round with it, the same way, to slow it down."
+- step5: "Its little rockets are puffing. Tap each one to turn it off."
+- step6: "A loose piece! Put it in the bag, so it can't float away."
+- step7: "Push the probe into the cone, so we can hold on."
+- step8: "It's out of fuel. Hold your finger down to fill it up."
+- step9: "Tap the four latches, to open its lid."
+- step10: "Plug in the cables. Each shape goes in its own hole."
+- step11: "Its antenna is bent. Pull it straight, so it can talk to us."
+- step12: "Its wings are dusty. Wipe them clean, so the sunshine can get in."
+- step13: "There's a hole! Carry the patch over to cover it."
+- step14: "Tap the rivets, to hold the patch on tight."
+- step15: "Turn its dish to face home, toward the Earth."
+- step16: "Wind the handle round and round, to charge it up."
+- step17: "Now hold your finger down, and let's wake it up!"
+- step18: "It's awake! Tap the cables to let them go."
+- step19: "Tap the satellite to take its picture."
+- step20: "Shall we take it home, or give it a rocket to fly away? Tap the one you like."
+- step21home: "Tow it over to the shuttle."
+- step21boost: "Bring the rocket to its cone."
+- step22: "Time for our astronaut to fly home through the hoop."
+- step23home: "Bring the satellite down into the shuttle, nice and gentle."
+- step23boost: "Hold your finger down to light its rocket!"
+- hint1: "Tap the jetpack."
+- hint2: "Drag the astronaut along the path."
+- hint3: "Drag the astronaut to the satellite."
+- hint4: "Draw circles round the satellite."
+- hint5: "Tap a puffing rocket."
+- hint6: "Drag the piece into the bag."
+- hint7: "Drag the probe into the cone."
+- hint8: "Hold your finger down."
+- hint9: "Tap a latch."
+- hint10: "Drag a shape to its hole."
+- hint11: "Drag the antenna straight."
+- hint12: "Rub your finger along the wing."
+- hint13: "Drag the patch onto the hole."
+- hint14: "Tap a rivet."
+- hint15: "Drag the dish round."
+- hint16: "Draw circles round the handle."
+- hint17: "Hold your finger down."
+- hint18: "Tap a cable."
+- hint19: "Tap the satellite."
+- hint20: "Tap a picture."
+- hint21home: "Drag it over to the shuttle."
+- hint21boost: "Drag the rocket to the cone."
+- hint22: "Drag the astronaut along the dotted path."
+- hint23home: "Drag it down into the shuttle."
+- hint23boost: "Hold your finger down, and don't let go."
+- celebrate_home: "It's safe in our shuttle! We'll take it home and fix it all up. You saved it, pilot. Mission complete!"
+- celebrate_boost: "Look at it go, all the way up to the stars! You saved it, pilot. Mission complete!"
+
+### act jetride
+- open: "Hello, pilot! This is Mission Control. Today is a fun day. Our astronaut gets to fly all around the shuttle with a jetpack! Let's go!"
+- step1: "First, clip on the safety line, so our astronaut can't float away. Tap the hook."
+- step2: "Now tap the astronaut to start the jetpack!"
+- step3: "Fly through the glowing hoops!"
+- step4: "There's a camera! Tap it, and wave hello."
+- step5: "The window is dusty. Wipe it clean, so the pilot can see out."
+- step6: "Tap the window, and say hi to the pilot!"
+- step7: "Put the tools away in the toolbox, so they don't float off."
+- step8: "Let's do a loop! Go round and round the astronaut."
+- step9: "Fly out along the wing, and pop the sparkles!"
+- step10: "Tap the wing lights, so other ships can see us."
+- step11: "Now fly up to the tail."
+- step12: "Ring the bell three times!"
+- step13: "Zig and zag past the buoys, out to look at the Earth."
+- step14: "Tap the cities, and watch them light up."
+- step15: "Join the stars together. What picture do they make?"
+- step16: "A comet! Tap it, and watch it zoom."
+- step17: "Time to go home. Fly back through the last hoop."
+- step18: "Hold your finger down to land, nice and soft."
+- step19: "Tap the glow on the Earth's edge. Something is coming!"
+- hint1: "Tap the yellow hook."
+- hint2: "Tap the astronaut."
+- hint3: "Drag along the dotted path."
+- hint4: "Tap the camera."
+- hint5: "Rub your finger on the window."
+- hint6: "Tap the window."
+- hint7: "Drag a tool to the toolbox."
+- hint8: "Draw a circle round the astronaut."
+- hint9: "Drag along the dotted path."
+- hint10: "Tap a light."
+- hint11: "Drag along the dotted path."
+- hint12: "Tap the bell."
+- hint13: "Drag along the dotted path."
+- hint14: "Tap a city."
+- hint15: "Drag from star to star."
+- hint16: "Tap the comet."
+- hint17: "Drag along the dotted path."
+- hint18: "Hold your finger down."
+- hint19: "Tap the glow."
+- celebrate: "Good morning, sun! What a ride. You flew it all, pilot. Mission complete!"

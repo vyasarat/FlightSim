@@ -10,40 +10,600 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v244 (2026-12-12): the big flight -- three acts in one flight
+## v274 (2026-12-18): the jumbo jets' cards say "Emirates!" and "Delta!"
 
-A sixth card on the mission screen, last: three round windows with act pictures on one dotted way, his orbiter flying
-it. The six cards sit three over three on the iPad both ways up. Picked, one orbit strings three of the five acts
-together, about four and a half minutes for a competent finger. Each act is played exactly as on its own card, through
-its own start and its own end, and its own payoff plays. Between two acts there is a short steering leg. After the
-last act comes one big final payoff for the whole flight.
+The parent: "for the jumbo jets there is an emirates plane call it Emirates ... it's delta airlines". The two airliner
+cards on the picker now say "Emirates!" and "Delta!" (were "Jumbo jet!" and "Big jet!"), Brian as every card, recorded
+once on this Mac (VOICE.md is the script). Nothing else changed.
 
-- **Which acts.** Each flight takes the next three of a fixed cycle (satellite, dock, telescope, rescue, jetpack ride)
-  from where the last flight stopped. Two of every three acts are new each time, and every act comes round. The place
-  in the cycle is kept on the iPad (`lp.bigNext`) and moves one on for each act he finishes. The satellite flies first
-  whenever it is in a flight, because its own hold opens the bay doors.
-- **The leg** (12 s with a finger, 19.5 s hands-off). He flies with the orbit's own drag: drag up = nose up, drag right
-  turns right. An S-shaped glowing way leads to a hoop of light holding the next act's picture, with dots along it and
-  the kit's chevron track. His nose on the way is speed. With his finger lifted the ship turns itself to the way and
-  coasts in slower. Nothing he does stops it or fails it: held still, dragged the wrong way or nose up, he still
-  arrives (42 s at the slowest). Through the hoop it chimes and bursts, the ship coasts to rest, and the next act
-  begins. The help works on the legs too: the hoop pulses harder, then the ghost hand drags the way.
-- **The strip** between acts shows the flight's own pictures: its three acts and a star. The act he is flying to is
-  lit and the ones done are stamped. Each act shows its own strip while it plays.
-- **The final** (the one hero). A big gold star appears in the top of his picture with the flight's three act pictures
-  round it. He taps the star; the help taps it with him if he waits. Each picture pops into a coloured star, lines join
-  them into a constellation, and a chord and a flash follow, 3.6 s in all. The constellation stays in his sky.
-- **The house and relaunch.** The house works at every moment and leaves nothing behind. A relaunch with the card
-  chosen flies a fresh big flight from where the cycle stands; no act resumes half way.
+## v273 (2026-12-17): every tap on the picker is answered at once
 
-Times (1024x768, chase): a whole competent flight 268 s (satellite 85 s, dock 84 s, telescope 68 s, two legs of 12 s).
-The worst passive wait the flight adds is 3.6 s (the hero). The arrival into the next act's first target takes 1.3 s.
-There is no hold. The random stream is SAME. No new file and no change to `shuttle.js`, `main.js` or `index.html`.
+In his game: **the card he taps bounces and lights the instant he touches it, even while the game is still opening**,
+and if the game is not ready yet a spinner turns on that card and his vehicle starts by itself the moment it can -- no
+second tap, and a tap on another card meanwhile changes his mind (the newest tap wins). The parent: "sometimes when the
+game opens, he taps a vehicle on the picker and nothing happens. He keeps tapping, and only after a while does it
+respond." Why: the picker is plain markup, on the screen from the first paint, but nothing listened to it until
+input.js had loaded (about 1.4 s into ~80 files on a warm start, 3 s cold, at an iPad-like CPU), and the game is not
+built until main.js has run (12-15 s here, the CPU slowed four times); a tap before input.js went nowhere, and one in
+between was half-applied and could be undone by the relaunch restore. And on the first launch after every release the
+new service worker reloaded the page if he was on the picker or the place screen, throwing his tap away and loading
+again. Now a small script ahead of all the game's files catches every tap from the first paint (index.html THE EARLY
+TAP), the choice is held and started by main.js as its last act (input.js pickerChoose, the same path a tap takes, the
+same voice), and a new release waits for the picker's own button or the next launch. Measured (picker_tap_checks: the
+page cold with the network slowed, and warm, the CPU slowed four times, a tap every 100 ms from the first paint): before,
+cold, no tap answered for 3.1 s and none until input.js had loaded; warm, 1.1-1.4 s; after, every tap's card reacts
+within 2 ms of the touch reaching the page (cold, warm, and A-then-B, which starts B). Still to do (QUEUE): a tap that
+lands while one big file is being run still waits for it -- race.js (4.2 s at four times slower), london.js (2.3 s),
+streets.js (1.2 s) and the first frame build their whole worlds in one go at load.
 
-- `missionkit.js`: `mk.keep` holds the kit up between acts, because an act that is over hides it every frame. The
-  flight's own hide and every way out clear the hold. The strip takes its own sizes (`mkStripBox(n, S)`).
-- New module `shuttle_big_checks` (BG1-BG11) and `scripts/shuttle_big_renders.js`. The picker, mission, leave-matrix
-  and frame-budget checks now count the sixth card, the flight's row and its draw share.
+## v272 (2026-12-17): the tower's line stops on the frame he bangs
+
+The 2026-12-17 nightly found a tower line ("Right on the line. Lovely!") still speaking for one frame after a bang in
+the plane: the voice is read at the top of the frame and the bang comes later in it, so the cut came a frame late. Now
+`update()` (flight.js) is the frame (`updateFrame`) and then `voTowerAfter()` (voice.js), which cuts a tower line the
+same frame a bang or an eject begins. Nothing else in the frame moved; the random stream is untouched. The nightly
+rolled the server back to v262 for it (v271 went out at 05:54 on top).
+
+## v271 (2026-12-17): his game looks as it did before the dusk; the dusk waits behind ?look=new
+
+The parent, after playing v266: the F-35 had lost its shading, and New York at dusk is not wanted in his game. So his
+game (no parameter, the home-screen app) is again exactly what `?look=old` draws: no dusk, no look renderer, and New
+York's look-buildings and the look's sea off too (`LOOK.isNew` only with `?look=new`; `TUNE.lookCity.live` and
+`TUNE.lookMat.live.on` false). Not one dusk file changed: `?look=new` is v267's dusk exactly, and `?look=v265` is
+still v265's game. Kept from since: the voices, the picker's names, the signals' lens fix, the picker-tap fix, v267's
+mirror (it sleeps without the look). The F-35 on the runway, chase view, 1024x768: its pixels' luminance spread is
+0.190 against v262's 0.188 (mean 0.352 against 0.348) -- the shading is back; under the dusk it was 0.156 at a mean
+of 0.52, the washed-out plane he saw. The checks follow: everything that measures the dusk loads `?look=new`, and
+the pins v266 moved for the dusk are v265's again (the race venues' draws from the runway, the bench, the rescue's
+cover, the picture baselines); LK0 holds the default to `?look=old`'s.
+
+## v269 (2026-12-16): the planes' tower talks to him
+
+In the **little plane, both big jets and the fighter**, a friendly airport tower (a new voice: **Matilda**, a warm
+woman; Mission Control stays Brian) now talks to him at the four moments of a flight, and is quiet in between: **"Cleared
+for take-off!"** as his finger starts the roll, **"Lined up. Nice and steady!"** as an approach to a runway locks on
+(once an approach), **"Lovely landing!"** as the wheels touch, and **"Hello, pilot! Welcome to California!"** the first
+time this session he flies into range of a city he has not been at (New York, California, London; where he starts
+counts as been). Two or three wordings of each, never the same twice running; 15 lines, 221 KB, recorded once on this
+Mac (`scripts/voice_record.py --acts tower`, VOICE.md's `### act tower`), cached for offline and decoded as the page
+loads with the picker's names, so the first take-off is never silent. One line at a time: her newest cuts her last; she
+never talks over Brian (a card's name speaking: hers waits up to 1.5 s, else is dropped); nothing in the game waits on
+her. Silent on a bang (a line speaking is cut and nothing is said), in dad mode, behind the picker, and in every other
+vehicle (the helicopter included). Every number in `TUNE.voice.tower`; `voice_checks` VT1-VT5 (a whole flight New York
+to California: each line once, in order; a minute's cruise silent; never two at once; a bang and dad mode silent).
+
+## v267 (2026-12-16): the night's checks finish again, with the dusk on
+
+The first whole night with the dusk on (v266's) ran out its 300 minutes and judged nothing. Why: four of the six
+shards were stopped as "stalled" in the middle of one long page call each (twenty events and five shuttle acts flown
+in one go: four minutes alone, past the 20-minute line under six workers with every frame dearer at the dusk), and
+the rescue, the ride, the telescope, the touch-reach and the dusk's own checks, missing from the cost table, were
+claimed last -- so they ran one after another on the one shard left. Now a page still simulating frames says it is
+alive (a stuck page still stalls; a module that runs for ever is still stopped, at 150 minutes now: the satellite act
+is an hour and more at the dusk), the cost table is re-measured from the last whole night, and the drive down every
+New York street is one street in four a night, a different quarter each night (every street within four nights; the
+lamp posts it was written for have not been solid since v266, and DK11 holds every street clear). In his game: **the
+Corvette's mirror is quieter at the dusk** -- its glass, flames and all, takes the place's light (at New York's dusk
+it was the brightest, most vivid thing in the seat view; the flames still show). Re-aimed to the dusk being the game:
+the sky's moods (rain, snow and night show in New York and in California, and the sun brings back that place's light:
+New York's dusk with its windows lit, California's day), the rocket's plume (it lights New York's pad at the dusk, as a
+real launch does, and never California's by day), and the car screen's second tap (made where the screen is on the
+frame he taps, through the canvas's own touch: the old one tapped where a still-rolling car's screen had been 50
+frames before). A machine asleep is no longer read as every shard hung (the first full run was voided by an 84-minute
+battery sleep). Two of the dusk's own checks that had never run in a whole night: DK12e read a cable from the solids
+(cables are drawn and not solid since v266: it threw), and DK12a's climb to orbit is held to the sky's own ease to
+space, never a cut. The whole harness with the dusk on: 134 minutes, 2079 of 2083, the four the above and two
+modules timed out under load (toyworld's screenshot, lights_police's page load), rerun alone.
+
+## v266 (2026-12-15): New York is at dusk
+
+His game has a new look, with no switch: **New York is always at dusk** -- ten minutes after sunset, the sky hot at
+the horizon and violet overhead, the windows lit, lamps along the streets, the bridges and the shore, two boats on the
+river. California is as sunny as it was, London is as it was, and the light changes gradually as he travels between
+them (one table says where: `TUNE.dusk.place.table`). Off Earth (Mars, the Moon, orbit, the station) and anywhere in
+dad mode the light is the day's. `?look=old` is the way back: the game exactly as v265 drew it (the random stream is
+the same with it and without it). What had to be true first, and is checked: **the signals** -- every head whose lens
+he can see shows its lit lamp as a whole disc, narrowed only as the lens itself is seen narrowed, and green and amber
+are as big, as bright and as saturated as red, which is kept exactly (DK14 measures every head in the frame from the
+stop line and a block back; v265 drew the cross street's heads as a pinpoint or dark). **Nothing new can bang him**:
+the dusk's thin things (bridge cables and hangers, every lamp post and arm, the flood masts, fire escapes) and the
+bridges' piers are drawn and not solid -- a bang on a lamp post is worse than none, and the river under the bridges
+is as open as it was (the speedboat through the two piers that stand in the water, a finger held, never bangs;
+the other six stand on land); the bridges' stonework and truss, roof tanks and the two boats are solid, with the alarm first and a put-back that is clear of them. No post stands on a road, a runway or a race's
+lap (DK11). Nothing of the dusk is built outside New York (DK12). The cull that keeps New York inside 300 draws never
+hides a thing of the game's: the race in progress, the rings, what the set-pieces own, anything that moves (DK13).
+Nothing reads a stale shadow at dusk (LM4b). Also: the land now loses its green late, with the sky, on the way in;
+the boats' wakes are light and short; the paint clouds, rainbow and rings over the airfield keep their colour.
+
+## v265 (2026-12-15): the dusk goes where New York is, behind `?look=new` only
+
+One thing changes in his game, and it puts something back: a lit window's glow in New York is exactly what v263
+drew (v264 had let it wander by a few percent; a check now holds it). Everything else is behind the switch.
+**The light is now a function of where he is.** New York is at dusk, California and London are by day, and flying
+from one to the other the light changes gradually with the distance flown: no button, no clock, and no snap (a
+straight flight at 150 m/s moves nothing of the sky, the fog or the lights by more than 0.002 from one frame to the
+next). The sun's shadows fade out as the dusk comes and the soft shadow under him fades in; a card of the picker or
+a relaunch is a cut to that place's light. The sky button's night still goes to night from wherever he is. The
+review's findings are fixed too. **A bang on the ground or the water beside the bridge no longer puts him back
+facing its cables**: wherever an aeroplane or the helicopter is made whole, the way on is asked as well. The cull of
+far specks runs only over New York, never on a target within reach, and never on his vehicle from the frame it is
+his. The shadow under him is strong within six metres of the ground and dies away with height, so it is his height
+cue and never a black hole in the river. The signal one block back is a bigger disc, the street's white lamps are
+tamed from the driving seat and drawn under the signal, unlit lenses are neutral dark, and the signals now read at
+least as well as by day at every step from day to dusk (the table is a check). Lamp posts and masts have a pale
+shaft, the boats' wakes a smooth edge, and the car's cabin is no longer near black. The dusk's, the bench's and
+the game-speed tests' per-release slices are cut down (nothing deleted, the rest runs nightly), but the per-release
+run is still 42 minutes for a change this wide, not twenty: `QUEUE.md` says why.
+
+## v264 (2026-12-15): New York at dusk, behind `?look=new` only
+
+One thing changes in his game, and it is a fix: **the traffic signals' lenses are drawn again.** Every session begins
+in his plane on the runway with no signal near, and three.js sized the lamps' colours for the lamps awake at that
+moment (one); once he drove to a crossing every draw of the lenses read past that buffer and the iPad drew none of
+them (he read the signal by its halo alone). The colours are now sized for every lamp when the signals are built
+(`lights.js`; `lights_police_checks` part 8, red on v263: one colour for 360 lamps). Nothing else changes without `?look=new`: the shared stream
+is SAME and the eight pictures are the same. With the switch, the look is held at dusk, ten minutes after sunset, built from the parent's description of
+the place (`cockpit/js/lookdusk.js`, `TUNE.dusk`). One afterglow band is shared by the sky, the sea's mirror, the
+buildings' glass and the haze, so they agree; the sun, its shadows and most stars are gone. Windows light by the floor
+in offices and by the room in homes; roofs carry beacons, lamps, skylights and planting. The bridge is dressed with
+hung cables, stone courses, piers and a string of lamps; a ferry and a tug cross the harbour; every New York street has
+lamps, the traffic has head and tail glows, the signals' lit lamps glow larger, the runway has its lamps and a lit
+apron. There is no bloom and no post-processing (`TUNE.dusk.bloom.on` is false). His vehicle is lifted by its own
+colours so it stands out at least as well as by day. **Its solids**: everything the dusk draws and nothing else had is
+in `solids.js`'s one registry (`lookdusksolids.js`): the bridges' courses, piers, arches, cables, hangers and truss,
+the apron's flood masts, every lamp post, the roofs' furniture, the ferry and the tug. The crash alarm sweeps thin rods
+(cables, hangers, masts, posts) along his path, beside v263's one walk of the registry. **With v263's merged draws**:
+the dusk hides small far things for the length of a draw and `perf.js` keeps a merged mesh's originals out of the draw,
+both by the thing's `layers`. Merged as they stood, the cull took a batch's stand-in away for a draw, the batch
+dissolved, and the stand-in was put back on a mesh no batch held: some 720 to 830 meshes a view never drawn again.
+Now the cull leaves a batch's originals alone and hides the batch itself when all of its originals are too small, and
+a stand-in put back after its batch has gone hides nothing (`dusk_checks` DK6: the layers of everything, clones, rays,
+the picture with the merging on and off). The five views, the iPad both ways, draw in 173 to 238 calls with both, 13 to 56 fewer than the
+cull alone.
+**Its checks**: `dusk_checks` (signals, clones and rays, solids, the bench's hook, the draw budget), and `look_checks`,
+`lookcity_checks` and `lookmat_checks` judged under the dusk. `lookmat_checks` LM3 and LM4 were stale under the dusk and are rewritten to
+pin what holds (the environment map kept up in the update at the hour the look holds; no shadow on Earth at dusk, the
+sun's shadow as before when switched back on). **The bench**: on `?bench=1&look=new` the measuring page has the row
+"the new look at dusk over the river", through the look's own path and draw at pixel ratio 2 (the page's keep-the-size
+step put it back to the base's ratio on every frame until now), and the rows after it are at the base again. The page
+says in plain words when the row is absent because the address lacks `look=new`, and on `look=new` that the other
+rows there are not his game today. A run stopped inside the dusk row puts his vehicle back.
+
+## v263 (2026-12-14): the same game for less work a frame, and a measuring page that can be trusted
+
+Nothing he will see: every picture is the same, pixel for pixel. The parent's bench on the real iPad said his game
+runs at about 51 frames a second, that pixels are nearly free and that the cost is the number of draws and the work
+the processor does each frame. So this release cuts both where the cut cannot be seen. A new file, `perf.js`, does
+it without touching a single builder. (1) Draws: an airfield, a bridge or a venue is hundreds of small boxes, one draw
+each; boxes that hang off the same parent, wear the same plain paint and have stood still for a second and a half are
+now drawn as one. The originals stay where they are for the walls, the bangs and everything that looks them up, and
+the moment the game touches one (a bang hides it, a door opens, a truck drives off) the merged draw is dropped before
+that frame is drawn. A frame at the New York airfield goes from 606 draws to 379, over the city 657 to 477, at street
+level in the car 694 to 499, on the approach 599 to 381, in the bench's climb 654 to 442 (the harbour view was 161 and
+is 158). An original is kept out of the draw by its layers object saying no while the scene is being drawn and at no
+other time, so a finger's ray still hits it (the helicopter's pick, the Mars drone's) and a copy of it (a dropped
+booster, a stage, a fairing half, the shuttle's boosters and tank) is drawn like any other thing; `perf_game_checks`
+flies those drops and makes those touches with the wins on and off. (2) The crash alarm asked all ten thousand solid things "is his path about to hit you?" five times a frame while he
+flew, the dearest thing in the frame besides drawing; it now asks once, and asks "are you anywhere near?" first. The
+answer is the same one. The logarithmic depth buffer stays on: without it the sea's foam band spreads over the sand and the
+runway's dashes under his seat change, so it cannot be called invisible (`evidence/perf/profile.md` has the list). The measuring page
+(`?bench=1`) now warms up for four seconds before it measures and for a second after each setting, runs BASE first
+and again last and states the drift between the two, shows the processor's time per row split into the game's update
+and the drawing, and has one row per win of this release with that win switched off, so before and after are on one
+page. A row for the new look at dusk over the river appears by itself once that look ships. New checks
+(`perf_checks`) draw six places with the wins on and off and compare the two frames pixel for pixel, ask the crash alarm
+and the walls both ways at 6,000 places, and pin the draw count
+of each place so it cannot creep back.
+
+## v262 (2026-12-14): a second engine sits beside the game, switched off
+
+Nothing he will see, and nothing changes: his game loads the same two engine files in the same order and plays as it
+did in v261. What is new is a way to try a newer engine without touching his game. The whole game can now run,
+unedited, on three.js r187 (today's is r128, from 2021) -- the first step towards the new look, which needs it. The
+new engine is one extra file (`cockpit/three187.js`, 0.8 MB, cached for offline with the rest) that only a device
+told to will load: open the game once with `?engine=new` and that browser stays on it; `?engine=old` puts it back.
+If the new engine cannot start on a device (no WebGL2, or the file did not load or run), the page clears the
+setting and reloads on today's engine by itself. On the new engine the game is made to look and behave as it does
+today (colours, light, the shapes' roundness, the cities' roads); the differences that remain are small and listed
+in `scripts/next/three187_shim.js`. The file is built from the vendored r187 by `scripts/next/build_three187.js`,
+and the gate refuses a copy that is not what its sources build. The new engine also stops drawing from the game's
+shared random numbers (it has its own for its ids), so on it one mesh more or less no longer moves the traffic.
+For the harness: `HARNESS_ENGINE=187` runs any module, or the whole fast tier (`gate.js --run --all`), on the new
+engine; such a run is a measurement and never a shipping verdict, and the nightly unsets it. The parent's
+measuring page (`?bench=1`) leaves its bloom setting out on the new engine (that bloom is r128's own).
+
+## v261 (2026-12-14): New York's new buildings can never be an invisible wall; the city never changes under him
+
+Nothing he will see. v260's buildings are drawn by their own shader, and nothing asked whether that shader works
+on his iPad: had it failed there, New York would have been undrawn and still solid. It now has the guard the sea
+has. Before the city is swapped, each of the look's materials is drawn once into a four-pixel target, the way the
+city will wear it, and the programs asked whether they linked; and after every frame that actually drew the look,
+each of its programs the real scene compiled (its lights, fog and shadows) is asked once. A failure at either
+point gives him the city as it shipped before v260, drawn and solid, for good; a lost context is not counted as the
+shader's failure. To undo a swap already made, the old city's meshes are kept: 1.2 MB of arrays (their GPU buffers
+are freed). The same second question for the sea used to be asked on its second frame whether or not the sea had
+been drawn (a relaunch restored in space draws none), so it could be asked of nothing; it now waits for a frame that
+drew the sea. And the swap has one rule: only while the picker is open, or before the game's first frame out of it
+-- before, a file that arrived in the first 8 seconds could change every building while he drove. Checks: LC11
+(by the game's own frames), LC15 (the shader forced to fail at each point), LW9. Tooling, no game change: the
+picture comparison is its own module (`visual_checks`) and runs in the fast tier for the files that decide the look;
+the harness's stall watchdog counts a page call that came back as a sign of life and stops any module at 90
+minutes; the nightly's rollback walks in one ssh session; the crane's and the sled's picker checks run per release.
+
+v260 also went out with three checks red, and the server was rolled back to v259 for it. Two were one cause: to size
+the fade round his vehicle the look measured it with three.js's `Box3.setFromObject`, which rewrites the world
+matrix of every part and gives every geometry a bounding box -- every thirtieth frame, anywhere in the world, to a
+vehicle the file does not own. On frames that are not drawn, a hidden body's matrices are otherwise left where they
+were, so the race's check of the start lamps from his seat found his own hidden body in the way, and the toy
+track's check of its fork signs read 0.47 s for 0.65. In his game every drawn frame brings the matrices up to date
+anyway: nothing he saw changed. The look now works the box out in matrices and boxes of its own and writes nothing
+(LC16; `=writes` is v260's way). The third, LM8, compares his car on a New York street under `?look=new` with the
+look's materials on and off: in his game the car stands out MORE on v260 than on v259 (12668 pixels against 10457,
+contrast 151.9 against 130.8) and under `?look=new` the materials' reading did not move (12024 against 11965); the
+ratio fell because the picture it is divided by got better. Its street floor is now v259's game; the gap to today's
+is printed and queued for when those materials go live. Tooling: the nightly has one wall-clock limit of 5 hours
+(killed, LATEST says it timed out, the lock freed, nothing rolled back); the inline checks have a ceiling of 120
+minutes; `UPDATE_VISUAL` is refused by `gate --run` and by the whole harness.
+
+## v260 (2026-12-14): New York looks finished -- worked buildings, shopfronts, street trees, in his game
+
+The parent: the game looks plain, "the blank box buildings"; New York should have "rows of windows, some lit warm
+yellow; rooftops have clutter (water towers, vents, ledges)" and "no bare ground anywhere"; and "ship each place
+when it passes". New York's blocks are now drawn from a second model the city generator makes
+(`scripts/city/look_city.py`, run by `build_city.py -- --look`; `cockpit/models/city-ny-look.glb`, 2.1 MB,
+precached): brick buildings with framed windows, sills and lintels on their lowest floors, shopfronts with striped
+awnings, doors and steps, fire escapes, cornices and parapets; towers of glass that give the sky back; roofs with
+stair huts, vents, skylights, planters and a water tower on about one in four; and on the pavements trees, lawns,
+lamps, benches, hydrants, bins and bus shelters (no words on anything). Nothing he drives on or into changed: the
+streets, the signals, every solid and the random stream are the city's as before, and everything added is
+non-solid, kept 22 m (trees) or 15 m (props) clear of every corner so a side road's mouth and the signals show,
+and dissolves round the line from the camera to whatever he is in (wider for a wing or a monster truck).
+`cockpit/js/lookcity.js` swaps the meshes in one step after the city as it shipped has loaded; the game's first
+frame waits for it (up to 8 s, then he starts in the old city and the swap waits for the picker, never under him).
+Without WebGL2, with a bad or missing file, or on any error, New York stays exactly as it was. Cost in the busiest
+views: at most +20 draw calls and +150k triangles a frame. `?look=old` shows the city as it was (the checks' and
+the pictures' "before"). Checks: `scripts/lookcity_checks.js` (LC1-LC14). Pictures: `node scripts/lookcity_renders.js`. The nightly's picture baseline moves with it (`scripts/visual_baseline.json`, regenerated and looked at): `ny-skyline-chase` (the look's blocks under the plane) and `rocket-pad` (New York's far skyline behind the pad); `night-skyline`, `runway-ny-cockpit` and the other four scenes kept their hashes. The signals were measured against the old city at the same moment of their cycle (LC7, judged at 90% from his chase camera): they stand out 97 to 100% as much, with nothing added to the lamps.
+
+## v259 (2026-12-13): the sea looks like water (and the rest of the new look waits behind `?look=new`)
+
+The parent: the game "looks cheap" next to browser games an AI builds in an hour, "this is more about quality", and:
+ship each piece when it passes. **The sea passed, so he gets it now.** It is the same flat sheet at the same height
+(water is still `terrainEff < seaLevelAt`; nothing he bumps, floats on or lands in moved), but its surface is three
+drifting trains of ripple, each at its own angle, that mirror the sky he actually has (day, dusk or night) by the
+angle he looks at them, glitter under the sun, show a turquoise bed in the shallows, break into soft foam where they
+meet the land, carry his boat's shadow and a white wake behind it. The boat's octagon spray puffs are gone: the wake
+is on the water now. Round his own hull the mirror eases off, so a white boat still stands out against deep blue. The
+lock's chamber and dock wear the same water, so no flat blue slab stands beside it. It runs on the game's own clock,
+adds no draw call, and if an iPad's driver will not compile it (it is written for the old WebGL1 ones too) he keeps
+today's sea, never a missing one. `TUNE.lookMat.live` lists what is live (`water` only); `?look=old` in the address
+is his game without it. **Still behind the hidden `?look=new`**, each with its own switch, until each passes: a film
+curve (lit surfaces roll off to white instead of clipping), an environment made from the sky's colours that his
+vehicle's paint, glass and metal mirror (built bodies become glossy by a table, every colour kept), and the game's one
+shadow map centred on his vehicle. None of it is a post-processing pass. New file `cockpit/js/lookmat.js`;
+`lookmat_checks` LM1-LM11 (the param) and LW1-LW8 (his game).
+
+## v256 (2026-12-13): the picker's names are ready before his first touch
+
+The parent: "Don't leave the silent-first-tap risk to chance. The picker names are tiny: download and decode all of them
+while the game is loading, before his first touch, so the only thing waiting on the touch is permission to play. Keep
+them in the service worker's cache so later launches have them instantly. If a name still isn't ready when he taps, play
+it as soon as it is, as long as he's still on the picker, instead of dropping it after a second." Until now the 23
+names were downloaded as the page loaded but only decoded at his first touch, and a name not ready within a second of
+its tap was dropped, so his very first tap could be silent. Now all 23 are downloaded and decoded while the game loads,
+with no touch, in a small decoder of their own (an `OfflineAudioContext`: it makes no sound, so the iPad needs no
+touch for it); the game's own audio is made and switched on by his first touch exactly as before, for every other
+sound. If the iPad's audio then runs at another rate than the names were decoded at, each is decoded once more in the
+background (till then the first decode plays). The files were already in the service worker's cache and asked for at
+exactly the cached address, so every launch after the first has them at once; a check now holds that. A name not ready
+at his tap is said the frame it is, with no time limit, as long as a picker screen is still up; once the game has
+started it is dropped, so a name never arrives late over the game. On his very first touch a name that is decoded and
+waiting only for the audio to be allowed to play is said over the start (within `TUNE.voice.pickUnlock`, 1 s). The
+newest tap still wins (one waits at most), a decode that fails is tried once more and then left, and the page hidden
+drops whatever waits (v255's review notes: the wait ran on a clock that stops while hidden; no retry). `pickLate` is
+gone. Checks (voice VP7-VP14, each red on v255 first but the cache one, which v255 already met): decoded before any
+touch; a held-back name said 3 s on while the picker is up; never said once he has left; two taps, only the newest;
+the cache and the address; the first touch; the retry; the second decode at the audio's rate. Proven in headless
+Chrome; on a real iPad the decode-without-a-touch is reasoned (WebKit decodes without a gesture; where it has no
+such decoder the names decode at his first touch, as in v255), not measured.
+
+## Tooling (2026-12-13, no game change, no cache bump): the test lock
+
+Process. "Is another test running" was answered by searching the process list, and a waiter matched its own
+command line and waited on itself (v255 lost 3.5 hours to it). Now one lock file, `evidence/test.lock` in the main
+checkout (worktrees share it), holds the running job's pid: every browser entry point takes it (headless_test,
+run_module, `gate --run`, stream_compare, race_sweep, the art rig and every hand-run browser script), children run
+under their parent's, a dead holder's lock is taken over, and a job that waits prints who holds it once a minute
+and gives up after 20 minutes. `node scripts/testlock.js status|wait|run -- <cmd>`. The nightly holds it all night;
+if it cannot get it in 20 minutes it writes `SKIPPED` to LATEST and rolls nothing back (`evidence/nightly/RUNNING`
+is gone). Gate 13 (files and the Bash hook) refuses any process-list wait and any browser launch without the lock;
+`scripts/testlock_checks.js` (10 checks, 2 s) runs as gate 13b.
+
+## v255 (2026-12-13): the picker speaks -- every card says its name as he taps it
+
+The parent: "Add voice to the picker. When he taps a vehicle, a voice says its name. When he taps a place, it says the
+place. One or two words each, bright and quick, and it never delays the start." Now every card he can tap on the picker
+says its name, in Brian's voice (the same as the mission names): the 17 vehicles ("Little plane!", "Helicopter!",
+"Big jet!", "Jumbo jet!", "Fighter jet!", "Car!", "Pickup truck!", "Race car!", "Monster truck!", "Rocket sled!",
+"Big crane!", "Speedboat!", "Big boat!", "Rocket!", "Silver rocket!", "Big rocket!", "Space shuttle!"), the places
+("New York!", "California!", "London!", on the place screen and the globe alike), the rocket's destinations ("The
+Moon!", "Mars!", "Space station!") and, as before, the shuttle's five missions. No brand names. The start happens at
+the tap exactly as before (the same frame, the same start, the same random draws, checked with the voice on and off);
+the line plays over it, behind the next screen and on into the game. Tapping quickly through several, the newest cuts
+the last off, so nothing piles up; a mission card's name cuts "Space shuttle!", and the act's opening still waits for
+the name. A vehicle with one place starts at once and says only its own name. The 23 lines were recorded once on this
+Mac (0.8-1.3 s each, 198 KB in all), are written in VOICE.md ("The picker") and are cached for offline. New voice_checks
+VP0-VP7 (every card has its line, file, cache entry and script line; a tap says it that frame; the newest wins; never a
+delay; the mission name cuts the shuttle's line; a line not decoded yet is said when it is or dropped): red before
+(no picker voice), green after.
+
+## v254 (2026-12-13): the art slice's step 3, behind the hidden switch -- one lighting rig, a dusk that reads, and a smooth sky
+
+Behind `?look=new` only: without it his game is unchanged (look_checks LK5 holds the renderer, camera, sky, fog and now
+the lights to today's). First, step 2's sky: the gradient left the flat horizon band with an infinite slope (pow 0.55),
+the hard line the v249 critic saw in the climb and at the edge of space. Its first stretch is now eased in (a
+smoothstep, TUNE.look.sky.soft) and each leg of the three colours eased at both ends, and the stars fade in from the
+horizon instead of stopping dead at the bottom of their shell. A frame looking towards the sun now shows its glow (the
+critic's frames never looked that way). Then the rig: the game's own two lights, the sun and the hemisphere fill, set per
+time of day on Earth (TUNE.look.light). Day is his game's own. Dusk (the night mood halfway in) is a warm golden key low
+in the sky to his right at the take-off, over a mauve fill: the grass goes warm (red over blue 1.51 -> 1.90) instead of
+the night mood's grey dimming. Night is a cool moonlight key and a blue fill, so his plane stops being a dark blob on a
+dark runway. The junctions' signal glows and the runway's edge-light glows grow a little from dusk on. No light is added
+and no draw call (the take-off frame draws 476-477 calls with the rig on or off). The bar for dusk is the bar any held
+dusk would have to meet (the parent decides after seeing the pictures how dusk reaches his game; no sky button): at both
+iPad shapes everything he must see reads at least as well as by day -- his plane at take-off and on the approach, his
+car, his boat, the next and the first ring, the runway against the grass, its paint and its lights, and a junction's
+signals. New checks (look_checks LK11-LK15 and a light row in LK5), each proved red with a planted fault. Two fixes to the
+checks themselves: lookTod now moves the sun light where the new sun points (it had measured dusk under the day's sun),
+and LK10 no longer leaves the new sky switched off for the checks after it.
+
+## v253 (2026-12-13): the picker's second screen shows only the places a vehicle can really start
+
+The parent: "After he picks a vehicle it usually offers California and New York even when that vehicle only ever starts
+in one place, and London shows up for some and not others." Surveyed first: every vehicle was started at each of the three
+starts and judged on its surface, moving, out of the sea and with no bang (evidence/v253/places.md). Five vehicles
+ignored the card: the yacht, the monster truck, the rocket sled, the crane and the heavy each had one place behind two
+cards. The speedboat's New York card was California's marina again. Every plane, the helicopter and the three cars
+worked in London, but London was only on the in-game globe, never on this screen. Now one table
+(vehicles.js VEHICLE_PLACES) owns it, and the screen, the globe and the relaunch all ask it. The planes, the helicopter and
+the cars get New York's skyline, the Golden Gate (new, in place of the palm) and Big Ben. The speedboat gets the Golden
+Gate and Big Ben. The rocket and the Starship get New York and California. A one-place vehicle has no screen: its card
+starts it there, the same spawn as a tap on that card would give, and it leaves his place memory alone (the heavy goes
+straight on to its destinations). The shuttle keeps its missions. v215's no-screen London carry-on is gone, because London is a card now and
+his stored place is the lit one. A relaunch puts back the vehicle and the place. A stored place the vehicle no longer has
+falls back to its own first, and a London start with no stored direction now comes back too (v250 dropped it). Nothing
+was newly wired for London; what would need building there is queued for the parent. New picker_checks (PK0-PK8, by real
+touches, its truth surveyed rather than read from the table): red at v250 (7 of 11 failing: wrong cards, no skips, no
+London, the globe), green after, and a planted wrong card is found. shuttle_picker's SP5/SP8 now pin the place screen.
+
+The review round (render-critic BLOCK): the yacht's skip render was a near-black frame with the yacht a speck. That was the
+game, not the capture, and it was older than v253. v250 made a spawn a cut only for the plane's and the helicopter's
+chase cameras. The car's, the speedboat's, the yacht's, the rocket's and the heavy's still eased in from wherever the last
+vehicle was: the yacht after the crane swept 9 km for two seconds, with the camera outside the sky. Now every vehicle's own
+chase camera cuts on a spawn (vehicle.js camSpawnCut), and flying, driving and a bang's restore keep the ease. New
+picker_checks PK10 covers every start he can make, each from the last and both ways up on the iPad. Through its first
+second, his vehicle must be in the picture (at least half above the dials, no speck) and the picture must be daylight,
+not near-black. At the v253 commit 18 of 37 starts failed (frames as dark as 0.008 luminance); after the fix all 37 pass,
+and a planted bad camera is found. Also: a one-place skip no longer overwrites his place memory, so the plane in London,
+then the monster truck, then the plane again still lights Big Ben (PK4m). PK9 checks the lit card for New York,
+California and London stored, for the plane, a car, the speedboat and the rocket. The New York card is in colour (lit
+windows, a green Statue of Liberty, a yellow taxi). The three-card row has more side margin in portrait. The horn is
+dimmed behind the picker's screens.
+
+Review round 2 (render-critic BLOCK): with the cut, California's rocket rested with its chase camera inside the
+strongback. Behind a north-facing rocket is the pad's north side, where the strongback and the catch tower stand, and
+the old ease from far off had only hidden it. The Starship was the same. On an airport's pad the chase camera now looks
+from the pad's open side, as New York's always did, and turns round to his heading's back between 40 and 160 m up
+(TUNE.rocketTune.padCam). PK10 now also draws his vehicle as one flat colour, in the scene and alone, and needs 60% of
+it showing. At the review-1 commit it read 0% for the California rocket and 25% for the Starship, both ways up; after
+the fix, 100%. A planted wall in front of him is found. The lake and desert exit boards' wave icon, three tilted bars,
+read as a white "Z" in a close-up. It is now three wavy lines, with the same mesh count, so the stream is unchanged.
+
+Review round 3 (render-critic BLOCK): the toy track's corkscrew board, beside the big loop, showed three separate turned
+rings that read as the letters "CC". It is now one coil: a road comes in along the bottom, curls up into three joined
+loops and runs out again (TUNE.track.sign.coil*). It still has three meshes in the same order, so the stream is
+unchanged.
+## v252 (2026-12-13): every step its own cheer, "so proud" once at the end; and every drag-into-its-shape step shows the thing's own shape
+
+His sitting of 2026-12-13 (all five voiced missions; he loved the voice): "Mission Control is so proud" came up too often,
+and the drag-into-its-shape steps were janky -- he couldn't see where a thing went, or the shape didn't match it.
+THE CHEERS: 74 new short lines in Brian's voice (VOICE.md, "The cheers"), recorded offline like the rest
+(`voice_record.py --acts cheers`, 0.84-1.91 s each, `cockpit/audio/voice/cheers/`): 66 that belong to one step ("The
+doors are open!", "Perfect parking!", "A shiny new wing!", "Zig, zag, zoom!"), seven general ones, and "Mission
+Control is so proud!". Each step now has its own (voice.js `VO_ACTS[act].cheers`, by row key; the rescue's carry by
+his ending); a quarter of the time (`TUNE.voice.cheerAny`) one of the general ones instead. No cheer twice in a mission
+and never twice running; "so proud" is no step's cheer: it is said once, at the very end, right before the celebration
+(on the satellite, before its second celebration, at the picture). The old eight satellite cheers are gone (files and
+ASSETS). The voice's `voPick` read a list as a home/boost pair; fixed (it would have left every step's own cheers out).
+THE DRAG-INTO-ITS-SHAPE STEPS (all of them, found from the acts' own rows: the dock's bags, the telescope's gyros, the
+rescue's debris, plugs, patch and booster, the jetpack ride's tools; the satellite's reach is a place, not a shape):
+where a thing goes is no longer a round dashed ring (2 to 59 times the thing's area, and round for the long booster
+and tools): it is the thing's own outline, traced from its own geometry at the very pose, turn and size it will sit
+in once dropped (missionkit.js `mkSeatShape`, drawn as `#mkCueTo .shape`; the camera's reach fit keeps every point of
+it on the screen). The shapes built into the world are made the same way (`mkSeatFlat`, the thing's outline seen into
+the face it goes in): the dock's rack shapes (a third bigger than the bags, the pyramid's a flat triangle not its
+own) are now the bags' own outlines (`slotK` 1.6 -> 1.2); the telescope's sockets (a third of the gyros' size) are
+the gyros' outlines, the gyros 0.5 -> 0.44 m with the sockets spread to +-0.47 m so three fit the door without
+overlapping; the rescue's plug sockets are the plugs' outlines from above, its drum plug now lying on its side so
+its socket reads as a bar. Two things were too small to see where they go: the rescue's debris in the astronaut's
+bag (14-23 px; now 0.56 m, was 0.34) and the ride's tools in the toolbox (11-16 px; now 1.0 m, was 0.6, standing
+up in the box, which floats near them instead of on the bay's floor; they float low beside it, out of the line from
+the camera to his hoops, where grown they hid him: JR15). His gestures,
+the ship and the cameras' rules are untouched. New drag_shape_checks (FAST tier, mapped to missionkit.js and
+shuttlemission.js): DS1 the thing and its outline whole on the screen and under no button, strip, dial or frame;
+DS2 the drawn outline against the thing at its seat (IoU, area, axis angle, fill of its box, and its size on the
+screen) and the world's shapes the same way; DS3 planted faults caught (x1.35, a long thing turned 35 degrees, a
+triangle, a round disc, off the screen, under the house); DS4 every drag-to row walked. Red at v250 (DS2 60 of 60
+looks), green after. voice_checks' new VO4b holds the cheers' law; VO0 plants its faults.
+THE REVIEW (law-reviewer BLOCK, "the marked place must be the place"): the outline was drawn at the thing's seat, but
+the let-go measured to another point -- on the jetpack ride 1.2 m over the toolbox's middle, so a wrench dropped on its
+outline was refused (65-105 px off), and the ghost hand dragged to the unmarked point; the dock's bags (0.5 m apart)
+and the rescue's plugs had the same split, smaller. Now every drag-to step has ONE seat point (its act's `...SeatW`):
+the outline is built there, the cue's socket and the ghost hand's end are it, the help carries the thing to it, and
+the let-go (missionkit.js `mkSeatTake`) takes the thing within its snap radius of it or anywhere inside the outline
+drawn. The reach fit keeps that point too. New DS5 (drag_shape_checks): every thing of every drag-to step, the iPad
+both ways, seat and chase, carried by a real finger drag and let go on its outline's middle and at its edge goes in;
+let go 2.5 touch radii past it, it does not; the ghost hand and the socket end on the outline. The ride's three tools
+now stand across the view (slots along the box's z, +-0.6 m; the box turned to 1.2 x 1.7 m), so their outlines no
+longer overlap. The voice keeps ONE cheer waiting, the newest step's (a step done before the last one's cheer could
+start takes its place; a step already moved past is never cheered), and never says a cheer that would hold the step's
+line past `TUNE.voice.lineLate` (2.5 s); VO4b holds it and VO0 plants two cheers for a step, a stale one and a held
+line. The rescue's patch and blue plug are lit to show inside their outlines; the telescope's gyro outlines are filled
+brighter. `voice_record.py` no longer lists the old satellite cheers. Drop renders: `evidence/v252/drag/drop/`.
+
+## v250 (2026-12-13): a spawn is a cut for the chase camera -- no more sweep in that hid his plane under the dials
+
+The art slice's take-off picture (v248/v249, chase) showed only the plane's red nose over the dials. Played as he plays it
+-- the picker on the vehicles, the plane, a direction card, his view button, the throttle held, a full pull -- the chase
+camera frames the whole plane above the dials at the roll's start, through the roll and the rotation and into the climb, on
+the iPad both ways (evidence/v250/before/). The picture came from a real sweep: the chase camera eases in at 4/s from
+wherever it was, so after a re-pick from the menu in chase (the plane again, a direction card) it flew in along a straight
+line from where he had been, came in over him, and for up to half a second hid the plane under the dials (0% above them
+at both screens, the same coast and the other). Now every spawn -- a direction card, a re-pick, a relaunch, the eject's
+return, the runway's end (spawnForTakeoff's count) -- puts the chase camera (the plane's and the helicopter's) straight on
+its own spot behind him on that first frame; the world itself changes there. Flying keeps the ease untouched, and a bang's
+restore, which is no spawn, still eases (no frame's step over 3.5 m). The posed scene (look_checks.js lookScene) now gets
+there as he does, the seat first. New checks in audit_flight_checks (now also mapped to vehicle.js, whose other modules run
+only nightly): at least 80% of the plane's drawn box above the dials' top, read live, through the take-off for all four
+planes, and from the spawn on, every frame for 3 s, after a re-pick to either coast, the iPad both ways (red at v249: 0%);
+a bang and its restore in chase never jump the camera and leave him framed.
+
+## v249 (2026-12-13): the art slice's step 2, behind the hidden switch -- a sky that fades into the distance
+
+Still nothing changes in his game: this happens only on `/cockpit/?look=new`. The sky becomes a real gradient in three
+colours -- pale at the horizon, a soft middle band, a deeper blue overhead -- with the sun's glow painted into the sky
+itself, and the haze in the distance always takes the horizon's exact colour, held flat for the first degree above the
+line, so the far ground melts into the sky instead of stopping at a grey edge. It follows the game's own time of day: the
+sky button's night mood, eased in as it always was, now passes through a dusk on its way -- a warm orange horizon, a pink
+middle band and an indigo top -- before the night's deep blue. Climbing, the top darkens first and the horizon turns into
+a thin bright rim at the edge of space. Because the glow is part of the sky, a cloud now always sits in front of it, as
+in a real sky (the question step 1 left open). The haze's distances are today's, so nothing he must see is hidden any
+sooner, and the landing rings keep their contrast at every time of day. It costs no extra drawing: the same number of
+draw calls, only the sky's own pixels change. New checks (look_checks, each proved red by a planted fault): the horizon
+matches the haze at day, dusk and night; the sky really is darker overhead than at the horizon, and darker still at the
+edge of space; the next ring and the first ring from 1.2 km keep their contrast; no draw call added; and, without the
+switch, the sky, the haze and the renderer exactly as they were. Before and after pictures from the same spots (the
+take-off at day, dusk and night, the climb, the edge of space) on the iPad's two screen shapes are in `evidence/look-2/`. Also the fixes for the 2026-12-13 nightly: in the jetpack ride the floating torch moves 1.2 m toward the nose so it no longer hangs in front of the astronaut in the hoops; two checks were stale and are fixed (the voice's cache check pinned to v247, and the dock's shapes-while-carried read taken before the bags were drawn); and a failing nightly now rolls back only what was deployed since the previous night's run, never further, whatever the last green run was (tonight's walked the server back six releases).
+
+## v248 (2026-12-13): the art slice's step 1, behind a hidden switch -- no logarithmic depth buffer
+
+Nothing changes in his game: everything here happens only on `/cockpit/?look=new`, the hidden switch the whole art
+sprint's slice (ART.md: the New York runway at take-off, looking at the city and the sea) is built behind, one step at a
+time, until the parent has seen it. Its first step takes away the logarithmic depth buffer, which makes the iPad's GPU
+work out the depth of every pixel by hand and so turns off its fastest shortcut. To keep the picture clean without it,
+the camera's near and far distances are now set for where he is -- low over the airfield, the city or the sea; higher
+up; in orbit; standing on the Moon or Mars -- and the near one moves back when the camera is pulled back behind him, so
+the runway's paint, the roofs and the shore never flicker. The sky, the sun, the stars and the far-away Moon and Mars are
+drawn first, on their own, and the world over them, so no huge far distance is needed. Two things came to light: under
+the old depth buffer, none of the game's "this surface wins a tie" settings ever worked (with them switched on, the sea
+swallowed the beaches), so they stay off and the picture is the same; and from the seat at take-off, the first centre
+dash under the nose was half missing in his game -- with the switch it is whole. New checks (look_checks, each proved
+red by a planted fault) hold: no log depth and two passes with the switch, near and far inside their numbers in every
+place, the Moon, Mars, the stars and the day sky still drawn, no flicker at the runway's markings, the roofs and the
+shore, the paint all there, the climb's picture the same as today's to within 1%, and, without the switch, the game
+exactly as it was. Before and after pictures from the same spots on the iPad's two screen shapes are in
+`evidence/look-1/`.
+
+## v247 (2026-12-13): Mission Control tells every act, and each mission card shows what he does
+
+The parent's request after he played the voiced satellite act and liked it ("the voice works: he and his dad both like
+it"). Mission Control now tells the dock, the telescope, the rescue and the jetpack ride exactly as it tells the
+satellite: the opening as the act starts, a breath, each step's line as the step begins (dropped if he has already done
+it), a varied cheer when he does it (the satellite's eight, shared, never the same twice running), a gentle hint before
+the ghost hand if he stalls, never two lines at once, the engine ducked under it, silent behind the cards and stopped on
+every way out. The lines are VOICE.md's approved scripts in Brian's voice, 148 new recordings: each act's lines are found
+by its steps' names in one table (so the rescue's tow-home and boost lines follow his choice), and a check holds that
+table to the acts and to VOICE.md. Each act celebrates at its payoff: the dock as it loops round to wave goodbye, the
+telescope as the gallery's last picture (Saturn) comes up, the rescue as the satellite is stowed or climbs to its star
+(the line for the ending he chose), the ride as the sun rises. When he taps a mission's card, Mission Control says its
+name ("Fix the space telescope!") as the screen closes; the launch never waits, and the opening never talks over it. On
+the iPad only the chosen act's lines are decoded at a time (about 30 MB at most, against about 100 MB for all of them),
+with the cheers and the names; choosing another act or leaving the shuttle frees them. The five mission cards are new
+pictures of what he does, told apart by their shapes: the big robot arm lifting the satellite out of the bay; the space
+station with the shuttle joined underneath; an astronaut on the arm working at the tall silver telescope; a jetpack
+astronaut flying in to catch a satellite spinning inside big arrows; the astronaut looping through hoops of light.
+voice_checks now plays every act (both rescue endings) and checks the order, the overlaps, the cheers, the hints, the
+right line for every step, the celebrations, the names and the memory; the leaving matrix's voice row covers all five
+acts. Each check was first proved red.
+
+## v246 (2026-12-12): the bench -- a hidden page that measures the iPad (the art sprint, step 1)
+
+ART.md's first step, for the parent's eyes only: open `/cockpit/?bench=1` on the iPad, put it down for about five
+minutes, and photograph the screen at the end. It flies the same 20-second take-off from the New York runway (the prop,
+full throttle, rotate, climb, level off, straight at the city and the harbour) once per setting, with the input
+scripted and the game stepped a fixed 1/60 s a frame, so every setting sees the same frames. Each setting is tried
+alone against the BASE, the game as it ships: pixel ratio 1 / 1.5 / 2, log depth off (a rebuilt renderer), shadows off
+or 2048 (the base is 1024), bloom on (three.js r128's UnrealBloomPass, at half resolution), ACES tone mapping (the base
+has none), and 3000 small props round the runway drawn instanced or merged (the same props both ways). Because the screen
+stops at 60, every setting also draws the scene 2 and 4 times a frame, in alternating half-second blocks along the whole
+path, to show how much is spare. The result is a screen of big bars: mean fps and p95 frame time for 1x, 2x and 4x per
+setting, a GREEN (holds 60 even drawing twice), AMBER (holds 60 only once) or RED (drops below 60) chip, the draw calls
+and triangles, a rough GPU time, the thresholds, the GPU's name, the pixel ratio, the screen and the date. This page has
+text: like dad mode it is behind a switch he cannot reach. All of it is at least 16 px and near-white, so it can be read
+in a phone photo, and an amber or red bar also says AMBER or RED in words. Log depth runs last because its second WebGL
+context is the setting most likely to cost the page a context. A setting where a context is lost reads CONTEXT LOST,
+not a verdict, and the page does not reload. If the world was still loading when the run started, the screen says so.
+The game's saved choices are put back even if the page is closed mid-run. The game itself is unchanged: `main.js` loads the page's
+script only when it sees `?bench=1`, and that script loads the six vendored r128 post-processing files (MIT,
+`CREDITS.md`) only when it reaches bloom. Everything is cached for offline use, and offline the address with
+`?bench=1` opens from the cache. New `bench_checks` (BN1-BN4) runs it in a quick mode: every setting reaches the result
+screen, each setting is really applied (read off the renderer and scene), everything is back to the base afterwards,
+the bars are on screen at 1024x768 and 820x1180, and nothing of it exists without the switch. Each check was first
+proved red by a planted fault.
+
+## v245 (2026-12-12): Mission Control speaks -- the satellite act told as a story
+
+From the parent's 2026-12-12 playtest: he followed the shuttle acts' steps without knowing what he was doing or why. The
+satellite act now has a spoken Mission Control (VOICE.md, the parent's approved script, word for word, in Brian's voice):
+the opening as the act starts ("Hello, pilot! This is Mission Control ..."), a short breath, then each step's line as the
+step starts; when he does a step a cheer of a second or two (eight of them, never the same twice running), a half-second
+breath, then the next step's line. If he stalls for 12 s, that step's gentle hint plays, always ending before the ghost
+hand shows at 24 s. "Three... two... one..." is spoken a word under each digit while his finger holds the booster's count
+(three parts of one recording, cut out of it in place), and goes quiet with the count if he lets go. The celebration
+comes in two halves: "Lift off! Look at it go! Our satellite is in space." as it fires, and "And look, it just sent us its
+very first picture of the Earth. You did that, pilot. Mission complete!" as the picture arrives. One voice at a time: a
+new line waits for the one speaking, or cuts it cleanly (a 40 ms fade) when it matters more, and a step's line he has
+already finished is dropped, never queued. The steps never wait for the voice: it only reads the act and writes nothing,
+and it is timed on the game's own clock. The engine and the roar duck under it and come back when it stops. It is silent
+behind the picker, in a bang, and from the frame he leaves the act (the house, the menu, another vehicle, another
+mission). Every other act stays silent. The 31 recordings (856 KB) ship in `cockpit/audio/voice/sat/`, are listed in the
+service worker so they work offline, and are decoded through the game's own audio context once he is in the shuttle. One
+owner, `js/voice.js`; every number in `TUNE.voice`. New `voice_checks` (VO0-VO11: the order, no overlap on either clock,
+the cheers, the hint before the ghost, the 3-2-1, the celebration, the picker, the duck, the other acts silent, nothing
+written of the game), each proved red first; the leaving matrix gains the voice row (0g, every way out mid-line) and hears
+the voice in its tone probe. Nothing on the screen changed.
+
+---
+
+## v244 (2026-12-12): the touch-target release -- everything he must touch is on screen and clear
+
+Watching him play the shuttle acts on the iPad, the parent saw things he had to drag sitting in the top right, off the
+edge or under the picture strip or the buttons, and one under the fly-home button. The cause was two holes the kit left
+to each act. First, a thing he carries (a bag, a gyro, a plug, the debris, the patch, the booster, a tool) followed his
+finger anywhere: dragged astray and let go, it stayed under a button, the strip or off the screen, and in the rescue the
+competent player could not finish after that. Second, each act framed its camera on its own points rather than on what he
+touches, and a close framing drew its targets while the camera was still half a metre off. The fix is in the kit, for
+every act at once (`missionkit.js`, THE REACH). A safe rect is measured from the live page: the screen less 24 px, less
+every button, the strip, the dials and the cockpit's frame. Each step's camera is corrected until every target with its
+touch radius, its track and where it goes sits inside it: turned where it stands, only as far as needed (so nothing comes
+in front of anything else), and pulled back along its look. It is framed again with no finger down if they move out,
+once the camera has all but come, and at once where he let go of a carried thing. A carried thing is held inside it.
+Nothing of a step (its targets, its cue, the ring the satellite slides into) is drawn while its camera is still coming:
+in every act only once the camera is within its act's settle distance, and in the dock, telescope, rescue and ride also
+within 2% of its own distance (the fit's own measuring does not count as drawn), the last part of the ease quicker so the
+wait barely grows; once drawn they stay. The satellite reframes every frame with no finger down and keeps that correction under his finger. The sight
+is kept off the screen's edge. What is measured is what is drawn: each cue ring at the top of its pulse with its line and
+edges, and the act's own things at their size. Three acts frame what is still to come: the satellite's ring he slides it
+into, all of it, and the drum's skirt where its track's end runs on to as he pulls it home; the dock's module, its whole
+route from the bay to the berth with the hand and the module at their size; the ride's pulls (hoops, sparkles, tail,
+slalom, stars, swoop), the whole way still to go, every leg. The ride's three cities are placed inside the safe rect,
+still clear of the orbiter and the astronaut. No object or button had to move.
+
+A new check, `touch_reach_checks.js`, walks every step of every act in the registry (the big flight's legs too, once it
+is registered with a player) on the iPad both ways, seat and chase, each ending, at each step's start and through the
+whole gesture, measuring each target, track and destination and every cue and thing of the act as drawn. It drags every
+carried thing astray to each corner, the house, the camera and view buttons and the strip; its eager plays (nightly) put
+his finger down on each step's first target the frame it is drawn, so a target drawn before its camera has come is judged
+where the camera then stays. On the live acts it caught 14 steps across all five acts (evidence/v244-reach/red.txt).
 
 ## v243 (2026-12-12): the free jetpack ride -- the shuttle's fifth act
 

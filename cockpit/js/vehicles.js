@@ -349,3 +349,98 @@ function vehBooster() { return !!vehSlot("booster"); }
 function vehSolidClass() { return vehSlot("solidClass") || SOLID.AIR; }
 function vehSolidR() { const k = vehKind(); return TUNE.solid.r[k] !== undefined ? TUNE.solid.r[k] : 3; }
 function vehCrawl() { const k = vehKind(); return TUNE.solid.crawl[k] !== undefined ? TUNE.solid.crawl[k] : -1; }
+
+// ---------------------------------------------------------------------------
+// WORKING RULES -- WHERE EACH VEHICLE STARTS (v253, the parent: "The picker's second screen is wrong for a lot of
+// vehicles ... Clean it up as one release").
+//
+// The picker's second screen (input.js) shows one picture card per PLACE a vehicle can really start, and nothing
+// else: New York (its skyline), California (the Golden Gate), London (Big Ben). VEHICLE_PLACES says which, per picker
+// card -- the ONE table every place card asks: the second screen's cards, the globe's (london.js ldGlobeOpen; it and
+// ldCanStart ask vehPlaces, never the vehicle's booleans), the relaunch (main.js lpRestoreChoice) and a stale stored
+// choice's fallback (placeStored). A row is the truth as SURVEYED (scripts/picker_checks.js PK0: every vehicle started
+// by each of the three starts and judged on its surface, moving, out of the sea, no bang; evidence/v253/places.md) --
+// a start that puts it on the same spot as another is not a second place, and one that does not work is no place.
+//
+//   - ONE PLACE: no screen. The vehicle's card starts it there at once, with the same spawn as that card's tap
+//     (placeChoose) but WRITING NO MEMORY: the place memory is his last real choice, so London plane -> monster truck
+//     -> plane still lights Big Ben (v253 review). A one-place vehicle's relaunch needs none: it has one. A set-piece vehicle's one place is the city whose airport is nearest
+//     its own start (its origin, as the shuttle's is the airport nearest its pad), and the order of a row is the order
+//     of its cards.
+//   - THE SHUTTLE HAS NO ROW: its second screen is its missions (input.js missionScreenOpen), unchanged.
+//   - THE MEMORY IS THE OLD ONE: lp.dir ("0" New York, "1" California) and lp.start ("ldn"), written by placeStore
+//     alone. A stored place this vehicle does not have (a card a release took away, London for a rocket, nonsense)
+//     falls back to the first of its own: never a dead or blank start.
+//   - LONDON (`ldn`) is offered only while London stands (ldn.built) and, for a car, has its airport road.
+//   - Where a place puts him is the spawn's business (state.js spawnForTakeoff and each vehicle's own), never this
+//     table's: New York and California are their airports paired as a landing pairs them, London is ldStart.
+//
+// Left out of London, for the parent (they would need building there, not wiring): the rocket and the starship (no
+// launch mount, booster landing zone or recovery at London's airport), the heavy and the shuttle (one launch site, in
+// America), the yacht (her berth, lock and garage are California's), the monster truck's arena, the rocket sled's rail
+// and the crane's lot (one each, in America).
+// ---------------------------------------------------------------------------
+const PLACES = {
+  ny:  { at: 0 },   // New York's airport, flying south (dir 0)
+  ca:  { at: 1 },   // California's, flying north (dir 1)
+  ldn: { at: 2 },   // London's (london.js ldStart)
+};
+const VEHICLE_PLACES = {
+  prop:             ["ny", "ca", "ldn"],
+  helicopter:       ["ny", "ca", "ldn"],
+  airlinerDelta:    ["ny", "ca", "ldn"],
+  airlinerEmirates: ["ny", "ca", "ldn"],
+  fighter:          ["ny", "ca", "ldn"],
+  car:              ["ny", "ca", "ldn"],   // the motorway's two ends; London's airport road (v198)
+  cybertruck:       ["ny", "ca", "ldn"],
+  corvette:         ["ny", "ca", "ldn"],
+  speedboat:        ["ca", "ldn"],         // the marina (California's harbour, whichever card) and the Thames (v199)
+  rocket:           ["ny", "ca"],          // the launch mount at each home airport
+  starship:         ["ny", "ca"],
+  heavy:            ["ca"],                // the launch site's pad (heavy.js), nearest California
+  yacht:            ["ca"],                // her berth in California's harbour
+  monster:          ["ny"],                // the arena, nearest New York
+  sled:             ["ca"],                // the rail's start tower, nearest California
+  crane:            ["ny"],                // its lot, nearest New York
+};
+function placeUp(p, vp) {
+  if (!PLACES[p]) return false;
+  if (p !== "ldn") return true;
+  return typeof ldn !== "undefined" && ldn.built && (!vp || !vp.car || !!ldn.roads.airport);
+}
+// The places of a picker card (default: his vehicle), in card order. A key with no row starts in New York only, so a
+// vehicle added without one is never a dead card.
+function vehPlaces(key) {
+  key = key || state.vehicleKey;
+  const row = VEHICLE_PLACES[key];
+  if (!row) return TUNE.vehicles[key] && !TUNE.vehicles[key].shuttle ? ["ny"] : [];
+  return row.filter(p => placeUp(p, TUNE.vehicles[key]));
+}
+// The place a start at this airport is (London's airport is London)
+function placeOfAirport(idx) { for (const p in PLACES) if (PLACES[p].at === idx) return p; return "ny"; }
+// The relaunch memory, as every place card writes it (and the globe's): London is lp.start; New York and California
+// are lp.dir, and clear lp.start
+function placeStore(p) {
+  try {
+    if (p === "ldn") localStorage.setItem("lp.start", "ldn");
+    else { localStorage.removeItem("lp.start"); localStorage.setItem("lp.dir", PLACES[p].at === 1 ? "1" : "0"); }
+  } catch (err) {}
+}
+// The place stored for this vehicle, if it is one of its own; otherwise the first of its own. A one-place vehicle's is
+// that place, stored or not. null: nothing stored at all (no lp.dir and no London), as v252's relaunch read it.
+function placeStored(key) {
+  let d = null, s = null;
+  try { d = localStorage.getItem("lp.dir"); s = localStorage.getItem("lp.start"); } catch (err) {}
+  const own = vehPlaces(key);
+  if (own.length === 1) return own[0];
+  if (d === null && s !== "ldn") return null;
+  for (const p of [s === "ldn" ? "ldn" : null, d === "1" ? "ca" : d === "0" ? "ny" : null]) if (p && own.includes(p)) return p;
+  return own[0] || null;
+}
+// Start there (no memory written: the relaunch's)
+function placeSpawn(p) {
+  if (p === "ldn" && typeof ldStart === "function") ldStart();
+  else { const at = PLACES[p] ? PLACES[p].at : 0; spawnForTakeoff(at, at === 1 ? 1 : 0); }
+}
+// Start there, as his tap on its card: the memory, then the spawn
+function placeStart(p) { placeStore(p); placeSpawn(p); }
