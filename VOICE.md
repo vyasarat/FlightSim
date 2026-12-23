@@ -460,7 +460,7 @@ Mission Control's voice (Brian) tells the rescues of his other vehicles too (`js
 call, heard as the flare goes up. The cheers are the shuttle's own files; "so proud" is said once, before the celebration.
 
 Recorded and installed on 2026-12-22 (`python3 scripts/voice_record.py --acts climber`, then
-`node scripts/voice_install.js climber`). A rescue whose lines are not recorded yet plays with its cheers alone.
+`node scripts/voice_install.js climber`); the monster truck's (act `bus`, v278) the same way, the same day. A rescue whose lines are not recorded yet plays with its cheers alone.
 
 ### act climber
 - open: "Calling the helicopter! A climber is stuck on top of the mountain, and can't get down. Can you help?"
@@ -485,3 +485,27 @@ Recorded and installed on 2026-12-22 (`python3 scripts/voice_record.py --acts cl
 - hint9: "Tap the glowing hoop."
 - hint10: "Tap the green heart."
 - celebrate: "The climber is home, and everybody is so happy! You flew up the mountain and saved the day."
+
+### act bus
+- open: "Calling the monster truck! A school bus slid off the road, and now it's stuck in the mud. Can you help?"
+- step1: "Follow the glowing hoops, over to the muddy bus."
+- step2: "Look, everybody's waving! Tap the yellow box, and back up close."
+- step3: "The bus can't get out by itself. Pull our strong hook out, nice and long."
+- step4: "Now bring the hook over to the big red ring on the bus."
+- step5: "Tap the hook to lock it, so it can't slip off."
+- step6: "The wheels keep slipping in the mud. Slide the orange mats under them, so they can grip."
+- step7: "Ready? Pull! Pull the bus out of the mud!"
+- step8: "The bus is free! Follow the hoops, and tow it back to the road."
+- step9: "We're on the road again. Tap the hook to let the bus go."
+- step10: "The families are waiting at the bus stop. Tap the bus, to wake it up!"
+- hint1: "Tap the glowing hoop."
+- hint2: "Tap the ring to back up."
+- hint3: "Drag the yellow hook to the bus."
+- hint4: "Drag the hook to the red ring."
+- hint5: "Tap the red ring."
+- hint6: "Drag the orange mat to the wheel."
+- hint7: "Hold the truck, and pull away from the bus."
+- hint8: "Tap the glowing hoop."
+- hint9: "Tap the hook."
+- hint10: "Tap the yellow bus."
+- celebrate: "Hooray! Everybody is safe, and home in time for dinner. What a strong truck, and what a great driver!"
