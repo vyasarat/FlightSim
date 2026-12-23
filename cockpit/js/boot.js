@@ -54,9 +54,28 @@ function bootSpread(it, failed) {
   ch.port2.postMessage(0);
 }
 
+// THE PAGE'S `load` STILL MEANS "THE GAME IS WHOLE" (v277). The parser no longer runs the files, so by itself `load`
+// would come between two pieces, with half a game: the service worker would start fetching all of it again beside the
+// build (input.js), and everything that opens the page and waits for `load` (the harness) would read a half-built world.
+// An empty frame whose document is left open holds it, and closing that document lets it go.
+function bootHoldLoad() {
+  const f = document.createElement("iframe");
+  f.style.display = "none";
+  document.body.appendChild(f);
+  try { f.contentDocument.open(); } catch (e) { f.remove(); return () => {}; }
+  return () => { try { f.contentDocument.close(); } catch (e) {} setTimeout(() => f.remove(), 0); };
+}
+// Whole: built, and what lands by itself (the atlas, the cities, the bodies) in or given up on.
+function bootWhole() {
+  const L = window.__lp;
+  return !L || !L.artReady || (L.artReady() && Object.values(modelState).every(s => s !== "loading"));
+}
+function bootLetLoad(letGo) { if (bootWhole()) letGo(); else setTimeout(bootLetLoad, 50, letGo); }
+
 function bootStart() {
   if (boot.started) return;
   boot.started = true;
+  const letGo = bootHoldLoad();
   const files = [...document.querySelectorAll('script[type="lp/boot"]')].map(t => t.getAttribute("src"));
   // all of them asked for at once, as the parser would have, whatever is being built meanwhile
   for (const f of files) {
@@ -77,7 +96,7 @@ function bootStart() {
       next();
       return;
     }
-    if (i >= files.length) { boot.done = true; ch.port1.close(); return; }
+    if (i >= files.length) { boot.done = true; ch.port1.close(); bootLetLoad(letGo); return; }
     const src = files[i++];
     const run = again => {
       const s = document.createElement("script");

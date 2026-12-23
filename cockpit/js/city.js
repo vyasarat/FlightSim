@@ -27,7 +27,7 @@
 // takes `visible` from collision.js and zeroes or restores its instance.
 // ---------------------------------------------------------------------------
 const CITY = { nearDist: 650, lodDist: 1000, sink: 0.8, groundLift: 0.3, sidewalkLift: 0.45, reassign: 0.3,
-               bootTypes: 8, bootBuildings: 40, bootGround: 2500 };   // (v277) how much of a city is put together in one piece as its file lands
+               bootTypes: 8, bootBuildings: 40, bootGround: 2500, bootFoot: 60 };   // (v277) how much of a city is put together in one piece as its file lands
 const cities = {};
 
 // The height of the ground as the chunks DRAW it: the same lattice and the same
@@ -113,6 +113,26 @@ function cityCrown(T) {
   return out;
 }
 
+// (v277) The ground under the two cities' buildings, asked in pieces before landmarks.js registers them in one go (boot.js):
+// the lattice's heights are in this map by then, and the registering only reads them.
+const cityFootings = new Map();
+function cityCorners(T, b, ask) {
+  const [, , hw, hd] = cityTurn(0, 0, T.tiers[0][2], T.tiers[0][3], b[3]);
+  let lo = Infinity;
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) lo = Math.min(lo, ask(b[1] + sx * hw, b[2] + sz * hd));
+  return lo;
+}
+bootBuild(function* () {
+  for (const k of ["ny", "ca"]) {
+    const D = CITY_DATA[k];
+    for (let i = 0; i < D.buildings.length; i++) {
+      if (i % CITY.bootFoot === 0) yield;
+      terLatticeMemo = cityFootings;
+      try { cityCorners(D.types[D.buildings[i][0]], D.buildings[i], terrainMeshY); } finally { terLatticeMemo = null; }
+    }
+  }
+});
+
 // Called from buildRouteLandmarks with the landmark's group, BEFORE
 // addRouteLandmark positions it: every building's base, its solids as pending
 // entries (relative to the group, which is how addRouteLandmark reads them).
@@ -127,13 +147,9 @@ function cityRegister(key, g, ax, az) {
   cities[key] = c;
   data.buildings.forEach((b, i) => {
     const T = data.types[b[0]];
-    const w = T.tiers[0][2], d = T.tiers[0][3];
-    const [, , hw, hd] = cityTurn(0, 0, w, d, b[3]);
     // stand it on the lowest corner of its footprint, sunk a little: the plinth
     // below the base is what fills the slope on the high side
-    let lo = Infinity;
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) lo = Math.min(lo, terrainMeshY(b[1] + sx * hw, b[2] + sz * hd));
-    const y = lo - CITY.sink;
+    const y = cityCorners(T, b, terrainMeshY) - CITY.sink;
     c.base.push(y);
     c.hidden.push(false);
     const proxy = cityProxy(c, i);
