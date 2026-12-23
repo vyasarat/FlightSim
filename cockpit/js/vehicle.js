@@ -93,6 +93,14 @@ function buildVehicleModel(key) {
     vehicleModel = vehTagPlayer(g);
     return;
   }
+  if (key === "hero") {
+    // v276: Captain Kite (hero.js), his line, his scarf and the air round him
+    const g = buildHeroModel();
+    g.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.heroFx && !o.isInstancedMesh; });
+    scene.add(g);
+    vehicleModel = vehTagPlayer(g);
+    return;
+  }
   if (key === "crane") {
     // v145: the wrecking-ball crane (crane.js), posed every frame on its lot
     const g = crBuildModel();
@@ -248,6 +256,8 @@ function updateVehicleModel(dt) {
   if (state.vp.monster && !state.exploding) { vehicleModel.visible = true; monPoseModel(vehicleModel); return; }
   // the rocket sled too (v144): from the seat on its nose he looks down the white cone at the wall
   if (state.vp.sledRide && !state.exploding) { vehicleModel.visible = true; srPoseModel(vehicleModel); return; }
+  // Captain Kite (v276) has one view, from behind him
+  if (state.vp.hero) { vehicleModel.visible = true; hePoseModel(vehicleModel, dt); return; }
   // and the crane (v145): from the cab he looks along its boom; its cab is not drawn there
   if (state.vp.crane && !state.exploding) { vehicleModel.visible = true; crPoseModel(vehicleModel); return; }
   vehicleModel.visible = chaseVisible;

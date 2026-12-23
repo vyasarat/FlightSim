@@ -47,7 +47,7 @@ const btnWash = () => typeof toyWorld !== "undefined" && !!toyWorld.wash;
 
 const BUTTONS = {
   // ---- the two corners that are always there
-  viewBtn:   { slot: "topRight1", when: () => true },
+  viewBtn:   { slot: "topRight1", when: () => !state.vp.hero },   // (v276: Captain Kite has one view, from behind him)
   menuBtn:   { slot: "dashLeft",  when: () => !menuOpen() && !eject.active && !btnDad() },
   ejectBtn:  { slot: "dashRight", when: null },          // eject.js owns its own, and its modes
   hornBtn:   { slot: "dashRight2", when: () => carHornCan() && !raceOn() },

@@ -148,7 +148,7 @@ const VO_NAME_FILES = Object.keys(VO_ACTS).map(k => "names/" + k);
 // (v255) the picker's lines, by the card's own key (index.html: a vehicle card's data-v, a place card's data-place and
 // the globe's data-city, a destination card's data-dest); VOICE.md `### act picker` holds their words
 const VO_PICK = {
-  veh: ["car", "cybertruck", "corvette", "monster", "sled", "crane", "speedboat", "yacht", "prop", "helicopter", "starship", "rocket", "heavy",
+  veh: ["car", "cybertruck", "corvette", "monster", "sled", "crane", "hero", "speedboat", "yacht", "prop", "helicopter", "starship", "rocket", "heavy",
         "shuttle", "airlinerDelta", "airlinerEmirates", "fighter"],
   place: ["ny", "ca", "ldn"],
   dest: ["moon", "mars", "station"],

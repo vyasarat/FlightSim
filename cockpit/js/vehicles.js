@@ -46,6 +46,7 @@ function vehKind() {
   if (vp.boat) return "boat";
   if (vp.monster) return "monster";      // v141: its own rules, not the car's
   if (vp.sledRide) return "sled";        // v144: the set-piece's rail, ridden (sledride.js)
+  if (vp.hero) return "hero";            // v276: Captain Kite, the swinging hero (hero.js)
   if (vp.crane) return "crane";          // v145: the wrecking-ball crane, parked for good (crane.js)
   if (vp.cybertruck) return "cybertruck";   // v146: a car (vp.car is true): ask first
   if (vp.corvette) return "corvette";       // v159: a car too, with the booster
@@ -210,6 +211,17 @@ const VEHICLE_CONTRACT = {
     update: (dt) => crUpdate(dt),
     camera: (dt) => crCamera(dt),
     parked: () => crParked(),
+    reassemble: null,
+  },
+  // v276: CAPTAIN KITE, the swinging hero (hero.js). A living thing: he meets the registry himself (heMeet: a wall is run
+  // up, a roof stood on), so the shared resolver never runs for him and there is no bang in him at all. Parked standing
+  // on a roof with no finger down.
+  hero: {
+    solidClass: SOLID.AIR,
+    solid: () => false,
+    update: (dt) => updateHero(dt),
+    camera: (dt) => heCamera(dt),
+    parked: () => heParked(),
     reassemble: null,
   },
   // v147: DAD MODE's jet (dadmode.js) -- the parent's, behind a code, and exempt from
@@ -401,6 +413,7 @@ const VEHICLE_PLACES = {
   yacht:            ["ca"],                // her berth in California's harbour
   monster:          ["ny"],                // the arena, nearest New York
   sled:             ["ca"],                // the rail's start tower, nearest California
+  hero:             ["ny"],                // (v276) New York's towers, by day
   crane:            ["ny"],                // its lot, nearest New York
 };
 function placeUp(p, vp) {
