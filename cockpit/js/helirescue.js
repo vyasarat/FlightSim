@@ -297,6 +297,7 @@ function hrShot(m) {
 }
 
 rsqRegister({
+  dim: ["heliUpBtn", "heliDownBtn"],
   key: "climber", kind: "heli", rows: HR_ROWS, build: hrBuild, world: hrWorld, hide: hrHide, frame: hrFrame, station: hrStation, shot: hrShot,
   // a call only when he is free: no water in the bucket, no robot going for him, no rescue seat, no race. (A toy on his
   // magnet does not stop a call: he keeps it until he touches the ring; then the magnet lets it down, toyworld.js)

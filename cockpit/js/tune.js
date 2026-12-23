@@ -3006,7 +3006,11 @@ const TUNE = {
     // hoops: `leg` m apart, got within `got` m, `touch` px to touch; `coast` m he drifts on toward the next; `agl` m over the ground and `clear` m off anything solid
     hoop: { leg: 235, got: 46, touch: 72, coast: 130, r: 12, tube: 1.5, max: 8, color: 0xffd23e, next: 0xf2f4f7, agl: 24, clear: 6, look: 15 },
     glide: { v: 44, t: [0.8, 2.6], far: 170 },   // the last bit on to a spot: m/s, s (least, most); farther than `far` m it is flown first
+    floor: { sink: 3, lift: 14 },            // m under the hold the down button stops at; m/s he is lifted to it from lower
     hold: 2.5, offR: 14,                     // the hold on the spot: its pull (1/s); m off it and he has left
+    // the lead: a hoop or a spot not in the clear (js/rescuekit.js rsqLead): px kept round the clear part; the hoop's radius inside the ring, px;
+    // an arrow once the ring is moved over `off` px, its half length px, swaying `nudge` px; m out it is drawn; s to ease to its place
+    lead: { pad: 10, hoop: 60, off: 45, arrow: 26, nudge: 5, rate: 5, at: 60, ease: 0.5, edge: 0xf2f4f7 },
     farK: 2.2, tapPx: 22, tapT: 0.6, farT: 3.5,   // two quick taps this far (ring radii) from the ring fly him off
     payHold: 6,                              // s of the last scene a stray touch does not fly him out of
     cam: { t: 0.7, pad: 30 },                // the shot eased in and out (s); px kept round it
