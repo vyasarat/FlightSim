@@ -95,7 +95,7 @@
 const fs = require("fs"), path = require("path");
 const EJ = require("./audit_eject.js");
 const { fastSkip } = require("./harness_tiers.js");   // (v215) an eject is seen to run, not taken on its word
-const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check only dad mode (behind its code) can turn red: INFO in the nightly, never a rollback
+const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check of what happens INSIDE dad mode: INFO. What it leaves after EXIT counts
 
 const SETTLE = 120;     // frames after an exit before the leftovers are read (2 s)
 const HOLD = 10;        // a tone not written for this many frames is being held, not driven
@@ -2030,7 +2030,7 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
     const BODY_BEDS = ["moon", "mars"];
     const BODY_SAY = { moon: "the Moon", mars: "Mars", station: "the station" };
     // one route's body and bed (v222's judge, unchanged), into bad
-    const judgeBody = (c, bad) => {
+    const judgeBody = (c, bad, badIn = bad) => {   // (badIn: what is wrong while still inside dad mode)
       const where = c.where, tag = `${c.route}${c.to ? " to " + c.to : ""}`;
       if (c.before.body !== where || c.before.key !== "rocket" || c.before.bed !== BODY_BED[where]) bad.push(`${tag}: not on ${where} in the rocket first (${JSON.stringify({ body: c.before.body, bed: c.before.bed, key: c.before.key })})`);
       if (c.ref.body !== null || c.ref.key !== "rocket") bad.push(`${tag}: the reference not on the Earth pad (${JSON.stringify({ body: c.ref.body, key: c.ref.key })})`);
@@ -2041,7 +2041,7 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
         if (c.run.card.key !== c.to || c.run.card.body !== null) bad.push(`${tag}: behind the direction screen, in the ${c.run.card.key}, rk.onBody is ${c.run.card.body} (the vehicle card takes him off the body)`);
         if (c.route === "london" && (!c.refRun.card.dirUp || !c.run.staged)) bad.push(`${tag}: from the Earth pad the direction screen not up either, or not staged`);
       }
-      if (c.route === "dad" && (c.run.inDad.body !== null || BODY_BEDS.includes(c.run.inDad.bed))) bad.push(`${tag}: in dad mode rk.onBody is ${c.run.inDad.body}, the bed ${c.run.inDad.bed}`);
+      if (c.route === "dad" && (c.run.inDad.body !== null || BODY_BEDS.includes(c.run.inDad.bed))) badIn.push(`${tag}: in dad mode rk.onBody is ${c.run.inDad.body}, the bed ${c.run.inDad.bed}`);
       const want = c.route === "dad" ? "rocket" : c.to;
       if (c.run.away.key !== want || c.run.away.body !== null) bad.push(`${tag}: away, in the ${c.run.away.key}, rk.onBody is ${c.run.away.body}`);
       const beds = c.after.map(s => s.bed), bodies = c.after.filter(s => s.body !== null).map(s => s.body);
@@ -2061,10 +2061,11 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
       check(`leave a body (Q-26): from the rocket on ${BODY_SAY[where]}, away to the speedboat and the helicopter by the menu, a vehicle card and a direction card, and by a fresh start; by the vehicle card with his start in London (harness-staged: the London branch is not taken from a body, the direction screen comes up as from the Earth pad) -- rk.onBody is null from the vehicle card on, and for five seconds of play the ambient bed is what the same route gives from the Earth pad`,
         cs.length === BODY_ROUTES_MORE[where].filter(q => q[0] !== "dad").length && bad.length === 0, { bad, routes: cs.map(q => ({ route: q.route, to: q.to, beds: q.after.map(s => s.bed).join(" "), ref: q.refBeds.join(" ") })) });
     }
-    { // (2026-12-22) dad mode entered from each body: behind its code, so INFO in the nightly -- its bed and its picture
-      const bad = [], cs = r.leave.filter(q => q.route === "dad");
-      for (const c of cs) { judgeBody(c, bad); for (const d of picDiff(c.after.map(s => s.pic), c.refPics)) bad.push(`dad from ${c.where}: ${d}`); }
-      check(HIDDEN_SWITCH + "leave a body (Q-18, Q-26): from the rocket on each body into dad mode and out -- rk.onBody null, the bed and the picture the same route's from the Earth pad",
+    { // (2026-12-22) dad mode entered from each body: inside it, INFO; what it leaves once he is out -- the body, the bed, the picture -- counts
+      const bad = [], badIn = [], cs = r.leave.filter(q => q.route === "dad");
+      for (const c of cs) { judgeBody(c, bad, badIn); for (const d of picDiff(c.after.map(s => s.pic), c.refPics)) bad.push(`dad from ${c.where}: ${d}`); }
+      check(HIDDEN_SWITCH + "leave a body (Q-18, Q-26): inside dad mode, entered from each body, rk.onBody is null and the bed is not the body's", badIn.length === 0, { bad: badIn });
+      check("leave a body (Q-18, Q-26): from the rocket on each body into dad mode and out -- rk.onBody null, the bed and the picture the same route's from the Earth pad",
         cs.length === Object.keys(BODY_ROUTES).length && bad.length === 0, { bad: bad.slice(0, 12), n: cs.length });
     }
     // (v223, Q-26) and the PICTURE, every route off each body: what the same route gives from the Earth pad
@@ -2180,9 +2181,8 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
       // of its own -- LEAVE_FRESH=1 gives each row one again (to compare). A row in FRESH_ROWS still takes one: see there.
       let held = null;
       for (const m of MODES.filter(q => !only.length || only.includes(q.id))) {
-        if (held && (process.env.LEAVE_FRESH === "1" || FRESH_ROWS[m.id] || held.dad)) {   /* held.dad: a page dad mode has been on is no page to judge his game on */ await held.ctx.close().catch(() => {}); held = null; }
+        if (held && (process.env.LEAVE_FRESH === "1" || FRESH_ROWS[m.id])) { await held.ctx.close().catch(() => {}); held = null; }
         held = await runRow({ newPage, orient, size, m, out, held });
-        if (held) held.dad = m.id === "dad";
       }
       if (held) await held.ctx.close().catch(() => {});
     }
@@ -2194,16 +2194,17 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
     for (const orient of ["portrait", "landscape"]) { F[orient] = failingKeys(out, orient); K[orient] = knownFor(out, orient); }
     for (const orient of ["portrait", "landscape"]) for (const [key, d] of F[orient]) console.log(`  ${orient.padEnd(9)} ${(K[orient].has(key) ? "known " : "NEW   ") + key.padEnd(52)} ${d}`);
 
-    // (2026-12-22) the dad row is behind dad mode's code: judged by one check of its own, INFO in the nightly (harness_hidden.js)
+    // (2026-12-22) the dad row, by checks of its own: what dad mode leaves behind COUNTS, by any exit; not getting into it is INFO
     const isDad = (key) => key.split("/")[0] === "dad";
     {
-      const v = { NEW: [], fixed: [] };
+      const v = { NEW: [], fixed: [] }, out0 = [];
       for (const orient of ["portrait", "landscape"]) {
-        for (const [key] of F[orient]) if (isDad(key) && !K[orient].has(key)) v.NEW.push(orient + " " + key);
+        for (const [key] of F[orient]) if (isDad(key) && !K[orient].has(key)) (/\/ran\/mode not reached/.test(key) ? out0 : v.NEW).push(orient + " " + key);
         for (const [key] of K[orient]) if (isDad(key) && !F[orient].has(key)) v.fixed.push(orient + " " + key);
         for (const M of [F[orient], K[orient]]) for (const key of [...M.keys()]) if (isDad(key)) M.delete(key);
       }
-      check(HIDDEN_SWITCH + "leave: dad mode's row -- every exit it offers happened, and what is left == KNOWN", v.NEW.length === 0 && v.fixed.length === 0, v);
+      check(HIDDEN_SWITCH + "leave: dad mode's row -- dad mode was reached before every exit", out0.length === 0, out0);
+      check("leave: dad mode's row -- every exit it offers happened, and what is left in his game == KNOWN", v.NEW.length === 0 && v.fixed.length === 0, v);
     }
     // ---- 2. the verdicts: one per exit and leftover; what is left must be KNOWN's exactly
     const verdict = (exit, kind) => {

@@ -107,7 +107,7 @@ function spInstall() {
   };
 }
 
-const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check only dad mode (behind its code) can turn red: INFO in the nightly, never a rollback
+const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check of what happens INSIDE dad mode: INFO. What it leaves after EXIT counts
 module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
   const ONLY = process.env.SP_ONLY ? process.env.SP_ONLY.split(",") : null;
@@ -453,7 +453,8 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
         a.dMistake.screens.length === 0 && a.dMistake.key === "prop" && a.dMistake.menu.join() === "screenVehicle"; }), JSON.stringify(out.map(r => ({ vp: r.vp, after: r.after }))));
     check("shuttle picker SP5 (A5): every path that puts the card screens away puts the mission screen away -- skipScreens, the picker button (openPicker), the relaunch's restore",
       paths.opened.length === 4 && paths.opened.every(o => o === true) && paths.skip === false && paths.openPicker.mission === false && paths.openPicker.vehicles && paths.restore.mission === false, JSON.stringify(paths));
-    check(HIDDEN_SWITCH + "shuttle picker SP5 (A5): so do dad mode's way in and out", paths.dadIn === false && !!paths.dadOut && paths.dadOut.mission === false && paths.dadOut.vehicles, JSON.stringify(paths));
+    check(HIDDEN_SWITCH + "shuttle picker SP5 (A5): so does dad mode's way in", paths.dadIn === false, JSON.stringify(paths));
+    check("shuttle picker SP5 (A5): dad mode's EXIT leaves him on the vehicles, the mission screen away", !!paths.dadOut && paths.dadOut.mission === false && paths.dadOut.vehicles, JSON.stringify(paths));
     beat("SP5");
   });
 

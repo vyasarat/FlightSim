@@ -145,6 +145,8 @@ night_case() {
   [[ -f "$N/hidden" ]] || echo "INFO  behind a hidden switch (x): 1/2 held; red: [dusk_checks] DK1" > "$N/hidden"
   NIGHT="$N" OUTD="$O" LP_TESTLOCK_PATH="$W/lock.json" NIGHTLY_BACKOFF="0 0 0" NIGHTLY_HARNESS_CMD="bash $W/bin/harness.sh" NIGHTLY_SWEEP_CMD="bash $W/bin/sweep.sh" \
     NIGHTLY_RETRY_CMD="bash $W/bin/retry.sh" NIGHTLY_HIDDEN_CMD="bash $W/bin/hidden.sh" bash "$W/FlightSim/scripts/nightly.sh" > "$N/out.txt" 2>&1
+  # (bash's own race under set -m: a step that ends at once is gone before its parent files it in its group. Harmless)
+  sed -i '' '/child setpgid .*Operation not permitted/d' "$N/out.txt"
   local latest; latest=$(cat "$O/LATEST" 2>/dev/null); local n; n=$(grep -c . "$FAKE_SRV/rolled"); local rr; rr=$(cat "$N/retried" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')
   local good=same; [[ "$(cat "$O/last-good")" == "$(rev 246)" ]] || good=moved; local wantG=same; [[ "$start" == PASS ]] && wantG=moved
   local ok=OK
@@ -162,6 +164,13 @@ night o-a-red harness <<<$'FAIL  car: x\n0/1 checks passed'; night o-a-red harne
 night_case o-a-red FAIL '*rolled back 1 deploy(s)*FAIL  car: x*' 1 ""
 night p-hidden-red harness <<<$'PASS  a\nINFO  hidden FAIL  [dadmode_checks] dad/full: x\n1/1 checks passed'
 night_case p-hidden-red PASS '*0 red(s)*' 0 ""
+# what dad mode leaves behind after EXIT is his game's: a red there rolls back (the parent, 2026-12-22)
+night pa-dad-leftover harness <<<$'INFO  hidden PASS  [audit_dad_checks] DAD-1: entered\nFAIL  DAD-1: no dad mode sound is left\n0/1 checks passed'; night pa-dad-leftover harness.code <<<1
+night_case pa-dad-leftover FAIL '*1 red(s)*rolled back 1 deploy(s)*FAIL  DAD-1*' 1 ""
+# ... and dad mode throwing before those checks ran is a module not run, not a red
+night pb-dad-threw harness <<<$'INFO  hidden FAIL  [dadmode_checks] dadmode_checks: module threw\nHARNESS INCOMPLETE: dadmode_checks ran 0 times, not once\n9/9 checks passed (INCOMPLETE -- 1 problem(s) above)'; night pb-dad-threw harness.code <<<3
+night pb-dad-threw retry.dadmode_checks <<<$'PASS  t\n\n9/9 checks passed (INCOMPLETE -- dadmode_checks threw behind a hidden switch)'
+night_case pb-dad-threw INCOMPLETE '*nothing rolled back*NOT RUN: dadmode_checks*' 0 "dadmode_checks"
 # Dec 20: one module past its ceiling; alone it finishes
 D20=$'PASS  a\nHARNESS STALLED: dusk ...\nHARNESS STALLED in shard 3\nHARNESS INCOMPLETE: shard 3 never reached its own count\nHARNESS INCOMPLETE: titan_checks ran 0 times, not once\n\n2123/2123 checks passed (INCOMPLETE -- 3 problem(s) above)'
 night q-never-ran-then-ran harness <<<"$D20"; night q-never-ran-then-ran harness.code <<<3; night q-never-ran-then-ran retry.titan_checks <<<$'PASS  t\n\n84/84 checks passed\nNOT A SHIPPING RUN: x'

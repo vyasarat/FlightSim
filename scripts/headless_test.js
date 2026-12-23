@@ -66,6 +66,7 @@ const PAGE_ALIVE = "__LP_ALIVE", PAGE_ALIVE_MS = 30000;   // (v267) a page still
 const modKey = (name, opts) => name.replace("./", "") + (opts && opts.airport ? " (airport)" : "");
 let expectedMods = null;     // every module after the inline checks, for the orchestrator to prove each ran once
 let gamePart = false;   // the module running is a late one's game part alone (harness_hidden.js)
+const unjudged = [];    // modules that threw behind a hidden switch before all their checks of his game had run (harness_hidden.js)
 let curMod = null, lastAt = T0, modStartAt = null, inlineStartAt = null;   // (modStartAt: when curMod began, for the watchdog's ceiling)
 function check(name, ok, extra) {
   const now = Date.now(), hidden = process.env.HARNESS_HIDDEN === "only" || (HIDDENS.isHidden(curMod, name) && !(gamePart && / module threw$/.test(name)));   // (a throw in a late module's game part is his game's)
@@ -261,7 +262,8 @@ const harnessMain = async () => {
         browser = browsers[gl] = await launchBrowser(gl);
       }
       browser = browsers.swiftshader;
-      modTimes.push({ mod: curMod, s: (Date.now() - t) / 1000, checks: results.length + hiddenResults.length - n0, at: (t - T0) / 1000 });
+      if (threw && HIDDENS.throwUnjudged(key)) { unjudged.push(key); console.log(`INFO  ${key} threw behind a hidden switch: its checks of his game may not all have run, so it counts as not run`); }
+      else modTimes.push({ mod: curMod, s: (Date.now() - t) / 1000, checks: results.length + hiddenResults.length - n0, at: (t - T0) / 1000 });
       curMod = null; modStartAt = null; lastAt = Date.now();
     }
   }
@@ -6294,7 +6296,7 @@ const harnessMain = async () => {
   if (process.env.HARNESS_TRACE) console.log(`TRACE end at ${((Date.now() - T0) / 1000).toFixed(0)} s`);
   const failed = results.filter(r => !r.ok);
   if (restarts) console.log(`INFO  the static server was restarted ${restarts} time(s) during the run`);
-  console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+  console.log(`\n${results.length - failed.length}/${results.length} checks passed${SHARDS === 1 && unjudged.length ? ` (INCOMPLETE -- ${unjudged.join(", ")} threw behind a hidden switch)` : ""}`);
   // (SPEED) a serial run (HARNESS_SHARDS=1) is held to the same switches as the orchestrator (harness_shards.js SWITCHES)
   if (SHARDS === 1) { const sw = SHARDING.switchesSet(); if (sw.length) console.log(`INFO  switches set: ${SHARDING.switchesLine(sw)}`);
     if (sw.some(x => x.weak)) { console.error(`NOT A SHIPPING RUN: a weakening switch was set -- ${SHARDING.switchesLine(sw.filter(x => x.weak))}`); process.exit(failed.length ? 1 : 4); } }

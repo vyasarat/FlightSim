@@ -981,7 +981,8 @@ async function voiceTowerChecks({ newPage, check }) {
     return out;
   });
   check("voice VT5 (v269): dad mode is silent -- inside it, a take-off roll, an approach latched, a touchdown and a new place's range each made to happen, and the tower says nothing",
-    dadR.on && dadR.said.length === 0 && !dadR.speaking && !dadR.offAfter, dadR);
+    dadR.on && dadR.said.length === 0 && !dadR.speaking, dadR);
+  check("voice VT5b: after dad mode's EXIT he is out of it", !dadR.offAfter, { offAfter: dadR.offAfter });
   // VT3b: the whole page's log, every line, never two at once (both clocks)
   {
     const log = await page.evaluate(() => vo.log.map(e => ({ n: e.n, id: e.id, kind: e.kind, step: e.step, t0: e.t0, t1: e.t1, cut: e.cut, at: e.at, stop: e.stop })));

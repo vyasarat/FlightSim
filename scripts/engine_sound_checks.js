@@ -15,7 +15,7 @@
 // is not a placeholder.
 // ---------------------------------------------------------------------------
 
-const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check only dad mode (behind its code) can turn red: INFO in the nightly, never a rollback
+const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check of what happens INSIDE dad mode: INFO. What it leaves after EXIT counts
 module.exports = async function engineSoundChecks({ newPage, check }) {
   const { page } = await newPage(1024, 768);
 
@@ -789,13 +789,14 @@ module.exports = async function engineSoundChecks({ newPage, check }) {
       return out;
     })();`));
     await kp.close();
-    const kb = [];
+    const kb = [], kIn = [];   // (kIn: what happened inside dad mode; what is wrong once it is left goes with the rest)
     if (!k.live) kb.push("no running audio context");
     for (const name of ["ejectBoat", "ejectPlane", "dad"]) {
       const r = k[name] || {}, u = r.under || {}, f = r.first || {};
-      if (!r.before || r.before.state !== "taxi" || !(r.before.eng > 0) || !r.began) { kb.push(`${name}: not begun mid-visit with the engine heard (${JSON.stringify({ before: r.before, began: r.began })})`); continue; }
-      if (u.ran !== 0 || !(u.frames > 30)) kb.push(`${name}: updateSetpieces ran ${u.ran} times over ${u.frames} frames of it -- not the path that skips the writer`);
-      if (!(u.zeroAt >= 1 && u.zeroAt <= 6) || u.hot) kb.push(`${name}: the engine not written to 0 within 0.1 s, or written up, while its writer is skipped (${JSON.stringify(u)})`);
+      const inIt = name === "dad" ? kIn : kb;
+      if (!r.before || r.before.state !== "taxi" || !(r.before.eng > 0) || !r.began) { (r.before && r.before.state === "taxi" && r.before.eng > 0 ? inIt : kb).push(`${name}: not begun mid-visit with the engine heard (${JSON.stringify({ before: r.before, began: r.began })})`); continue; }
+      if (u.ran !== 0 || !(u.frames > 30)) inIt.push(`${name}: updateSetpieces ran ${u.ran} times over ${u.frames} frames of it -- not the path that skips the writer`);
+      if (!(u.zeroAt >= 1 && u.zeroAt <= 6) || u.hot) inIt.push(`${name}: the engine not written to 0 within 0.1 s, or written up, while its writer is skipped (${JSON.stringify(u)})`);
       if (!(f.after >= 1) || !f.by.some(b => /^(seaPlane|seaHideAll):/.test(b))) kb.push(`${name}: on the first frame updateSetpieces ran again its writer did not write the engine (${JSON.stringify(f)})`);
       const want = f.inRange && f.near > 0 && f.state !== "away";
       if (want && !(f.eng > 0)) kb.push(`${name}: within earshot of the plane still visiting, the engine not back on that first frame (${JSON.stringify(f)})`);
@@ -804,6 +805,7 @@ module.exports = async function engineSoundChecks({ newPage, check }) {
     if (!(k.ejectBoat && k.ejectBoat.first && k.ejectBoat.first.near > 0) || !(k.dad && k.dad.first && k.dad.first.near > 0)) kb.push(`${k.ejectBoat && k.ejectBoat.first && k.ejectBoat.first.near > 0 ? "dad" : "ejectBoat"}: not back within earshot after the boat's eject and dad mode, so "back up" is not measured (${JSON.stringify({ ejectBoat: k.ejectBoat && k.ejectBoat.first, dad: k.dad && k.dad.first })})`);
     check("engines: tone ownership (B5, Q-29) -- the SEAPLANE's engine where update() skips its writer mid-visit: an eject from the speedboat and from the prop overhead (the canopy returns before updateSetpieces): written to 0 within 0.1 s and never up while it is skipped, and on the first frame updateSetpieces runs again its own writer writes it -- back up wherever he is in earshot of the plane (portrait)",
       kb.every(b => b.startsWith("dad:")), JSON.stringify({ bad: kb, ejectBoat: k.ejectBoat, ejectPlane: k.ejectPlane }));
-    check(HIDDEN_SWITCH + "engines: the same (B5, Q-29), dad mode entered from the boat mid-visit", !kb.some(b => b.startsWith("dad:")), JSON.stringify({ bad: kb, dad: k.dad }));
+    check(HIDDEN_SWITCH + "engines: the same (B5, Q-29), dad mode entered from the boat mid-visit: silent while in it", !kIn.length, JSON.stringify({ bad: kIn, dad: k.dad }));
+    check("engines: the same (B5, Q-29), once dad mode is left: on the first frame updateSetpieces runs again the seaplane's own writer writes its engine, back up in earshot", !kb.some(b => b.startsWith("dad:")), JSON.stringify({ bad: kb, dad: k.dad }));
   }
 };
