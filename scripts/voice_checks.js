@@ -1000,7 +1000,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   if (process.env.VOICE_ONLY === "tower") return voiceTowerChecks({ newPage, check });
   const T = readTable();
   const ACTS = ["satellite", "dock", "telescope", "rescue", "jetride"];
-  const NEW = ["dock", "telescope", "rescue", "jetride", "climber"];   // (v275: the helicopter's rescue)
+  const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus"];   // (v275: the helicopter's rescue)
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {
     const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8"), html = fs.readFileSync(path.join(ROOT, "cockpit/index.html"), "utf8");

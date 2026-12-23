@@ -41,6 +41,7 @@ function monActive() { return !!(state.vp && state.vp.monster); }
 // No set-piece countdown now (setpieces.js spCountBusy): in the arena, or just after a crush.
 function monQuiet() {
   if (!monActive()) return false;
+  if (typeof bzQuiet === "function" && bzQuiet()) return true;   // (v278) a bus rescue is on
   if ((mon.lastCrushT || 0) > 0) return true;
   if (typeof mtLanding === "function") { const L = mtLanding(); if (Math.hypot(state.x - L.x, state.z - L.z) < TUNE.monsterTruck.monsterQuiet) return true; }
   return false;
@@ -139,7 +140,7 @@ function monGround(x, z, base) {
     if (sy !== null && road(sy)) { o.y = Math.max(o.y, sy); o.water = false; }
   }
   forEachSolid(b => {
-    if (b.y1 <= o.y || b.y0 > reach || b.car !== undefined || b.park || b.cap || isSolidHidden(b)) return;
+    if (b.y1 <= o.y || b.y0 > reach || b.car !== undefined || b.park || b.cap || b.noClimb || isSolidHidden(b)) return;   // (noClimb, v278: the rescue's bus is never ground)
     if (Math.abs(x - b.x) > b.hw || Math.abs(z - b.z) > b.hd) return;
     if (b.ramp) {
       const Lr = solidRampLocal(b.ramp, x, base, z, solidRampTmp);
@@ -363,21 +364,24 @@ function updateMonster(dt) {
   monUpdatePops(dt);
   if (mon.lastCrushT > 0) mon.lastCrushT -= dt;
   if (state.exploding) return;
-  const touching = state.touching && !menuOpen();
+  // (v278) a bus rescue's (truckrescue.js): a finger on its ring is not the stick; sent to a hoop, it drives itself there
+  const touching = state.touching && !menuOpen() && !rsqOwns(), auto = bzDrive(dt);
   const range = (TUNE.dragRangeX * Math.min(window.innerWidth, window.innerHeight)) / (TUNE.car.dragRangeX * window.innerWidth);
   let bank = touching ? clamp(state.ctrlBank * range, -1, 1) : 0;
   const pitch = touching ? clamp(state.ctrlPitch, -1, 1) : 0;
   if (Math.abs(bank) < MON.steerDead) bank = 0;
+  if (auto) bank = auto.bank;
 
   // ---- go, back, burst. The step scales what it aims for.
   const mul = spdMul();
   let want = 0;
-  if (touching) want = pitch < -0.35 ? -MON.reverse * mul : (pitch > 0.35 ? MON.burst : MON.cruise) * mul;
-  const rate = !touching ? MON.coast : (Math.sign(want - state.speed) === Math.sign(state.speed) || state.speed === 0 ? MON.accel : MON.brake + MON.accel);
+  if (touching) want = pitch < -0.35 ? -MON.reverse * mul : (pitch > 0.35 ? MON.burst : MON.cruise) * mul * bzMudSlow();   // (mud slows it, never holds it)
+  if (auto) want = auto.v;
+  const rate = !touching && !auto ? MON.coast : (Math.sign(want - state.speed) === Math.sign(state.speed) || state.speed === 0 ? MON.accel : MON.brake + MON.accel);
   if (!mon.air) {
     const d = want - state.speed, stepV = rate * dt;
     state.speed += Math.abs(d) < stepV ? d : Math.sign(d) * stepV;
-    if (!touching && Math.abs(state.speed) < 0.3) state.speed = 0;
+    if (!touching && !auto && Math.abs(state.speed) < 0.3) state.speed = 0;
   }
 
   // ---- steer freely, as the rover does: faster turning rolling, slower stopped
@@ -451,7 +455,7 @@ function updateMonster(dt) {
   mon.bounceV += (-mon.bounce * 60 - mon.bounceV * 7) * dt; mon.bounce += mon.bounceV * dt;
   mon.wheelSpin += state.speed * dt / (1.75 * MON.scale);
   if (mon.shake > 0) { shakeAmp = Math.max(shakeAmp, mon.shake); mon.shake = Math.max(0, mon.shake - dt * 1.5); }
-  setEngine(clamp(0.35 + Math.abs(state.speed) / MON.cruise * 0.6, 0, 1.3));
+  setEngine(clamp(0.35 + Math.abs(state.speed) / MON.cruise * 0.6 + bzRev(), 0, 1.3));
 }
 
 // The column of its body against the registry, a few times a frame (it can be
@@ -528,7 +532,8 @@ function monCamera(dt) {
   camera.up.set(0, 1, 0);
   const fx = -Math.sin(state.heading), fz = -Math.cos(state.heading), C = MON.cam;
   if (state.viewChase) {
-    camDesired.set(state.x - fx * C.back, state.y + C.up, state.z - fz * C.back);
+    const tow = bzTowCam(), back = C.back + tow * BZ.towCam.back;   // (v278: behind and over the bus he tows)
+    camDesired.set(state.x - fx * back, state.y + C.up + tow * BZ.towCam.up, state.z - fz * back);
     const gy = Math.max(terrainEff(camDesired.x, camDesired.z), TUNE.waterLevel) + 2;
     if (camDesired.y < gy) camDesired.y = gy;
     // In a city street the building behind him would be between the camera and
@@ -582,7 +587,7 @@ function monCamera(dt) {
   }
 }
 function monPoseModel(m) {
-  if (m.userData.cab) m.userData.cab.visible = state.viewChase;
+  if (m.userData.cab) m.userData.cab.visible = state.viewChase || rsqShotOn();
   m.position.set(state.x, state.y + mon.bounce, state.z);
   m.rotation.set(state.pitch * DEG, state.heading, -state.bank * DEG);
   for (const w of m.userData.wheels || []) w.rotation.x = -mon.wheelSpin;
