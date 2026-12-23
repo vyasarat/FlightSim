@@ -131,6 +131,7 @@ const MODES = [
   { id: "truckRescueTow",  kind: "monster", card: "monster",    say: "the monster truck driving itself to a hoop, the bus on its line (v278)" },
   { id: "sled",        kind: "sled",       card: "sled",        say: "the rocket sled mid-count" },
   { id: "crane",       kind: "crane",      card: "crane",       say: "the crane mid-count" },
+  { id: "hero",        kind: "hero",       card: "hero",        say: "Captain Kite mid-swing over New York, his line out (v276)" },
   { id: "boat",        kind: "boat",       card: "speedboat",   say: "the speedboat under way (its hull up)" },
   { id: "boatSeat",    kind: "boat",       card: "speedboat",   say: "the speedboat under way, from the helm", exits: SEAT_EXITS },
   { id: "yacht",       kind: "yacht",      card: "yacht",       say: "the yacht under way (her hull up)" },
@@ -182,7 +183,7 @@ const MODES = [
 const OWN_TONE = {
   plane: "tone:dive", planeDemo: "tone:demo", heli: "engine:heli", heliRescueCall: "engine:heli", heliRescueLine: "engine:heli", planeTitan: "engine:prop", heliTitan: "engine:heli", planeTitanAttack: "engine:prop", heliTitanAttack: "engine:heli", car: "tone:carTyre", carSeat: "tone:carTyre",
   cybertruck: "tone:carTyre", corvette: "tone:cvRoar", police: "tone:policeSiren", track: "tone:trkRattle", race: "tone:raceCrowd",
-  monster: "engine:car", truckRescueCall: "engine:car", truckRescuePull: "engine:car", truckRescueTow: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", boat: "tone:boatHull", boatSeat: "tone:boatHull",
+  monster: "engine:car", truckRescueCall: "engine:car", truckRescuePull: "engine:car", truckRescueTow: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", hero: "reentry", boat: "tone:boatHull", boatSeat: "tone:boatHull",
   yacht: "tone:yachtHull", yachtSeat: "tone:yachtHull", rocket: "rocket", rover: "tone:rover", drone: "tone:rover", astro: "tone:fans",
   dad: "engine:jet", shuttlePad: "rocket", shuttleClimb: "rocket",
   shuttleBurn: "rocket", shuttleReentry: "reentry", shuttleGlide: "reentry", shuttleRoll: "reentry",
@@ -337,7 +338,7 @@ const NA_PIN = {
     "astro/bang", "astro/eject", "astro/globe", "astro/own", "astro/race", "boat/globe", "boat/own", "boat/race",
     "car/globe", "car/own", "corvette/globe", "corvette/own", "crane/bang", "crane/eject", "crane/globe", "crane/own",
     "crane/race", "cybertruck/globe", "cybertruck/own", "dad/bang", "dad/eject", "dad/globe", "dad/picker", "dad/race",
-    "drone/bang", "drone/globe", "drone/own", "drone/race", "heli/globe", "heli/own", "heli/race", "heliRescueCall/globe", "heliRescueCall/own", "heliRescueCall/race", "heliRescueLine/globe", "heliRescueLine/own", "heliRescueLine/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
+    "drone/bang", "drone/globe", "drone/own", "drone/race", "hero/bang", "hero/eject", "hero/globe", "hero/own", "hero/race", "heli/globe", "heli/own", "heli/race", "heliRescueCall/globe", "heliRescueCall/own", "heliRescueCall/race", "heliRescueLine/globe", "heliRescueLine/own", "heliRescueLine/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
     "monster/bang", "monster/globe", "monster/own", "truckRescueCall/bang", "truckRescueCall/globe", "truckRescueCall/own", "truckRescuePull/bang", "truckRescuePull/globe", "truckRescuePull/own", "truckRescueTow/bang", "truckRescueTow/globe", "truckRescueTow/own", "plane/globe", "plane/own", "plane/race", "planeDemo/globe", "planeDemo/own",
     "planeDemo/race", "planeParked/bang", "planeParked/own", "planeParked/race", "planeTitan/globe", "planeTitan/own", "planeTitan/race", "planeTitanAttack/globe", "planeTitanAttack/own", "planeTitanAttack/race", "police/own", "race/bang", "race/eject", "race/globe",
     "race/race", "rocket/globe", "rocket/own", "rocket/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
@@ -369,7 +370,7 @@ const NA_PIN = {
     "sled/bang", "sled/eject", "sled/globe", "sled/own", "sled/race", "track/globe", "track/own", "track/race",
     "yacht/globe", "yacht/own", "yacht/race"],
   landscape: [
-    "astro/eject", "crane/eject", "dad/eject", "dad/picker", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
+    "astro/eject", "crane/eject", "dad/eject", "dad/picker", "hero/eject", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
     "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleSat01Doors/eject", "shuttleSat02Choose/eject", "shuttleSat03Reach/eject", "shuttleSat04Capture/eject", "shuttleSat05Lift/eject", "shuttleSat06Antennas/eject", "shuttleSat07Wings/eject", "shuttleSat08Release/eject", "shuttleSat09Back/eject", "shuttleSat10Count/eject", "shuttleSatLit/eject", "shuttleDockAim/eject", "shuttleDockJoin/eject", "shuttleDockLit/eject", "shuttleDockMod/eject", "shuttleTelWalk/eject", "shuttleTelPic/eject", "shuttleResPlug/eject", "shuttleResFire/eject", "shuttleJetTool/eject", "shuttleJetSun/eject"],
 };
 
@@ -594,7 +595,7 @@ async function install(cfg) {
     if (!quiet) {
       // (in the cockpit view his own body is not drawn, by design -- vehicle.js updateVehicleModel -- except the three
       // drawn from their own seats: the monster truck, the sled and the crane)
-      if ((state.viewChase || ["monster", "sled", "crane"].includes(k)) && (!vm || !shownObj(vm))) b("his model hidden", `his ${state.vehicleKey} (${k}) hidden`);
+      if ((state.viewChase || ["monster", "sled", "crane", "hero"].includes(k)) && (!vm || !shownObj(vm))) b("his model hidden", `his ${state.vehicleKey} (${k}) hidden`);
       if (k === "rover" && !(rover.mesh && shownObj(rover.mesh))) b("rover hidden", "the rover he drives hidden");
       if (k === "drone" && !(mars.drone && shownObj(mars.drone.g))) b("drone hidden", "the drone he flies hidden");
     }
@@ -665,7 +666,7 @@ async function install(cfg) {
     if (typeof rsq !== "undefined" && hr.built) {
       const on = !!rsq.m && k === rsq.m.def.kind && !menuOpen() && !dadActive() && !eject.active;
       if (rsq.m && !on) b("rescue left on", "a rescue still on in the " + state.vehicleKey);
-      const V = [["climber", hr.cl], ["tent", hr.tent], ["rainbow", hr.bow], ["winch", hr.kit.g], ["rope", hr.kit.rope], ["hook", hr.kit.hook], ["flare", rsq.flare && rsq.flare.g]].concat(hr.folk.map((g, i) => ["person " + i, g]), rsq.hoops ? rsq.hoops.list.map((q, i) => ["hoop " + i, q]) : []);
+      const V = [["climber", hr.cl], ["tent", hr.tent], ["rainbow", hr.bow], ["winch", hr.kit.g], ["rope", hr.kit.rope], ["hook", hr.kit.hook], ["flare", rsq.flare && rsq.flare.g], ["the lead's arrow", rsqLd.arrow]].concat(hr.folk.map((g, i) => ["person " + i, g]), rsq.hoops ? rsq.hoops.list.map((q, i) => ["hoop " + i, q]) : []);
       const left = V.filter(q => q[1] && q[1].visible).map(q => q[0]);
       if (left.length && !(rsq.m || rsq.after)) b("rescue left drawn", "a rescue's things drawn with none on: " + left.join(", "));
       if (k !== "heli" && hr.mts.some(q => q.visible)) b("rescue mountain left", "the helicopter's mountain drawn in the " + state.vehicleKey);
@@ -748,7 +749,7 @@ async function install(cfg) {
       if (st.exploding) on.push("in pieces");
       if (eject.active) on.push("eject");
       const flags = { race: raceOn(), "toy track": trk.on, police: police.active, dad: dadActive(), station: astroActive(),
-                      rover: roverActive(), drone: marsDroneActive(), sled: srActive(), crane: crActive(), monster: !!(state.vp && state.vp.monster),
+                      rover: roverActive(), drone: marsDroneActive(), sled: srActive(), crane: crActive(), hero: vehKind() === "hero", monster: !!(state.vp && state.vp.monster),
                       heli: heliActive(), boat: !!(state.vp && state.vp.boat), car: vehIsCar() };
       for (const k in flags) if (flags[k]) on.push(k);
       // (only now, after the reading: the demolition a row set off is world state, re-armed so the next row starts the same)
@@ -858,6 +859,7 @@ async function install(cfg) {
       for (let i = 0; i < 60 * 3 && !numUp(); i++) L.update(1 / 60);
       step(40);   // into the count: its rumble rises from zero (crane.js:271, x (1 - t/count))
     },
+    hero() { L.api.setVehicle("hero"); L.api.spawnAt(0, 0); closeScreens(); step(10); finger(60 * 5); },
     boat() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
     boatSeat() { SETUP.boat(); L.api.setView(false); step(10, () => L.api.setStick(0, 0)); },
     yacht() { L.api.setVehicle("yacht"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
@@ -1006,6 +1008,7 @@ async function install(cfg) {
     truckRescueCall: () => !!rsq.m && rsq.m.key === "bus" && rsq.m.call && bzr.bus.g.visible,
     truckRescuePull: () => !!rsq.m && rsq.m.on && rsq.m.k.rows[rsq.m.k.i].key === "pull" && rsq.m.s.n === 1 && bzr.kit.rope.visible && rsqShotOn(),
     truckRescueTow: () => !!rsq.m && rsq.m.k.rows[rsq.m.k.i].key === "tow" && bzr.bus.st === "tow" && !!bzr.auto && st.speed > 1,
+    hero: () => vehKind() === "hero" && he.mode !== "stand" && st.speed > 5,
     sled: () => sled.phase === "count" && numUp(), crane: () => cr.phase === "count" && numUp(),
     boat: () => st.speed > 2, boatSeat: () => st.speed > 2 && !state.viewChase && !!boat.helm && shownObj(boat.helm),
     yacht: () => st.speed > 1, yachtSeat: () => st.speed > 1 && !state.viewChase && !!yacht.bridgeG && shownObj(yacht.bridgeG),
@@ -1743,11 +1746,11 @@ const CFG = { HOLD, FROZEN, SETTLE, CLEAN, TONE_OWNER, SOURCE_TONES, DISTANCE_TO
 
 // (v222) each place's rows, in the order it runs them: written out, never read from state.js
 const LEAVE_ORDER = {
-  "vehicle:plane":  ["monster", "robot", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold",
+  "vehicle:plane":  ["monster", "robot", "hero", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold",
                      "reentry", "reentryRoar", "rocketButtons", "rover", "astro", "recovery", "body"],
-  "vehicle:boat":   ["monster", "robot", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "tones", "audioHold",
+  "vehicle:boat":   ["monster", "robot", "hero", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "tones", "audioHold",
                      "reentry", "reentryRoar", "rocketButtons", "rover", "astro", "recovery", "body"],
-  "vehicle:rocket": ["monster", "robot", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold"],
+  "vehicle:rocket": ["monster", "robot", "hero", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold"],
   "start":          ["audioHold", "race", "demo", "robot", "police", "track", "events", "towerCatch", "carrier", "heli", "rescue"],   // (v275: a rescue under way)
   "picker":         ["throttle", "keys", "finger", "stick", "pieces", "rover", "astro", "recovery", "heli", "rescue", "cannon", "horn", "race", "police"],   // (v223: police, Q-21)
 };

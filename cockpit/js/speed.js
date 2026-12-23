@@ -75,6 +75,7 @@ function spdStepsFor(key) {
   if (!vp || vp.rocket) return null;
   if (vp.shuttle) return null;     // v235: the space shuttle's climb is a path, its orbit a coast: nothing to go faster, as the rocket
   if (vp.sledRide) return null;    // v144: the rocket sled runs at the set-piece's speed, the same every time
+  if (vp.hero) return null;        // v276: Captain Kite swings at a swing's own speed
   if (vp.crane) return null;       // v145: the crane does not drive: nothing to go faster
   if (vp.car) return TUNE.car.speedSteps;
   if (vp.monster) return TUNE.monster.speedSteps;

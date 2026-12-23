@@ -25,6 +25,20 @@ and never holds it. The bus cannot be crushed, climbed or banged, and the people
 he is in the arena, crushing cars or watching a show. Built as a def of v275's rescue kit (`truckrescue.js`), which gained a
 def's own numbers and its own way on to a spot. `truck_rescue_checks` TR1-TR12.
 
+## v276 (2026-12-22): Captain Kite, the swinging hero
+
+He can now swing between the skyscrapers of New York. There is a new card on the picker, a hero in an orange and teal suit,
+and a voice says "Captain Kite!" as he taps it. He puts one finger down and points where he wants to go: a bright yellow line shoots
+from the hero's palm, sticks to a building that way by itself with a bright star, and he swings in a big arc high over the streets, fast at the
+bottom, floating at the top, and on to the next one for as long as the finger is down. Finger up, and he flies off the
+swing with a somersault. Left alone he glides down on his long scarf, and a line takes him up to a roof, or he lands on his
+feet on the pavement and hops back up. There is no timing and no way to fall: he goes round the towers or over them, runs up a wall he meets (a finger to the side pushes him off it), is
+turned back at the city's edge, and nothing about him can bang. The wind rises with his speed, the line twangs as it catches,
+and now and then he whoops in a boy's voice of his own ("Woo-hoo!"). He is our own character: a teal mask with round
+goggles, a big kite on his back, a kite-tail scarf (his colours are `TUNE.hero.suit`, his name one line in `VOICE.md`). There is nothing
+for him to do yet but swing, on purpose: that comes after he has been watched playing. `cockpit/js/hero.js`; checks in
+`scripts/hero_checks.js`.
+
 ## v275 (2026-12-22): he can rescue a climber off a mountain with the helicopter
 
 In his game: **flying the helicopter, a red flare goes up over a mountain and the radio calls. If he goes, he winches a
@@ -37,8 +51,10 @@ jumps for joy and a rainbow goes over. If he ignores the flare it goes quiet; if
 it always calls again later. It never calls while he is at the toy
 blocks, and a call that is up goes quiet if he makes for them. The climber can only ever be on the ledge, on the line or safe inside, a bang included, and
 nothing can be fired while someone waits. The mountain is a floor to the helicopter: he rides up over it, it never bangs
-him. **The voice is only half there**: the cheers and "so proud" play, but the lines that tell the story are written
-(VOICE.md) and not recorded yet. Built on a small rescue kit (`rescuekit.js`) for the speedboat's and the monster truck's,
+him. Mission Control's voice tells
+the story. The ring he taps, and the hoop in it, are always whole and clear of the buttons, the strip and the dials; when the
+place is off to a side or behind him, an arrow in the flare's colour says which way. The down button stops well above the
+climber. Built on a small rescue kit (`rescuekit.js`) for the speedboat's and the monster truck's,
 which come next. New checks: `heli_rescue_checks` (HR1-HR10), the leaving matrix and the voice's table.
 
 ## v274 (2026-12-18): the jumbo jets' cards say "Emirates!" and "Delta!"

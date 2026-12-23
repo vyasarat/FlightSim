@@ -66,7 +66,7 @@ function pkInstall() {
       const vp = TUNE.vehicles[key];
       if (vp.heli) return "heli"; if (vp.rocket) return "rocket"; if (vp.shuttle) return "shuttle";
       if (vp.bigBoat) return "yacht"; if (vp.boat) return "boat"; if (vp.monster) return "monster";
-      if (vp.sledRide) return "sled"; if (vp.crane) return "crane"; if (vp.car) return "car";
+      if (vp.sledRide) return "sled"; if (vp.crane) return "crane"; if (vp.hero) return "hero"; if (vp.car) return "car";
       return "plane";
     },
     nearAp(x, z) { let n = -1, bd = Infinity; for (let i = 0; i < AIRPORTS.length; i++) { const d = Math.hypot(x, z - AIRPORTS[i].cz); if (d < bd) { bd = d; n = i; } } return n; },
@@ -102,7 +102,7 @@ function pkInstall() {
         if (state.exploding) bang = true;
         frames++;
         if (k === "car" && i > 15 && car.onRoad) roadF++;
-        if (k !== "boat" && k !== "yacht" && k !== "heli" && k !== "rocket" && k !== "plane" && !H.dry(state.x, state.z)) wet++;
+        if (k !== "boat" && k !== "yacht" && k !== "heli" && k !== "rocket" && k !== "plane" && k !== "hero" && !H.dry(state.x, state.z)) wet++;
         if (k === "crane" && cr.phase !== crPh0) swung = true;
         moved = Math.max(moved, Math.hypot(state.x - x0, state.y - y0, state.z - z0));
       }

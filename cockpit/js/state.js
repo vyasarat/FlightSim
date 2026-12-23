@@ -141,6 +141,7 @@ const VEHICLE_TONES = [
 //   row            vehicle     start   picker     what goes
 //   monster        leaving     -       -          what the monster truck crushed comes back
 //   robot          leaving     first   -          the giant robot forgets him ("vehicle" / "start")
+//   hero           leaving     -       -          Captain Kite's line and the rush of air (v276)
 //   crane          leaving     -       -          the crane's lot goes away
 //   heavy          leaving     -       -          the heavy's side boosters (unless he picked the heavy)
 //   heli           leaving     last    unwind     the helicopter's tool, load and air
@@ -198,6 +199,7 @@ const VEHICLE_TONES = [
 const LEAVE = {
   monster:       () => { if (typeof monRestoreAll === "function") monRestoreAll(); },   // what the monster truck crushed comes back when he leaves it: nothing is lost
   robot:         (at) => { if (typeof tnStandDown === "function") tnStandDown({ vehicle: "vehicle", start: "start" }[at]); },   // (v218) a different vehicle, a fresh start: the giant robot forgets him
+  hero:          () => { if (typeof heLeave === "function" && heActive()) heLeave(); },   // (v276) Captain Kite's line and the rush of air go with him
   crane:         () => { if (typeof crLeave === "function") crLeave(); },   // the crane's towers stand back up and go away (v145): its lot is drawn only while he is in it
   heavy:         (at, key) => { if (typeof heavyReset === "function" && !(TUNE.vehicles[key] && TUNE.vehicles[key].heavy)) heavyReset(); },   // the heavy's side boosters do not outlive it
   heli:          () => { if (typeof heliReset === "function") heliReset(); },
@@ -264,7 +266,7 @@ const LEAVE = {
 };
 const LEAVE_AT = {
   vehicle: {   // applyVehicle(key)
-    leaving:   ["monster", "robot", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle"],   // before the new vehicle is his
+    leaving:   ["monster", "robot", "hero", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle"],   // before the new vehicle is his
     roar:      ["rocketRoar"],                                                         // his profile is the new one
     putAway:   ["cabin", "helm", "yacht"],                                             // the new model is built
     offBoat:   ["cannon"],                                                             // only if he did not pick a boat
@@ -297,7 +299,7 @@ function applyVehicle(key) {
   leaveRun("vehicle", "putAway", key);
   // Watch the rocket, see the helicopter's tool/load, and see the boat's hull and
   // its wake, in chase view; the view button still toggles.
-  if ((state.vp.rocket || state.vp.heli || state.vp.boat || state.vp.sledRide || state.vp.crane || state.vp.shuttle) && !state.viewChase) { state.viewChase = true; el.hud.classList.add("chase"); }
+  if ((state.vp.rocket || state.vp.heli || state.vp.boat || state.vp.sledRide || state.vp.crane || state.vp.hero || state.vp.shuttle) && !state.viewChase) { state.viewChase = true; el.hud.classList.add("chase"); }
   if (!state.vp.boat) leaveRun("vehicle", "offBoat", key);
   leaveRun("vehicle", "quiet", key);
   el.missileBtn.classList.toggle("lowSlot", !!state.vp.rocket);   // the shared slot is spoken for on a rocket
@@ -361,6 +363,7 @@ function spawnForTakeoff(originIdx, dirIdx) {
   state.phase = "TAXI";
   if (state.vp && state.vp.monster && typeof monSpawn === "function") monSpawn();   // the arena, either way
   if (state.vp && state.vp.sledRide && typeof srSpawn === "function") srSpawn();   // v144: on the sled at the start tower, either way
+  if (state.vp && state.vp.hero && typeof heSpawn === "function") heSpawn();   // v276: on a ledge in New York, either way
   if (state.vp && state.vp.crane && typeof crSpawn === "function") crSpawn();   // v145: in the crane on its lot, either way
   if (state.vp && state.vp.car) {
     if (typeof carSpawn === "function" && typeof highway !== "undefined" && highway.built) carSpawn(originIdx);

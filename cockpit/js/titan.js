@@ -1905,6 +1905,7 @@ function tnArrow(on, theta) {
   const blocked = (px, py) => {
     const L = px - hw, T0 = py - hw, R = px + hw, B = py + hw;
     if (B > floor - pad) return true;
+    if (typeof rsqRingAt === "function" && rsqRingAt(L, T0, R, B)) return true;   // (v275) never on a rescue's ring
     if (me && L < me.x + me.r + pad && R > me.x - me.r - pad && T0 < me.y + me.r + pad && B > me.y - me.r - pad) return true;
     if (typeof btnRectBlocked === "function" && btnRectBlocked(L - pad, T0 - pad, R + pad, B + pad)) return true;
     return !!home && L < home.right + pad && R > home.left - pad && T0 < home.bottom + pad && B > home.top - pad;

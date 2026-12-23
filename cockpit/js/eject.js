@@ -27,6 +27,7 @@ function updateEjectControl() {
   // Nor does the crane (v145): parked for good, its cab is not a seat to fly out of.
   // Nor in dad mode (v147): the parent's sortie ends in its own card, not a rescue.
   const supported = !astroActive() && !(typeof srActive === "function" && srActive()) && !(typeof crActive === "function" && crActive()) &&
+    !(typeof heActive === "function" && heActive()) &&   // v276: nor Captain Kite: he is in nothing
     !(typeof dadActive === "function" && dadActive()) && !(typeof raceOn === "function" && raceOn()) &&   // v164: nor in a race: nothing in one explodes
     !(typeof shActive === "function" && shActive());   // v235: nor the space shuttle: stage 1 has no seat to fly out of (no TUNE.eject family)
   el.ejectBtn.classList.toggle('hidden', !eject.active && (!supported || menuOpen() || state.exploding));

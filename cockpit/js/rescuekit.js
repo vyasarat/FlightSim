@@ -32,6 +32,7 @@
 // zeroed), put(x, y, z, h), fly(nx, ny), far(m) -> the finished scene is far behind }.
 // OPTIONAL: tune -> its own { hoop, glide, away, joinD, offR, hold } over TUNE.rescue's (rsqT); glide(m, p) -> { T, path(e) -> { x, y, z, h } },
 // its own way on to a spot (a truck backs up); the rest as above.
+// dim (optional): `el` names of its vehicle's own buttons that step back during a pull.
 // HARNESS DOORS (nothing under cockpit/ calls them): rsq.off (no calls), rsqForce(key).
 // No Math.random anywhere here or in a def's build: the page's stream is shared (vkQuiet for the meshes).
 // ---------------------------------------------------------------------------
@@ -43,7 +44,7 @@ const rsq = {
   camU: 0, inCam: false, shot: null, shotKey: "", hud: false, drawn: false,
   bP: new THREE.Vector3(), bQ: new THREE.Quaternion(), sP: new THREE.Vector3(), sL: new THREE.Vector3(), sQ: new THREE.Quaternion(),
   rect: { x0: 0, y0: 0, x1: 0, y1: 0 }, rectF: -999, rectKey: "",
-  flare: null, hoops: null, log: [],
+  flare: null, hoops: null, log: [], dim: "",
 };
 const RSQ_NONE = [];
 // (v278) a number of the kit's, or the def's own in its place
@@ -103,17 +104,24 @@ function rsqArms(g, up, w, t) { g.userData.arms.forEach((a, i) => { const s = i 
 // ---- the screen -------------------------------------------------------------------------------------------------
 // the safe part of it (missionkit's, less often: it reads the page)
 function rsqRect() {
-  const key = innerWidth + "x" + innerHeight;
-  if (frameCount - rsq.rectF > RSQ.rectEvery || frameCount < rsq.rectF || key !== rsq.rectKey) { Object.assign(rsq.rect, mkSafeRect()); rsq.rectF = frameCount; rsq.rectKey = key; }
+  // (read again at once when the strip comes, the view turns or a button comes or goes: a ring is never under them)
+  let key = innerWidth + "x" + innerHeight + (state.viewChase || rsqShotOn() ? "c" : "s") + (mk.stripOn ? "S" : ""); for (const id in BUTTONS) if (el[id] && !el[id].classList.contains("hidden")) key += id[0] + id.length;
+  if (frameCount - rsq.rectF > RSQ.rectEvery || frameCount < rsq.rectF || key !== rsq.rectKey) {
+    mkRect.f = -1; const R = Object.assign(rsq.rect, mkSafeRect()), p = RSQ.lead.pad;
+    if (rsq.m && !mk.stripOn) R.y0 = Math.max(R.y0, mkStripBox(rsq.m.k.rows.length).y1 + MK.strip.pad);   // (the strip's place kept from the call on: the ring does not jump when it comes)
+    R.x0 += p; R.y0 += p; R.x1 -= p; R.y1 -= p; rsq.rectF = frameCount; rsq.rectKey = key;
+  }
   return rsq.rect;
 }
-// a world point as a target `r` px wide, always inside the safe rect: one off the picture sits at its edge, the way to it
+// a world point as a target `r` px wide, always inside the safe rect: one off the picture sits at its edge, the way to it.
+// `off2`: how far (px) it was moved to be clear, and (ux, uy) the way from it to the real thing (the lead's arrow)
 function rsqPx(p, r) {
   const R = rsqRect(), cx = (R.x0 + R.x1) / 2, cy = (R.y0 + R.y1) / 2;
   rsqV.set(p.x, p.y, p.z).project(camera);
   let x = (rsqV.x + 1) / 2 * innerWidth, y = (1 - rsqV.y) / 2 * innerHeight;
   if (!(rsqV.z < 1)) { x = innerWidth - x; y = innerHeight - y; const d = Math.max(1, Math.hypot(x - cx, y - cy)), k = 4 * innerWidth / d; x = cx + (x - cx) * k; y = cy + Math.abs(y - cy) * k * 0.3; }
-  return { x: clamp(x, R.x0 + r, R.x1 - r), y: clamp(y, R.y0 + r, R.y1 - r), r, off: !isFinite(x) || !isFinite(y) };
+  const X = clamp(x, R.x0 + r, R.x1 - r), Y = clamp(y, R.y0 + r, R.y1 - r), d = Math.hypot(x - X, y - Y);
+  return { x: X, y: Y, r, off: !isFinite(x) || !isFinite(y), off2: d, ux: d ? (x - X) / d : 0, uy: d ? (y - Y) / d : 0 };
 }
 
 // ---- the call, the end --------------------------------------------------------------------------------------------
@@ -136,7 +144,7 @@ function rsqEnd(why) {
   m.on = false; m.gl = null; m.gone = true;
   rsq.m = null; rsq.own = false; rsq.hit = -1; rsq.touch = null; rsq.farN = 0; rsq.shot = null; rsq.wait = RSQ.again;
   if (rsq.drawn) { mkHide(); rsq.drawn = false; }
-  rsqFlareHide(); rsqHoopsHide();
+  rsqFlareHide(); rsqHoopsHide(); rsqLeadHide(); rsqDim(null);
   if (why !== "done") m.def.hide();
 }
 function rsqAfterEnd() { if (rsq.after) { rsq.after.def.hide(); rsq.after = null; } }
@@ -180,8 +188,16 @@ function rsqStationGo(m) {
   rsqGlide(m, p, own ? own.T : clamp(d / L.v, L.t[0], L.t[1]), () => { m.on = true; rsq.shot = null; rsqLog("station"); }, own && own.path);
 }
 function rsqStationOff(m) { m.on = false; rsq.shot = null; }
+// over a spot the down button stops above it: `sink` m under the hold and no lower, so he never sets down on who is there.
+// (within `offR` m of it across, held or not; from lower he is lifted at `lift` m/s, never thrown)
+function rsqFloor(m, dt) {
+  const r = m.k.rows[m.k.i]; if (m.call || m.gl || !r || !r.station) return;
+  const p = m.def.station(m), lo = p.y - RSQ.floor.sink; if (state.y >= lo || Math.hypot(p.x - state.x, p.z - state.z) > RSQ.offR) return;
+  m.def.put(state.x, Math.min(lo, state.y + RSQ.floor.lift * dt), state.z, state.heading);
+}
 function rsqMove(m, dt) {
   const D = m.def, G = m.gl;
+  rsqFloor(m, dt);
   if (G) {
     if (D.steered()) { m.gl = null; return; }   // his own steering always wins
     G.t += dt; const u = clamp(G.t / G.T, 0, 1), e = u * u * (3 - 2 * u);
@@ -241,6 +257,7 @@ function rsqStationRow(r) {
   const back = (m) => m.gl ? RSQ_NONE : [rsqPx(m.def.station(m), RSQ.hoop.touch)];
   const live = (m) => m.on && rsq.camU >= 1;
   return Object.assign({}, r, {
+    station: true,
     targets: (m) => m.on ? r.targets(m) : r.away && r.away(m, 0) ? RSQ_NONE : back(m),
     cue: (m, ts) => m.on ? r.cue(m, ts) : mkCueTap(m, ts),
     ghost: (m) => m.on ? r.ghost(m) : rsqTapGhost(m, back(m)),
@@ -285,10 +302,12 @@ function rsqLookUp() { return rsq.m && rsq.m.call ? RSQ.flare.lookUp : 0; }
 // ---- the hoops --------------------------------------------------------------------------------------------------------------
 function rsqHoopsBuild() {
   if (rsq.hoops) return rsq.hoops;
+  return vkQuiet(0, () => {
   const O = RSQ.hoop, geo = new THREE.TorusGeometry(O.r, O.tube, 8, 28);
   rsq.hoops = { mats: [O.color, O.next].map(c => new THREE.MeshBasicMaterial({ color: c, fog: false })), list: [] };
   for (let i = 0; i < O.max; i++) { const q = new THREE.Mesh(geo, rsq.hoops.mats[1]); q.visible = false; q.userData.noSolid = q.userData.noShatter = true; scene.add(q); rsq.hoops.list.push(q); }
   return rsq.hoops;
+  });
 }
 function rsqHoopsHide() { if (rsq.hoops) for (const q of rsq.hoops.list) q.visible = false; }
 function rsqHoopsFrame(m) {
@@ -298,9 +317,52 @@ function rsqHoopsFrame(m) {
   Q.list.forEach((q, i) => {
     q.visible = i >= w.i && i < P.length; if (!q.visible) return;
     const p = P[i], a = i ? P[i - 1] : { x: w.x0, z: w.z0 };
-    q.position.set(p.x, p.y, p.z); q.rotation.y = Math.atan2(p.x - a.x, p.z - a.z);
+    q.position.set(p.x, p.y, p.z); q.rotation.set(0, Math.atan2(p.x - a.x, p.z - a.z), 0);
     q.material = Q.mats[i === w.i ? 0 : 1]; q.scale.setScalar(i === w.i ? 1 + 0.08 * Math.sin(state.gameT * 5) : 0.8);
   });
+}
+// THE LEAD (rsqLate, on the frame's own camera). The hoop he is to tap is drawn where the ring is: when its place in the
+// world is not whole in the clear part of the glass -- under a button, the strip or the dials, off to a side, behind him
+// -- it is drawn INSIDE the ring instead, over everything, facing him, and the hoops after it wait. Sent, it eases to its
+// place. Any ring moved from its thing (a hoop, a spot to go back to, the pad) carries an arrow in the flare's colour: that way
+const rsqLd = { on: false, u: 0, arrow: null, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, w: null };
+function rsqArrow() {
+  if (rsqLd.arrow) return rsqLd.arrow;
+  return vkQuiet(0, () => {
+    const g = new THREE.Group(), S = (k) => { const h = new THREE.Shape(); [[1, 0], [0.05, 0.95], [0.05, 0.42], [-0.9, 0.42], [-0.9, -0.42], [0.05, -0.42], [0.05, -0.95]].forEach((q, i) => h[i ? "lineTo" : "moveTo"](q[0] * k, q[1] * k)); return new THREE.ShapeGeometry(h); };
+    [[RSQ.lead.edge, 1.28], [RSQ.flare.color, 1]].forEach(([c, k], i) => { const q = new THREE.Mesh(S(k), new THREE.MeshBasicMaterial({ color: c, fog: false, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide })); q.renderOrder = 41 + i; q.userData.noSolid = q.userData.noShatter = true; g.add(q); });
+    g.visible = false; scene.add(g); return rsqLd.arrow = g;
+  });
+}
+function rsqLeadHide() { if (rsqLd.arrow) rsqLd.arrow.visible = false; rsqLd.on = false; rsqLd.u = 0; rsqLd.w = rsqLd.t = null; if (rsq.hoops) rsq.hoops.mats[0].depthTest = true; }
+// is a box (px) on the ring he is to tap? (the giant robot's pointer keeps off it: titan.js)
+function rsqRingAt(x0, y0, x1, y1) { const t = rsqLd.t; return !!t && Math.hypot(Math.max(x0 - t.x, 0, t.x - x1), Math.max(y0 - t.y, 0, t.y - y1)) < t.r * 1.15; }
+// a point `d` m out through the glass at (x, y) px; and a metre's size there in px
+function rsqOut(x, y, d, out) { out.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 0.5).unproject(camera).sub(camera.position).normalize(); const c = camera.getWorldDirection(rsqW).dot(out); return out.multiplyScalar(d / c).add(camera.position); }
+function rsqPxM(d) { return innerHeight / 2 / Math.tan(camera.fov * DEG / 2) / d; }
+function rsqLead(m) {
+  const L = RSQ.lead, k = m.k, r = k.rows[k.i], w = m.way, leg = !!w && w.key === r.key && k.phase === "do" && w.i < w.pts.length;
+  camera.updateMatrixWorld();
+  const ts = k.phase === "do" && !m.kitWait && !m.on && r.targets ? r.targets(m) : RSQ_NONE, t = ts.find(q => !q.off), sent = !!m.wantP || (leg && w.go);
+  rsqLd.t = t || null;
+  // the hoop
+  const h = leg && rsq.hoops ? rsq.hoops.list[w.i] : null; let lead = false;
+  if (h && t) {
+    const R = rsqRect(), P = w.pts[w.i], O = RSQ.hoop; rsqV.set(P.x, P.y, P.z).project(camera); const x = (rsqV.x + 1) / 2 * innerWidth, y = (1 - rsqV.y) / 2 * innerHeight, front = rsqV.z < 1;
+    const d = Math.hypot(P.x - camera.position.x, P.y - camera.position.y, P.z - camera.position.z), rad = (O.r * 1.08 + O.tube) * rsqPxM(d);
+    lead = !sent && !(front && x - rad >= R.x0 && x + rad <= R.x1 && y - rad >= R.y0 && y + rad <= R.y1);
+    if (rsqLd.w !== P) { rsqLd.w = P; rsqLd.u = 0; }
+    rsqLd.u = lead ? 1 : sent ? Math.max(0, rsqLd.u - 1 / (L.ease * 60)) : 0;   // (it eases only once he has sent himself: until then it is in his ring or in its place)
+    if (rsqLd.u > 0) { rsqOut(t.x, t.y, L.at, rsqLd.p); rsqLd.q.copy(camera.quaternion); rsqLd.s = L.hoop / ((O.r + O.tube) * rsqPxM(L.at)); }
+    if (rsqLd.u > 0) { const e = smoothstep(0, 1, rsqLd.u); h.position.lerp(rsqLd.p, e); h.quaternion.slerp(rsqLd.q, e); h.scale.setScalar(h.scale.x + (rsqLd.s - h.scale.x) * e); }
+    // the hoops after it: only where the first is in its own place, and each only where it is in the clear itself
+    for (let i = w.i + 1; i < w.pts.length; i++) { const q = rsq.hoops.list[i], z = rsqV.copy(q.position).project(camera), a = (z.x + 1) / 2 * innerWidth, b = (1 - z.y) / 2 * innerHeight; if (lead || !(z.z < 1) || a < R.x0 || a > R.x1 || b < R.y0 || b > R.y1) q.visible = false; }
+  } else { rsqLd.u = 0; rsqLd.w = null; }
+  rsqLd.on = lead; if (rsq.hoops) { const M = rsq.hoops.mats[0]; M.depthTest = !lead; M.transparent = lead; if (h) h.renderOrder = lead ? 40 : 0; }
+  // the arrow
+  const on = !!t && !sent && !m.gl && t.off2 > L.off;
+  if (on) { const A = rsqArrow(), n = L.nudge * Math.sin(state.gameT * L.rate); rsqOut(t.x + t.ux * n, t.y + t.uy * n, L.at, A.position); A.quaternion.copy(camera.quaternion); A.rotateZ(Math.atan2(-t.uy, t.ux)); A.scale.setScalar(L.arrow / rsqPxM(L.at)); A.visible = true; }
+  else if (rsqLd.arrow) rsqLd.arrow.visible = false;
 }
 // a leg's height kept over anything solid on it, and over the ground
 function rsqClearY(a, b, y, ground) {
@@ -377,7 +439,10 @@ function rsqTick(dt) {
     const w = m.way, p = w && w.i < w.pts.length ? w.pts[w.i] : D.station(m), g = Math.hypot(p.x - state.x, p.z - state.z), key = m.k.i + "/" + (w ? w.i : 0);
     if (key !== m.nearKey) { m.nearKey = key; m.near = g; } m.near = Math.min(m.near, g);
     if (g > m.near + rsqT(m, "away")) { rsqEnd("away"); return; }
-    if (m.k.idle > RSQ.quiet) { rsqEnd("quiet"); return; }
+    // left alone: the clock stands still while the help is flying him, or the rescue would end under its own help
+    const helped = !!m.gl || !!m.wantP || (!!w && w.go && w.help);
+    m.quietT = helped || m.k.idle < (m.idle0 || 0) ? 0 : (m.quietT || 0) + dt; m.idle0 = m.k.idle;
+    if (m.quietT > RSQ.quiet) { rsqEnd("quiet"); return; }
   }
   if (m.way && !m.way.key) { m.way.key = m.k.rows[m.k.i].key; m.way.x0 = state.x; m.way.z0 = state.z; }
   const pay0 = m.k.phase;
@@ -390,11 +455,15 @@ function rsqTick(dt) {
   if (m.k.fin) { m.fin = true; rsqEnd("done"); }
 }
 function rsqDing() { synthBlip("triangle", 1047, 1047, 0.12, 0.14, 0); synthBlip("triangle", 1568, 1568, 0.2, 0.14, 0.09); }
-// (setpieces.js updateSetpiecesLate: the frame's camera is set) the kit's overlay, and the seat's frame put away for the shot
+// a pull is his to make: the vehicle's own lit buttons (def.dim, `el` names) step back while it is asked; they still work
+function rsqDim(ids) { const key = ids ? ids.join() : ""; if (key === rsq.dim) return; for (const id of (rsq.dim || "").split(",")) if (id && el[id]) el[id].classList.remove("rsqDim"); rsq.dim = key; if (ids) for (const id of ids) if (el[id]) el[id].classList.add("rsqDim"); }
+// (flight.js framePicture's end: the frame's camera is set, and the birds are placed) the kit's overlay, and the seat's frame put away for the shot
 function rsqLate() {
   const m = rsq.m, on = !!m && !m.bang && !state.exploding && !menuOpen();
-  if (on) { m.kitWait = m.on && rsq.camU < 1; mkDraw(m, m.k, state.gameT); rsq.drawn = true; }
-  else if (rsq.drawn) { mkHide(); rsq.drawn = false; }
+  if (on) { m.kitWait = m.on && rsq.camU < 1; mkDraw(m, m.k, state.gameT); rsq.drawn = true; rsqLead(m); }
+  else if (rsq.drawn) { mkHide(); rsq.drawn = false; rsqLeadHide(); }
+  rsqDim(on && m.on && m.k.phase === "do" && m.k.rows[m.k.i].gesture === "drag" ? m.def.dim : null);
+  if (rsqShotOn()) birdMesh.visible = false;   // (a bird close by the shot is a black shard over the picture)
   const hud = rsqShotOn();
   if (hud || rsq.hud) { el.hud.classList.toggle("chase", state.viewChase || hud); rsq.hud = hud; }
 }

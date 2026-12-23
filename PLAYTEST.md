@@ -33,6 +33,8 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 - v278: he drives the monster truck straight at the stuck bus the first time he sees it, holds the big pull without being
   told how, and laughs at the mud; sliding the mats under the wheels is the step he needs help with first.
+- v276: he picks Captain Kite, holds one finger and swings for minutes without being shown, points him round towers, lets go
+  on purpose to see him fly, and asks for something for the hero to do.
 - v275: he sees the flare within his first helicopter flights, goes to it without being told, and asks to rescue the
   climber "again!"; the hook-to-the-hands step is the one he needs help with first.
 - v269: he says "cleared for take-off!" back to the tower within a few flights, and flies to London to hear its hello.

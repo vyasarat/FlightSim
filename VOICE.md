@@ -144,6 +144,7 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
 - monster: "Monster truck!"
 - sled: "Rocket sled!"
 - crane: "Big crane!"
+- hero: "Captain Kite!"
 - speedboat: "Speedboat!"
 - yacht: "Big boat!"
 - prop: "Little plane!"
@@ -161,6 +162,24 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
 - moon: "The Moon!"
 - mars: "Mars!"
 - station: "Space station!"
+
+## Captain Kite's whoops (v276; the parent, 2026-12-22: "a younger boy's voice")
+
+- **A boy's voice, his own, for these lines only.** The service's own voices have no boy, so they are the bright young
+  voice of the samples (Jessica, `cgSgspJ2msm6clMCkdW9`) raised to a boy's pitch on this Mac (`voice_record.py --acts
+  hero`, ffmpeg). His card's name stays Brian's.
+- **When:** now and then, at the fast bottom of a swing or a big letting-go: at most one in `TUNE.hero.voice.gap` seconds,
+  and not every time (`odds`). Never the same one twice running.
+- **Never over anything:** a whoop never waits and never cuts; with any line speaking (his card's name), it is not said.
+  It stops with him: the picker, another vehicle, the page hidden (`voHeroFrame`; the leaving matrix).
+- In `cockpit/audio/voice/hero/` (`VO_HERO` in `voice.js`), fetched when he is first picked. Not there: silent.
+- **His name and colours** are each in one place: the `hero` line of `### act picker`, and `TUNE.hero.suit`.
+
+### act hero
+- woohoo: "Woo-hoo!"
+- whee: "Wheee!"
+- herewego: "Here we go!"
+- yippee: "Yippee!"
 
 ## The planes' tower (v269; the parent, 2026-12-13, QUEUE.md 1b)
 

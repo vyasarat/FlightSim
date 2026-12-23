@@ -22,10 +22,34 @@ function heliRescueInstall() {
       const out = [], vis = (n, o) => { if (o && o.visible) out.push(n); };
       if (rsq.m) out.push("m"); if (rsq.after) out.push("after");
       vis("climber", hr.cl); vis("tent", hr.tent); vis("rainbow", hr.bow); hr.folk.forEach((g, i) => vis("folk" + i, g)); if (hr.kit) { vis("winch", hr.kit.g); vis("rope", hr.kit.rope); vis("hook", hr.kit.hook); }
-      if (rsq.flare) vis("flare", rsq.flare.g); if (rsq.hoops) rsq.hoops.list.forEach((q, i) => vis("hoop" + i, q));
+      vis("arrow", rsqLd.arrow); if (document.querySelector(".rsqDim")) out.push("dimmed button"); if (rsq.flare) vis("flare", rsq.flare.g); if (rsq.hoops) rsq.hoops.list.forEach((q, i) => vis("hoop" + i, q));
       for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && getComputedStyle(e).display !== "none" && !e.classList.contains("mkHidden") && !/^mkCue/.test(id)) out.push(id); }
       if (el.hud.classList.contains("chase") !== !!S.viewChase) out.push("chase class");
       return out;
+    },
+    // what is wrong with what he must tap now, read off the page: the ring, and the hoop as it is DRAWN, whole on the
+    // screen and clear of every control (the buttons, the strip, the dials, the seat's frame); a moved one says which way
+    boxes() {
+      const out = [], add = (id, e) => { if (!e || e.classList.contains("hidden") || !e.offsetWidth) return; const c = getComputedStyle(e); if (c.display === "none" || c.visibility === "hidden") return; const r = e.getBoundingClientRect(); out.push({ id, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }); };
+      for (const id of Object.keys(BUTTONS)) add(id, el[id]); add("strip", document.querySelector("#mkStrip:not(.mkHidden) .mkBand")); for (const id of ["dash", "brow", "pillarL", "pillarR", "titanArrow"]) add(id, document.getElementById(id));
+      return out;
+    },
+    clear() {
+      const ts = H.ready(), m = rsq.m, bad = []; if (!ts || m.on) return bad; camera.updateMatrixWorld();
+      const t = ts[0], B = H.boxes(), v = new THREE.Vector3(), judge = (n, x0, y0, x1, y1, x, y, r) => { if (x0 < 8 || y0 < 8 || x1 > innerWidth - 8 || y1 > innerHeight - 8) bad.push([H.row(), n, "off", Math.round(x), Math.round(y)]); for (const b of B) if (Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1)) < r) bad.push([H.row(), n, b.id, Math.round(x), Math.round(y)]); };
+      judge("ring", t.x - t.r, t.y - t.r, t.x + t.r, t.y + t.r, t.x, t.y, t.r);
+      const w = m.way, h = w && w.key === H.row() ? rsq.hoops.list[w.i] : null;
+      if (h) {
+        if (!h.visible) bad.push([H.row(), "hoop hidden"]); h.updateMatrixWorld(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, behind = false; const P = h.geometry.attributes.position;
+        for (let i = 0; i < P.count; i += 3) { v.fromBufferAttribute(P, i).applyMatrix4(h.matrixWorld).project(camera); if (!(v.z < 1)) behind = true; const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        if (behind) bad.push([H.row(), "hoop behind"]); else judge("hoop", x0, y0, x1, y1, (x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2);
+        if (Math.hypot((x0 + x1) / 2 - t.x, (y0 + y1) / 2 - t.y) > 60) bad.push([H.row(), "hoop not in its ring", Math.round((x0 + x1) / 2 - t.x), Math.round((y0 + y1) / 2 - t.y)]);
+      }
+      // the real place, and the way the arrow points (its own tip, on the glass)
+      const p = w && w.key === H.row() ? w.pts[w.i] : H.row() === "land" ? m.site.pad : hrStation(m), e = new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(camera.matrixWorldInverse), A = rsqLd.arrow, on = !!A && A.visible;
+      const far = e.z > 0 || Math.abs(e.x / e.z) > Math.tan(camera.fov * DEG / 2) * camera.aspect; if (far && !on) bad.push([H.row(), "no arrow", Math.round(e.x), Math.round(e.z)]);
+      if (far && on) { A.updateMatrixWorld(); const tip = v.set(1, 0, 0).applyMatrix4(A.matrixWorld).project(camera).x, c = new THREE.Vector3().setFromMatrixPosition(A.matrixWorld).project(camera).x; if (Math.abs(e.x) > 60 && Math.sign(tip - c) !== Math.sign(e.x)) bad.push([H.row(), "arrow the wrong way", Math.round(e.x), +(tip - c).toFixed(3)]); }
+      return bad;
     },
     // one touch of the current step, the way a child who knows it does it; `react` s to find it first
     act(o) {
