@@ -1,0 +1,358 @@
+"use strict";
+// ---------------------------------------------------------------------------
+// WORKING RULES -- THE SPEEDBOAT'S SHIP RESCUE (v277; the parent, 2026-12-22: "Speedboat: tow a drifting ship off the
+// rocks before it hits"). A DEF of the rescue kit (rescuekit.js: the call, the hoops, the spot, the camera, the finger,
+// every way out). This file owns the rocks, the little cargo ship and its crew, the tow line, the rescue quay and its
+// people, and the ten steps: hoops out, alongside, throw the line, tie it, point away, pull, tow, bridge, in, let go.
+//
+// "BEFORE IT HITS" IS DRAMA, NEVER FAILURE: the ship's drift eases to nothing `gap` m short of the rocks (breDrift), so it
+// cannot reach them however long he takes. Nothing bangs the ship, and nothing of this file is a solid: the rocks, the
+// ship and the quay turn his hull aside (breSoft), as a beach does. While the rescue drives him or he has the ship in
+// tow, a touch of anything else is a bump, never a bang (breSafe, asked by boat.js boatHitTest and boatRampTest).
+// THE SHIP IN TOW follows his own wake (breTow): the points his hull has passed, so it is always on water and never cuts a
+// corner. The drawbridge opens for it at his tap, or by itself as he comes near; it never stops him.
+// THE CREW wave from the deck and are nowhere else (rsqMesh: noSolid, noShatter).
+// HIS DRAG IS STILL HIS: the kit's rings take a tap; a drag that starts on one is handed back (def.dragDrives).
+// Zero text. No Math.random: the meshes are built in vkQuiet.
+// ---------------------------------------------------------------------------
+const BRQ = RSQ.boat;
+const bre = { built: false, on: false, ship: null, crew: [], folk: [], rocks: null, quay: null, rope: null, buoy: null, auto: null, a: null, r: null, dummy: null, trail: [], bridge: false, bump: 0, lost: false };
+const breV = new THREE.Vector3(), breW = new THREE.Vector3(), breU = new THREE.Vector3(), breR0 = new THREE.Vector3(), breR1 = new THREE.Vector3(), breR2 = new THREE.Vector3(), breY = new THREE.Vector3(0, 1, 0);
+const breH = (dx, dz) => Math.atan2(-dx, -dz);   // the heading that looks along (dx, dz)
+
+// ---- what it is made of ---------------------------------------------------------------------------------------------
+function breShipGeo() {   // bow at -z, the waterline at y 0
+  const K = TUNE.palette, L = BRQ.ship.len, W = BRQ.ship.beam, B = new THREE.BoxGeometry(1, 1, 1), C = new THREE.CylinderGeometry(1, 1, 1, 14);
+  const deck = (k, h) => {
+    const s = new THREE.Shape(), w = W / 2 * k, l = L / 2 * k;
+    s.moveTo(-w, -l); s.lineTo(w, -l); s.lineTo(w, l * 0.35); s.quadraticCurveTo(w * 0.9, l * 0.8, 0, l); s.quadraticCurveTo(-w * 0.9, l * 0.8, -w, l * 0.35); s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 8 });
+  };
+  const up = [-Math.PI / 2, 0, 0];
+  return [
+    { g: deck(0.96, 2), c: K.red, p: [0, -1.4, 0], r: up }, { g: deck(1, 2.6), c: K.blue, p: [0, 0.6, 0], r: up }, { g: deck(1.02, 0.5), c: K.white, p: [0, 3.2, 0], r: up }, { g: deck(0.93, 0.2), c: K.rust, p: [0, 3.65, 0], r: up },
+    { g: B, c: K.white, p: [0, 6.2, L * 0.3], s: [W * 0.72, 5, 7] }, { g: B, c: K.white, p: [0, 9.8, L * 0.28], s: [W * 0.6, 2.6, 5] }, { g: B, c: K.night, p: [0, 10, L * 0.28 - 2.55], s: [W * 0.52, 1.2, 0.1] },
+    { g: B, c: K.night, p: [0, 7, L * 0.3 - 3.55], s: [W * 0.6, 1.1, 0.1] }, { g: C, c: K.fire, p: [0, 11.6, L * 0.4], s: [1.3, 4.4, 1.3] }, { g: C, c: K.ink, p: [0, 13.7, L * 0.4], s: [1.35, 0.7, 1.35] },
+    { g: B, c: K.warning, p: [-1.8, 5, 1], s: [3.2, 2.6, 6] }, { g: B, c: K.green, p: [1.8, 5, 1], s: [3.2, 2.6, 6] }, { g: B, c: K.cyan, p: [0, 7.4, 1], s: [3.2, 2.2, 6] },
+    { g: C, c: K.white, p: [0, 9, -L * 0.2], s: [0.22, 11, 0.22] }, { g: B, c: K.fire, p: [0, 12.6, -L * 0.2], s: [4.4, 0.2, 0.2] },
+    { g: C, c: K.warning, p: [0, 4.3, -L * 0.4], s: [0.45, 1.3, 0.45] }, { g: B, c: K.warning, p: [0, 4.7, -L * 0.4], s: [1.9, 0.35, 0.35] },
+  ];
+}
+function breRockGeo() {
+  const K = TUNE.palette, G = new THREE.DodecahedronGeometry(1, 0), T = new THREE.TorusGeometry(1, 0.1, 5, 22), out = [];
+  for (const [x, z, r, h] of BRQ.rocks.list) out.push({ g: G, c: r > 9 ? K.slate : K.grey, p: [x, h * 0.25, z], r: [x, z, r], s: [r, h, r] }, { g: T, c: K.white, p: [x, 0.25, z], r: [Math.PI / 2, 0, 0], s: [r * 1.12, r * 1.12, 2] });
+  return out;
+}
+function breQuayGeo() {   // along x, its water side at +z; an orange and white kerb, bollards, a lifebelt on its stand
+  const K = TUNE.palette, Q = BRQ.quay, B = new THREE.BoxGeometry(1, 1, 1), C = new THREE.CylinderGeometry(1, 1, 1, 12), T = new THREE.TorusGeometry(1, 0.3, 8, 18), out = [{ g: B, c: K.concrete, p: [0, Q.y / 2 - 2, 0], s: [Q.len, Q.y + 4, Q.w] }], n = 10;
+  for (let i = 0; i < n; i++) out.push({ g: B, c: i % 2 ? K.white : K.fire, p: [(i + 0.5) / n * Q.len - Q.len / 2, Q.y + 0.1, Q.w / 2 - 0.5], s: [Q.len / n, 0.5, 1] });
+  for (const x of [-0.32, 0, 0.32]) out.push({ g: C, c: K.ink, p: [x * Q.len, Q.y + 0.7, Q.w / 2 - 1.8], s: [0.5, 1.4, 0.5] });
+  out.push({ g: B, c: K.white, p: [-Q.len * 0.42, Q.y + 1.6, -1], s: [0.3, 3.2, 0.3] }, { g: T, c: K.red, p: [-Q.len * 0.42, Q.y + 3, -0.6], s: [1.1, 1.1, 1] });
+  return out;
+}
+function breBuild() {
+  if (bre.built) return;
+  bre.built = true;
+  const S = BRQ.site, d = Math.hypot(S.away[0], S.away[1]);
+  bre.a = new THREE.Vector3(S.away[0] / d, 0, S.away[1] / d);        // from the rocks to the open water: the way he pulls
+  bre.r = new THREE.Vector3(-bre.a.z, 0, bre.a.x);
+  vkQuiet(0, () => {
+    const K = TUNE.palette, put = (o) => { o.visible = false; scene.add(o); return o; };
+    bre.rocks = put(rsqMesh(breRockGeo())); bre.rocks.position.set(S.x, TUNE.waterLevel, S.z);
+    bre.quay = put(rsqMesh(breQuayGeo())); bre.quay.position.set(BRQ.quay.x, TUNE.waterLevel, BRQ.quay.z);
+    bre.ship = put(new THREE.Group()); bre.ship.rotation.order = "YXZ"; bre.ship.add(rsqMesh(breShipGeo()));
+    bre.crew = [[K.warning, K.slate, 0x8d5a3a, K.red], [K.fire, K.blue, 0xe8b48c, K.white]].map(q => rsqPerson(...q));
+    bre.crew[0].position.set(1.6, 3.85, -BRQ.ship.len * 0.33); bre.crew[1].position.set(-1.5, 3.85, -BRQ.ship.len * 0.12);
+    bre.ship.add(...bre.crew);
+    bre.folk = [[K.red, K.ink, 0xe0a878, K.warning], [K.green, K.slate, 0x8d5a3a, K.white], [K.blue, K.ink, 0xe8b48c, K.fire]].map(q => put(rsqPerson(...q)));
+    // the line: short round links end to end, one draw
+    const C = new THREE.CylinderGeometry(BRQ.rope.r, BRQ.rope.r, 1, 6);
+    bre.rope = put(new THREE.InstancedMesh(C, new THREE.MeshLambertMaterial({ color: K.warning, emissive: RSQ.lift }), BRQ.rope.n)); bre.rope.frustumCulled = false; bre.rope.userData.noSolid = bre.rope.userData.noShatter = true;
+    bre.dummy = new THREE.Object3D();
+    // the marker he points at: open water, a big yellow and white float
+    const S1 = new THREE.SphereGeometry(1, 14, 10), C1 = new THREE.CylinderGeometry(1, 1, 1, 12);
+    bre.buoy = put(rsqMesh([{ g: S1, c: K.warning, p: [0, 0.9, 0], s: [2.6, 2.2, 2.6] }, { g: C1, c: K.white, p: [0, 1, 0], s: [2.66, 0.7, 2.66] }, { g: C1, c: K.ink, p: [0, 4.4, 0], s: [0.16, 3.4, 0.16] }, { g: S1, c: K.green, p: [0, 6.4, 0], s: [0.9, 0.9, 0.9] }]));
+  });
+}
+function breWorld(on) {
+  bre.on = on && bre.built; if (!bre.built) return;
+  const near = (o) => bre.on && Math.hypot(o.position.x - state.x, o.position.z - state.z) < BRQ.draw;
+  bre.rocks.visible = near(bre.rocks); bre.quay.visible = near(bre.quay);
+  if (!bre.on) bre.auto = null;
+}
+function breHide() {
+  if (!bre.built) return;
+  for (const g of [bre.ship, bre.rope, bre.buoy, ...bre.folk]) g.visible = false;
+  bre.auto = null; bre.lost = false; bre.trail.length = 0;
+  if (bre.bridge) { bre.bridge = false; if (harbor.bridge) harbor.bridge.want = 0; }   // (it comes down again by itself)
+}
+
+// ---- where things are --------------------------------------------------------------------------------------------------
+const breKey = (m) => m.k.rows[m.k.i].key;
+function breDrift(t) { return BRQ.drift.m * Math.exp(-t / BRQ.drift.t); }   // m still to drift before it lies still, `gap` m off the rocks
+function breShipPut(S, x, z, h) { S.x = x; S.z = z; S.h = h; S.bx = x - Math.sin(h) * BRQ.ship.len / 2; S.bz = z - Math.cos(h) * BRQ.ship.len / 2; }
+// before the tow: where the drift and his pull have it
+function breShipAt(m) {
+  const S = m.s, q = BRQ.site, off = BRQ.rocks.r + BRQ.drift.gap + BRQ.ship.len / 2 + breDrift(S.t) + S.pull * BRQ.pullM;
+  breShipPut(S, q.x + bre.a.x * off, q.z + bre.a.z * off, breH(bre.a.x, bre.a.z) + BRQ.ship.turn * DEG * (1 - smoothstep(0, 1, S.pull)));
+}
+function breStation(m) {
+  const key = breKey(m), S = m.s, W = TUNE.waterLevel;
+  if (key === "loose") return { x: BRQ.berth[0] + BRQ.ship.len / 2 + BRQ.lead, y: W, z: BRQ.berth[1], h: breH(1, 0) };
+  if (m.k.i >= 6) return { x: BRQ.lift[0], y: W, z: BRQ.lift[1], h: breH(0, 1) };
+  return { x: S.bx + bre.a.x * BRQ.lead, y: W, z: S.bz + bre.a.z * BRQ.lead, h: breH(bre.a.x, bre.a.z) + BRQ.side * DEG * (1 - S.turn) };
+}
+function breStern(out) { return out.set(state.x + Math.sin(state.heading) * BRQ.stern, state.y + 1.2, state.z + Math.cos(state.heading) * BRQ.stern); }
+function breCleat(m, out) { const S = m.s; return out.set(S.x - Math.sin(S.h) * BRQ.ship.len * 0.4, TUNE.waterLevel + 4.8, S.z - Math.cos(S.h) * BRQ.ship.len * 0.4); }
+function breSailor(m) { return bre.crew[0].getWorldPosition(breW).setY(TUNE.waterLevel + 5.4); }
+function breMarkAt(m, out) { const p = breStation(m); return out.set(p.x + bre.a.x * BRQ.mark, TUNE.waterLevel + 1.5, p.z + bre.a.z * BRQ.mark); }
+function breBoatAt(out) { return out.set(state.x, state.y + 1, state.z); }
+
+// ---- the way over the water: straight where it is open, else by the harbour's mouth ---------------------------------------
+function breOpen(a, b) {
+  const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(L / 12));
+  for (let i = 1; i < n; i++) {
+    const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n;
+    if (!boatWaterAt(x, z) || solidCol(x, z, TUNE.waterLevel - 0.5, TUNE.waterLevel + 2.5, BRQ.wide, SOLID.BOAT)) return false;
+    if (Math.hypot(x - BRQ.site.x, z - BRQ.site.z) < BRQ.rocks.r + BRQ.wide) return false;
+  }
+  return true;
+}
+function breRoute(a, b) {   // the shortest way through BRQ.nodes (each leg tried by breOpen); [b] if none is found
+  const N = [{ x: a.x, z: a.z }, ...BRQ.nodes.map(q => ({ x: q[0], z: q[1] })), { x: b.x, z: b.z }], D = N.map(() => Infinity), P = N.map(() => -1), S = N.map(() => false), last = N.length - 1; D[0] = 0;
+  for (;;) {
+    let i = -1; for (let j = 0; j < N.length; j++) if (!S[j] && D[j] < Infinity && (i < 0 || D[j] < D[i])) i = j;
+    if (i < 0 || i === last) break; S[i] = true;
+    for (let j = 1; j < N.length; j++) if (!S[j]) { const d = D[i] + Math.hypot(N[j].x - N[i].x, N[j].z - N[i].z); if (d < D[j] && breOpen(N[i], N[j])) { D[j] = d; P[j] = i; } }
+  }
+  if (P[last] < 0) return [N[last]];
+  const out = []; for (let i = last; i > 0; i = P[i]) out.unshift(N[i]);
+  return out;
+}
+// hoops along a way, one every `leg` m or so, the last at its end
+function breHoops(path, leg) {
+  const from = { x: state.x, z: state.z }; let L = 0, p = from; for (const q of path) { L += Math.hypot(q.x - p.x, q.z - p.z); p = q; }
+  const n = clamp(Math.round(L / leg), 1, RSQ.hoop.max), out = [];
+  for (let i = 1; i <= n; i++) {
+    let d = L * i / n, a = from, at = path[path.length - 1];
+    for (const q of path) { const l = Math.hypot(q.x - a.x, q.z - a.z); if (d <= l) { at = { x: a.x + (q.x - a.x) * d / (l || 1), z: a.z + (q.z - a.z) * d / (l || 1) }; break; } d -= l; a = q; }
+    out.push({ x: at.x, y: TUNE.waterLevel + BRQ.hoopY, z: at.z });
+  }
+  return out;
+}
+
+// ---- the speedboat, sent places (the kit's def doors) ------------------------------------------------------------------------
+function breTowing() { return !!rsq.m && rsq.m.key === "ship" && rsq.m.s.tow; }
+function breHand() { return !!state.touching && !rsq.own && !menuOpen(); }          // his own finger drives
+function breGo(p, coast) { bre.auto = { p, path: breRoute(state, p), i: 0, coast: coast || 0, best: Infinity, t: 0, n: 0 }; }
+// boat.js updateBoat asks every frame: the stick the rescue holds for him, or null (his own)
+function breDrive(dt) {
+  const A = bre.auto; if (!A) return null;
+  const drop = () => { bre.auto = null; return null; };
+  if (breHand() || state.exploding || !rsq.m) return drop();
+  let q = A.path[A.i], d = Math.hypot(q.x - state.x, q.z - state.z);
+  if (d < BRQ.turnIn && A.i < A.path.length - 1) { q = A.path[++A.i]; d = Math.hypot(q.x - state.x, q.z - state.z); A.best = Infinity; }
+  if (A.i === A.path.length - 1 && d < BRQ.there) return drop();
+  if (A.coast) { A.coast -= state.speed * dt; if (A.coast <= 0) return drop(); }
+  // no nearer for a while (a ferry in the way): another way; three of those and he has it back, the ring still there
+  if (d < A.best - 1) { A.best = d; A.t = 0; }
+  else if ((A.t += dt) > BRQ.stall) { if (++A.n > 3 || !A.p) return drop(); A.path = breRoute(state, A.p); A.i = 0; A.best = Infinity; A.t = 0; q = A.path[0]; d = Math.hypot(q.x - state.x, q.z - state.z); }
+  let want = breH(q.x - state.x, q.z - state.z), slow = 1;
+  const hit = (h) => BRQ.look.some(l => l < d && !!solidCol(state.x - Math.sin(h) * l, state.z - Math.cos(h) * l, TUNE.waterLevel - 0.5, TUNE.waterLevel + 2.5, BT.hullR + 2, SOLID.BOAT));
+  if (hit(want)) { slow = 0.4; for (const o of [0.5, -0.5, 1, -1, 1.5, -1.5]) if (!hit(want + o)) { want += o; break; } }
+  const err = wrapPi(want - state.heading);
+  return { go: true, bank: clamp(-err * BRQ.helm, -1, 1), max: (breTowing() ? BRQ.speed.tow : BRQ.speed.out) * slow * clamp(1.25 - Math.abs(err), 0.3, 1) };
+}
+// the top speed with the ship on the line, whoever steers
+function breTop() { return breTowing() ? BRQ.speed.tow : Infinity; }
+function breSafe() { const m = rsq.m; return !!m && m.key === "ship" && (!!bre.auto || m.on || !!m.gl || m.s.tow); }
+// the rocks, the ship and the quay turn his hull aside: no bang, no stop
+function breSoft(dt) {
+  if (!bre.on || state.exploding || boat.air > 0) return;
+  const m = rsq.m || rsq.after; if (rsq.m && (rsq.m.on || rsq.m.gl)) return;
+  bre.bump = Math.max(0, bre.bump - dt);
+  const push = (ax, az, bx, bz, r) => {
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz, t = l2 ? clamp(((state.x - ax) * dx + (state.z - az) * dz) / l2, 0, 1) : 0, cx = ax + dx * t, cz = az + dz * t, R = r + BT.hullR;
+    let ox = state.x - cx, oz = state.z - cz, d = Math.hypot(ox, oz); if (d >= R) return;
+    if (d < 0.01) { ox = Math.cos(state.heading); oz = -Math.sin(state.heading); d = 1; }
+    state.x = cx + ox / d * R; state.z = cz + oz / d * R; state.speed *= Math.max(0, 1 - 1.5 * dt);
+    if (!bre.bump) splashAt(state.x, boatSeaY(), state.z, 0.8);
+    bre.bump = 0.5;
+  };
+  if (bre.rocks.visible) for (const [x, z, r] of BRQ.rocks.list) push(BRQ.site.x + x, BRQ.site.z + z, BRQ.site.x + x, BRQ.site.z + z, r);
+  if (bre.quay.visible) { const Q = BRQ.quay, h = Q.len / 2 - Q.w / 2; push(Q.x - h, Q.z, Q.x + h, Q.z, Q.w / 2 + 1); }
+  if (bre.ship.visible && m) { const S = m.s, l = (BRQ.ship.len - BRQ.ship.beam) / 2, sx = Math.sin(S.h) * l, sz = Math.cos(S.h) * l; push(S.x - sx, S.z - sz, S.x + sx, S.z + sz, BRQ.ship.beam / 2); }
+}
+
+// ---- the tow: the ship on his wake ---------------------------------------------------------------------------------------------
+function breTowOn(m) {
+  const S = m.s, T = bre.trail, st = breStern(breV), sx = Math.sin(S.h) * BRQ.ship.len, sz = Math.cos(S.h) * BRQ.ship.len;
+  T.length = 0; T.push({ x: S.x + sx * 2, z: S.z + sz * 2 }, { x: S.x + sx / 2, z: S.z + sz / 2 }, { x: S.bx, z: S.bz }, { x: st.x, z: st.z });
+  S.gap = Math.hypot(st.x - S.bx, st.z - S.bz); S.v = 0; S.tow = true;
+}
+function breTrailAt(d, out) {   // the point `d` m back along it from his stern
+  const T = bre.trail, st = breStern(breV); let ax = st.x, az = st.z;
+  for (let i = T.length - 1; i >= 0; i--) { const l = Math.hypot(T[i].x - ax, T[i].z - az); if (d <= l && l > 0) { out.x = ax + (T[i].x - ax) * d / l; out.z = az + (T[i].z - az) * d / l; return out; } d -= l; ax = T[i].x; az = T[i].z; }
+  out.x = ax; out.z = az; return out;
+}
+const breP1 = { x: 0, z: 0 }, breP2 = { x: 0, z: 0 };
+function breTow(m, dt) {
+  const S = m.s, T = bre.trail, st = breStern(breV), l = T[T.length - 1]; let step = Math.hypot(st.x - l.x, st.z - l.z);
+  if (step > BRQ.lost) { bre.lost = true; return; }   // (put back far away: the line is let go, and it will call again)
+  if (step > 2) { T.push({ x: st.x, z: st.z }); S.gap += step; step = 0; if (T.length > 200) T.splice(0, T.length - 200); }
+  const over = S.gap + step - BRQ.rope.len;
+  S.v = over > 0 ? Math.min(BRQ.speed.reel, over * 4) : S.v * Math.exp(-BRQ.slide * dt);   // taut: drawn along; slack: it slides on a little
+  if (S.gap > BRQ.rope.least) S.gap -= S.v * dt;
+  breTrailAt(S.gap + step, breP1); breTrailAt(S.gap + step + BRQ.ship.len, breP2);
+  S.h += wrapPi(breH(breP1.x - breP2.x, breP1.z - breP2.z) - S.h) * (1 - Math.exp(-3 * dt));
+  S.bx = breP1.x; S.bz = breP1.z; S.x = S.bx + Math.sin(S.h) * BRQ.ship.len / 2; S.z = S.bz + Math.cos(S.h) * BRQ.ship.len / 2;
+}
+
+// ---- the drawbridge ----------------------------------------------------------------------------------------------------------------
+function breLift(m) {
+  if (m.s.lift) return;
+  m.s.lift = true; const b = harbor.bridge; if (!b) return;
+  bre.bridge = true; b.state = "lifting"; b.want = 1; hbBridgeBells(); hbBridgeHydraulics(); hbHorn(m.s.x, 10, m.s.z, BRQ.horn, 0.9);
+}
+
+// ---- the ten steps ---------------------------------------------------------------------------------------------------------------------
+const BR_I = (d) => `<svg viewBox="0 0 40 40"><g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">${d}</g></svg>`;
+const BR_SHIP = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" stroke="none"><path d="M-16 0 H16 L12 9 H-13 Z" fill="#3f6fe0"/><path d="M-12 -9 H-3 V0 H-12 Z" fill="#f2f4f7"/><path d="M-10 -15 H-6 V-9 H-10 Z" fill="#ff7a1a"/><path d="M0 -6 H10 V0 H0 Z" fill="#ffd23e"/></g>`;
+const BR_BOAT = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" stroke="none"><path d="M-11 0 H12 L6 7 H-9 Z" fill="#f2f4f7"/><path d="M-10 2 H10" stroke="#e0483e" stroke-width="2.5"/><path d="M-4 0 L0 -5 H4 L2 0 Z" fill="#5ff1ff"/></g>`;
+const BR_SEA = `<path d="M3 35 Q8 31 13 35 T23 35 T33 35 T38 34" stroke="#5ff1ff"/>`;
+const BR_ICON = {
+  out: BR_I(BR_SHIP(27, 19, 0.65) + `<circle cx="10" cy="17" r="7" stroke="#ffd23e"/>` + BR_SEA),
+  along: BR_I(BR_SHIP(15, 14, 0.75) + BR_BOAT(27, 27, 0.8)),
+  throw: BR_I(BR_BOAT(12, 28, 0.75) + BR_SHIP(31, 15, 0.5) + `<path d="M13 22 Q16 6 26 11" stroke="#ffd23e"/>`),
+  tie: BR_I(`<path d="M14 34 V14 M26 34 V14 M7 14 H33" stroke="#8a93a0" stroke-width="5"/><path d="M8 22 H32 M8 27 H32" stroke="#ffd23e" stroke-width="4"/>`),
+  turn: BR_I(BR_BOAT(12, 26, 0.75) + `<path d="M12 16 A11 11 0 0 1 29 13 M23 9 L30 13 L25 19" stroke="#ffd23e"/><circle cx="32" cy="28" r="5" fill="#36c46a" stroke="#f2f4f7" stroke-width="2"/>`),
+  pull: BR_I(BR_SHIP(11, 21, 0.5) + BR_BOAT(31, 24, 0.55) + `<path d="M19 22 H25" stroke="#ffd23e"/><path d="M14 9 H29 M24 4 L30 9 L24 14" stroke="#5ff1ff"/>`),
+  tow: BR_I(BR_SHIP(10, 22, 0.5) + `<path d="M18 23 H24" stroke="#ffd23e"/><circle cx="31" cy="21" r="7" stroke="#ffd23e"/>` + BR_SEA),
+  bridge: BR_I(`<path d="M7 34 V20 M33 34 V20" stroke="#8a93a0" stroke-width="5"/><path d="M7 20 L16 7 M33 20 L24 7" stroke="#e0483e" stroke-width="4"/><path d="M20 30 V17 M15 21 L20 16 L25 21" stroke="#ffd23e"/>`),
+  in: BR_I(BR_SHIP(17, 20, 0.6) + `<path d="M29 33 V24 H38 V33 Z" fill="#9a9ea6" stroke="none"/><path d="M33 7 V18 M28 14 L33 19 L38 14" stroke="#ffd23e"/>` + BR_SEA),
+  loose: BR_I(`<path d="M4 20 Q10 12 15 20 M25 20 Q30 28 36 20" stroke="#ffd23e" stroke-width="4"/><path d="M20 8 V12 M12 10 L14 13 M28 10 L26 13" stroke="#f2f4f7"/><path d="M14 33 L19 37 L28 28" stroke="#36c46a"/>`),
+};
+const breTap = (key, at, flag, extra) => rsqStationRow(Object.assign({ key, icon: BR_ICON[key], gesture: "tap", pay: BRQ.pay[key],
+  targets: (m) => [rsqPx(at(m), BRQ.touchBig)], cue: (m, ts) => mkCueTap(m, ts), ghost(m) { return rsqTapGhost(m, this.targets(m)); },
+  frame(m, g) { if (mkTap(m.k, g, this.targets(m)) < 0) return false; m.s[flag] = true; return true; }, assist(m) { m.s[flag] = true; }, done: (m) => m.s[flag] }, extra));
+// from where his boat lies, `p` m the way he pulls, on the glass
+function breAxis(m, p) {
+  const s = breStation(m), a = rsqPx(breV.set(s.x, s.y + 1, s.z), 0), b = rsqPx(breU.set(s.x + bre.a.x * p, s.y + 1, s.z + bre.a.z * p), 0), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+  return { ux: len ? dx / len : 1, uy: len ? dy / len : 0, len, off: a.off || b.off };
+}
+const BR_ROWS = [
+  rsqWayRow({ key: "out", icon: BR_ICON.out, pay: BRQ.pay.out, pts(m) { const p = breStation(m); return breHoops(breRoute(state, { x: p.x + bre.a.x * BRQ.stop, z: p.z + bre.a.z * BRQ.stop }), BRQ.leg.out); } }),
+  rsqStationRow({ key: "along", icon: BR_ICON.along, gesture: "tap", pay: BRQ.pay.along, targets: () => RSQ_NONE, cue: () => null, ghost: () => null, frame: () => true, assist() {}, done: (m) => m.on && rsq.camU >= 1 }),
+  breTap("throw", breSailor, "thrown", { onDone(m) { m.s.fly = 0.001; whoosh(); } }),
+  breTap("tie", (m) => breCleat(m, breV), "tied", { onDone(m) { m.s.fly = 1; thunk(); } }),
+  rsqStationRow({ key: "turn", icon: BR_ICON.turn, gesture: "drag", pay: BRQ.pay.turn,
+    targets(m) { const a = rsqPx(breBoatAt(breV), BRQ.touch), b = rsqPx(breMarkAt(m, breU), 0), u = m.s.turn * 0.8; return [{ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, r: a.r, off: a.off || b.off }]; },
+    cue(m, ts) { return { kind: "to", handle: ts[0], socket: rsqPx(breMarkAt(m, breU), 0), ring: true }; },
+    ghost(m) { const a = this.targets(m)[0], b = rsqPx(breMarkAt(m, breU), 0); return { kind: "drag", x: a.x, y: a.y, tx: b.x, ty: b.y }; },
+    frame(m, g) {
+      if (!g.touch || g.down) return false;
+      const a = rsqPx(breBoatAt(breV), 0), b = rsqPx(breMarkAt(m, breU), 0), dx = b.x - a.x, dy = b.y - a.y, L = Math.max(60, Math.hypot(dx, dy)), d = (g.dx * dx + g.dy * dy) / (L * L * 0.8);
+      if (!(d > 0)) return false;
+      m.s.turn = Math.min(1, m.s.turn + d); return true;
+    },
+    assist(m, dt) { m.s.turn = Math.min(1, m.s.turn + dt / BRQ.assist); }, done: (m) => m.s.turn > BRQ.snap, onDone(m) { m.s.snap = true; } }),
+  rsqStationRow({ key: "pull", icon: BR_ICON.pull, gesture: "drag", pay: BRQ.pay.pull,
+    targets: () => [rsqPx(breBoatAt(breV), BRQ.touch)],
+    cue(m, ts) { const ax = breAxis(m, BRQ.mark); return ax.off ? null : mkCueAlong(ts[0], ax, ax.len, m.s.pull < 1); },
+    ghost(m) { const t = this.targets(m)[0], ax = breAxis(m, BRQ.mark), L = Math.max(60, ax.len); return { kind: "pull", x: t.x, y: t.y, tx: t.x + ax.ux * L, ty: t.y + ax.uy * L, dur: 2 }; },
+    frame(m, g, dt) { if (!mkAlongStick(g, breAxis(m, BRQ.mark))) return false; m.s.pull = Math.min(1, m.s.pull + dt / BRQ.pull); breFoam(m, dt); return true; },
+    assist(m, dt) { m.s.pull = Math.min(1, m.s.pull + dt / BRQ.assist); breFoam(m, dt); }, done: (m) => m.s.pull >= 1, onDone(m) { m.s.waveT = 3; } }),
+  rsqWayRow({ key: "tow", icon: BR_ICON.tow, pay: BRQ.pay.tow, enter(m) { rsqStationOff(m); m.s.turn = m.s.pull = m.s.fly = 1; breShipAt(m); breTowOn(m); }, pts: () => breHoops(breRoute(state, { x: BRQ.lift[0], z: BRQ.lift[1] }), BRQ.leg.tow) }),
+  { key: "bridge", icon: BR_ICON.bridge, gesture: "tap", pay: BRQ.pay.bridge,
+    targets: () => [rsqPx(breV.set(HB.cx, HB_DECK_Y, HB_ROAD_Z), RSQ.hoop.touch)], cue: (m, ts) => mkCueTap(m, ts), ghost(m) { return rsqTapGhost(m, this.targets(m)); },
+    enter(m) { m.way = null; },
+    frame(m, g) { if (mkTap(m.k, g, this.targets(m)) < 0) return false; breLift(m); return true; }, assist(m) { breLift(m); }, done: (m) => m.s.lift },
+  rsqWayRow({ key: "in", icon: BR_ICON.in, pay: BRQ.pay.in, pts: () => breHoops(breRoute(state, { x: BRQ.berthIn[0], z: BRQ.berthIn[1] }), BRQ.leg.tow), onDone(m) { m.s.moor = 0.001; m.s.from = { x: m.s.x, z: m.s.z, h: m.s.h }; m.s.tow = false; bre.auto = null; } }),
+  breTap("loose", (m) => breCleat(m, breV), "loosed", { enter(m) { rsqStationGo(m); }, onDone(m) { m.payShot = true; m.s.beat = 0; },
+    payFrame(m) { for (const b of BRQ.show) if (m.s.beat < b[0] && m.k.payT >= b[0]) { m.s.beat = b[0]; for (const w of b[1]) breShow(m, w); } } }),
+];
+function breFoam(m, dt) {
+  m.s.foamT -= dt; if (m.s.foamT > 0) return; m.s.foamT = 0.07; const p = breStern(breV);
+  for (const s of [-1, 1]) wakePuff(p.x + Math.cos(state.heading) * s * 2, boatSeaY() + 0.4, p.z - Math.sin(state.heading) * s * 2, 0xf2f4f7, 1.5, 2.4, 0.9);
+}
+function breShow(m, what) {
+  if (what === "fanfare") fanfare(); else if (what === "cheer") cheer(); else if (what === "confetti") confettiBurst();
+  else if (what === "horn") hbHorn(m.s.x, 12, m.s.z, BRQ.horn, 1.8);
+  else if (what === "arcs" && sea.fboat.g) { sea.fboat.state = "show"; sea.fboat.t = BRQ.arcs; whoosh(); }   // the harbour's own fireboat, moored by the quay, throws her three arcs over them
+}
+
+// ---- drawn every frame ----------------------------------------------------------------------------------------------------------------------
+function breRope(m, shown) {
+  const S = m.s, R = bre.rope, on = shown && S.fly > 0 && !S.loosed; R.visible = on; if (!on) return;
+  const a = breStern(breV), b = breCleat(m, breU), n = BRQ.rope.n, D = bre.dummy, e = S.fly, d = a.distanceTo(b);
+  const sag = e < 1 ? 0 : S.pull > 0 && !S.tow ? 0.15 : clamp((BRQ.rope.len - d) * 0.3, 0.15, 3.2);
+  const P = (u, out) => out.set(a.x + (b.x - a.x) * u * e, Math.max(TUNE.waterLevel + 0.1, a.y + (b.y - a.y) * u * e - 4 * sag * u * (1 - u) + (e < 1 ? BRQ.rope.arc * Math.sin(u * e * Math.PI) : 0)), a.z + (b.z - a.z) * u * e);
+  const p = P(0, breR0), q = breR1, v = breR2;
+  for (let i = 0; i < n; i++) { P((i + 1) / n, q); v.subVectors(q, p); D.position.copy(p).addScaledVector(v, 0.5); D.scale.set(1, Math.max(0.01, v.length() * 1.05), 1); if (v.lengthSq() > 1e-8) D.quaternion.setFromUnitVectors(breY, v.normalize()); D.updateMatrix(); R.setMatrixAt(i, D.matrix); p.copy(q); }
+  R.instanceMatrix.needsUpdate = true;
+}
+function breFrame(m, dt) {
+  const S = m.s, t = state.gameT, live = m === rsq.m, last = BR_ROWS.length - 1, i = live ? m.k.i : last + 1, W = TUNE.waterLevel, happy = !live || (i === last && m.k.phase === "pay");
+  if (S.fly > 0 && S.fly < 1) S.fly = Math.min(1, S.fly + dt / BRQ.throwT);
+  if (S.snap && S.turn < 1) S.turn = Math.min(1, S.turn + dt * 2);
+  if (S.moor > 0) {
+    S.moor = Math.min(1, S.moor + dt / BRQ.moorT); const e = smoothstep(0, 1, S.moor), f = S.from;
+    breShipPut(S, f.x + (BRQ.berth[0] - f.x) * e, f.z + (BRQ.berth[1] - f.z) * e, f.h + wrapPi(breH(1, 0) - f.h) * e);
+  } else if (S.tow) {
+    if (live && !state.exploding) { breTow(m, dt); if (!S.lift && i >= 6 && Math.hypot(HB.cx - state.x, HB_ROAD_Z - state.z) < BRQ.liftR) breLift(m); }
+  } else { if (!m.call) S.t += dt; breShipAt(m); }
+  if (bre.bridge && S.z > HB_ROAD_Z + BRQ.ship.len) { bre.bridge = false; harbor.bridge.want = 0; }   // through it: it comes down behind them
+  const G = bre.ship; G.visible = true;
+  G.position.set(S.x, W + Math.sin(t * 1.1) * 0.25, S.z); G.rotation.set(Math.sin(t * 0.9) * 0.02, S.h, Math.sin(t * 1.3) * (S.moor || S.pull > 0 ? 0.015 : 0.05));
+  S.waveT = Math.max(0, S.waveT - dt);
+  bre.crew.forEach((c, j) => {
+    const joy = happy || S.waveT > 0, busy = !j && !happy && i >= 2 && i <= 3;
+    c.position.y = 3.85 + (joy ? Math.abs(Math.sin(t * 6 + j)) * 0.8 : 0); c.rotation.y = BRQ.crewTurn[j]; rsqArms(c, busy ? 0.55 : 1, busy ? 0.3 : 1, t + j * 0.7);
+  });
+  breRope(m, live && !m.call && !state.exploding);
+  bre.buoy.visible = live && m.on && (i === 4 || i === 5);
+  if (bre.buoy.visible) { if (i === 4 || !S.mark) S.mark = breMarkAt(m, S.mark || new THREE.Vector3()); bre.buoy.position.set(S.mark.x, W + Math.sin(t * 2) * 0.3, S.mark.z); }
+  bre.folk.forEach((g, j) => {
+    g.visible = i >= 7; if (!g.visible) return;
+    const Q = BRQ.quay; g.position.set(Q.x + (j - 1) * 6 + 2, W + Q.y + (happy ? Math.abs(Math.sin(t * 6 + j * 1.1)) * 0.9 : 0), Q.z + 1); g.rotation.y = Math.PI + (j - 1) * 0.25; rsqArms(g, 1, 1, t + j);
+  });
+}
+function breShot(m) {
+  const pts = [], P = (x, y, z) => pts.push(new THREE.Vector3(x, TUNE.waterLevel + y, z)), C = BRQ.cam;
+  if (m.payShot || breKey(m) === "loose") {
+    const p = m.payShot ? C.pay : C.berth;
+    for (const a of p.x) for (const y of p.y) { P(BRQ.berth[0] + a, y, BRQ.berth[1]); if (m.payShot) P(BRQ.berth[0] + a, y, BRQ.quay.z); }
+    return { fwd: new THREE.Vector3(...p.fwd).normalize(), pts };
+  }
+  const s = breStation(m), a = bre.a, d0 = BRQ.rocks.r * 0.35, d1 = BRQ.pullM * (1 - m.s.pull) + BRQ.mark * 0.7;
+  for (const y of [0, 9]) { P(BRQ.site.x + a.x * d0, y, BRQ.site.z + a.z * d0); P(s.x + a.x * d1, y, s.z + a.z * d1); }
+  P(m.s.x, 15, m.s.z);
+  return { fwd: new THREE.Vector3().addScaledVector(bre.r, C.side).setY(-C.down).normalize(), pts };
+}
+
+rsqRegister({
+  key: "ship", kind: "boat", rows: BR_ROWS, build: breBuild, world: breWorld, hide: breHide, frame: breFrame, station: breStation, shot: breShot,
+  dragDrives: true, got: BRQ.got,
+  busy: () => false,
+  free: () => !eject.active && boat.air <= 0 && boat.beach <= 0 && boatOnWater() && seaLevelAt(state.x, state.z) === TUNE.waterLevel && !(typeof raceOn === "function" && raceOn()),
+  // at something of his own on the water: the fire, the ski jump, the lock and its dock, the jet-ski's race, the yacht's garage
+  playing() {
+    if (bre.lost) { bre.lost = false; if (rsqOn()) rsqEnd("left"); return true; }
+    const near = (x, z, r) => Math.hypot(state.x - x, state.z - z) < r, R = harbor.ramp, L = BRQ.keep.lock;
+    return boatCannonCan() || boat.air > 0 || (!!R && near(R.x, R.z, BRQ.keep.ramp)) || (state.x > L[0] && state.x < L[1] && state.z > L[2]) || (lock.state !== "idle" && lock.state !== "done") || sea.ski.state === "race" || yachtGarageCan();
+  },
+  site(force) {
+    const q = BRQ.site, d = Math.hypot(q.x - state.x, q.z - state.z), off = Math.abs(wrapPi(breH(q.x - state.x, q.z - state.z) - state.heading)) / DEG;
+    if (d < BRQ.call[0] || d > BRQ.call[1] || (!force && off > BRQ.ahead && rsq.wait > -BRQ.aheadT)) return null;
+    return { x: q.x, z: q.z };
+  },
+  begin(m) { m.s = { t: 0, x: 0, z: 0, h: 0, bx: 0, bz: 0, thrown: false, fly: 0, tied: false, turn: 0, snap: false, pull: 0, tow: false, gap: 0, v: 0, lift: false, moor: 0, from: null, loosed: false, waveT: 0, foamT: 0, beat: -1, mark: null }; bre.lost = false; breShipAt(m); },
+  bang() { bre.auto = null; },
+  flareAt: (m) => ({ x: m.s.x, y: TUNE.waterLevel + 12, z: m.s.z }),
+  go: (p) => breGo(p), going: (p) => !!bre.auto && bre.auto.p === p && !bre.auto.coast, coast: (p) => breGo(p, BRQ.coast),
+  steered: () => breHand() || !!bre.auto,
+  still() { bre.auto = null; state.speed = 0; boat.steer = boat.burst = 0; },
+  put(x, y, z, h) { state.x = x; state.z = z; state.heading = h; },
+  fly(nx) { const h = state.heading - nx, d = BRQ.leave; bre.auto = { p: null, path: [{ x: state.x - Math.sin(h) * d, z: state.z - Math.cos(h) * d }], i: 0, coast: d, best: Infinity, t: 0, n: 3 }; },
+  far: (m) => Math.hypot(BRQ.berth[0] - state.x, BRQ.berth[1] - state.z) > BRQ.gone,
+});

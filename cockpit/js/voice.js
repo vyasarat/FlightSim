@@ -136,6 +136,10 @@ const VO_ACTS = {
     rows: { fly: "1", hover: "2", door: "3", lower: "4", hook: "5", clip: "6", up: "7", aboard: "8", home: "9", land: "10" },
     cheers: { fly: ["right_there"], hover: ["nice_and_close"], door: ["door_open"], lower: ["nice_and_gentle"], hook: ["hooked_on"], clip: ["clipped_on"],
               up: ["up_it_goes"], aboard: ["all_aboard"], home: ["home_again"] } },
+  // (v277) the speedboat's ship rescue (boatrescue.js)
+  ship: { dir: "ship", end: "loose", celebrate: "celebrate", kind: "boat",
+    rows: { out: "1", along: "2", throw: "3", tie: "4", turn: "5", pull: "6", tow: "7", bridge: "8", in: "9", loose: "10" },
+    cheers: { out: ["right_there"], along: ["nice_and_close"], throw: ["hooked_on"], pull: ["off_we_go"], tow: ["through_the_hoops"], in: ["home_again"] } },
 };
 // the general pool (every act), and the end's "so proud" (said once, right before the celebration)
 const VO_CHEER_ANY = ["great_job", "you_did_it", "perfect", "well_done", "brilliant", "thats_it", "nice_flying"];

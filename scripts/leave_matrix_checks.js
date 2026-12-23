@@ -130,6 +130,9 @@ const MODES = [
   { id: "crane",       kind: "crane",      card: "crane",       say: "the crane mid-count" },
   { id: "boat",        kind: "boat",       card: "speedboat",   say: "the speedboat under way (its hull up)" },
   { id: "boatSeat",    kind: "boat",       card: "speedboat",   say: "the speedboat under way, from the helm", exits: SEAT_EXITS },
+  { id: "boatRescueCall", kind: "boat",    card: "speedboat",   say: "the speedboat, a ship's flare up off the rocks (v277)" },
+  { id: "boatRescueLine", kind: "boat",    card: "speedboat",   say: "the speedboat at the ship, the line on and half way through the pull (v277)" },
+  { id: "boatRescueTow",  kind: "boat",    card: "speedboat",   say: "the speedboat with the ship in tow, the drawbridge up for it (v277)" },
   { id: "yacht",       kind: "yacht",      card: "yacht",       say: "the yacht under way (her hull up)" },
   { id: "yachtSeat",   kind: "yacht",      card: "yacht",       say: "the yacht under way, from her bridge", exits: SEAT_EXITS },
   { id: "rocket",      kind: "rocket",     card: "rocket",      say: "the rocket climbing (its roar up)" },
@@ -179,7 +182,7 @@ const MODES = [
 const OWN_TONE = {
   plane: "tone:dive", planeDemo: "tone:demo", heli: "engine:heli", heliRescueCall: "engine:heli", heliRescueLine: "engine:heli", planeTitan: "engine:prop", heliTitan: "engine:heli", planeTitanAttack: "engine:prop", heliTitanAttack: "engine:heli", car: "tone:carTyre", carSeat: "tone:carTyre",
   cybertruck: "tone:carTyre", corvette: "tone:cvRoar", police: "tone:policeSiren", track: "tone:trkRattle", race: "tone:raceCrowd",
-  monster: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", boat: "tone:boatHull", boatSeat: "tone:boatHull",
+  monster: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", boat: "tone:boatHull", boatSeat: "tone:boatHull", boatRescueCall: "engine:boat", boatRescueLine: "engine:boat", boatRescueTow: "engine:boat",
   yacht: "tone:yachtHull", yachtSeat: "tone:yachtHull", rocket: "rocket", rover: "tone:rover", drone: "tone:rover", astro: "tone:fans",
   dad: "engine:jet", shuttlePad: "rocket", shuttleClimb: "rocket",
   shuttleBurn: "rocket", shuttleReentry: "reentry", shuttleGlide: "reentry", shuttleRoll: "reentry",
@@ -270,7 +273,7 @@ const KNOWN = {
   "corvette/bang:mid/button/ejectBtn": EJECT_FRAME,
   "police/bang:mid/button/ejectBtn": EJECT_FRAME,
   "london/bang:mid/button/ejectBtn": EJECT_FRAME,
-  "boat/bang:mid/button/ejectBtn": EJECT_FRAME,
+  "boat/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueCall/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueLine/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueTow/bang:mid/button/ejectBtn": EJECT_FRAME,
   "yacht/bang:mid/button/ejectBtn": EJECT_FRAME,
   "rocket/bang:mid/button/ejectBtn": EJECT_FRAME,
   "plane/bang:mid/tone/engine:prop": HUD7,
@@ -292,7 +295,7 @@ const KNOWN = {
   "corvette/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "police/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "london/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
-  "boat/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
+  "boat/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueCall/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueLine/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueTow/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "yacht/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "rocket/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "shuttleClimb/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
@@ -330,7 +333,7 @@ const KNOWN = {
 // the cells the game does not offer, by name (portrait / landscape): an exit hidden or newly offered moves it
 const NA_PIN = {
   portrait: [
-    "astro/bang", "astro/eject", "astro/globe", "astro/own", "astro/race", "boat/globe", "boat/own", "boat/race",
+    "astro/bang", "astro/eject", "astro/globe", "astro/own", "astro/race", "boat/globe", "boat/own", "boat/race", "boatRescueCall/globe", "boatRescueCall/own", "boatRescueCall/race", "boatRescueLine/globe", "boatRescueLine/own", "boatRescueLine/race", "boatRescueTow/globe", "boatRescueTow/own", "boatRescueTow/race",
     "car/globe", "car/own", "corvette/globe", "corvette/own", "crane/bang", "crane/eject", "crane/globe", "crane/own",
     "crane/race", "cybertruck/globe", "cybertruck/own", "dad/bang", "dad/eject", "dad/globe", "dad/picker", "dad/race",
     "drone/bang", "drone/globe", "drone/own", "drone/race", "heli/globe", "heli/own", "heli/race", "heliRescueCall/globe", "heliRescueCall/own", "heliRescueCall/race", "heliRescueLine/globe", "heliRescueLine/own", "heliRescueLine/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
@@ -483,7 +486,7 @@ async function install(cfg) {
   // its tap: anywhere, behind the cards too, but not in pieces (voice.js voPickQuiet) -- or (v269) the planes' tower: in
   // a plane, not behind the cards, not in pieces, not in dad mode (voice.js voTowerQuiet)
   const voiceMine = () => vo.cur && vo.cur.kind === "tower" ? vehKind() === "plane" && !menuOpen() && !st.exploding && !dadActive() :
-    vo.cur && vo.cur.kind === "pick" ? !st.exploding : typeof rsqAct === "function" && rsqAct() ? vehKind() === "heli" && !menuOpen() && !st.exploding : vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
+    vo.cur && vo.cur.kind === "pick" ? !st.exploding : typeof rsqAct === "function" && rsqAct() ? vehKind() === VO_ACTS[rsqAct().key].kind && !menuOpen() && !st.exploding : vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
     (vo.cur && vo.cur.kind === "name" ? true : !!sh.m && typeof VO_ACTS !== "undefined" && !!VO_ACTS[sh.m.key] && !sh.m.skipped && sh.m.step !== "home");
   function strayTones() {
     const bad = [];
@@ -659,12 +662,19 @@ async function install(cfg) {
     }
     // (v275) a rescue: any of it (its call, flare, hoops, climber, family, winch, the kit's strip and rings) where none is on
     if (typeof rsq !== "undefined" && hr.built) {
-      const on = k === "heli" && !menuOpen() && !dadActive() && !eject.active;
+      const on = (k === "heli" || k === "boat") && !menuOpen() && !dadActive() && !eject.active;
       if (rsq.m && !on) b("rescue left on", "a rescue still on in the " + state.vehicleKey);
       const V = [["climber", hr.cl], ["tent", hr.tent], ["rainbow", hr.bow], ["winch", hr.kit.g], ["rope", hr.kit.rope], ["hook", hr.kit.hook], ["flare", rsq.flare && rsq.flare.g]].concat(hr.folk.map((g, i) => ["person " + i, g]), rsq.hoops ? rsq.hoops.list.map((q, i) => ["hoop " + i, q]) : []);
       const left = V.filter(q => q[1] && q[1].visible).map(q => q[0]);
       if (left.length && !(rsq.m || rsq.after)) b("rescue left drawn", "a rescue's things drawn with none on: " + left.join(", "));
       if (k !== "heli" && hr.mts.some(q => q.visible)) b("rescue mountain left", "the helicopter's mountain drawn in the " + state.vehicleKey);
+    }
+    // (v277) the ship's rescue, the same: the ship, line, float and people with none on, the bridge left up, the rocks out of the boat
+    if (typeof bre !== "undefined" && bre.built) {
+      const V = [["ship", bre.ship], ["line", bre.rope], ["float", bre.buoy]].concat(bre.folk.map((g, i) => ["person " + i, g])), left = V.filter(q => q[1].visible).map(q => q[0]), on = k === "boat" && !menuOpen() && !dadActive() && !eject.active;
+      if (left.length && !(on && (rsq.m || rsq.after))) b("ship rescue left drawn", "the ship's rescue drawn with none on: " + left.join(", "));
+      if ((bre.bridge || bre.auto) && !(on && rsq.m)) b("ship rescue left on", "the bridge or the boat still held for a rescue that is over");
+      if (k !== "boat" && (bre.rocks.visible || bre.quay.visible)) b("rescue rocks left", "the speedboat's rocks or quay drawn in the " + state.vehicleKey);
     }
     // (v218) the giant robot: its edge arrow up where nothing wants it (behind the cards, in the rescue, in dad mode,
     // in something that cannot shoot, or with the robot not up), and any of its solids live where it is not drawn
@@ -836,6 +846,16 @@ async function install(cfg) {
       step(40);   // into the count: its rumble rises from zero (crane.js:271, x (1 - t/count))
     },
     boat() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
+    // (v277) the ship's rescue: calling; at its sixth step, the line on and the ship half off; and in tow at the open bridge
+    boatRescueCall() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); st.x = BRQ.site.x + bre.a.x * 420; st.z = BRQ.site.z + bre.a.z * 420; step(10); rsqForce("ship"); step(60); },
+    boatRescueLine() {
+      SETUP.boatRescueCall(); const m = rsq.m; if (!m) return;
+      rsqJoin(m); mkStageTo(m, m.k, 6); Object.assign(m.s, { thrown: true, tied: true, fly: 1, turn: 1, snap: true, pull: 0.5 }); breShipAt(m); const p = breStation(m); st.x = p.x; st.z = p.z; st.heading = p.h; rsqGlide(m, p, 0.2, () => { m.on = true; }); step(80);
+    },
+    boatRescueTow() {
+      SETUP.boatRescueLine(); const m = rsq.m; if (!m) return;
+      mkStageTo(m, m.k, 7); st.x = BRQ.lift[0]; st.z = BRQ.lift[1] - 60; st.heading = Math.PI; Object.assign(m.s, { h: Math.PI, x: st.x, z: st.z - 45, bx: st.x, bz: st.z - 28 }); breTowOn(m); mkStageTo(m, m.k, 8); breLift(m); step(120);
+    },
     boatSeat() { SETUP.boat(); L.api.setView(false); step(10, () => L.api.setStick(0, 0)); },
     yacht() { L.api.setVehicle("yacht"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
     yachtSeat() { SETUP.yacht(); L.api.setView(false); step(10, () => L.api.setStick(0, 0)); },
@@ -980,6 +1000,9 @@ async function install(cfg) {
     race: () => race.phase === "race",
     monster: () => st.speed > 1,
     sled: () => sled.phase === "count" && numUp(), crane: () => cr.phase === "count" && numUp(),
+    boatRescueCall: () => !!rsq.m && rsq.m.key === "ship" && rsq.m.call && bre.ship.visible,
+    boatRescueLine: () => !!rsq.m && rsq.m.on && rsq.m.k.rows[rsq.m.k.i].key === "pull" && rsq.m.s.pull > 0 && rsq.m.s.pull < 1 && bre.rope.visible && rsqShotOn(),
+    boatRescueTow: () => !!rsq.m && rsq.m.s.tow && bre.bridge && harbor.bridge.want === 1 && bre.rope.visible,
     boat: () => st.speed > 2, boatSeat: () => st.speed > 2 && !state.viewChase && !!boat.helm && shownObj(boat.helm),
     yacht: () => st.speed > 1, yachtSeat: () => st.speed > 1 && !state.viewChase && !!yacht.bridgeG && shownObj(yacht.bridgeG),
     rocket: () => air() && st.y - rk.groundHere > 20,

@@ -29,7 +29,8 @@
 // playing() -> he is at something of his own there: no call comes, and one that is up goes quiet, site() -> a
 // site or null, begin(m), frame(m, dt), hide(), bang(m), station(m) -> { x, y, z, h }, shot(m) -> { fwd, pts } or null,
 // go(p) / going(p) / coast(p) (its vehicle sent to a point), steered() (he is driving it), still() (its own speed
-// zeroed), put(x, y, z, h), fly(nx, ny), far(m) -> the finished scene is far behind }.
+// zeroed), put(x, y, z, h), fly(nx, ny), far(m) -> the finished scene is far behind, got -> m a hoop is got within (else
+// hoop.got), dragDrives -> on a surface vehicle the drag is its stick: rsqDragDrives }.
 // HARNESS DOORS (nothing under cockpit/ calls them): rsq.off (no calls), rsqForce(key).
 // No Math.random anywhere here or in a def's build: the page's stream is shared (vkQuiet for the meshes).
 // ---------------------------------------------------------------------------
@@ -155,11 +156,28 @@ function rsqTouchBegin(x, y) {   // input.js takeStick: a finger just landed
   rsq.own = rsq.hit >= 0 || m.on || (!!m.payShot && m.k.payT < RSQ.payHold);
   if (rsq.own) rsq.touch = { x, y, t: m.t, far: m.on && m.k.phase === "do" && !rsqTargets(m).some(q => !q.off && Math.hypot(q.x - x, q.y - y) < mkTR(q) * RSQ.farK), moved: 0 };
 }
+// A SURFACE VEHICLE (def.dragDrives; v277, the speedboat's): his drag is how he drives, and it may well start on a hoop. So
+// a hoop takes a TAP (or a finger held still `pickT` s), and one that moves off is his stick again: rsqTouchFrame hands it
+// back, and nothing was joined or sent.
+function rsqDragDrives(m) { return !!m.def.dragDrives; }
+// a hoop's ring touched, this frame
+function rsqPick(m, g) {
+  if (!rsqDragDrives(m)) return g.down && rsq.hit === 0;
+  if (g.down) m.pick = rsq.hit === 0 && rsq.own ? { t: m.t } : null;
+  if (!m.pick) return false;
+  if (rsq.touch && rsq.touch.gave) { m.pick = null; return false; }
+  if (!g.up && !(g.touch && m.t - m.pick.t >= RSQ.pickT)) return false;
+  m.pick = null; return true;
+}
 // let go: at the station, two quick taps away from the ring within `farT` s fly him there
 function rsqTouchFrame(m) {
   const T = rsq.touch; if (!T) return;
   const x = (state.touchNX + 1) / 2 * innerWidth, y = (1 - state.touchNY) / 2 * innerHeight;
-  if (state.touching) { if (isFinite(x)) T.moved = Math.max(T.moved, Math.hypot(x - T.x, y - T.y)); return; }
+  if (state.touching) { if (isFinite(x)) T.moved = Math.max(T.moved, Math.hypot(x - T.x, y - T.y));
+    if (rsqDragDrives(m) && rsq.own && !m.on && !m.gl && !T.gave && m.way && T.moved > RSQ.tapPx) { T.gave = true; rsq.own = false; }   // (his drag: his stick)
+    return;
+  }
+  if (T.gave) { rsq.touch = null; rsq.hit = -1; return; }
   rsq.touch = null; rsq.own = false; rsq.hit = -1;
   if (!m.on || !T.far || T.moved > RSQ.tapPx || m.t - T.t > RSQ.tapT) return;
   rsq.farN = m.t - rsq.farT < RSQ.farT ? rsq.farN + 1 : 1; rsq.farT = m.t;
@@ -205,11 +223,11 @@ function rsqWayRow(o) {
     cue: (m, ts) => mkCueTap(m, ts), ghost(m) { return rsqTapGhost(m, this.targets(m)); },
     frame(m, g) {
       const w = m.way, P = w.pts; let ok = false;
-      if (g.down && rsq.hit === 0) { rsqJoin(m); send(m, false); chirp(); ok = true; }
-      const end = P[P.length - 1], dEnd = Math.hypot(end.x - state.x, end.z - state.z);
+      if (rsqPick(m, g)) { rsqJoin(m); send(m, false); chirp(); ok = true; }
+      const got = m.def.got || RSQ.hoop.got, end = P[P.length - 1], dEnd = Math.hypot(end.x - state.x, end.z - state.z);
       // through this one (or a later one, or already nearer the end than it: his own way there is as good)
       for (let j = P.length - 1; j >= w.i; j--) {
-        const p = P[j], near = Math.hypot(p.x - state.x, p.z - state.z) < RSQ.hoop.got, past = j < P.length - 1 && dEnd < Math.hypot(end.x - p.x, end.z - p.z) - RSQ.hoop.got;
+        const p = P[j], near = Math.hypot(p.x - state.x, p.z - state.z) < got, past = j < P.length - 1 && dEnd < Math.hypot(end.x - p.x, end.z - p.z) - got;
         if (!near && !past) continue;
         const flown = w.go && m.def.going(at(m)), help = w.help;
         for (let i = w.i; i <= j; i++) ringNote(i);

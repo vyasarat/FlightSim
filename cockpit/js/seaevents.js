@@ -315,7 +315,7 @@ function seaChannelNear(x, z) {
 function seaSki(dt) {
   const S = sea.ski, C = SE.ski;
   if (S.cool > 0) S.cool -= dt;
-  const eligible = typeof boatActive === "function" && boatActive() && !state.exploding &&
+  const eligible = typeof boatActive === "function" && boatActive() && !state.exploding && !(typeof rsqAct === "function" && rsqAct()) &&   // (v277: not while a ship calls or is rescued)
     state.speed > C.minSpeed && seaChannelNear(state.x, state.z) < C.channelR;
 
   if (S.state === "away") {
