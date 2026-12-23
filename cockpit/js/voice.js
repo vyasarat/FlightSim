@@ -129,9 +129,8 @@ const VO_ACTS = {
     cheers: { clip: ["clipped_on"], go: ["off_we_go"], hoops: ["through_the_hoops"], wave: ["hello_camera"], window: ["squeaky_clean"], pilot: ["pilot_waved"],
               tools: ["tools_away"], loop: ["what_a_loop"], sparkles: ["pop_pop"], lights: ["lights_on"], tail: ["up_at_tail"], bell: ["ding_ding"],
               slalom: ["zig_zag"], earth: ["look_glow"], stars: ["twinkle"], comet: ["whoosh"], swoop: ["home_again"], land: ["soft_landing"] } },
-  // (v275) the helicopter's mountain rescue (helirescue.js; rsq.m, not sh.m). `unrecorded`: its own lines have no files
-  // yet, so none is asked for and none is in sw.js -- its cheers and "so proud" (files the other acts share) play.
-  // scripts/voice_install.js climber puts the recorded files in place and takes the word out
+  // (v275) the helicopter's mountain rescue (helirescue.js; rsq.m, not sh.m): recorded 2026-12-22. A rescue whose lines have
+  // no files yet carries `unrecorded: true` (none asked for, only its shared cheers); scripts/voice_install.js takes it out
   climber: { dir: "climber", end: "land", celebrate: "celebrate", kind: "heli",
     rows: { fly: "1", hover: "2", door: "3", lower: "4", hook: "5", clip: "6", up: "7", aboard: "8", home: "9", land: "10" },
     cheers: { fly: ["right_there"], hover: ["nice_and_close"], door: ["door_open"], lower: ["nice_and_gentle"], hook: ["hooked_on"], clip: ["clipped_on"],

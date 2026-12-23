@@ -661,7 +661,7 @@ async function install(cfg) {
     if (typeof rsq !== "undefined" && hr.built) {
       const on = k === "heli" && !menuOpen() && !dadActive() && !eject.active;
       if (rsq.m && !on) b("rescue left on", "a rescue still on in the " + state.vehicleKey);
-      const V = [["climber", hr.cl], ["tent", hr.tent], ["rainbow", hr.bow], ["winch", hr.kit.g], ["rope", hr.kit.rope], ["hook", hr.kit.hook], ["flare", rsq.flare && rsq.flare.g]].concat(hr.folk.map((g, i) => ["person " + i, g]), rsq.hoops ? rsq.hoops.list.map((q, i) => ["hoop " + i, q]) : []);
+      const V = [["climber", hr.cl], ["tent", hr.tent], ["rainbow", hr.bow], ["winch", hr.kit.g], ["rope", hr.kit.rope], ["hook", hr.kit.hook], ["flare", rsq.flare && rsq.flare.g], ["the lead's arrow", rsqLd.arrow]].concat(hr.folk.map((g, i) => ["person " + i, g]), rsq.hoops ? rsq.hoops.list.map((q, i) => ["hoop " + i, q]) : []);
       const left = V.filter(q => q[1] && q[1].visible).map(q => q[0]);
       if (left.length && !(rsq.m || rsq.after)) b("rescue left drawn", "a rescue's things drawn with none on: " + left.join(", "));
       if (k !== "heli" && hr.mts.some(q => q.visible)) b("rescue mountain left", "the helicopter's mountain drawn in the " + state.vehicleKey);

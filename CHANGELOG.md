@@ -22,8 +22,10 @@ jumps for joy and a rainbow goes over. If he ignores the flare it goes quiet; if
 it always calls again later. It never calls while he is at the toy
 blocks, and a call that is up goes quiet if he makes for them. The climber can only ever be on the ledge, on the line or safe inside, a bang included, and
 nothing can be fired while someone waits. The mountain is a floor to the helicopter: he rides up over it, it never bangs
-him. **The voice is only half there**: the cheers and "so proud" play, but the lines that tell the story are written
-(VOICE.md) and not recorded yet. Built on a small rescue kit (`rescuekit.js`) for the speedboat's and the monster truck's,
+him. Mission Control's voice tells
+the story. The ring he taps, and the hoop in it, are always whole and clear of the buttons, the strip and the dials; when the
+place is off to a side or behind him, an arrow in the flare's colour says which way. The down button stops well above the
+climber. Built on a small rescue kit (`rescuekit.js`) for the speedboat's and the monster truck's,
 which come next. New checks: `heli_rescue_checks` (HR1-HR10), the leaving matrix and the voice's table.
 
 ## v274 (2026-12-18): the jumbo jets' cards say "Emirates!" and "Delta!"
