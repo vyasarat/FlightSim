@@ -314,14 +314,14 @@ function breFrame(m, dt) {
   if (bre.buoy.visible) { if (i === 4 || !S.mark) S.mark = breMarkAt(m, S.mark || new THREE.Vector3()); bre.buoy.position.set(S.mark.x, W + Math.sin(t * 2) * 0.3, S.mark.z); }
   bre.folk.forEach((g, j) => {
     g.visible = i >= 7; if (!g.visible) return;
-    const Q = BRQ.quay; g.position.set(Q.x + (j - 1) * 6 + 2, W + Q.y + (happy ? Math.abs(Math.sin(t * 6 + j * 1.1)) * 0.9 : 0), Q.z + 1); g.rotation.y = Math.PI + (j - 1) * 0.25; rsqArms(g, 1, 1, t + j);
+    const Q = BRQ.quay; g.position.set(Q.x + (j - 1) * 6 + 2, W + Q.y + (happy ? Math.abs(Math.sin(t * 6 + j * 1.1)) * 0.9 : 0), Q.z + Q.w / 2 - 5); g.rotation.y = Math.PI + (j - 1) * 0.25; rsqArms(g, 1, 1, t + j);
   });
 }
 function breShot(m) {
   const pts = [], P = (x, y, z) => pts.push(new THREE.Vector3(x, TUNE.waterLevel + y, z)), C = BRQ.cam;
   if (m.payShot || breKey(m) === "loose") {
     const p = m.payShot ? C.pay : C.berth;
-    for (const a of p.x) for (const y of p.y) { P(BRQ.berth[0] + a, y, BRQ.berth[1]); if (m.payShot) P(BRQ.berth[0] + a, y, BRQ.quay.z); }
+    for (const a of p.x) for (const y of p.y) { P(BRQ.berth[0] + a, y, BRQ.berth[1]); if (m.payShot) P(BRQ.berth[0] + a, y, BRQ.quay.z + BRQ.quay.w / 2 - 5); }
     return { fwd: new THREE.Vector3(...p.fwd).normalize(), pts };
   }
   const s = breStation(m), a = bre.a, d0 = BRQ.rocks.r * 0.35, d1 = BRQ.pullM * (1 - m.s.pull) + BRQ.mark * 0.7;

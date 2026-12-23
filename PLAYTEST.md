@@ -31,6 +31,8 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v277: he goes for the ship the first time he sees its flare from the speedboat, and what he talks about after is the
+  bridge going up; pointing the boat at the float is the step he needs help with first.
 - v275: he sees the flare within his first helicopter flights, goes to it without being told, and asks to rescue the
   climber "again!"; the hook-to-the-hands step is the one he needs help with first.
 - v269: he says "cleared for take-off!" back to the tower within a few flights, and flies to London to hear its hello.

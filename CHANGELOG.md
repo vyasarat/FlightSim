@@ -10,6 +10,20 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v277 (2026-12-22): he can tow a drifting ship off the rocks with the speedboat
+
+In his game: **driving the speedboat, a red flare goes up out at sea and the radio calls: a ship's engine has stopped and
+the waves are pushing it toward the rocks. If he goes, he throws it a rope, pulls it off and tows it home.** The parent:
+"Speedboat: tow a drifting ship off the rocks before it hits." Ten steps, each one touch: the glowing hoops out to the
+ship, in close to its bow, tap the sailor to throw the rope, tap the yellow post to tie it, point the boat away from the
+rocks, pull, tow it through the hoops, tap the drawbridge to lift it, in to the quay, and let the rope go. Then the ship
+sounds its horn, everybody cheers and the harbour's fireboat throws its water over them. The ship can never reach the
+rocks: its drift dies away short of them, however long he takes. If he ignores the flare it goes quiet; if he drives off it
+ends quietly; it calls again later. It never calls at the ski jump, the lock, the fire or the yacht's garage, and his drag
+is still how he drives: a drag that starts on a hoop is only a drag. With the ship on the rope, or while the rescue drives,
+a touch of anything is a bump and never a bang; the rocks turn him aside. The voice tells the whole story (22 lines). New
+checks: `boat_rescue_checks` (BR1-BR11) and three rows in the leaving matrix.
+
 ## v275 (2026-12-22): he can rescue a climber off a mountain with the helicopter
 
 In his game: **flying the helicopter, a red flare goes up over a mountain and the radio calls. If he goes, he winches a

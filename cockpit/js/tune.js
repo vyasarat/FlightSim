@@ -3024,7 +3024,7 @@ const TUNE = {
       wide: 11, leg: { out: 200, tow: 112 }, hoopY: 7, got: 20,
       speed: { out: 60, tow: 32, reel: 46 }, helm: 2.6, turnIn: 26, there: 9, stall: 3, look: [26, 52], coast: 90, leave: 60,
       lift: [1300, -6945], liftR: 165, berthIn: [1580, -6575], berth: [1540, -6612], moorT: 2.4,   // before the bridge; it opens by itself within `liftR` m; the quay
-      quay: { x: 1545, z: -6630, len: 84, w: 16, y: 3.2 },
+      quay: { x: 1545, z: -6640, len: 84, w: 36, y: 3.2 },
       draw: 2600, call: [240, 1900], ahead: 40, aheadT: 8, keep: { ramp: 190, lock: [1150, 1850, -6150] }, gone: 260,
       touch: 58, touchBig: 74, pull: 2.6, assist: 5, snap: 0.9,
       pay: { out: 0.2, along: 0.5, throw: 1.7, tie: 1.7, turn: 1.0, pull: 1.4, tow: 0.2, bridge: 2.6, in: 0.3, loose: 10 },
