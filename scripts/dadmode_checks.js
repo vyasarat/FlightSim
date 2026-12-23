@@ -55,6 +55,7 @@ module.exports = async function dadChecks({ newPage, check, perf }) {
   };
   if (perf === "only") { const p = await newPage(1180, 820); await valleyCost(p.page); await p.page.close(); return; }
   const { page, errors } = await newPage(1180, 820);
+  await LEFT.install(page, errors);
   await page.evaluate(`(${pilot.toString()})()`);
   await page.evaluate(() => {
     const L = window.__lp;
