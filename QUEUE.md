@@ -105,7 +105,7 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
        the hook's own ring is small beside the climber's (`MK.cue.handle`, shared with the acts). Not checked: joining
        with a toy on the magnet; turning the iPad round at the station. (An eject mid-rescue is: the leaving matrix.)
      - A competent hand does it in just over a minute; if he wants it "longer!", add steps, not longer pulls.
-   - ~~The speedboat tows a drifting ship off the rocks~~: v277 (`boatrescue.js`), in California's harbour only: there is
+   - ~~The speedboat tows a drifting ship off the rocks~~: v279 (`boatrescue.js`), in California's harbour only: there is
      no call on the Thames.
    - **Next: the monster truck** pulls a stuck bus out of the mud. It is a new def for `rescuekit.js` (its header lists
      the fields): the kit gives it the call and flare, the join, quiet end and re-arm, the way of hoops, the glide on to
@@ -164,7 +164,7 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
-- (v277) The ship rescue: in the steps beside the ship (throw, tie, turn, pull) the rocks are out of the picture, so the
+- (v279) The ship rescue: in the steps beside the ship (throw, tie, turn, pull) the rocks are out of the picture, so the
   danger shows only on the way in; bring them into the shot's edge without making his boat small again (`breShot`).
 - **v267 leftovers** (2026-12-16):
   - The dusk leaves on a climb to space in the first third of the sky's blend (`lookDuskEarth`: `spaceF * 3`): up to

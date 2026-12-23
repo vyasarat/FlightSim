@@ -109,7 +109,7 @@ const MODULES = {
   // (v246) three.js r128's own post-processing, vendored unchanged: only bench.js loads them (its bloom setting)
   ...Object.fromEntries(["CopyShader", "LuminosityHighPassShader", "EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass"].map(n => [`vendor/three-r128/${n}.js`, ["bench_checks"]])),
   "voice.js": ["voice_checks", "leave_matrix_checks"],   // (v245) Mission Control's voice: its own module, and the leaving matrix's voice row (0g) and tone probe
-  "boatrescue.js": ["boat_rescue_checks", "boat_checks", "sea_checks", "voice_checks", "leave_matrix_checks"],   // (v277)
+  "boatrescue.js": ["boat_rescue_checks", "boat_checks", "sea_checks", "voice_checks", "leave_matrix_checks"],   // (v279)
   "rescuekit.js": ["boat_rescue_checks", "heli_rescue_checks", "voice_checks", "leave_matrix_checks"], "helirescue.js": ["heli_rescue_checks", "voice_checks", "leave_matrix_checks"],   // (v275) the rescues of his other vehicles
   "missionkit.js": ["heli_rescue_checks", "touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
   "shuttlemission.js": ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set

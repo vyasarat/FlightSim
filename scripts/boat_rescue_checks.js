@@ -1,5 +1,5 @@
 "use strict";
-// THE SPEEDBOAT'S SHIP RESCUE (v277, rescuekit.js + boatrescue.js), played by real touches on the iPad both ways.
+// THE SPEEDBOAT'S SHIP RESCUE (v279, rescuekit.js + boatrescue.js), played by real touches on the iPad both ways.
 //   BR1  the call comes by itself in free play; ignored, it goes quiet, leaves nothing, and calls again
 //   BR2  a whole competent rescue: the ten steps in order, no bang, about two minutes (no wait over 4 s, no pull over 5 s)
 //   BR3  everything he must touch, every step: on the screen, clear of every button; zero text; few draws

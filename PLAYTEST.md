@@ -31,7 +31,7 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
-- v277: he goes for the ship the first time he sees its flare from the speedboat, and what he talks about after is the
+- v279: he goes for the ship the first time he sees its flare from the speedboat, and what he talks about after is the
   bridge going up; pointing the boat at the float is the step he needs help with first.
 - v276: he picks Captain Kite, holds one finger and swings for minutes without being shown, points him round towers, lets go
   on purpose to see him fly, and asks for something for the hero to do.

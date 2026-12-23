@@ -1,5 +1,5 @@
 "use strict";
-// Pictures of the speedboat's ship rescue (v277), every step, on the iPad both ways: played by the checks' own hand.
+// Pictures of the speedboat's ship rescue (v279), every step, on the iPad both ways: played by the checks' own hand.
 //   node scripts/boat_rescue_renders.js [outDir] [--only=<substring>]
 const fs = require("fs"), path = require("path");
 const { launch, openGame, serve } = require("./art_rig.js");
@@ -7,7 +7,7 @@ const { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js");
 const { boatRescueInstall } = require("./boat_rescue_play.js");
 require("./testlock.js").acquire("boat_rescue_renders");
-const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v277")), ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
+const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v279")), ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const port = 8199, srv = serve(path.join(__dirname, ".."), port), browser = await launch(process.env.HARNESS_GL || "swiftshader");

@@ -1,6 +1,6 @@
 "use strict";
 // ---------------------------------------------------------------------------
-// WORKING RULES -- THE SPEEDBOAT'S SHIP RESCUE (v277; the parent, 2026-12-22: "Speedboat: tow a drifting ship off the
+// WORKING RULES -- THE SPEEDBOAT'S SHIP RESCUE (v279; the parent, 2026-12-22: "Speedboat: tow a drifting ship off the
 // rocks before it hits"). A DEF of the rescue kit (rescuekit.js: the call, the hoops, the spot, the camera, the finger,
 // every way out). This file owns the rocks, the little cargo ship and its crew, the tow line, the rescue quay and its
 // people, and the ten steps: hoops out, alongside, throw the line, tie it, point away, pull, tow, bridge, in, let go.

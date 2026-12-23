@@ -164,7 +164,7 @@ function rsqTouchBegin(x, y) {   // input.js takeStick: a finger just landed
   rsq.own = rsq.hit >= 0 || m.on || (!!m.payShot && m.k.payT < RSQ.payHold);
   if (rsq.own) rsq.touch = { x, y, t: m.t, far: m.on && m.k.phase === "do" && !rsqTargets(m).some(q => !q.off && Math.hypot(q.x - x, q.y - y) < mkTR(q) * RSQ.farK), moved: 0 };
 }
-// A SURFACE VEHICLE (def.dragDrives; v277, the speedboat's): his drag is how he drives, and it may well start on a hoop. So
+// A SURFACE VEHICLE (def.dragDrives; v279, the speedboat's): his drag is how he drives, and it may well start on a hoop. So
 // a hoop takes a TAP (or a finger held still `pickT` s), and one that moves off is his stick again: rsqTouchFrame hands it
 // back, and nothing was joined or sent.
 function rsqDragDrives(m) { return !!m.def.dragDrives; }

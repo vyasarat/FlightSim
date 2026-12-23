@@ -3066,7 +3066,7 @@ const TUNE = {
     cam: { t: 0.7, pad: 30 },                // the shot eased in and out (s); px kept round it
     flare: { period: 5.5, rise: 1.3, height: 46, fall: 3, size: 0.24, ball: 0.055, min: 6, lookUp: 9, trail: 9, color: 0xe0483e, core: 0xe0483e, smoke: 0xff7a1a },
     pickT: 0.3,                              // s a still finger on a hoop counts as a tap, where the drag drives (rsqPick)
-    // (v277) the speedboat's ship rescue (boatrescue.js), in California's harbour: surveyed clear of the channel, the cruise ship, the ramp and the ferry
+    // (v279) the speedboat's ship rescue (boatrescue.js), in California's harbour: surveyed clear of the channel, the cruise ship, the ramp and the ferry
     boat: {
       site: { x: 1830, z: -7560, away: [-1, 0.25] },                 // the rocks' middle; the way out to open water
       rocks: { r: 27, list: [[0, 0, 13, 15], [14, 9, 9, 9], [-13, 8, 8, 8], [5, -15, 10, 11], [-11, -12, 7, 6], [19, -7, 6, 5]] },   // [x, z, r, h] m

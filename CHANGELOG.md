@@ -10,7 +10,7 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v277 (2026-12-22): he can tow a drifting ship off the rocks with the speedboat
+## v279 (2026-12-23): he can tow a drifting ship off the rocks with the speedboat
 
 In his game: **driving the speedboat, a red flare goes up out at sea and the radio calls: a ship's engine has stopped and
 the waves are pushing it toward the rocks. If he goes, he throws it a rope, pulls it off and tows it home.** The parent:

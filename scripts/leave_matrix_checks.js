@@ -131,9 +131,9 @@ const MODES = [
   { id: "hero",        kind: "hero",       card: "hero",        say: "Captain Kite mid-swing over New York, his line out (v276)" },
   { id: "boat",        kind: "boat",       card: "speedboat",   say: "the speedboat under way (its hull up)" },
   { id: "boatSeat",    kind: "boat",       card: "speedboat",   say: "the speedboat under way, from the helm", exits: SEAT_EXITS },
-  { id: "boatRescueCall", kind: "boat",    card: "speedboat",   say: "the speedboat, a ship's flare up off the rocks (v277)" },
-  { id: "boatRescueLine", kind: "boat",    card: "speedboat",   say: "the speedboat at the ship, the line on and half way through the pull (v277)" },
-  { id: "boatRescueTow",  kind: "boat",    card: "speedboat",   say: "the speedboat with the ship in tow, the drawbridge up for it (v277)" },
+  { id: "boatRescueCall", kind: "boat",    card: "speedboat",   say: "the speedboat, a ship's flare up off the rocks (v279)" },
+  { id: "boatRescueLine", kind: "boat",    card: "speedboat",   say: "the speedboat at the ship, the line on and half way through the pull (v279)" },
+  { id: "boatRescueTow",  kind: "boat",    card: "speedboat",   say: "the speedboat with the ship in tow, the drawbridge up for it (v279)" },
   { id: "yacht",       kind: "yacht",      card: "yacht",       say: "the yacht under way (her hull up)" },
   { id: "yachtSeat",   kind: "yacht",      card: "yacht",       say: "the yacht under way, from her bridge", exits: SEAT_EXITS },
   { id: "rocket",      kind: "rocket",     card: "rocket",      say: "the rocket climbing (its roar up)" },
@@ -670,7 +670,7 @@ async function install(cfg) {
       if (left.length && !(rsq.m || rsq.after)) b("rescue left drawn", "a rescue's things drawn with none on: " + left.join(", "));
       if (k !== "heli" && hr.mts.some(q => q.visible)) b("rescue mountain left", "the helicopter's mountain drawn in the " + state.vehicleKey);
     }
-    // (v277) the ship's rescue, the same: the ship, line, float and people with none on, the bridge left up, the rocks out of the boat
+    // (v279) the ship's rescue, the same: the ship, line, float and people with none on, the bridge left up, the rocks out of the boat
     if (typeof bre !== "undefined" && bre.built) {
       const V = [["ship", bre.ship], ["line", bre.rope], ["float", bre.buoy]].concat(bre.folk.map((g, i) => ["person " + i, g])), left = V.filter(q => q[1].visible).map(q => q[0]), on = k === "boat" && !menuOpen() && !dadActive() && !eject.active;
       if (left.length && !(on && (rsq.m || rsq.after))) b("ship rescue left drawn", "the ship's rescue drawn with none on: " + left.join(", "));
@@ -848,7 +848,7 @@ async function install(cfg) {
     },
     hero() { L.api.setVehicle("hero"); L.api.spawnAt(0, 0); closeScreens(); step(10); finger(60 * 5); },
     boat() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
-    // (v277) the ship's rescue: calling; at its sixth step, the line on and the ship half off; and in tow at the open bridge
+    // (v279) the ship's rescue: calling; at its sixth step, the line on and the ship half off; and in tow at the open bridge
     boatRescueCall() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); st.x = BRQ.site.x + bre.a.x * 420; st.z = BRQ.site.z + bre.a.z * 420; step(10); rsqForce("ship"); step(60); },
     boatRescueLine() {
       SETUP.boatRescueCall(); const m = rsq.m; if (!m) return;

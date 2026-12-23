@@ -1,5 +1,5 @@
 "use strict";
-// The hand that plays the speedboat's ship rescue (v277), in the page: heli_rescue_play.js's hand (its touches, `act`,
+// The hand that plays the speedboat's ship rescue (v279), in the page: heli_rescue_play.js's hand (its touches, `act`,
 // `play`, `to`), with the boat's own start and its own list of what may be left behind. Shared by boat_rescue_checks.js and
 // boat_rescue_renders.js: page.evaluate(fakeTouchInstall), then (heliRescueInstall), then (boatRescueInstall).
 function boatRescueInstall() {

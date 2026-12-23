@@ -189,7 +189,7 @@ function updateBoat(dt) {
 
   if (state.exploding) { setEngine(0); setTone("boatHull", "triangle", 90, 0); return; }
 
-  // (v277) the ship rescue (boatrescue.js): the stick it holds for him, or null; a touch on its ring is its own
+  // (v279) the ship rescue (boatrescue.js): the stick it holds for him, or null; a touch on its ring is its own
   const auto = typeof breDrive === "function" ? breDrive(dt) : null;
   const touching = auto ? auto.go : state.touching && !menuOpen() && !rsqOwns();
   const bank = auto ? auto.bank : touching ? clamp(state.ctrlBank, -1, 1) : 0;
@@ -278,7 +278,7 @@ function updateBoat(dt) {
   boatWake(dt, fx, fz);
   boatPlume(dt, fx, fz);   // outside boatWake: that returns early below 3 m/s, which is the idle this wisp is for
   boatHitTest(dt, fx, fz);
-  if (typeof breSoft === "function") breSoft(dt);   // (v277) the rescue's rocks, ship and quay turn him aside
+  if (typeof breSoft === "function") breSoft(dt);   // (v279) the rescue's rocks, ship and quay turn him aside
   boatRampTest(dt);
   boatCannon(dt);
   boatSound();
@@ -327,7 +327,7 @@ function boatRampTest(dt) {
   const R = TUNE.harbor.ramp, r = harbor.ramp;
   if (!r) return;
   if (boat.rampCool > 0) { boat.rampCool -= dt; return; }
-  if (typeof breSafe === "function" && breSafe()) return;   // (v277) not with a ship on the line
+  if (typeof breSafe === "function" && breSafe()) return;   // (v279) not with a ship on the line
   const dx = state.x - r.x, dz = state.z - r.z;
   if (dx * dx + dz * dz > R.hitR * R.hitR) return;
   if (state.speed < R.minSpeed) return;
@@ -360,7 +360,7 @@ function boatHitTest(dt, fx, fz) {
   const hit = solidCol(state.x, state.z, Math.max(state.y - 1, TUNE.waterLevel - 0.5), state.y + 2.5,
                        BT.hullR, SOLID.BOAT);
   if (!hit) return;
-  const crawl = state.speed <= vehCrawl() || (typeof breSafe === "function" && breSafe());   // (v277) the rescue drives, or a ship is in tow: a bump, never a bang
+  const crawl = state.speed <= vehCrawl() || (typeof breSafe === "function" && breSafe());   // (v279) the rescue drives, or a ship is in tow: a bump, never a bang
   solidCount("boat", hit.kind, crawl ? "shove" : "crash");
   if (!crawl) { boatCrash(); return; }
   // a bump: stop dead, push clear, and make a noise
@@ -614,7 +614,7 @@ function boatCamera(dt) {
     camera.position.set(state.x + fx * K.eyeZ + rx * K.seatX, state.y + K.eyeY, state.z + fz * K.eyeZ + rz * K.seatX);
     camera.rotation.set(state.pitch * DEG * 0.5 - 0.03, state.heading, -state.bank * DEG * 0.4);
     const h = boatBuildHelm();
-    h.visible = !rsqShotOn();   // (v277: not in a rescue's side-on shot of the whole boat)
+    h.visible = !rsqShotOn();   // (v279: not in a rescue's side-on shot of the whole boat)
     h.position.set(state.x, state.y, state.z);
     h.rotation.set(state.pitch * DEG * 0.5, state.heading, -state.bank * DEG * 0.4);
     if (boat.helmWheel) boat.helmWheel.rotation.z = -(boat.steer / BT.steerRate) * K.wheelTurn;
