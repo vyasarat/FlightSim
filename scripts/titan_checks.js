@@ -1,6 +1,6 @@
 "use strict";
 const { makeFinger } = require("./noisy_drive.js");
-const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check only dad mode (behind its code) can turn red: INFO in the nightly, never a rollback
+const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check of what happens INSIDE dad mode: INFO. What it leaves after EXIT counts
 const { fastSkip } = require("./harness_tiers.js");   // (2026-12-12) the fast tier leaves the noisy finger to the nightly   // (SPEED, C2) the noisy finger's touches
 // ---------------------------------------------------------------------------
 // THE GIANT ROBOT (v218, stage 1), watched the way he will meet it.
@@ -415,8 +415,9 @@ module.exports = async function titanChecks({ newPage, check }) {
     let n = 0; while (eject.active && n++ < 60 * 40) L.update(1 / 60);
     return out;
   });
-  check(HIDDEN_SWITCH + "titan: in dad mode nothing of it is drawn, solid or pointed at; out of dad mode it is back",
-    !sides.dad.drawn && sides.dad.solid === 0 && !sides.dad.eyes && !sides.dad.lamps && !sides.dad.arrow && sides.after.drawn && sides.after.solid > 0, { dad: sides.dad, after: sides.after });
+  check(HIDDEN_SWITCH + "titan: in dad mode nothing of it is drawn, solid or pointed at",
+    !sides.dad.drawn && sides.dad.solid === 0 && !sides.dad.eyes && !sides.dad.lamps && !sides.dad.arrow, sides.dad);
+  check("titan: out of dad mode it is back, drawn and solid", sides.after.drawn && sides.after.solid > 0, sides.after);
   check(`titan: a fresh start, a change of vehicle and an eject each stand it down by their own hook (it stops watching and keeps still)`,
     ["start", "vehicle", "eject"].every(k => sides[k].was.watching && sides[k].which === k && sides[k].counted === 1 && sides[k].calm > 0 && !sides[k].watching) && sides.eject.ret === true, sides);
 
