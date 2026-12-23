@@ -833,9 +833,8 @@ function heDrawLine(dt, B, h) {
   l.pop = l.on && l.k >= 1 ? (l.pop || 0) + dt : 0;
   B.star.visible = l.pop > 0;
   if (!show) return;
-  const f = l.on ? l.k : l.back, D = Math.hypot(l.x - h.x, l.y - h.y, l.z - h.z);
-  l.sag = (l.sag || 0) + ((l.on ? 0 : N.sag * D) - (l.sag || 0)) * Math.min(1, (l.taut ? 16 : 6) * dt);
-  const at = (u, o) => o.set(lerp(h.x, l.x, u * f), lerp(h.y, l.y, u * f) - l.sag * 4 * u * (1 - u), lerp(h.z, l.z, u * f));
+  const f = l.on ? l.k : l.back;   // (always straight: a line he hangs on is taut, and it goes out and comes back as fast as a whip)
+  const at = (u, o) => o.set(lerp(h.x, l.x, u * f), lerp(h.y, l.y, u * f), lerp(h.z, l.z, u * f));
   for (let i = 0; i < N.segs; i++) {
     const a = at(i / N.segs, heV[4]), b = at((i + 1) / N.segs, heV[5]), d = heV[6].subVectors(b, a), len = d.length() || 1e-3;
     heQ.setFromUnitVectors(heUpV, d.multiplyScalar(1 / len));
@@ -855,7 +854,7 @@ function heDrawLine(dt, B, h) {
     const u = Math.min(1, l.pop / N.pop), k = N.star * (u < 0.45 ? 0.3 + u / 0.45 * 1.25 : 1.55 - (u - 0.45) / 0.55 * 0.55);
     B.star.matrix.copy(heM4).multiply(B.m4.compose(heV[6].copy(heV[4]).addScaledVector(heV[5], 0.25), heQ, heV[7].set(k, 1, k)));
   }
-  B.pad.matrix.copy(heM4).multiply(B.m4.compose(heV[4], heQ, heV[7].setScalar(N.pad * (1 + 0.4 * Math.max(0, 1 - Math.abs(l.k - 1) * 8)))));
+  B.pad.matrix.copy(heM4).multiply(B.m4.compose(heV[4], heQ, heV[7].setScalar(N.pad * (l.on ? 1 : clamp(l.back * 1.4 - 0.5, 0.01, 1)) * (1 + 0.4 * Math.max(0, 1 - Math.abs(l.k - 1) * 8)))));
 }
 // the scarf follows his neck the way a kite's tail follows a kite: each piece no further than its length from the last,
 // falling and fluttering a little
@@ -949,7 +948,10 @@ function heCamera(dt) {
   }
   // it looks a little over him, the way he goes; coming down on a line, over towards where the line is stuck
   const l = he.line, on = l.on && he.phi < 0.1 && (he.mode === "swing" || he.mode === "fly"), dl = on ? Math.hypot(l.x - he.x, l.y - he.y, l.z - he.z) || 1 : 1;
-  c.gx += ((on ? (l.x - he.x) / dl * C.catch : 0) - c.gx) * e1(C.catchRate); c.gz += ((on ? (l.z - he.z) / dl * C.catch : 0) - c.gz) * e1(C.catchRate);
+  // (to the side only as far as the picture is wide: he stays well inside it, the iPad upright too)
+  const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw), ax = on ? (l.x - he.x) / dl * C.catch : 0, az = on ? (l.z - he.z) / dl * C.catch : 0;
+  const sd = ax * rx + az * rz, cut = clamp(sd, -C.catchSide * camera.aspect, C.catchSide * camera.aspect) - sd;
+  c.gx += (ax + rx * cut - c.gx) * e1(C.catchRate); c.gz += (az + rz * cut - c.gz) * e1(C.catchRate);
   c.gy += ((on ? Math.max(C.lookUp, (l.y - he.y) / dl * C.catch) : C.lookUp) - c.gy) * e1(C.catchRate);
   lookV.set(he.x + c.lx * C.lead + c.gx, he.y + c.gy + c.ly * C.leadUp, he.z + c.lz * C.lead + c.gz);
   // (looking ahead of him never takes him off the picture: no further than lookMax degrees off him, however near the camera is)

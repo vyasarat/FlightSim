@@ -2660,11 +2660,11 @@ const TUNE = {
     zip: { up: 30, over: 9 },                      // straight up a line, out of anywhere
     wall: { up: 19, along: 0.5, leapDeg: 48,   // against a wall: he runs up it, and leaps off its top
             off: 0.35, down: -0.5, out: 48, after: 0.12, into: 0.6 },   // against a wall: he runs up it, and leaps off its top
-    line: { r: 0.17, shoot: 0.16, back: 0.22, segs: 18, sag: 0.05, reach: 270, pad: 0.75, ups: [9, 3, -15, -40, -120],   // (`ups`: the spot is this far over him; with nothing that high, less)
+    line: { r: 0.17, shoot: 0.16, back: 0.22, segs: 18, reach: 270, pad: 0.75, ups: [9, 3, -15, -40, -120],   // (`ups`: the spot is this far over him; with nothing that high, less)
             edge: 1.7, far: 110, farCost: 1.5, ahead: 22, star: 4.2, inset: 4.5, pop: 0.28 },   // its dark edge; a building further off than `far` costs; the arc's middle this much further on; the splat where it sticks: how big, how far in from the wall's edges, how long it pops
     lean: { line: 0.7, arc: 0.5, max: 62, side: 0.6, sideMax: 34 },   // his body along the line, and with the arc (Deg),
     cam: { back: 6.6, up: 1.5, upLow: -0.5, upStand: 2.4, upRate: 2.2, minBack: 4.0, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.12, leadUp: 0.03, lookUp: 1.7, lookMax: 24,
-           catch: 5.5, catchRate: 2.6,   // while he comes down on a line the picture leans to where it is stuck
+           catch: 5.5, catchSide: 1.6, catchRate: 2.6,   // while he comes down on a line the picture leans to where it is stuck
            lean: 0.16, leanMax: 11, leanRate: 3.2, elev: [0, 14, 28, 46, 68, 84], elevRate: 3.5, trail: 0.045, in: 14, out: 1.6, clear: 0.9 },
     wind: { from: 12, full: 46, gain: 0.55 },      // the rush of air, by his speed
     streaks: { n: 26, from: 30, full: 46, op: 0.3, len: 0.055, rIn: 5, rOut: 15, ahead: 46 },
