@@ -135,6 +135,11 @@ const VO_ACTS = {
     rows: { fly: "1", hover: "2", door: "3", lower: "4", hook: "5", clip: "6", up: "7", aboard: "8", home: "9", land: "10" },
     cheers: { fly: ["right_there"], hover: ["nice_and_close"], door: ["door_open"], lower: ["nice_and_gentle"], hook: ["hooked_on"], clip: ["clipped_on"],
               up: ["up_it_goes"], aboard: ["all_aboard"], home: ["home_again"] } },
+  // (v279) the speedboat's ship rescue (boatrescue.js)
+  ship: { dir: "ship", end: "loose", celebrate: "celebrate", kind: "boat",
+    rows: { out: "1", along: "2", throw: "3", tie: "4", turn: "5", pull: "6", tow: "7", bridge: "8", in: "9", loose: "10" },
+    cheers: { out: ["right_there"], along: ["nice_and_close"], throw: ["hooked_on"], tie: ["nice_and_tight"], turn: ["nice_and_straight"], pull: ["off_we_go"],
+              tow: ["through_the_hoops"], bridge: ["up_it_goes"], in: ["home_again"] } },
   // (v278) the monster truck's: the bus out of the mud (truckrescue.js)
   bus: { dir: "bus", end: "honk", celebrate: "celebrate", kind: "monster",
     rows: { go: "1", back: "2", line: "3", hook: "4", lock: "5", mats: "6", pull: "7", tow: "8", free: "9", honk: "10" },

@@ -21,8 +21,25 @@ everything is built in small pieces, a few milliseconds each, with the page free
 there is less than half as much building to do: the roads' map was laid again from nothing ten times over, London's
 streets asked about every solid thing in the world for every street, and the ground under each kerb was worked out over
 and over. The world is exactly the same one, piece for piece: the same 10,540 solid things and the same meshes, and not one random draw
-moved. NUMBERS Checks: `picker_tap_checks` PT5 (the page is never busy for longer than `TUNE.pickerTap.taskMs` in one go
+moved. Measured at a quarter of this Mac's speed, three opens each, v278 against this: the longest a tap waited 4.1 s, now
+under 0.1 s (first visit) and 0.14 s (later ones); his vehicle up 13.1 s after the picker on a first visit, now 12.1 s, and
+10.3 s on later ones, now 7.5 s. The bodies, the cities and the painted textures are taken in once the world stands, and
+the first picture is drawn in two turns. Checks: `picker_tap_checks` PT5 (the page is never busy for longer than `TUNE.pickerTap.taskMs` in one go
 before the game takes a tap) and PT6 (nothing is left out).
+
+## v279 (2026-12-23): he can tow a drifting ship off the rocks with the speedboat
+
+In his game: **driving the speedboat, a red flare goes up out at sea and the radio calls: a ship's engine has stopped and
+the waves are pushing it toward the rocks. If he goes, he throws it a rope, pulls it off and tows it home.** The parent:
+"Speedboat: tow a drifting ship off the rocks before it hits." Ten steps, each one touch: the glowing hoops out to the
+ship, in close to its bow, tap the sailor to throw the rope, tap the yellow post to tie it, point the boat away from the
+rocks, pull, tow it through the hoops, tap the drawbridge to lift it, in to the quay, and let the rope go. Then the ship
+sounds its horn, everybody cheers and the harbour's fireboat throws its water over them. The ship can never reach the
+rocks: its drift dies away short of them, however long he takes. If he ignores the flare it goes quiet; if he drives off it
+ends quietly; it calls again later. It never calls at the ski jump, the lock, the fire or the yacht's garage, and his drag
+is still how he drives: a drag that starts on a hoop is only a drag. With the ship on the rope, or while the rescue drives,
+a touch of anything is a bump and never a bang; the rocks turn him aside. The voice tells the whole story (22 lines). New
+checks: `boat_rescue_checks` (BR1-BR12) and three rows in the leaving matrix.
 
 ## v278 (2026-12-22): he can pull a stuck school bus out of the mud with the monster truck
 

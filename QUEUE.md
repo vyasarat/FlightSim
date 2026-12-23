@@ -106,12 +106,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
        with a toy on the magnet; turning the iPad round at the station. (An eject mid-rescue is: the leaving matrix.)
      - **The helicopter's alarm comes late under a scribbling finger** (found 2026-12-23, in v274 too, no rescue needed): re-aimed several times a second close to a wall, he can meet its side with under 0.5 s of alarm, or none (v274: 4 of 9 bangs in 18 two-minute wild runs). An idea: slow it near a wall when the aim has just changed. Flight feel is tuned with him: ask first.
      - A competent hand does it in just over a minute; if he wants it "longer!", add steps, not longer pulls.
-   - **Next: the speedboat** tows a drifting ship off the rocks. ~~Then the monster truck pulls a stuck bus out of the
-     mud~~: v278 (`truckrescue.js`). Each is a new def for `rescuekit.js` (its header lists the fields): the kit gives them the call and flare, the
-     join, quiet end and re-arm, the way of hoops, the glide on to a spot and the hold there, the side-on shot, whose the
-     finger is, every way out, people that wave, and the voice. Each needs its own go / steered / still / put for its
-     vehicle (the kit has no steering of its own), its touch let through in input.js where the drag drives it, and a
-     `VO_ACTS` row with `kind`.
+   - ~~The speedboat tows a drifting ship off the rocks~~: v279 (`boatrescue.js`), in California's harbour only: there is
+     no call on the Thames.
    - ~~The monster truck pulls a stuck bus out of the mud~~: v278 (`truckrescue.js`). Looks, left for later:
      - In portrait the payoff is small in the frame: the bus, his truck and the families are wide apart, so the shot stands far back.
      - A competent hand does it in about 82 s (the aim was 100 to 120); if he wants it "longer!", add a step, not longer pulls.
@@ -174,6 +170,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- (v279) The ship rescue: in the steps beside the ship (throw, tie, turn, pull) the rocks are out of the picture, so the
+  danger shows only on the way in; bring them into the shot's edge without making his boat small again (`breShot`).
 - **v267 leftovers** (2026-12-16):
   - The dusk leaves on a climb to space in the first third of the sky's blend (`lookDuskEarth`: `spaceF * 3`): up to
     0.024 of the time of day a frame on a fast climb. Over the whole blend (`TUNE.dusk.place.leave: 1`, a patch is in

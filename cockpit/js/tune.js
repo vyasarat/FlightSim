@@ -3068,6 +3068,28 @@ const TUNE = {
     payHold: 6,                              // s of the last scene a stray touch does not fly him out of
     cam: { t: 0.7, pad: 30 },                // the shot eased in and out (s); px kept round it
     flare: { period: 5.5, rise: 1.3, height: 46, fall: 3, size: 0.24, ball: 0.055, min: 6, lookUp: 9, trail: 9, color: 0xe0483e, core: 0xe0483e, smoke: 0xff7a1a },
+    pickT: 0.3,                              // s a still finger on a hoop counts as a tap, where the drag drives (rsqPick)
+    // (v279) the speedboat's ship rescue (boatrescue.js), in California's harbour: surveyed clear of the channel, the cruise ship, the ramp and the ferry
+    boat: {
+      site: { x: 1830, z: -7560, away: [-1, 0.25] },                 // the rocks' middle; the way out to open water
+      rocks: { r: 27, list: [[0, 0, 13, 15], [14, 9, 9, 9], [-13, 8, 8, 8], [5, -15, 10, 11], [-11, -12, 7, 6], [19, -7, 6, 5]] },   // [x, z, r, h] m
+      ship: { len: 34, beam: 9, turn: 55 },                          // m, and how far (deg) it lies off the way out
+      drift: { m: 16, t: 22, gap: 11 },                              // it drifts `m` in, slower and slower (e-fold t s), and lies still `gap` m off the rocks
+      body: [2.5, 4, 6],                                             // m, his boat's half width, height, half length: a ring moved from its thing stands off it
+      lead: 17, side: -75, stern: 5.4, mark: 26, pullM: 26, rev: 0.95, stop: 60,   // m: his boat off its bow (turned `side` deg); his stern; the float he points at; the pull; the last hoop short of it
+      rope: { len: 24, least: 17, r: 0.13, n: 12, arc: 7 }, throwT: 0.9, slide: 1.2, lost: 90,
+      nodes: [[1300, -6540], [1300, -6960], [1300, -7190], [1540, -6560], [1440, -7400]],   // the ways round: the mouth, the bridge, the breakwater's gap
+      wide: 11, leg: { out: 180, tow: 102 }, hoopY: 7, got: 20,
+      speed: { out: 60, tow: 32, reel: 46, accel: 34 }, helm: 2.6, turnIn: 26, there: 9, stall: 3, look: [26, 52], coast: 90, leave: 60,
+      lift: [1300, -6945], via: [1300, -7175], liftR: 165, berthIn: [1618, -6575], berth: [1580, -6612], moorT: 2.4,   // before the bridge; it opens by itself within `liftR` m; the quay
+      quay: { x: 1585, z: -6640, len: 84, w: 36, y: 3.2 },
+      draw: 2600, call: [240, 1900], ahead: 40, aheadT: 8, keep: { ramp: 190, lock: [1150, 1850, -6150] }, gone: 260,
+      touch: 58, touchBig: 74, pull: 2.6, assist: 5, snap: 0.9,
+      pay: { out: 0.2, along: 0.5, throw: 1.7, tie: 1.7, turn: 1.0, pull: 1.4, tow: 0.2, bridge: 2.6, in: 0.1, loose: 10 },
+      crewTurn: [1.2, 1.7], horn: 92, arcs: 12,
+      show: [[0.1, ["horn", "confetti"]], [1.6, ["fanfare", "arcs"]], [3.4, ["cheer"]], [5.6, ["confetti", "horn"]]],
+      cam: { side: 1, down: 0.42, berth: { x: [-20, 46], y: [0, 15], fwd: [0.1, -0.36, -1] }, pay: { x: [-20, 104], y: [0, 26], fwd: [0.55, -0.26, -1] } },
+    },
     heli: {
       // a mountain and a pad by each city, clear of everything solid (surveyed 2026-12-22)
       sites: [{ x: 880, z: 6290, pad: [560, 5730], flip: true }, { x: -640, z: -6170, pad: [-320, -6810] }, { x: -280, z: 13070, pad: [440, 12950] }],
