@@ -2517,7 +2517,7 @@ const TUNE = {
         // the tether's post in the bay (its foot, `h` m tall; the hook on its top `hook` m across) and the tether: a slack
         // line of `segs` pieces from the hook to the astronaut's waist, its middle bowed up `sag` of its length
         post: { at: [1.9, 2.0, 6.8], h: 1.1, hook: 0.2, colors: { post: 0xffd23e, off: 0xffd23e, on: 0x36c46a } },
-        tether: { segs: 18, sag: 0.12, r: 0.06, color: 0xf2f4f7 },
+        tether: { segs: 10, sag: 0.12, r: 0.06, color: 0xf2f4f7 },
         // the jetpack (a chair on the astronaut's back, its two lamps, its little flame under it once lit)
         jet: { w: 0.62, h: 0.85, d: 0.3, y: 0.85, flame: [0.35, 0.6], flameRate: 23, lampOff: 0x3a3f46, lampOn: 0x5ff1ff,
                colors: { pack: 0xe8ecf0, rail: 0x9aa2ad, flame: 0xffa040 } },
@@ -2644,7 +2644,7 @@ const TUNE = {
       pump: 1.6, pumpMax: 26, drain: 5, slow: 16,    // what keeps every swing as big as the last; never slower than this on the line
       fly: 23, flyRate: 0.8,     // the forward speed a flight settles to
       turnGain: 2.4, turnMaxDeg: 72, turnLag: 4,   // how he comes round to where the finger points
-      low: 15, mid: 21, high: 92, // the bottom of the swing over the street: finger low, level, high
+      low: 15, mid: 21, high: 80, // the bottom of the swing over the street: finger low, level, high
       fallMax: 34,
     },
     glide: { sink: 9, speed: 21, rate: 1.4 },      // no finger: down gently on his scarf
@@ -2652,14 +2652,15 @@ const TUNE = {
     // the way ahead, tried `every` frames: headings off the finger's (Deg) and heights over the wanted one, each flown
     // `ahead` seconds in steps of `dt`; what a turn, a climb, a wall and the city's edge cost
     plan: { every: 5, ahead: 4.4, dt: 0.1, turns: [0, 8, 16, 26, 38, 52, 70, 95, 125, 180], lifts: [0, 16, 38, 70],
-            turnCost: 1.5, liftCost: 0.03, hit: 60, keep: 0.12, sure: 2.4, late: 0.8, wrong: 3 },
+            turnCost: 2, liftCost: 0.03, hit: 60, keep: 0.12, sure: 2.4, late: 0.8, wrong: 3 },
     // hands off: from this far over the street a line takes him up to a roof or a ledge
     perch: { from: 32, wait: 1.4, reach: 170, up: 60, down: 70, speed: 25, tMin: 1.5, tMax: 4.6, tries: 60, inset: 1.6, room: 1.7, kerb: 1.5,
              minH: 12, streetEvery: 3, streetStay: 0.9, streetReach: 90 },
     leap: { deg: 52, speed: 25, crouch: 0.16 },    // off a perch
     zip: { up: 30, over: 9 },                      // straight up a line, out of anywhere
-    wall: { up: 19, along: 0.5, leapDeg: 48 },   // against a wall: he runs up it, and leaps off its top
-    line: { r: 0.17, shoot: 0.16, back: 0.22, segs: 10, sag: 0.05, reach: 270, pad: 0.75, minUp: 9,
+    wall: { up: 19, along: 0.5, leapDeg: 48,   // against a wall: he runs up it, and leaps off its top
+            off: 0.35, down: -0.5, out: 48, after: 0.12, into: 0.6 },   // against a wall: he runs up it, and leaps off its top
+    line: { r: 0.17, shoot: 0.16, back: 0.22, segs: 18, sag: 0.05, reach: 270, pad: 0.75, ups: [9, 3, -15, -40, -120],   // (`ups`: the spot is this far over him; with nothing that high, less)
             edge: 1.7, far: 110, farCost: 1.5, ahead: 22, star: 4.2, inset: 4.5, pop: 0.28 },   // its dark edge; a building further off than `far` costs; the arc's middle this much further on; the splat where it sticks: how big, how far in from the wall's edges, how long it pops
     lean: { line: 0.7, arc: 0.5, max: 62, side: 0.6, sideMax: 34 },   // his body along the line, and with the arc (Deg),
     cam: { back: 6.6, up: 1.5, upLow: -0.5, upStand: 2.4, upRate: 2.2, minBack: 4.0, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.12, leadUp: 0.03, lookUp: 1.7, lookMax: 24,

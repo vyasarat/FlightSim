@@ -42,7 +42,7 @@ for (const part in HE.suit) document.documentElement.style.setProperty("--hero-"
 const he = {
   mode: "stand",          // stand | fly | swing | leg | zip | wall
   x: 0, y: 0, z: 0, psi: 0, phi: 0, s: 0, turn: 0, L: 60, yb: 40, psiT: 0, out: 1, edgeSg: 0,   // the moving part (heStep's own names)
-  held: false, want: 0, upK: 0, dnK: 0, planT: 0, wasHeld: false, modeT: 0, freeT: 0, offs: 0,
+  held: false, nx: 0, ny: 0, want: 0, upK: 0, dnK: 0, planT: 0, wasHeld: false, modeT: 0, freeT: 0, offs: 0,
   perch: null, leg: null, wall: null, crouch: 0, street: false, zipTo: 0,
   line: { on: false, k: 0, back: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 1, taut: 0 },
   flip: 0, flipV: 0, vx: 0, vy: 0, vz: 0, low: false, swings: 0,
@@ -289,6 +289,7 @@ function heFinger(dt) {
   if (he.held) {
     if (state.touchIsPoint) { nx = state.touchNX; ny = state.touchNY; } else { nx = state.ctrlBank; ny = state.ctrlPitch; }
   }
+  he.nx = nx; he.ny = ny;
   he.upK = clamp((ny - F.upFrom) / (F.upTo - F.upFrom), 0, 1);
   he.dnK = clamp((F.downFrom - ny) / (F.downFrom - F.downTo), 0, 1);
   if (!he.held) { he.want = he.psi; heInward(0); return; }
@@ -362,8 +363,8 @@ function heHome() {
 // ---- the line ----------------------------------------------------------------
 // The spot on a building nearest (px, py, pz) -- the middle of his arc -- that is well over him and that the line can
 // reach without going through another
-function heAnchor(px, py, pz) {
-  const N = HE.line, minY = he.y + N.minUp, c = [];
+function heAnchor(px, py, pz, up) {
+  const N = HE.line, minY = he.y + up, c = [];
   for (const b of he.grid.boxes) {
     if (b.y1 < minY + 1 || b.o3 || b.cap || b.hw < 2) continue;
     if (Math.abs(b.x - px) > N.reach || Math.abs(b.z - pz) > N.reach) continue;
@@ -385,7 +386,7 @@ function heAnchor(px, py, pz) {
     const a = c[i], D = Math.hypot(a.x - he.x, a.y - he.y, a.z - he.z), k = 1 - 2 / D;
     if (heClearTo(he.x, he.y, he.z, he.x + (a.x - he.x) * k, he.y + (a.y - he.y) * k, he.z + (a.z - he.z) * k, 0.2) >= 1) return a;
   }
-  return c[0] || null;
+  return c.length ? { ...c[0], poor: true } : null;
 }
 function heShoot(leg) {
   // the middle of the arc to come: straight up from its bottom
@@ -397,7 +398,9 @@ function heShoot(leg) {
     // (a little further on, so where it sticks is ahead of him in the picture)
     px = S.x - Math.sin(S.psi) * HE.line.ahead; pz = S.z - Math.cos(S.psi) * HE.line.ahead; py = S.y + (low ? S.L : 45);
   }
-  const a = heAnchor(px, py, pz), l = he.line;
+  // (over every roof about: whatever stands highest, rather than swing on nothing)
+  let a = null; const l = he.line;
+  for (const up of HE.line.ups) { const b = heAnchor(px, py, pz, up); if (b && (!a || !b.poor)) a = b; if (a && !a.poor) break; }
   if (!a) return;
   l.on = true; l.k = 0; l.back = 0; l.taut = 0; l.x = a.x; l.y = a.y; l.z = a.z; l.nx = a.nx; l.nz = a.nz;
   flags.heroLines = (flags.heroLines || 0) + 1;
@@ -530,14 +533,14 @@ function heAir(dt, press) {
     const p = hePlan();
     if (p) { he.psiT = p.psi; he.yb = p.yb; he.out = he.upK; he.clear = p.clear; }
     // hands off and near the street: a line takes him home
-    if (!he.held && he.freeT > HE.perch.wait && (he.y - heGround(he.x, he.z) < HE.perch.from || p.clear < 1.2) && heHome()) return;
+    if (!he.held && he.freeT > HE.perch.wait && (he.y - heGround(he.x, he.z) < HE.perch.from || !p || p.clear < 1.2) && heHome()) return;
   }
   // a new finger catches at once, wherever he is on his flight
-  if (press && he.mode === "fly" && he.phi < 0.2) { const need = (he.y - he.yb) / Math.max(1e-3, 1 - Math.cos(he.phi)); he.mode = "swing"; he.L = clamp(need, HE.swing.Lmin * 1.4, HE.swing.Lmax); }
+  if (press && he.mode === "fly" && he.phi < 0.2) heCatch();
   const was = he.mode, wasPhi = he.phi;
   heStep(he, dt);
   if (he.mode === "swing" && was === "fly") { he.modeT = 0; he.low = false; }
-  if (he.held && !he.line.on && (he.mode === "swing" ? he.phi < 0.35 : press || he.s * Math.sin(he.phi) < 3)) heShoot();
+  if (he.held && !he.line.on && (he.mode === "swing" || press || he.s * Math.sin(he.phi) < 3)) heShoot();
   if (he.mode === "swing" && he.line.on && !he.line.taut && he.line.k >= 1) { he.line.taut = 1; heTwang(); }
   if (he.mode === "swing" && wasPhi < 0 && he.phi >= 0) {   // through the bottom
     he.swings++; flags.heroSwings = (flags.heroSwings || 0) + 1;
@@ -577,8 +580,26 @@ function heUnder(h, up, dt) {
   return true;
 }
 // against a wall: up it at a run, sliding along it the way he was going; over its top, a leap
+// (or off it, as soon as his finger says so: to a side, along the wall and out from it; down, straight out)
+function hePushOff() {
+  const W = HE.wall, w = he.wall, sd = he.nx > W.off ? 1 : he.nx < -W.off ? -1 : 0;
+  if (!he.held || (!sd && he.ny > W.down)) return false;
+  const yaw = he.cam ? he.cam.yaw : he.psi, dx = Math.cos(yaw) * sd, dz = -Math.sin(yaw) * sd, into = dx * w.nx + dz * w.nz;
+  if (into < -W.into) return false;                     // that side is the wall's: on up it
+  let tx = dx - into * w.nx, tz = dz - into * w.nz; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
+  const o = sd ? W.out * DEG : Math.PI / 2, x = tx * Math.cos(o) + w.nx * Math.sin(o), z = tz * Math.cos(o) + w.nz * Math.sin(o);
+  he.x += w.nx * 0.5; he.z += w.nz * 0.5;
+  he.want = he.psi = he.psiT = Math.atan2(-x, -z); he.s = HE.leap.speed; he.phi = -0.1; he.turn = 0;
+  heMode("fly"); he.planT = 0;
+  const p = hePlan(null, true); if (p) { he.psi = he.psiT = p.psi; he.yb = p.yb; }
+  heCatch(); heLetGo(); heShoot(); whoosh(); flags.heroPushes = (flags.heroPushes || 0) + 1;
+  return true;
+}
+// onto a line from where he is
+function heCatch() { const need = (he.y - he.yb) / Math.max(1e-3, 1 - Math.cos(he.phi)); heMode("swing"); he.L = clamp(need, HE.swing.Lmin * 1.4, HE.swing.Lmax); }
 function heWallRun(dt) {
   const W = HE.wall, w = he.wall, vh = he.s * Math.cos(he.phi);
+  if (he.modeT > W.after && hePushOff()) return;
   let tx = -Math.sin(he.psi), tz = -Math.cos(he.psi);
   const into = tx * w.nx + tz * w.nz; tx -= into * w.nx; tz -= into * w.nz;
   he.x += tx * vh * W.along * dt; he.z += tz * vh * W.along * dt; he.y += W.up * dt;
@@ -605,7 +626,7 @@ function heZipFly(dt) {
   if (!go && he.modeT > 0.4 && he.planT <= 0) {
     he.planT = HE.plan.every;
     const S = { ...heCopy(he), phi: 60 * DEG, s: 22, turn: 0, mode: "fly" }, p = hePlan(S, true);
-    go = p.clear >= HE.plan.ahead;
+    go = !!p && p.clear >= HE.plan.ahead;
   }
   if (go) { heLetGo(); he.phi = 60 * DEG; he.s = 22; he.turn = 0; heMode("fly"); he.planT = 0; const p = hePlan(null, true); if (p) he.psi = he.psiT = p.psi; }
 }
