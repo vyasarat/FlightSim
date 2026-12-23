@@ -283,12 +283,54 @@ function lpRestoreChoice() {
   el.screenDest.classList.add("hiddenS");
   el.screenMission.classList.add("hiddenS");   // (v238, A2) never the mission screen on a relaunch, known key or not
 }
-lpRestoreChoice();
-updateChunks(state.x, state.z, true);
-updateScenery(state.x, state.z, true);
-for (const c of clouds) respawnCloud(c, state.x, state.z, 0, -1, false);
-grabWakeLock();
+// (v280) THE GAME'S LAST PIECES (boot.js): his last choice, the ground and the scenery round it, a few milliseconds at a
+// time -- then `window.__lp`, the first frame and the tap that has been waiting. Nothing asks for the game before this
+// is over: `window.__lp.state` is how everyone, the harness too, knows it stands.
+// (v280) The graphics chip's programs for what stands in the world, made before the first frame, one a piece: the first
+// frame made all of its own in one go, and a tap on it waited. Nothing is drawn and nothing is random here. The lights
+// are the scene's, so each is the very program the frame will ask for (the engine keeps them by what is in them).
+function* warmPieces() {
+  if (LOOK.isNew || THREE.REVISION !== "128") return;      // (?look=new and the other engine have their own passes)
+  const things = [], lit = [], seen = new Set();
+  scene.traverseVisible(o => {
+    if (o.isLight) { lit.push(o); return; }
+    if (!o.material) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      const key = m.uuid + (o.isInstancedMesh ? (o.instanceColor ? "c" : "i") : "") + (o.receiveShadow ? "r" : "") + (o.isSkinnedMesh ? "s" : "");
+      if (m.visible && !seen.has(key)) { seen.add(key); things.push(o); break; }
+    }
+  });
+  let batch = [];
+  const part = { isScene: true, fog: scene.fog, environment: scene.environment,
+                 traverseVisible(f) { lit.forEach(f); }, traverse(f) { batch.forEach(f); } };
+  let made = renderer.info.programs.length;
+  for (let i = 0; i < things.length; i++) {
+    batch = [things[i]];
+    renderer.compile(part, camera);
+    if (renderer.info.programs.length !== made || i % TUNE.pickerTap.warm === TUNE.pickerTap.warm - 1) { made = renderer.info.programs.length; yield; }
+  }
+}
 
+bootBuild(function* () {
+  lpRestoreChoice();
+  yield;
+  yield* chunksPieces(state.x, state.z);
+  updateScenery(state.x, state.z, true);
+  for (const c of clouds) respawnCloud(c, state.x, state.z, 0, -1, false);
+  terLatticeMemo = null;       // (city.js: from here on the ground is asked, never remembered)
+  yield;
+  yield* bootLandings();
+  yield* warmPieces();
+  grabWakeLock();
+  lpExpose();
+  last = performance.now();
+  requestAnimationFrame(frame);
+  // (v270) the game can take a tap now: a vehicle he chose while it loaded (its card spinning) starts here, as if tapped
+  // now; from here on the cards are input.js's (index.html THE EARLY TAP)
+  if (window.__lpTap) { try { window.__lpTap.flush(); } catch (err) { console.error("early tap", err); } }
+});
+
+function lpExpose() {
 window.__lp = {
   toyWorld, TW, twRelease, twWashStart, twWashCan, twWelcome, twHorn, updateToyWorld,
   TUNE, state, flags, update, terrainEff, shapedTerrain, apronVehiclesTo, ringsGroupVisible: () => ringsGroup.visible, flattenMask, AIRPORTS, ROUTE_LANDMARKS, wrapPi,
@@ -419,8 +461,10 @@ window.__lp = {
     }
   }
 };
+}
 
-let last = performance.now();
+let last = 0;
+let frameFirst = true;      // (v280) the first frame is moved in one turn and drawn in the next: both are long, and a tap may land between
 function frame(now) {
   let dt = (now - last) / 1000;
   last = now;
@@ -433,6 +477,7 @@ function frame(now) {
   if (window.__benchFrame) { window.__benchFrame(now); return; }
   try {
     update(dt);
+    if (frameFirst) { frameFirst = false; return; }
     if (!(window.__lp && window.__lp.noRender)) { if (LOOK.isNew) lookRender(); else renderer.render(scene, camera); }   // (v248) ?look=new: look.js draws
     if (state.photoPending) {
       // grab the frame we just drew (still in the buffer until the next clear)
@@ -446,10 +491,6 @@ function frame(now) {
     if (!Number.isFinite(state.x) || !Number.isFinite(state.y) || !Number.isFinite(state.z)) spawnAtAirport(state.originIdx);   // (v214) paired
   }
 }
-requestAnimationFrame(frame);
-// (v270) the game can take a tap now: a vehicle he chose while it loaded (its card spinning) starts here, as if tapped
-// now; from here on the cards are input.js's (index.html THE EARLY TAP)
-if (window.__lpTap) { try { window.__lpTap.flush(); } catch (err) { console.error("early tap", err); } }
 // (v246) ART.md step 1: `?bench=1` alone loads the parent's measuring page (bench.js, which loads its own vendored
 // post-processing when it needs it), so the game never parses either
 if (/[?&]bench=1(&|$)/.test(location.search)) {

@@ -51,7 +51,7 @@ function vlMergeGeos(geos) {
   return out;
 }
 
-function vlBuildPines() {
+function* vlBuildPines() {
   const V = TUNE.valley;
   const geo = vlMergeGeos([
     new THREE.ConeGeometry(3.6, 10, 6).translate(0, 5.5, 0),
@@ -69,6 +69,7 @@ function vlBuildPines() {
   const cs = V.pineCell;
   let total = 0;
   for (let cx = Math.floor(xW / cs); cx <= Math.ceil(xE / cs); cx++) {
+    if (cx % V.pineBoot === 0) yield;
     for (let cz = Math.floor((V.zc - V.halfZ) / cs); cz <= Math.ceil((V.zc + V.halfZ) / cs); cz++) {
       if (total >= V.pineMax) break;
       if (hashSalt(cx, cz, 147) >= V.pineChance) continue;
@@ -92,6 +93,7 @@ function vlBuildPines() {
   const dummy = new THREE.Object3D(), c = new THREE.Color();
   for (const L of lists) {
     if (!L.length) continue;
+    yield;
     const m = new THREE.InstancedMesh(geo, mat, L.length);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity, maxY = -Infinity;
     L.forEach((p, i) => {
@@ -193,15 +195,16 @@ function vlBuildBunker() {
   vl.centre = bc;
 }
 
-function vlBuild() {
+function* vlBuild() {
   if (vl.built) return;
-  vlBuildPines();
+  yield* vlBuildPines();
+  yield;
   vlBuildBunker();
   vl.built = true;
 }
 
 // On the kit's stream, then the kit's own seed put back: not one draw moves anywhere.
-(function vlBuildQuiet() {
+bootBuild(function* vlBuildQuiet() {
   const s = vkSeed;
-  try { vkQuiet(0, () => vlBuild()); } finally { vkSeed = s; }
-})();
+  try { yield* bootQuiet(vkRand, vlBuild()); } finally { vkSeed = s; }
+});

@@ -434,12 +434,17 @@ const waterNormalTex = (() => {
     [2, 1, 0.55, 0.0], [1, 3, 0.40, 1.7], [3, 2, 0.30, 3.1],
     [5, 1, 0.18, 5.2], [1, 5, 0.15, 2.4], [4, 4, 0.12, 0.8],
   ];
-  const h = (x, y) => {
-    const u = x / N * Math.PI * 2, v = y / N * Math.PI * 2;
-    let a = 0;
-    for (const [fx, fy, amp, ph] of WAVES) a += Math.sin(u * fx + v * fy + ph) * amp;
-    return a;
-  };
+  // each height is asked once and kept (v280): its four neighbours all want it
+  const field = new Float64Array(N * N);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const u = x / N * Math.PI * 2, v = y / N * Math.PI * 2;
+      let a = 0;
+      for (const [fx, fy, amp, ph] of WAVES) a += Math.sin(u * fx + v * fy + ph) * amp;
+      field[y * N + x] = a;
+    }
+  }
+  const h = (x, y) => field[y * N + x];
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
       const dx = h((x + 1) % N, y) - h((x - 1 + N) % N, y);
@@ -746,7 +751,8 @@ const chunkQueue = [];
 const CHUNKS_PER_FRAME = 2;
 let chunkNeed = new Set();
 
-function updateChunks(px, pz, buildAllNow) {
+// (v280) `later`: only say what is needed; chunksPieces builds it (the first ground, as the game opens: main.js)
+function updateChunks(px, pz, buildAllNow, later) {
   const cs = TUNE.chunkSize;
   const ccx = Math.round(px / cs), ccz = Math.round(pz / cs);
   if (ccx !== lastCellX || ccz !== lastCellZ) {
@@ -771,7 +777,10 @@ function updateChunks(px, pz, buildAllNow) {
       }
     }
   }
-  let budget = buildAllNow ? Infinity : CHUNKS_PER_FRAME;
+  if (later) return;
+  chunkDrain(buildAllNow ? Infinity : CHUNKS_PER_FRAME);
+}
+function chunkDrain(budget) {
   while (chunkQueue.length && budget-- > 0) {
     const q = chunkQueue.shift();
     if (chunks.has(q.k) || !chunkNeed.has(q.k)) continue;
@@ -779,6 +788,10 @@ function updateChunks(px, pz, buildAllNow) {
     chunks.set(q.k, m);
     scene.add(m);
   }
+}
+function* chunksPieces(px, pz) {
+  updateChunks(px, pz, true, true);
+  while (chunkQueue.length) { chunkDrain(TUNE.chunkBoot); yield; }
 }
 
 // ---------------------------------------------------------------------------

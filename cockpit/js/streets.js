@@ -177,27 +177,41 @@ function stPointAt(r, s, dir, off, out) {
   return out;
 }
 
+// Every solid a street of this city must clear, in the registry's order: once a city, not once a street (v280: the walk
+// of the whole registry for each of London's edges was a fifth of all the building at load).
+function stGridSolids(D, half) {
+  let X0 = Infinity, Z0 = Infinity, X1 = -Infinity, Z1 = -Infinity;
+  for (const [x0, z0, x1, z1] of D.blocks) { X0 = Math.min(X0, x0, x1); X1 = Math.max(X1, x0, x1); Z0 = Math.min(Z0, z0, z1); Z1 = Math.max(Z1, z0, z1); }
+  const m = 2 * (half + ST.edgePad), out = [];
+  forEachSolid(b => {
+    if (b.x + b.hw < X0 - m || b.x - b.hw > X1 + m || b.z + b.hd < Z0 - m || b.z - b.hd > Z1 + m) return;
+    if (b.mesh && b.mesh.isCityProxy) return;
+    if (b.park) return;                         // the city's own parked cars stand on its streets
+    if (b.mesh && (b.mesh.userData.raceDay || (b.mesh.parent && b.mesh.parent.userData.raceDay))) return;   // (v200) a street race's barriers stand on race day only: never a street's absence
+    out.push(b);
+  });
+  return out;
+}
+
 // Is this street really there: dry, and clear of every solid that is not one
 // of the city's own buildings, across its lanes and along its whole length?
-function stEdgeClear(x0, z0, x1, z1, half) {
+// (`all`: stGridSolids' list for the city being laid)
+function stEdgeClear(x0, z0, x1, z1, half, all) {
   const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.ceil(L / 4));
   const tx = (x1 - x0) / L, tz = (z1 - z0) / L, rx = -tz, rz = tx;
   const pad = ST.edgePad;
   const solids = [];
-  forEachSolid(b => {
-    if (b.mesh && b.mesh.isCityProxy) return;
-    if (b.park) return;                         // the city's own parked cars stand on its streets
-    if (b.mesh && (b.mesh.userData.raceDay || (b.mesh.parent && b.mesh.parent.userData.raceDay))) return;   // (v200) a street race's barriers stand on race day only: never a street's absence
+  for (const b of all) {
     const cx = Math.max(Math.min(x0, x1) - half - pad, Math.min(Math.max(x0, x1) + half + pad, b.x));
     const cz = Math.max(Math.min(z0, z1) - half - pad, Math.min(Math.max(z0, z1) + half + pad, b.z));
     if (Math.abs(cx - b.x) < b.hw + half + pad && Math.abs(cz - b.z) < b.hd + half + pad) solids.push(b);
-  });
+  }
   for (let i = 0; i <= n; i++) {
     for (const off of [-half * 0.6, 0, half * 0.6]) {
       const x = x0 + tx * L * i / n + rx * off, z = z0 + tz * L * i / n + rz * off;
       // the generator's own margin: it lays no street within a metre and a half of water
-      if (terrainEff(x, z) < seaLevelAt(x, z) + 1.5) return "water";
       const y = terrainEff(x, z);
+      if (y < seaLevelAt(x, z) + 1.5) return "water";
       for (const b of solids) {
         if (Math.abs(x - b.x) < b.hw + pad && Math.abs(z - b.z) < b.hd + pad && y + 3 > b.y0 && y - 3 < b.y1) return "solid@" + Math.round(b.x) + "," + Math.round(b.z);
       }
@@ -229,8 +243,9 @@ function stPruneStubs(city) {
 
 // One city's grid. North-south lines are avenues (`avenueW`), east-west ones
 // streets (`streetW`), both written by the generator into citydata.js.
-function stBuildGrid(key) {
-  const D = CITY_DATA[key];
+function* stBuildGrid(key) {
+  const D = CITY_DATA[key], solids = stGridSolids(D, Math.max(D.streetW, D.avenueW) / 2);
+  yield;
   const city = { key, data: D, nodes: [], nodeMap: new Map(), roads: [], links: [] };
   streets.cities[key] = city;
   const seen = new Set();
@@ -241,7 +256,7 @@ function stBuildGrid(key) {
     const half = width / 2;
     // The generator laid no tarmac where the ground was taken -- water, a
     // landmark -- and a block edge there is not a street. Measured, not assumed.
-    const why = stEdgeClear(x0, z0, x1, z1, half);
+    const why = stEdgeClear(x0, z0, x1, z1, half, solids);
     if (why !== true) { (city.droppedEdges = city.droppedEdges || []).push([x0, z0, x1, z1, why]); city.dropped = (city.dropped || 0) + 1; return; }
     const r = stRoad({ city: key, kind: "grid", pts: [{ x: x0, z: z0 }, { x: x1, z: z1 }],
                        halfW: half, lo: half >= ST.wideHalf ? ST.laneWide : ST.laneNarrow,
@@ -250,7 +265,9 @@ function stBuildGrid(key) {
     stAttach(stNodeAt(city, x0, z0), r, true);
     stAttach(stNodeAt(city, x1, z1), r, false);
   };
+  let nb = 0;
   for (const b of D.blocks) {
+    if (++nb % ST.boot.blocks === 0) yield;
     const [x0, z0, x1, z1] = b;
     edge(x0, z0, x1, z0, D.streetW); edge(x0, z1, x1, z1, D.streetW);
     edge(x0, z0, x0, z1, D.avenueW); edge(x1, z0, x1, z1, D.avenueW);
@@ -725,7 +742,8 @@ function stForcedAhead(arm, dist, speed) {
 // straight on is taken straight on, which is what hands-off does. So a finger
 // held from the off-ramp goes round and out again, and a finger held from
 // anywhere else in the grid finds its way to the same place.
-function stBuildPolicy(city) {
+function stBuildPolicy(city) { bootNow(stPolicyPieces(city)); }
+function* stPolicyPieces(city) {
   const states = [];
   for (const n of city.nodes) for (const a of n.arms) states.push({ n, a, cost: Infinity, pick: null });
   const byKey = new Map(states.map(s => [s.a, s]));
@@ -736,6 +754,7 @@ function stBuildPolicy(city) {
     return null;
   };
   for (let it = 0; it < 400; it++) {
+    if (it % ST.boot.policy === 0) yield;
     let changed = false;
     for (const st of states) {
       const choices = stChoices(st.n, st.a);
@@ -1298,7 +1317,7 @@ function stBuildGantry(c, s, g) {
 const stGantryLamps = [];
 
 // ---- one city's three ramps ----------------------------------------------------
-function stBuildRamps(city, spec0, g, tarmac) {
+function* stBuildRamps(city, spec0, g, tarmac) {
   const R = ST.ramp, S = spec0.side, key = city.key;
   const land = city.nodeMap.get(stKey(spec0.land[0], spec0.land[1]));
   const outNode = city.nodeMap.get(stKey(spec0.out.node[0], spec0.out.node[1]));
@@ -1404,6 +1423,7 @@ function stBuildRamps(city, spec0, g, tarmac) {
   // clearing the motorway. So the merge stands at the height the far ramp is at
   // where the decks begin to overlap; the near ramp climbs to it before then,
   // and the link takes the drop to the city instead.
+  yield;
   for (let pass = 0; pass < 4; pass++) {
     let top = -Infinity, nearAt = [];
     for (const p of far) {
@@ -1430,7 +1450,9 @@ function stBuildRamps(city, spec0, g, tarmac) {
   const fly = [{ pts: far, needs: farNeeds, solve: () => stRampHeights(far, 0, mY, farNeeds, "start") },
                { pts: out, needs: outNeeds, solve: () => stRampHeights(out, oY, 0, outNeeds, "end") }];
   const all = [{ pts: near, atM: true }, { pts: link, atM: true }, { ...fly[0], atM: true }, fly[1]];
+  yield;
   for (let pass = 0; pass < 6; pass++) {
+    yield;
     let fixed = false;
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const A = all[i], B = all[j];
@@ -1451,11 +1473,15 @@ function stBuildRamps(city, spec0, g, tarmac) {
   }
   // --- lay them, near first so the flyovers know to keep their piers off it
   const paint = R.paintOn;
+  yield;
   stLayRamp(city, near, W, g, tarmac, paint, laid);
   laid.push({ pts: link, halfW: W });
   stStrip(link, link.map(() => W), tarmac, g); hwyClaimCorridor(link);
+  yield;
   stLayRamp(city, far, W, g, tarmac, paint, laid);
+  yield;
   stLayRamp(city, out, W, g, tarmac, 0, laid, true);
+  yield;
   // --- the planner's roads: one-way ramps, a two-way link
   const nearRoad = stRoad({ city: key, kind: "exit", pts: near.map(p => ({ x: p.x, z: p.z, y: p.y })), halfW: W, lo: 0,
                             drape: false, railed: true });
@@ -1643,17 +1669,20 @@ function stJoinHarbour(rec) {
   stBuildPolicy(city);
 }
 
-function stBuildLinks(g) {
+function* stBuildLinks(g) {
   const tarmac = artPaint(mattMat(TUNE.runwaySurfaceColor), "road");
   for (const k in streets.cities) {
     const city = streets.cities[k], L = ST_LINKS[k];
     if (!L) continue;
+    yield;
     // On the kit's own random stream (vehiclekit.js, vkQuiet): three.js draws
     // Math.random for every object's id, and the harness seeds that stream for
     // its traffic. The seeded stream carries on exactly as v125's two city
     // spurs left it -- 88 draws each -- so no traffic anywhere is reshuffled by
     // the shape of a ramp.
-    vkQuiet(ST_V125_LINK_DRAWS, () => stBuildRamps(city, L, g, tarmac));
+    yield* bootQuiet(vkRand, stBuildRamps(city, L, g, tarmac));
+    for (let i = 0; i < ST_V125_LINK_DRAWS; i++) Math.random();
+    yield;
     if (k === "ny") stBuildBridge(city, g, tarmac);
     if (k === "ca") stBuildBoulevard(city, g, tarmac);
   }
@@ -2398,10 +2427,12 @@ function stQuad(pos, idx, ax, az, bx, bz, cx, cz, dx, dz, lift) {
   idx.push(o, o + 2, o + 1, o, o + 3, o + 2);
 }
 
-function stBuildPaint(city, g) {
+function* stBuildPaint(city, g) {
   const D = city.data, pos = [], idx = [];
   const lift = CITY.groundLift + 0.04;
+  let nd = 0;
   for (const n of city.nodes) {
+    if (++nd % ST.boot.nodes === 0) yield;
     for (const a of n.arms) {
       if (a.road.kind !== "grid") continue;
       const half = a.road.halfW;
@@ -2434,7 +2465,9 @@ function stBuildPaint(city, g) {
   const paintVerts = pos.length / 3;
   const kp = pos, ki = idx;
   const aw = D.avenueW / 2, sw = D.streetW / 2;
+  let nb = 0;
   for (const b of D.blocks) {
+    if (++nb % ST.boot.kerbs === 0) yield;
     const x0 = b[0] + aw, x1 = b[2] - aw, z0 = b[1] + sw, z1 = b[3] - sw;
     const edges = [[x0, z0, x1, z0, 0, -1], [x1, z0, x1, z1, 1, 0], [x1, z1, x0, z1, 0, 1], [x0, z1, x0, z0, -1, 0]];
     for (const [ax, az, bx, bz, ox, oz] of edges) {
@@ -2460,10 +2493,12 @@ function stBuildPaint(city, g) {
     const c = v < paintVerts ? cp : ck;
     col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
   }
+  yield;
   const kg = new THREE.BufferGeometry();
   kg.setAttribute("position", new THREE.Float32BufferAttribute(kp, 3));
   kg.setAttribute("color", new THREE.BufferAttribute(col, 3));
   kg.setIndex(ki);
+  yield;
   kg.computeVertexNormals();
   const km = new THREE.Mesh(kg, new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
@@ -2652,21 +2687,29 @@ function stUpdateParked(city, dt) {
 // BUILD, once, at load -- after the highway (the off-ramps leave it) and the
 // cities' layout (citydata.js), before the car (which asks all of this).
 // ---------------------------------------------------------------------------
-function stBuild() {
+// (v280: a few milliseconds of it at a time, TUNE.city.boot -- boot.js)
+function* stBuild() {
+  terLatticeMemo = new Map();     // (city.js: the ground is final from here)
   if (streets.built || typeof highway === "undefined" || !highway.built) return;
   const g = new THREE.Group();
-  for (const key of ["ny", "ca"]) if (typeof CITY_DATA !== "undefined" && CITY_DATA[key]) stBuildGrid(key);
-  stBuildLinks(g);
+  for (const key of ["ny", "ca"]) if (typeof CITY_DATA !== "undefined" && CITY_DATA[key]) yield* stBuildGrid(key);
+  yield* stBuildLinks(g);
   for (const k in streets.cities) {
     const city = streets.cities[k];
-    stBuildPolicy(city);
-    stBuildPaint(city, g);
+    yield* stPolicyPieces(city);
+    yield;
+    yield* stBuildPaint(city, g);
+    yield;
     stLayParking(city);
+    yield;
     stBuildSquare(city, g);
     if (k === "ny") stBuildNY(city, g);
   }
+  yield;
   stMergeStatic(g);                // the links' strips, rails, piers and the dressing: a call per material
+  yield;
   stBuildTrafficMeshes(g);
+  yield;
   stBuildParkedMesh(g);
   hwyIndexCorridor();             // the links claimed their ground as they were laid
   scene.add(g);
@@ -2720,7 +2763,7 @@ function stUpdate(dt) {
 }
 
 // Built once, at load, after the highway it leaves from.
-stBuild();
+bootBuild(stBuild);
 
 // ---------------------------------------------------------------------------
 // WHERE ROADS MAY CROSS (v129). Traffic may cross a runway, a taxiway, an apron

@@ -1145,6 +1145,60 @@
 </style>
 </head>
 <body>
+<!-- WORKING RULES: THE EARLY TAP (v270, the parent, 2026-12-17: "sometimes when the game opens, he taps a vehicle on
+     the picker and nothing happens. He keeps tapping, and only after a while does it respond.").
+     The picker is plain markup, so it is on the screen from the first paint -- seconds before the ~80 script files
+     below have arrived and run, and before main.js has built the world. Until then nothing listened: a tap went
+     nowhere, or (a tap that landed in a gap between two files, after input.js but before main.js) its choice was
+     undone by main.js's relaunch restore. So this script, ahead of all of them, listens from the first paint:
+     - EVERY pointerdown on a vehicle card, ready or not, makes that card bounce and light AT ONCE (`tapPop`, a class
+       set in the handler itself, its animation a compositor one), so no tap is ever a dead tap;
+     - while the game is not ready (`__lpTap.ready`, set by main.js as its last act), a tap -- a down and an up that did
+       not move further than TUNE.pickerTap.slopPx (a scroll is no choice) -- becomes the PENDING choice: that card
+       shows a spinner (`coming`, an icon, no text), and a later tap on another card moves it there (the newest wins);
+     - main.js calls __lpTap.flush() the moment the game can take it, and the pending vehicle starts exactly as if he
+       had tapped then (input.js pickerChoose: the same path, the same voice, the same relaunch memory).
+     Once ready this script only bounces the card; input.js's own card handlers do the rest, as before. It reads no
+     Math.random and builds nothing. -->
+<script>
+(function () {
+  var P = window.__lpTap = { ready: false, pending: null, downs: {}, choose: null };
+  function cardOf(e) { var t = e.target; return t && t.closest ? t.closest(".vehCard") : null; }
+  function pickerUp() { var s = document.getElementById("screenVehicle"); return !!s && !s.classList.contains("hiddenS"); }
+  P.mark = function (key) {
+    var cs = document.querySelectorAll(".vehCard");
+    for (var i = 0; i < cs.length; i++) cs[i].classList.toggle("coming", cs[i].dataset.v === key);
+  };
+  document.addEventListener("pointerdown", function (e) {
+    var c = cardOf(e);
+    if (!c || !pickerUp()) return;
+    c.classList.remove("tapPop");
+    void c.offsetWidth;            // (restarts the bounce on a second tap of the same card)
+    c.classList.add("tapPop");
+    if (P.ready) return;
+    e.preventDefault();
+    P.downs[e.pointerId] = { x: e.clientX, y: e.clientY, c: c };
+  }, true);
+  document.addEventListener("pointerup", function (e) {
+    var d = P.downs[e.pointerId];
+    delete P.downs[e.pointerId];
+    if (P.ready || !d || !pickerUp()) return;
+    var slop = window.TUNE && TUNE.pickerTap ? TUNE.pickerTap.slopPx : 12;   // (TUNE.pickerTap.slopPx, before tune.js has run)
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > slop) return;
+    P.pending = d.c.dataset.v;
+    P.mark(P.pending);
+    if (typeof unlockAudio === "function") unlockAudio();
+  }, true);
+  document.addEventListener("pointercancel", function (e) { delete P.downs[e.pointerId]; }, true);
+  P.flush = function () {
+    P.ready = true;
+    var k = P.pending;
+    P.pending = null;
+    P.mark(null);
+    if (k && P.choose && pickerUp()) P.choose(k);
+  };
+})();
+</script>
 <button id="ejectBtn" class="hidden" aria-label="Eject" data-mode="eject">
   <svg class="seatIcon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 29h17M10 25h12l-3-8h-7V9H7v12z"/><circle cx="15" cy="11" r="2.2" fill="#ffd23e" stroke="none"/><path d="M23 16V3m-4 4 4-4 4 4"/></svg>
   <svg class="returnIcon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11a10 10 0 1 1-1 11M3 6v7h7M14 23l2-13 2 13m-6-5h8"/></svg>
@@ -1933,60 +1987,6 @@
     </svg>
   </button>
 </div>
-<!-- WORKING RULES: THE EARLY TAP (v270, the parent, 2026-12-17: "sometimes when the game opens, he taps a vehicle on
-     the picker and nothing happens. He keeps tapping, and only after a while does it respond.").
-     The picker is plain markup, so it is on the screen from the first paint -- seconds before the ~80 script files
-     below have arrived and run, and before main.js has built the world. Until then nothing listened: a tap went
-     nowhere, or (a tap that landed in a gap between two files, after input.js but before main.js) its choice was
-     undone by main.js's relaunch restore. So this script, ahead of all of them, listens from the first paint:
-     - EVERY pointerdown on a vehicle card, ready or not, makes that card bounce and light AT ONCE (`tapPop`, a class
-       set in the handler itself, its animation a compositor one), so no tap is ever a dead tap;
-     - while the game is not ready (`__lpTap.ready`, set by main.js as its last act), a tap -- a down and an up that did
-       not move further than TUNE.pickerTap.slopPx (a scroll is no choice) -- becomes the PENDING choice: that card
-       shows a spinner (`coming`, an icon, no text), and a later tap on another card moves it there (the newest wins);
-     - main.js calls __lpTap.flush() the moment the game can take it, and the pending vehicle starts exactly as if he
-       had tapped then (input.js pickerChoose: the same path, the same voice, the same relaunch memory).
-     Once ready this script only bounces the card; input.js's own card handlers do the rest, as before. It reads no
-     Math.random and builds nothing. -->
-<script>
-(function () {
-  var P = window.__lpTap = { ready: false, pending: null, downs: {}, choose: null };
-  function cardOf(e) { var t = e.target; return t && t.closest ? t.closest(".vehCard") : null; }
-  function pickerUp() { var s = document.getElementById("screenVehicle"); return !!s && !s.classList.contains("hiddenS"); }
-  P.mark = function (key) {
-    var cs = document.querySelectorAll(".vehCard");
-    for (var i = 0; i < cs.length; i++) cs[i].classList.toggle("coming", cs[i].dataset.v === key);
-  };
-  document.addEventListener("pointerdown", function (e) {
-    var c = cardOf(e);
-    if (!c || !pickerUp()) return;
-    c.classList.remove("tapPop");
-    void c.offsetWidth;            // (restarts the bounce on a second tap of the same card)
-    c.classList.add("tapPop");
-    if (P.ready) return;
-    e.preventDefault();
-    P.downs[e.pointerId] = { x: e.clientX, y: e.clientY, c: c };
-  }, true);
-  document.addEventListener("pointerup", function (e) {
-    var d = P.downs[e.pointerId];
-    delete P.downs[e.pointerId];
-    if (P.ready || !d || !pickerUp()) return;
-    var slop = window.TUNE && TUNE.pickerTap ? TUNE.pickerTap.slopPx : 12;   // (TUNE.pickerTap.slopPx, before tune.js has run)
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > slop) return;
-    P.pending = d.c.dataset.v;
-    P.mark(P.pending);
-    if (typeof unlockAudio === "function") unlockAudio();
-  }, true);
-  document.addEventListener("pointercancel", function (e) { delete P.downs[e.pointerId]; }, true);
-  P.flush = function () {
-    P.ready = true;
-    var k = P.pending;
-    P.pending = null;
-    P.mark(null);
-    if (k && P.choose && pickerUp()) P.choose(k);
-  };
-})();
-</script>
 <!-- WORKING RULES: THE ENGINE SWITCH (v262). The game runs on three.js r128 (the two tags below: three.min.js and
      GLTFLoader.js), and by default this script does NOTHING: the page is the page it was. A device that has been told
      to (the key ENGINE_KEY set to ENGINE_NEW in localStorage; `?engine=new` sets it, `?engine=old` clears it) runs
@@ -2037,94 +2037,98 @@
 <script src="three.min.js"></script>
 <script src="js/nozoom.js"></script>
 <script src="GLTFLoader.js"></script>
-<script src="js/tune.js"></script>
-<script src="js/look.js"></script>
-<script src="js/lookdusk.js"></script>
-<script src="js/lookdusksolids.js"></script>
-<script src="js/terrain.js"></script>
-<script src="js/art.js"></script>
-<script src="js/scene.js"></script>
-<script src="js/lookmat.js"></script>
-<script src="js/sky.js"></script>
-<script src="js/ambient.js"></script>
-<script src="js/landing.js"></script>
-<script src="js/solids.js"></script>
-<script src="js/scenery.js"></script>
-<script src="js/citydata.js"></script>
-<script src="js/city.js"></script>
-<script src="js/lookcity.js"></script>
-<script src="js/traffic.js"></script>
-<script src="js/landmarks.js"></script>
-<script src="js/audio.js"></script>
-  <script src="js/engines.js"></script>
-  <script src="js/voice.js"></script>
-<script src="js/hud.js"></script>
-<script src="js/explosion.js"></script>
-<script src="js/toyfinish.js"></script>
-<script src="js/vehicle.js"></script>
-<script src="js/collision.js"></script>
-<script src="js/state.js"></script>
-<script src="js/vehicles.js"></script>
-<script src="js/speed.js"></script>
-<script src="js/buttons.js"></script>
-<script src="js/input.js"></script>
-<script src="js/flight.js"></script>
-<script src="js/heli.js"></script>
-<script src="js/rocket.js"></script>
-<script src="js/recovery.js"></script>
-<script src="js/rover.js"></script>
-<script src="js/station.js"></script>
-<script src="js/eventpool.js"></script>
-  <script src="js/events.js"></script>
-<script src="js/setpieces.js"></script>
-<script src="js/marsbase.js"></script>
-<script src="js/workshop.js"></script>
-<script src="js/toyworld.js"></script>
-<script src="js/eject.js"></script>
-<script src="js/models.js"></script>
-<script src="js/vehiclekit.js"></script>
-<script src="js/highway.js"></script>
-<script src="js/streets.js"></script>
-<script src="js/car.js"></script>
-<script src="js/corvette.js"></script>
-  <script src="js/lights.js"></script>
-  <script src="js/police.js"></script>
-<script src="js/harbor.js"></script>
-<script src="js/lock.js"></script>
-<script src="js/boat.js"></script>
-<script src="js/yacht.js"></script>
-<script src="js/seaevents.js"></script>
-<script src="js/track.js"></script>
-<script src="js/launchsite.js"></script>
-<script src="js/rocketsled.js"></script>
-<script src="js/fireworksbarge.js"></script>
-<script src="js/titan.js"></script>
-<script src="js/monstertruck.js"></script>
-<script src="js/monster.js"></script>
-<script src="js/heavy.js"></script>
-<script src="js/shuttle.js"></script>
-<script src="js/missionkit.js"></script>
-<script src="js/shuttlemission.js"></script>
-<script src="js/rescuekit.js"></script>
-<script src="js/helirescue.js"></script>
-<script src="js/boatrescue.js"></script>
-<script src="js/truckrescue.js"></script>
-<script src="js/sledride.js"></script>
-<script src="js/crane.js"></script>
-<script src="js/hero.js"></script>
-<script src="js/race.js"></script>
-<script src="js/raceitems.js"></script>
-<script src="js/raceevents.js"></script>
-<script src="js/london.js"></script>
-<script src="js/valley.js"></script>
-<script src="js/dadmode.js"></script>
-<script src="js/dadair.js"></script>
-<script src="js/dad_dam.js"></script>
-<script src="js/dad_doolittle.js"></script>
-<script src="js/dad_apollo.js"></script>
-<script src="js/dad_hudson.js"></script>
-<script src="js/dad_x1.js"></script>
-<script src="js/perf.js"></script>
-<script src="js/main.js"></script>
+<!-- (v280) from here on boot.js runs the files, one at a time and in this order, so a tap is heard between any two (its
+     WORKING RULES). A new file's tag says type="lp/boot" too. -->
+<script src="js/boot.js"></script>
+<script src="js/tune.js" type="lp/boot"></script>
+<script src="js/look.js" type="lp/boot"></script>
+<script src="js/lookdusk.js" type="lp/boot"></script>
+<script src="js/lookdusksolids.js" type="lp/boot"></script>
+<script src="js/terrain.js" type="lp/boot"></script>
+<script src="js/art.js" type="lp/boot"></script>
+<script src="js/scene.js" type="lp/boot"></script>
+<script src="js/lookmat.js" type="lp/boot"></script>
+<script src="js/sky.js" type="lp/boot"></script>
+<script src="js/ambient.js" type="lp/boot"></script>
+<script src="js/landing.js" type="lp/boot"></script>
+<script src="js/solids.js" type="lp/boot"></script>
+<script src="js/scenery.js" type="lp/boot"></script>
+<script src="js/citydata.js" type="lp/boot"></script>
+<script src="js/city.js" type="lp/boot"></script>
+<script src="js/lookcity.js" type="lp/boot"></script>
+<script src="js/traffic.js" type="lp/boot"></script>
+<script src="js/landmarks.js" type="lp/boot"></script>
+<script src="js/audio.js" type="lp/boot"></script>
+  <script src="js/engines.js" type="lp/boot"></script>
+  <script src="js/voice.js" type="lp/boot"></script>
+<script src="js/hud.js" type="lp/boot"></script>
+<script src="js/explosion.js" type="lp/boot"></script>
+<script src="js/toyfinish.js" type="lp/boot"></script>
+<script src="js/vehicle.js" type="lp/boot"></script>
+<script src="js/collision.js" type="lp/boot"></script>
+<script src="js/state.js" type="lp/boot"></script>
+<script src="js/vehicles.js" type="lp/boot"></script>
+<script src="js/speed.js" type="lp/boot"></script>
+<script src="js/buttons.js" type="lp/boot"></script>
+<script src="js/input.js" type="lp/boot"></script>
+<script src="js/flight.js" type="lp/boot"></script>
+<script src="js/heli.js" type="lp/boot"></script>
+<script src="js/rocket.js" type="lp/boot"></script>
+<script src="js/recovery.js" type="lp/boot"></script>
+<script src="js/rover.js" type="lp/boot"></script>
+<script src="js/station.js" type="lp/boot"></script>
+<script src="js/eventpool.js" type="lp/boot"></script>
+  <script src="js/events.js" type="lp/boot"></script>
+<script src="js/setpieces.js" type="lp/boot"></script>
+<script src="js/marsbase.js" type="lp/boot"></script>
+<script src="js/workshop.js" type="lp/boot"></script>
+<script src="js/toyworld.js" type="lp/boot"></script>
+<script src="js/eject.js" type="lp/boot"></script>
+<script src="js/models.js" type="lp/boot"></script>
+<script src="js/vehiclekit.js" type="lp/boot"></script>
+<script src="js/highway.js" type="lp/boot"></script>
+<script src="js/streets.js" type="lp/boot"></script>
+<script src="js/car.js" type="lp/boot"></script>
+<script src="js/corvette.js" type="lp/boot"></script>
+  <script src="js/lights.js" type="lp/boot"></script>
+  <script src="js/police.js" type="lp/boot"></script>
+<script src="js/harbor.js" type="lp/boot"></script>
+<script src="js/lock.js" type="lp/boot"></script>
+<script src="js/boat.js" type="lp/boot"></script>
+<script src="js/yacht.js" type="lp/boot"></script>
+<script src="js/seaevents.js" type="lp/boot"></script>
+<script src="js/track.js" type="lp/boot"></script>
+<script src="js/launchsite.js" type="lp/boot"></script>
+<script src="js/rocketsled.js" type="lp/boot"></script>
+<script src="js/fireworksbarge.js" type="lp/boot"></script>
+<script src="js/titan.js" type="lp/boot"></script>
+<script src="js/monstertruck.js" type="lp/boot"></script>
+<script src="js/monster.js" type="lp/boot"></script>
+<script src="js/heavy.js" type="lp/boot"></script>
+<script src="js/shuttle.js" type="lp/boot"></script>
+<script src="js/missionkit.js" type="lp/boot"></script>
+<script src="js/shuttlemission.js" type="lp/boot"></script>
+<script src="js/rescuekit.js" type="lp/boot"></script>
+<script src="js/helirescue.js" type="lp/boot"></script>
+<script src="js/boatrescue.js" type="lp/boot"></script>
+<script src="js/truckrescue.js" type="lp/boot"></script>
+<script src="js/sledride.js" type="lp/boot"></script>
+<script src="js/crane.js" type="lp/boot"></script>
+<script src="js/hero.js" type="lp/boot"></script>
+<script src="js/race.js" type="lp/boot"></script>
+<script src="js/raceitems.js" type="lp/boot"></script>
+<script src="js/raceevents.js" type="lp/boot"></script>
+<script src="js/london.js" type="lp/boot"></script>
+<script src="js/valley.js" type="lp/boot"></script>
+<script src="js/dadmode.js" type="lp/boot"></script>
+<script src="js/dadair.js" type="lp/boot"></script>
+<script src="js/dad_dam.js" type="lp/boot"></script>
+<script src="js/dad_doolittle.js" type="lp/boot"></script>
+<script src="js/dad_apollo.js" type="lp/boot"></script>
+<script src="js/dad_hudson.js" type="lp/boot"></script>
+<script src="js/dad_x1.js" type="lp/boot"></script>
+<script src="js/perf.js" type="lp/boot"></script>
+<script src="js/main.js" type="lp/boot"></script>
+<script>bootStart();</script>
 </body>
 </html>

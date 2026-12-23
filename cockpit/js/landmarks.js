@@ -280,6 +280,7 @@ function suspensionBridge(cableColor, len, towerH, deckY, deckW, roadway) {
 }
 
 (function buildRouteLandmarks() {
+  terLatticeMemo = cityFootings;    // (v280, city.js: asked in pieces before this file; dropped after the two cities: the tunnel is not cut yet)
   const RS = ROUTE_SCALE();
   const half = ROUTE_HALF();
 
@@ -403,6 +404,7 @@ function suspensionBridge(cableColor, len, towerH, deckY, deckW, roadway) {
   // Beside the approach, not under it: the corridor is clear of solids for
   // ringStartDistance beyond both runway ends (see inCorridor + harness check).
   addRouteLandmark(downtown, 460, -half + 1080 * RS, "downtown");
+  terLatticeMemo = null;
 })();
 cityLoadAll();
 
@@ -1126,14 +1128,19 @@ function placeBoat(t) {
   t.x = t.cx + Math.cos(t.t * t.speed) * t.orbitX; t.z = t.cz + Math.sin(t.t * t.speed) * t.orbitZ; t.y = TUNE.waterLevel + 0.4;
 }
 // Called from main.js once `state` exists (placement keeps balloons off the plane).
-function initTargets() {
+function* initTargets() {
+  yield;
   for (let i = 0; i < 8; i++) addTarget("balloon", makeBalloon(balloonPalette[i % balloonPalette.length]), placeBalloon);
   addTarget("blimp", makeBlimp(), placeBlimp);
   addTarget("blimp", makeBlimp(), placeBlimp);
   addTarget("ufo", makeUfo(), placeUfo);
+  yield;
   for (let i = 0; i < 5; i++) addTarget("boat", makeBoat([0xf2f4f7, 0xe0483e, 0x2f74b8, 0xffd23e, 0x36c46a][i]), placeBoat);
+  yield;
   for (let i = 0; i < 4; i++) addTarget("flock", makeFlock(), placeFlock);
+  yield;
   for (let i = 0; i < 5; i++) addTarget("kite", makeKite([0xe0483e, 0x3aa0ff, 0xffd23e, 0x36c46a, 0xff7ab8][i]), placeKite);
+  yield;
   for (let i = 0; i < 8; i++) addTarget("disc", makeDisc(), placeDisc);
 }
 

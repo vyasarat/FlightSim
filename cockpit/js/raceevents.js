@@ -52,15 +52,17 @@ const rceV = new THREE.Vector3();
 const rce = { venues: {}, cur: null, quiet: false };
 
 // ---- built once, at load, for every track that has events ---------------------------------------
-function rceBuild() {
+function* rceBuild() {
   for (const def of RC.tracks) {
     const T = race.venues[def.id] && race.venues[def.id].track;
     if (!T) continue;
     // a ski jump or a stunt ramp is dressed on any track (v193: the oval's has no events, and stood bare)
+    yield;
     def.sections.forEach((sc, k) => { if (sc.jump && sc.jump.ski) rceStatic(def.id, "rceSki" + k, rceBuildSki(T, def, k)); });
     if (!def.events) continue;
     const v = rce.venues[def.id] = { def, T, boulders: null, train: null, av: null, waves: null, ship: null, rings: null, wind: null };
     for (const ev of def.events) {
+      yield;
       if (ev.kind === "boulders" || ev.kind === "snowballs") { v.boulders = rceBuildBoulders(T, ev); rceStatic(def.id, "rceHeap", v.boulders.heap); }
       if (ev.kind === "waves") v.waves = rceBuildWaves(T, ev);
       if (ev.kind === "ship") v.ship = rceBuildShip(T, ev);
@@ -837,4 +839,4 @@ function rceBuildSki(T, def, k) {
   return g;
 }
 
-{ const s0 = vkSeed; try { vkQuiet(0, rceBuild); } finally { vkSeed = s0; } }
+bootBuild(function* () { const s0 = vkSeed; try { yield* bootQuiet(vkRand, rceBuild()); } finally { vkSeed = s0; } });

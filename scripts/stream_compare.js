@@ -28,6 +28,11 @@ if (require.main === module) require("./testlock.js").acquire("stream_compare " 
 
 // (SPEED) STREAM_GL_A / STREAM_GL_B (swiftshader|metal, default swiftshader): the GL each side's Chrome runs on, so the
 // same tree can be compared against itself across backends (the stream must not depend on the GL)
+// (v280) STREAM_HOLD=1: on BOTH sides the bodies, the cities and the atlas (*.glb, *.webp) are handed over only once the
+// game stands. Each of their objects draws from the page's stream when it lands, so in a build that lets them land between
+// two of its files (every one before v280) the world's own numbers hang on how quick the network was; v280 takes them in
+// after the world. Held, the two sides are compared draw for draw on what the GAME does. The receipt says it was held.
+const HOLD = process.env.STREAM_HOLD === "1";
 async function count(root, port, gl, engine, query) {
   const srv = serve(path.resolve(root), port), browser = await launch(gl || "swiftshader");
   const pg = await browser.newPage({ viewport: { width: 1024, height: 768 } });
@@ -46,7 +51,15 @@ async function count(root, port, gl, engine, query) {
     window.requestAnimationFrame = cb => { window.__rafQueue.push(cb); return window.__rafQueue.length; };
   }, !!engine);
   { const qs = [engine ? "engine=" + engine : "", query || ""].filter(Boolean).join("&");   // (v266) STREAM_Q_A / STREAM_Q_B: a query for that side (look=old: the game as it was before the dusk went live)
-    await pg.goto(`http://127.0.0.1:${port}/cockpit/index.html${qs ? "?" + qs : ""}`); }
+    const url = `http://127.0.0.1:${port}/cockpit/index.html${qs ? "?" + qs : ""}`;
+    if (HOLD) {
+      let go; const stands = new Promise(r => { go = r; });
+      await pg.route(/\.(glb|webp)(\?|$)/, async rt => { await stands; await rt.continue(); });
+      await pg.goto(url, { waitUntil: "commit" });
+      await pg.waitForFunction(() => window.__lp && window.__lp.state, null, { timeout: 120000, polling: 100 });
+      go();
+      await pg.waitForFunction(() => window.__lp.artReady() && Object.values(modelState).every(s => s !== "loading"), null, { timeout: 120000, polling: 100 });
+    } else await pg.goto(url); }
   await pg.waitForFunction(() => window.__lp && window.__lp.state && (!window.__lp.artReady || window.__lp.artReady()), null, { timeout: 120000 });
   await pg.waitForFunction(() => typeof cities === "undefined" || Object.values(cities).every(c => c.ready || c.failed), null, { timeout: 120000 });
   const out = await pg.evaluate((profile) => {
@@ -94,7 +107,7 @@ if (require.main === module) {
     if (same || deliberate) {
       const fs = require("fs"), root = path.resolve(b);
       fs.mkdirSync(path.join(root, "evidence"), { recursive: true });
-      fs.writeFileSync(path.join(root, "evidence", "stream-compare.json"), JSON.stringify({ hash: streamHash(f => { try { return fs.readFileSync(path.join(root, f), "utf8"); } catch (e) { return null; } }, root), same, deliberate, at: new Date().toISOString() }, null, 1));
+      fs.writeFileSync(path.join(root, "evidence", "stream-compare.json"), JSON.stringify({ hash: streamHash(f => { try { return fs.readFileSync(path.join(root, f), "utf8"); } catch (e) { return null; } }, root), same, deliberate, held: HOLD, at: new Date().toISOString() }, null, 1));
     }
     process.exit(same ? 0 : 1);
   })();

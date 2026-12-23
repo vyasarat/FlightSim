@@ -711,9 +711,10 @@ renderer.domElement.addEventListener("webglcontextlost", (e) => {
 });
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
-  });
+  // (v280: `load` is held by boot.js until the game is whole, so the worker's own fetching never competes with the
+  // build; were it already past, it is asked for now, never missed)
+  const swRegister = () => { navigator.serviceWorker.register("sw.js").catch(() => {}); };
+  if (document.readyState === "complete") swRegister(); else window.addEventListener("load", swRegister);
   // A freshly-activated worker means new code is cached; pick it up on this
   // launch instead of the next one -- but only ON THE PICKER, where there is nothing
   // of his to lose (a relaunch puts back his vehicle, direction and destination).

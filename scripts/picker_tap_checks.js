@@ -14,6 +14,12 @@
 //        vehicle is the one chosen)
 //   PT3  warm (the files local and quick): as PT1 and PT2
 //   PT4  cold: card A tapped, then card B while the game is still loading: B starts, not A (the newest tap wins)
+//   PT5  cold and warm (v280, "he should be able to open the game and tap straight away, every time"): from the picker's
+//        first paint to the game taking a tap, the page is never busy in one go for longer than TUNE.pickerTap.taskMs --
+//        a tap cannot land behind a build, whenever he makes it (boot.js: the game is built in small pieces)
+//   PT6  the pieces left nothing out: once the game takes a tap every race venue, the three cities' streets, London, the
+//        toy track and the harbour stand, nothing is still to build, no builder kept the page's random stream, and
+//        London's region holds London's solids and nobody else's
 // INFO lines carry the numbers: first paint, each tap's answer, first tap to start, the long tasks.
 const TAP_MS = 100;
 const COLD_NET = { latency: 40, down: 1.25e6, up: 0.5e6 };   // ~10 Mbit/s, 40 ms: a slow home Wi-Fi, the cache empty
@@ -21,14 +27,21 @@ const CPU = 4;                                                // an iPad's main 
 const A = "prop", B = "helicopter";
 
 function initScript() {
-  const T = window.__ptLog = { downs: [], vis: [], fcp: null, long: [] };
+  const T = window.__ptLog = { downs: [], vis: [], fcp: null, long: [], ready: null };
   const now = () => performance.timeOrigin + performance.now();
+  // main.js sets window.__lp as the game starts taking taps
+  let lp; Object.defineProperty(window, "__lp", { configurable: true, get: () => lp, set: v => { lp = v; if (T.ready === null) T.ready = now(); } });
   document.addEventListener("pointerdown", e => {
     const c = e.target && e.target.closest ? e.target.closest(".vehCard") : null, s = document.getElementById("screenVehicle");
     T.downs.push({ t: now(), v: c ? c.dataset.v : null, x: e.clientX, y: e.clientY, pickerUp: !!s && !s.classList.contains("hiddenS") });
   }, true);
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.name === "first-contentful-paint") T.fcp = performance.timeOrigin + e.startTime; }).observe({ type: "paint", buffered: true }); } catch (e) {}
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) T.long.push([Math.round(performance.timeOrigin + e.startTime), Math.round(e.duration)]); }).observe({ type: "longtask", buffered: true }); } catch (e) {}
+  // The sound's own start: the browser makes an audio context inside his first tap (audio.js unlockAudio; it must be in
+  // the tap, and nothing can cut it up). That tap is already answered by then, so PT5 leaves that one task out and says so.
+  T.audio = null;
+  const AC = window.AudioContext;
+  if (AC) window.AudioContext = class extends AC { constructor(...a) { const t = now(); super(...a); if (!T.audio) T.audio = [t, now()]; } };
   const raf = window.requestAnimationFrame.bind(window);
   const mo = new MutationObserver(recs => {
     const t = now();
@@ -86,7 +99,7 @@ async function tapLoad(browser, url, o) {
   const read = () => page.evaluate(() => {
     const s = document.getElementById("screenVehicle");
     return { L: window.__ptLog, key: window.__lp && window.__lp.state ? window.__lp.state.vehicleKey : null, ready: !!(window.__lp && window.__lp.state),
-      picker: !!s && !s.classList.contains("hiddenS"), answerMs: window.TUNE && TUNE.pickerTap ? TUNE.pickerTap.answerMs : 100 };
+      picker: !!s && !s.classList.contains("hiddenS"), answerMs: typeof TUNE !== "undefined" ? TUNE.pickerTap.answerMs : 100, taskMs: typeof TUNE !== "undefined" ? TUNE.pickerTap.taskMs : 100 };
   }).catch(() => null);
   let log = null;
   while (Date.now() - T0 < o.maxMs + 30000) {
@@ -119,6 +132,9 @@ function judge(r) {
     rows.push({ at: Math.round(from - fcp), v: d.v, queued: Math.round(d.t - from), react: at === null ? null : Math.round(at - d.t),
       ms: at === null ? null : Math.round(at - from), by: ans ? ans.what : null });
   }
+  // (PT5) the tasks that ran between the first paint and the game taking a tap (the one that made it ready included)
+  const before = L.long.filter(x => x[0] + x[1] > fcp && L.ready !== null && x[0] < L.ready)
+    .filter(x => !(L.audio && x[0] <= L.audio[0] + 2 && x[0] + x[1] >= L.audio[1] - 2));
   const sentAfter = r.sends.filter(s => s.t >= fcp), gone = L.vis.find(v => v.what === "pickerGone");
   return {
     answerMs, fcp: Number.isFinite(fcp) ? Math.round(fcp - r.T0) : null, sentAfterPaint: sentAfter.length, received: rows.length, rows,
@@ -126,7 +142,9 @@ function judge(r) {
     worstReact: rows.reduce((m, x) => Math.max(m, x.react === null ? Infinity : x.react), 0),
     late: rows.filter(x => x.react === null || x.react > answerMs).length,
     firstTapToStart: sentAfter[0] && gone ? Math.round(gone.t - sentAfter[0].t) : null,
-    key: r.log.key, pickerUp: r.log.picker, errors: r.errors,
+    ready: L.ready === null || !Number.isFinite(fcp) ? null : Math.round(L.ready - fcp), taskMs: r.log.taskMs, busiest: before.reduce((m, x) => Math.max(m, x[1]), 0),
+    busy: before.filter(x => x[1] > r.log.taskMs).map(x => [Math.round(x[0] - fcp), x[1]]),
+    audio: L.audio ? Math.round(L.audio[1] - L.audio[0]) : null, key: r.log.key, pickerUp: r.log.picker, errors: r.errors,
     long: L.long.filter(x => x[0] >= r.T0).map(x => [x[0] - r.T0, x[1]]), longMax: L.long.reduce((m, x) => Math.max(m, x[1]), 0),
   };
 }
@@ -155,7 +173,7 @@ async function measure(browser, url, { which = ["cold", "warm", "switch"], w = 1
 }
 
 const brief = o => JSON.stringify({ fcp: o.fcp, sentAfterPaint: o.sentAfterPaint, received: o.received, late: o.late, worstReact: o.worstReact, worstFromSent: o.worst, firstTapToStart: o.firstTapToStart,
-  key: o.key, longMax: o.longMax, answers: o.rows.slice(0, 12).map(x => x.ms), errors: o.errors.slice(0, 2) });
+  ready: o.ready, busiest: o.busiest, busy: o.busy, audio: o.audio, key: o.key, longMax: o.longMax, answers: o.rows.slice(0, 12).map(x => x.ms), errors: o.errors.slice(0, 2) });
 
 module.exports = async function ({ newPage, check, beat }) {
   const { page } = await newPage(1024, 768);   // (only for the browser and the address: the measured pages are their own)
@@ -169,6 +187,35 @@ module.exports = async function ({ newPage, check, beat }) {
   check("PT2: cold: his vehicle starts once the game can take it, with no further tap", m.cold.key === A && !m.cold.pickerUp, brief(m.cold));
   check("PT3: warm: every tap answered at once, and his vehicle starts", ok(m.warm) && m.warm.key === A && !m.warm.pickerUp, brief(m.warm));
   check("PT4: cold: card A tapped, then card B while the game still loads -- B starts (the newest tap wins)", m.switch.key === B && !m.switch.pickerUp && m.switch.rows.some(x => x.v === A), brief(m.switch));
+
+  const calm = o => o.ready !== null && o.busiest <= o.taskMs;
+  // (a piece that is too long is too long every time; the machine's own hiccup is not: one more look before it is a red)
+  for (const k of ["cold", "warm"]) if (!calm(m[k])) {
+    const again = (await measure(browser, url, { which: [k] }))[k];
+    console.log(`INFO  PT5 ${k} again: first ${m[k].busiest} ${JSON.stringify(m[k].busy)}, now ${brief(again)}`);
+    m[k] = again;
+  }
+  check("PT5: from the picker's first paint to the game taking a tap, cold and warm, the page is never busy in one go for longer than TUNE.pickerTap.taskMs",
+    calm(m.cold) && calm(m.warm), JSON.stringify({ limit: m.cold.taskMs, cold: [m.cold.busiest, m.cold.busy], warm: [m.warm.busiest, m.warm.busy] }));
+  const { page: p6 } = await newPage(1024, 768);
+  const w = await p6.evaluate(() => {
+    const bad = [], L = window.__lp, box = TUNE.london.cityBox;
+    if (!boot.done || boot.q.length) bad.push("still building: " + boot.q.length);
+    if (boot.files !== document.querySelectorAll('script[type="lp/boot"]').length) bad.push("files run: " + boot.files);
+    for (const def of RC.tracks) { const v = race.venues && race.venues[def.id]; if (!v || !v.track || !v.venue || !v.venue.children.length || !v.gantry) bad.push("venue " + def.id); }
+    if (!race.built || !race.cull || !race.cull.length) bad.push("race");
+    for (const k of ["ny", "ca", "ldn"]) if (!streets.cities[k] || !streets.cities[k].roads.length || streets.cities[k].nodes.some(n => !n.policy)) bad.push("streets " + k);
+    if (!streets.built || !highway.built || !trk.built || !trk.exit || !harbor.built || !ldn.built || !vl.built) bad.push("built flags");
+    if (terLatticeMemo || solidInto) bad.push("a builder's own things still held");
+    if (Math.random === vkRand || Math.random === ldRand) bad.push("a builder kept the random stream");
+    const R = solidRegions.find(r => r.name === "london");
+    if (!R || !R.list.length || R.list.some(b => b.z < box.z0 - 4000)) bad.push("London's region holds someone else's");
+    if (!boot.open || boot.land.length || boot.spreads) bad.push("something landed is still waiting");
+    return { bad, solids: L.solidCount, london: R ? R.list.length : 0, files: boot.files, pieces: boot.pieces };
+  });
+  await p6.close();
+  console.log(`INFO  PT6: ${JSON.stringify(w)}`);
+  check("PT6: built in pieces, nothing left out: every venue, city, track and harbour stands and no builder kept anything of its own", !w.bad.length, JSON.stringify(w));
 };
 module.exports.measure = measure;
 module.exports.brief = brief;

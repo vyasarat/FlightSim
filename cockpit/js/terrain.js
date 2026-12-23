@@ -373,16 +373,17 @@ function ldShape(x, z, h) {
 // level inside its ellipse and eased back to the mountain round it, so the ice lies
 // flat IN the ground rather than on a bank over it. Shaped here so the track laid over
 // it, the scenery and every reader of the ground agree. Dry: it is ice, not water.
+// (v280: the beds listed once -- every question about the ground asks this)
+const RC_LAKE_BEDS = TUNE.race.tracks.map(t => t.lakeBed).filter(Boolean).map(B => ({ B, R: Math.max(B.a, B.b) + B.blend * 3,
+  fx: -Math.sin(B.heading * DEG), fz: -Math.cos(B.heading * DEG), E: 1 + B.blend / Math.min(B.a, B.b) }));
+const RC_RAIL_BEDS = TUNE.race.tracks.map(t => t.rail).filter(Boolean);
 function rcLakeBed(x, z, h) {
-  for (const t of TUNE.race.tracks) {
-    const B = t.lakeBed;
-    if (!B) continue;
-    const dx = x - B.x, dz = z - B.z, R = Math.max(B.a, B.b) + B.blend * 3;
-    if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
-    const hd = B.heading * DEG, fx = -Math.sin(hd), fz = -Math.cos(hd);
-    const u = dx * fx + dz * fz, v = dx * -fz + dz * fx;
+  for (let i = 0; i < RC_LAKE_BEDS.length; i++) {
+    const L = RC_LAKE_BEDS[i], B = L.B, dx = x - B.x, dz = z - B.z;
+    if (Math.abs(dx) > L.R || Math.abs(dz) > L.R) continue;
+    const u = dx * L.fx + dz * L.fz, v = dx * -L.fz + dz * L.fx;
     const r = Math.hypot(u / B.a, v / B.b);
-    if (r < 1 + B.blend / Math.min(B.a, B.b)) h = lerp(h, B.y, 1 - smoothstep(1, 1 + B.blend / Math.min(B.a, B.b), r));
+    if (r < L.E) h = lerp(h, B.y, 1 - smoothstep(1, L.E, r));
   }
   return h;
 }
@@ -391,9 +392,7 @@ function rcLakeBed(x, z, h) {
 // ground where it is higher and laid up where it is lower, eased back over `blend` m -- so the train runs level
 // and passes under the dune's crest. Kept above the sea (the gate of terrain is the one water definition).
 function rcRailBed(x, z, h) {
-  for (const t of TUNE.race.tracks) {
-    const B = t.rail;
-    if (!B) continue;
+  for (const B of RC_RAIL_BEDS) {
     const dz = Math.abs(z - B.z);
     if (dz > B.w / 2 + B.blend || x < B.x0 - B.blend - 20 || x > B.x1 + B.blend + 20) continue;
     const along = x < B.x0 ? B.x0 - x : x > B.x1 ? x - B.x1 : 0;   // (past either end, eased out too)

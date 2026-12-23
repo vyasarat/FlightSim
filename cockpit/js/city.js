@@ -26,24 +26,36 @@
 // A building he crashes into shatters and comes back like any other: its proxy
 // takes `visible` from collision.js and zeroes or restores its instance.
 // ---------------------------------------------------------------------------
-const CITY = { nearDist: 650, lodDist: 1000, sink: 0.8, groundLift: 0.3, sidewalkLift: 0.45, reassign: 0.3 };
+const CITY = { nearDist: 650, lodDist: 1000, sink: 0.8, groundLift: 0.3, sidewalkLift: 0.45, reassign: 0.3,
+               bootTypes: 8, bootBuildings: 40, bootGround: 2500, bootFoot: 60 };   // (v280) how much of a city is put together in one piece as its file lands
 const cities = {};
 
 // The height of the ground as the chunks DRAW it: the same lattice and the same
 // diagonal as buildChunk's PlaneGeometry (scene.js), so a street laid on it
 // follows every facet instead of cutting under the convex ones.
+// (v280) While the world is being built the lattice's heights are remembered: every kerb, stripe and paving stone of
+// three cities asks for the same few thousand, over and over. Only from when the ground is final (streets.js: after the
+// motorway has cut its tunnel) to when the game starts (main.js), so it can never answer for ground that has changed.
+let terLatticeMemo = null;
+function terLattice(x, z) {
+  if (!terLatticeMemo) return terrainEff(x, z);
+  const k = Math.round(x * 4) * 4194304 + Math.round(z * 4);
+  let h = terLatticeMemo.get(k);
+  if (h === undefined) terLatticeMemo.set(k, h = terrainEff(x, z));
+  return h;
+}
 function terrainMeshY(x, z) {
   const cs = TUNE.chunkSize, step = cs / TUNE.chunkSegments;
   const gx = (x + cs / 2) / step, gz = (z + cs / 2) / step;
   const ix = Math.floor(gx), iz = Math.floor(gz);
   const fx = gx - ix, fz = gz - iz;
   const X0 = ix * step - cs / 2, Z0 = iz * step - cs / 2;
-  const hb = terrainEff(X0, Z0 + step), hd = terrainEff(X0 + step, Z0);
+  const hb = terLattice(X0, Z0 + step), hd = terLattice(X0 + step, Z0);
   if (fx + fz <= 1) {
-    const ha = terrainEff(X0, Z0);
+    const ha = terLattice(X0, Z0);
     return ha + (hd - ha) * fx + (hb - ha) * fz;
   }
-  const hc = terrainEff(X0 + step, Z0 + step);
+  const hc = terLattice(X0 + step, Z0 + step);
   return hc + (hb - hc) * (1 - fx) + (hd - hc) * (1 - fz);
 }
 
@@ -101,6 +113,26 @@ function cityCrown(T) {
   return out;
 }
 
+// (v280) The ground under the two cities' buildings, asked in pieces before landmarks.js registers them in one go (boot.js):
+// the lattice's heights are in this map by then, and the registering only reads them.
+const cityFootings = new Map();
+function cityCorners(T, b, ask) {
+  const [, , hw, hd] = cityTurn(0, 0, T.tiers[0][2], T.tiers[0][3], b[3]);
+  let lo = Infinity;
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) lo = Math.min(lo, ask(b[1] + sx * hw, b[2] + sz * hd));
+  return lo;
+}
+bootBuild(function* () {
+  for (const k of ["ny", "ca"]) {
+    const D = CITY_DATA[k];
+    for (let i = 0; i < D.buildings.length; i++) {
+      if (i % CITY.bootFoot === 0) yield;
+      terLatticeMemo = cityFootings;
+      try { cityCorners(D.types[D.buildings[i][0]], D.buildings[i], terrainMeshY); } finally { terLatticeMemo = null; }
+    }
+  }
+});
+
 // Called from buildRouteLandmarks with the landmark's group, BEFORE
 // addRouteLandmark positions it: every building's base, its solids as pending
 // entries (relative to the group, which is how addRouteLandmark reads them).
@@ -115,13 +147,9 @@ function cityRegister(key, g, ax, az) {
   cities[key] = c;
   data.buildings.forEach((b, i) => {
     const T = data.types[b[0]];
-    const w = T.tiers[0][2], d = T.tiers[0][3];
-    const [, , hw, hd] = cityTurn(0, 0, w, d, b[3]);
     // stand it on the lowest corner of its footprint, sunk a little: the plinth
     // below the base is what fills the slope on the high side
-    let lo = Infinity;
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) lo = Math.min(lo, terrainMeshY(b[1] + sx * hw, b[2] + sz * hd));
-    const y = lo - CITY.sink;
+    const y = cityCorners(T, b, terrainMeshY) - CITY.sink;
     c.base.push(y);
     c.hidden.push(false);
     const proxy = cityProxy(c, i);
@@ -199,7 +227,8 @@ function cityAssign(c) {
   c.camX = p.x; c.camZ = p.z;
 }
 
-function cityBuildMeshes(c, gltf) {
+// (v280) In pieces (boot.js bootSpread): `c.ready` is its last word, and nothing reads the city before that.
+function* cityBuildMeshes(c, gltf) {
   const byName = {};
   gltf.scene.traverse(o => { if (o.isMesh) byName[o.name] = o; });
   const D = c.data, g = c.group;
@@ -213,7 +242,9 @@ function cityBuildMeshes(c, gltf) {
 
   const counts = D.types.map(() => 0);
   D.buildings.forEach(b => { counts[b[0]]++; });
-  D.types.forEach((T, k) => {
+  yield;
+  for (let k = 0; k < D.types.length; k++) {
+    if (k % CITY.bootTypes === 0) yield;
     for (const [name, list, shadow] of [["T" + k, c.near, true], ["T" + k + "L", c.farI, false]]) {
       const geo = citySlotAttr(byName[name].geometry);
       geo.boundingSphere = sphere.clone();
@@ -226,15 +257,16 @@ function cityBuildMeshes(c, gltf) {
       list[k] = im;
       g.add(im);
     }
-  });
+  }
 
   // LOD1: every building's tiers merged into one mesh, the tint in its vertex colours
   {
     const pos = [], nor = [], uv = [], lay = [], col = [];
     const nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3();
     const lods = c.farI.map(m => m.geometry.toNonIndexed());
-    D.buildings.forEach((b, i) => {
-      const G = lods[b[0]];
+    for (let i = 0; i < D.buildings.length; i++) {
+      if (i % CITY.bootBuildings === 0) yield;
+      const b = D.buildings[i], G = lods[b[0]];
       cityMatrix(c, i, cityM);
       nm.getNormalMatrix(cityM);
       cityCol.setHex(b[4]);
@@ -245,7 +277,8 @@ function cityBuildMeshes(c, gltf) {
         uv.push(U.getX(v), U.getY(v)); lay.push(A.getX(v));
         col.push(cityCol.r, cityCol.g, cityCol.b);
       }
-    });
+    }
+    yield;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
@@ -257,12 +290,14 @@ function cityBuildMeshes(c, gltf) {
     g.add(c.lod1);
   }
 
+  yield;
   // the ground, draped
   {
     const geo = citySlotAttr(byName.ground.geometry);
     const P = geo.attributes.position, A = geo.attributes.artLayerA;
     const col = new Float32Array(P.count * 3);
     for (let v = 0; v < P.count; v++) {
+      if (v % CITY.bootGround === CITY.bootGround - 1) yield;
       const wx = P.getX(v), wz = P.getZ(v);   // Blender wrote world coordinates
       const lift = P.getY(v) > 0.05 ? CITY.sidewalkLift : CITY.groundLift;
       P.setXYZ(v, wx - c.ax, terrainMeshY(wx, wz) + lift - c.gy, wz - c.az);
@@ -275,6 +310,7 @@ function cityBuildMeshes(c, gltf) {
     c.ground.receiveShadow = true;
     g.add(c.ground);
   }
+  yield;
   c.ready = true;
   cityAssign(c);
 }
@@ -284,23 +320,23 @@ function cityBuildMeshes(c, gltf) {
 // a uuid for each, and a city that did not exist in the seeded stream must not move it. The bytes
 // are fetched first and parsed in one go (the GLB has no textures to wait on), so the stream is
 // swapped only while nothing else can run, and put back before the parse's last callback returns.
+const cityFailed = c => e => { c.failed = true; console.warn("city: build failed", c.key, e); };
 function cityLoad(c, rand) {
   if (typeof THREE.GLTFLoader !== "function") { c.failed = true; return; }
   const loader = new THREE.GLTFLoader();
   if (!rand) {
-    loader.load(c.data.glb, (gltf) => {
-      try { cityBuildMeshes(c, gltf); } catch (e) { c.failed = true; console.warn("city: build failed", c.key, e); }
-    }, undefined, () => { c.failed = true; });
+    bootGlb(loader, c.data.glb, (gltf) => bootSpread(cityBuildMeshes(c, gltf), cityFailed(c)), () => { c.failed = true; });
     return;
   }
-  fetch(c.data.glb).then(r => r.arrayBuffer()).then(buf => {
+  (c.file || fetch(c.data.glb).then(r => r.arrayBuffer())).then(buf => {
+    c.file = null;
     const R = Math.random;
     Math.random = rand;
     const done = () => { Math.random = R; };
     try {
       loader.parse(buf, "", (gltf) => {
-        try { cityBuildMeshes(c, gltf); } catch (e) { c.failed = true; console.warn("city: build failed", c.key, e); }
         done();
+        bootSpread(bootQuiet(rand, cityBuildMeshes(c, gltf)), cityFailed(c));
       }, () => { c.failed = true; done(); });
     } catch (e) { c.failed = true; done(); }
   }).catch(() => { c.failed = true; });
@@ -310,9 +346,7 @@ function cityLoadAll() {
   const loader = new THREE.GLTFLoader();
   for (const k in cities) {
     const c = cities[k];
-    loader.load(c.data.glb, (gltf) => {
-      try { cityBuildMeshes(c, gltf); } catch (e) { c.failed = true; console.warn("city: build failed", k, e); }
-    }, undefined, () => { c.failed = true; });
+    bootGlb(loader, c.data.glb, (gltf) => bootSpread(cityBuildMeshes(c, gltf), cityFailed(c)), () => { c.failed = true; });
   }
 }
 

@@ -392,9 +392,14 @@ function spawnForTakeoff(originIdx, dirIdx) {
   flags.repositioned++;
 }
 
-applyVehicle("prop");
-spawnForTakeoff(0, 0);
-initTraffic();
-initTargets();
+bootBuild(function* () {       // (v280, boot.js: in pieces)
+  applyVehicle("prop");
+  yield;
+  spawnForTakeoff(0, 0);
+  yield;
+  initTraffic();
+  yield;
+  yield* initTargets();
+});
 
 const glEl = renderer.domElement;

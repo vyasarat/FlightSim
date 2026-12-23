@@ -359,19 +359,22 @@ function artUpdate() {
 
 // Slice an N x N atlas image into one texture array. Image rows run top-down;
 // texture v runs bottom-up. Calls back with (data, per-slot mean [r, g, b]).
-function artSlice(img, T, N) {
+// (v280) one slot a piece (boot.js bootSpread)
+function* artSlice(img, T, N) {
   const A = T * N;
   const c = document.createElement("canvas"); c.width = c.height = A;
-  const cx = c.getContext("2d");
+  const cx = c.getContext("2d", { willReadFrequently: true });
   cx.drawImage(img, 0, 0, A, A);
-  const src = cx.getImageData(0, 0, A, A).data;
+  yield;
   const data = new Uint8Array(T * T * 4 * N * N);
   const means = [];
   for (let l = 0; l < N * N; l++) {
     const r = Math.floor(l / N), col = l % N;
+    yield;
+    const src = cx.getImageData(col * T, r * T, T, T).data;
     let sr = 0, sg = 0, sb = 0;
     for (let y = 0; y < T; y++) {
-      const so = ((r * T + (T - 1 - y)) * A + col * T) * 4;
+      const so = (T - 1 - y) * T * 4;
       data.set(src.subarray(so, so + T * 4), (l * T * T + y * T) * 4);
       for (let x = 0; x < T * 4; x += 16) { sr += src[so + x]; sg += src[so + x + 1]; sb += src[so + x + 2]; }
     }
@@ -389,13 +392,18 @@ function artSlice(img, T, N) {
   return { tex, data, means };
 }
 
+// (v280) As a bitmap: a browser decodes that off the page's own thread, where an <img> drawn to a canvas is decoded on
+// it, in one go. A browser that cannot has the <img> as before.
 function artFetch(src, done) {
-  const img = new Image();
-  img.onerror = () => { art.failed = true; };
-  img.onload = () => {
-    try { done(img); } catch (e) { art.failed = true; console.warn("art: atlas failed", src, e); }
+  const land = (pic) => bootSpread(done(pic), e => { art.failed = true; console.warn("art: atlas failed", src, e); });
+  const asImage = () => {
+    const img = new Image();
+    img.onerror = () => { art.failed = true; };
+    img.onload = () => bootLand(() => land(img));
+    img.src = src;
   };
-  img.src = src;
+  if (typeof createImageBitmap !== "function" || typeof fetch !== "function") { asImage(); return; }
+  fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(pic => bootLand(() => land(pic)), asImage);
 }
 
 // Called once from the end of scene.js, when the renderer and the sea exist.
@@ -409,8 +417,8 @@ function artLoad() {
     art.shared.artOn.value = 1;
     art.ready = true;
   };
-  artFetch("textures/atlas.webp", (img) => {
-    const T = 512, { tex, data, means } = artSlice(img, T, 4);
+  artFetch("textures/atlas.webp", function* (img) {
+    const T = 512, { tex, data, means } = yield* artSlice(img, T, 4);
     means.forEach((m, l) => art.shared.artMeans.value[l].set(m[0], m[1], m[2]));
     art.shared.artTex.value = tex;
     // the sea's ripple comes from the atlas too, anchored exactly as before:
@@ -429,8 +437,8 @@ function artLoad() {
     art.waterNormal = wn;
     finish();
   });
-  artFetch("textures/atlas-detail.webp", (img) => {
-    const { tex, means } = artSlice(img, 256, 4);
+  artFetch("textures/atlas-detail.webp", function* (img) {
+    const { tex, means } = yield* artSlice(img, 256, 4);
     // each macro slot learns its detail tile's mean luminance, so the grain
     // averages to 1 and never darkens or lightens the surface it sits on
     for (const v of art.shared.artDetailInfo.value) {

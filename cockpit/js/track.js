@@ -242,7 +242,8 @@ function tkAt(seg, s) {
 // Built in order; a segment starts where its `from` ends (a fork's branches both
 // start where the fork's stem ends, and the segment after a fork starts where
 // its SAFE branch ends -- the stunt is laid to end in the same place).
-function tkBuild() {
+// (v280: in pieces as the game opens -- boot.js)
+function* tkBuild() {
   if (trk.built) return;
   const site = TK.site, g0 = Math.max(terrainEff(site.x, site.z), TUNE.waterLevel);
   const h = site.heading * Math.PI / 180;
@@ -250,6 +251,7 @@ function tkBuild() {
   trk.g0 = g0;
   const ends = { tower: start };
   for (const def of TK.segments) {
+    yield;
     const from = ends[def.from];
     const laid = tkLay(from, def.sections, def.id);
     laid.pieces.forEach((pc, k) => {
@@ -285,7 +287,9 @@ function tkBuild() {
   const claim = [];
   for (const pc of trk.order) for (let k = 0; k < pc.S.length; k += 16) claim.push(pc.S[k]);
   hwyClaimCorridor(claim);
-  tkBuildMeshes();
+  yield;
+  yield* tkBuildMeshes();
+  yield;
   if (trk.net) hwyClaimCorridor([{ x: trk.net.near[0], z: trk.net.near[2] }, { x: trk.net.far[0], z: trk.net.far[2] }]);
   hwyIndexCorridor();
   trk.built = true;
@@ -314,7 +318,7 @@ function tkFrameAt(q) {
   const lx = q.ny * q.tz - q.nz * q.ty, ly = q.nz * q.tx - q.nx * q.tz, lz = q.nx * q.ty - q.ny * q.tx;
   return [lx, ly, lz];
 }
-function tkBuildMeshes() {
+function* tkBuildMeshes() {
   const C = TUNE.palette, W = TK.width / 2, WH = TK.wallH, T = TK.deckT, wt = TK.wallT;
   const g = new THREE.Group();
   // the channel's cross-section, (left, up), a closed U
@@ -368,6 +372,7 @@ function tkBuildMeshes() {
     g.add(m);
     return m;
   };
+  yield;
   const channel = sweep(geoOf(null), C.fire), orange = channel.material;
   trk.channel = channel;
   // the other colours: three.js draws Math.random for every object it makes, so they
@@ -376,9 +381,11 @@ function tkBuildMeshes() {
   for (const col of Object.keys(geos)) if (col) trk.channels[col] = tkQuiet(() => sweep(geos[col], C[col]));
 
   // connector clips and legs
+  yield;
   const blue = new THREE.MeshLambertMaterial({ color: C.blue });
   const clips = [], legs = [];
   for (const seg of trk.order) {
+    yield;
     const every = Math.round(TK.clipEvery / TK.ds);
     for (let k = every; k < seg.S.length - 1; k += every) clips.push(seg.S[k]);
     const legEvery = Math.round(TK.legEvery / TK.ds);
@@ -411,13 +418,18 @@ function tkBuildMeshes() {
   g.add(lm);
   trk.legs = legs;
 
+  yield;
   tkBuildTower(g, orange, blue);
   tkBuildRollers(g);
   tkBuildRing(g);
+  yield;
   tkBuildSigns(g);
   tkBuildGantry(g);
+  yield;
   tkBuildNet(g, blue);
+  yield;
   tkBuildProps(g);
+  yield;
   tkBuildCars(g);
   castsShadow(g);
   scene.add(g);
@@ -1282,5 +1294,5 @@ function tkBuildGantry(g) {
   trk.gantry = gg;
 }
 
-tkBuild();
-tkBuildExit();
+bootBuild(tkBuild);
+bootBuild(function* () { tkBuildExit(); });

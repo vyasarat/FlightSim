@@ -98,14 +98,18 @@ function raceCarOK() { return !!(state.vp && (state.vp.car || state.vp.monster))
 // ---- the track: sections laid end to end -----------------------------------------
 // samples every TK.ds with position, tangent, the left vector across the deck
 // (banked), the ground height for it and the bend's horizontal curvature (+ left)
-function rcLayTrack(def) {
+function* rcLayTrack(def) {
   // (v200) a track may have its own width, laps and lift (London's street circuit is a street wide)
   const WD = def.width || RC.width, LIFT = def.lift !== undefined ? def.lift : RC.lift;
   const site = def.site || RC.site, h = site.heading * DEG;
   const start = { p: new THREE.Vector3(site.x, 0, site.z), f: new THREE.Vector3(-Math.sin(h), 0, -Math.cos(h)), u: new THREE.Vector3(0, 1, 0) };
   const laid = tkLay(start, def.sections, "race:" + def.id);
+  yield;
   const pc = laid.pieces[0], S = pc.S, n = S.length, W = WD / 2 + RC.kerbW;
+  let nq = 0;
+  yield;
   for (const q of S) {
+    if (++nq % RC.boot.lay === 0) yield;
     const L = tkFrameAt(q);                   // left = N x T, tilted by the bank
     q.lx = L[0]; q.ly = L[1]; q.lz = L[2];
     // the deck stands clear of the ground under all of it, at either edge
@@ -114,13 +118,15 @@ function rcLayTrack(def) {
     q.g = g + LIFT;
     q.sf = def.sections[q.sec].surface || "asphalt";   // what it is made of (v170)
   }
+  yield;
   // smoothed along it, so a bump in the ground is never a step in the road
   const sm = S.map(q => q.g), K = Math.max(1, Math.round(RC.smooth / TK.ds));
   for (let i = 0; i < n; i++) {
     let m = -Infinity;
-    for (let j = -K; j <= K; j++) m = Math.max(m, sm[(i + j + n) % n]);
+    for (let j = i - K; j <= i + K; j++) { const g = sm[j < 0 ? j + n : j >= n ? j - n : j]; if (g > m) m = g; }
     S[i].gy = m;
   }
+  yield;
   // (v174) a frozen lake is dead level: its section at the highest the deck stands
   // over it (its bed is level: terrain.js rcLakeBed), eased in over `along` m either
   // side -- toward a height the deck is under there, so never under the ground
@@ -154,16 +160,18 @@ function rcLayTrack(def) {
   // (v170) a track with jumps rides its slopes: the deck eased once more (the
   // highest-under-it pass leaves corners a car at speed would leave the deck on),
   // then its dunes heaped on it, and the slope kept for the cars to pitch with
+  yield;
   const jumps = def.sections.some(sc => sc.jump);
   if (jumps) {
     const B = Math.max(1, Math.round(RC.jump.ease / TK.ds)), raw = S.map(q => q.gy);
-    for (let i = 0; i < n; i++) { let a = 0; for (let j = -B; j <= B; j++) a += raw[(i + j + n) % n]; S[i].gy = a / (2 * B + 1); }
+    for (let i = 0; i < n; i++) { if (i % RC.boot.lay === 0) yield; let a = 0; for (let j = i - B; j <= i + B; j++) a += raw[j < 0 ? j + n : j >= n ? j - n : j]; S[i].gy = a / (2 * B + 1); }
   }
   // (v176) a SKY ROAD: each section's `sky` is the deck's height at its end, in metres
   // over the line's own deck (none or 0: on the ground), straight from the last section's
   // end to it and eased over `RC.sky.ease` m -- and never under the ground (its own
   // highest under it, plus the lift). Where it stands `RC.sky.minUp` over that it is
   // up in the air: on pylons, solid, glowing (rcBuildSky).
+  yield;
   const sky = def.sections.some(sc => sc.sky !== undefined);
   if (sky) {
     const from = {}, to = {}, base = S[0].gy, hs = def.sections.map(sc => sc.sky || 0), raw = new Array(n);
@@ -174,7 +182,8 @@ function rcLayTrack(def) {
     }
     const B = Math.max(1, Math.round(RC.sky.ease / TK.ds));
     for (let i = 0; i < n; i++) {
-      let a = 0; for (let j = -B; j <= B; j++) a += raw[(i + j + n) % n];
+      if (i % RC.boot.lay === 0) yield;
+      let a = 0; for (let j = i - B; j <= i + B; j++) a += raw[j < 0 ? j + n : j >= n ? j - n : j];
       const q = S[i], h = a / (2 * B + 1);
       q.gy = Math.max(q.gy, q.g, lerp(q.gy, base + h, Math.min(1, h / RC.sky.blend)));   // (off the ground over the first `blend` m: no step where it leaves it)
       q.up = q.gy - q.g + LIFT > RC.sky.minUp;              // (up in the air: over the ground under it, not its lift)
@@ -187,6 +196,7 @@ function rcLayTrack(def) {
   // coast's own (terrainEff under seaLevelAt, CLAUDE.md's one definition); nothing is
   // reshaped and nothing new answers "is this water".
   const splashes = [];
+  yield;
   def.sections.forEach((sc, k) => {
     if (sc.surface !== "splash") return;
     let a = Infinity, b = -Infinity, y = -Infinity;
@@ -348,14 +358,18 @@ function rcOnSc(sc, x, z, pad) {
 }
 function rcOnMain(T, sc, x, z, pad) {
   const i0 = Math.floor((sc.sa - 30) / T.len * (T.n - 1)), i1 = Math.ceil((sc.sb + 30) / T.len * (T.n - 1));
-  for (let i = Math.max(0, i0); i <= Math.min(T.n - 1, i1); i += 2) if (Math.hypot(T.S[i].x - x, T.S[i].z - z) < rcW() / 2 + RC.kerbW + pad) return true;
+  const r = rcW() / 2 + RC.kerbW + pad, S = T.S, e = Math.min(T.n - 1, i1);
+  if (r <= 0) return false;
+  for (let i = Math.max(0, i0); i <= e; i += 2) { const dx = S[i].x - x, dz = S[i].z - z; if (dx * dx + dz * dz < r * r) return true; }
   return false;
 }
 
 // ---- the venue ------------------------------------------------------------------------
-function rcBuild() {
+// (v280) In pieces as the game opens (boot.js), all of them on the kit's stream; asked for before that is over, at once.
+function rcBuild() { if (!race.built) bootNow(rcBuildPieces()); }
+function* rcBuildPieces() {
   if (race.built) return;
-  vkQuiet(0, rcBuildQuiet);
+  yield* bootQuiet(vkRand, rcBuildQuiet());
   race.built = true;
   flags.raceBuilt = (flags.raceBuilt || 0) + 1;
 }
@@ -375,22 +389,24 @@ function rcOwnStream(fn) {
   Math.random = () => { rcOwnSeed = (rcOwnSeed * 1664525 + 1013904223) >>> 0; return rcOwnSeed / 4294967296; };
   try { return fn(); } finally { Math.random = R; }
 }
-function rcBuildQuiet() {
+function* rcBuildQuiet() {
   race.venues = {};
-  RC.tracks.forEach((def, i) => {
+  for (const [i, def] of RC.tracks.entries()) {
     const s0 = vkSeed;
-    try { rcBuildVenue(def); } finally { if (i > 0) vkSeed = s0; }
+    try { yield* rcBuildVenue(def); } finally { if (i > 0) vkSeed = s0; }
     const v = race.venues[def.id] = {};
     for (const k of RC_VENUE) v[k] = race[k];
-    if (def.snowGround) rcSnowGround(race.track, def.snowGround);
-  });
+    yield;
+    if (def.snowGround) yield* rcSnowGround(race.track, def.snowGround);
+  }
   // (v179) cut and culled after every venue is built, on the kit's stream put back after:
   // nothing built before or after draws differently for it
   const s0 = vkSeed;
   race.cullStats = { before: 0, after: 0, from: 0, into: 0 };
-  try { for (const id in race.venues) rcChunkVenue(race.venues[id]); } finally { vkSeed = s0; }
+  try { for (const id in race.venues) yield* rcChunkVenue(race.venues[id]); } finally { vkSeed = s0; }
   race.padMesh = race.venues[RC.tracks[0].id].padMesh;
-  rcCullPrep();
+  yield;
+  yield* rcCullPrep();
   rcUse(RC.tracks[0].id);
 }
 
@@ -398,7 +414,7 @@ function rcBuildQuiet() {
 // bounds, each node 1 within `near` m of its line, easing to 0 by `near + fade`. Laid once at
 // load, before the first terrain chunk is coloured (main.js); off the lap's samples a few metres
 // apart, which is finer than the fade can show.
-function rcSnowGround(T, G) {
+function* rcSnowGround(T, G) {
   const R = G.near + G.fade, step = Math.max(1, Math.round(G.cell / 3 / TK.ds)), pts = [];
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < T.n; i += step) { const q = T.S[i]; pts.push(q.x, q.z); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
@@ -406,6 +422,7 @@ function rcSnowGround(T, G) {
   const nx = Math.ceil((x1 + R + G.cell - x0) / G.cell) + 1, nz = Math.ceil((z1 + R + G.cell - z0) / G.cell) + 1;
   const v = new Float32Array(nx * nz);
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+    if (ix === 0 && iz % RC.boot.snowRows === 0) yield;
     const x = x0 + ix * G.cell, z = z0 + iz * G.cell;
     let d2 = Infinity;
     for (let j = 0; j < pts.length; j += 2) { const dx = pts[j] - x, dz = pts[j + 1] - z, e = dx * dx + dz * dz; if (e < d2) d2 = e; }
@@ -423,21 +440,25 @@ function rcSnowGround(T, G) {
 // solids registry asks (isSolidHidden), and a grandstand far from the camera is still a wall to
 // whatever the harness puts beside it. What the fog lets him see is drawn exactly as before.
 // Glows that ignore the fog (fog: false) are never culled here.
-function rcChunkVenue(v) {
+function* rcChunkVenue(v) {
   const C = RC.cull, g = v.venue;
   for (const m of g.children.slice()) {
     if (!m.isMesh || m.material.fog === false) continue;
     const g0 = m.geometry, nTri = (g0.index ? g0.index.count : g0.attributes.position.count) / 3;
     if (nTri < C.chunkMin) continue;
+    yield;
     const geo = g0.index ? g0.toNonIndexed() : g0, pos = geo.attributes.position, cells = new Map();
     for (let t = 0; t < pos.count / 3; t++) {
+      if (t % RC.boot.tris === RC.boot.tris - 1) yield;
       const i = t * 3, cx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
       const key = Math.floor(cx / C.cell) + "," + Math.floor(cz / C.cell);
       let a = cells.get(key); if (!a) cells.set(key, a = []); a.push(t);
     }
     if (cells.size < 2) { if (geo !== g0) geo.dispose(); continue; }
     const st = race.cullStats; st.before += pos.count / 3; st.from++; st.into += cells.size;
+    let cut = 0;
     for (const tris of cells.values()) {
+      if ((cut += tris.length) > RC.boot.tris) { cut = tris.length; yield; }
       const ng = new THREE.BufferGeometry();
       for (const name in geo.attributes) {
         const src = geo.attributes[name], k = src.itemSize, arr = new Float32Array(tris.length * 3 * k);
@@ -461,19 +482,23 @@ function rcChunkVenue(v) {
 }
 // every mesh of every venue, with the box it stands in (the trophy travels: never culled)
 const RC_CULL_SKIP = ["trophy", "trophyStand"];
-function rcCullPrep() {
+function* rcCullPrep() {
   race.cull = [];
   const seen = new Set();
   for (const id in race.venues) {
     const v = race.venues[id];
+    yield;
     for (const k in v) {
       if (RC_CULL_SKIP.includes(k) || !v[k] || !v[k].isObject3D) continue;
       v[k].updateWorldMatrix(true, true);
+      const found = [];
       v[k].traverse(m => {
         if (!(m.isMesh || m.isPoints) || seen.has(m) || !m.material || m.material.fog === false) return;
         seen.add(m);
-        race.cull.push({ m, box: new THREE.Box3().setFromObject(m) });
+        found.push(m);
       });
+      // (v280: boxed a few at a time)
+      for (const m of found) { if (race.cull.length % RC.boot.cull === 0) yield; race.cull.push({ m, box: new THREE.Box3().setFromObject(m) }); }
     }
   }
   scene.onBeforeRender = rcCull;
@@ -506,9 +531,11 @@ function rcUse(id) {
 }
 // where on the lap its podium stands (a fraction of it)
 function rcPodiumM(def) { return (def && def.podiumM !== undefined ? def.podiumM : RC.podium.m); }   // (v173: metres from the line)
-function rcBuildVenue(def) {
-  race.track = rcLayTrack(def);
+function* rcBuildVenue(def) {
+  race.track = yield* rcLayTrack(def);
+  yield;
   race.track.sc = (def.shortcuts || []).map(rcLayShortcut);
+  yield;
   const T = race.track, S = T.S, n = T.n, P = TUNE.palette, W = rcW() / 2, KW = RC.kerbW;
   const g = new THREE.Group();
   g.userData.noSolid = false;
@@ -525,8 +552,9 @@ function rcBuildVenue(def) {
     return q.loop ? [q.x + q.lx * w + q.lnx * u, q.gy + q.ly * w + q.lny * u, q.z + q.lz * w + q.lnz * u] : [q.x + q.lx * w, q.gy + q.ly * w + u, q.z + q.lz * w];
   };
   const under = [], loopDeck = [], loopKR = [], loopKW = [];   // (v193: round a loop the deck faces away from the sun -- lit a little from itself)
-  const quad = (arr, a, b, c, d) => { arr.push(...a, ...b, ...c, ...a, ...c, ...d); };
+  const quad = rcQuad;
   for (let i = 0; i < n; i++) {
+    if (i % RC.boot.deck === 0) yield;
     const a = S[i], b = S[(i + 1) % n];
     // (v189) where the freight line runs under a dune, an opening: no road surface and no sand under it -- the
     // road crosses on open beams (raceevents.js), so he sees the train go by beneath him
@@ -562,6 +590,7 @@ function rcBuildVenue(def) {
   // the barriers are walls in the world, to anything that meets them out of a race
   // (in one, the race itself keeps him off them): short turned boxes along each
   const step = Math.max(1, Math.round(RC.wallPiece / TK.ds));
+  yield;
   for (let i = 0; i < n; i += step) {
     const a = S[i], b = S[(i + step) % n];
     for (const sd of [-1, 1]) {
@@ -592,6 +621,7 @@ function rcBuildVenue(def) {
   // the shortcuts: a deck of their own surface where they leave the road, barriers
   // where nothing else is beside them
   for (const sc of T.sc) {
+    yield;
     const P = (q, a, up) => [q.x + sc.lx * a, q.gy + (up || 0), q.z + sc.lz * a];
     const dk = decks[sc.surface] || (decks[sc.surface] = []), HW = sc.half, step = Math.max(1, Math.round(RC.wallPiece / TK.ds));
     for (let i = 0; i < sc.n - 1; i++) {
@@ -650,23 +680,31 @@ function rcBuildVenue(def) {
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m); return m;
   };
+  yield;
   mk(deck, artPaint(new THREE.MeshLambertMaterial({ color: P.slate, side: THREE.DoubleSide }), "asphalt"));
   for (const k in decks) if (k !== "asphalt") {
+    yield;
     const sf = RC.surfaces[k];
     // (v174) ice shines; everything else is matt
     mk(decks[k], sf.shine ? new THREE.MeshPhongMaterial({ color: sf.col, shininess: sf.shine, specular: 0x8a93a0, side: THREE.DoubleSide })
                           : artPaint(new THREE.MeshLambertMaterial({ color: sf.col, side: THREE.DoubleSide }), sf.art));
   }
-  if (def.banks) rcBuildBanks(T, mk);
-  for (const lk of T.lakes) rcBuildLake(T, lk, mk);
-  def.sections.forEach((sc, k) => { if (sc.tunnel) rcBuildTunnel(T, k, sc.tunnel, g); });
-  if (T.sky) rcBuildSky(T, mk, g);
+  yield;
+  if (def.banks) yield* rcBuildBanks(T, mk);
+  for (const lk of T.lakes) { rcBuildLake(T, lk, mk); yield; }
+  for (const [k, sc] of def.sections.entries()) if (sc.tunnel) { rcBuildTunnel(T, k, sc.tunnel, g); yield; }
+  if (T.sky) { rcBuildSky(T, mk, g); yield; }
   for (const c in films) mk(films[c], new THREE.MeshLambertMaterial({ color: +c, transparent: true, opacity: RC.splash.film, depthWrite: false, side: THREE.DoubleSide })).receiveShadow = false;
   for (const c in ruts) mk(ruts[c], new THREE.MeshLambertMaterial({ color: +c, side: THREE.DoubleSide }));
+  yield;
   if (skirt.length) mk(skirt, artPaint(new THREE.MeshLambertMaterial({ color: RC.surfaces.sand.col, side: THREE.DoubleSide }), "sand"));
+  yield;
   mk(kerbR, new THREE.MeshLambertMaterial({ color: P.red, side: THREE.DoubleSide }));
+  yield;
   mk(kerbW, new THREE.MeshLambertMaterial({ color: 0xf2f4f7, side: THREE.DoubleSide }));
+  yield;
   mk(wall, new THREE.MeshLambertMaterial({ color: TUNE.palette.white, side: THREE.DoubleSide }));
+  yield;
   if (loopDeck.length) {
     const E = RC.loop.glow;
     mk(loopDeck, new THREE.MeshLambertMaterial({ color: TUNE.palette.slate, emissive: E.deck, side: THREE.DoubleSide }));
@@ -758,11 +796,15 @@ function rcBuildVenue(def) {
     addSolidBox(lx, s0.gy - 1, lz, 0.8, 0.8, s0.gy + legH + 1.3, gan.children[sd < 0 ? 0 : 1], "pillar");
   }
   // ---- grandstands along the outside of the main straight, a podium on the infield
+  yield;
   rcBuildStands();
+  yield;
   if (def.street) { race.standsG.visible = false; race.standsG.userData.raceDay = true; race.standsG.userData.dayOff = true; }   // (and its stands: the landmark cull leaves them off)
   rcBuildPodium();
   if (def.street) race.podiumG.visible = false;            // (its podium too)
+  yield;
   rcBuildFlags();
+  yield;
   // the ground it stands on is claimed, as every road's is: nothing streamed in it
   const claim = [];
   for (let i = 0; i < n; i += 10) claim.push({ x: S[i].x, z: S[i].z });
@@ -833,17 +875,18 @@ function rcBankH(T, q) {
   for (const lk of T.lakes || []) if (q.sec === lk.sec) return lerp(B.h, B.lakeH, smoothstep(0, B.lakeRamp, Math.min(q.s - lk.a, lk.b - q.s)));
   return B.h;
 }
-const rcQuad = (arr, a, b, c, d) => { arr.push(...a, ...b, ...c, ...a, ...c, ...d); };
+const rcQuad = (arr, a, b, c, d) => { arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]); };
 // Snowbanks for barriers: a heap of snow just outside each edge, where the barrier's
 // own solids stand; a red-and-white marker pole on its crest every few metres; and from
 // its foot snow down to the ground, so a deck raised off it (a jump, a hollow) stands on
 // a snow embankment, never on nothing.
-function rcBuildBanks(T, mk) {
+function* rcBuildBanks(T, mk) {
   const S = T.S, n = T.n, B = RC.banks, W = rcW() / 2 + RC.kerbW;
   const bank = [], red = [], white = [];
   const at = (q, a, up) => [q.x + q.lx * a, q.gy + q.ly * a + (up || 0), q.z + q.lz * a];
   const ground = (q, a) => { const x = q.x + q.lx * a, z = q.z + q.lz * a; return [x, terrainEff(x, z) - 0.3, z]; };
   for (let i = 0; i < n; i++) {
+    if (i % RC.boot.deck === 0) yield;
     const a = S[i], b = S[(i + 1) % n];
     const bh = rcBankH(T, a), bhB = rcBankH(T, b);   // (low over the lake: from his seat he sees the ice)
     for (const sd of [-1, 1]) {
@@ -871,7 +914,9 @@ function rcBuildBanks(T, mk) {
     if (sd > 0 && Math.abs(S[i].s - pm) < RC.podium.w * 3) continue;          // (nothing between the podium and its camera)
     pole(at(S[i], sd * (W + 0.4), rcBankH(T, S[i])));
   }
+  yield;
   mk(bank, new THREE.MeshLambertMaterial({ color: RC.surfaces.snow.col, side: THREE.DoubleSide })).name = "rcBanks";
+  yield;
   mk(red, new THREE.MeshLambertMaterial({ color: TUNE.palette.red }));
   mk(white, new THREE.MeshLambertMaterial({ color: TUNE.palette.white }));
 }
@@ -2700,4 +2745,4 @@ function rcWire() {
 for (const id of ["screenRace", "raceHud", "raceBtn", "raceExitBtn", "raceAgainBtn", "raceBackBtn"]) el[id] = document.getElementById(id);
 rcWire();
 // it stands in the world from the start, seen in normal play
-rcBuild();
+bootBuild(rcBuildPieces);

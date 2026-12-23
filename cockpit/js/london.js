@@ -912,41 +912,49 @@ function ldBongUpdate(dt) {
 // ===========================================================================================
 // THE AIRPORT, the city, and the region
 // ===========================================================================================
-function ldBuild() {
+// (v280) In pieces (boot.js), each on London's own stream and into London's own region of the solids: both let go
+// between two pieces, when a city's or a model's file may land.
+function* ldBuild() {
   if (ldn.built) return;
   const before = scene.children.length;
-  ldQuiet(() => {
-    ldn.region = solidRegionOpen("london");
-    ldBigBen(); ldParliament(); ldEye(); ldNelson(); ldPalace(); ldStPauls();
-    ldLondonBridge(); ldTowerBridge(); ldWestminsterBridge(); ldTower(); ldShard(); ldGherkin(); ldPhoneBoxes();
-    ldShips(); ldLighthouse(); ldWhaleBuild();
-    // London's airport: the same runway, terminal, tower and hangars as the other two
-    const n0 = scene.children.length;
-    scRunway(AIRPORTS[ldn.airportIdx]);
-    // its painted marks are instanced, and an instanced mesh is culled by its geometry's sphere --
-    // at the world's origin, so from every race venue they were "in view" (QUEUE: the other two's are too)
-    const ap = AIRPORTS[ldn.airportIdx];
-    for (const o of scene.children.slice(n0)) if (o.isInstancedMesh) { o.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, ap.elev, ap.cz), TUNE.runwayLength / 2 + 40); o.frustumCulled = true; }
-    buildAirport(ldn.airportIdx, { noSpot: true, noPad: true });
-    // the generated city, if the generator has made one (city.js; scripts/city/)
-    // (its anchor, "london", stands whether or not: the survey looks for it to know what is London's own)
-    {
-      const g = new THREE.Group();
-      g.userData.art = "glass"; g.userData.trackSolids = true; g.userData.pending = [];
-      const B = LD.cityBox, ax = (B.x0 + B.x1) / 2, az = (B.z0 + B.z1) / 2;
-      const has = typeof CITY_DATA !== "undefined" && !!CITY_DATA.ldn;
-      if (has) cityRegister("ldn", g, ax, az);
-      addRouteLandmark(g, ax, az, "london");
-      if (has) ldCityLoadWhenAlone();
-    }
-    // (v198) its streets, now that every landmark a street must clear stands
-    ldStreets();
-    // (v199) the river: Tower Bridge's gates and upright leaves (on its street), the tall ship, the boats
-    ldTbBuild(); ldTallShip(); ldRiverBoats();
-    solidRegionClose(ldn.region);
-  });
+  ldn.region = solidRegionOpen("london");
+  solidInto = null;
+  yield* bootHold(() => { solidInto = ldn.region; }, () => { solidInto = null; }, bootQuiet(ldRand, ldBuildPieces()));
+  solidRegionClose(ldn.region);
   ldn.added = scene.children.slice(before);   // everything London stood in the scene (its checks ask)
   ldn.built = true;
+}
+function* ldBuildPieces() {
+  for (const f of [ldBigBen, ldParliament, ldEye, ldNelson, ldPalace, ldStPauls,
+               ldLondonBridge, ldTowerBridge, ldWestminsterBridge, ldTower, ldShard, ldGherkin, ldPhoneBoxes,
+               ldShips, ldLighthouse, ldWhaleBuild]) { f(); yield; }
+  // London's airport: the same runway, terminal, tower and hangars as the other two
+  const n0 = scene.children.length;
+  scRunway(AIRPORTS[ldn.airportIdx]);
+  // its painted marks are instanced, and an instanced mesh is culled by its geometry's sphere --
+  // at the world's origin, so from every race venue they were "in view" (QUEUE: the other two's are too)
+  const ap = AIRPORTS[ldn.airportIdx];
+  for (const o of scene.children.slice(n0)) if (o.isInstancedMesh) { o.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, ap.elev, ap.cz), TUNE.runwayLength / 2 + 40); o.frustumCulled = true; }
+  yield;
+  buildAirport(ldn.airportIdx, { noSpot: true, noPad: true });
+  yield;
+  // the generated city, if the generator has made one (city.js; scripts/city/)
+  // (its anchor, "london", stands whether or not: the survey looks for it to know what is London's own)
+  {
+    const g = new THREE.Group();
+    g.userData.art = "glass"; g.userData.trackSolids = true; g.userData.pending = [];
+    const B = LD.cityBox, ax = (B.x0 + B.x1) / 2, az = (B.z0 + B.z1) / 2;
+    const has = typeof CITY_DATA !== "undefined" && !!CITY_DATA.ldn;
+    if (has) cityRegister("ldn", g, ax, az);
+    addRouteLandmark(g, ax, az, "london");
+    if (has) { cities.ldn.file = fetch(cities.ldn.data.glb).then(r => r.arrayBuffer()); cities.ldn.file.catch(() => {}); ldCityLoadWhenAlone(); }
+  }
+  // (v198) its streets, now that every landmark a street must clear stands
+  yield;
+  yield* ldStreets();
+  yield;
+  // (v199) the river: Tower Bridge's gates and upright leaves (on its street), the tall ship, the boats
+  ldTbBuild(); ldTallShip(); ldRiverBoats();
 }
 
 // London's city loads on London's stream (city.js cityLoad's `rand`), and that stream stands in
@@ -955,7 +963,8 @@ function ldBuild() {
 // game is timed by it, and the harness waits for every city before it runs one.
 function ldCityLoadWhenAlone() {
   const others = () => Object.keys(cities).every(k => k === "ldn" || cities[k].ready || cities[k].failed);
-  if (others() && (art.ready || art.failed)) { cityLoad(cities.ldn, ldRand); return; }
+  // (v280: and once the building is over, whose pieces draw from the page's stream; its file is asked for meanwhile: ldBuildPieces)
+  if (boot.done && others() && (art.ready || art.failed)) { cityLoad(cities.ldn, ldRand); return; }
   setTimeout(ldCityLoadWhenAlone, 50);
 }
 
@@ -997,9 +1006,9 @@ function ldInCity(x, z) { return ldCityW(x, z) > 0.5 && z > LD.cityBox.z0; }
 // Built on London's own stream, after its landmarks (whose solids a street must clear).
 // ===========================================================================================
 const LDD = LD.drive;
-function ldStreets() {
+function* ldStreets() {
   if (typeof stBuildGrid !== "function" || !streets.built || streets.cities.ldn || typeof CITY_DATA === "undefined" || !CITY_DATA.ldn) return;
-  const city = stBuildGrid("ldn");
+  const city = yield* stBuildGrid("ldn");
   for (const r of city.roads) r.lo = -Math.abs(r.lo);
   city.left = true;
   city.noSignals = true;      // no traffic lights in this release: nothing queues, nothing is run, no chase across London
@@ -1009,12 +1018,14 @@ function ldStreets() {
   const tarmac = artPaint(mattMat(TUNE.runwaySurfaceColor), "road");
   const skirt = artPaint(mattMat(LDC.concrete), "concrete");
   const sk = [];
-  ldPave(city, g);
+  yield;
+  yield* ldPave(city, g);
   for (const k in LDD.bridges) ldn.roads[k] = ldBridgeRoad(city, g, tarmac, sk, k);
   ldn.roads.airport = ldAirportRoad(city, g, tarmac, sk);
   if (sk.length) g.add(new THREE.Mesh(ldSkirtGeo(sk), skirt));
-  stBuildPolicy(city);
-  stBuildPaint(city, g);
+  yield* stPolicyPieces(city);
+  yield;
+  yield* stBuildPaint(city, g);
   streets.g.add(g);
   streets.paths = null;
   hwyIndexAdd(ldn.corridor);
@@ -1027,7 +1038,7 @@ function ldStreets() {
 // laid, and a bus drove on the grass. So those streets get a sheet of tarmac their whole width, a
 // few centimetres UNDER the city's own: where that exists it covers this, and this shows only
 // where it does not. One mesh, one draw; only the streets that need it, for the triangles.
-function ldPave(city, g) {
+function* ldPave(city, g) {
   const pos = [], uv = [], idx = [], P = LDD.pave, D = city.data;
   const built = D.blocks.map(b => D.buildings.some(q => q[1] > b[0] && q[1] < b[2] && q[2] > b[1] && q[2] < b[3]));
   const near = (u, v) => Math.abs(u - v) < 0.5;
@@ -1041,7 +1052,7 @@ function ldPave(city, g) {
   ldn.paved = 0;
   for (const r of city.roads) {
     if (r.kind !== "grid" || (side(r, 1) && side(r, -1))) continue;
-    ldn.paved++;
+    if (++ldn.paved % LDD.pave.boot === 0) yield;
     const a = r.pts[0], b = r.pts[r.pts.length - 1], L = r.len, fx = (b.x - a.x) / L, fz = (b.z - a.z) / L;
     const w = r.halfW + P.over, n = Math.max(1, Math.ceil(L / P.step)), cols = P.cols;
     const o0 = pos.length / 3;
@@ -1706,5 +1717,5 @@ function ldCull(dt) {
   if (ldn.tb) { const v = ldn.landmarks.towerBridge.g.visible; for (const a of ldn.tb.arms) a.visible = v; for (const L of ldn.tb.lamps) { L.m.visible = v; L.post.visible = v; } }
 }
 
-ldBuild();
+bootBuild(ldBuild);
 ldGlobeWire();
