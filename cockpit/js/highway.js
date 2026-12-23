@@ -205,7 +205,7 @@ const hwyBores = [];              // one entry per run of tunnel samples
 const hwyBoreIndex = new Map();   // cell -> the bore samples that could reach it
 
 function hwyBoreCell(x, z) {
-  return Math.floor(x / HW.clearCell) * 65536 + Math.floor(z / HW.clearCell);   // (v277: a number, as hwyCell)
+  return Math.floor(x / HW.clearCell) * 65536 + Math.floor(z / HW.clearCell);   // (v280: a number, as hwyCell)
 }
 
 function hwyIndexBores() {
@@ -274,7 +274,7 @@ function hwyClaimCorridor(pts) {
   for (const p of pts) hwyCorridorNodes.push({ x: p.x, z: p.z, ix: false });
 }
 
-// (v277) one number per cell, not a string: the index and its questions are most of what the roads cost at load
+// (v280) one number per cell, not a string: the index and its questions are most of what the roads cost at load
 const hwyCell = (x, z) => Math.floor(x / HW.clearCell) * 65536 + Math.floor(z / HW.clearCell);
 
 // Reach far enough that a query anywhere in a cell finds every node that
@@ -291,7 +291,7 @@ function hwyIndexNode(n) {
   }
 }
 
-// Everything claimed and not indexed yet. (v277) It used to clear the index and lay every node again, at every road,
+// Everything claimed and not indexed yet. (v280) It used to clear the index and lay every node again, at every road,
 // harbour, track and race venue: the same index, built ten times over as the game opened.
 let hwyIndexed = 0;   // hwyCorridorNodes before this one are all in the index
 function hwyIndexCorridor() {
@@ -378,7 +378,7 @@ function hwyStrip(pts, halfL, halfR, yOff, mat, closeEnds) {
   return m;
 }
 
-// (v277: in pieces as the game opens -- boot.js)
+// (v280: in pieces as the game opens -- boot.js)
 function* hwyBuild() {
   if (highway.built) return;
   hwyBuildSpline();

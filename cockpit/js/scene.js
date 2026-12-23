@@ -434,7 +434,7 @@ const waterNormalTex = (() => {
     [2, 1, 0.55, 0.0], [1, 3, 0.40, 1.7], [3, 2, 0.30, 3.1],
     [5, 1, 0.18, 5.2], [1, 5, 0.15, 2.4], [4, 4, 0.12, 0.8],
   ];
-  // each height is asked once and kept (v277): its four neighbours all want it
+  // each height is asked once and kept (v280): its four neighbours all want it
   const field = new Float64Array(N * N);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
@@ -751,7 +751,7 @@ const chunkQueue = [];
 const CHUNKS_PER_FRAME = 2;
 let chunkNeed = new Set();
 
-// (v277) `later`: only say what is needed; chunksPieces builds it (the first ground, as the game opens: main.js)
+// (v280) `later`: only say what is needed; chunksPieces builds it (the first ground, as the game opens: main.js)
 function updateChunks(px, pz, buildAllNow, later) {
   const cs = TUNE.chunkSize;
   const ccx = Math.round(px / cs), ccz = Math.round(pz / cs);

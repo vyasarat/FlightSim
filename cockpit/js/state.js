@@ -392,7 +392,7 @@ function spawnForTakeoff(originIdx, dirIdx) {
   flags.repositioned++;
 }
 
-bootBuild(function* () {       // (v277, boot.js: in pieces)
+bootBuild(function* () {       // (v280, boot.js: in pieces)
   applyVehicle("prop");
   yield;
   spawnForTakeoff(0, 0);

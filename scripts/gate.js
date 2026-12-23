@@ -121,7 +121,7 @@ const MODULES = {
   "eject.js": ["eject_framing_checks", "audit_cars_checks", "audit_flight_checks", "leave_matrix_checks"], "toyfinish.js": ["toyfinish_checks"],
   "toyworld.js": ["toyworld_checks", "audit_race_checks"], "workshop.js": ["workshop_checks", "workshop_play_checks"],
   "marsbase.js": ["robot_checks", "robot_play_checks", "audit_space_checks"], "rover.js": ["robot_play_checks", "audit_space_checks"],
-  "boot.js": ["picker_tap_checks", "hardening_checks"], "main.js": ["picker_tap_checks"],   // (v277) how the game opens
+  "boot.js": ["picker_tap_checks", "hardening_checks"], "main.js": ["picker_tap_checks"],   // (v280) how the game opens
   "input.js": ["picker_tap_checks", "picker_checks", "crane_checks", "sledride_checks", "shuttle_picker_checks", "hardening_checks", "slot_checks", "london_checks", "audit_flight_checks", "audit_harness_checks", "audit_london_checks", "audit_hud_checks"],
   "london.js": ["picker_checks", "audit_london_checks", "london_checks", "shuttle_dock_checks", "london_drive_checks", "london_thames_checks", "london_race_checks", "city_checks", "slot_checks", "solidity_checks", "frame_budget_checks", "dadmissions_checks", "sea_checks"],
   // the world's shape and what stands on it: v197 moved them and only the full harness saw the
@@ -575,7 +575,7 @@ fs.readdirSync(path.join(ROOT, "scripts")).filter(n => n.endsWith(".js")).forEac
     } else if (!tags.includes("js/" + f)) fail("wiring", `cockpit/js/${f} has no <script> tag in cockpit/index.html -- it never loads`);
     if (!held.has("js/" + f)) fail("wiring", `cockpit/js/${f} is not in ASSETS in cockpit/sw.js -- the game breaks offline`);
   }
-  // (v277) a game file runs from boot.js, in the tags' order, so its tag says type="lp/boot": without it the parser runs
+  // (v280) a game file runs from boot.js, in the tags' order, so its tag says type="lp/boot": without it the parser runs
   // it at once, before everything it reads
   const BOOTS = ["js/nozoom.js", "js/boot.js"];
   for (const m of html.matchAll(/<script\s+src="(js\/[^"]+)"([^>]*)>/g)) if (!BOOTS.includes(m[1]) && !/type="lp\/boot"/.test(m[2])) fail("wiring", `index.html's tag for ${m[1]} does not say type="lp/boot" -- it would run before the files it needs (cockpit/js/boot.js)`);

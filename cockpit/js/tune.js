@@ -24,7 +24,7 @@ const TUNE = {
   chunkSize: 320,
   chunkSegments: 24,
   chunkRadius: 5,
-  chunkBoot: 3,                  // (v277, boot.js) how many of the first ground's chunks are built in one piece as the game opens
+  chunkBoot: 3,                  // (v280, boot.js) how many of the first ground's chunks are built in one piece as the game opens
 
   fogNear: 950,                  // art sprint: the city 1.2 km off reads through it
   fogFar: 1560,                  // the terrain edge is >= 1600 m out (chunkRadius 5 x 320)
@@ -522,7 +522,7 @@ const TUNE = {
 
   // ---- The city streets (js/streets.js): both block cities, driveable.
   city: {
-    boot: { blocks: 12, nodes: 12, kerbs: 6, policy: 4 },   // (v277, boot.js) how much of a city's streets is laid in one piece as the game opens
+    boot: { blocks: 12, nodes: 12, kerbs: 6, policy: 4 },   // (v280, boot.js) how much of a city's streets is laid in one piece as the game opens
     hashCell: 64,                // the street lookup's bucket
     wideHalf: 10,                // a street this half-wide has two lanes and parking
     laneWide: 3.75, laneNarrow: 3.5,   // lane centres from the centreline: wide / narrow street
@@ -3723,7 +3723,7 @@ const TUNE = {
   // further than slopPx between down and up was a scroll, not a choice (the early script, which runs before this file
   // has loaded, carries the same number until it has); answerMs is the most a tap may wait for the card to react
   // (picker_tap_checks: pointerdown to the card's change on the screen)
-  // (v277) taskMs: the longest the page may be busy in one go between the picker's first paint and the game taking a tap
+  // (v280) taskMs: the longest the page may be busy in one go between the picker's first paint and the game taking a tap
   // (picker_tap_checks PT5, at an iPad-like CPU); warm: how many things of the world main.js warmPieces looks at in one
   // piece when none of them needs a new program
   pickerTap: { slopPx: 12, answerMs: 100, taskMs: 100, warm: 20 },
@@ -3763,7 +3763,7 @@ const TUNE = {
     cart: { halfW: 1.15, halfH: 1.1, halfL: 4.9, zOff: -3.4 },
   },
   race: {
-    // (v277, boot.js) how much of a venue is built in one piece as the game opens: samples laid, samples decked, rows of snow, meshes boxed, triangles cut
+    // (v280, boot.js) how much of a venue is built in one piece as the game opens: samples laid, samples decked, rows of snow, meshes boxed, triangles cut
     boot: { lay: 120, deck: 80, snowRows: 3, cull: 60, tris: 8000 },
     site: { x: 1050, z: -3150, heading: 180 },   // (surveyed: flat to 4 m, 500 m off the motorway, nothing near) the start line's middle; heading as the game's (forward = -sin, -cos): the main straight (v173: raced south, along +z; it ran north)
     width: 26, kerbW: 1.8, kerbStep: 4, wallH: 1.1,

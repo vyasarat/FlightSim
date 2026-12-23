@@ -359,7 +359,7 @@ function artUpdate() {
 
 // Slice an N x N atlas image into one texture array. Image rows run top-down;
 // texture v runs bottom-up. Calls back with (data, per-slot mean [r, g, b]).
-// (v277) one slot a piece (boot.js bootSpread)
+// (v280) one slot a piece (boot.js bootSpread)
 function* artSlice(img, T, N) {
   const A = T * N;
   const c = document.createElement("canvas"); c.width = c.height = A;
@@ -392,7 +392,7 @@ function* artSlice(img, T, N) {
   return { tex, data, means };
 }
 
-// (v277) As a bitmap: a browser decodes that off the page's own thread, where an <img> drawn to a canvas is decoded on
+// (v280) As a bitmap: a browser decodes that off the page's own thread, where an <img> drawn to a canvas is decoded on
 // it, in one go. A browser that cannot has the <img> as before.
 function artFetch(src, done) {
   const land = (pic) => bootSpread(done(pic), e => { art.failed = true; console.warn("art: atlas failed", src, e); });

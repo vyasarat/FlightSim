@@ -1,5 +1,5 @@
 "use strict";
-// WORKING RULES -- THE GAME IS BUILT IN SMALL PIECES (v277, the parent, 2026-12-23: "the race tracks, London and the
+// WORKING RULES -- THE GAME IS BUILT IN SMALL PIECES (v280, the parent, 2026-12-23: "the race tracks, London and the
 // streets are all built in one go as the game opens, so an early tap waits ... He should be able to open the game and
 // tap straight away, every time.").
 //
@@ -75,7 +75,7 @@ function bootGlb(loader, file, done, failed) {
   }), undefined, failed);
 }
 
-// THE PAGE'S `load` STILL MEANS "THE GAME IS WHOLE" (v277). The parser no longer runs the files, so by itself `load`
+// THE PAGE'S `load` STILL MEANS "THE GAME IS WHOLE" (v280). The parser no longer runs the files, so by itself `load`
 // would come between two pieces, with half a game: the service worker would start fetching all of it again beside the
 // build (input.js), and everything that opens the page and waits for `load` (the harness) would read a half-built world.
 // An empty frame whose document is left open holds it, and closing that document lets it go.

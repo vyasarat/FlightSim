@@ -711,7 +711,7 @@ renderer.domElement.addEventListener("webglcontextlost", (e) => {
 });
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
-  // (v277: `load` is held by boot.js until the game is whole, so the worker's own fetching never competes with the
+  // (v280: `load` is held by boot.js until the game is whole, so the worker's own fetching never competes with the
   // build; were it already past, it is asked for now, never missed)
   const swRegister = () => { navigator.serviceWorker.register("sw.js").catch(() => {}); };
   if (document.readyState === "complete") swRegister(); else window.addEventListener("load", swRegister);

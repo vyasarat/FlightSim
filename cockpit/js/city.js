@@ -27,13 +27,13 @@
 // takes `visible` from collision.js and zeroes or restores its instance.
 // ---------------------------------------------------------------------------
 const CITY = { nearDist: 650, lodDist: 1000, sink: 0.8, groundLift: 0.3, sidewalkLift: 0.45, reassign: 0.3,
-               bootTypes: 8, bootBuildings: 40, bootGround: 2500, bootFoot: 60 };   // (v277) how much of a city is put together in one piece as its file lands
+               bootTypes: 8, bootBuildings: 40, bootGround: 2500, bootFoot: 60 };   // (v280) how much of a city is put together in one piece as its file lands
 const cities = {};
 
 // The height of the ground as the chunks DRAW it: the same lattice and the same
 // diagonal as buildChunk's PlaneGeometry (scene.js), so a street laid on it
 // follows every facet instead of cutting under the convex ones.
-// (v277) While the world is being built the lattice's heights are remembered: every kerb, stripe and paving stone of
+// (v280) While the world is being built the lattice's heights are remembered: every kerb, stripe and paving stone of
 // three cities asks for the same few thousand, over and over. Only from when the ground is final (streets.js: after the
 // motorway has cut its tunnel) to when the game starts (main.js), so it can never answer for ground that has changed.
 let terLatticeMemo = null;
@@ -113,7 +113,7 @@ function cityCrown(T) {
   return out;
 }
 
-// (v277) The ground under the two cities' buildings, asked in pieces before landmarks.js registers them in one go (boot.js):
+// (v280) The ground under the two cities' buildings, asked in pieces before landmarks.js registers them in one go (boot.js):
 // the lattice's heights are in this map by then, and the registering only reads them.
 const cityFootings = new Map();
 function cityCorners(T, b, ask) {
@@ -227,7 +227,7 @@ function cityAssign(c) {
   c.camX = p.x; c.camZ = p.z;
 }
 
-// (v277) In pieces (boot.js bootSpread): `c.ready` is its last word, and nothing reads the city before that.
+// (v280) In pieces (boot.js bootSpread): `c.ready` is its last word, and nothing reads the city before that.
 function* cityBuildMeshes(c, gltf) {
   const byName = {};
   gltf.scene.traverse(o => { if (o.isMesh) byName[o.name] = o; });

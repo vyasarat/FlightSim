@@ -242,7 +242,7 @@ function tkAt(seg, s) {
 // Built in order; a segment starts where its `from` ends (a fork's branches both
 // start where the fork's stem ends, and the segment after a fork starts where
 // its SAFE branch ends -- the stunt is laid to end in the same place).
-// (v277: in pieces as the game opens -- boot.js)
+// (v280: in pieces as the game opens -- boot.js)
 function* tkBuild() {
   if (trk.built) return;
   const site = TK.site, g0 = Math.max(terrainEff(site.x, site.z), TUNE.waterLevel);

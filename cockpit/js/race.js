@@ -365,7 +365,7 @@ function rcOnMain(T, sc, x, z, pad) {
 }
 
 // ---- the venue ------------------------------------------------------------------------
-// (v277) In pieces as the game opens (boot.js), all of them on the kit's stream; asked for before that is over, at once.
+// (v280) In pieces as the game opens (boot.js), all of them on the kit's stream; asked for before that is over, at once.
 function rcBuild() { if (!race.built) bootNow(rcBuildPieces()); }
 function* rcBuildPieces() {
   if (race.built) return;
@@ -497,7 +497,7 @@ function* rcCullPrep() {
         seen.add(m);
         found.push(m);
       });
-      // (v277: boxed a few at a time)
+      // (v280: boxed a few at a time)
       for (const m of found) { if (race.cull.length % RC.boot.cull === 0) yield; race.cull.push({ m, box: new THREE.Box3().setFromObject(m) }); }
     }
   }

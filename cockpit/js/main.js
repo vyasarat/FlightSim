@@ -283,10 +283,10 @@ function lpRestoreChoice() {
   el.screenDest.classList.add("hiddenS");
   el.screenMission.classList.add("hiddenS");   // (v238, A2) never the mission screen on a relaunch, known key or not
 }
-// (v277) THE GAME'S LAST PIECES (boot.js): his last choice, the ground and the scenery round it, a few milliseconds at a
+// (v280) THE GAME'S LAST PIECES (boot.js): his last choice, the ground and the scenery round it, a few milliseconds at a
 // time -- then `window.__lp`, the first frame and the tap that has been waiting. Nothing asks for the game before this
 // is over: `window.__lp.state` is how everyone, the harness too, knows it stands.
-// (v277) The graphics chip's programs for what stands in the world, made before the first frame, one a piece: the first
+// (v280) The graphics chip's programs for what stands in the world, made before the first frame, one a piece: the first
 // frame made all of its own in one go, and a tap on it waited. Nothing is drawn and nothing is random here. The lights
 // are the scene's, so each is the very program the frame will ask for (the engine keeps them by what is in them).
 function* warmPieces() {
@@ -464,7 +464,7 @@ window.__lp = {
 }
 
 let last = 0;
-let frameFirst = true;      // (v277) the first frame is moved in one turn and drawn in the next: both are long, and a tap may land between
+let frameFirst = true;      // (v280) the first frame is moved in one turn and drawn in the next: both are long, and a tap may land between
 function frame(now) {
   let dt = (now - last) / 1000;
   last = now;

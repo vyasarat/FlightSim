@@ -177,7 +177,7 @@ function stPointAt(r, s, dir, off, out) {
   return out;
 }
 
-// Every solid a street of this city must clear, in the registry's order: once a city, not once a street (v277: the walk
+// Every solid a street of this city must clear, in the registry's order: once a city, not once a street (v280: the walk
 // of the whole registry for each of London's edges was a fifth of all the building at load).
 function stGridSolids(D, half) {
   let X0 = Infinity, Z0 = Infinity, X1 = -Infinity, Z1 = -Infinity;
@@ -2687,7 +2687,7 @@ function stUpdateParked(city, dt) {
 // BUILD, once, at load -- after the highway (the off-ramps leave it) and the
 // cities' layout (citydata.js), before the car (which asks all of this).
 // ---------------------------------------------------------------------------
-// (v277: a few milliseconds of it at a time, TUNE.city.boot -- boot.js)
+// (v280: a few milliseconds of it at a time, TUNE.city.boot -- boot.js)
 function* stBuild() {
   terLatticeMemo = new Map();     // (city.js: the ground is final from here)
   if (streets.built || typeof highway === "undefined" || !highway.built) return;

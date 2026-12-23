@@ -912,7 +912,7 @@ function ldBongUpdate(dt) {
 // ===========================================================================================
 // THE AIRPORT, the city, and the region
 // ===========================================================================================
-// (v277) In pieces (boot.js), each on London's own stream and into London's own region of the solids: both let go
+// (v280) In pieces (boot.js), each on London's own stream and into London's own region of the solids: both let go
 // between two pieces, when a city's or a model's file may land.
 function* ldBuild() {
   if (ldn.built) return;
@@ -963,7 +963,7 @@ function* ldBuildPieces() {
 // game is timed by it, and the harness waits for every city before it runs one.
 function ldCityLoadWhenAlone() {
   const others = () => Object.keys(cities).every(k => k === "ldn" || cities[k].ready || cities[k].failed);
-  // (v277: and once the building is over, whose pieces draw from the page's stream; its file is asked for meanwhile: ldBuildPieces)
+  // (v280: and once the building is over, whose pieces draw from the page's stream; its file is asked for meanwhile: ldBuildPieces)
   if (boot.done && others() && (art.ready || art.failed)) { cityLoad(cities.ldn, ldRand); return; }
   setTimeout(ldCityLoadWhenAlone, 50);
 }

@@ -76,4 +76,4 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 - v259: he notices the sea without being asked the first time he takes a boat out (points at the wake or the foam, or
   says the water is "moving"); he does not ask where the white puffs went; nothing about steering the boat changes.
 - v266: New York is at dusk. He says something about the lights or the sunset without being asked the first time he flies or drives there; he stops at a red and goes on a green in New York as he did by day; he does not ask why it got dark, and nothing bangs that did not before.
-- v277: he opens the game and taps his vehicle at once, one tap, and never taps the same card twice waiting for it.
+- v280: he opens the game and taps his vehicle at once, one tap, and never taps the same card twice waiting for it.

@@ -87,7 +87,7 @@ function hbRoadY(x) {
 }
 
 // ---------------------------------------------------------------------------
-// (v277: in pieces as the game opens -- boot.js)
+// (v280: in pieces as the game opens -- boot.js)
 function* hbBuild() {
   if (harbor.built) return;
   const C = TUNE.palette, W = TUNE.waterLevel;

@@ -17,7 +17,7 @@
 
 const MODELS = TUNE.models;
 const modelStore = {};        // key -> prepared prototype Object3D
-const MODEL_PIECE = 9000;     // (v277) indices of a body looked at in one piece as its wheels are cut free
+const MODEL_PIECE = 9000;     // (v280) indices of a body looked at in one piece as its wheels are cut free
 const modelState = {};        // key -> "loading" | "ready" | "failed"
 
 function modelPrototype(key) { return modelStore[key] || null; }
@@ -40,7 +40,7 @@ function modelPrototype(key) { return modelStore[key] || null; }
 // disagree, and the caller then falls back rather than picking one -- a wrong
 // answer here points an aeroplane backwards down a runway.
 // ---------------------------------------------------------------------------
-// (v277) in pieces, a sort a piece (boot.js bootSpread)
+// (v280) in pieces, a sort a piece (boot.js bootSpread)
 function* modelAircraftAxis(scene) {
   const pts = [];
   const v = new THREE.Vector3();
@@ -116,7 +116,7 @@ function* modelAircraftAxis(scene) {
   return best;
 }
 
-// (v277) in pieces (boot.js bootSpread): nothing sees the body before its last one
+// (v280) in pieces (boot.js bootSpread): nothing sees the body before its last one
 function* modelPrepare(key, scene) {
   const cfg = MODELS[key];
   const g = new THREE.Group();
@@ -260,7 +260,7 @@ function* modelPrepare(key, scene) {
 // than the tyre that defined it. That is what keeps the arch above the wheel and
 // the well behind it on the body: a straddling triangle is left alone, so no
 // hole can open up in the bodywork.
-function* modelSplitWheels(g) {          // (v277) in pieces, `each` a few thousand triangles at a time
+function* modelSplitWheels(g) {          // (v280) in pieces, `each` a few thousand triangles at a time
   const meshes = [];
   g.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.attributes.position) meshes.push(o); });
   if (!meshes.length) return;

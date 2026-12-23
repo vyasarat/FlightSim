@@ -14,7 +14,7 @@
 //        vehicle is the one chosen)
 //   PT3  warm (the files local and quick): as PT1 and PT2
 //   PT4  cold: card A tapped, then card B while the game is still loading: B starts, not A (the newest tap wins)
-//   PT5  cold and warm (v277, "he should be able to open the game and tap straight away, every time"): from the picker's
+//   PT5  cold and warm (v280, "he should be able to open the game and tap straight away, every time"): from the picker's
 //        first paint to the game taking a tap, the page is never busy in one go for longer than TUNE.pickerTap.taskMs --
 //        a tap cannot land behind a build, whenever he makes it (boot.js: the game is built in small pieces)
 //   PT6  the pieces left nothing out: once the game takes a tap every race venue, the three cities' streets, London, the

@@ -373,7 +373,7 @@ function ldShape(x, z, h) {
 // level inside its ellipse and eased back to the mountain round it, so the ice lies
 // flat IN the ground rather than on a bank over it. Shaped here so the track laid over
 // it, the scenery and every reader of the ground agree. Dry: it is ice, not water.
-// (v277: the beds listed once -- every question about the ground asks this)
+// (v280: the beds listed once -- every question about the ground asks this)
 const RC_LAKE_BEDS = TUNE.race.tracks.map(t => t.lakeBed).filter(Boolean).map(B => ({ B, R: Math.max(B.a, B.b) + B.blend * 3,
   fx: -Math.sin(B.heading * DEG), fz: -Math.cos(B.heading * DEG), E: 1 + B.blend / Math.min(B.a, B.b) }));
 const RC_RAIL_BEDS = TUNE.race.tracks.map(t => t.rail).filter(Boolean);

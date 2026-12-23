@@ -280,7 +280,7 @@ function suspensionBridge(cableColor, len, towerH, deckY, deckW, roadway) {
 }
 
 (function buildRouteLandmarks() {
-  terLatticeMemo = cityFootings;    // (v277, city.js: asked in pieces before this file; dropped after the two cities: the tunnel is not cut yet)
+  terLatticeMemo = cityFootings;    // (v280, city.js: asked in pieces before this file; dropped after the two cities: the tunnel is not cut yet)
   const RS = ROUTE_SCALE();
   const half = ROUTE_HALF();
 
