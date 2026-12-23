@@ -46,7 +46,7 @@ const rsq = {
   flare: null, hoops: null, log: [], dim: "",
 };
 const RSQ_NONE = [];
-const rsqV = new THREE.Vector3(), rsqW = new THREE.Vector3(), rsqM4 = new THREE.Matrix4();
+const rsqV = new THREE.Vector3(), rsqW = new THREE.Vector3(), rsqU = new THREE.Vector3(), rsqM4 = new THREE.Matrix4();
 function rsqRegister(def) { RSQ_DEFS.push(def); return def; }
 function rsqDefNow() { const k = typeof vehKind === "function" ? vehKind() : null; return RSQ_DEFS.find(d => d.kind === k) || null; }
 // the rescue voice.js tells: from its call to its end
@@ -361,7 +361,7 @@ function rsqLead(m) {
   const h = leg && rsq.hoops ? rsq.hoops.list[w.i] : null; let lead = false;
   if (h && t) {
     const R = rsqRect(), P = w.pts[w.i], O = RSQ.hoop; rsqV.set(P.x, P.y, P.z).project(camera); const x = (rsqV.x + 1) / 2 * innerWidth, y = (1 - rsqV.y) / 2 * innerHeight, front = rsqV.z < 1;
-    const d = Math.hypot(P.x - camera.position.x, P.y - camera.position.y, P.z - camera.position.z), rad = (O.r * 1.08 + O.tube) * rsqPxM(d);
+    const d = Math.max(1, rsqW.set(P.x, P.y, P.z).sub(camera.position).dot(camera.getWorldDirection(rsqU))), rad = (O.r * 1.08 + O.tube) * rsqPxM(d);
     lead = !sent && !(front && x - rad >= R.x0 && x + rad <= R.x1 && y - rad >= R.y0 && y + rad <= R.y1);
     if (rsqLd.w !== P) { rsqLd.w = P; rsqLd.u = 0; }
     rsqLd.u = lead ? 1 : sent ? Math.max(0, rsqLd.u - 1 / (L.ease * 60)) : 0;   // (it eases only once he has sent himself: until then it is in his ring or in its place)
