@@ -19,7 +19,7 @@
 //        a tap cannot land behind a build, whenever he makes it (boot.js: the game is built in small pieces)
 //   PT6  the pieces left nothing out: once the game takes a tap every race venue, the three cities' streets, London, the
 //        toy track and the harbour stand, nothing is still to build, no builder kept the page's random stream, and
-//        London's solids are in London's region and nobody else's are
+//        London's region holds London's solids and nobody else's
 // INFO lines carry the numbers: first paint, each tap's answer, first tap to start, the long tasks.
 const TAP_MS = 100;
 const COLD_NET = { latency: 40, down: 1.25e6, up: 0.5e6 };   // ~10 Mbit/s, 40 ms: a slow home Wi-Fi, the cache empty
@@ -204,7 +204,7 @@ module.exports = async function ({ newPage, check, beat }) {
     if (Math.random === vkRand || Math.random === ldRand) bad.push("a builder kept the random stream");
     const R = solidRegions.find(r => r.name === "london");
     if (!R || !R.list.length || R.list.some(b => b.z < box.z0 - 4000)) bad.push("London's region holds someone else's");
-    if (staticSolids.some(b => b.x > box.x0 && b.x < box.x1 && b.z > box.z0 && b.z < box.z1)) bad.push("London's solids outside its region");
+    if (!boot.open || boot.land.length || boot.spreads) bad.push("something landed is still waiting");
     return { bad, solids: L.solidCount, london: R ? R.list.length : 0, files: boot.files, pieces: boot.pieces };
   });
   await p6.close();

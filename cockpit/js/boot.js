@@ -17,11 +17,14 @@
 // - What a builder holds while it runs -- its own random stream, the solids region it registers into -- is let go at
 //   every `yield` and taken up again after it (bootQuiet, bootHold): a model or a city may land between two pieces,
 //   and must never draw from, or register into, a builder's own.
-// - What lands by itself while he waits (a city's file, the atlas) is taken in pieces too: bootSpread.
+// - What lands by itself (a city's file, a body's, the atlas) WAITS ITS TURN while the world is being built (bootLand,
+//   bootGlb): main.js takes in all that has come once the world stands and before the first frame (bootLandings), so what
+//   it draws from the page's random stream comes after the world's, however quick the network was. What comes later is
+//   taken as it comes. Either way in pieces: bootSpread.
 // - No clock: a piece is what is between two yields, however long the machine takes over it.
 // - Anything asked for early (never by the game itself, which starts when all of it stands) can be finished at once:
 //   bootNow(steps) runs a builder to its end.
-const boot = { q: [], started: false, done: false, files: 0, pieces: 0 };
+const boot = { q: [], started: false, done: false, files: 0, pieces: 0, land: [], open: false, spreads: 0 };
 
 function bootBuild(steps) { boot.q.push(steps()); }
 function bootNow(it) { for (;;) { const r = it.next(); if (r.done) return r.value; } }
@@ -45,13 +48,31 @@ function bootQuiet(rand, it) {
 // Something that lands by itself -- a city's file, the atlas -- and is big: a piece a task, beside whatever else is being
 // built, and after the game has started too. `failed`: what to do if it throws.
 function bootSpread(it, failed) {
+  boot.spreads++;
   const ch = new MessageChannel();
   ch.port1.onmessage = () => {
     let over = true;
     try { over = !!it.next().done; } catch (err) { failed(err); }
-    if (over) ch.port1.close(); else ch.port2.postMessage(0);
+    if (over) { boot.spreads--; ch.port1.close(); } else ch.port2.postMessage(0);
   };
   ch.port2.postMessage(0);
+}
+
+function bootLand(take) { if (boot.open) take(); else boot.land.push(take); }
+function* bootLandings() {
+  while (boot.land.length) {
+    boot.land.shift()();
+    do yield; while (boot.spreads);          // (one at a time)
+  }
+  boot.open = true;
+}
+// a .glb: its bytes fetched at once, taken apart in its turn
+function bootGlb(loader, file, done, failed) {
+  const f = new THREE.FileLoader();
+  f.setResponseType("arraybuffer");
+  f.load(file, buf => bootLand(() => {
+    try { loader.parse(buf, THREE.LoaderUtils.extractUrlBase(file), done, failed); } catch (e) { failed(e); }
+  }), undefined, failed);
 }
 
 // THE PAGE'S `load` STILL MEANS "THE GAME IS WHOLE" (v277). The parser no longer runs the files, so by itself `load`
@@ -96,6 +117,7 @@ function bootStart() {
       next();
       return;
     }
+    if (i >= files.length && !boot.open) { boot.q.push(bootLandings()); next(); return; }     // (main.js has; unless it threw)
     if (i >= files.length) { boot.done = true; ch.port1.close(); bootLetLoad(letGo); return; }
     const src = files[i++];
     const run = again => {

@@ -325,7 +325,7 @@ function cityLoad(c, rand) {
   if (typeof THREE.GLTFLoader !== "function") { c.failed = true; return; }
   const loader = new THREE.GLTFLoader();
   if (!rand) {
-    loader.load(c.data.glb, (gltf) => bootSpread(cityBuildMeshes(c, gltf), cityFailed(c)), undefined, () => { c.failed = true; });
+    bootGlb(loader, c.data.glb, (gltf) => bootSpread(cityBuildMeshes(c, gltf), cityFailed(c)), () => { c.failed = true; });
     return;
   }
   (c.file || fetch(c.data.glb).then(r => r.arrayBuffer())).then(buf => {
@@ -346,7 +346,7 @@ function cityLoadAll() {
   const loader = new THREE.GLTFLoader();
   for (const k in cities) {
     const c = cities[k];
-    loader.load(c.data.glb, (gltf) => bootSpread(cityBuildMeshes(c, gltf), cityFailed(c)), undefined, () => { c.failed = true; });
+    bootGlb(loader, c.data.glb, (gltf) => bootSpread(cityBuildMeshes(c, gltf), cityFailed(c)), () => { c.failed = true; });
   }
 }
 

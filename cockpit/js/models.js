@@ -17,6 +17,7 @@
 
 const MODELS = TUNE.models;
 const modelStore = {};        // key -> prepared prototype Object3D
+const MODEL_PIECE = 9000;     // (v277) indices of a body looked at in one piece as its wheels are cut free
 const modelState = {};        // key -> "loading" | "ready" | "failed"
 
 function modelPrototype(key) { return modelStore[key] || null; }
@@ -237,7 +238,7 @@ function* modelPrepare(key, scene) {
   for (const geo of smooth) { yield; geo.computeVertexNormals(); }
   yield;
   // 5. wheels: only the car has them, and only if they can be found
-  if (vp.car) { try { modelSplitWheels(g); } catch (e) { console.warn("models: wheel split failed", e && e.message); } }
+  if (vp.car) { try { yield* modelSplitWheels(g); } catch (e) { console.warn("models: wheel split failed", e && e.message); } }
   yield;
   if (cfg.burner) { try { modelBuildBurner(g); } catch (e) { console.warn("models: burner failed", e && e.message); } }
   g.userData.imported = key;
@@ -259,7 +260,7 @@ function* modelPrepare(key, scene) {
 // than the tyre that defined it. That is what keeps the arch above the wheel and
 // the well behind it on the body: a straddling triangle is left alone, so no
 // hole can open up in the bodywork.
-function modelSplitWheels(g) {
+function* modelSplitWheels(g) {          // (v277) in pieces, `each` a few thousand triangles at a time
   const meshes = [];
   g.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.attributes.position) meshes.push(o); });
   if (!meshes.length) return;
@@ -269,10 +270,11 @@ function modelSplitWheels(g) {
 
   // triangles of a mesh, in g space
   const tri = new THREE.Vector3(), va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
-  function each(m, fn) {
+  function* each(m, fn) {
     const pos = m.geometry.attributes.position, idx = m.geometry.index, M = mtx.get(m);
     const n = idx ? idx.count : pos.count;
     for (let t = 0; t < n; t += 3) {
+      if (t % MODEL_PIECE === 0) yield;
       const ia = idx ? idx.getX(t) : t, ib = idx ? idx.getX(t + 1) : t + 1, ic = idx ? idx.getX(t + 2) : t + 2;
       va.fromBufferAttribute(pos, ia).applyMatrix4(M);
       vb.fromBufferAttribute(pos, ib).applyMatrix4(M);
@@ -298,7 +300,7 @@ function modelSplitWheels(g) {
   for (const m of meshes) {
     const mat = Array.isArray(m.material) ? m.material[0] : m.material;
     if (!mat || mat.name !== "tyre") continue;
-    each(m, (t, ia, ib, ic, a, b, c) => {
+    yield* each(m, (t, ia, ib, ic, a, b, c) => {
       tri.copy(a).add(b).add(c).multiplyScalar(1 / 3);
       corners[(tri.x < mid.x ? "-" : "+") + (tri.z < mid.z ? "-" : "+")].push([a.clone(), b.clone(), c.clone()]);
     });
@@ -335,7 +337,7 @@ function modelSplitWheels(g) {
     const M = mtx.get(m), N = new THREE.Matrix3().getNormalMatrix(M);
     const keep = [];
     let moved = 0;
-    each(m, (t, ia, ib, ic, a, b, c) => {
+    yield* each(m, (t, ia, ib, ic, a, b, c) => {
       const w = wheelOf(a, b, c);
       if (!w) { keep.push(ia, ib, ic); return; }
       moved++;
@@ -353,6 +355,7 @@ function modelSplitWheels(g) {
     geo.computeBoundingSphere();
   }
 
+  yield;
   // 4. hang them off the root, named so a clone can find them again
   const order = wheels.slice().sort((a, b) => a.centre.z - b.centre.z);   // nose is -Z, so front first
   for (const [i, w] of order.entries()) {
@@ -606,10 +609,10 @@ function modelLoad(key) {
   {
     const cfg = MODELS[key];
     modelState[key] = "loading";
-    loader.load(cfg.file, (gltf) => bootSpread(modelLand(key, gltf.scene), (e) => {
+    bootGlb(loader, cfg.file, (gltf) => bootSpread(modelLand(key, gltf.scene), (e) => {
       if (modelState[key] !== "ready") modelState[key] = "failed";
       console.warn("models: could not prepare", key, e && e.message);
-    }), undefined, (err) => {
+    }), (err) => {
       modelState[key] = "failed";
       console.warn("models: could not load", cfg.file, err && err.message);
     });

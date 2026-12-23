@@ -399,11 +399,11 @@ function artFetch(src, done) {
   const asImage = () => {
     const img = new Image();
     img.onerror = () => { art.failed = true; };
-    img.onload = () => land(img);
+    img.onload = () => bootLand(() => land(img));
     img.src = src;
   };
   if (typeof createImageBitmap !== "function" || typeof fetch !== "function") { asImage(); return; }
-  fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(land, asImage);
+  fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(pic => bootLand(() => land(pic)), asImage);
 }
 
 // Called once from the end of scene.js, when the renderer and the sea exist.

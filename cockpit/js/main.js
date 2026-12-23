@@ -319,6 +319,7 @@ bootBuild(function* () {
   for (const c of clouds) respawnCloud(c, state.x, state.z, 0, -1, false);
   terLatticeMemo = null;       // (city.js: from here on the ground is asked, never remembered)
   yield;
+  yield* bootLandings();
   yield* warmPieces();
   grabWakeLock();
   lpExpose();
