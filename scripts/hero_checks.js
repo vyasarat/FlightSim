@@ -24,7 +24,7 @@
 // ---------------------------------------------------------------------------
 const { fastSkip } = require("./harness_tiers.js");
 module.exports = async function heroChecks({ newPage, check, beat }) {
-  const J = x => JSON.stringify(x), fast = fastSkip("hero_checks", "the held finger's three minutes each way and the four-minute scribbles (40 s and a minute here)");
+  const J = x => JSON.stringify(x), fast = fastSkip("hero_checks", "the held finger's three minutes each way and the four-minute scribbles (40 s and a minute here)", "long flights: nightly; every way is still flown and scribbled per change");
   const HELD = fast ? 40 : 180, SCRIB = fast ? 60 : 240;
   const helpers = () => {
     const L = window.__lp, he = L.he, state = L.state, H = window.__heH = {};
@@ -146,12 +146,15 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
         H.run(3 + (k * 1.7) % 6, () => [((k * 0.37) % 1.6) - 0.8, 0]);
         const s0 = L.flags.heroStreet || 0, u = H.run(60, () => null, { stopStood: 3 });
         if ((L.flags.heroStreet || 0) > s0) street++;
-        out.push({ mode: u.mode, street: u.street, parked: u.parked, bang: u.bang, in: u.inside, slow: +u.worstSlow.toFixed(1), y: Math.round(he.y), btn: H.buttons().includes("vehBtn"), out: Math.round(u.out), bad: u.bad.slice(0, 3) });
+        // what is DRAWN between him and the camera (the roofs' boxes and tanks are in no registry): a ray at his head, his chest, his legs
+        const ny = Object.values(cities).find(c => c.data === CITY_DATA.ny), ray = new THREE.Raycaster(), c0 = L.camera.position; let hid = 0;
+        for (const dy of [1.2, 0.3, -0.7]) { const v = new THREE.Vector3(he.x, he.y + dy, he.z).sub(c0), d = v.length(); ray.set(c0, v.normalize()); ray.far = d - 0.5; if (ray.intersectObjects(ny.near).length) hid++; }
+        out.push({ mode: u.mode, street: u.street, parked: u.parked, bang: u.bang, in: u.inside, slow: +u.worstSlow.toFixed(1), y: Math.round(he.y), hid, ready: ny.ready, btn: H.buttons().includes("vehBtn"), out: Math.round(u.out), bad: u.bad.slice(0, 3) });
       }
       return { out, street };
     });
-    const bad = r.out.filter(x => !(x.mode === "stand" && !x.street && x.parked && x.btn && !x.bang && !x.in && x.out < 25));
-    check("hero K5: no finger -- within a minute he stands on a roof or a ledge, unhurt, the way to the picker up (14 times from different swings), some of them by way of his feet on the pavement and a hop back up", !bad.length && r.street >= 2, J({ street: r.street, bad }));
+    const bad = r.out.filter(x => !(x.mode === "stand" && !x.street && x.parked && x.btn && x.ready && x.hid < 2 && !x.bang && !x.in && x.out < 25));
+    check("hero K5: no finger -- within a minute he stands on a roof or a ledge, unhurt, in plain sight (nothing drawn before him), the way to the picker up (14 times from different swings), some of them by way of his feet on the pavement and a hop back up", !bad.length && r.street >= 2, J({ street: r.street, bad }));
   }
   for (const [seed, gap] of [[11, 0.5], [23, 1.5], [37, 4], [51, 9]]) {
     const r = await page.evaluate(([s, g, n]) => { const H = window.__heH; H.start(); H.fresh(); return H.run(n, H.scribble(s, g)); }, [seed, gap, SCRIB]);

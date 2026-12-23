@@ -119,11 +119,40 @@ function heClearTo(ax, ay, az, bx, by, bz, r) {
   }
   return 1;
 }
-// nothing behind him on this perch, where the camera looks from (asked once, when first wanted)
+// nothing on this perch, nor behind him there where the camera looks from (asked once, when first wanted)
 function heOpen(p) {
   const C = HE.cam;
-  if (p.open === undefined) p.open = !!p.street || heClearTo(p.x, p.y + 0.6, p.z, p.x - p.nx * C.back, p.y + 0.6 + C.up, p.z - p.nz * C.back, C.clear) >= 1;
-  return p.open;
+  if (p.open !== undefined) return p.open;
+  if (p.street) return (p.open = true);
+  const ex = p.x - p.nx * C.back, ey = p.y + 0.6 + C.up, ez = p.z - p.nz * C.back;
+  if (heClearTo(p.x, p.y + 0.6, p.z, ex, ey, ez, C.clear) < 1) return (p.open = false);
+  const seen = heRoofClear(p, ex, ey, ez);
+  if (seen === null) return true;                 // (the buildings are not drawn yet: asked again)
+  return (p.open = seen);
+}
+// The roofs' own things -- boxes, pipes, tanks -- are in the drawn building and not in the registry (city.js): so the
+// building's drawn shape is asked, triangle by triangle, for anything over the roof where he stands or on the way to the camera
+function heRoofClear(p, ex, ey, ez) {
+  const c = cities.ny;
+  if (!c || !c.ready) return null;
+  const D = c.data, roof = p.y - HE.height / 2, v = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < D.buildings.length; i++) {
+    const b = D.buildings[i], t = D.types[b[0]].tiers[0], R = Math.max(t[2], t[3]) + 1;
+    if (Math.abs(p.x - b[1]) > R || Math.abs(p.z - b[2]) > R) continue;
+    const g = c.near[c.lookKind ? c.lookKind[i] : b[0]].geometry, P = g.attributes.position.array, I = g.index && g.index.array, n = I ? I.length : P.length / 3;
+    const co = Math.cos(b[3] * Math.PI / 2), si = Math.sin(b[3] * Math.PI / 2), top = roof + 0.4 - c.base[i];
+    for (let k = 0; k < n; k += 3) {
+      let hi = -1e9;
+      for (let q = 0; q < 3; q++) { const a = (I ? I[k + q] : k + q) * 3; v[q * 3] = P[a] * co + P[a + 2] * si + b[1]; v[q * 3 + 1] = P[a + 1]; v[q * 3 + 2] = -P[a] * si + P[a + 2] * co + b[2]; if (P[a + 1] > hi) hi = P[a + 1]; }
+      if (hi < top) continue;
+      const x0 = Math.min(v[0], v[3], v[6]), x1 = Math.max(v[0], v[3], v[6]), z0 = Math.min(v[2], v[5], v[8]), z1 = Math.max(v[2], v[5], v[8]), y1 = hi + c.base[i], y0 = Math.min(v[1], v[4], v[7]) + c.base[i];
+      for (let u = 0; u <= 1; u += 0.1) {   // (his whole height at his end, a camera's width at the other)
+        const x = p.x + (ex - p.x) * u, y = p.y + (ey - p.y) * u, z = p.z + (ez - p.z) * u, w = 0.8, h = u < 0.35 ? 1.1 : 0.7;
+        if (x + w > x0 && x - w < x1 && z + w > z0 && z - w < z1 && y + h > y0 && y - h < y1) return false;
+      }
+    }
+  }
+  return true;
 }
 // where he can stand: the edges of every flat top with nothing standing on it there -- roofs, and the ledges of the
 // stepped towers -- facing out over the street; and the corners of the pavements
@@ -293,19 +322,25 @@ function heLegTo(list, R) {
     if (d > R || d < 9 || dy > P.up || dy < -P.down) continue;
     if (p === he.perch) continue;
     const ahead = (dx * hx + dz * hz) / d;
-    near.push({ p, d, c: Math.abs(d - 55) * 0.6 + (1 - ahead) * 45 + Math.max(0, dy - 25) * 0.8 + (heOpen(p) ? 0 : 25) });
+    near.push({ p, d, c: Math.abs(d - 55) * 0.6 + (1 - ahead) * 45 + Math.max(0, dy - 25) * 0.8 });
   }
   near.sort((a, b) => a.c - b.c);
+  // the nearest he can reach through clear air and be seen on; with none of those, one he can reach
+  let second = null;
   for (let i = 0; i < Math.min(P.tries, near.length); i++) {
     const { p, d } = near[i];
+    if (second && !heOpen(p)) continue;
     for (const k of [1, 1.45]) {
       const D = Math.hypot(d, p.y - he.y), T = clamp(D / P.speed, P.tMin, P.tMax) * k;
       const ux = (p.x - he.x) / d, uz = (p.z - he.z) / d;
       const l = { p0: [he.x, he.y, he.z], v0: [he.vx, he.vy, he.vz], p1: [p.x, p.y, p.z], v1: [ux * 6, p.street ? -5 : -8, uz * 6], T, t: 0, to: p };
-      if (heLegClear(l)) return l;
+      if (!heLegClear(l)) continue;
+      if (heOpen(p)) return l;
+      second = second || l;
+      break;
     }
   }
-  return null;
+  return second;
 }
 // near the street with no finger: the next place to stand. True if he is on his way
 function heHome() {
@@ -517,7 +552,7 @@ function heMeet() {
   he.x += h.nx * (h.d + 0.02); he.y += Math.max(0, h.ny) * (h.d + 0.02); he.z += h.nz * (h.d + 0.02);
   if (h.ny > 0.7) {
     const p = !he.held && { x: he.x, y: h.b.y1 + HE.height / 2, z: he.z, nx: -Math.sin(he.psi), nz: -Math.cos(he.psi) };
-    if (p && h.b.hw > 2.5 && h.b.hd > 2.5 && !heBlocked(p.x, h.b.y1 + 1.9, p.z, 1.6)) { hePutOn(p); return; }
+    if (p && h.b.hw > 2.5 && h.b.hd > 2.5 && !heBlocked(p.x, h.b.y1 + 1.9, p.z, 1.6) && heOpen(p)) { hePutOn(p); return; }
     he.phi = HE.leap.deg * DEG; he.s = HE.leap.speed; heMode("fly"); heLetGo(); flags.heroHops = (flags.heroHops || 0) + 1; thunk();
     return;
   }
