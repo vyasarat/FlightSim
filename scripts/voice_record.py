@@ -17,7 +17,7 @@ text_to_speech and voices_read permissions.
       (v255) `picker` is the picker's: every vehicle card's name, every place and destination (cockpit/audio/voice/picker/).
       (v269) `tower` is the planes' tower, in its own voice (Matilda, ACT_VOICES), to cockpit/audio/voice/tower/.
 """
-import json, os, sys, urllib.request, urllib.error
+import json, os, subprocess, sys, urllib.request, urllib.error
 
 API = "https://api.elevenlabs.io/v1"
 OPENING = ("Hello, pilot! This is Mission Control. Today we're taking a new satellite up to space. "
@@ -70,7 +70,16 @@ def tts(voice_id, text, out):
 # The chosen voice (the parent, 2026-12-12: "number 2, Brian"), used for every line of every act.
 VOICE = ("Brian", "nPczCjzI2devNBz1zQrb")
 # (v269) an act recorded in another voice: the planes' tower is Matilda (the parent, QUEUE.md 1b); every other is Brian
-ACT_VOICES = {"tower": ("Matilda", "XrExE9yKIg1WjnnlVkGX")}
+ACT_VOICES = {"tower": ("Matilda", "XrExE9yKIg1WjnnlVkGX"), "hero": ("Jessica", "cgSgspJ2msm6clMCkdW9")}
+# (v276) an act raised in pitch on this Mac (ffmpeg), as a cartoon's boy is: Captain Kite's whoops
+ACT_PITCH = {"hero": 1.17}
+
+
+def raise_pitch(path, k):
+    tmp = path + ".tmp.mp3"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-af",
+                    f"asetrate=44100*{k},aresample=44100,atempo={1 / k:.4f}", "-b:a", "64k", "-ac", "1", tmp], check=True)
+    os.replace(tmp, path)
 
 # The satellite act's APPROVED script (VOICE.md, with the parent's three changes). Ids are the file names.
 SAT = [("open", OPENING)] + [(f"step{i + 1}", t) for i, t in enumerate([
@@ -123,6 +132,8 @@ def record_act(name, lines):
     total = 0
     for lid, text in lines:
         n = tts(vid, text, os.path.join(out_dir, f"{lid}.mp3"))
+        if name in ACT_PITCH:
+            raise_pitch(os.path.join(out_dir, f"{lid}.mp3"), ACT_PITCH[name])
         total += n
         print(f"{lid}: {n // 1024} KB")
     print(f"{len(lines)} lines, {total // 1024} KB, voice {voice[0]}, in {out_dir}")

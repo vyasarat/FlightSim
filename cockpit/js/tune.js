@@ -812,7 +812,7 @@ const TUNE = {
     grassMid: 0x67a34e, grassHigh: 0xa8a06b, sand: 0xd9c27e,
     rust:     0xb5522e, warning: 0xffd23e, gold:     0xd4a72c,
     fire:     0xff7a1a, flame:  0xffb43a, red:       0xe0483e,
-    green:    0x36c46a, cyan:   0x5ff1ff, blue:      0x2b4fb0, sea: 0x2f74b8,
+    green:    0x36c46a, teal: 0x20a39e, cyan:   0x5ff1ff, blue:      0x2b4fb0, sea: 0x2f74b8,
   },
 
   // ---- The sea (js/scene.js). One quad, and a scrolling normal map doing all
@@ -1422,8 +1422,8 @@ const TUNE = {
   // (landMax*) says what counts as arriving and everything else is a crash.
   // The car's and the boat's crawls are their old crash speeds, unchanged.
   solid: {
-    r:     { plane: 3, heli: 3, rocket: 3, car: 3, cybertruck: 3, corvette: 3, boat: 4.5, yacht: 17, rover: 2.2, drone: 1.6, astro: 1, monster: 5.5, sled: 5, crane: 12, dad: 4, race: 3, shuttle: 9 },
-    crawl: { plane: 12, heli: 12, rocket: -1, car: 18, cybertruck: 18, corvette: 18, boat: 20, yacht: 6, rover: 6, drone: 7, astro: 99, monster: 99, sled: 99, crane: 99, dad: -1, race: 99, shuttle: -1 },   // the monster never bangs at any speed
+    r:     { plane: 3, heli: 3, rocket: 3, car: 3, cybertruck: 3, corvette: 3, boat: 4.5, yacht: 17, rover: 2.2, drone: 1.6, astro: 1, hero: 1.5, monster: 5.5, sled: 5, crane: 12, dad: 4, race: 3, shuttle: 9 },
+    crawl: { plane: 12, heli: 12, rocket: -1, car: 18, cybertruck: 18, corvette: 18, boat: 20, yacht: 6, rover: 6, drone: 7, astro: 99, hero: 99, monster: 99, sled: 99, crane: 99, dad: -1, race: 99, shuttle: -1 },   // the monster never bangs at any speed
     // v235: the space shuttle (shuttle.js): the orbiter's fuselage, and like the rocket it never crawls -- its
     // climb is a path that meets nothing, hands-off or not (shuttle_checks), and anything else is a bang and a
     // free fresh stack on the pad.
@@ -2621,6 +2621,56 @@ const TUNE = {
     traffic: { clear: 320, slip: 25, climb: 30, apart: 40, lift: 6, aside: 0.4 },
   },
 
+  // ---- (v276) CAPTAIN KITE, THE SWINGING HERO (js/hero.js). Metres, seconds, degrees where it says Deg. He swings
+  // between New York's towers on a line; the whole of how it feels is `swing` and `cam`.
+  hero: {
+    height: 3.1,                 // how tall he is drawn (a shade over life: he must read from the chase camera)
+    // his colours, by their names in TUNE.palette, in this one place (his card reads them too). His name: VOICE.md
+    suit: { body: "fire", limbs: "teal", line: "warning", glass: "cyan" },
+    // his whoops: at a bottom at least this fast or a big letting-go, one in `gap` seconds at most, `odds` of the time
+    voice: { fast: 38, gap: 9, odds: 0.75, seed: 90417, late: 0.25 },
+    spawn: { near: [-150, 4130], face: [-1, 0], yMin: 60, yMax: 125 },   // the first perch: a roof or ledge this high, the nearest to here that looks this way (over the city)
+    // the city as he reads it: a height map built once from the solids registry (solids.js), so a whole swing can be
+    // tried ahead of time. `clear`: how far off a wall every planned swing stays; `body`: his own size against a wall
+    grid: { margin: 90, cell: 4, clear: 3.4, body: 1.5, over: 3.0, bucket: 24, pad: 8 },
+    edge: { inset: 50, near: 60, far: 0.05 },   // he is turned back into the city this far inside its edge
+    swing: {
+      g: 23, gFly: 21,           // the pull on the line, and off it
+      hang: 0.55, hangV: 9,      // at the top of a flight the pull eases to this share, under this rise or fall (the float)
+      bottom: 42, bottomUp: 46,  // the speed through the bottom of a swing (m/s), and with his finger high
+      L: 62, Lmin: 24, Lmax: 95, reel: 5,   // the line's length: the swing starts as the fall fits this; how fast it is taken in
+      inDeg: 16,                 // never before he is falling at least this steeply
+      outDeg: 46, outUpDeg: 58,  // he lets go of the top this steep (finger high: steeper)
+      pump: 1.6, pumpMax: 26, drain: 5, slow: 16,    // what keeps every swing as big as the last; never slower than this on the line
+      fly: 23, flyRate: 0.8,     // the forward speed a flight settles to
+      turnGain: 2.4, turnMaxDeg: 72, turnLag: 4,   // how he comes round to where the finger points
+      low: 15, mid: 21, high: 80, // the bottom of the swing over the street: finger low, level, high
+      fallMax: 34,
+    },
+    glide: { sink: 9, speed: 21, rate: 1.4 },      // no finger: down gently on his scarf
+    finger: { gain: 1.25, deadX: 0.1, upFrom: 0.2, upTo: 0.8, downFrom: -0.3, downTo: -0.8, wantEase: 0.5 },
+    // the way ahead, tried `every` frames: headings off the finger's (Deg) and heights over the wanted one, each flown
+    // `ahead` seconds in steps of `dt`; what a turn, a climb, a wall and the city's edge cost
+    plan: { every: 5, ahead: 4.4, dt: 0.1, turns: [0, 8, 16, 26, 38, 52, 70, 95, 125, 180], lifts: [0, 16, 38, 70],
+            turnCost: 2, liftCost: 0.03, hit: 60, keep: 0.12, sure: 2.4, late: 0.8, wrong: 3 },
+    // hands off: from this far over the street a line takes him up to a roof or a ledge
+    perch: { from: 32, wait: 1.4, reach: 170, up: 60, down: 70, speed: 25, tMin: 1.5, tMax: 4.6, tries: 60, inset: 1.6, room: 1.7, kerb: 1.5,
+             minH: 12, streetEvery: 3, streetStay: 0.9, streetReach: 90 },
+    leap: { deg: 52, speed: 25, crouch: 0.16 },    // off a perch
+    zip: { up: 30, over: 9 },                      // straight up a line, out of anywhere
+    wall: { up: 19, along: 0.5, leapDeg: 48,   // against a wall: he runs up it, and leaps off its top
+            off: 0.35, down: -0.5, out: 48, after: 0.12, into: 0.6 },   // against a wall: he runs up it, and leaps off its top
+    line: { r: 0.17, shoot: 0.16, back: 0.22, segs: 18, reach: 270, pad: 0.75, ups: [9, 3, -15, -40, -120],   // (`ups`: the spot is this far over him; with nothing that high, less)
+            edge: 1.7, far: 110, farCost: 1.5, ahead: 22, star: 4.2, inset: 4.5, pop: 0.28 },   // its dark edge; a building further off than `far` costs; the arc's middle this much further on; the splat where it sticks: how big, how far in from the wall's edges, how long it pops
+    lean: { line: 0.7, arc: 0.5, max: 62, side: 0.6, sideMax: 34 },   // his body along the line, and with the arc (Deg),
+    cam: { back: 6.6, up: 1.5, upLow: -0.5, upStand: 2.4, upRate: 2.2, minBack: 4.0, overT: 0.3, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.12, leadUp: 0.03, lookUp: 1.7, lookMax: 24,
+           catch: 5.5, catchSide: 1.6, catchRate: 2.6,   // while he comes down on a line the picture leans to where it is stuck
+           lean: 0.16, leanMax: 11, leanRate: 3.2, elev: [0, 14, 28, 46, 68, 84], elevRate: 3.5, trail: 0.045, in: 14, out: 1.6, clear: 0.9 },
+    wind: { from: 12, full: 46, gain: 0.55 },      // the rush of air, by his speed
+    streaks: { n: 26, from: 30, full: 46, op: 0.3, len: 0.055, rIn: 5, rOut: 15, ahead: 46 },
+    scarf: { n: 10, seg: 0.36, w: 0.3, drag: 7, g: 7, flutter: 0.35, side: 0.8, lift: 0.1, carry: 0.85, swap: 1.6 },
+  },
+
   // v144: THE ROCKET SLED HE RIDES (sledride.js): the set-piece's own sled
   // (TUNE.rocketSled), run for him from the start tower by his go. Its rail, its
   // speed, its smash and its chutes are all the set-piece's numbers; these are
@@ -3006,7 +3056,11 @@ const TUNE = {
     // hoops: `leg` m apart, got within `got` m, `touch` px to touch; `coast` m he drifts on toward the next; `agl` m over the ground and `clear` m off anything solid
     hoop: { leg: 235, got: 46, touch: 72, coast: 130, r: 12, tube: 1.5, max: 8, color: 0xffd23e, next: 0xf2f4f7, agl: 24, clear: 6, look: 15 },
     glide: { v: 44, t: [0.8, 2.6], far: 170 },   // the last bit on to a spot: m/s, s (least, most); farther than `far` m it is flown first
+    floor: { sink: 3, lift: 14 },            // m under the hold the down button stops at; m/s he is lifted to it from lower
     hold: 2.5, offR: 14,                     // the hold on the spot: its pull (1/s); m off it and he has left
+    // the lead: a hoop or a spot not in the clear (js/rescuekit.js rsqLead): px kept round the clear part; the hoop's radius inside the ring, px;
+    // an arrow once the ring is moved over `off` px, its half length px, swaying `nudge` px; m out it is drawn; s to ease to its place
+    lead: { pad: 10, hoop: 60, off: 45, arrow: 26, nudge: 5, rate: 5, at: 60, ease: 0.5, edge: 0xf2f4f7 },
     farK: 2.2, tapPx: 22, tapT: 0.6, farT: 3.5,   // two quick taps this far (ring radii) from the ring fly him off
     payHold: 6,                              // s of the last scene a stray touch does not fly him out of
     cam: { t: 0.7, pad: 30 },                // the shot eased in and out (s); px kept round it
@@ -3683,6 +3737,8 @@ const TUNE = {
     corvette:         { cruiseSpeed: 46, turnRateDeg: 34, pitchLimitDeg: 10, bankLimitDeg: 8, accel: 11, capped: true, size: 1.0, hasGear: false, car: true, corvette: true },  // v159: drives AS the car; its body and its booster (corvette.js, TUNE.corvette) are its own
     monster:          { cruiseSpeed: 24, turnRateDeg: 70, pitchLimitDeg: 40, bankLimitDeg: 8, accel: 9, capped: true, size: 1.0, hasGear: false, monster: true },  // its own model and rules: TUNE.monster
     sled:             { cruiseSpeed: 120, turnRateDeg: 0, pitchLimitDeg: 0, bankLimitDeg: 0, accel: 40, capped: true, size: 1.0, hasGear: false, sledRide: true },  // v144: the set-piece's rail and run (sledride.js, TUNE.sledRide)
+    // (v276) Captain Kite, the swinging hero (hero.js, TUNE.hero): its own rules; cruiseSpeed is what the camera's width reads
+    hero:             { cruiseSpeed: 42, turnRateDeg: 72, pitchLimitDeg: 60, bankLimitDeg: 0, accel: 20, capped: true, size: 1.0, hasGear: false, hero: true },
     crane:            { cruiseSpeed: 1, turnRateDeg: 34, pitchLimitDeg: 0, bankLimitDeg: 0, accel: 0, capped: true, size: 1.0, hasGear: false, crane: true },  // v145: parked for good; its own rules (crane.js, TUNE.crane); cruiseSpeed is nominal, it never moves
     speedboat:        { cruiseSpeed: 42, turnRateDeg: 46, pitchLimitDeg: 12, bankLimitDeg: 18, accel: 16, capped: true, size: 1.0, hasGear: false, boat: true },  // its own model: TUNE.boat
     // Stage 2. Shelved from TUNE alone, so the card exists and does not render,
@@ -4610,6 +4666,7 @@ const TUNE = {
     corvette:         ["#e0483e", "#1f2328"],   // v159: torch red and black trim; no badge, no wordmark
     monster:          ["#2b6fd1", "#ffd23e"],   // the set-piece truck's blue and yellow
     sled:             ["#e0483e", "#ffd23e"],   // the set-piece sled's red and yellow
+    hero:             ["#ff7a1a", "#20a39e"],   // (v276) Captain Kite's orange and teal
     crane:            ["#ffd23e", "#1f2328"],   // the crane's yellow and its ball's black
     rocket:           ["#b8bec9", "#d71920"],
     starship:         ["#c9ced6", "#1f2328"],

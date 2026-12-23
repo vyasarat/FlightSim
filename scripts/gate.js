@@ -89,6 +89,7 @@ const MODULES = {
   "solids.js": ["solidity_checks", "corner_cam_checks"], "collision.js": ["solidity_checks"],
   "track.js": ["track_checks", "race_checks"], "race.js": ["audit_race_checks", "race_checks", "london_race_checks", "race_track_checks", "race_item_checks", "frame_budget_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "raceitems.js": ["race_item_checks", "race_checks", "race_track_checks", "slot_checks"], "raceevents.js": ["race_event_checks", "race_track_checks", "race_item_checks", "solidity_checks", "frame_budget_checks"], "launchsite.js": ["launchsite_checks", "payoff_size_checks", "heavy_checks"], "heavy.js": ["heavy_checks", "launchsite_checks"], "shuttle.js": ["touch_reach_checks", "shuttle_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_home_checks", "shuttle_noisy_checks", "shuttle_round2_checks", "shuttle_field_checks", "shuttle_apron_checks", "launchsite_checks", "heavy_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks", "leave_matrix_checks"], "rocketsled.js": ["rocketsled_checks", "payoff_size_checks", "sledride_checks"], "sledride.js": ["sledride_checks", "rocketsled_checks", "slot_checks", "solidity_checks"], "crane.js": ["crane_checks", "slot_checks", "solidity_checks", "vehicle_contract_checks", "state_semantics_checks"], "dadmode.js": ["audit_hud_checks", "dadmode_checks", "dadmissions_checks", "slot_checks", "vehicle_contract_checks", "state_semantics_checks"], "valley.js": ["dadmode_checks", "solidity_checks"], "dadair.js": ["dadmissions_checks"], "dad_dam.js": ["dadmissions_checks"], "fireworksbarge.js": ["fireworksbarge_checks", "payoff_size_checks"], "titan.js": ["titan_checks", "leave_matrix_checks", "event_pool_checks", "solidity_checks", "frame_budget_checks"], "monstertruck.js": ["monstertruck_checks", "payoff_size_checks", "monster_checks"], "monster.js": ["monster_checks", "solidity_checks", "slot_checks", "corner_cam_checks"],
   "boat.js": ["boat_rescue_checks", "boat_checks", "sea_checks", "london_thames_checks"], "harbor.js": ["boat_checks", "lock_checks", "sea_checks", "audit_hud_checks"],
+  "hero.js": ["hero_checks", "leave_matrix_checks", "vehicle_contract_checks", "slot_checks"],   // (v276) Captain Kite
   "lock.js": ["lock_checks"], "yacht.js": ["yacht_checks"], "seaevents.js": ["sea_checks"],
   "heli.js": ["heli_rescue_checks", "heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks", "touch_reach_checks"], "speed.js": ["speed_horn_checks"],
@@ -115,7 +116,7 @@ const MODULES = {
   "eventpool.js": ["event_pool_checks", "shuttle_picker_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
   // (v261) crane_checks and sledride_checks: each picks its vehicle through the picker (the menu, its card, a place card)
   // and relaunches onto it -- v253's place screen left both stale for a day, seen only by the nightly
-  "vehicles.js": ["picker_checks", "crane_checks", "sledride_checks", "vehicle_contract_checks", "state_semantics_checks", "solidity_checks", "cybertruck_checks", "corvette_checks", "leave_matrix_checks"],
+  "vehicles.js": ["picker_checks", "crane_checks", "hero_checks", "sledride_checks", "vehicle_contract_checks", "state_semantics_checks", "solidity_checks", "cybertruck_checks", "corvette_checks", "leave_matrix_checks"],
   "state.js": ["state_semantics_checks", "vehicle_contract_checks", "audit_hud_checks", "audit_cars_checks", "leave_matrix_checks"], "setpieces.js": ["audit_hud_checks"],
   "vehicle.js": ["aircraft_orientation_checks", "cybertruck_checks", "corvette_checks", "audit_flight_checks"], "models.js": ["aircraft_orientation_checks", "cybertruck_checks", "corvette_checks"],   // (v250) audit_flight: the chase camera (applyCamera) framing the plane above the dials on the runway; the other three are nightly-only
   "eject.js": ["eject_framing_checks", "audit_cars_checks", "audit_flight_checks", "leave_matrix_checks"], "toyfinish.js": ["toyfinish_checks"],
@@ -205,6 +206,7 @@ const TUNE_MODULES = {
   shuttle: { add: ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks"] },   // (v236) TUNE.shuttle.mission and .traffic
   sledRide: {},
   crane: {},
+  hero: { add: ["hero_checks"] },   // (v276) Captain Kite's swing
   monster: { add: ["corner_cam_checks"] },
   monsterTruck: { add: ["launchsite_checks"] },
   lock: {},

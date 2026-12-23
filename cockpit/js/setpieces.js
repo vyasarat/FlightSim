@@ -1153,5 +1153,4 @@ function updateSetpiecesLate(dt) {
   carrierLate(dt);
   if (typeof yachtLate === "function") yachtLate(dt);
   marsLate(dt);
-  if (typeof rsqLate === "function") rsqLate();
 }

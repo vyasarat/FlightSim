@@ -122,6 +122,9 @@ module.exports = async function slotChecks({ newPage, check, viewports }) {
         // never got there: the scene fails, rather than passing on the aiming buttons
         if (!L.crTowers().some(t => t.i === 2 && t.phiDeg > 20)) out.push({ name: "crane mid-domino", bad: ["the domino was never reached (phase " + L.cr.phase + ")"] });
       });
+      // v276: Captain Kite -- on his ledge, and mid-swing
+      at("Captain Kite standing", () => { L.api.setThrottle(false); L.api.clearStick(); L.api.setVehicle("hero"); L.api.spawnAt(0, 0); });
+      at("Captain Kite swinging", () => { L.api.setVehicle("hero"); L.api.spawnAt(0, 0); for (let i = 0; i < 240; i++) { L.api.setTouch(0, 0); L.update(1 / 60); } });
       at("monster truck driving", () => { L.api.setVehicle("monster"); L.api.spawnAt(0, 0); L.api.setStick(0, 0); for (let i = 0; i < 60; i++) L.update(1 / 60); });
       at("car honking", () => {
         L.api.setVehicle("car"); L.api.placeOnRunway();

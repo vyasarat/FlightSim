@@ -8,6 +8,8 @@
 //   HR6  a bang at every step: the climber is on the ledge or aboard, and the rescue goes on to its end
 //   HR7  every other way out (the house, the picker, another vehicle) at three steps: nothing left
 //   HR8  the places: mountain and pad clear of every solid, on dry land; the mountain is a floor, met at full speed
+//   HR12 the help never ends the rescue it is flying; the down button never sets him on the climber
+//   HR11 the ring and the hoop he must tap, as drawn: clear of every control whichever way he looks, chase and seat
 //   HR10 never forced on him at the toy blocks
 //   HR9  from the seat, and the seat given back; a wild finger for two minutes never bangs or sticks it
 const { fakeTouchInstall } = require("./noisy_drive.js");
@@ -69,6 +71,7 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
         const rd = H.ready(), last = key === "land" && k.phase === "pay";
         idle = rd || S.touching || last || m.call ? 0 : idle + 1 / 60; if (idle > o.wait) { o.wait = idle; o.waitAt = key; }
         if (rd && n % 6 === 0) { const B = boxes(); for (const t of rd) { const r = Math.min(48, mkTR(t)); if (t.x - r < 0 || t.y - r < 0 || t.x + r > innerWidth || t.y + r > innerHeight) o.bad.push([key, "off", Math.round(t.x), Math.round(t.y)]); for (const b of B) { const d = Math.hypot(Math.max(b.x0 - t.x, 0, t.x - b.x1), Math.max(b.y0 - t.y, 0, t.y - b.y1)); if (d < r) o.bad.push([key, b.id, Math.round(d)]); } } }
+        if (rd && !S.touching && n % 3 === 0) o.bad.push(...H.clear());
         if (n % 30 === 0) { const s = [...document.querySelectorAll("#mkStrip, #mkLayer, #mkGhost")].map(e => e.textContent.trim()).join(""); if (s) o.text.push(s.slice(0, 40)); }
       };
       H.play({ react: 1.3 }); H.onFrame = null;
@@ -80,7 +83,38 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
     tick(); console.log(`HR2 ${at} ` + JSON.stringify(p));
     check(`HR2 (${at}) a whole competent rescue by real touches: the ten steps in order, the climber home, no bang, nothing left once he flies off`, JSON.stringify(p.steps) === JSON.stringify(STEPS) && p.done >= 1 && p.end.what === "end:done" && !p.bangs && !p.left.length && !p.solid, p);
     check(`HR2 (${at}) brisk: about two minutes at the most (${p.total} s), no wait over 4 s (${p.wait} s, ${p.waitAt}), no pull over 5 s (${p.hold} s)`, p.total < 150 && p.wait <= 4 && p.hold <= 5, { total: p.total, wait: p.wait, waitAt: p.waitAt, hold: p.hold });
-    check(`HR3 (${at}) every ring he must touch is on the screen and clear of every button, every step; zero text`, !p.bad.length && !p.text.length, { bad: p.bad, text: p.text });
+    check(`HR3 (${at}) every ring and hoop he must touch, as drawn, is whole on the screen and clear of every button, the strip and the dials, every step; zero text`, !p.bad.length && !p.text.length, { bad: p.bad, text: p.text });
+    }
+    // ---- HR12: the help never flies him into its own end; the down button never sets him on the climber
+    if (land && want(12)) {
+    const h = await page.evaluate(() => [0, 1, 2].map(ap => { const H = __HR, S = __lp.state; H.start(ap); const s = hr.sites[ap]; let d = 0;   // joined from as far as a call comes
+      for (const a of [0, 1.57, 3.14, 4.71]) { S.x = s.x + Math.cos(a) * (TUNE.rescue.heli.call[1] - 30); S.z = s.z + Math.sin(a) * (TUNE.rescue.heli.call[1] - 30); if (!solidQuery(S.x, heliGround(S.x, S.z) + 60, S.z, 30, vehSolidClass(), heliGround(S.x, S.z))) break; }
+      S.y = heliGround(S.x, S.z) + 60; S.phase = "AIRBORNE"; heliHover(); H.step(10); rsqForce("climber"); if (!rsq.m) return { ap, none: true }; d = Math.round(rsq.m.d0); rsqJoin(rsq.m); const t0 = S.gameT; while (rsq.m && S.gameT - t0 < 1500) H.step(1); return { ap, d, end: rsq.log.slice(-1)[0].what, t: Math.round(S.gameT - t0), bangs: H.bangs }; }));
+    tick(); console.log("HR12 " + JSON.stringify(h));
+    check("HR12 joined from the farthest a call comes and left alone: the help flies him all the way, it never ends quietly under it", h.every(q => q.d > 1300 && q.end === "end:done" && !q.bangs), h);
+    const f = await page.evaluate(() => ["door", "clip", "up"].map(key => { const H = __HR, S = __lp.state; H.start(1); rsqForce("climber"); H.act({ react: 0.1 }); const got = H.to(key), s = rsq.m.site; const r = el.heliDownBtn.getBoundingClientRect(), bt = H.bangs; let low = 99;
+      H.down(r.left + r.width / 2, r.top + r.height / 2); for (let i = 0; i < 480; i++) { H.step(1); low = Math.min(low, S.y - TUNE.gearHeight - s.top); } const pressed = heli.vertical < 0; H.up(); H.step(60);
+      const still = !!rsq.m && rsq.m.on; heli.vertical = 1; H.step(150); heli.vertical = 0; const up = !rsq.m || !rsq.m.on; const p = hrStation(rsq.m || { site: s, k: { rows: HR_ROWS, i: 2 } }); return { key, got, pressed, low: +low.toFixed(1), still, up, phase: S.phase, bangs: H.bangs - bt }; }));
+    tick(); console.log("HR12 " + JSON.stringify(f));
+    check("HR12 the down button held for eight seconds over the climber stops well above them, at three steps; the up button still takes him away", f.every(q => q.got && q.pressed && q.low > 6 && q.still && q.up && q.phase === "AIRBORNE" && !q.bangs), f);
+    }
+    // ---- HR11: the call and every leg, whichever way he is looking: toward it, side on, away; from the chase and from the seat
+    if (want(11)) {
+    const c = await page.evaluate(() => { const H = __HR, S = __lp.state, out = [];
+      for (const ap of [0, 1, 2]) for (const chase of [true, false]) for (const turn of [0, 90, 180, 270]) {
+        H.start(ap, chase); heliHover(); H.step(30); if (!rsqForce("climber")) { out.push({ ap, chase, turn, bad: ["no call"] }); continue; }
+        const bad = [], look = (n) => { for (let i = 0; i < n; i++) { H.step(1); if (i > 1) bad.push(...H.clear()); } }, face = (p) => { S.heading = Math.atan2(-(p.x - S.x), -(p.z - S.z)) + turn * Math.PI / 180; heli.facing = null; heliHover(); };
+        let seen = 0; face(rsq.m.site); look(100); if (H.ready()) seen++;
+        for (const key of ["fly", "home"]) {   // every hoop of both ways, met from that side
+          if (key === "home") { while (rsq.m && rsq.m.k.rows[rsq.m.k.i].key !== "home") { rsqJoin(rsq.m); mkStageTo(rsq.m, rsq.m.k, 9); H.step(2); } }
+          const m = rsq.m; if (!m) break;
+          for (let g = 0; rsq.m === m && H.row() === key && m.way && g < 12; g++) { const p = m.way.pts[m.way.i]; if (!p) { H.step(1); continue; } face(p); look(50); if (H.ready()) seen++; hrPut(p.x, p.y, p.z, S.heading); H.step(12); }
+        }
+        if (rsq.m && H.row() === "land") { face(rsq.m.site.pad); look(50); if (H.ready()) seen++; }
+        out.push({ ap, chase, turn, seen, n: bad.length, bad: [...new Set(bad.map(q => q.join(" ")))].slice(0, 6) }); rsqEnd("left");
+      } return out; });
+    tick(); console.log(`HR11 ${at} ` + JSON.stringify(c));
+    check(`HR11 (${at}) looking toward it, side on or away, in the chase and from the seat, at each city: at the call, every hoop of both ways and the pad, the ring and the hoop as drawn are whole and clear of every control, and one moved from its place points the way`, c.every(q => q.seen > 3 && !q.bad.length), c.filter(q => !(q.seen > 3 && !q.bad.length)));
     }
     // ---- HR4: hands off
     if (want(4)) {

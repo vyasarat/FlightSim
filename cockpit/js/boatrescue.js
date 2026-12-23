@@ -336,7 +336,7 @@ function breShot(m) {
 
 rsqRegister({
   key: "ship", kind: "boat", rows: BR_ROWS, build: breBuild, world: breWorld, hide: breHide, frame: breFrame, station: breStation, shot: breShot,
-  dragDrives: true, got: BRQ.got,
+  dragDrives: true, got: BRQ.got, dim: ["fastBtn", "slowBtn"],
   busy: () => false,
   free: () => !eject.active && boat.air <= 0 && boat.beach <= 0 && boatOnWater() && seaLevelAt(state.x, state.z) === TUNE.waterLevel && !(typeof raceOn === "function" && raceOn()),
   // at something of his own on the water: the fire, the ski jump, the lock and its dock, the jet-ski's race, the yacht's garage

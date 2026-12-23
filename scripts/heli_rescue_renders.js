@@ -34,6 +34,9 @@ const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) ||
     await go(() => __HR.play({}, m => m.k.payT > 4.4)); await shot("10c-happy"); await go(() => __HR.play({}, m => m.k.payT > 6.2)); await shot("10d-rainbow");
     await go((ap) => { rsqReset(); __HR.start(ap, false); rsqForce("climber"); __HR.step(120); }, ap); await shot("11-seat-call");
     await go(() => { __HR.to("lower"); }); await shot("12-seat-lower");
+    for (const [n, turn, chase] of [["13-call-side-on", 90, true], ["14-call-behind-him", 180, true], ["15-seat-call-side-on", -90, false]]) {
+      await go(([ap, turn, chase]) => { rsqReset(); __HR.start(ap, chase); heliHover(); __HR.step(30); rsqForce("climber"); const s = rsq.m.site, S = __lp.state; S.heading = Math.atan2(-(s.x - S.x), -(s.z - S.z)) + turn * Math.PI / 180; __HR.step(110); }, [ap, turn, chase]); await shot(n);
+    }
     await page.close();
   }
   await browser.close(); srv.close(); process.exit(0);

@@ -17,10 +17,13 @@ function boatRescueInstall() {
     if (key !== "out") { H.near(420); H.call(); return H.to(key); }
     H.start(); H.call(); H.act({ react: 0.1 }); return !!rsq.m && !rsq.m.call && H.row() === "out";
   };
+  // (H.clear, heli_rescue_play.js) where the thing he is to touch really is, when it is not a hoop
+  H.placeOf = (m) => H.row() === "bridge" ? { x: HB.cx, y: HB_DECK_Y, z: HB_ROAD_Z } : breStation(m);
   H.leaves = () => {
     const out = [], vis = (n, o) => { if (o && o.visible) out.push(n); };
     if (rsq.m) out.push("m"); if (rsq.after) out.push("after"); if (bre.auto) out.push("auto"); if (bre.bridge || harbor.bridge.want) out.push("bridge");
     vis("ship", bre.ship); vis("rope", bre.rope); vis("buoy", bre.buoy); bre.folk.forEach((g, i) => vis("folk" + i, g));
+    vis("arrow", rsqLd.arrow); if (document.querySelector(".rsqDim")) out.push("dimmed button");
     if (rsq.flare) vis("flare", rsq.flare.g); if (rsq.hoops) rsq.hoops.list.forEach((q, i) => vis("hoop" + i, q));
     for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && getComputedStyle(e).display !== "none" && !e.classList.contains("mkHidden") && !/^mkCue/.test(id)) out.push(id); }
     if (el.hud.classList.contains("chase") !== !!S.viewChase) out.push("chase class");

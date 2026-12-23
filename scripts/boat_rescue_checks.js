@@ -6,10 +6,11 @@
 //   BR4  hands off after joining: never fails, never sticks, the ship is brought in; it never reaches the rocks
 //   BR5  he drives away at every step: it ends quietly, nothing left, and it re-arms
 //   BR6  a bang at every step: the ship and its crew untouched, and the rescue goes on to its end
-//   BR7  every other way out (the house, the picker, another vehicle): nothing left, the bridge comes down
+//   BR7  every other way out (eject, the picker, another vehicle): nothing left, the bridge comes down
 //   BR8  the places: ship, rocks and quay on water, clear of every solid; the rocks turn him aside at full speed
 //   BR9  from the seat, and the seat given back; a wild finger for two minutes never bangs or sticks it
 //   BR10 never forced on him at his other boat games; the jet-ski does not break in
+//   BR12 the ring and the hoop he must tap, as drawn: clear of every control whichever way he looks, chase and seat
 //   BR11 the drag is still his: a drag that starts on a hoop steers, joins nothing; a tap on it goes
 const { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js");
@@ -94,6 +95,7 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
           o.gap = Math.min(o.gap, H.shipGap()); if (n % 10 === 0 && !m.s.moor && !boatWaterAt(m.s.x, m.s.z)) o.sea++;
           const rd = H.ready(), last = key === "loose" && k.phase === "pay"; idle = rd || S.touching || last || m.call ? 0 : idle + 1 / 60; if (idle > o.wait) { o.wait = idle; o.waitAt = key; }
           if (rd && n % 6 === 0) { const B = boxes(); for (const t of rd) { const r = Math.min(48, mkTR(t)); if (t.x - r < 0 || t.y - r < 0 || t.x + r > innerWidth || t.y + r > innerHeight) o.bad.push([key, "off", Math.round(t.x), Math.round(t.y)]); for (const b of B) { const d = Math.hypot(Math.max(b.x0 - t.x, 0, t.x - b.x1), Math.max(b.y0 - t.y, 0, t.y - b.y1)); if (d < r) o.bad.push([key, b.id, Math.round(d)]); } } }
+          if (rd && !S.touching && n % 3 === 0) o.bad.push(...H.clear());
           if (n % 30 === 0) { const s = [...document.querySelectorAll("#mkStrip, #mkLayer, #mkGhost")].map(e => e.textContent.trim()).join(""); if (s) o.text.push(s.slice(0, 40)); }
         };
         H.play({ react: 1.3 }); H.onFrame = null;
@@ -105,7 +107,22 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
       check(`BR2 (${at}) a whole competent rescue by real touches: the ten steps in order, the ship safe at the quay, no bang, nothing left once he drives off`, JSON.stringify(p.steps) === JSON.stringify(STEPS) && p.end.what === "end:done" && !p.bangs && !p.left.length && !p.solid && p.arcs, p);
       check(`BR2 (${at}) brisk: about two minutes (${p.total} s), no wait over 4 s (${p.wait} s, ${p.waitAt}), no pull over 5 s (${p.hold} s)`, p.total < 150 && p.wait <= 4 && p.hold <= 5, { total: p.total, wait: p.wait, waitAt: p.waitAt, hold: p.hold });
       check(`BR2 (${at}) the ship never comes within 5 m of the rocks, and is on water all the way home`, p.gap >= 5 && !p.sea, { gap: p.gap, dry: p.sea });
-      check(`BR3 (${at}) every ring he must touch is on the screen and clear of every button, every step; zero text`, !p.bad.length && !p.text.length, { bad: p.bad, text: p.text });
+      check(`BR3 (${at}) every ring and hoop he must touch, as drawn, is whole on the screen and clear of every button, the strip and the dials, every step; zero text`, !p.bad.length && !p.text.length, { bad: p.bad, text: p.text });
+    }
+    if (want(12)) {
+      const c = await page.evaluate(() => { const H = __HR, S = __lp.state, out = [];
+        const look = (key) => { for (const chase of [true, false]) { let seen = 0; const bad = [];
+          __lp.api.setView(chase);
+          for (let g = 0; g < 12; g++) { const m = rsq.m; if (!m || H.row() !== key) break; const w = m.way, p = w && w.pts[w.i] ? w.pts[w.i] : H.placeOf(m), i = w ? w.i : -1, x = S.x, z = S.z;
+            for (const turn of [0, 90, 180, 270]) { S.heading = Math.atan2(-(p.x - x), -(p.z - z)) + turn * Math.PI / 180; S.x = x; S.z = z; S.speed = 0; if (m.s.tow) breTowOn(m); for (let n = 0; n < 40; n++) { m.k.idle = 0; H.step(1); if (rsq.m !== m || H.row() !== key) break; if (n > 1) { if (H.ready()) seen++; bad.push(...H.clear()); } } }
+            if (!w || i + 1 >= w.pts.length || rsq.m !== m) break;   // on to the next hoop, but never through the last of them: the other view looks at these too
+            S.x = p.x; S.z = p.z; if (m.s.tow) breTowOn(m); H.step(12); }
+          out.push({ key, chase, seen, n: bad.length, bad: [...new Set(bad.map(q => q.join(" ")))].slice(0, 6) }); } };
+        H.start(); H.call(); look("out");   // the call itself, from the marina
+        for (const key of ["out", "tow", "bridge", "in"]) { if (rsq.m) rsqEnd("left"); if (!H.reach(key)) { out.push({ key, bad: ["not reached"] }); continue; } look(key); }
+        if (rsq.m) rsqEnd("left"); __lp.api.setView(true); return out; });
+      tick(); console.log(`BR12 ${at} ` + JSON.stringify(c));
+      check(`BR12 (${at}) looking toward it, side on or away, in the chase and from the seat: at the call, the hoops of every leg and the bridge, the ring and the hoop as drawn are whole and clear of every control, and one moved from its place points the way`, c.every(q => q.seen > 20 && !q.bad.length), c.filter(q => !(q.seen > 20 && !q.bad.length)));
     }
     if (want(4)) {
       const h = await page.evaluate(() => { const H = __HR, S = __lp.state; H.start(); H.call(); H.act({ react: 0.5 }); const t0 = S.gameT; let worst = 0, last = "", since = 0, gap = Infinity; while (rsq.m && S.gameT - t0 < 1500) { H.step(1); if (rsq.m) gap = Math.min(gap, H.shipGap()); const k = H.row() + (rsq.m && rsq.m.way ? rsq.m.way.i : ""); if (k !== last) { last = k; since = S.gameT; } worst = Math.max(worst, S.gameT - since); } return { t: Math.round(S.gameT - t0), worst: Math.round(worst), end: rsq.log.slice(-1)[0], bangs: H.bangs, gap: +gap.toFixed(1) }; });
