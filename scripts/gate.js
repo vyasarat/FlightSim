@@ -1191,6 +1191,37 @@ const TIERS = require("./harness_tiers.js");
   for (const [label, ok] of cases) if (!ok) fail("gate", `gate 22: ${label} -- the tiers' reader went blind`);
 }
 
+// ---------- 24. what is behind a hidden switch can never roll his game back (the parent, 2026-12-22) ----------
+// harness_hidden.js says which checks are behind a switch he cannot meet (?look=new, ?bench=1, ?engine=new, dad mode's
+// code): the harness prints those INFO, never a FAIL the nightly could roll back on. So a module that turns a switch on
+// must be in its tables, and the tables must name modules the harness runs.
+function gateHiddenProblems(H, mods, scriptSrcs) {
+  const out = [], named = { ...H.HIDDEN, ...H.MIXED };
+  for (const n of Object.keys(named)) if (mods && !mods.has(n)) out.push(`harness_hidden.js names ${n}, which the harness does not run -- a stale or misspelt entry`);
+  for (const [f, src] of Object.entries(scriptSrcs)) {
+    const n = f.replace(/\.js$/, "");
+    if ((mods && !mods.has(n)) || named[n]) continue;
+    if (H.TURNS_ON.test(gateStripComments(src))) out.push(`scripts/${f} turns a hidden switch on (the look, the bench, the new engine, dad mode) and is in neither table of harness_hidden.js -- a red of its hidden part could roll his game back: list it, and split a check that judges both`);
+  }
+  return out;
+}
+{
+  const H = require("./harness_hidden.js"), srcs = {};
+  for (const f of fs.readdirSync(path.join(ROOT, "scripts"))) if (f.endsWith(".js")) srcs[f] = read("scripts/" + f);
+  for (const p of gateHiddenProblems(H, HARNESS_MODS_READ, srcs)) fail("hidden", p);
+  const M0 = new Set(["a_checks", "b_checks"]), H0 = { HIDDEN: { a_checks: {} }, MIXED: {}, TURNS_ON: H.TURNS_ON };
+  const cases = [
+    ["an unlisted module that opens the look is found", gateHiddenProblems(H0, M0, { "b_checks.js": 'open(p, "?look=new")' }).length === 1],
+    ["... or enters dad mode", gateHiddenProblems(H0, M0, { "b_checks.js": "L.dadEnter();" }).length === 1],
+    ["a listed one, and one that only says so in a comment, are not", gateHiddenProblems(H0, M0, { "a_checks.js": '"?look=new"', "b_checks.js": "// ?look=new\n" }).length === 0],
+    ["a stale entry is found", gateHiddenProblems({ ...H0, MIXED: { z_checks: {} } }, M0, {}).length === 1],
+    ["a dusk check is hidden, one added tomorrow too, and its throw", ["DK1: x", "DK99: x", "dusk_checks: module threw"].every(n => H.isHidden("dusk_checks", n))],
+    ["his game's own check in a hidden module is not", !H.isHidden("look_checks", "LK0: no page error with no param") && !H.isHidden("bench_checks", "BN4: x") && !H.isHidden("dadmode_checks", "dad/key: x")],
+    ["a check of his game is not, a split one's hidden half is", !H.isHidden("titan_checks", "titan: a fresh start") && H.isHidden("titan_checks", H.PREFIX + "titan: in dad mode")],
+  ];
+  for (const [label, ok] of cases) if (!ok) fail("gate", `gate 24: ${label} -- the hidden-switch table's reader went blind`);
+}
+
 // ---------- 23. the new engine's file is what its inputs build, and its harness switch can never ship (v262) ----------
 // cockpit/three187.js (three.js r187 behind the r128 shim; index.html's engine switch loads it on a device told to)
 // is a BUILT file: scripts/next/build_three187.js names in its header a hash of every input and a hash of its own

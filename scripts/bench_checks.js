@@ -93,7 +93,7 @@ function judgeProbe(r, B, dpr) {
   return bad;
 }
 
-module.exports = async function benchChecks({ newPage, check, beat }) {
+module.exports = async function benchChecks({ newPage, check, beat, hidden }) {
   beat = beat || (() => {});
   const { page, errors } = await newPage(1024, 768);
 
@@ -102,6 +102,7 @@ module.exports = async function benchChecks({ newPage, check, beat }) {
   const a0 = await absent(page);
   check("BN4: without ?bench=1 nothing of the bench exists -- no __bench, no frame hook, no overlay, no bench.js or vendored script loaded or fetched, no EffectComposer",
     absentOk(a0), JSON.stringify(a0));
+  if (hidden === "skip") { await page.close(); return; }   // (harness_hidden.js: BN4 is his game's; the rest after the night's verdict)
 
   // ---- BN1: the quick run ---------------------------------------------------------------------------------------------
   const url = page.url().replace(/[?#].*$/, "") + "?bench=1&quick=1";

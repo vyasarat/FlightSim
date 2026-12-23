@@ -85,7 +85,7 @@ run_case "j-connection-refused"             "242 243 244 245 246 247 248"  248  
 # (v261) THE NIGHT'S WALL-CLOCK LIMIT (scripts/nightly.sh NIGHTLY_MAX_H), dry: nightly.sh itself, as it stands, in a
 # throwaway clone with its own test lock (LP_TESTLOCK_PATH) and a "harness" that never ends and has a child of its own
 # (NIGHTLY_HARNESS_CMD), under a limit of 3 s (NIGHTLY_MAX_S). It must: stop inside the limit and a kill's grace, leave
-# neither the step nor its child alive, write LATEST "FAIL ... timed out", free the lock, and ask the server nothing
+# neither the step nor its child alive, write LATEST "INCOMPLETE ... timed out", free the lock, and ask the server nothing
 # (no connection: nothing rolled back, the record not written).
 limit_case() {
   local W="$TMP/limit"; mkdir -p "$W/o/scripts" "$W/srv"; : > "$W/srv/calls"
@@ -107,7 +107,7 @@ SLOW
   local lock; lock=$(LP_TESTLOCK_PATH="$W/lock.json" node "$W/FlightSim/scripts/testlock.js" status 2>&1 | head -1)
   local conns; conns=$(grep -c . "$W/srv/calls")
   local ok=OK
-  [[ $code -eq 124 && $took -le 20 && -s "$W/pid.step" && -s "$W/pid.child" && $alive -eq 0 && "$latest" == "FAIL "*"timed out"*"nothing rolled back"* && "$lock" == free* \
+  [[ $code -eq 124 && $took -le 20 && -s "$W/pid.step" && -s "$W/pid.child" && $alive -eq 0 && "$latest" == "INCOMPLETE "*"timed out"*"nothing rolled back"* && "$lock" == free* \
      && $conns -eq 0 && ! -e "$W/FlightSim/evidence/nightly/deployed-at-last-run" && ! -e "$W/FlightSim/evidence/nightly/last-good" ]] || { ok=WRONG; BAD=1; }
   echo "$ok  l-wall-clock-limit: nightly.sh under a 3 s limit with a harness that never ends: exit $code (want 124) after $took s, $alive of its 2 processes left alive (want 0), the lock: $lock, $conns ssh connection(s) (want 0); LATEST: \"$latest\""
   # ... and a night that ends in time goes through the same `step`s untouched: both steps run, exit 0, LATEST says PASS,
@@ -119,5 +119,83 @@ SLOW
   echo "$ok  m-inside-the-limit: the same nightly.sh with a harness and a sweep that end: exit $code (want 0), the lock: ${lock%% *}; LATEST: \"${latest:0:60}...\""
 }
 limit_case
+
+# (2026-12-22) THE NIGHT'S VERDICT, dry: nightly.sh itself in a throwaway clone, its harness, sweep, re-runs and hidden step
+# replaced by scripts that print what a night printed, its server the stub above (v248 deployed, v247 at the previous
+# run). Each case: what the night prints, how LATEST must start and what it must say, how many deploys come off.
+night_setup() {
+  local W="$TMP/night"; mkdir -p "$W/o/scripts" "$W/bin"
+  cp "$REPO/scripts/harness_hidden.js" "$W/o/scripts/"
+  ( cd "$W/o" && git init -q -b main . && git add -A && git -c user.name=dry -c user.email=dry@example.invalid commit -q -m dry )
+  git clone -q "$W/o" "$W/FlightSim"
+  cp "$REPO/scripts/nightly.sh" "$REPO/scripts/nightly_rollback.sh" "$REPO/scripts/testlock.js" "$W/FlightSim/scripts/"
+  echo 'cat "$NIGHT/harness"; echo "$HARNESS_HIDDEN" > "$NIGHT/saw.harness"; exit $(cat "$NIGHT/harness.code")' > "$W/bin/harness.sh"
+  echo 'cat "$NIGHT/sweep"; [ -n "${SWEEP_SLEEPS:-}" ] && sleep $SWEEP_SLEEPS; exit $(cat "$NIGHT/sweep.code")' > "$W/bin/sweep.sh"
+  echo 'echo "$HARNESS_ONLY" >> "$NIGHT/retried"; cat "$NIGHT/retry.$HARNESS_ONLY" 2>/dev/null' > "$W/bin/retry.sh"
+  echo 'head -1 "$OUTD/LATEST" > "$NIGHT/latest.at.hidden"; echo "$HARNESS_HIDDEN $HARNESS_ONLY" > "$NIGHT/saw.hidden"; cat "$NIGHT/hidden"; exit 4' > "$W/bin/hidden.sh"
+}
+# night_case <name> <LATEST starts with> <LATEST holds (a glob)> <want rolled> <want re-run, space-separated>
+night_case() {
+  local name=$1 start=$2 holds=$3 wantN=$4 wantR=$5 W="$TMP/night"; local N="$W/$name" O="$W/FlightSim/evidence/nightly"
+  export FAKE_SRV="$N/srv"; mkdir -p "$FAKE_SRV"; : > "$FAKE_SRV/rolled"; : > "$FAKE_SRV/calls"; cp "$TMP/roll.sh" "$FAKE_SRV/roll.sh"
+  for v in 245 246 247 248; do rev "$v"; echo; done > "$FAKE_SRV/history"; rev 248 > "$FAKE_SRV/deployed-rev"
+  rm -rf "$O"; mkdir -p "$O"; rev 247 > "$O/deployed-at-last-run"; rev 246 > "$O/last-good"
+  [[ -f "$N/harness" ]] || printf 'PASS  a\n1/1 checks passed\n' > "$N/harness"; [[ -f "$N/harness.code" ]] || echo 0 > "$N/harness.code"
+  [[ -f "$N/sweep" ]] || echo "PASS race" > "$N/sweep"; [[ -f "$N/sweep.code" ]] || echo 0 > "$N/sweep.code"
+  [[ -f "$N/hidden" ]] || echo "INFO  behind a hidden switch (x): 1/2 held; red: [dusk_checks] DK1" > "$N/hidden"
+  NIGHT="$N" OUTD="$O" LP_TESTLOCK_PATH="$W/lock.json" NIGHTLY_BACKOFF="0 0 0" NIGHTLY_HARNESS_CMD="bash $W/bin/harness.sh" NIGHTLY_SWEEP_CMD="bash $W/bin/sweep.sh" \
+    NIGHTLY_RETRY_CMD="bash $W/bin/retry.sh" NIGHTLY_HIDDEN_CMD="bash $W/bin/hidden.sh" bash "$W/FlightSim/scripts/nightly.sh" > "$N/out.txt" 2>&1
+  local latest; latest=$(cat "$O/LATEST" 2>/dev/null); local n; n=$(grep -c . "$FAKE_SRV/rolled"); local rr; rr=$(cat "$N/retried" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')
+  local good=same; [[ "$(cat "$O/last-good")" == "$(rev 246)" ]] || good=moved; local wantG=same; [[ "$start" == PASS ]] && wantG=moved
+  local ok=OK
+  # shellcheck disable=SC2053
+  [[ "$latest" == "$start "* && "$latest" == $holds && $n -eq $wantN && "$rr" == "$wantR" && $good == $wantG && ( ! -s "$N/out.txt" || -n "${NO_HIDDEN:-}" ) && "$(cat "$O/deployed-at-last-run")" == "$(cat "$FAKE_SRV/deployed-rev")" \
+     && ( -n "${NO_HIDDEN:-}" || ( "$(head -1 "$N/latest.at.hidden")" == "$start "* && "$(cat "$N/saw.hidden")" == "only dusk_checks,"* ) ) && "$(cat "$N/saw.harness")" == skip ]] || { ok=WRONG; BAD=1; }
+  echo "$ok  $name: $n rolled back (want $wantN), re-run alone: \"$rr\" (want \"$wantR\"), last-good $good (want $wantG); LATEST: \"$latest\""
+  [[ -s "$N/out.txt" && -z "${NO_HIDDEN:-}" ]] && { echo "      it also printed:"; head -5 "$N/out.txt"; }
+  unset NO_HIDDEN
+}
+night() { mkdir -p "$TMP/night/$1"; cat > "$TMP/night/$1/$2"; }
+night_setup
+night_case n-all-green PASS '*0 red(s)*behind a hidden switch*red: \[dusk_checks\] DK1*' 0 ""
+night o-a-red harness <<<$'FAIL  car: x\n0/1 checks passed'; night o-a-red harness.code <<<1
+night_case o-a-red FAIL '*rolled back 1 deploy(s)*FAIL  car: x*' 1 ""
+night p-hidden-red harness <<<$'PASS  a\nINFO  hidden FAIL  [dadmode_checks] dad/full: x\n1/1 checks passed'
+night_case p-hidden-red PASS '*0 red(s)*' 0 ""
+# Dec 20: one module past its ceiling; alone it finishes
+D20=$'PASS  a\nHARNESS STALLED: dusk ...\nHARNESS STALLED in shard 3\nHARNESS INCOMPLETE: shard 3 never reached its own count\nHARNESS INCOMPLETE: titan_checks ran 0 times, not once\n\n2123/2123 checks passed (INCOMPLETE -- 3 problem(s) above)'
+night q-never-ran-then-ran harness <<<"$D20"; night q-never-ran-then-ran harness.code <<<3; night q-never-ran-then-ran retry.titan_checks <<<$'PASS  t\n\n84/84 checks passed\nNOT A SHIPPING RUN: x'
+night_case q-never-ran-then-ran PASS '*passed: titan_checks*' 0 "titan_checks"
+night r-never-ran harness <<<"$D20"; night r-never-ran harness.code <<<3; night r-never-ran retry.titan_checks <<<$'PASS  t\n\n1/1 checks passed (STALLED -- incomplete)'
+night_case r-never-ran INCOMPLETE '*nothing rolled back*NOT RUN: titan_checks*' 0 "titan_checks"
+# Dec 21: three modules never ran AND one page-load timeout, which used to cancel the re-run
+D21=$'FAIL  fireworksbarge_checks: module threw  — TimeoutError: page.goto: Timeout 60000ms exceeded. (at x)\nHARNESS STALLED in shard 0\nHARNESS INCOMPLETE: shuttle_field_checks ran 0 times, not once\nHARNESS INCOMPLETE: robot_play_checks (airport) ran 0 times, not once\nHARNESS INCOMPLETE: inline ran 0 times, not once\n\n2125/2126 checks passed (INCOMPLETE -- 9 problem(s) above)'
+R21="fireworksbarge_checks inline robot_play_checks shuttle_field_checks"
+for c in s-dec-21 t-dec-21-real; do night $c harness <<<"$D21"; night $c harness.code <<<1; for m in $R21; do night $c retry.$m <<<$'PASS  t\n3/3 checks passed'; done; done
+night_case s-dec-21 PASS '*2125/2126*' 0 "$R21"
+night t-dec-21-real retry.shuttle_field_checks <<<$'FAIL  B1b: a wall\n0/1 checks passed'
+night_case t-dec-21-real FAIL '*1 red(s)*rolled back 1 deploy(s)*FAIL  B1b: a wall*' 1 "$R21"
+night u-harness-died harness <<<'HARNESS ERROR: x'; night u-harness-died harness.code <<<2
+night_case u-harness-died INCOMPLETE '*NOT RUN: the-harness-itself(exit-2)*' 0 ""
+night v-sweep-red sweep <<<'FAIL race band'; night v-sweep-red sweep.code <<<1
+night_case v-sweep-red FAIL '*FAIL race band*' 1 ""
+night w-sweep-died sweep <<<'Error: x'; night w-sweep-died sweep.code <<<1
+night_case w-sweep-died INCOMPLETE '*NOT RUN: race-sweep(exit-1)*' 0 ""
+# the limit falls in the sweep: the harness's verdict stands, its red still counts (Dec 20: it was thrown away)
+night x-limit-in-the-sweep harness <<<$'FAIL  car: x\n0/1 checks passed'; night x-limit-in-the-sweep harness.code <<<1
+export NIGHTLY_MAX_S=8 SWEEP_SLEEPS=60 NO_HIDDEN=1
+night_case x-limit-in-the-sweep FAIL '*NOT RUN: race-sweep(exit-124)*stopped by the limit*hidden switch: not run, no time left*' 1 ""
+unset NIGHTLY_MAX_S SWEEP_SLEEPS
+# Dec 22: the fetch never works. The rev this Mac last knew is judged; a red on it rolls nothing back
+git -C "$TMP/night/FlightSim" remote set-url origin "$TMP/night/nowhere"
+night_case y-no-network PASS '*git fetch failed 4 times*' 0 ""
+night z-no-network-red harness <<<$'FAIL  car: x\n0/1 checks passed'; night z-no-network-red harness.code <<<1
+night_case z-no-network-red FAIL '*git fetch failed 4 times*not rolled back: the fetch failed*' 0 ""
+# ... and one that works at the third try
+printf '#!/bin/bash\nif [[ " $* " == *" fetch "* && $(cat "$NIGHT/tries" 2>/dev/null | wc -l) -lt 2 ]]; then echo x >> "$NIGHT/tries"; echo "ssh: connect to host github.com port 22: Undefined error: 0" >&2; exit 128; fi\nexec /usr/bin/git "$@"\n' > "$TMP/night/git"; chmod +x "$TMP/night/git"
+git -C "$TMP/night/FlightSim" remote set-url origin "$TMP/night/o"
+sed -i '' "s#^export PATH=#export PATH=$TMP/night:#" "$TMP/night/FlightSim/scripts/nightly.sh"
+night_case za-fetch-third-try PASS '*0 red(s)*' 0 ""
+[[ "$(grep -c 'again in' "$TMP/night/FlightSim/evidence/nightly/$(date +%Y-%m-%d)/fetch.txt")" == 2 && "$(cat "$TMP/night/FlightSim/evidence/nightly/LATEST")" != *"fetch failed"* ]] || { echo "WRONG  za: not two retries, or LATEST says the fetch failed"; BAD=1; }
 [[ $BAD -eq 0 ]] && echo "dry run: all cases right" || echo "dry run: WRONG"
 exit $BAD

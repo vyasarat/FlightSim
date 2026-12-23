@@ -337,7 +337,37 @@ const LIVE_SPOTS = [["boat", "day"], ["boat", "dusk"], ["boat", "night"], ["harb
 const LIVE_CONTRAST = 0.9;       // LW4: what he acts on over water keeps this share of its contrast (the supervisor's floor)
 const SAME_MAX = 0.002;          // LM10: all four off against the build before: at most this share of the frame differs
 
-module.exports = async function lookmatChecks({ newPage, check }) {
+// ================================ ?look=old: his game before any of it (`world`: LM6's numbers under ?look=new; null: not asked) ====
+async function lmOld({ newPage, check }, world) {
+    const { page: p2, errors: e2 } = await lmOpen(newPage, "?look=old");
+    const r = await p2.evaluate(() => {
+      const o = { isNew: LOOK.isNew, tm: renderer.toneMapping, none: THREE.NoToneMapping,
+        chunk: /vec3 CustomToneMapping\( vec3 color \) \{ return color; \}/.test(THREE.ShaderChunk.tonemapping_pars_fragment) && !/lookMat/.test(THREE.ShaderChunk.tonemapping_pars_fragment) };
+      o.veh = {};
+      for (const s of ["plane", "car", "boat"]) { const sc = lmScene(s); renderer.render(scene, camera); o.veh[s] = Object.assign(lmMats(), { ok: sc.ok }); if (s === "plane") o.shadow = lmShadowState(); if (s === "boat") o.sea = lmSeaState(); }
+      o.built = { pmrem: !!lookMat.pmrem, water: !!lookMat.water, shore: !!lookMat.shore, env: !!lookMat.envRT, frame: lookMat.frame, regen: lookMat.regen, tone: lookMat.tone };
+      o.gameHalf = TUNE.light.shadow.radiusMid; o.gameMax = TUNE.light.shadow.radius; o.gameSoft = TUNE.light.shadow.softRadius;
+      o.world = lmWorld();
+      return o;
+    });
+    const v = r.veh, noSwap = SPOTS.every(s => v[s].ok && v[s].swapped === 0 && v[s].kept === 0 && v[s].env === null && v[s].envI.every(x => x === 1));
+    check("LM11: with ?look=old (the kill switch) nothing of it runs -- no tone mapping and three.js's own tone-mapping chunk; no environment; his prop plane is Phong and unlit materials and his car and speedboat their GLBs' own (nothing swapped, nothing of the look's kept on them, nothing standard added); the game's shadow box (easing from its flying radius to its ground one, its softness, centred on the view, not on him); the game's sea material, unpatched; nothing built",
+      !r.isNew && r.tm === r.none && r.chunk && noSwap && v.plane.std === 0 && v.plane.other > 0 && v.car.other === 0 && v.boat.other === 0 &&
+      r.shadow.half >= r.gameHalf - 0.06 && r.shadow.half <= r.gameMax && r.shadow.soft === r.gameSoft && r.shadow.off > CENTRE_MAX && r.shadow.lights.length === 1 &&
+      r.sea.isGame && r.sea.type === "MeshPhongMaterial" && r.sea.normalMap && !r.sea.patched && !r.sea.receive && r.sea.verts === 4 &&
+      !r.built.pmrem && !r.built.water && !r.built.shore && !r.built.env && r.built.regen === 0 && r.built.tone === false,
+      J({ tm: r.tm, chunk: r.chunk, veh: { plane: v.plane.kinds, car: v.car.kinds, boat: v.boat.kinds }, shadow: r.shadow, sea: r.sea, built: r.built }));
+    if (world) {
+    let differ = 0; for (let i = 0; i < world.length; i++) if (world[i] !== r.world[i]) differ++;
+    check("LM6: nothing gameplay reads moved -- terrainEff and seaLevelAt at 900 points (the harbour's mouth, the marina, the runway and where his boat starts) are the same numbers with ?look=new and with ?look=old",
+      world.length === r.world.length && world.length >= 1800 && differ === 0, J({ points: world.length / 2, differ }));
+    }
+    const errs2 = e2.filter(e => !/flatShading/.test(e));
+    check("LM: no page error with ?look=old at the three spots", !errs2.length, J(errs2.slice(0, 4)));
+    await p2.close();
+}
+module.exports = async function lookmatChecks({ newPage, check, hidden }) {
+  if (hidden === "skip") return lmOld({ newPage, check }, null);   // (harness_hidden.js: ?look=old is his game; the rest after the night's verdict)
   // ================================ with ?look=new ======================================================================
   const { page, errors } = await lmOpen(newPage, "?look=new");
   const has = await page.evaluate(() => typeof lookMat !== "undefined" && typeof TUNE.lookMat !== "undefined");
@@ -532,33 +562,7 @@ module.exports = async function lookmatChecks({ newPage, check }) {
       A.length === B.length && A.length > 0 && frac <= SAME_MAX, J({ differ: n, frac: +frac.toFixed(5) }));
   }
 
-  // ================================ ?look=old: his game before any of it ================================================
-  {
-    const { page: p2, errors: e2 } = await lmOpen(newPage, "?look=old");
-    const r = await p2.evaluate(() => {
-      const o = { isNew: LOOK.isNew, tm: renderer.toneMapping, none: THREE.NoToneMapping,
-        chunk: /vec3 CustomToneMapping\( vec3 color \) \{ return color; \}/.test(THREE.ShaderChunk.tonemapping_pars_fragment) && !/lookMat/.test(THREE.ShaderChunk.tonemapping_pars_fragment) };
-      o.veh = {};
-      for (const s of ["plane", "car", "boat"]) { const sc = lmScene(s); renderer.render(scene, camera); o.veh[s] = Object.assign(lmMats(), { ok: sc.ok }); if (s === "plane") o.shadow = lmShadowState(); if (s === "boat") o.sea = lmSeaState(); }
-      o.built = { pmrem: !!lookMat.pmrem, water: !!lookMat.water, shore: !!lookMat.shore, env: !!lookMat.envRT, frame: lookMat.frame, regen: lookMat.regen, tone: lookMat.tone };
-      o.gameHalf = TUNE.light.shadow.radiusMid; o.gameMax = TUNE.light.shadow.radius; o.gameSoft = TUNE.light.shadow.softRadius;
-      o.world = lmWorld();
-      return o;
-    });
-    const v = r.veh, noSwap = SPOTS.every(s => v[s].ok && v[s].swapped === 0 && v[s].kept === 0 && v[s].env === null && v[s].envI.every(x => x === 1));
-    check("LM11: with ?look=old (the kill switch) nothing of it runs -- no tone mapping and three.js's own tone-mapping chunk; no environment; his prop plane is Phong and unlit materials and his car and speedboat their GLBs' own (nothing swapped, nothing of the look's kept on them, nothing standard added); the game's shadow box (easing from its flying radius to its ground one, its softness, centred on the view, not on him); the game's sea material, unpatched; nothing built",
-      !r.isNew && r.tm === r.none && r.chunk && noSwap && v.plane.std === 0 && v.plane.other > 0 && v.car.other === 0 && v.boat.other === 0 &&
-      r.shadow.half >= r.gameHalf - 0.06 && r.shadow.half <= r.gameMax && r.shadow.soft === r.gameSoft && r.shadow.off > CENTRE_MAX && r.shadow.lights.length === 1 &&
-      r.sea.isGame && r.sea.type === "MeshPhongMaterial" && r.sea.normalMap && !r.sea.patched && !r.sea.receive && r.sea.verts === 4 &&
-      !r.built.pmrem && !r.built.water && !r.built.shore && !r.built.env && r.built.regen === 0 && r.built.tone === false,
-      J({ tm: r.tm, chunk: r.chunk, veh: { plane: v.plane.kinds, car: v.car.kinds, boat: v.boat.kinds }, shadow: r.shadow, sea: r.sea, built: r.built }));
-    let differ = 0; for (let i = 0; i < world.length; i++) if (world[i] !== r.world[i]) differ++;
-    check("LM6: nothing gameplay reads moved -- terrainEff and seaLevelAt at 900 points (the harbour's mouth, the marina, the runway and where his boat starts) are the same numbers with ?look=new and with ?look=old",
-      world.length === r.world.length && world.length >= 1800 && differ === 0, J({ points: world.length / 2, differ }));
-    const errs2 = e2.filter(e => !/flatShading/.test(e));
-    check("LM: no page error with ?look=old at the three spots", !errs2.length, J(errs2.slice(0, 4)));
-    await p2.close();
-  }
+  await lmOld({ newPage, check }, world);
 
   // ================================ HIS GAME (no param): the sea is live ================================================
   {

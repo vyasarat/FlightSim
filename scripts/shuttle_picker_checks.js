@@ -107,6 +107,7 @@ function spInstall() {
   };
 }
 
+const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check only dad mode (behind its code) can turn red: INFO in the nightly, never a rollback
 module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
   const ONLY = process.env.SP_ONLY ? process.env.SP_ONLY.split(",") : null;
@@ -450,8 +451,9 @@ module.exports = async function shuttlePickerChecks({ newPage, check, beat }) {
         a.dTouch.inside.length === 3 && a.dTouch.inside.every(c => /dirCard/.test(c)) &&   // (v253) the plane's place screen: New York, California, London
         a.mistake.screens.length === 0 && a.mistake.key === "shuttle" && a.mistake.phase === "pad" && a.mistake.menu.join() === "screenVehicle" &&
         a.dMistake.screens.length === 0 && a.dMistake.key === "prop" && a.dMistake.menu.join() === "screenVehicle"; }), JSON.stringify(out.map(r => ({ vp: r.vp, after: r.after }))));
-    check("shuttle picker SP5 (A5): every path that puts the card screens away puts the mission screen away -- skipScreens, the picker button (openPicker), dad mode's way in and out, the relaunch's restore",
-      paths.opened.length === 4 && paths.opened.every(o => o === true) && paths.skip === false && paths.openPicker.mission === false && paths.openPicker.vehicles && paths.dadIn === false && paths.dadOut.mission === false && paths.dadOut.vehicles && paths.restore.mission === false, JSON.stringify(paths));
+    check("shuttle picker SP5 (A5): every path that puts the card screens away puts the mission screen away -- skipScreens, the picker button (openPicker), the relaunch's restore",
+      paths.opened.length === 4 && paths.opened.every(o => o === true) && paths.skip === false && paths.openPicker.mission === false && paths.openPicker.vehicles && paths.restore.mission === false, JSON.stringify(paths));
+    check(HIDDEN_SWITCH + "shuttle picker SP5 (A5): so do dad mode's way in and out", paths.dadIn === false && !!paths.dadOut && paths.dadOut.mission === false && paths.dadOut.vehicles, JSON.stringify(paths));
     beat("SP5");
   });
 
