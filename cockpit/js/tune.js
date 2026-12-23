@@ -1186,6 +1186,7 @@ const TUNE = {
     cameraLookAhead: 20, cameraGroundLook: 55, cameraRopeLook: 0.4, cameraResponse: 4, cameraAimResponse: 3,
     headingRange: 1400, altitudeLead: 24, // sky touches set a horizontal bearing; altitude buttons lead the height hold
     climb: 16, maxSink: 6, vAccel: 4.0, vGain: 1.2,
+    steepSpeed: 20,                 // (v275) up a mountain's face it slows to what it can climb
     liftKick: 2.0,                  // on the ground, any touch gets it off the deck
     accel: 2.8,                    // desired-velocity smoothing; acceleration/braking capped above
     levelRate: 2.5, noseDeg: 6,
@@ -2996,6 +2997,35 @@ const TUNE = {
   // the rules the space events obey: never required, never blocking, and it
   // never takes anything away. The jet-ski is rubber-banded like the rival
   // rocket, so there is no winner and nothing to lose by being slow.
+  // ---- (v275) RESCUES with his other vehicles (js/rescuekit.js), and the helicopter's (js/helirescue.js)
+  rescue: {
+    first: 5, again: 80, callT: 26,         // s of free flying before the first call; before the next one after any ending; a call nobody answers goes quiet
+    joinD: 160, away: 420, quiet: 110,       // m nearer the place: he has joined; m farther off than he had come: he has left; s of nothing at all: over
+    lift: 0x303030, person: 2.6,                             // how tall a person is drawn (m): a little big, to be seen
+    rectEvery: 20,                           // frames between readings of the screen's clear part
+    // hoops: `leg` m apart, got within `got` m, `touch` px to touch; `coast` m he drifts on toward the next; `agl` m over the ground and `clear` m off anything solid
+    hoop: { leg: 235, got: 46, touch: 72, coast: 130, r: 12, tube: 1.5, max: 8, color: 0xffd23e, next: 0xf2f4f7, agl: 24, clear: 6, look: 15 },
+    glide: { v: 44, t: [0.8, 2.6], far: 170 },   // the last bit on to a spot: m/s, s (least, most); farther than `far` m it is flown first
+    hold: 2.5, offR: 14,                     // the hold on the spot: its pull (1/s); m off it and he has left
+    farK: 2.2, tapPx: 22, tapT: 0.6, farT: 3.5,   // two quick taps this far (ring radii) from the ring fly him off
+    payHold: 6,                              // s of the last scene a stray touch does not fly him out of
+    cam: { t: 0.7, pad: 30 },                // the shot eased in and out (s); px kept round it
+    flare: { period: 5.5, rise: 1.3, height: 46, fall: 3, size: 0.24, ball: 0.055, min: 6, lookUp: 9, trail: 9, color: 0xe0483e, core: 0xe0483e, smoke: 0xff7a1a },
+    heli: {
+      // a mountain and a pad by each city, clear of everything solid (surveyed 2026-12-22)
+      sites: [{ x: 880, z: 6290, pad: [560, 5730], flip: true }, { x: -640, z: -6170, pad: [-320, -6810] }, { x: -280, z: 13070, pad: [440, 12950] }],
+      peak: { r: 170, h: 112, flat: 9, pow: 1.3, ridge: 0.16, skirt: 16, rings: 11, seg: 40, snow: 0.55 },
+      draw: 2300, toys: 380, call: [300, 1500], ahead: 28, aheadT: 10,   // m it is drawn from; m a call may come from; degrees off his nose, for so many s
+      over: 12.5, stop: 95, winch: [2.35, 0.75, -0.2], stow: 1.0, grab: 3.1, off: -3.6, snap: 0.55,   // m: the hover over the ledge; the last hoop short of it; the winch's end on the body; the hook
+      touch: 58, touchBig: 74, pull: 2.6, assist: 5, reel: 1.2, inT: 1.0, camDown: 0.16,
+      pay: { fly: 0.3, hover: 0.9, door: 1.5, lower: 1.3, hook: 1.5, clip: 2.2, up: 1.3, aboard: 2.6, home: 0.3, land: 10 },
+      pad: { r: 13, over: 30, stop: 62, v: 24, t: [1.2, 3.4] },
+      folk: 9, out: [0.9, 2.2], gone: 230,   // m the family stands out; the climber hops out at, for (s); m off and the scene goes
+      show: [[0.1, ["fanfare", "confetti"]], [2.6, ["cheer", "rainbow"]], [5.2, ["confetti"]]],
+      bow: { r: 27, w: 1.35, seg: 40, back: 34, t: 1.6, o: 0.8 }, payCam: [0.5, 0.2],
+    },
+  },
+
   seaEvents: {
     range: 4200,                     // the lot switches off beyond this
     ski: {

@@ -9,7 +9,7 @@ function setTouchPoint(x, y) {
   state.touchNX = (x / window.innerWidth) * 2 - 1;
   state.touchNY = -((y / window.innerHeight) * 2 - 1);
   state.touchIsPoint = true;
-  if (heliActive() && !menuOpen()) {
+  if (heliActive() && !menuOpen() && !rsqOwns()) {
     if (heliGesture.active) heliMoveGesture(state.touchNX, state.touchNY);
     else heliBeginGesture(state.touchNX, state.touchNY);
   }
@@ -22,6 +22,7 @@ function takeStick(id, x, y) {
   state.startY = y;
   state.ctrlBank = 0;
   state.ctrlPitch = 0;
+  if (typeof rsqTouchBegin === "function") rsqTouchBegin(x, y);   // (v275) a rescue's ring under it? then it is the rescue's
   setTouchPoint(x, y);
   try { glEl.setPointerCapture(id); } catch (err) {}
 }
@@ -186,6 +187,7 @@ function skipToLanding() {
   state.maxAglSinceLiftoff = 1e9;
   placeRings();
   if (heliActive()) heliReset();
+  LEAVE.rescue();   // (v275) the house is a way out of a rescue
   unlockAudio();
 }
 

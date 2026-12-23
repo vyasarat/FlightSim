@@ -6223,6 +6223,7 @@ const harnessMain = async () => {
     ["./shuttle_dock_checks", { newPage, check }],    // v237: its second mission, the dock; v240: rebuilt as the twelve-step act (DA1-DA23, the DK checks kept or re-pointed)
     ["./shuttle_tele_checks", { newPage, check }],    // v241: its third mission, the telescope on a spacewalk (TE1-TE14)
     ["./shuttle_rescue_checks", { newPage, check }],  // v242: its fourth mission, rescue the tumbling satellite (RS1-RS17)
+    ["./heli_rescue_checks", { newPage, check, beat }],  // v275: the helicopter's mountain rescue -- the call, the ten steps by touch, hands off, away and a bang at each step (HR1-HR9)
     ["./shuttle_ride_checks", { newPage, check }],  // v243: its fifth mission, the free jetpack ride (JR1-JR19)
     ["./touch_reach_checks", { newPage, check, beat }],  // v244: everything he must touch on the screen and clear, every step of every act (TR1-TR3)
     ["./drag_shape_checks", { newPage, check, beat }],   // v252: every drag-a-thing-into-its-shape step -- the thing and its shape seen, the shape the thing's own outline at its size and turn (DS1-DS4)
