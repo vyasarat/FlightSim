@@ -1217,6 +1217,8 @@ function gateHiddenProblems(H, mods, scriptSrcs) {
     ["a stale entry is found", gateHiddenProblems({ ...H0, MIXED: { z_checks: {} } }, M0, {}).length === 1],
     ["a dusk check is hidden, one added tomorrow too, and its throw", ["DK1: x", "DK99: x", "dusk_checks: module threw"].every(n => H.isHidden("dusk_checks", n))],
     ["his game's own check in a hidden module is not", !H.isHidden("look_checks", "LK0: no page error with no param") && !H.isHidden("bench_checks", "BN4: x") && !H.isHidden("dadmode_checks", "dad/key: x")],
+    ["what dad mode leaves after EXIT is his game's, what happens inside it is not", ["dad/dam: EXIT takes all", "dad/dam: on EXIT his world"].every(n => !H.isHidden("dadmissions_checks", n)) && H.isHidden("dadmissions_checks", "dad/dam: a run in the window") && !H.isHidden("audit_dad_checks", "DAD-1: no dad mode sound is left") && !H.isHidden("dadmode_checks", "dad/out: zero text") && H.isHidden("dadmode_checks", "dad/inside: x") && !H.isHidden("voice_checks", "voice VT5b: x") && H.isHidden("voice_checks", "voice VT5 (v269): x")],
+    ["a hidden throw leaves his checks unjudged, but not in a module with none", H.throwUnjudged("dadmode_checks", {}) && !H.throwUnjudged("dusk_checks", {}) && !H.throwUnjudged("look_checks", { HARNESS_HIDDEN: "skip" })],
     ["a check of his game is not, a split one's hidden half is", !H.isHidden("titan_checks", "titan: a fresh start") && H.isHidden("titan_checks", H.PREFIX + "titan: in dad mode")],
   ];
   for (const [label, ok] of cases) if (!ok) fail("gate", `gate 24: ${label} -- the hidden-switch table's reader went blind`);

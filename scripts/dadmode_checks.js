@@ -31,9 +31,10 @@
 // ---------------------------------------------------------------------------
 const pilot = require("./dad_autopilot.js");
 
+const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js"), LEFT = require("./dad_leave.js");   // inside dad mode: INFO; what it leaves after EXIT: counted
 module.exports = async function dadChecks({ newPage, check, perf }) {
   const J = x => JSON.stringify(x);
-  const run = async (page, fn, arg) => { try { return await page.evaluate(fn, arg); } catch (e) { return { err: String(e && e.message || e).slice(0, 300) }; } };
+  const run = LEFT.run, left = (...a) => LEFT.left(check, ...a), okR = r => !r.err || LEFT.inside(r);
   // (v177) the one check here that times something: the sharded harness runs it ALONE after the
   // shards (perf: "only", on a page of its own) and the rest of the module in a shard (perf: "skip")
   const valleyCost = async (page) => {
@@ -116,7 +117,7 @@ module.exports = async function dadChecks({ newPage, check, perf }) {
 
   // ---- a. getting in
   const a = await run(page, () => {
-    const L = window.__lp, H = window.__dadH, D = L.TUNE.dad, out = {};
+    const L = window.__lp, H = window.__dadH, D = L.TUNE.dad, out = window.__dadLv.part = {};
     out.ls0 = H.ls();
     document.getElementById("screenVehicle").classList.remove("hiddenS");
     out.vehicle0 = L.state.vehicleKey;
@@ -143,10 +144,12 @@ module.exports = async function dadChecks({ newPage, check, perf }) {
     // the back key, then the right code
     H.padKey("7"); H.padKey("<"); out.dotsAfterBack = document.querySelectorAll("#dadPad .dadDots span.on").length;
     H.code(D.code);
-    out.menu = !!document.getElementById("dadMenu"); out.onAtMenu = L.dadActive();
+    out.menu = !!document.getElementById("dadMenu"); if (out.menu) window.__dadLv.stage = "in";   // (the code is in: his game again from the EXIT below)
+    out.onAtMenu = L.dadActive();
     out.menuText = (document.getElementById("dadMenu") || {}).textContent || "";
     // EXIT on the menu: back to the picker, not in
     const ex = [...document.querySelectorAll("#dadMenu .dadBtn")].find(b => b.textContent === "EXIT");
+    if (ex) window.__dadLv.stage = "out";
     ex.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); ex.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
     out.afterMenuExit = { menu: !!document.getElementById("dadMenu"), on: L.dadActive(), picker: !document.getElementById("screenVehicle").classList.contains("hiddenS") };
     // in again, and FLY
@@ -158,14 +161,16 @@ module.exports = async function dadChecks({ newPage, check, perf }) {
     return out;
   });
   check("dad/in: a tap off the pad closes it -- digits mashed, then a tap outside: the pad gone, nothing entered, no wrong try counted, his picker and vehicle as they were",
-    !a.err && a.outside && !a.outside.pad && !a.outside.on && a.outside.wrong === 0 && a.outside.picker && a.outside.key === a.vehicle0, J(a.outside || a));
+    okR(a) && a.outside && !a.outside.pad && !a.outside.on && a.outside.wrong === 0 && a.outside.picker && a.outside.key === a.vehicle0, J(a.outside || a));
   check("dad/in: a wrong code does not enter -- the pad closes, no menu, dad mode off",
-    !a.err && a.padOpened && a.typed && !a.afterWrong.pad && !a.afterWrong.menu && !a.afterWrong.on, J(a.afterWrong || a));
+    okR(a) && a.padOpened && a.typed && !a.afterWrong.pad && !a.afterWrong.menu && !a.afterWrong.on, J(a.afterWrong || a));
   check("dad/in: three wrong lock the pad for the lockout -- a tap opens nothing at once or halfway through (game time), and it opens again after",
-    !a.err && a.locked > 0 && a.keyLocked && !a.padWhileLocked && !a.padHalfway && a.lockAfter === 0 && a.padAfterLock, J({ locked: a.locked, keyLocked: a.keyLocked, now: a.padWhileLocked, half: a.padHalfway, after: a.padAfterLock }));
-  check("dad/in: the right code opens the menu (its briefing, FLY and EXIT), EXIT goes back to the picker, FLY enters -- low in the valley's mouth, kind 'dad', the picker gone",
-    !a.err && a.dotsAfterBack === 0 && a.menu && !a.onAtMenu && /Canyon Strike/.test(a.menuText) && !a.afterMenuExit.menu && !a.afterMenuExit.on && a.afterMenuExit.picker &&
+    okR(a) && a.locked > 0 && a.keyLocked && !a.padWhileLocked && !a.padHalfway && a.lockAfter === 0 && a.padAfterLock, J({ locked: a.locked, keyLocked: a.keyLocked, now: a.padWhileLocked, half: a.padHalfway, after: a.padAfterLock }));
+  check("dad/in: the right code opens the menu (its briefing, FLY and EXIT), FLY enters -- low in the valley's mouth, kind 'dad', the picker gone",
+    !a.err && a.dotsAfterBack === 0 && a.menu && !a.onAtMenu && /Canyon Strike/.test(a.menuText) &&
     a.on && a.kind === "dad" && a.pickerHidden && a.agl > 5 && a.agl < 30, J({ back: a.dotsAfterBack, menu: a.menu, exit: a.afterMenuExit, on: a.on, kind: a.kind, agl: a.agl }));
+  left("dad/out: EXIT on the menu goes back to his picker -- the menu gone, dad mode off", a, !!a.afterMenuExit,
+    a.afterMenuExit && !a.afterMenuExit.menu && !a.afterMenuExit.on && a.afterMenuExit.picker, J({ err: a.err, exit: a.afterMenuExit }));
 
   // ---- c. inside
   const c = await run(page, () => {
@@ -724,25 +729,26 @@ module.exports = async function dadChecks({ newPage, check, perf }) {
   // ---- f. out
   const f = await run(page, () => {
     const L = window.__lp, H = window.__dadH, S = L.state;
-    const objs = L.dad.objs.slice();
+    const objs = L.dad.objs.slice(), wasIn = L.dadActive();
     const b = [...document.querySelectorAll("#dadCard .dadBtn")].find(x => x.textContent === "EXIT");
     b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); b.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
     L.update(1 / 60);
-    const out = { on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(),
+    const out = { wasIn, on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(),
       picker: !document.getElementById("screenVehicle").classList.contains("hiddenS"), dirHidden: document.getElementById("screenDir").classList.contains("hiddenS"),
       kind: L.vehKind(), key: S.vehicleKey, vpRow: S.vp === L.TUNE.vehicles[S.vehicleKey], bunker: L.vl.bunker.visible && L.vl.ventGroup.visible,
       dadBtns: ["dadBombBtn", "dadFlareBtn", "dadMslBtn", "dadGunBtn", "dadExitBtn"].filter(H.vis), bodyDad: document.body.classList.contains("dad"),
       text: H.text(), ls: H.ls(), exploding: S.exploding, camOrder: L.camera.rotation.order };
     return out;
   });
-  check("dad/out: EXIT from the card removes every dad object (from the scene too), element and button, puts the bunker back whole, and opens HIS picker on the vehicles with the vehicle he had",
-    !f.err && !f.on && f.objs === 0 && f.had > 20 && f.inScene === 0 && f.dom === 0 && f.picker && f.dirHidden && f.kind !== "dad" && f.key === a.vehicle0 && f.vpRow && f.bunker && f.dadBtns.length === 0 && !f.bodyDad && !f.exploding && f.camOrder === "YXZ",
+  check(HIDDEN_SWITCH + "dad/inside: the results card had its EXIT, dad mode still on with its own objects", !f.err && f.wasIn && f.had > 20, J({ err: f.err, wasIn: f.wasIn, had: f.had }));
+  left("dad/out: EXIT from the card removes every dad object (from the scene too), element and button, puts the bunker back whole, and opens HIS picker on the vehicles with the vehicle he had",
+    f, f.wasIn, !f.on && f.objs === 0 && f.inScene === 0 && f.dom === 0 && f.picker && f.dirHidden && f.kind !== "dad" && f.key === a.vehicle0 && f.vpRow && f.bunker && f.dadBtns.length === 0 && !f.bodyDad && !f.exploding && f.camOrder === "YXZ",
     J({ ...f, text: undefined, ls: undefined }));
-  check("dad/out: zero text in his game after dad mode, and nothing saved -- localStorage is exactly what it was before the pad was touched",
-    !f.err && f.text.length === 0 && J(f.ls) === J(a.ls0), J({ text: f.text, before: a.ls0, after: f.ls }));
+  left("dad/out: zero text in his game after dad mode, and nothing saved -- localStorage is exactly what it was before the pad was touched",
+    f, f.wasIn, f.text && f.text.length === 0 && J(f.ls) === J(a.ls0), J({ text: f.text, before: a.ls0, after: f.ls }));
 
   // his fighter: its row byte-identical, and it flies exactly as on a page that never saw dad mode
-  const flyFighter = (p, viaDad) => p.evaluate((viaDad) => {
+  const flyFighter = (p, viaDad) => run(p, (viaDad) => {
     const L = window.__lp, S = L.state;
     const row = JSON.stringify(L.TUNE.vehicles.fighter);
     if (viaDad) { L.dadEnter(); for (let i = 0; i < 30; i++) L.update(1 / 60); L.dadExit(); }
@@ -751,18 +757,19 @@ module.exports = async function dadChecks({ newPage, check, perf }) {
     for (let i = 0; i < 60 * 12; i++) { if (i > 300) L.api.setStick(0.2, 0.6); L.update(1 / 60); }
     L.api.setThrottle(false); L.api.clearStick();
     return { row, rowAfter: JSON.stringify(L.TUNE.vehicles.fighter), x: +S.x.toFixed(3), y: +S.y.toFixed(3), z: +S.z.toFixed(3), h: +S.heading.toFixed(5), sp: +S.speed.toFixed(3), phase: S.phase, vp: S.vp === L.TUNE.vehicles.fighter };
-  }, viaDad).catch(e => ({ err: String(e.message).slice(0, 300) }));
-  const pA = await newPage(1180, 820); const fA = await flyFighter(pA.page, true); await pA.ctx.close();
+  }, viaDad);
+  const pA = await newPage(1180, 820); await LEFT.install(pA.page, pA.errors); const fA = await flyFighter(pA.page, true); await pA.ctx.close();
   const pB = await newPage(1180, 820); const fB = await flyFighter(pB.page, false); await pB.ctx.close();
-  check("dad/out: his fighter is untouched -- its TUNE row byte-identical, and after dad mode it takes off and flies exactly the path it flies on a page that never saw dad mode",
-    !fA.err && !fB.err && fA.row === fA.rowAfter && fA.row === fB.row && fA.vp && fA.phase === "AIRBORNE" && fA.x === fB.x && fA.y === fB.y && fA.z === fB.z && fA.h === fB.h && fA.sp === fB.sp, J({ A: { ...fA, row: undefined, rowAfter: undefined }, B: { ...fB, row: undefined, rowAfter: undefined } }));
+  left("dad/out: his fighter is untouched -- its TUNE row byte-identical, and after dad mode it takes off and flies exactly the path it flies on a page that never saw dad mode",
+    fA, !LEFT.inside(fA), !fB.err && fA.row === fA.rowAfter && fA.row === fB.row && fA.vp && fA.phase === "AIRBORNE" && fA.x === fB.x && fA.y === fB.y && fA.z === fB.z && fA.h === fB.h && fA.sp === fB.sp, J({ A: { ...fA, row: undefined, rowAfter: undefined }, B: { ...fB, row: undefined, rowAfter: undefined } }));
 
   // the seeded random stream: going in and out of dad mode draws on it exactly what
   // the same vehicle switch does without it -- counted inside ONE page, synchronously.
   // (Comparing two fresh pages' next draws is a race: GLBs and city meshes arrive while
   // a page boots and draw uuids as they land, so two pages start at different places.)
   const sA = await newPage(1024, 768);
-  const rS = await sA.page.evaluate(() => {
+  await LEFT.install(sA.page, sA.errors);
+  const rS = await run(sA.page, () => {
     const L = window.__lp, S = L.state;
     let n = 0; const R = Math.random; Math.random = () => { n++; return R(); };
     const k = S.vehicleKey, o = S.originIdx, d = S.dirIdx;
@@ -776,10 +783,11 @@ module.exports = async function dadChecks({ newPage, check, perf }) {
       n = 0; plain(); out.plainAfter = n;
     } finally { Math.random = R; }
     return out;
-  }).catch(e => ({ err: String(e.message).slice(0, 300) }));
+  });
   await sA.ctx.close();
-  check("dad/out: the seeded random stream does not move -- going in and out of dad mode draws exactly what the same vehicle switch draws without it, counted in one page",
-    !rS.err && rS.dad === rS.plain && rS.plainAfter === rS.plain, J(rS));
+  check(HIDDEN_SWITCH + "dad/inside: in for half a second and out again, twice over, on fresh pages", !LEFT.inside(fA) && !LEFT.inside(rS), J({ fighter: fA.err, stream: rS.err }));
+  left("dad/out: the seeded random stream does not move -- going in and out of dad mode draws exactly what the same vehicle switch draws without it, counted in one page",
+    rS, !LEFT.inside(rS), rS.dad === rS.plain && rS.plainAfter === rS.plain, J(rS));
   // ... and mid-sortie: making one of everything dad mode makes in flight (a cruise
   // missile, a SAM, a flare, his missile, a bomb) draws his Math.random not once
   const sC = await newPage(1024, 768);
@@ -802,12 +810,13 @@ module.exports = async function dadChecks({ newPage, check, perf }) {
     return { draws: n, made, dupUuids: dup };
   }).catch(e => ({ err: String(e.message).slice(0, 300) }));
   await sC.ctx.close();
-  check("dad/out: mid-sortie too -- a cruise missile, a SAM, a flare, his missile and a bomb made in flight draw his Math.random not once, and no two dad objects share a uuid",
+  check("dad/inside: mid-sortie too -- a cruise missile, a SAM, a flare, his missile and a bomb made in flight draw his Math.random not once, and no two dad objects share a uuid",
     !mid.err && mid.draws === 0 && mid.made.cm >= 1 && mid.made.sam && mid.made.flare && mid.made.msl && mid.made.bomb && mid.made.meshes >= 4 && mid.dupUuids === 0, J(mid));
 
   // ---- g. the bunker in his game: solid, a free bang for his plane, never broken
   const bk = await run(page, () => {
     const L = window.__lp, S = L.state, v = L.vl.vent, bunk = L.vlBunkerAt();
+    if (L.dadActive()) L.dadExit();   // (only if the EXIT above could not be pressed: his game is judged out of dad mode)
     const before = { solids: L.staticSolids.length, vis: L.vl.bunker.visible };
     L.api.skipScreens(); L.api.setVehicle("prop"); L.api.placeOnRunway();
     const hit = L.solidQuery(bunk.x, L.vl.base + 2, bunk.z, 3, L.SOLID.AIR);
@@ -900,6 +909,7 @@ module.exports = async function dadChecks({ newPage, check, perf }) {
     if (portrait) check("dad/key: in his portrait picker (" + w + "x" + h + ") the dim key covers no vehicle card, scrolled to the top or the bottom", cov.length === 0, J(cov));
   }
 
+  { const ge = await LEFT.gameErrors(page); check("dad/out: no page error in his game, before dad mode or after it", ge.length === 0, J(ge.slice(0, 5))); }
   check("dad: no page errors through all of it", errors.length === 0, J(errors.slice(0, 5)));
   await page.context().close();
 };

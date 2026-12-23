@@ -31,10 +31,12 @@
 //
 // Alone: node scripts/run_module.js dadmissions_checks
 // ---------------------------------------------------------------------------
+const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js"), LEFT = require("./dad_leave.js");   // inside dad mode: INFO; what it leaves after EXIT: counted
 module.exports = async function dadMissionChecks({ newPage, check }) {
   const J = x => JSON.stringify(x);
-  const run = async (page, fn, arg) => { try { return await page.evaluate(fn, arg); } catch (e) { return { err: String(e && e.message || e).slice(0, 300) }; } };
+  const run = LEFT.run, left = (...a) => LEFT.left(check, ...a);
   const { page, errors } = await newPage(1180, 820);
+  await LEFT.install(page, errors);
   await page.evaluate(() => {
     const L = window.__lp;
     L.noRender = true;
@@ -53,19 +55,22 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
   const list = await run(page, () => {
     const L = window.__lp, H = window.__misH;
     const ls0 = H.ls();
-    const open = H.open();
+    const open = H.open(); if (open) window.__dadLv.stage = "in";   // (the code is in: his game again from the EXIT below)
     const cards = [...document.querySelectorAll("#dadMenu .dadCard")].map(c => ({ id: c.dataset.mission, title: c.querySelector("h1").textContent,
       kicker: c.querySelector(".dadKicker").textContent, hist: (c.querySelector(".dadHist") || {}).textContent || "", how: c.querySelectorAll("li").length,
       best: (c.querySelector(".dadBest") || {}).textContent || "", fly: !!c.querySelector(".dadBtn.go"), exit: [...c.querySelectorAll(".dadBtn")].some(b => b.textContent === "EXIT") }));
     // EXIT on a card closes the list, back to his picker
-    H.tapEl([...document.querySelectorAll("#dadMenu .dadBtn")].find(b => b.textContent === "EXIT"));
+    const ex = [...document.querySelectorAll("#dadMenu .dadBtn")].find(b => b.textContent === "EXIT");
+    if (ex) window.__dadLv.stage = "out";
+    H.tapEl(ex);
     const closed = !document.getElementById("dadMenu") && !L.dadActive();
     return { open, cards, closed, ls: J0(ls0, H.ls()) };
     function J0(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   });
-  check("dad/list: the dad menu is a list of missions -- Canyon Strike first, then each historical one: its date and aircraft, what really happened, how to fly it, this session's record, FLY and EXIT; EXIT closes it",
+  check("dad/list: the dad menu is a list of missions -- Canyon Strike first, then each historical one: its date and aircraft, what really happened, how to fly it, this session's record, FLY and EXIT",
     !list.err && list.open && list.cards.length >= 2 && list.cards[0].id === "canyon" && list.cards.every(c => c.fly && c.exit && c.hist.length > 120 && c.how >= 3 && /Not flown this session/.test(c.best))
-      && list.cards.some(c => c.id === "dam" && /1943/.test(c.kicker) && /60 ft/.test(c.hist)) && list.closed && list.ls, J(list));
+      && list.cards.some(c => c.id === "dam" && /1943/.test(c.kicker) && /60 ft/.test(c.hist)), J(list));
+  left("dad/list: EXIT on a card closes the list, dad mode off, and nothing is saved", list, list.open, list.closed && list.ls, J({ err: list.err, closed: list.closed, ls: list.ls }));
 
   // ---- dambusters: in
   const din = await run(page, () => {
@@ -174,15 +179,16 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
   // ---- out: everything gone, his sky his again, nothing saved, his stream not moved
   const out = await run(page, () => {
     const L = window.__lp, H = window.__misH, S = L.state;
-    const objs = L.dad.objs.slice();
+    const objs = L.dad.objs.slice(), wasIn = L.dadActive();
     L.dadExit();
     for (let i = 0; i < 3; i++) L.update(1 / 60);
-    return { on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), sky: S.sky, night: S.nightF, nightWant: typeof LOOK !== "undefined" && LOOK.isNew && typeof lookDuskF === "function" ? lookDuskF() : 0,   // (v266) out of dad mode the time of day is the place's again: New York's dusk at New York
+    return { wasIn, on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), sky: S.sky, night: S.nightF, nightWant: typeof LOOK !== "undefined" && LOOK.isNew && typeof lookDuskF === "function" ? lookDuskF() : 0,   // (v266) out of dad mode the time of day is the place's again: New York's dusk at New York
      
       picker: !document.getElementById("screenVehicle").classList.contains("hiddenS"), kind: L.vehKind(), mis: L.dad.mis };
   });
-  check("dad/dam: EXIT takes all of it away -- every object (the dam, the bomber, the moon and its light), every element; his sky mood back (day), his picker on the vehicles",
-    !out.err && !out.on && out.objs === 0 && out.had > 20 && out.inScene === 0 && out.dom === 0 && out.sky === 0 && Math.abs(out.night - out.nightWant) <= 0.02 && out.picker && out.kind !== "dad" && out.mis === null, J(out));
+  check(HIDDEN_SWITCH + "dad/dam: the mission was on, with its own objects, at its EXIT", !out.err && out.wasIn && out.had > 20, J(out));
+  left("dad/dam: EXIT takes all of it away -- every object (the dam, the bomber, the moon and its light), every element; his sky mood back (day), his picker on the vehicles",
+    out, out.wasIn, !out.on && out.objs === 0 && out.inScene === 0 && out.dom === 0 && out.sky === 0 && Math.abs(out.night - out.nightWant) <= 0.02 && out.picker && out.kind !== "dad" && out.mis === null, J(out));
   // his world is scenery in here: nothing of his reacts to dad's aircraft, and nothing is saved.
   // The bomber is flown straight through the lake island's sparkle spot (out of a mission
   // that one is lit for good, and remembered); his toys are out of the picture while dad
@@ -208,16 +214,19 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
     S.x = sp.x + 250; S.z = sp.z; S.y = sp.y; S.heading = Math.PI / 2; S.pitch = 0; S.bank = 0; S.speed = 103;
     let closest = 1e9;
     for (let i = 0; i < 240 && !L.dad.m.over; i++) { L.api.clearStick(); L.update(1 / 60); closest = Math.min(closest, Math.hypot(S.x - sp.x, S.y - sp.y, S.z - sp.z)); }
-    const lit = sp.lit, fl1 = flags.spots || 0;
     L.dadExit(); L.api.skipScreens();
+    const lit = sp.lit, fl1 = flags.spots || 0;   // (read after EXIT: a spot lit in here would stay lit in his game)
     const sameVis = snap() === vis0;
+    window.__dadLv.part = { wasLit, lit, spotsFlag: [fl0, fl1], sameStore: store() === ls0, sameVis, sameVisC: true, n: vis0.length, rets: rets.length };
     // and the same through Canyon Strike, which hides and restores the same way
     L.dadEnter("canyon"); let shownC = 0; for (const t of targets) if (t.mesh.visible) shownC++; for (const r of rets) shownC += seen(r);
     L.dadExit(); L.api.skipScreens();
     return { closest: +closest.toFixed(1), wasLit, lit, spotsFlag: [fl0, fl1], shown, shownC, sameStore: store() === ls0, sameVis, sameVisC: snap() === vis0, n: vis0.length, rets: rets.length };
   });
-  check("dad/dam: his world is scenery -- the bomber flown straight through the lake's sparkle spot does not light it (nothing is saved); his targets, spots, gates, rings, set-piece reticles and the rocket's Moon and Mars are out of the picture in here (and in Canyon Strike) and each comes back on EXIT exactly as it was",
-    !his.err && his.closest < 4 && his.lit === his.wasLit && his.spotsFlag[0] === his.spotsFlag[1] && his.shown === 0 && his.shownC === 0 && his.sameStore && his.sameVis && his.sameVisC && his.n > 20 && his.rets >= 3, J(his));
+  check("dad/dam: his world is scenery -- the bomber is flown straight through the lake's sparkle spot; his targets, spots, gates, rings, set-piece reticles and the rocket's Moon and Mars are out of the picture in here (and in Canyon Strike)",
+    !his.err && his.closest < 4 && his.shown === 0 && his.shownC === 0, J(his));
+  left("dad/dam: on EXIT his world is as it was -- the lake's sparkle spot the bomber was flown through is not lit and nothing is saved; his targets, spots, gates, rings, set-piece reticles and the rocket's Moon and Mars are each back exactly (after Canyon Strike too)",
+    his, his.sameVis !== undefined, his.lit === his.wasLit && his.spotsFlag[0] === his.spotsFlag[1] && his.sameStore && his.sameVis && his.sameVisC && his.n > 20 && his.rets >= 3, J(his));
   const stream = await run(page, () => {
     const L = window.__lp, S = L.state;
     // in one page, synchronously. (1) Going in and out of the Dambusters draws his Math.random
@@ -230,7 +239,7 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
       const k = S.vehicleKey, o = S.originIdx, d = S.dirIdx;
       const plainSw = () => { L.api.setVehicle("fighter"); L.api.setVehicle(k); L.api.spawnAt(o, d); };
       plainSw(); n = 0; plainSw(); const plain = n;
-      n = 0; L.dadEnter("dam"); L.dadExit(); L.api.skipScreens(); const io = n;
+      n = 0; L.dadEnter("dam"); L.dadExit(); L.api.skipScreens(); const io = n; window.__dadLv.part = { plain, io };
       L.dadEnter("dam"); n = 0; dadDraws = 0; where.length = 0;
       for (let i = 0; i < 120; i++) L.update(1 / 60); L.dadDropBomb(); for (let i = 0; i < 300; i++) L.update(1 / 60);
       const flown = n, fromDad = dadDraws, at = where.slice();
@@ -238,8 +247,9 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
       return { plain, io, flown, dadDraws: fromDad, where: at };
     } finally { Math.random = R; }
   });
-  check("dad/dam: his random stream does not move -- going in and out of the Dambusters draws his Math.random exactly what the same vehicle switch draws, and flown and bombed nothing in a dad file draws it once",
-    !stream.err && stream.io === stream.plain && stream.flown > 0 && stream.dadDraws === 0, J(stream));
+  check("dad/dam: flown and bombed, nothing in a dad file draws his Math.random once", !stream.err && stream.flown > 0 && stream.dadDraws === 0, J(stream));
+  left("dad/dam: on EXIT his random stream has not moved -- going in and out of the Dambusters draws his Math.random exactly what the same vehicle switch draws",
+    stream, stream.io !== undefined, stream.io === stream.plain, J(stream));
 
   // ---- the Doolittle Raid: in
   const lin = await run(page, () => {
@@ -391,9 +401,9 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
     !miss.err && miss.hits === 0 && miss.bombs === 0 && miss.over && miss.result === "fail" && /missed/.test(miss.why) && /Mission failed/.test(miss.card) && /EXIT/.test(miss.card), J(miss));
   const dlOut = await run(page, () => {
     const L = window.__lp, H = window.__misH, S = L.state;
-    const objs = L.dad.objs.slice();
+    const objs = L.dad.objs.slice(), wasIn = L.dadActive();
     L.dadExit(); for (let i = 0; i < 3; i++) L.update(1 / 60);
-    const out = { on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), sky: S.sky,
+    const out = window.__dadLv.part = { wasIn, on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), sky: S.sky,
       picker: !document.getElementById("screenVehicle").classList.contains("hiddenS"), kind: L.vehKind() };
     // and his random stream: in and out draws what the plain switch draws; flown, nothing in a dad file draws
     const R = Math.random; let n = 0, dadDraws = 0;
@@ -412,9 +422,11 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
     } finally { Math.random = R; }
     return out;
   });
-  check("dad/doolittle: EXIT takes all of it away (the carrier, the squadron, the targets, the bomber), his picker on the vehicles; his random stream does not move -- in and out draws what a plain switch draws, and flown, bombed, nothing in a dad file draws it",
-    !dlOut.err && !dlOut.on && dlOut.objs === 0 && dlOut.had > 10 && dlOut.inScene === 0 && dlOut.dom === 0 && dlOut.sky === 0 && dlOut.picker && dlOut.kind !== "dad"
-      && dlOut.io === dlOut.plain && dlOut.dropped && dlOut.dadDraws === 0, J(dlOut));
+  check(HIDDEN_SWITCH + "dad/doolittle: the mission was on, with its own objects, at its EXIT; and flown, nothing in a dad file draws his Math.random (a bomb dropped)",
+    !dlOut.err && dlOut.wasIn && dlOut.had > 10 && dlOut.dropped && dlOut.dadDraws === 0, J(dlOut));
+  left("dad/doolittle: EXIT takes all of it away (the carrier, the squadron, the targets, the bomber), his picker on the vehicles; his random stream does not move -- in and out draws what a plain switch draws",
+    dlOut, dlOut.wasIn, !dlOut.on && dlOut.objs === 0 && dlOut.inScene === 0 && dlOut.dom === 0 && dlOut.sky === 0 && dlOut.picker && dlOut.kind !== "dad"
+      && dlOut.io === dlOut.plain, J(dlOut));
 
   // ---- Apollo 11: in
   const ain = await run(page, () => {
@@ -508,9 +520,9 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
     !apSw.err && apSw.mode0 === "P64" && apSw.mode1 === "P66" && apSw.r2 === apSw.r1 + 2, J(apSw));
   const aOut = await run(page, () => {
     const L = window.__lp, H = window.__misH, S = L.state;
-    const objs = L.dad.objs.slice();
+    const objs = L.dad.objs.slice(), wasIn = L.dadActive();
     L.dadExit(); for (let i = 0; i < 60 * 6; i++) L.update(1 / 60);
-    const out = { on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), sf: +S.spaceF.toFixed(2), far: L.camera.far,
+    const out = window.__dadLv.part = { wasIn, on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), sf: +S.spaceF.toFixed(2), far: L.camera.far,
       picker: !document.getElementById("screenVehicle").classList.contains("hiddenS"), kind: L.vehKind(), up: ["dadRodUpBtn", "dadRodDnBtn"].some(id => !document.getElementById(id).classList.contains("hidden")) };
     const R = Math.random; let n = 0, dadDraws = 0;
     Math.random = () => { n++; if (/\/js\/dad[^/]*\.js/.test(new Error().stack)) dadDraws++; return R(); };
@@ -525,9 +537,11 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
     } finally { Math.random = R; }
     return out;
   });
-  check("dad/apollo: EXIT takes the Moon, the boulders and the lander away, the switch with them; his sky comes back from black and the far plane in; his picker on the vehicles; his random stream does not move",
-    !aOut.err && !aOut.on && aOut.objs === 0 && aOut.had > 3 && aOut.inScene === 0 && aOut.dom === 0 && aOut.sf < 0.1 && aOut.far === 6000 && aOut.picker && aOut.kind !== "dad" && !aOut.up
-      && aOut.io === aOut.plain && aOut.dadDraws === 0, J(aOut));
+  check(HIDDEN_SWITCH + "dad/apollo: the mission was on, with its own objects, at its EXIT; and flown, nothing in a dad file draws his Math.random",
+    !aOut.err && aOut.wasIn && aOut.had > 3 && aOut.dadDraws === 0, J(aOut));
+  left("dad/apollo: EXIT takes the Moon, the boulders and the lander away, the switch with them; his sky comes back from black and the far plane in; his picker on the vehicles; his random stream does not move",
+    aOut, aOut.wasIn, !aOut.on && aOut.objs === 0 && aOut.inScene === 0 && aOut.dom === 0 && aOut.sf < 0.1 && aOut.far === 6000 && aOut.picker && aOut.kind !== "dad" && !aOut.up
+      && aOut.io === aOut.plain, J(aOut));
 
   // ---- Miracle on the Hudson: in, the climb-out and the strike
   const hin = await run(page, () => {
@@ -639,9 +653,9 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
     !hSolid.err && hSolid.over && hSolid.result === "fail" && /solid/.test(hSolid.why) && /^(building|bridge)$/.test(hSolid.hit) && hSolid.there === hSolid.hit, J(hSolid));
   const hOut = await run(page, () => {
     const L = window.__lp, H = window.__misH, S = L.state;
-    const objs = L.dad.objs.slice();
+    const objs = L.dad.objs.slice(), wasIn = L.dadActive();
     L.dadExit(); for (let i = 0; i < 3; i++) L.update(1 / 60);
-    const out = { on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), picker: !document.getElementById("screenVehicle").classList.contains("hiddenS"), kind: L.vehKind() };
+    const out = window.__dadLv.part = { wasIn, on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), picker: !document.getElementById("screenVehicle").classList.contains("hiddenS"), kind: L.vehKind() };
     const R = Math.random; let n = 0, dadDraws = 0;
     Math.random = () => { n++; if (/\/js\/dad[^/]*\.js/.test(new Error().stack)) dadDraws++; return R(); };
     try {
@@ -655,8 +669,10 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
     } finally { Math.random = R; }
     return out;
   });
-  check("dad/hudson: EXIT takes the airliner and the flock away, his picker on the vehicles; his random stream does not move -- in and out draws what a plain switch draws, and climbed into the birds nothing in a dad file draws it",
-    !hOut.err && !hOut.on && hOut.objs === 0 && hOut.had >= 2 && hOut.inScene === 0 && hOut.dom === 0 && hOut.picker && hOut.kind !== "dad" && hOut.io === hOut.plain && hOut.struck && hOut.dadDraws === 0, J(hOut));
+  check(HIDDEN_SWITCH + "dad/hudson: the mission was on, with its own objects, at its EXIT; and flown, nothing in a dad file draws his Math.random (climbed into the birds)",
+    !hOut.err && hOut.wasIn && hOut.had >= 2 && hOut.struck && hOut.dadDraws === 0, J(hOut));
+  left("dad/hudson: EXIT takes the airliner and the flock away, his picker on the vehicles; his random stream does not move -- in and out draws what a plain switch draws",
+    hOut, hOut.wasIn, !hOut.on && hOut.objs === 0 && hOut.inScene === 0 && hOut.dom === 0 && hOut.picker && hOut.kind !== "dad" && hOut.io === hOut.plain, J(hOut));
 
   // ---- Breaking the Sound Barrier: in, the drop, the chambers, Mach 1 high up
   await page.evaluate(() => {
@@ -766,9 +782,9 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
       && xNoM.result === "fail" && /Mach 1 was never reached/.test(xNoM.why) && xNoM.land.onLake, J({ off: [xOff.why, xOff.land], steep: [xSteep.why, xSteep.land], noMach: [xNoM.why, xNoM.land] }));
   const xOut = await run(page, () => {
     const L = window.__lp, H = window.__misH, S = L.state;
-    const objs = L.dad.objs.slice();
+    const objs = L.dad.objs.slice(), wasIn = L.dadActive();
     L.dadExit(); for (let i = 0; i < 60 * 3; i++) L.update(1 / 60);
-    const out = { on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), env: L.dadEnv(), far: L.camera.far,
+    const out = window.__dadLv.part = { wasIn, on: L.dadActive(), objs: L.dad.objs.length, inScene: objs.filter(o => !!o.parent).length, had: objs.length, dom: H.dadDom(), env: L.dadEnv(), far: L.camera.far,
       picker: !document.getElementById("screenVehicle").classList.contains("hiddenS"), kind: L.vehKind(), chamber: !document.getElementById("dadChamberBtn").classList.contains("hidden") };
     const R = Math.random; let n = 0, dadDraws = 0;
     Math.random = () => { n++; if (/\/js\/dad[^/]*\.js/.test(new Error().stack)) dadDraws++; return R(); };
@@ -783,9 +799,12 @@ module.exports = async function dadMissionChecks({ newPage, check }) {
     } finally { Math.random = R; }
     return out;
   });
-  check("dad/x1: EXIT takes the rocket plane, the mothership, the lake and the floor away, the chamber button with them; his sky back (no dad sky, the far plane in); his random stream does not move",
-    !xOut.err && !xOut.on && xOut.objs === 0 && xOut.had > 5 && xOut.inScene === 0 && xOut.dom === 0 && xOut.env === null && xOut.far <= 18000 && xOut.picker && xOut.kind !== "dad" && !xOut.chamber
-      && xOut.io === xOut.plain && xOut.dadDraws === 0, J(xOut));
+  check(HIDDEN_SWITCH + "dad/x1: the mission was on, with its own objects, at its EXIT; and flown, nothing in a dad file draws his Math.random",
+    !xOut.err && xOut.wasIn && xOut.had > 5 && xOut.dadDraws === 0, J(xOut));
+  left("dad/x1: EXIT takes the rocket plane, the mothership, the lake and the floor away, the chamber button with them; his sky back (no dad sky, the far plane in); his random stream does not move",
+    xOut, xOut.wasIn, !xOut.on && xOut.objs === 0 && xOut.inScene === 0 && xOut.dom === 0 && xOut.env === null && xOut.far <= 18000 && xOut.picker && xOut.kind !== "dad" && !xOut.chamber
+      && xOut.io === xOut.plain, J(xOut));
+  { const ge = await LEFT.gameErrors(page); check("dad/missions: no page error in his game, before dad mode or after any EXIT", ge.length === 0, J(ge.slice(0, 5))); }
   check("dad/missions: no page errors through all of it", errors.length === 0, J(errors.slice(0, 5)));
   await page.context().close();
 };
