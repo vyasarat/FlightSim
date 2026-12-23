@@ -38,7 +38,7 @@ function bzNow() { return rsq.m && rsq.m.def === BZ_DEF ? rsq.m : null; }
 // ---- what monster.js and scenery.js ask --------------------------------------------------------------------------------
 // the ground kept bare: the mud, the way he tows along and the lane
 function bzCovers(x, z, extra) {
-  if (!bzActive()) return false;
+  bzr.bare = bzActive(); if (!bzr.bare) return false;   // (whether the trees standing now were asked with him in the truck: bzWorld)
   for (const q of BZ.sites) {
     const h = q.h * DEG, dx = x - q.x, dz = z - q.z, a = -dx * Math.sin(h) - dz * Math.cos(h), b = dx * Math.cos(h) - dz * Math.sin(h), e = extra || 0;
     if (a > BZ.bare[0] - e && a < BZ.bare[1] + e && b > BZ.bare[2] - e && b < BZ.bare[3] + e) return true;
@@ -59,6 +59,11 @@ function bzDrive(dt) {
   if (state.touching && !rsqOwns() && !menuOpen()) { bzr.auto = null; return null; }
   const dx = A.p.x - state.x, dz = A.p.z - state.z, d = Math.hypot(dx, dz);
   A.t += dt;
+  if (A.via && A.via.length) {   // (round the bus first: bzWay)
+    const w = A.via[0], wx = w.x - state.x, wz = w.z - state.z, e = Math.hypot(wx, wz), err = wrapPi(Math.atan2(-wx, -wz) - state.heading);
+    if (e < BZ.near || bzSegOk(state, A.via[1] || A.p)) { A.via.shift(); A.best = Infinity; A.stall = 0; }
+    else { if (e < A.best - 0.5) { A.best = e; A.stall = 0; } else if ((A.stall += dt) > BZ.stall) { bzr.auto = null; return null; } return { v: A.v * clamp(Math.cos(err), 0.2, 1), bank: clamp(-err * BZ.steer, -1, 1) }; }
+  }
   if (d < BZ.near || (A.kind !== "go" && A.t > A.max)) { bzr.auto = null; return null; }
   if (d < A.best - 0.5) { A.best = d; A.stall = 0; } else if ((A.stall += dt) > BZ.stall) { bzr.auto = null; return null; }
   const err = wrapPi(Math.atan2(-dx, -dz) - state.heading), v = A.v * clamp(Math.cos(err), 0.2, 1);
@@ -263,7 +268,7 @@ function bzWorld(on) {
     bzMudBus(bzr.sites[0]); bzr.tow = 0; bzr.armed = true;
     return;
   }
-  if (!was) vkQuiet(0, () => updateScenery(state.x, state.z, true));   // (its ground bare: the trees and houses asked again, bzCovers)
+  if (!was && !bzr.bare) vkQuiet(0, () => updateScenery(state.x, state.z, true));   // (its ground bare: the trees and houses asked again, bzCovers -- only if they were last asked out of the truck, never for the cards alone)
   let near = null, nd = Infinity;
   for (const s of bzr.sites) { const d = Math.hypot(s.x - state.x, s.z - state.z); s.ground.visible = s.shelter.visible = d < BZ.draw; if (d < nd) { nd = d; near = s; } }
   if (!rsq.m && !rsq.after) {
@@ -293,7 +298,25 @@ function bzHide() {
 
 // ---- the truck, sent places (the kit's def doors) ---------------------------------------------------------------------------------
 function bzSend(p, v, kind, max) { bzr.auto = { p, v, kind, t: 0, max: max || 0, best: Infinity, stall: 0 }; }
-function bzGo(p) { bzSend(p, bzr.bus.st === "tow" ? BZ.towV : BZ.goV, "go"); }
+function bzGo(p) { bzSend(p, bzr.bus.st === "tow" ? BZ.towV : BZ.goV, "go"); bzr.auto.via = bzWay(p); }
+// HIS WAY ROUND THE BUS. One standing in his way (never the one behind him on the line) is gone round, by its corners: the shortest clear way
+function bzBusD(x, z) { const B = bzr.bus, D = BZ.bus, dx = x - B.x, dz = z - B.z, c = Math.cos(B.h), s = Math.sin(B.h); return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - D.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - D.len / 2)); }
+function bzKeepOff(n, at) {   // is every one of n points on the way (at(0..1)) clear of it? (from beside it: never nearer than he is)
+  if (bzr.bus.st === "tow") return true;
+  const a = at(0), r = Math.min(MON.hullR + BZ.pass, bzBusD(a.x, a.z) - 0.2); for (let i = 1; i <= n; i++) { const q = at(i / n); if (bzBusD(q.x, q.z) < r) return false; } return true;
+}
+function bzSegOk(a, b) { return bzKeepOff(Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2)), u => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u })); }
+function bzWay(p) {
+  if (bzSegOk(state, p)) return [];
+  const B = bzr.bus, m = MON.hullR + BZ.pass * 2, c = Math.cos(B.h), s = Math.sin(B.h), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const a = i * (BZ.bus.w / 2 + m), b = j * (BZ.bus.len / 2 + m); return { x: B.x + a * c + b * s, z: B.z - a * s + b * c }; }), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  let best = [], bl = Infinity;
+  for (const q of C) if (bzSegOk(state, q)) for (const w of [null, ...C]) {
+    if (w === q || (w && !bzSegOk(q, w)) || !bzSegOk(w || q, p)) continue;
+    const L = D(state, q) + (w ? D(q, w) : 0) + D(w || q, p); if (L < bl) { bl = L; best = w ? [q, w] : [q]; }
+  }
+  return best;
+}
+function bzGlideOk(m, p) { if (Math.hypot(p.x - state.x, p.z - state.z) < BZ.near * 2) return true; const g = bzGlide(m, p); return bzKeepOff(24, g.path); }
 function bzGoing(p) { return !!bzr.auto && bzr.auto.kind === "go" && bzr.auto.p === p; }
 function bzSteered() { return (state.touching && !rsqOwns() && !menuOpen()) || (!!bzr.auto && bzr.auto.kind === "flee"); }
 function bzStill() { bzr.auto = null; state.speed = 0; }
@@ -342,16 +365,17 @@ const BZ_I = (d) => `<svg viewBox="0 0 40 40"><g fill="none" stroke-linecap="rou
 const BZ_BUS = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-14 -7 H10 Q14 -7 14 -1 V7 H-14 Z" fill="#ffd23e" stroke="none"/><path d="M-10 -3 H-6 M-2 -3 H2 M6 -3 H9" stroke="#1f2328" stroke-width="4"/><circle cx="-8" cy="8" r="3.4" fill="#1f2328" stroke="#f2f4f7" stroke-width="1.6"/><circle cx="8" cy="8" r="3.4" fill="#1f2328" stroke="#f2f4f7" stroke-width="1.6"/></g>`;
 const BZ_TRUCK = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-11 -4 H-3 L0 -10 H7 L8 -4 H11 V2 H-11 Z" fill="#3f6fe0" stroke="none"/><circle cx="-7" cy="6" r="6" fill="#1f2328" stroke="#ffd23e" stroke-width="2"/><circle cx="7" cy="6" r="6" fill="#1f2328" stroke="#ffd23e" stroke-width="2"/></g>`;
 const BZ_MUD = `<path d="M2 35 Q8 27 14 33 Q20 27 26 33 Q32 27 38 35 Z" fill="#8a5a38" stroke="none"/>`;
+const BZ_HK = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 -20 V-13" stroke="#f2f4f7" stroke-width="3.4"/><circle cx="0" cy="-8.5" r="4" stroke="#ffd23e" stroke-width="3.6"/><path d="M0 -4 V-1 C0 2 8 3 8 9.5 A8.5 8.5 0 0 1 -8.8 10.5 L-9.5 5" stroke="#ffd23e" stroke-width="5.4"/><path d="M-9 4.5 L-1.5 0.5" stroke="#e0483e" stroke-width="2.8"/></g>`;   // a crane's hook: on its line, a closed eye, thick, its red catch shut
 const BZ_ICON = {
   go: BZ_I(BZ_BUS(22, 23, 0.85) + BZ_MUD + `<circle cx="9" cy="10" r="6.5" stroke="#ffd23e"/>`),
   back: BZ_I(BZ_TRUCK(24, 17, 0.95) + `<path d="M34 34 H8 M14 29 L8 34 L14 39" stroke="#5ff1ff"/>`),
-  line: BZ_I(`<circle cx="9" cy="11" r="6" fill="#e0483e" stroke="#c9ced6"/><path d="M14 13 L27 24" stroke="#f2f4f7"/><path d="M27 24 V29 A5 5 0 1 0 33 31" stroke="#ffd23e" stroke-width="4"/>`),
-  hook: BZ_I(`<path d="M6 8 V20 A6 6 0 1 0 14 24" stroke="#ffd23e" stroke-width="4"/><path d="M17 14 H25 M22 10 L26 14 L22 18" stroke="#5ff1ff"/><circle cx="32" cy="24" r="5" stroke="#e0483e" stroke-width="4"/>`),
+  line: BZ_I(`<circle cx="9" cy="11" r="6" fill="#e0483e" stroke="#c9ced6"/><path d="M14 11 H28 V14" stroke="#f2f4f7"/>` + BZ_HK(28, 26, 0.72)),
+  hook: BZ_I(BZ_HK(12, 20, 1) + `<path d="M24 10 H34 M30 5 L35 10 L30 15" stroke="#5ff1ff"/><circle cx="32" cy="28" r="5" stroke="#e0483e" stroke-width="4"/>`),
   lock: BZ_I(`<rect x="9" y="18" width="22" height="16" rx="4" fill="#36c46a" stroke="none"/><path d="M14 18 V12 A6 6 0 0 1 26 12 V18" stroke="#f2f4f7" stroke-width="4"/><path d="M15 26 L19 30 L26 22" stroke="#f2f4f7"/>`),
   mats: BZ_I(`<circle cx="20" cy="15" r="10" fill="#1f2328" stroke="#f2f4f7"/><path d="M5 32 H35" stroke="#ff7a1a" stroke-width="7"/><path d="M12 32 H13 M20 32 H21 M28 32 H29" stroke="#1f2328" stroke-width="5"/>`),
   pull: BZ_I(BZ_BUS(14, 18, 0.7) + BZ_MUD + `<path d="M26 14 H37 M32 8 L38 14 L32 20" stroke="#ffd23e" stroke-width="4"/>`),
   tow: BZ_I(BZ_BUS(10, 25, 0.55) + BZ_TRUCK(30, 24, 0.6) + `<path d="M17 27 H23" stroke="#f2f4f7"/><circle cx="20" cy="9" r="6" stroke="#ffd23e"/>`),
-  free: BZ_I(`<path d="M22 6 V18 A7 7 0 1 1 11 23" stroke="#ffd23e" stroke-width="4"/><path d="M29 30 V16 M24 21 L29 15 L34 21" stroke="#36c46a" stroke-width="4"/>`),
+  free: BZ_I(BZ_HK(13, 20, 1) + `<path d="M31 32 V13 M25 19 L31 12 L37 19" stroke="#36c46a" stroke-width="4"/>`),
   honk: BZ_I(BZ_BUS(16, 24, 0.95) + `<path d="M31 14 L36 10 M33 20 H39 M26 11 L28 5" stroke="#5ff1ff"/>`),
 };
 
@@ -523,7 +547,7 @@ function bzShot(m) {
 }
 
 const BZ_DEF = rsqRegister({
-  key: "bus", kind: "monster", rows: BZ_ROWS, tune: BZ.kit, build: bzBuild, world: bzWorld, hide: bzHide, frame: bzFrame, station: bzStation, shot: bzShot, glide: bzGlide,
+  key: "bus", kind: "monster", rows: BZ_ROWS, tune: BZ.kit, build: bzBuild, world: bzWorld, hide: bzHide, frame: bzFrame, station: bzStation, shot: bzShot, glide: bzGlide, clear: bzGlideOk, body: BZ.body, ground: true,
   busy: () => false,
   // his own games in it: the arena (its ramp, its junk cars, the giant truck's show), a count anywhere, the fireworks
   playing: () => mtCovers(state.x, state.z, BZ.arena) || spCounters.some(c => c.counting()) || el.bigNum.classList.contains("on") ||

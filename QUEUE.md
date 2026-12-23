@@ -114,6 +114,12 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    - ~~The monster truck pulls a stuck bus out of the mud~~: v278 (`truckrescue.js`). Looks, left for later:
      - In portrait the payoff is small in the frame: the bus, his truck and the families are wide apart, so the shot stands far back.
      - A competent hand does it in about 82 s (the aim was 100 to 120); if he wants it "longer!", add a step, not longer pulls.
+     - From the review (2026-12-23), none of it holding: numbers still literal in `truckrescue.js` (`bzGlide`'s curve, `bzShot`'s
+       framing points, `fly`'s 45 m and 2.4 s, the pull's 0.12 s, the shelter's box) and in `rescuekit.js` (`rsqFloor` and the way
+       back's ring read `RSQ` directly, not through `rsqT`); TR3 asks where a ring lands on the glass, not whether something in the
+       world covers it; switching seat and chase while on the spot is not checked; a landmark already standing at a place when he
+       gets into the truck is not checked.
+     - The parked-vehicle button (`openPicker`, input.js) ends any rescue now, a landed helicopter's too: meant, the same as the grid button.
    - Later: the rocket fetches a stranded astronaut from the Moon.
 
 4b. **Open and tap straight away** (the parent, 2026-12-23; nightly PT1 on v274: a first tap waited 12 s): the race

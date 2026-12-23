@@ -23,7 +23,9 @@ confetti out of its windows, and stops where the families are jumping for joy. B
 Never forced: ignored, the flare goes quiet; he can drive off at any step and the bus just waits. The mud slows the truck
 and never holds it. The bus cannot be crushed, climbed or banged, and the people skip out of his way. It never calls while
 he is in the arena, crushing cars or watching a show. Built as a def of v275's rescue kit (`truckrescue.js`), which gained a
-def's own numbers and its own way on to a spot. `truck_rescue_checks` TR1-TR13.
+def's own numbers and its own way on to a spot. After the review: the ring back to the spot takes him round the bus, never
+into it; a ring for something out of the picture stands beside his truck, not on it; the sky's gold gates are out of a
+rescue's pictures; the strip's hook looks like a hook; nothing is built behind the open cards. `truck_rescue_checks` TR1-TR14.
 
 ## v276 (2026-12-22): Captain Kite, the swinging hero
 

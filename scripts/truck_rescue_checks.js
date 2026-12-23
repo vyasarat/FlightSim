@@ -15,6 +15,9 @@
 //   TR11 never called away from his own games: the arena, a crush, a count; a call goes quiet if he makes for the arena
 //   TR12 from the seat, and the seat given back; a wild finger for two minutes never bangs or sticks it
 //   TR13 the ring and the hoop he must tap, as drawn: whole and clear of every control whichever way he looks, chase and seat
+//   TR14 (the v278 review) the way back to his camera never jumps; behind the cards nothing is built or put out, and coming back from
+//        them grows no trees again; the sky's gates are out of its pictures; a moved ring is not on his truck; the ring back to the
+//        spot takes him round the bus, never into it
 const { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js");
 const { truckRescueInstall } = require("./truck_rescue_play.js");
@@ -166,6 +169,31 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
           out.push({ i, chase, turn, seen, n: bad.length, bad: [...new Set(bad.map(q => q.join(" ")))].slice(0, 6) }); rsqEnd("left");
         } return out; });
       check(`TR13 (${at}) looking toward it, side on or away, in the chase and from the seat, at each place: at the call, every hoop of both ways and the box, the ring and the hoop as drawn are whole and clear of every control, and one moved from its place points the way`, c.every(q => q.seen > 5 && !q.bad.length), c.filter(q => !(q.seen > 5 && !q.bad.length)));
+    }
+    if (want(14)) {
+      const r = await ev("TR14 ring", (i) => { const H = __HR, o = { n: 0, on: 0, worst: 99, gates: 0, back: 0 }; H.start(i); rsqForce("bus"); H.act({ react: 0.1 });
+        const see = () => { const m = rsq.m; if (!m) return; if (rsqShotOn() || !m.call) o.gates += __lp.gates.filter(g => g.mesh.visible).length;
+          const ts = H.ready(), t = ts && ts[0]; if (!t || m.on || !(t.off2 > RSQ.lead.off)) return; camera.updateMatrixWorld(); const B = rsqBody(m); if (!B) return;
+          o.n++; const d = Math.hypot(Math.max(B.x0 - t.x, 0, t.x - B.x1), Math.max(B.y0 - t.y, 0, t.y - B.y1)) - t.r; o.worst = Math.min(o.worst, +d.toFixed(1)); if (d < 0) o.on++; };
+        H.to("tow", { react: 0.1 }); H.onFrame = see; H.step(150); H.play({ react: 1 }, m => H.row() === "free"); H.onFrame = null; rsqReset(); H.step(80); o.back = __lp.gates.filter(g => !g.mesh.visible).length; return o; }, land ? 0 : 1);
+      check(`TR14 (${at}) from the pull to the road a ring moved off its thing never lies on his truck, and none of the sky's gold gates hangs in the picture (all back after)`, r.n > 0 && !r.on && !r.gates && !r.back, r);
+    }
+    if (land && want(14)) {
+      const c = await ev("TR14 camera", () => { const H = __HR, out = [], P = new THREE.Vector3(); for (const late of [0.1, 0.35, 0.6, 2]) { H.start(0); rsqForce("bus"); H.to("honk"); H.act({}); H.play({}, m => m.k.phase === "pay" && m.payShot);
+          for (let g = 0; g < 200 && !(rsq.ease < 1); g++) H.step(1); H.step(Math.max(1, Math.round(late * 60 * RSQ.cam.t))); const ease = +rsq.ease.toFixed(2); H.step(1); P.copy(camera.position); const D = P.distanceTo(rsq.bP); rsqEnd("left");
+          let worst = 0, first = null; for (let i = 0; i < 60; i++) { H.step(1); const d = P.distanceTo(camera.position); if (first === null) first = +d.toFixed(2); worst = Math.max(worst, d); P.copy(camera.position); } out.push({ late, ease, D: Math.round(D), first, worst: +worst.toFixed(2), most: +(D * 1.5 / (60 * RSQ.cam.t) * 1.15 + 0.5).toFixed(2), u: rsq.camU }); } return out; });
+      check("TR14 a rescue ended while its last shot is still easing: the picture goes back to his own camera with no jump", c.some(q => q.ease < 1) && c.every(q => q.first < 1 && q.worst < q.most && !q.u), c);
+      const b = await ev("TR14 cards", () => { const H = __HR; H.start(0); H.step(60); const o = { built: 0, put: 0, grown: 0 }, D = RSQ_DEFS.find(d => d.key === "bus"), b0 = D.build, w0 = D.world, u0 = window.updateScenery;
+        D.build = () => { o.built++; b0(); }; D.world = (on) => { if (on) o.put++; w0(on); }; window.updateScenery = (x, z, f) => { if (f) o.grown++; u0(x, z, f); };
+        for (let i = 0; i < 3; i++) { const r = el.menuBtn.getBoundingClientRect(); H.tap(r.left + r.width / 2, r.top + r.height / 2); o.open = menuOpen(); H.step(30); if (i === 0) o.behind = [o.built, o.put, bzr.bus.g.visible]; __lp.api.skipScreens(); H.step(30); }
+        o.shown = bzr.bus.g.visible; D.build = b0; D.world = w0; window.updateScenery = u0; return o; });
+      check("TR14 behind the open cards nothing is built or put out; back from them the bus is there and no tree is grown again", b.open && !b.behind[0] && !b.behind[1] && !b.behind[2] && b.shown && b.grown === 0, b);
+      const w = await ev("TR14 way back", () => { const H = __HR, S = __lp.state, out = []; for (let i = 0; i < bzr.sites.length; i++) for (const d of [32, 100]) for (let j = 0; j < 8; j++) { H.start(i); rsqForce("bus"); H.to("line"); if (H.row() !== "line") { out.push({ i, d, j, at: H.row() }); continue; }
+          const a = j * Math.PI / 4, B = bzr.bus; rsqStationOff(rsq.m); bzPut(B.x + Math.cos(a) * d, 0, B.z + Math.sin(a) * d, a * 3); monSnapCamera(); H.step(60); let near = 99, taps = 0, t = 0; H.onFrame = () => { near = Math.min(near, bzBusD(S.x, S.z)); };
+          while (rsq.m && !rsq.m.on && t < 30) { if (H.ready()) { taps++; H.act({ react: 0.1 }); } H.step(1); t += 1 / 60; } H.onFrame = null; out.push({ i, d, j, on: !!rsq.m && rsq.m.on, near: +near.toFixed(1), taps, t: +t.toFixed(1) }); }
+        return out; });
+      const wok = q => q.on && q.near >= 5.5 && q.taps <= 2;
+      check("TR14 from eight sides of the bus, near and far, the ring back takes him round it to the spot: on it in a tap or two, his truck never into the bus", w.length > 0 && w.every(wok), { bad: w.filter(q => !wok(q)), nearest: Math.min(...w.map(q => q.near)), longest: Math.max(...w.map(q => q.t)) });
     }
     const nan = await page.evaluate(() => [...new Set(__nanBlips)].slice(0, 4));
     check(`TR (${at}) no page error, no sound asked for with a broken number`, !(errors || []).length && !nan.length, { errors: (errors || []).slice(0, 4), nan });

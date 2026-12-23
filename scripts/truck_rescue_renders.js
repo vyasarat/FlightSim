@@ -7,6 +7,7 @@ const { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js");
 require("./testlock.js").acquire("truck_rescue_renders");
 const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v278")), ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
+const BIG = (svg) => svg.map(q => `<div style="width:88px;height:88px;flex:none">${q}</div>`).join("");
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const port = 8198, srv = serve(path.join(__dirname, ".."), port), browser = await launch(process.env.HARNESS_GL || "swiftshader");
@@ -33,6 +34,9 @@ const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) ||
     await go(() => { __HR.play({}); __HR.step(90); }); await shot("10e-after");
     await go((i) => { rsqReset(); __HR.start(i, undefined, undefined, false); rsqForce("bus"); __HR.step(120); }, site); await shot("11-seat-call");
     await go(() => { __HR.to("line"); }); await shot("12-seat-hook");
+    // the strip, three times its size: are the hooks hooks?
+    if (!ONLY || "13-strip-large".includes(ONLY)) { const b = await go(() => { const e = document.getElementById("mkStrip"); return { svg: [...e.querySelectorAll("svg")].map(q => q.outerHTML) }; });
+      const big = await browser.newPage({ viewport: { width: 1000, height: 120 } }); await big.setContent(`<body style="margin:0;background:#5c6672;display:flex;gap:8px;padding:12px">${BIG(b.svg)}</body>`); await big.screenshot({ path: path.join(OUT, `${W}x${HH}-13-strip-large.png`) }); await big.close(); }
     await page.close();
   }
   await browser.close(); srv.close(); process.exit(0);
