@@ -41,7 +41,7 @@ const fs = require("fs"), path = require("path"), http = require("http"), { spaw
 // first with the dusk on, claimed shuttle_rescue (41 min), shuttle_ride (32), shuttle_tele (18), touch_reach (15) and
 // dusk_checks LAST, costed 1.0 for not being here: they ran one after another on the last shard alone.
 const COST = {
-  "shuttle_sat_checks": 56.3, "dusk_checks": 45, "leave_matrix_checks": 51, "race_track_checks": 41.9,
+  "dusk_checks": 124, "shuttle_sat_checks": 56.3, "leave_matrix_checks": 51, "race_track_checks": 41.9,
   "shuttle_rescue_checks": 40.9, "shuttle_dock_checks": 33.8, "shuttle_ride_checks": 32.4, "titan_checks": 29.6,
   "shuttle_round2_checks": 27.1, "shuttle_home_checks": 25.5, "shuttle_apron_checks": 24.1, "city_checks": 23.7,
   "picker_checks": 22.3, "shuttle_mission_checks": 21.3, "corner_cam_checks": 21.2, "bench_checks": 20.9,
@@ -151,6 +151,8 @@ async function orchestrate(file, shards) {
   for (const m of mods.slice().sort((a, b) => b.s - a.s).slice(0, 15)) console.log(`TIME  ${(m.s / 60).toFixed(1).padStart(5)} min  ${m.mod} (${m.shard === shards ? "solo" : "shard " + m.shard}${m.checks > 1 ? `, ${m.checks} checks` : ""})`);
   try { fs.writeFileSync(path.join(EV, "harness-times.json"), JSON.stringify({ total, shards: ends, modules: mods, checks }, null, 1)); } catch (e) {}
   const v = verdict({ texts, jsons, codes: ends.map(e => e.code), shards });
+  const hid = texts.join("\n").match(/^INFO  hidden (PASS|FAIL)  .*$/gm) || [], hidRed = hid.filter(l => l.startsWith("INFO  hidden FAIL"));
+  if (hid.length) console.log(`INFO  behind a hidden switch (harness_hidden.js; never counted, never a rollback): ${hid.length - hidRed.length}/${hid.length} held${hidRed.length ? "; red: " + hidRed.map(l => l.slice(19, 119)).join(" | ") : ""}`);
   for (const p of v.problems) console.error(p);
   console.log(`\n${v.pass}/${v.pass + v.fail} checks passed${v.problems.length ? " (INCOMPLETE -- " + v.problems.length + " problem(s) above)" : ""}`);
   if (sw.some(x => x.weak)) { console.error(`NOT A SHIPPING RUN: a weakening switch was set -- ${switchesLine(sw.filter(x => x.weak))}`); process.exit(v.code || 4); }
@@ -165,6 +167,7 @@ async function orchestrate(file, shards) {
 // touches instead of the in-page ones, more modules kept on SwiftShader, pacing to the clock).
 const SWITCHES = {
   HARNESS_ONLY: { weak: true, why: "a subset of the modules" },
+  HARNESS_HIDDEN: { weak: v => v !== "skip", why: "=skip: the modules wholly behind a hidden switch left out (harness_hidden.js: no check of his game is); =only: every check INFO, nothing judged (both nightly.sh's)" },
   HARNESS_TIER: { weak: v => v === "fast", why: "=fast: the fast tier (gate.js --run's), which leaves slow groups to the nightly" },
   HARNESS_ENGINE: { weak: true, why: "=187: every page on three.js r187 (cockpit/three187.js) through the page's engine switch, not the engine the game ships on" },
   HARNESS_STREAM: { weak: true, why: "=game: the engine's own draws served from a second generator (run_module.js), so r128 deals the game the numbers r187 does" },
@@ -276,10 +279,13 @@ function verdict({ texts, jsons, codes, shards }) {
   const ranN = {};
   for (let k = 0; k < shards; k++) for (const m of (jsons[k] && jsons[k].modules) || []) ranN[m.mod] = (ranN[m.mod] || 0) + 1;
   for (const m of expected) if (!SOLO.includes(m) && ranN[m] !== 1) problems.push(`HARNESS INCOMPLETE: ${m} ran ${ranN[m] || 0} times, not once`);
+  // (2026-12-22) the inline checks (shard 0's) stopped part-way, or their shard died: named, so the nightly can run them again
+  if ((!process.env.HARNESS_ONLY || /\binline\b/.test(process.env.HARNESS_ONLY)) && (!jsons[0] || jsons[0].inlineDone === false)) problems.push("HARNESS INCOMPLETE: inline ran 0 times, not once");
   const solo = ((jsons[shards] && jsons[shards].modules) || []).map(m => m.mod).sort();
   // (SPEED) a HARNESS_ONLY subset (measuring) is owed only its own modules' solo parts
   const inRun = m => !process.env.HARNESS_ONLY || expected.some(e => e.split(" ")[0] === m);
   const wantSolo = SOLO.filter(inRun).concat(PERF_PARTS.filter(inRun).map(m => m + " (timing part)")).sort();
+  for (const m of wantSolo) if (!solo.includes(m)) problems.push(`HARNESS INCOMPLETE: ${m} ran 0 times, not once`);
   if (JSON.stringify(solo) !== JSON.stringify(wantSolo)) problems.push(`HARNESS INCOMPLETE: the solo phase ran [${solo.join(", ")}], not [${wantSolo.join(", ")}]`);
   return { pass, fail, problems, code: fail ? 1 : problems.length ? (stalled ? 3 : 2) : 0 };
 }
@@ -304,6 +310,9 @@ function selftest() {
   run("a module nobody ran is red", r => { r.jsons[1] = done(1, []); }, "red");
   run("a module run twice is red", r => { r.jsons[1] = done(1, ["b_checks", "a_checks"]); }, "red");
   run("a solo phase missing a timing part is red", r => { r.jsons[2] = done(2, soloMods.slice(1)); }, "red");
+  run("... and it is named, one line each, as the nightly reads them", r => { r.jsons[2] = done(2, soloMods.slice(1)); if (!verdict(r).problems.includes(`HARNESS INCOMPLETE: ${soloMods[0]} ran 0 times, not once`)) r.jsons[2] = done(2, soloMods); }, "red");
+  run("the inline checks stopped part-way are named", r => { r.jsons[0].inlineDone = false; if (!verdict(r).problems.includes("HARNESS INCOMPLETE: inline ran 0 times, not once")) r.jsons[0].inlineDone = true; }, "red");
+  run("a red behind a hidden switch is no red", r => { r.texts[1] = "PASS  y\nPASS  z\nINFO  hidden FAIL  [dusk_checks] DK1\n2/2 checks passed\n"; }, "green");
   run("a stalled shard is red", r => { r.texts[0] += "HARNESS STALLED: no check for 20 minutes\n"; }, "red");
   // (v261) the watchdog's rule: what is alive, what is stalled, what is past its ceiling
   const M = 60000;

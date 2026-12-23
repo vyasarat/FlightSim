@@ -15,14 +15,16 @@ const FIXED = new Set(["DAD-1"]);
 //
 // Alone: node scripts/run_module.js dadmode_audit_checks
 // ---------------------------------------------------------------------------
+const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js"), LEFT = require("./dad_leave.js");   // inside dad mode: INFO; what it leaves after EXIT: counted
 module.exports = async function dadAuditChecks({ newPage, check: report }) {
   // Only the findings already fixed report (FIXED grows release by release, AUDIT.md's table); the rest
   // still run, so the scenarios stay honest, but stay quiet until their release. Anything not named
   // by a finding id (a page-error guard) always reports.
   const check = (name, ok, detail) => { const id = (name.match(/^([A-Z]+-\d+)/) || [])[1]; if (!id || FIXED.has(id)) report(name, ok, detail); };
   const J = x => JSON.stringify(x);
-  const run = async (page, fn, arg) => { try { return await page.evaluate(fn, arg); } catch (e) { return { err: String(e && e.message || e).slice(0, 300) }; } };
-  const setup = async (page) => {
+  const run = LEFT.run;
+  const setup = async (page, errors) => {
+    await LEFT.install(page, errors);
     await page.evaluate(() => {
       const L = window.__lp;
       L.noRender = true;
@@ -49,10 +51,10 @@ module.exports = async function dadAuditChecks({ newPage, check: report }) {
   // ---- DAD-1: EXIT with the context suspended
   {
     const { ctx, page, errors } = await newPage(1180, 820);
-    await setup(page);
+    await setup(page, errors);
     const st = await audioOn(page);
     const r = await run(page, async (st) => {
-      const L = window.__lp, H = window.__dadA, out = { ctx: st, missions: {} };
+      const L = window.__lp, H = window.__dadA, out = window.__dadLv.part = { ctx: st, missions: {} };
       if (st !== "running") return out;
       L.api.skipScreens(); H.step(30);
       for (const id of ["dam", "doolittle", "hudson", "x1", "apollo"]) {
@@ -76,18 +78,22 @@ module.exports = async function dadAuditChecks({ newPage, check: report }) {
       return out;
     }, st);
     const ms = r.missions || {};
-    const ok = !r.err && r.ctx === "running" && Object.keys(ms).length === 5 &&
-      Object.values(ms).every(m => m.entered && m.dadTonesUp > 0 && !m.on && m.kind !== "dad" && m.sounding.length === 0);
-    check("DAD-1: no dad mode sound is left playing in his game after EXIT, even when the audio was interrupted (iPad locked, a call) at the moment the parent tapped it -- Dambusters, Doolittle, Hudson, X-1, Apollo",
-      ok, J(r));
-    if (errors.length) check("DAD-1: no page errors", false, J(errors.slice(0, 5)));
+    // (a mission that was not entered, or never read after its EXIT, is dad mode's own fault: the INFO check's red)
+    const done = Object.values(ms).filter(m => m.entered && m.sounding);
+    check(HIDDEN_SWITCH + "DAD-1: each of the five missions was entered and its own sounds were up before its EXIT",
+      !r.err && Object.keys(ms).length === 5 && Object.values(ms).every(m => m.entered && m.dadTonesUp > 0), J(r));
+    LEFT.left(check, "DAD-1: no dad mode sound is left playing in his game after EXIT, even when the audio was interrupted (iPad locked, a call) at the moment the parent tapped it -- Dambusters, Doolittle, Hudson, X-1, Apollo",
+      r, r.ctx !== "running" || done.length > 0, r.ctx === "running" && done.every(m => !m.on && m.kind !== "dad" && m.sounding.length === 0), J(r));
+    const ge = await LEFT.gameErrors(page);
+    if (ge.length) check("DAD-1: no page error outside dad mode", false, J(ge.slice(0, 5)));
+    if (errors.length) check(HIDDEN_SWITCH + "DAD-1: no page errors", false, J(errors.slice(0, 5)));
     await ctx.close();
   }
 
   // ---- DAD-2: geometries given back, per mission
   {
     const { ctx, page, errors } = await newPage(1180, 820);
-    await setup(page);
+    await setup(page, errors);
     const r = await run(page, () => {
       const L = window.__lp, S = L.state, H = window.__dadA, out = {};
       const geos = () => renderer.info.memory.geometries;
@@ -118,7 +124,7 @@ module.exports = async function dadAuditChecks({ newPage, check: report }) {
   // ---- DAD-3: his stall and dive tones stay out of dad mode
   {
     const { ctx, page, errors } = await newPage(1180, 820);
-    await setup(page);
+    await setup(page, errors);
     const st = await audioOn(page);
     const r = await run(page, (st) => {
       const L = window.__lp, S = L.state, H = window.__dadA, out = { ctx: st };

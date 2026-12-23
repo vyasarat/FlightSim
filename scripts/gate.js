@@ -91,7 +91,7 @@ const MODULES = {
   "boat.js": ["boat_checks", "sea_checks", "london_thames_checks"], "harbor.js": ["boat_checks", "lock_checks", "sea_checks", "audit_hud_checks"],
   "hero.js": ["hero_checks", "leave_matrix_checks", "vehicle_contract_checks", "slot_checks"],   // (v276) Captain Kite
   "lock.js": ["lock_checks"], "yacht.js": ["yacht_checks"], "seaevents.js": ["sea_checks"],
-  "heli.js": ["heli_control_checks", "heli_play_checks", "heli_land_checks"],
+  "heli.js": ["heli_rescue_checks", "heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks", "touch_reach_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks", "voice_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks", "voice_checks"],
   // (v261) visual_checks: the picture comparison (eight fixed scenes of his game against scripts/visual_baseline.json),
@@ -109,7 +109,8 @@ const MODULES = {
   // (v246) three.js r128's own post-processing, vendored unchanged: only bench.js loads them (its bloom setting)
   ...Object.fromEntries(["CopyShader", "LuminosityHighPassShader", "EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass"].map(n => [`vendor/three-r128/${n}.js`, ["bench_checks"]])),
   "voice.js": ["voice_checks", "leave_matrix_checks"],   // (v245) Mission Control's voice: its own module, and the leaving matrix's voice row (0g) and tone probe
-  "missionkit.js": ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
+  "rescuekit.js": ["heli_rescue_checks", "voice_checks", "leave_matrix_checks"], "helirescue.js": ["heli_rescue_checks", "voice_checks", "leave_matrix_checks"],   // (v275) the rescues of his other vehicles
+  "missionkit.js": ["heli_rescue_checks", "touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
   "shuttlemission.js": ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
   "eventpool.js": ["event_pool_checks", "shuttle_picker_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
   // (v261) crane_checks and sledride_checks: each picks its vehicle through the picker (the menu, its card, a place card)
@@ -210,6 +211,7 @@ const TUNE_MODULES = {
   lock: {},
   boat: { add: ["vehicle_contract_checks"] },
   yacht: { add: ["vehicle_contract_checks"] },
+  rescue: { add: ["heli_rescue_checks"] },   // (v275)
   seaEvents: {},
   harbor: {},
   firefight: { add: ["heli_control_checks"], partial: "the fire rig's set-piece is an inline T-SP section of headless_test.js" },
@@ -1191,6 +1193,39 @@ const TIERS = require("./harness_tiers.js");
     ["a nightly.sh with no unset, or one that sets the fast tier, is found", gateTierProblems(T0, M0, ok0, "node scripts/headless_test.js\n").length === 1 && gateTierProblems(T0, M0, ok0, NS + "HARNESS_TIER=fast node x\n").length === 1],
   ];
   for (const [label, ok] of cases) if (!ok) fail("gate", `gate 22: ${label} -- the tiers' reader went blind`);
+}
+
+// ---------- 24. what is behind a hidden switch can never roll his game back (the parent, 2026-12-22) ----------
+// harness_hidden.js says which checks are behind a switch he cannot meet (?look=new, ?bench=1, ?engine=new, dad mode's
+// code): the harness prints those INFO, never a FAIL the nightly could roll back on. So a module that turns a switch on
+// must be in its tables, and the tables must name modules the harness runs.
+function gateHiddenProblems(H, mods, scriptSrcs) {
+  const out = [], named = { ...H.HIDDEN, ...H.MIXED };
+  for (const n of Object.keys(named)) if (mods && !mods.has(n)) out.push(`harness_hidden.js names ${n}, which the harness does not run -- a stale or misspelt entry`);
+  for (const [f, src] of Object.entries(scriptSrcs)) {
+    const n = f.replace(/\.js$/, "");
+    if ((mods && !mods.has(n)) || named[n]) continue;
+    if (H.TURNS_ON.test(gateStripComments(src))) out.push(`scripts/${f} turns a hidden switch on (the look, the bench, the new engine, dad mode) and is in neither table of harness_hidden.js -- a red of its hidden part could roll his game back: list it, and split a check that judges both`);
+  }
+  return out;
+}
+{
+  const H = require("./harness_hidden.js"), srcs = {};
+  for (const f of fs.readdirSync(path.join(ROOT, "scripts"))) if (f.endsWith(".js")) srcs[f] = read("scripts/" + f);
+  for (const p of gateHiddenProblems(H, HARNESS_MODS_READ, srcs)) fail("hidden", p);
+  const M0 = new Set(["a_checks", "b_checks"]), H0 = { HIDDEN: { a_checks: {} }, MIXED: {}, TURNS_ON: H.TURNS_ON };
+  const cases = [
+    ["an unlisted module that opens the look is found", gateHiddenProblems(H0, M0, { "b_checks.js": 'open(p, "?look=new")' }).length === 1],
+    ["... or enters dad mode", gateHiddenProblems(H0, M0, { "b_checks.js": "L.dadEnter();" }).length === 1],
+    ["a listed one, and one that only says so in a comment, are not", gateHiddenProblems(H0, M0, { "a_checks.js": '"?look=new"', "b_checks.js": "// ?look=new\n" }).length === 0],
+    ["a stale entry is found", gateHiddenProblems({ ...H0, MIXED: { z_checks: {} } }, M0, {}).length === 1],
+    ["a dusk check is hidden, one added tomorrow too, and its throw", ["DK1: x", "DK99: x", "dusk_checks: module threw"].every(n => H.isHidden("dusk_checks", n))],
+    ["his game's own check in a hidden module is not", !H.isHidden("look_checks", "LK0: no page error with no param") && !H.isHidden("bench_checks", "BN4: x") && !H.isHidden("dadmode_checks", "dad/key: x")],
+    ["what dad mode leaves after EXIT is his game's, what happens inside it is not", ["dad/dam: EXIT takes all", "dad/dam: on EXIT his world"].every(n => !H.isHidden("dadmissions_checks", n)) && H.isHidden("dadmissions_checks", "dad/dam: a run in the window") && !H.isHidden("audit_dad_checks", "DAD-1: no dad mode sound is left") && !H.isHidden("dadmode_checks", "dad/out: zero text") && H.isHidden("dadmode_checks", "dad/inside: x") && !H.isHidden("voice_checks", "voice VT5b: x") && H.isHidden("voice_checks", "voice VT5 (v269): x")],
+    ["a hidden throw leaves his checks unjudged, but not in a module with none", H.throwUnjudged("dadmode_checks", {}) && !H.throwUnjudged("dusk_checks", {}) && !H.throwUnjudged("look_checks", { HARNESS_HIDDEN: "skip" })],
+    ["a check of his game is not, a split one's hidden half is", !H.isHidden("titan_checks", "titan: a fresh start") && H.isHidden("titan_checks", H.PREFIX + "titan: in dad mode")],
+  ];
+  for (const [label, ok] of cases) if (!ok) fail("gate", `gate 24: ${label} -- the hidden-switch table's reader went blind`);
 }
 
 // ---------- 23. the new engine's file is what its inputs build, and its harness switch can never ship (v262) ----------

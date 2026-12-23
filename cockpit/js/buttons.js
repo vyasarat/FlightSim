@@ -165,6 +165,7 @@ function btnThrottleShows() {
 
 function btnMissileShows() {
   if (btnWash() || btnDad()) return false;
+  if (typeof rsqAct === "function" && rsqAct()) return false;   // (v275) nothing is shot while someone waits to be rescued
   if (state.vp.rocket) return btnRocket() && typeof eventsWantMissile === "function" && eventsWantMissile();
   if (state.vp.bigBoat || state.vp.boat) return false;
   if (state.vp.shuttle) return false;   // (v235) the shuttle carries nothing to fire

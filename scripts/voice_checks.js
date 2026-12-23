@@ -79,7 +79,7 @@ function readTable() {
   const p = path.join(ROOT, "cockpit/js/voice.js");
   if (!fs.existsSync(p)) return null;
   try {
-    return vm.runInNewContext(fs.readFileSync(p, "utf8") + ";({ acts: VO_ACTS, any: VO_CHEER_ANY, proud: VO_PROUD, cdir: VO_CHEER_DIR, cheers: [...new Set([].concat(...Object.keys(VO_ACTS).map(k => voActCheers(k))))].map(id => VO_CHEER_DIR + id), names: VO_NAME_FILES, files: Object.fromEntries(Object.keys(VO_ACTS).map(k => [k, voActFiles(k)])), " +
+    return vm.runInNewContext(fs.readFileSync(p, "utf8") + ";({ acts: VO_ACTS, any: VO_CHEER_ANY, proud: VO_PROUD, cdir: VO_CHEER_DIR, cheers: [...new Set([].concat(...Object.keys(VO_ACTS).map(k => voActCheers(k))))].map(id => VO_CHEER_DIR + id), names: VO_NAME_FILES, files: Object.fromEntries(Object.keys(VO_ACTS).map(k => [k, voActFiles(k)])), lines: Object.fromEntries(Object.keys(VO_ACTS).map(k => [k, voActLines(k)])), " +
       "pick: typeof VO_PICK !== 'undefined' ? VO_PICK : null, pickFiles: typeof VO_PICK_FILES !== 'undefined' ? VO_PICK_FILES : [], heroFiles: typeof VO_HERO_FILES !== 'undefined' ? VO_HERO_FILES : [], towerFiles: typeof VO_TOWER_FILES !== 'undefined' ? VO_TOWER_FILES : [] })",
       { TUNE: { voice: { seed: 1 } }, console });
   } catch (e) { return null; }
@@ -417,7 +417,7 @@ async function voicePickerChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
   const T = readTable();
   const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8");
-  const cards = readCards().concat(T ? Object.keys(T.acts).map(k => ({ kind: "mission", key: k })) : []);
+  const cards = readCards().concat(T ? Object.keys(T.acts).filter(k => !T.acts[k].kind).map(k => ({ kind: "mission", key: k })) : []);   // (v275: a rescue has no card, he finds it by playing)
   const F = { disk: f => fs.existsSync(path.join(ROOT, "cockpit/audio/voice", f + ".mp3")), assets: f => sw.includes(`"./audio/voice/${f}.mp3"`), md: readScript("picker"), names: readScript("names") };
   // ---- VP1 / VP0 ----
   {
@@ -981,7 +981,8 @@ async function voiceTowerChecks({ newPage, check }) {
     return out;
   });
   check("voice VT5 (v269): dad mode is silent -- inside it, a take-off roll, an approach latched, a touchdown and a new place's range each made to happen, and the tower says nothing",
-    dadR.on && dadR.said.length === 0 && !dadR.speaking && !dadR.offAfter, dadR);
+    dadR.on && dadR.said.length === 0 && !dadR.speaking, dadR);
+  check("voice VT5b: after dad mode's EXIT he is out of it", !dadR.offAfter, { offAfter: dadR.offAfter });
   // VT3b: the whole page's log, every line, never two at once (both clocks)
   {
     const log = await page.evaluate(() => vo.log.map(e => ({ n: e.n, id: e.id, kind: e.kind, step: e.step, t0: e.t0, t1: e.t1, cut: e.cut, at: e.at, stop: e.stop })));
@@ -999,7 +1000,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   if (process.env.VOICE_ONLY === "tower") return voiceTowerChecks({ newPage, check });
   const T = readTable();
   const ACTS = ["satellite", "dock", "telescope", "rescue", "jetride"];
-  const NEW = ["dock", "telescope", "rescue", "jetride"];
+  const NEW = ["dock", "telescope", "rescue", "jetride", "climber"];   // (v275: the helicopter's rescue)
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {
     const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8"), html = fs.readFileSync(path.join(ROOT, "cockpit/index.html"), "utf8");
@@ -1033,7 +1034,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
     if (!T) bad.push("no table");
     else {
       for (const k of NEW) {
-        const want = T.files[k].filter(f => !f.startsWith(T.cdir || "cheers/")).map(f => f.split("/")[1]).sort(), got = (sec[k] || []).slice().sort();   // (v252: an act's cheers are the cheers section's)
+        const want = T.lines[k].filter(f => !f.startsWith(T.cdir || "cheers/")).map(f => f.split("/")[1]).sort(), got = (sec[k] || []).slice().sort();   // (v252: an act's cheers are the cheers section's)
         if (JSON.stringify(want) !== JSON.stringify(got)) bad.push(`${k}: the table ${want.filter(x => got.indexOf(x) < 0)} not in VOICE.md; VOICE.md ${got.filter(x => want.indexOf(x) < 0)} not in the table`);
       }
       const names = T.names.map(f => f.split("/")[1]).sort();
@@ -1079,6 +1080,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
       if (typeof VO_ACTS === "undefined") return { none: true };
       const ROWS = { satellite: shmSatRows, dock: shmDockRows, telescope: shmTelRows, rescue: shmResRows, jetride: shmJetRows }, rows = {};
       for (const k of Object.keys(SHM_MISSIONS)) rows[k] = (ROWS[k] || []).map(r => r.key);
+      for (const d of typeof RSQ_DEFS !== "undefined" ? RSQ_DEFS : []) rows[d.key] = d.rows.map(r => r.key);   // (v275) the rescues of his other vehicles
       return { rows, registered: Object.keys(SHM_MISSIONS) };
     });
     const bad = r.none || !T ? ["no table"] : judgeTable(T.acts, r.rows);

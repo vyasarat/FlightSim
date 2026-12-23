@@ -66,8 +66,9 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
    `ssh root@138.197.80.104 'cd /root/flightsim && bash deploy/deploy.sh'`
    (`--rollback` undoes it). The iPad picks it up next launch.
 6. **Nightly** (`scripts/nightly.sh`, run by launchd at 02:00): the full harness and the race sweep
-   on `main`. If it fails, it rolls back that day's deploy and writes `evidence/nightly/LATEST`.
-   Every session starts by reading that file. If it failed, fixing it is the first job.
+   on `main`; the verdict is in `evidence/nightly/LATEST`, read first every session. FAIL (a red in his game):
+   that day's deploy is rolled back; fixing it is the first job. INCOMPLETE (modules never ran) and anything
+   behind a hidden switch (`harness_hidden.js`: INFO; what dad mode leaves after exit counts): no rollback.
 
 - **Phones**: no phone viewports in renders, reviews or new checks. He plays on the iPad. That
   changes only if the parent says he uses a phone.

@@ -65,7 +65,7 @@ function twNearYard() {
   return toyWorld.yards.find(y => Math.hypot(state.x - y.x, state.z - y.z) < TW.playground.radius + 65);
 }
 function twMagnetOn() {
-  return heliActive() && !state.exploding && bucket.state === "empty" &&
+  return heliActive() && !state.exploding && bucket.state === "empty" && !(typeof rsqOn === "function" && rsqOn()) &&   // (v275: on a rescue the hook is the winch's)
     (!!toyWorld.held || (!!twNearYard() && state.phase === "AIRBORNE"));
 }
 function twBuildWorld() {
