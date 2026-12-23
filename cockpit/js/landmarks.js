@@ -55,7 +55,9 @@ function addGate(x, y, z, hw, hh, follow, name) {
   return g;
 }
 function updateGates(dt) {
+  const away = typeof rsqNoGates === "function" && rsqNoGates();   // (v278) not over a rescue's picture (rescuekit.js)
   for (const g of gates) {
+    g.mesh.visible = !away;
     if (g.follow) { g.follow(g); g.mesh.position.set(g.x, g.y, g.z); }
     if (g.cooldown > 0) g.cooldown -= dt;
     if (g.green > 0) { g.green -= dt; if (g.green <= 0) g.mesh.material = gateMatGold; }

@@ -46,7 +46,7 @@ function heliRescueInstall() {
         if (Math.hypot((x0 + x1) / 2 - t.x, (y0 + y1) / 2 - t.y) > 60) bad.push([H.row(), "hoop not in its ring", Math.round((x0 + x1) / 2 - t.x), Math.round((y0 + y1) / 2 - t.y)]);
       }
       // the real place, and the way the arrow points (its own tip, on the glass)
-      const p = w && w.key === H.row() ? w.pts[w.i] : H.row() === "land" ? m.site.pad : hrStation(m), e = new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(camera.matrixWorldInverse), A = rsqLd.arrow, on = !!A && A.visible;
+      const p = w && w.key === H.row() ? w.pts[w.i] : H.row() === "land" ? m.site.pad : m.def.station(m), e = new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(camera.matrixWorldInverse), A = rsqLd.arrow, on = !!A && A.visible;
       const far = e.z > 0 || Math.abs(e.x / e.z) > Math.tan(camera.fov * DEG / 2) * camera.aspect; if (far && !on) bad.push([H.row(), "no arrow", Math.round(e.x), Math.round(e.z)]);
       if (far && on) { A.updateMatrixWorld(); const tip = v.set(1, 0, 0).applyMatrix4(A.matrixWorld).project(camera).x, c = new THREE.Vector3().setFromMatrixPosition(A.matrixWorld).project(camera).x; if (Math.abs(e.x) > 60 && Math.sign(tip - c) !== Math.sign(e.x)) bad.push([H.row(), "arrow the wrong way", Math.round(e.x), +(tip - c).toFixed(3)]); }
       return bad;
@@ -61,6 +61,25 @@ function heliRescueInstall() {
       if (c.kind === "to") { const tx = c.socket.x - t.x, ty = c.socket.y - t.y; for (let k = 1; k <= 50 && m.k.i === i && m.k.phase === "do"; k++) { H.move(x + tx * k / 48, y + ty * k / 48); H.step(1); } }
       else { const T = c.track, L = Math.hypot(T.x1 - T.x0, T.y1 - T.y0) || 1, ux = (T.x1 - T.x0) / L, uy = (T.y1 - T.y0) / L; for (let k = 1; k <= 480 && rsq.m === m && m.k.i === i && m.k.phase === "do" && m.on; k++) { const q = Math.min(1, k / 20) * 170; H.move(x + ux * q, y + uy * q); H.step(1); } }
       H.hold = Math.max(H.hold || 0, m.t - h0); H.up(); H.step(1);
+    },
+    // whose bang is it? Every bang from here to stop(): what he met, the alarm's unbroken seconds before it, `helped` (the
+    // rescue was flying him), `since` (s since it last did) and `led` (it took him over with nothing ahead of him and gave
+    // him back with something solid ahead). `mute`: frames something solid was ahead and the alarm stayed off.
+    whose() {
+      const o = { hits: [], mute: 0 }, oHit = vehWallHit, was0 = H.onFrame; let last = null, warn = 0, was = S.exploding, on = false, safe0 = true, led = false, since = Infinity, off = 0;
+      const quiet = () => [typeof demoAlarmMuted === "function" && demoAlarmMuted, typeof carrierAlarmMuted === "function" && carrierAlarmMuted].some(f => f && f());
+      window.vehWallHit = function (b, h) { last = h; return oHit(b, h); };
+      H.onFrame = () => {
+        if (was0) was0();
+        if (S.exploding) { if (!was) o.hits.push({ kind: last ? last.kind : null, warn: +(warn / 60).toFixed(2), helped: on, since: isFinite(since) ? +(since / 60).toFixed(2) : null, led: led && since < TUNE.crashWarnTime * 60, at: [S.x, S.y, S.z].map(Math.round) }); was = true; on = led = false; since = Infinity; warn = off = 0; last = null; return; }
+        was = false; last = null; warn = S.alarmOn ? warn + 1 : 0;
+        const ahead = S.phase === "AIRBORNE" && heliWarnAhead(), h = !!(rsq.m && (rsq.m.gl || rsq.m.on)) || !!hr.climb || (!!heli.target && heli.target === hr.tgt);
+        off = ahead && !S.alarmOn && !quiet() ? off + 1 : 0; if (off > 2) o.mute++;
+        if (h) { if (!on) safe0 = !ahead; led = safe0 && ahead; since = 0; } else since++;
+        on = h;
+      };
+      o.stop = () => { H.onFrame = was0; window.vehWallHit = oHit; return { hits: o.hits, mute: o.mute }; };
+      return o;
     },
     // until `until(m)` (or the end), or `max` s
     play(o, until) { const t0 = S.gameT; o = o || {}; while (rsq.m && S.gameT - t0 < (o.max || 300) && !(until && until(rsq.m))) H.act(o); return S.gameT - t0; },

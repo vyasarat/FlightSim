@@ -10,7 +10,7 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v277 (2026-12-23): he can open the game and tap straight away
+## v280 (2026-12-23): he can open the game and tap straight away
 
 In his game: **the card he taps answers at once whenever he taps it, from the moment the vehicles are on the screen, and
 his vehicle starts sooner.** The parent: "the race tracks, London and the streets are all built in one go as the game
@@ -23,6 +23,23 @@ streets asked about every solid thing in the world for every street, and the gro
 and over. The world is exactly the same one, piece for piece: the same 10,540 solid things and the same meshes, and not one random draw
 moved. NUMBERS Checks: `picker_tap_checks` PT5 (the page is never busy for longer than `TUNE.pickerTap.taskMs` in one go
 before the game takes a tap) and PT6 (nothing is left out).
+
+## v278 (2026-12-22): he can pull a stuck school bus out of the mud with the monster truck
+
+In his game: **driving the monster truck, a red flare goes up and the radio calls: a school bus has slid off the road into
+the mud. If he goes, he winches it out, tows it back to the road and the children go home to their families.** The parent:
+"Monster truck: pull a stuck bus out of the mud." The bus is really there, whoever calls: a yellow school bus sunk in a big
+patch of mud, everyone waving at the windows, and driving up to it brings the call at once. Ten steps, each one touch: the
+glowing hoops to the mud, back up to the bus, the winch hook out, across to the red ring, lock it, the two orange mats under
+the wheels, then the big pull (three heaves, mud flying, the bus rocking higher each time, and out it comes with a squelch),
+the tow along the hoops to the road, unhook, and a tap to wake the bus. It honks, pulls away on to the lane past him with
+confetti out of its windows, and stops where the families are jumping for joy. Brian tells it, what and why at every step.
+Never forced: ignored, the flare goes quiet; he can drive off at any step and the bus just waits. The mud slows the truck
+and never holds it. The bus cannot be crushed, climbed or banged, and the people skip out of his way. It never calls while
+he is in the arena, crushing cars or watching a show. Built as a def of v275's rescue kit (`truckrescue.js`), which gained a
+def's own numbers and its own way on to a spot. After the review: the ring back to the spot takes him round the bus, never
+into it; a ring for something out of the picture stands beside his truck, not on it; the sky's gold gates are out of a
+rescue's pictures; the strip's hook looks like a hook; nothing is built behind the open cards. `truck_rescue_checks` TR1-TR14.
 
 ## v276 (2026-12-22): Captain Kite, the swinging hero
 

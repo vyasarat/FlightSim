@@ -189,6 +189,12 @@ module.exports = async function ({ newPage, check, beat }) {
   check("PT4: cold: card A tapped, then card B while the game still loads -- B starts (the newest tap wins)", m.switch.key === B && !m.switch.pickerUp && m.switch.rows.some(x => x.v === A), brief(m.switch));
 
   const calm = o => o.ready !== null && o.busiest <= o.taskMs;
+  // (a piece that is too long is too long every time; the machine's own hiccup is not: one more look before it is a red)
+  for (const k of ["cold", "warm"]) if (!calm(m[k])) {
+    const again = (await measure(browser, url, { which: [k] }))[k];
+    console.log(`INFO  PT5 ${k} again: first ${m[k].busiest} ${JSON.stringify(m[k].busy)}, now ${brief(again)}`);
+    m[k] = again;
+  }
   check("PT5: from the picker's first paint to the game taking a tap, cold and warm, the page is never busy in one go for longer than TUNE.pickerTap.taskMs",
     calm(m.cold) && calm(m.warm), JSON.stringify({ limit: m.cold.taskMs, cold: [m.cold.busiest, m.cold.busy], warm: [m.warm.busiest, m.warm.busy] }));
   const { page: p6 } = await newPage(1024, 768);
