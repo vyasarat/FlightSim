@@ -286,6 +286,31 @@ function lpRestoreChoice() {
 // (v277) THE GAME'S LAST PIECES (boot.js): his last choice, the ground and the scenery round it, a few milliseconds at a
 // time -- then `window.__lp`, the first frame and the tap that has been waiting. Nothing asks for the game before this
 // is over: `window.__lp.state` is how everyone, the harness too, knows it stands.
+// (v277) The graphics chip's programs for what stands in the world, made before the first frame, one a piece: the first
+// frame made all of its own in one go, and a tap on it waited. Nothing is drawn and nothing is random here. The lights
+// are the scene's, so each is the very program the frame will ask for (the engine keeps them by what is in them).
+function* warmPieces() {
+  if (LOOK.isNew || THREE.REVISION !== "128") return;      // (?look=new and the other engine have their own passes)
+  const things = [], lit = [], seen = new Set();
+  scene.traverseVisible(o => {
+    if (o.isLight) { lit.push(o); return; }
+    if (!o.material) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      const key = m.uuid + (o.isInstancedMesh ? (o.instanceColor ? "c" : "i") : "") + (o.receiveShadow ? "r" : "") + (o.isSkinnedMesh ? "s" : "");
+      if (m.visible && !seen.has(key)) { seen.add(key); things.push(o); break; }
+    }
+  });
+  let batch = [];
+  const part = { isScene: true, fog: scene.fog, environment: scene.environment,
+                 traverseVisible(f) { lit.forEach(f); }, traverse(f) { batch.forEach(f); } };
+  let made = renderer.info.programs.length;
+  for (let i = 0; i < things.length; i++) {
+    batch = [things[i]];
+    renderer.compile(part, camera);
+    if (renderer.info.programs.length !== made || i % TUNE.pickerTap.warm === TUNE.pickerTap.warm - 1) { made = renderer.info.programs.length; yield; }
+  }
+}
+
 bootBuild(function* () {
   lpRestoreChoice();
   yield;
@@ -294,6 +319,7 @@ bootBuild(function* () {
   for (const c of clouds) respawnCloud(c, state.x, state.z, 0, -1, false);
   terLatticeMemo = null;       // (city.js: from here on the ground is asked, never remembered)
   yield;
+  yield* warmPieces();
   grabWakeLock();
   lpExpose();
   last = performance.now();

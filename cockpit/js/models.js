@@ -39,7 +39,8 @@ function modelPrototype(key) { return modelStore[key] || null; }
 // disagree, and the caller then falls back rather than picking one -- a wrong
 // answer here points an aeroplane backwards down a runway.
 // ---------------------------------------------------------------------------
-function modelAircraftAxis(scene) {
+// (v277) in pieces, a sort a piece (boot.js bootSpread)
+function* modelAircraftAxis(scene) {
   const pts = [];
   const v = new THREE.Vector3();
   scene.updateWorldMatrix(true, true);
@@ -69,7 +70,9 @@ function modelAircraftAxis(scene) {
   };
   const yOf = i => pts[i*3+1];
   const desc = (a, b) => b - a, asc = (a, b) => a - b;
+  yield;
   const top = pick(yOf, 0.02, desc);        // the fin
+  yield;
   const low = pick(yOf, 0.06, asc);         // gear and engine pods
 
   const score = (ax, sign) => {
@@ -103,6 +106,7 @@ function modelAircraftAxis(scene) {
   ];
   let best = null;
   for (const c of cands) {
+    yield;
     const r = score(c.ax, c.sign);
     const votes = (r.fin ? 1 : 0) + (r.sweep ? 1 : 0) + (r.engines ? 1 : 0);
     const out = { ...c, ...r, votes };
@@ -111,7 +115,8 @@ function modelAircraftAxis(scene) {
   return best;
 }
 
-function modelPrepare(key, scene) {
+// (v277) in pieces (boot.js bootSpread): nothing sees the body before its last one
+function* modelPrepare(key, scene) {
   const cfg = MODELS[key];
   const g = new THREE.Group();
   g.add(scene);
@@ -145,7 +150,9 @@ function modelPrepare(key, scene) {
   scene.updateWorldMatrix(true, true);
   let bb = new THREE.Box3().setFromObject(scene);
   let size = bb.getSize(new THREE.Vector3());
-  const orient = modelAircraftAxis(scene);
+  yield;
+  const orient = yield* modelAircraftAxis(scene);
+  yield;
   if (cfg.autoOrient && orient && orient.agree) {
     scene.rotation.y += orient.turn;
   } else if (size.x > size.z) {
@@ -156,6 +163,7 @@ function modelPrepare(key, scene) {
   g.userData.orient = orient;
 
   // 2. scale to the target length
+  yield;
   bb = new THREE.Box3().setFromObject(scene);
   size = bb.getSize(new THREE.Vector3());
   const s = cfg.length / Math.max(0.001, size.z);
@@ -163,6 +171,7 @@ function modelPrepare(key, scene) {
   scene.updateWorldMatrix(true, true);
 
   // 3. centre it, and stand it on the ground
+  yield;
   bb = new THREE.Box3().setFromObject(scene);
   const c = bb.getCenter(new THREE.Vector3());
   scene.position.x -= c.x;
@@ -198,6 +207,7 @@ function modelPrepare(key, scene) {
   // The car's cabin anchors were written against the hand-built box (bodyH 2.6)
   // and the imported body is 3.18 m tall, which put the driver's eye 0.45 m
   // under the headlining. Measured, not assumed.
+  yield;
   bb = new THREE.Box3().setFromObject(scene);
   g.userData.height = bb.max.y - bb.min.y;
 
@@ -212,9 +222,10 @@ function modelPrepare(key, scene) {
   // is welded and shares 0.77 vertices per triangle, so this gives a genuinely
   // smooth body rather than facets. The fighter does not ask for it: its normals
   // were stripped in the build and faceting is the whole look of the thing.
+  const smooth = [];
   g.traverse((o) => {
     if (!o.isMesh) return;
-    if (cfg.smooth && o.geometry) o.geometry.computeVertexNormals();
+    if (cfg.smooth && o.geometry) smooth.push(o.geometry);
     o.castShadow = true;
     o.receiveShadow = false;
     const m = o.material;
@@ -223,8 +234,11 @@ function modelPrepare(key, scene) {
     // row read, small, as characters on a plate -- zero text)
     if (cfg.tone && m && m.color && cfg.tone[m.name] !== undefined) m.color.setHex(TUNE.palette[cfg.tone[m.name]]);   // (a palette name)
   });
+  for (const geo of smooth) { yield; geo.computeVertexNormals(); }
+  yield;
   // 5. wheels: only the car has them, and only if they can be found
   if (vp.car) { try { modelSplitWheels(g); } catch (e) { console.warn("models: wheel split failed", e && e.message); } }
+  yield;
   if (cfg.burner) { try { modelBuildBurner(g); } catch (e) { console.warn("models: burner failed", e && e.message); } }
   g.userData.imported = key;
   return g;
@@ -556,6 +570,33 @@ function modelsPreload() {
   if (typeof THREE.GLTFLoader !== "function") { console.warn("models: no GLTFLoader"); return; }
   for (const key of Object.keys(MODELS)) if (!MODELS[key].lazy) modelLoad(key);
 }
+// A file is in: its body is prepared, then handed to whoever stands there with the stand-in.
+function* modelLand(key, scene) {
+  const cfg = MODELS[key];
+  modelStore[key] = yield* modelPrepare(key, scene);
+  modelState[key] = "ready";
+  flags.modelsLoaded = (flags.modelsLoaded || 0) + 1;
+  try {
+    // if he is already in this vehicle, swap the body in underneath him
+    if (state.vehicleKey === key && typeof buildVehicleModel === "function") buildVehicleModel(key);
+    // (v235) ... or in the vehicle this file is a part of
+    if (cfg.forVehicle && state.vehicleKey === cfg.forVehicle && typeof buildVehicleModel === "function") buildVehicleModel(cfg.forVehicle);
+    // The yacht is a place in the world as well as a thing he drives, and
+    // the world copy is built long before the download lands. Without this
+    // she keeps her block-built stand-in for ever while the boat he steps
+    // into is the real hull -- two different ships with one name.
+    if (key === "yacht" && typeof yachtAttachBody === "function" && yacht.built) yachtAttachBody();
+  } catch (e) {
+    modelState[key] = "failed";
+    console.warn("models: could not prepare", key, e && e.message);
+  }
+  // (C3, Q-10, v232) and a race's rival in this car, made before it landed, is swapped for it (race.js) -- outside
+  // the try above, so a fault in the race's swap can never mark a good body "failed"; it is a page error instead
+  if (modelState[key] === "ready" && typeof rcBodyLanded === "function") {
+    try { rcBodyLanded(key); } catch (e) { console.error("race: could not swap in the body of", key, e && e.message); }
+  }
+}
+
 // One model, fetched and prepared. (v235) A `lazy` one is asked for here by its vehicle the first time he picks it.
 let modelLoader = null;
 function modelLoad(key) {
@@ -565,30 +606,10 @@ function modelLoad(key) {
   {
     const cfg = MODELS[key];
     modelState[key] = "loading";
-    loader.load(cfg.file, (gltf) => {
-      try {
-        modelStore[key] = modelPrepare(key, gltf.scene);
-        modelState[key] = "ready";
-        flags.modelsLoaded = (flags.modelsLoaded || 0) + 1;
-        // if he is already in this vehicle, swap the body in underneath him
-        if (state.vehicleKey === key && typeof buildVehicleModel === "function") buildVehicleModel(key);
-        // (v235) ... or in the vehicle this file is a part of
-        if (cfg.forVehicle && state.vehicleKey === cfg.forVehicle && typeof buildVehicleModel === "function") buildVehicleModel(cfg.forVehicle);
-        // The yacht is a place in the world as well as a thing he drives, and
-        // the world copy is built long before the download lands. Without this
-        // she keeps her block-built stand-in for ever while the boat he steps
-        // into is the real hull -- two different ships with one name.
-        if (key === "yacht" && typeof yachtAttachBody === "function" && yacht.built) yachtAttachBody();
-      } catch (e) {
-        modelState[key] = "failed";
-        console.warn("models: could not prepare", key, e && e.message);
-      }
-      // (C3, Q-10, v232) and a race's rival in this car, made before it landed, is swapped for it (race.js) -- outside
-      // the try above, so a fault in the race's swap can never mark a good body "failed"; it is a page error instead
-      if (modelState[key] === "ready" && typeof rcBodyLanded === "function") {
-        try { rcBodyLanded(key); } catch (e) { console.error("race: could not swap in the body of", key, e && e.message); }
-      }
-    }, undefined, (err) => {
+    loader.load(cfg.file, (gltf) => bootSpread(modelLand(key, gltf.scene), (e) => {
+      if (modelState[key] !== "ready") modelState[key] = "failed";
+      console.warn("models: could not prepare", key, e && e.message);
+    }), undefined, (err) => {
       modelState[key] = "failed";
       console.warn("models: could not load", cfg.file, err && err.message);
     });

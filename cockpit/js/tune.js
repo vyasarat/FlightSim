@@ -3700,8 +3700,9 @@ const TUNE = {
   // has loaded, carries the same number until it has); answerMs is the most a tap may wait for the card to react
   // (picker_tap_checks: pointerdown to the card's change on the screen)
   // (v277) taskMs: the longest the page may be busy in one go between the picker's first paint and the game taking a tap
-  // (picker_tap_checks PT5, at an iPad-like CPU)
-  pickerTap: { slopPx: 12, answerMs: 100, taskMs: 100 },
+  // (picker_tap_checks PT5, at an iPad-like CPU); warm: how many things of the world main.js warmPieces looks at in one
+  // piece when none of them needs a new program
+  pickerTap: { slopPx: 12, answerMs: 100, taskMs: 100, warm: 20 },
 
   vehicles: {
     prop:             { cruiseSpeed: 60, turnRateDeg: 18, pitchLimitDeg: 30, bankLimitDeg: 45, accel: 16, capped: true, size: 1.0, hasGear: true },
