@@ -80,7 +80,7 @@ function readTable() {
   if (!fs.existsSync(p)) return null;
   try {
     return vm.runInNewContext(fs.readFileSync(p, "utf8") + ";({ acts: VO_ACTS, any: VO_CHEER_ANY, proud: VO_PROUD, cdir: VO_CHEER_DIR, cheers: [...new Set([].concat(...Object.keys(VO_ACTS).map(k => voActCheers(k))))].map(id => VO_CHEER_DIR + id), names: VO_NAME_FILES, files: Object.fromEntries(Object.keys(VO_ACTS).map(k => [k, voActFiles(k)])), lines: Object.fromEntries(Object.keys(VO_ACTS).map(k => [k, voActLines(k)])), " +
-      "pick: typeof VO_PICK !== 'undefined' ? VO_PICK : null, pickFiles: typeof VO_PICK_FILES !== 'undefined' ? VO_PICK_FILES : [], towerFiles: typeof VO_TOWER_FILES !== 'undefined' ? VO_TOWER_FILES : [] })",
+      "pick: typeof VO_PICK !== 'undefined' ? VO_PICK : null, pickFiles: typeof VO_PICK_FILES !== 'undefined' ? VO_PICK_FILES : [], heroFiles: typeof VO_HERO_FILES !== 'undefined' ? VO_HERO_FILES : [], towerFiles: typeof VO_TOWER_FILES !== 'undefined' ? VO_TOWER_FILES : [] })",
       { TUNE: { voice: { seed: 1 } }, console });
   } catch (e) { return null; }
 }
@@ -659,8 +659,8 @@ async function voicePickerChecks({ newPage, check, beat }) {
         const pk = window.__vpPk();
         return { live: audioCtx.sampleRate, rates: [...new Set(pk.map(b => b.sampleRate))], n: pk.length, all: window.__vpHold.all,
                  lens: pk.map(b => +b.duration.toFixed(2)).filter(d => d < 0.4 || d > 1.5).length }; });
-      check("voice VP14 (v256): where the game's audio runs at another rate than the load-time decode, each line is decoded once more in the game's own context, once -- a page whose load-time decoder runs at 32 kHz: before a touch its 17 free lines are decoded at 32 kHz (playable as they are); once the audio runs each is decoded again at the audio's own rate, once each and no more over the next frames, every line still 0.4-1.5 s long",
-        pre.offline === 1 && pre.n === 17 && pre.rates.join() === "32000" && r.live !== 32000 && r.n === 17 && r.rates.join() === String(r.live) && r.lens === 0 && r.all - pre.all === 17 + towerSmall, { pre: { n: pre.n, rates: pre.rates, all: pre.all, offline: pre.offline, tower: pre.tower }, r });   // (v269: + the tower's lines, each decoded once more too)
+      check("voice VP14 (v256): where the game's audio runs at another rate than the load-time decode, each line is decoded once more in the game's own context, once -- a page whose load-time decoder runs at 32 kHz: before a touch its 18 free lines are decoded at 32 kHz (playable as they are); once the audio runs each is decoded again at the audio's own rate, once each and no more over the next frames, every line still 0.4-1.5 s long",
+        pre.offline === 1 && pre.n === 18 && pre.rates.join() === "32000" && r.live !== 32000 && r.n === 18 && r.rates.join() === String(r.live) && r.lens === 0 && r.all - pre.all === 18 + towerSmall, { pre: { n: pre.n, rates: pre.rates, all: pre.all, offline: pre.offline, tower: pre.tower }, r });   // (v269: + the tower's lines, each decoded once more too)
     }
     // ---- VP7: tapped at t = 0, ready 3 s later, the picker still up ----
     {
@@ -1004,7 +1004,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {
     const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8"), html = fs.readFileSync(path.join(ROOT, "cockpit/index.html"), "utf8");
-    const want = T ? [...new Set([].concat(...Object.values(T.files), T.cheers, T.names, T.pickFiles, T.towerFiles))] : [];   // (v255: the picker's lines, picker/; v269: the tower's, tower/)
+    const want = T ? [...new Set([].concat(...Object.values(T.files), T.cheers, T.names, T.pickFiles, T.towerFiles, T.heroFiles))] : [];   // (v255: the picker's lines, picker/; v269: the tower's, tower/)
     const missing = [], unlisted = [], small = [];
     for (const f of want) {
       const rel = `audio/voice/${f}.mp3`, p = path.join(ROOT, "cockpit", rel);
@@ -1047,6 +1047,9 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
       // (v269) the planes' tower: `### act tower`
       const tw = T.towerFiles.map(f => f.split("/")[1]).sort(), gotT = (sec.tower || []).slice().sort();
       if (!tw.length || JSON.stringify(tw) !== JSON.stringify(gotT)) bad.push(`tower: the table ${tw.filter(x => gotT.indexOf(x) < 0)} not in VOICE.md; VOICE.md ${gotT.filter(x => tw.indexOf(x) < 0)} not in the table`);
+      // (v276) Captain Kite's whoops: `### act hero`
+      const hw = T.heroFiles.map(f => f.split("/")[1]).sort(), gotH = (sec.hero || []).slice().sort();
+      if (!hw.length || JSON.stringify(hw) !== JSON.stringify(gotH)) bad.push(`hero: the table ${hw} vs VOICE.md ${gotH}`);
     }
     check("voice VO1c: the table matches the script -- each act's `### act` section of VOICE.md (dock, telescope, rescue, jetride, names, v252's cheers and v255's picker) lists exactly the files the voice's table plays for it",
       !bad.length, { bad });

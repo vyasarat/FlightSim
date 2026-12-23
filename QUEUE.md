@@ -87,6 +87,12 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    - **The voice on the big flight**, once it ships (the acts' lines are reused).
    - **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
      parent places them (ask then).
+3b. **Things for the hero to do** (Captain Kite, v276; the parent, 2026-12-22): after the parent has watched him swing. Not
+   before: v276 is only the swinging. (A new name or colours for him: VOICE.md's `### act picker` `hero` line, `TUNE.hero.suit`.)
+   - From the law review of v276, for later: his map of the city is built once a page and never again (a box that has gone is an
+     unseen wall to him, one that comes later he swings through), and it does not ask `isSolidHidden`; before New York's model
+     has loaded he would stand on buildings not drawn yet; a few numbers left in `hero.js` (heLegTo, heHome, heShoot, heLegFly,
+     heZipFly) belong in `TUNE.hero`; dad mode in and out from him is not in `hero_checks`.
 4. **Rescues with his other vehicles** (the parent, 2026-12-22, unparked; in this order). About 2 minutes, ten brisk
    steps, a big payoff, a voice saying what and why, nobody ever hurt. Found by playing: a flare and a radio call.
    - ~~The helicopter winches a climber off a peak~~: v275 (`helirescue.js` on `rescuekit.js`).

@@ -10,6 +10,20 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v276 (2026-12-22): Captain Kite, the swinging hero
+
+He can now swing between the skyscrapers of New York. There is a new card on the picker, a hero in an orange and teal suit,
+and a voice says "Captain Kite!" as he taps it. He puts one finger down and points where he wants to go: a bright yellow line shoots
+from the hero's palm, sticks to a building that way by itself with a bright star, and he swings in a big arc high over the streets, fast at the
+bottom, floating at the top, and on to the next one for as long as the finger is down. Finger up, and he flies off the
+swing with a somersault. Left alone he glides down on his long scarf, and a line takes him up to a roof, or he lands on his
+feet on the pavement and hops back up. There is no timing and no way to fall: he goes round the towers or over them, runs up a wall he meets (a finger to the side pushes him off it), is
+turned back at the city's edge, and nothing about him can bang. The wind rises with his speed, the line twangs as it catches,
+and now and then he whoops in a boy's voice of his own ("Woo-hoo!"). He is our own character: a teal mask with round
+goggles, a big kite on his back, a kite-tail scarf (his colours are `TUNE.hero.suit`, his name one line in `VOICE.md`). There is nothing
+for him to do yet but swing, on purpose: that comes after he has been watched playing. `cockpit/js/hero.js`; checks in
+`scripts/hero_checks.js`.
+
 ## v275 (2026-12-22): he can rescue a climber off a mountain with the helicopter
 
 In his game: **flying the helicopter, a red flare goes up over a mountain and the radio calls. If he goes, he winches a

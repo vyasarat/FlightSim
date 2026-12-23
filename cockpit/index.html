@@ -405,6 +405,8 @@
     z-index: 11;
   }
   #skipBtn.hidden { display: none; }
+  #viewBtn.hidden { display: none; }   /* v276: Captain Kite has one view */
+  #camBtn.hidden { display: none; }    /* v276: nor a photo button: the whole picture is his swing */
   #skipBtn .tgt { display: none; }
   #skipBtn[data-target="home"] .home, #skipBtn[data-target="moon"] .moon, #skipBtn[data-target="mars"] .mars, #skipBtn[data-target="station"] .station, #skipBtn[data-target="capsule"] .capsule, #skipBtn[data-target="house"] .house { display: block; }
   #skipBtn[data-target="house"] { border-color: #ffd23e; animation: homePulse 1.4s ease-in-out infinite; }
@@ -739,6 +741,9 @@
   /* in dad mode his cockpit furniture and route aids step aside for the HUD */
   body.dad #dash, body.dad #pillarL, body.dad #pillarR, body.dad #brow, body.dad #progressStrip, body.dad #homeArrow, body.dad #titanArrow,
   body.dad #glideGuide, body.dad #aimMarker, body.dad #wingman, body.dad #rotateArrow, body.dad #alarm { display: none !important; }
+  /* v276: Captain Kite is in no cockpit: no dials, no frame, no route; the picture is all city. The way home stays, on its own plate */
+  body.hero #dash, body.hero #pillarL, body.hero #pillarR, body.hero #brow, body.hero #progressStrip, body.hero #homeArrow { display: none !important; }
+  body.hero #menuBtn { background: rgba(26,30,36,.82); border-radius: 18px; bottom: calc(8px + env(safe-area-inset-bottom)); }
   #dadHud { position: fixed; inset: 0; z-index: 9; pointer-events: none; color: #7dff9a;
     font: 600 15px/1.25 ui-monospace, "SF Mono", Menlo, monospace; text-shadow: 0 0 4px rgba(0,0,0,.8); }
   #dadHud .dadClock { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
@@ -1580,6 +1585,27 @@
       <rect x="155" y="56" width="12" height="7" rx="2" fill="#ffd23e" stroke="#23282f" stroke-width="2"/>
     </svg>
   </button>
+  <button class="card vehCard" data-v="hero">
+    <svg viewBox="0 0 200 120">
+      <!-- v276: Captain Kite, our own swinging hero: orange and teal, a full mask and round goggles, a kite-tail scarf streaming, swinging on a yellow line with a round pad; no wordmark -->
+      <path d="M96 52 L172 10" stroke="#23282f" stroke-width="8" stroke-linecap="round"/><path d="M96 52 L172 10" stroke-width="4.5" stroke-linecap="round" style="stroke:var(--hero-line,#ffd23e)"/>
+      <circle cx="175" cy="9" r="8" style="fill:var(--hero-body,#ff7a1a)" stroke="#23282f" stroke-width="3.5"/>
+      <path d="M64 50 Q46 38 34 48 T8 44" fill="none" stroke="#23282f" stroke-width="11" stroke-linecap="round"/>
+      <path d="M64 50 Q46 38 34 48 T8 44" fill="none" stroke-width="6" stroke-linecap="round" style="stroke:var(--hero-line,#ffd23e)"/>
+      <path d="M46 34 L54 44 L44 54 L36 44 Z M20 36 L28 46 L18 56 L10 46 Z" style="fill:var(--hero-body,#ff7a1a)" stroke="#23282f" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M92 82 L122 92 L146 80" fill="none" stroke="#23282f" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M92 82 L122 92 L146 80" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--hero-limbs,#20a39e)"/>
+      <path d="M84 84 L98 106 L126 110" fill="none" stroke="#23282f" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M84 84 L98 106 L126 110" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--hero-limbs,#20a39e)"/>
+      <path d="M62 56 Q74 46 90 52 L100 78 Q92 92 76 88 Z" style="fill:var(--hero-body,#ff7a1a)" stroke="#23282f" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M82 60 L91 69 L85 83 L74 71 Z" style="fill:var(--hero-line,#ffd23e)" stroke="#23282f" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M72 58 L98 50" stroke="#23282f" stroke-width="16" stroke-linecap="round"/><path d="M72 58 L98 50" stroke-width="9" stroke-linecap="round" style="stroke:var(--hero-body,#ff7a1a)"/>
+      <circle cx="100" cy="49" r="7" style="fill:var(--hero-limbs,#20a39e)" stroke="#23282f" stroke-width="3.5"/>
+      <ellipse cx="73" cy="32" rx="18" ry="19" style="fill:var(--hero-limbs,#20a39e)" stroke="#23282f" stroke-width="4.5"/>
+      <path d="M55 32 L91 32" stroke="#23282f" stroke-width="5"/>
+      <circle cx="83" cy="32" r="8" stroke-width="4" style="fill:var(--hero-glass,#5ff1ff);stroke:var(--hero-line,#ffd23e)"/><circle cx="66" cy="32" r="8" stroke-width="4" style="fill:var(--hero-glass,#5ff1ff);stroke:var(--hero-line,#ffd23e)"/>
+    </svg>
+  </button>
   <button class="card vehCard" data-v="speedboat">
     <svg viewBox="0 0 200 120">
       <!-- a white planing hull with a red flash: no wordmark, same rule as the liveries -->
@@ -2083,6 +2109,7 @@
 <script src="js/helirescue.js"></script>
 <script src="js/sledride.js"></script>
 <script src="js/crane.js"></script>
+<script src="js/hero.js"></script>
 <script src="js/race.js"></script>
 <script src="js/raceitems.js"></script>
 <script src="js/raceevents.js"></script>

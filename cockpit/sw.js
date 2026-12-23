@@ -1,4 +1,4 @@
-const CACHE_NAME = "little-pilot-cockpit-v275";
+const CACHE_NAME = "little-pilot-cockpit-v276";
 const ASSETS = [
   "./",
   "./index.html",
@@ -317,6 +317,7 @@ const ASSETS = [
   "./audio/voice/picker/monster.mp3",
   "./audio/voice/picker/sled.mp3",
   "./audio/voice/picker/crane.mp3",
+  "./audio/voice/picker/hero.mp3",
   "./audio/voice/picker/speedboat.mp3",
   "./audio/voice/picker/yacht.mp3",
   "./audio/voice/picker/prop.mp3",
@@ -334,6 +335,10 @@ const ASSETS = [
   "./audio/voice/picker/moon.mp3",
   "./audio/voice/picker/mars.mp3",
   "./audio/voice/picker/station.mp3",
+  "./audio/voice/hero/woohoo.mp3",
+  "./audio/voice/hero/whee.mp3",
+  "./audio/voice/hero/herewego.mp3",
+  "./audio/voice/hero/yippee.mp3",
   "./audio/voice/tower/takeoff1.mp3",
   "./audio/voice/tower/takeoff2.mp3",
   "./audio/voice/tower/takeoff3.mp3",
@@ -399,6 +404,7 @@ const ASSETS = [
   "./js/helirescue.js",
   "./js/sledride.js",
   "./js/crane.js",
+  "./js/hero.js",
   "./js/race.js",
   "./js/raceitems.js",
   "./js/raceevents.js",

@@ -1,0 +1,277 @@
+"use strict";
+// ---------------------------------------------------------------------------
+// CAPTAIN KITE, THE SWINGING HERO (v276, hero.js), played with a finger and nothing else, on the iPad both ways.
+//   K1  the card: on the picker, seen, a picture only; tapped, he is Captain Kite in New York at once (no second screen)
+//   K2  a finger held, ten ways, 40 s each (the full tier: 3 minutes each): he keeps moving (never under 6 m/s for
+//       half a second), stays over the street, never inside a building, in the city, and no bang
+//   K3  pointing: a finger to the right brings him round to the right, left to the left; up is higher than down
+//   K4  finger up: he flies on off the arc; finger down again: a line within half a second
+//   K5  no finger: within a minute he stands somewhere, on a roof, a ledge -- or on the pavement, for a breath, and up
+//       again; parked there, with the way to the picker up
+//   K6  a scribbling finger (four scribbles, a minute each; full: four minutes): as K2
+//   K7  wherever he is put down (every perch of a spread, the pavement, against walls, over the water), a finger gets him
+//       flying within three seconds, and nothing bangs
+//   K13 running up a wall, a finger to a side or down has him off it at once, onto a line (and on every swing frame of every
+//       run above, a line is drawn to something solid)
+//   K8  he is on the screen and no building is between him and the camera, in every sampled frame, both ways up; and the
+//       camera never jumps (no frame turns it more than 12 degrees)
+//   K9  no words anywhere; the buttons up are his way to the picker, the photo and the menu, never a pair in one slot
+//   K10 leaving him (the menu, another vehicle, a relaunch) leaves nothing: no line, no scarf, no streaks, no rush of
+//       air, the cockpit back; and the relaunch brings him back to New York with the picker on the vehicles
+//   K11 the world is not touched by him: the solids registry and the traffic's cars are as they were; the plane flies as
+//       before him
+//   K12 his whoops: now and then on a long swing, no nearer than the gap, never the same twice running, never two
+//       voices at once; the menu cuts one the next frame, and another vehicle hears none
+// Alone: node scripts/run_module.js hero_checks
+// ---------------------------------------------------------------------------
+const { fastSkip } = require("./harness_tiers.js");
+module.exports = async function heroChecks({ newPage, check, beat }) {
+  const J = x => JSON.stringify(x), fast = fastSkip("hero_checks", "the held finger's three minutes each way and the four-minute scribbles (40 s and a minute here)", "long flights: nightly; every way is still flown and scribbled per change");
+  const HELD = fast ? 40 : 180, SCRIB = fast ? 60 : 240;
+  const helpers = () => {
+    const L = window.__lp, he = L.he, state = L.state, H = window.__heH = {};
+    const V = () => new THREE.Vector3();
+    H.start = (perch) => {
+      L.api.clearStick(); L.api.setVehicle("hero"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.update(1 / 60);
+    };
+    H.bangs = () => (L.flags.exploded || 0);
+    const v = V(), q0 = new THREE.Quaternion(); let haveQ = false;
+    H.fresh = () => { haveQ = false; };
+    // one run: `touch(t)` -> [nx, ny] or null
+    H.run = (secs, touch, o = {}) => {
+      const B = L.CITY_DATA.ny.bounds, r = { slow: 0, worstSlow: 0, minUp: 1e9, inside: 0, out: 0, bang: 0, top: 0, off: 0, hid: 0, n: 0, jump: 0, stood: 0, swing: 0, noLine: 0, modes: {}, bad: [] };
+      const b0 = H.bangs();
+      for (let i = 0; i < secs * 60; i++) {
+        const t = touch(i / 60, i);
+        if (t) L.api.setTouch(t[0], t[1]); else L.api.clearStick();
+        L.update(1 / 60);
+        r.modes[he.mode] = (r.modes[he.mode] || 0) + 1;
+        const sp = state.speed;
+        if (he.mode !== "stand" && sp < 6 || (t && he.mode === "stand")) r.slow++; else r.slow = 0;
+        r.worstSlow = Math.max(r.worstSlow, r.slow / 60); r.top = Math.max(r.top, sp);
+        const up = he.y - L.heGround(he.x, he.z);
+        if (he.mode !== "stand" && he.mode !== "leg") r.minUp = Math.min(r.minUp, up);
+        if (up < 1) r.bad.push(["under the street", +(i / 60).toFixed(1)]);
+        if (L.heHit(he.x, he.y, he.z, he.mode === "stand" || he.mode === "leg" ? 0.5 : 0.9)) { r.inside++; if (r.bad.length < 6) r.bad.push(["inside", he.mode, +(i / 60).toFixed(1), he.x | 0, he.y | 0, he.z | 0]); }
+        r.out = Math.max(r.out, B[0] - he.x, he.x - B[2], B[1] - he.z, he.z - B[3]);
+        if (state.exploding) r.bang++;
+        // on a line, always: drawn, and stuck to something solid
+        if (he.mode === "swing") { r.swing++; const l = he.line; if (!(l.on && he.built.line.visible && L.heHit(l.x, l.y, l.z, 0.6))) { r.noLine++; if (r.bad.length < 6) r.bad.push(["no line", +(i / 60).toFixed(1), l.on, he.x | 0, he.y | 0, he.z | 0]); } }
+        const c = L.camera; c.updateMatrixWorld(true);
+        if (haveQ) { const a = 2 * Math.acos(Math.min(1, Math.abs(q0.dot(c.quaternion)))) * 57.3; if (a > r.jump) { r.jump = a; r.jumpAt = [he.mode, +(i / 60).toFixed(1)]; } }
+        q0.copy(c.quaternion); haveQ = true;
+        if (i % 6 === 0) {
+          r.n++;
+          v.set(he.x, he.y, he.z).project(c);
+          if (!(Math.abs(v.x) < 0.8 && Math.abs(v.y) < 0.8 && v.z < 1)) { r.off++; if (r.bad.length < 6) r.bad.push(["off screen", he.mode, +(i / 60).toFixed(1), +v.x.toFixed(2), +v.y.toFixed(2)]); }
+          const d = V().set(he.x, he.y + 0.6, he.z).sub(c.position), n = Math.ceil(d.length() / 0.5);
+          for (let k = 0; k < n; k++) if (L.heHit(c.position.x + d.x * k / n, c.position.y + d.y * k / n, c.position.z + d.z * k / n, 0.05)) { r.hid++; if (r.bad.length < 6) r.bad.push(["hidden", he.mode, +(i / 60).toFixed(1), he.x | 0, he.y | 0, he.z | 0]); break; }
+        }
+        if (he.mode === "stand" && !t) { r.stood++; if (o.stopStood && r.stood > o.stopStood * 60) break; }
+        else r.stood = 0;
+        if (o.each) o.each(i, r);
+      }
+      r.bang += H.bangs() - b0; r.mode = he.mode; r.street = he.street; r.parked = L.heParked();
+      return r;
+    };
+    H.scribble = (seed, gap) => { let s = seed, next = 0, cur = null; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+      return t => { if (t >= next) { next = t + 0.05 + rnd() * gap; cur = rnd() < 0.3 ? null : [rnd() * 1.9 - 0.95, rnd() * 1.9 - 0.95]; } return cur; }; };
+    H.seen = (e) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== "hidden" && c.display !== "none"; };
+    H.words = () => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), out = []; let n;
+      while ((n = w.nextNode())) { const p = n.parentElement; if (!p || p.closest("script,style")) continue; if (n.textContent.trim() && H.seen(p)) out.push(n.textContent.trim().slice(0, 30)); } return out; };
+    H.menu = () => document.getElementById("menuBtn").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 6, isPrimary: true }));
+    H.buttons = () => [...document.querySelectorAll("button.roundBtn, #menuBtn")].filter(H.seen).map(b => b.id);
+  };
+  const ok = r => !r.noLine && r.worstSlow < 0.5 && r.minUp > 3 && !r.inside && r.out < 25 && !r.bang && !r.bad.some(b => b[0] === "under the street");
+  const seen = r => r.off === 0 && r.hid === 0 && r.jump < 12;
+  const say = r => ({ slow: +r.worstSlow.toFixed(2), low: +r.minUp.toFixed(1), top: +r.top.toFixed(0), in: r.inside, out: +r.out.toFixed(0), bang: r.bang, off: r.off, hid: r.hid, noLine: r.noLine, jump: +r.jump.toFixed(1), at: r.jumpAt, bad: r.bad.slice(0, 4) });
+
+  const { page, errors, ctx } = await newPage(1024, 768);
+  await page.evaluate(helpers);
+  {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH, out = {};
+      const sv = document.getElementById("screenVehicle"); sv.classList.remove("hiddenS");
+      const c = sv.querySelector('.vehCard[data-v="hero"]');
+      if (!c) return { none: true };
+      c.scrollIntoView({ block: "center" });
+      const b = c.getBoundingClientRect(); out.size = [Math.round(b.width), Math.round(b.height)]; out.text = c.textContent.trim();
+      out.on = b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight;
+      const tap = (t) => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 5, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2, isPrimary: true }));
+      tap("pointerdown"); tap("pointerup"); c.click();
+      for (let i = 0; i < 30; i++) L.update(1 / 60);
+      out.key = L.state.vehicleKey; out.menu = L.menuOpen(); out.kind = L.vehKind(); out.at = [Math.round(L.he.x), Math.round(L.he.y), Math.round(L.he.z)];
+      out.model = !!L.vehicleModel && L.vehicleModel.visible;
+      return out;
+    });
+    check("hero K1: his card is on the picker, a picture and no words, and tapped he is Captain Kite, standing over New York at once (no second screen)",
+      !r.none && r.size[0] >= 100 && r.size[1] >= 100 && !r.text && r.on && r.key === "hero" && r.kind === "hero" && !r.menu && r.model && r.at[1] > 50, J(r));
+    if (r.none) { await ctx.close(); return; }
+  }
+  const WAYS = [[0, 0], [0.35, 0], [-0.35, 0], [0.85, 0], [-0.85, 0], [0, 0.85], [0, -0.85], [0.8, 0.8], [-0.8, -0.8], [0.5, -0.5]];
+  const lands = [];
+  for (const w of WAYS) {
+    const r = await page.evaluate(([w, s]) => { const H = window.__heH; H.start(); H.fresh(); return H.run(s, () => w); }, [w, HELD]);
+    lands.push(r); if (beat) beat("hero_checks");
+    check(`hero K2: a finger held at ${w.join(", ")} for ${HELD} s -- he swings on, over the street, in no building, in the city, and never a bang`, ok(r), J(say(r)));
+  }
+  {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH, he = L.he, out = {};
+      // how far round he comes in 3 s, from the same flight; and how high he swings
+      for (const [k, w] of [["right", [0.7, 0]], ["left", [-0.7, 0]]]) {
+        const t = []; for (const lead of [4, 6, 8]) { H.start(); H.run(lead, () => [0, 0]); let turned = 0, p = he.psi; H.run(3, () => w, { each: () => { let d = he.psi - p; d = Math.atan2(Math.sin(d), Math.cos(d)); turned += d; p = he.psi; } }); t.push(Math.round(turned * 57.3)); }
+        out[k] = t;
+      }
+      for (const [k, w] of [["up", [0, 0.8]], ["level", [0, 0]], ["down", [0, -0.8]]]) { let s = 0, n = 0; H.start(); H.run(30, () => w, { each: (i) => { if (i > 300) { s += he.y - L.heGround(he.x, he.z); n++; } } }); out[k] = Math.round(s / n); }
+      return out;
+    });
+    check("hero K3: he goes where the finger points -- a finger to the right brings him round to the right, to the left the left (three moments each, in the city's middle: at its very edge he is turned back in whichever way is open), and up is higher than level, level no lower than down",
+      r.right.every(a => a < -15) && r.left.every(a => a > 15) && r.up > r.level + 15 && r.level >= r.down - 5, J(r));
+  }
+  {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH, he = L.he, out = [];
+      for (let k = 0; k < 14; k++) {
+        H.start(); H.run(3 + k * 0.45, () => [0.1 * (k % 5) - 0.2, 0]);
+        const m = he.mode, a = [he.x, he.z]; const u = H.run(0.8, () => null), d = Math.hypot(he.x - a[0], he.z - a[1]);
+        let at = -1; const g = H.run(1, () => [0, 0], { each: i => { if (at < 0 && he.line.on) at = i; } });
+        out.push({ m, d: Math.round(d), line: at, ok: d > 9 && at >= 0 && at <= 30 && !u.bang && !g.bang && !u.inside && !g.inside });
+      }
+      return out;
+    });
+    check("hero K4: a finger lifted anywhere on the swing, he flies on; a finger down again, a line catches within half a second (14 moments)", r.every(x => x.ok), J(r.filter(x => !x.ok).concat(r.slice(0, 2))));
+  }
+  {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH, he = L.he, out = []; let street = 0;
+      H.start();
+      for (let k = 0; k < 14; k++) {
+        H.run(3 + (k * 1.7) % 6, () => [((k * 0.37) % 1.6) - 0.8, 0]);
+        const s0 = L.flags.heroStreet || 0, u = H.run(60, () => null, { stopStood: 3 });
+        if ((L.flags.heroStreet || 0) > s0) street++;
+        // what is DRAWN between him and the camera (the roofs' boxes and tanks are in no registry): a ray at his head, his chest, his legs
+        const ny = Object.values(cities).find(c => c.data === CITY_DATA.ny), ray = new THREE.Raycaster(), c0 = L.camera.position; let hid = 0;
+        for (const dy of [1.2, 0.3, -0.7]) { const v = new THREE.Vector3(he.x, he.y + dy, he.z).sub(c0), d = v.length(); ray.set(c0, v.normalize()); ray.far = d - 0.5; if (ray.intersectObjects(ny.near).length) hid++; }
+        out.push({ mode: u.mode, street: u.street, parked: u.parked, bang: u.bang, in: u.inside, slow: +u.worstSlow.toFixed(1), y: Math.round(he.y), hid, ready: ny.ready, btn: H.buttons().includes("vehBtn"), out: Math.round(u.out), bad: u.bad.slice(0, 3) });
+      }
+      return { out, street };
+    });
+    const bad = r.out.filter(x => !(x.mode === "stand" && !x.street && x.parked && x.btn && x.ready && x.hid < 2 && !x.bang && !x.in && x.out < 25));
+    check("hero K5: no finger -- within a minute he stands on a roof or a ledge, unhurt, in plain sight (nothing drawn before him), the way to the picker up (14 times from different swings), some of them by way of his feet on the pavement and a hop back up", !bad.length && r.street >= 2, J({ street: r.street, bad }));
+  }
+  for (const [seed, gap] of [[11, 0.5], [23, 1.5], [37, 4], [51, 9]]) {
+    const r = await page.evaluate(([s, g, n]) => { const H = window.__heH; H.start(); H.fresh(); return H.run(n, H.scribble(s, g)); }, [seed, gap, SCRIB]);
+    lands.push(r); if (beat) beat("hero_checks");
+    check(`hero K6: a scribbling finger (a new place or none every ${gap} s) for ${SCRIB} s -- never slow for half a second in the air, never in a building, never a bang`, !r.noLine && r.inside === 0 && !r.bang && r.out < 60 && r.worstSlow < 0.6 && !r.bad.some(b => b[0] === "under the street"), J(say(r)));
+  }
+  {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH, he = L.he, g = he.grid, spots = [], bad = [];
+      const put = (x, y, z, m, psi) => { H.start(); he.x = x; he.y = y; he.z = z; he.psi = he.want = he.psiT = psi || 0; he.s = 15; he.phi = -0.3; he.vx = he.vy = he.vz = 0; he.mode = m; if (m === "stand") { he.s = 0; he.landPsi = he.psi; he.perch = null; } };
+      for (let i = 0; i < g.perches.length; i += Math.ceil(g.perches.length / 60)) { const p = g.perches[i]; spots.push([p.x, p.y, p.z, "stand", Math.atan2(-p.nx, -p.nz), "a perch"]); spots.push([p.x + p.nx * 3.4, Math.max(p.y - 9, 10), p.z + p.nz * 3.4, "fly", Math.atan2(p.nx, p.nz), "facing its wall"]); }
+      for (let i = 0; i < g.walks.length; i += 14) { const p = g.walks[i]; spots.push([p.x, p.y, p.z, "stand", Math.atan2(-p.nx, -p.nz), "the pavement"]); }
+      const B = L.CITY_DATA.ny.bounds; for (let i = 0; i < 6; i++) spots.push([B[0] + (B[2] - B[0]) * (i + 0.5) / 6, 14, B[3] + 25, "fly", Math.PI, "the water's edge"]);
+      for (const [x, y, z, m, psi, what] of spots) for (const w of [[0, 0], [-0.8, -0.8]]) {
+        if (L.heHit(x, y, z, 0.8)) continue;
+        put(x, y, z, m, psi);
+        const a = H.run(3, () => w), b = H.run(4, () => w);
+        if (a.bang || b.bang || a.inside > 3 || b.inside || b.worstSlow > 0.5) bad.push([what, x | 0, y | 0, z | 0, w.join(), { aBad: a.bad.slice(0, 2), ia: a.inside, ib: b.inside, slow: b.worstSlow, bad: b.bad.slice(0, 2) }]);
+      }
+      return { n: spots.length, bad: bad.slice(0, 8), nb: bad.length };
+    });
+    check("hero K7: wherever he is -- on roofs, ledges and pavements all over the city, against walls facing them, out over the water -- a finger has him flying on within three seconds, and never a bang", r.n > 100 && r.nb === 0, J(r));
+  }
+  {   // K13: up a wall, a finger to a side or down takes him off it at once, onto a line, away from it; straight ahead he runs on up
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH, he = L.he, g = he.grid, rows = [];
+      for (let i = 0; i < g.perches.length && rows.length < 36; i += 23) {
+        const p = g.perches[i], y = Math.max(p.y - 14, 14), x = p.x + p.nx * 4, z = p.z + p.nz * 4;
+        if (p.y < 34 || L.heHit(x, y, z, 1.6)) continue;
+        for (const w of [[0.7, 0], [-0.7, 0], [0, -0.8], [0, 0]]) {
+          H.start(); he.x = x; he.y = y; he.z = z; he.psi = he.want = he.psiT = Math.atan2(p.nx, p.nz); he.s = 20; he.phi = 0; he.vx = he.vy = he.vz = 0; he.mode = "fly"; he.wall = null; he.wasHeld = true; he.planT = 99;
+          let n = 0; for (; n < 90 && he.mode !== "wall"; n++) { he.planT = 99; L.api.setTouch(0, 0); L.update(1 / 60); }
+          if (he.mode !== "wall") continue;
+          for (let k = 0; k < 12; k++) L.update(1 / 60);
+          if (he.mode !== "wall") continue;
+          const W = he.wall, nx = W.nx, nz = W.nz, d0 = he.x * nx + he.z * nz; let off = -1, bang = 0;
+          for (let k = 0; k < 45; k++) { L.api.setTouch(w[0], w[1]); L.update(1 / 60); if (off < 0 && he.mode !== "wall") off = k; }
+          rows.push({ w: w.join(), off, away: +(he.x * nx + he.z * nz - d0).toFixed(1), line: he.mode === "swing" ? he.line.on : true });
+        }
+      }
+      L.api.clearStick(); return rows;
+    });
+    const side = r.filter(q => q.w !== "0,0"), on = r.filter(q => q.w === "0,0");
+    check("hero K13: running up a wall, a finger to a side or down has him off it within a quarter of a second, swinging away on a line; straight ahead he runs on up", side.length >= 12 && side.filter(q => q.off >= 0 && q.off <= 15 && q.away > 3 && q.line).length >= side.length * 0.9 && on.length > 2 && on.some(q => q.off < 0 || q.off > 15), J({ n: side.length, bad: side.filter(q => !(q.off >= 0 && q.off <= 15 && q.away > 3 && q.line)).slice(0, 6), on: on.slice(0, 5) }));
+  }
+  {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH, out = { words: [], btn: [], slots: [] };
+      H.start(); const read = () => { out.words.push(...H.words()); out.btn.push(H.buttons().sort().join(" ")); if (L.btnSlotClashes) out.slots.push(...L.btnSlotClashes()); };
+      read(); H.run(4, () => [0, 0]); read(); H.run(2, () => [0.6, 0.3]); read(); H.run(20, () => null); read(); return out;
+    });
+    const allow = new Set(["menuBtn", "vehBtn", ""]);
+    check("hero K9: no words on the screen, and the only buttons are the picker's and the menu's: nothing in the middle of the picture for a pointing finger to press -- standing, swinging and landed", !r.words.length && !r.slots.length && r.btn.every(b => b.split(" ").every(x => allow.has(x))), J(r));
+  }
+  {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH, he = L.he, out = {};
+      const left = () => { const l = []; if (he.line.on || he.line.back) l.push("the line"); if (document.body.classList.contains("hero")) l.push("no cockpit"); let n = 0; L.scene.traverse(o => { if (o.userData.heroFx) n++; }); if (n) l.push("his things in the world: " + n); if (!H.seen(document.getElementById("dash"))) l.push("the dials gone"); return l; };
+      H.start(); H.run(5, () => [0, 0]); out.swinging = !!he.line.on || he.mode === "fly"; L.api.clearStick();
+      L.api.setVehicle("prop"); L.api.spawnAt(0, 0); L.api.skipScreens(); for (let i = 0; i < 30; i++) L.update(1 / 60); out.plane = left();
+      H.start(); H.run(5, () => [0, 0]); H.menu();
+      L.api.clearStick(); for (let i = 0; i < 30; i++) L.update(1 / 60); out.menu = L.menuOpen(); const y = he.y, m = he.mode;
+      for (let i = 0; i < 60; i++) L.update(1 / 60); out.still = he.y === y && he.mode === m;
+      L.api.setVehicle("car"); L.api.spawnAt(0, 0); L.api.skipScreens(); for (let i = 0; i < 30; i++) L.update(1 / 60); out.car = left();
+      return out;
+    });
+    check("hero K10: leaving him mid-swing for the plane, or through the menu for the car, leaves nothing behind -- no line, scarf or streaks in the world, the dials back; behind the picker he waits where he was", r.plane.length === 0 && r.car.length === 0 && r.menu && r.still, J(r));
+  }
+  {
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH; const S = () => { let n = 0, s = 0; L.forEachSolid(b => { if (b.park || b.car !== undefined || !L.he.grid.boxes.includes(b)) return; n++; s += b.x * 0.37 + b.z * 0.11 + b.y1; }, 0, 0, 0); return [n, +s.toFixed(1)]; };
+      H.start(); const a = S(); const u = H.run(30, H.scribble(5, 1)); L.api.clearStick(); const b = S(); return { a, b, titan: u.bang };
+    });
+    check("hero K11: the city is as it was after him -- every fixed solid where it stood", J(r.a) === J(r.b) && r.a[0] > 400, J(r));
+  }
+  {
+    const r = await page.evaluate(async () => {
+      const L = window.__lp, H = window.__heH, out = {};
+      try { await L.audio.unlock(); } catch (e) {}
+      for (let i = 0; i < 60 && L.audio.ctxState() !== "running"; i++) await new Promise(r => setTimeout(r, 50));
+      H.start(); for (let i = 0; i < 100 && VO_HERO_FILES.some(f => !vo.bufs[f]); i++) { L.update(1 / 60); await new Promise(r => setTimeout(r, 50)); }
+      out.ready = VO_HERO_FILES.filter(f => vo.bufs[f]).length; out.ctx = L.audio.ctxState();
+      const n0 = vo.seq; H.run(150, t => (t % 11 < 9.5 ? [0.1, 0] : null));
+      const said = vo.log.filter(e => e.n >= n0), w = said.filter(e => e.kind === "hero");
+      out.n = w.length; out.ids = w.map(e => e.id); out.gaps = w.slice(1).map((e, i) => +(e.t0 - w[i].t0).toFixed(1));
+      out.over = said.slice(1).some((e, i) => e.t0 < (said[i].cut === null ? said[i].t1 : said[i].cut) - 1e-6);
+      for (let i = 0; i < 60 * 120 && !(vo.cur && vo.cur.kind === "hero"); i++) { L.api.setTouch(0, 0); L.update(1 / 60); }
+      out.speaking = !!vo.cur; const e = vo.cur && vo.cur.e; H.menu(); L.update(1 / 60); out.cut = e && e.why;
+      L.api.clearStick(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0); L.api.skipScreens(); const n1 = vo.seq; for (let i = 0; i < 600; i++) L.update(1 / 60); out.after = vo.log.filter(x => x.n >= n1 && x.kind === "hero").length;
+      return out;
+    });
+    check("hero K12: his own boy's whoops -- now and then over two and a half minutes' swinging, never the same twice running, never two voices at once; the menu cuts one at once, and the plane hears none",
+      r.ready === 4 && r.n >= 3 && r.n <= 17 && r.gaps.every(g => g >= 9) && r.ids.every((x, i) => i === 0 || x !== r.ids[i - 1]) && !r.over && r.speaking && r.cut === "picker" && r.after === 0, J(r));
+  }
+  check("hero: no errors on the page, landscape", errors.length === 0, J(errors.slice(0, 4)));
+  // the relaunch, for real
+  {
+    // (the harness clears the store as a page loads: put back before the game reads it, as the iPad keeps it)
+    await page.addInitScript(() => { localStorage.setItem("lp.vehicle", "hero"); });
+    await page.reload(); await page.waitForFunction(() => window.__lp && window.__lp.state && window.__lp.state.vehicleKey);
+    const r = await page.evaluate(() => ({ key: window.__lp.state.vehicleKey, screen: !document.getElementById("screenVehicle").classList.contains("hiddenS"), lit: [...document.querySelectorAll(".vehCard.sel, .vehCard.lit, .vehCard.on, .vehCard.current")].map(c => c.dataset.v), y: Math.round(window.__lp.he.y) }));
+    check("hero K10r: a relaunch comes back to him, over New York, with the picker on the vehicles", r.key === "hero" && r.screen && r.y > 50, J(r));
+  }
+  await ctx.close();
+  {
+    const p = await newPage(820, 1180);
+    await p.page.evaluate(helpers);
+    for (const w of [[0, 0], [0.6, 0], [-0.6, 0.5], [0, -0.8]]) lands.push(await p.page.evaluate(([w, s]) => { const H = window.__heH; H.start(); H.fresh(); const r = H.run(s, () => w); return r; }, [w, HELD]));
+    lands.push(await p.page.evaluate(() => { const H = window.__heH; H.start(); H.fresh(); const s = H.scribble(77, 2); return H.run(60, t => (t % 20 < 8 ? null : s(t))); }));
+    const words = await p.page.evaluate(() => window.__heH.words());
+    const bad = lands.map((r, i) => [i, r]).filter(([, r]) => !seen(r));
+    check(`hero K8: he is on the screen with no building between him and the camera in every sampled frame, and the camera never jumps (${lands.length} runs, both ways up)`, !bad.length, J({ n: lands.reduce((a, r) => a + r.n, 0), jump: +Math.max(...lands.map(r => r.jump)).toFixed(1), bad: bad.slice(0, 5).map(([i, r]) => [i, say(r)]) }));
+    check("hero: portrait, the same -- no words, no bang, no errors", !words.length && lands.slice(-5).every(r => !r.bang && !r.inside) && p.errors.length === 0, J({ words, errors: p.errors.slice(0, 3), runs: lands.slice(-5).map(say) }));
+    await p.ctx.close();
+  }
+};
