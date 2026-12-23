@@ -2633,7 +2633,7 @@ const TUNE = {
     // the city as he reads it: a height map built once from the solids registry (solids.js), so a whole swing can be
     // tried ahead of time. `clear`: how far off a wall every planned swing stays; `body`: his own size against a wall
     grid: { margin: 90, cell: 4, clear: 3.4, body: 1.5, over: 3.0, bucket: 24, pad: 8 },
-    edge: { inset: 40, near: 60, far: 0.05 },   // he is turned back into the city this far inside its edge
+    edge: { inset: 50, near: 60, far: 0.05 },   // he is turned back into the city this far inside its edge
     swing: {
       g: 23, gFly: 21,           // the pull on the line, and off it
       hang: 0.55, hangV: 9,      // at the top of a flight the pull eases to this share, under this rise or fall (the float)
@@ -2644,7 +2644,7 @@ const TUNE = {
       pump: 1.6, pumpMax: 26, drain: 5, slow: 16,    // what keeps every swing as big as the last; never slower than this on the line
       fly: 23, flyRate: 0.8,     // the forward speed a flight settles to
       turnGain: 2.4, turnMaxDeg: 72, turnLag: 4,   // how he comes round to where the finger points
-      low: 15, mid: 27, high: 92, // the bottom of the swing over the street: finger low, level, high
+      low: 15, mid: 21, high: 92, // the bottom of the swing over the street: finger low, level, high
       fallMax: 34,
     },
     glide: { sink: 9, speed: 21, rate: 1.4 },      // no finger: down gently on his scarf
@@ -2652,19 +2652,22 @@ const TUNE = {
     // the way ahead, tried `every` frames: headings off the finger's (Deg) and heights over the wanted one, each flown
     // `ahead` seconds in steps of `dt`; what a turn, a climb, a wall and the city's edge cost
     plan: { every: 5, ahead: 4.4, dt: 0.1, turns: [0, 8, 16, 26, 38, 52, 70, 95, 125, 180], lifts: [0, 16, 38, 70],
-            turnCost: 1.5, liftCost: 0.012, hit: 60, keep: 0.12, sure: 2.4, late: 0.8, wrong: 3 },
+            turnCost: 1.5, liftCost: 0.03, hit: 60, keep: 0.12, sure: 2.4, late: 0.8, wrong: 3 },
     // hands off: from this far over the street a line takes him up to a roof or a ledge
     perch: { from: 32, wait: 1.4, reach: 170, up: 60, down: 70, speed: 25, tMin: 1.5, tMax: 4.6, tries: 60, inset: 1.6, room: 1.7, kerb: 1.5,
              minH: 12, streetEvery: 3, streetStay: 0.9, streetReach: 90 },
     leap: { deg: 52, speed: 25, crouch: 0.16 },    // off a perch
     zip: { up: 30, over: 9 },                      // straight up a line, out of anywhere
     wall: { up: 19, along: 0.5, leapDeg: 48 },   // against a wall: he runs up it, and leaps off its top
-    line: { r: 0.13, shoot: 0.16, back: 0.22, segs: 10, sag: 0.1, reach: 270, pad: 0.75, minUp: 9 },
-    cam: { back: 8.6, up: 3.0, minBack: 4.2, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.16, lookUp: 1.2, lookMax: 22,
-           lean: 0.16, leanMax: 11, leanRate: 3.2, elev: [0, 24, 46, 68, 84], elevRate: 3.5, trail: 0.1, in: 14, out: 1.6, clear: 0.9 },
+    line: { r: 0.17, shoot: 0.16, back: 0.22, segs: 10, sag: 0.05, reach: 270, pad: 0.75, minUp: 9,
+            edge: 1.7, far: 110, farCost: 1.5, ahead: 22, star: 4.2, inset: 4.5, pop: 0.28 },   // its dark edge; a building further off than `far` costs; the arc's middle this much further on; the splat where it sticks: how big, how far in from the wall's edges, how long it pops
+    lean: { line: 0.7, arc: 0.5, max: 62, side: 0.6, sideMax: 34 },   // his body along the line, and with the arc (Deg),
+    cam: { back: 6.6, up: 1.5, upLow: -0.5, upStand: 2.4, upRate: 2.2, minBack: 4.0, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.12, leadUp: 0.03, lookUp: 1.7, lookMax: 24,
+           catch: 5.5, catchRate: 2.6,   // while he comes down on a line the picture leans to where it is stuck
+           lean: 0.16, leanMax: 11, leanRate: 3.2, elev: [0, 14, 28, 46, 68, 84], elevRate: 3.5, trail: 0.045, in: 14, out: 1.6, clear: 0.9 },
     wind: { from: 12, full: 46, gain: 0.55 },      // the rush of air, by his speed
     streaks: { n: 26, from: 30, full: 46, op: 0.3, len: 0.055, rIn: 5, rOut: 15, ahead: 46 },
-    scarf: { n: 14, seg: 0.38, w: 0.32, drag: 7, g: 7, flutter: 0.35, side: 0.95, lift: 0.75, swap: 0.8 },
+    scarf: { n: 10, seg: 0.36, w: 0.3, drag: 7, g: 7, flutter: 0.35, side: 0.8, lift: 0.1, carry: 0.85, swap: 1.6 },
   },
 
   // v144: THE ROCKET SLED HE RIDES (sledride.js): the set-piece's own sled

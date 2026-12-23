@@ -373,10 +373,12 @@ function heAnchor(px, py, pz) {
     if (!ex && !ez) continue;
     const useX = ex && (!ez || Math.abs(he.x - b.x) - b.hw > Math.abs(he.z - b.z) - b.hd);
     if (useX) { x = b.x + ex * b.hw; nx = ex; } else { z = b.z + ez * b.hd; nz = ez; }
-    const y = clamp(py, Math.max(minY, b.y0 + 1), b.y1 - 0.8);
+    // (well in from the wall's edges, so all of the splat is on it)
+    if (useX) z = clamp(z, b.z - Math.max(0, b.hd - N.inset), b.z + Math.max(0, b.hd - N.inset)); else x = clamp(x, b.x - Math.max(0, b.hw - N.inset), b.x + Math.max(0, b.hw - N.inset));
+    const top = Math.max(b.y1 - N.inset, (b.y0 + b.y1) / 2), y = clamp(py, Math.max(minY, b.y0 + 1), Math.max(minY, top)), D = Math.hypot(x - he.x, y - he.y, z - he.z);
     // (one behind him would lead the line back past the camera)
     const back = Math.max(0, (x - he.x) * Math.sin(he.psi) + (z - he.z) * Math.cos(he.psi));
-    c.push({ x, y, z, nx, nz, d: Math.hypot(x - px, (y - py) * 0.8, z - pz) + back * 3 });
+    c.push({ x, y, z, nx, nz, d: Math.hypot(x - px, (y - py) * 0.8, z - pz) + back * 3 + Math.max(0, D - N.far) * N.farCost + ((useX ? b.hd : b.hw) < N.inset ? 25 : 0) });
   }
   c.sort((a, b) => a.d - b.d);
   for (let i = 0; i < Math.min(14, c.length); i++) {
@@ -392,7 +394,8 @@ function heShoot(leg) {
   else {
     const S = heCopy(he); let low = null;
     for (let t = 0; t < 4 && !low; t += 0.1) { heStep(S, 0.1); if (S.mode === "swing" && S.phi > -0.06) low = S; }
-    px = S.x; pz = S.z; py = S.y + (low ? S.L : 45);
+    // (a little further on, so where it sticks is ahead of him in the picture)
+    px = S.x - Math.sin(S.psi) * HE.line.ahead; pz = S.z - Math.cos(S.psi) * HE.line.ahead; py = S.y + (low ? S.L : 45);
   }
   const a = heAnchor(px, py, pz), l = he.line;
   if (!a) return;
@@ -658,21 +661,28 @@ function heBuildModel() {
   const cyl = (a, b, h, n) => new THREE.CylinderGeometry(a, b, h, n || 12), ball = (q) => new THREE.SphereGeometry(q, 14, 10), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
   const outer = new THREE.Group(), g = new THREE.Group();
   // his mark, a kite: two colours on a dark edge; big on his back, where the camera is, and small on his chest
-  const kite = (z, k, turn) => [...kiteAt(z - Math.cos(turn) * 0.004, k * 1.22, turn, K, K), ...kiteAt(z, k, turn, Y, T)];
+  // (its two sticks crossed, and a tail with bows: plainly a kite)
+  const kite = (z, k, turn) => {
+    const s = Math.cos(turn), y = 0.47 - 0.25 * k;
+    return [...kiteAt(z - s * 0.004, k * 1.22, turn, K, K), ...kiteAt(z, k, turn, Y, T),
+      [K, box(0.022 * k, 0.42 * k, 0.008), 0, 0.47 - 0.04 * k, z + s * 0.002], [K, box(0.28 * k, 0.022 * k, 0.008), 0, 0.47, z + s * 0.002],
+      ...[0, 1, 2].flatMap(i => [[K, box(0.02, 0.075, 0.01), (i % 2 ? 1 : -1) * 0.012 * k, y - 0.05 - i * 0.065, z, 0, 0, (i % 2 ? 1 : -1) * 0.5],
+        [i % 2 ? T : Y, box(0.085 * k, 0.034, 0.014), (i % 2 ? -1 : 1) * 0.014 * k, y - 0.075 - i * 0.065, z + s * 0.004, 0, 0, (i % 2 ? 1 : -1) * 0.35]])];
+  };
   const kiteAt = (z, k, turn, c1, c2) => {
     const G = new THREE.BufferGeometry(), a = 0.17 * k, b = 0.14 * k, c = 0.25 * k;
     G.setAttribute("position", new THREE.Float32BufferAttribute([0, a, 0, -b, 0, 0, 0, 0, 0, 0, 0, 0, b, 0, 0, 0, a, 0], 3)); G.computeVertexNormals();
     const H = new THREE.BufferGeometry();
     H.setAttribute("position", new THREE.Float32BufferAttribute([-b, 0, 0, 0, -c, 0, 0, 0, 0, 0, 0, 0, 0, -c, 0, b, 0, 0], 3)); H.computeVertexNormals();
-    return [[c1, G, 0, 0.42, z, 0, turn, 0], [c2, H, 0, 0.42, z, 0, turn, 0]];
+    return [[c1, G, 0, 0.47, z, 0, turn, 0], [c2, H, 0, 0.47, z, 0, turn, 0]];
   };
   const body = hePart([
     [O, cyl(0.25, 0.17, 0.46, 14), 0, 0.36, 0, 0, 0, 0, 1, 1, 0.78], [O, ball(0.2), 0, 0.57, 0, 0, 0, 0, 1.28, 0.62, 0.95],
     [T, cyl(0.17, 0.19, 0.2, 14), 0, 0.04, 0, 0, 0, 0, 1, 1, 0.82], [Y, cyl(0.186, 0.186, 0.07, 14), 0, 0.14, 0, 0, 0, 0, 1, 1, 0.84],
-    ...kite(0.235, 1.42, 0), ...kite(-0.21, 0.72, Math.PI),
+    ...kite(0.235, 1.16, 0), ...kite(-0.215, 0.72, Math.PI),
     // the scarf's knot round his neck; the mask, over his whole head; the round goggles on their strap
     [Y, cyl(0.13, 0.17, 0.1, 12), 0, 0.68, 0], [T, ball(0.19), 0, 0.87, 0, 0, 0, 0, 0.96, 1.1, 1],
-    [K, cyl(0.19, 0.19, 0.05, 16), 0, 0.89, 0],
+    [K, cyl(0.197, 0.197, 0.115, 18), 0, 0.89, 0], [Y, cyl(0.203, 0.203, 0.07, 18), 0, 0.89, 0], [K, box(0.07, 0.1, 0.03), 0, 0.89, 0.2],
     [Y, cyl(0.076, 0.076, 0.06, 16), -0.08, 0.89, -0.17, Math.PI / 2], [Y, cyl(0.076, 0.076, 0.06, 16), 0.08, 0.89, -0.17, Math.PI / 2],
     [G2, cyl(0.055, 0.055, 0.07, 14), -0.08, 0.89, -0.173, Math.PI / 2], [G2, cyl(0.055, 0.055, 0.07, 14), 0.08, 0.89, -0.173, Math.PI / 2],
   ], mat);
@@ -699,6 +709,10 @@ function heBuildModel() {
   const N = HE.line;
   const ym = new THREE.MeshBasicMaterial({ color: Y });
   B.line = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1), ym, N.segs);
+  B.edge = new THREE.InstancedMesh(B.line.geometry, new THREE.MeshBasicMaterial({ color: K, side: THREE.BackSide }), N.segs);
+  // the splat where it sticks: a bright star flat on the wall, pale on yellow on a dark edge
+  const star = (r, y, c, n) => { const G = new THREE.CircleGeometry(r, n * 2), a = G.attributes.position; for (let i = 1; i < a.count; i++) if (i % 2 === 0) { a.setX(i, a.getX(i) * 0.55); a.setY(i, a.getY(i) * 0.55); } return [c, G, 0, y, 0, -Math.PI / 2]; };
+  B.star = hePart([star(1.2, 0.02, K, 9), star(1.02, 0.05, Y, 9), star(0.62, 0.08, O, 9), star(0.4, 0.11, P.white, 9)], new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   B.pad = hePart([[O, cyl(0.5, 0.8, 0.35, 16), 0, 0.18, 0], [Y, cyl(0.28, 0.28, 0.5, 12), 0, 0.4, 0]], mat);
   B.pad.scale.setScalar(N.pad);
   const C = HE.scarf, ns = C.n - 1, sp = new Float32Array(ns * 6 * 3), sc = new Float32Array(ns * 6 * 3), c1 = new THREE.Color();
@@ -709,7 +723,7 @@ function heBuildModel() {
   const A = HE.streaks, ag = new THREE.BufferGeometry(); ag.setAttribute("position", new THREE.BufferAttribute(new Float32Array(A.n * 6), 3));
   B.streaks = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ color: P.white, transparent: true, opacity: 0, depthWrite: false }));
   B.air = []; for (let i = 0; i < A.n; i++) B.air.push(new THREE.Vector3(0, -1e4, 0));
-  for (const o of [B.line, B.pad, B.scarf, B.streaks]) { o.frustumCulled = false; o.visible = false; o.userData.heroFx = true; outer.add(o); }
+  for (const o of [B.line, B.edge, B.star, B.pad, B.scarf, B.streaks]) { o.frustumCulled = false; o.visible = false; o.userData.heroFx = true; outer.add(o); }
   return outer;
 }
 // (his line, his scarf and the streaks are children of the model, so they go when it goes; each is written in the
@@ -725,8 +739,8 @@ const HE_POSE = {
   //        aL     aLz   eL    aR    aRz   eR    lL    lLz   kL    lR    lRz   kR
   stand:  [ 0.1,  0.85, 0.2,  0.1,  0.85, 0.2,  0.05, 0.2,  0,    -0.05, 0.2,  0 ],
   crouch: [-0.9,  0.3,  0.5, -0.9,  0.3,  0.5,  1.35, 0.15, -2.1, 1.25, 0.15, -2.0],
-  down:   [-0.7,  0.5,  0.3,  2.9,  0.1,  0,   -0.35, 0.08, -0.5, -0.6, 0.05, -0.9],
-  upward: [ 0.4,  0.9,  0.3,  2.9,  0.1,  0,    1.15, 0.12, -0.35, 0.8, 0.1,  -0.9],
+  down:   [-0.7,  0.6,  0.3,  2.9,  0.1,  0,   -0.75, 0.1, -0.6, -1.05, 0.08, -1.0],
+  upward: [ 0.6,  1.0,  0.3,  2.9,  0.1,  0,    1.6,  0.14, -0.15, 1.3, 0.12, -0.4],
   rise:   [ 2.95, 0.12, 0,   -0.4,  0.35, 0.2, -0.15, 0.06, -0.1, 0.9,  0.08, -1.7],
   fall:   [ 0.5,  1.25, 0.2,  0.5,  1.25, 0.2,  0.35, 0.3,  -0.7, -0.35, 0.3, -0.5],
   glide:  [ 0.15, 1.5,  0,    0.15, 1.5,  0,   -0.1,  0.16, -0.1, -0.1, 0.16, -0.1],
@@ -737,10 +751,19 @@ function hePoseModel(m, dt) {
   const u = m.userData, J = u.J, B = he.built;
   if (!J || !B) return;
   // --- how he holds himself
-  let pose = HE_POSE.stand, bp = 0, aim = 0;
+  let pose = HE_POSE.stand, bp = 0, aim = 0, br = 0;
+  // along the line he hangs on: his whole body leans to it, forward coming down, back going up, and over to its side
+  const ln = he.line, A = HE.lean, hung = ln.on && ln.k >= 1;
+  const hang = () => {
+    const dx = ln.x - he.x, dz = ln.z - he.z, up = Math.max(6, ln.y - he.y), f = -Math.sin(he.psi) * dx - Math.cos(he.psi) * dz, r = Math.cos(he.psi) * dx - Math.sin(he.psi) * dz;
+    bp = clamp(-Math.atan2(f, up) * A.line + he.phi * A.arc, -A.max * DEG, A.max * DEG); br = clamp(-Math.atan2(r, up) * A.side, -A.sideMax * DEG, A.sideMax * DEG);
+  };
   const lift = he.s * Math.sin(he.phi);
   if (he.mode === "stand") pose = he.crouch > 0 || he.modeT < 0.22 ? HE_POSE.crouch : HE_POSE.stand;
-  else if (he.mode === "swing") { pose = he.phi < 0.1 ? HE_POSE.down : HE_POSE.upward; bp = he.phi * 0.9; aim = 1; }
+  else if (he.mode === "swing") {   // his legs back behind him on the way down, swept through the bottom, kicked out ahead at the top
+    const u = clamp((he.phi + 0.45) / 0.95, 0, 1), w = u * u * (3 - 2 * u);
+    pose = HE_POSE.down.map((v, i) => lerp(v, HE_POSE.upward[i], w)); aim = 1; bp = he.phi * 0.9; if (hung) hang();
+  }
   else if (he.mode === "zip") { pose = HE_POSE.reach; aim = 1; bp = 0; }
   else if (he.mode === "wall") { pose = HE_POSE.reach; bp = 0.9; }
   else if (he.mode === "leg") {
@@ -748,7 +771,7 @@ function hePoseModel(m, dt) {
     pose = k > 0.8 ? HE_POSE.crouch : he.line.on ? HE_POSE.reach : HE_POSE.fall; aim = he.line.on ? 1 : 0; bp = k > 0.8 ? 0 : -0.35;
   } else if (!he.held && lift < 0) { pose = HE_POSE.glide; bp = -1.25; }
   else if (lift > 3) { pose = HE_POSE.rise; bp = -0.45; }
-  else { pose = he.line.on ? HE_POSE.reach : HE_POSE.fall; aim = he.line.on ? 1 : 0; bp = -0.7; }
+  else { pose = he.line.on ? HE_POSE.reach : HE_POSE.fall; aim = he.line.on ? 1 : 0; bp = -0.7; if (hung) hang(); }
   if (he.flip > 0) { he.flip = Math.max(0, he.flip - dt / 0.85); if (he.flip > 0.2) { pose = HE_POSE.tuck; aim = 0; } }
   const k = Math.min(1, 9 * dt), c = he.pose || (he.pose = HE_POSE.stand.slice());
   for (let i = 0; i < 12; i++) c[i] += (pose[i] - c[i]) * k;
@@ -762,7 +785,7 @@ function hePoseModel(m, dt) {
   const e = 1 - he.flip, fl = he.flip > 0 ? -(e * e * (3 - 2 * e)) * Math.PI * 2 : 0;
   m.position.set(he.x, he.y - (he.mode === "stand" && c[6] > 0.4 ? (c[6] - 0.05) * 0.55 : 0), he.z);
   m.scale.setScalar(1);
-  he.roll = (he.roll || 0) + (-he.turn * 0.4 - (he.roll || 0)) * Math.min(1, 5 * dt);
+  he.roll = (he.roll || 0) + (-he.turn * 0.25 - br - (he.roll || 0)) * Math.min(1, 5 * dt);
   m.rotation.set(he.bp + fl, he.psi, -he.roll);
   m.updateMatrixWorld(true);
   // the arm that holds the line points up it
@@ -775,7 +798,7 @@ function hePoseModel(m, dt) {
   }
   heV[2].set(0, -0.39, 0).applyMatrix4(J.eR.matrixWorld);   // the palm of his hand
   heM4.copy(m.matrixWorld).invert();
-  for (const o of [B.line, B.pad, B.scarf, B.streaks]) { o.matrixAutoUpdate = false; o.matrix.copy(heM4); }
+  for (const o of [B.line, B.edge, B.star, B.pad, B.scarf, B.streaks]) { o.matrixAutoUpdate = false; o.matrix.copy(heM4); }
   heDrawLine(dt, B, heV[2]);
   heDrawScarf(dt, B, heV[3].set(0, 0.68, 0.17).applyMatrix4(u.g.matrixWorld));
   heDrawAir(dt, B);
@@ -785,23 +808,32 @@ function heDrawLine(dt, B, h) {
   const N = HE.line, l = he.line;
   if (l.on) l.k = Math.min(1, l.k + dt / N.shoot); else l.back = Math.max(0, l.back - dt / N.back);
   const show = l.on || l.back > 0;
-  B.line.visible = B.pad.visible = show;
+  B.line.visible = B.edge.visible = B.pad.visible = show;
+  l.pop = l.on && l.k >= 1 ? (l.pop || 0) + dt : 0;
+  B.star.visible = l.pop > 0;
   if (!show) return;
   const f = l.on ? l.k : l.back, D = Math.hypot(l.x - h.x, l.y - h.y, l.z - h.z);
-  l.sag = (l.sag || 0) + ((l.taut || !l.on ? 0 : N.sag * D) - (l.sag || 0)) * Math.min(1, (l.taut ? 16 : 6) * dt);
+  l.sag = (l.sag || 0) + ((l.on ? 0 : N.sag * D) - (l.sag || 0)) * Math.min(1, (l.taut ? 16 : 6) * dt);
   const at = (u, o) => o.set(lerp(h.x, l.x, u * f), lerp(h.y, l.y, u * f) - l.sag * 4 * u * (1 - u), lerp(h.z, l.z, u * f));
   for (let i = 0; i < N.segs; i++) {
     const a = at(i / N.segs, heV[4]), b = at((i + 1) / N.segs, heV[5]), d = heV[6].subVectors(b, a), len = d.length() || 1e-3;
     heQ.setFromUnitVectors(heUpV, d.multiplyScalar(1 / len));
     // (a little thicker the further it is from the camera, so all of it reads)
-    const q = clamp(heV[7].subVectors(camera.position, a).dot(d), 0, len), dc = heV[7].copy(a).addScaledVector(d, q).distanceTo(camera.position), w = N.r * Math.min(1, dc / 13) * (0.7 + Math.min(2.2, dc / 45));
-    B.line.setMatrixAt(i, B.m4 ? B.m4.compose(a.add(b).multiplyScalar(0.5), heQ, heV[7].set(w, len, w)) : (B.m4 = new THREE.Matrix4()).compose(a.add(b).multiplyScalar(0.5), heQ, heV[7].set(w, len, w)));
+    const q = clamp(heV[7].subVectors(camera.position, a).dot(d), 0, len), dc = heV[7].copy(a).addScaledVector(d, q).distanceTo(camera.position), w = N.r * Math.min(1, dc / 9) * (0.7 + Math.min(2.2, dc / 45));
+    if (!B.m4) B.m4 = new THREE.Matrix4();
+    a.add(b).multiplyScalar(0.5);
+    B.line.setMatrixAt(i, B.m4.compose(a, heQ, heV[7].set(w, len, w)));
+    B.edge.setMatrixAt(i, B.m4.compose(a, heQ, heV[7].set(w * N.edge, len, w * N.edge)));
   }
-  B.line.instanceMatrix.needsUpdate = true;
+  B.line.instanceMatrix.needsUpdate = B.edge.instanceMatrix.needsUpdate = true;
   // the pad: flat on the wall it is on; on its way there or back, square to the line
   at(1, heV[4]);
   if (l.on && l.k >= 1) heV[5].set(l.nx, 0, l.nz); else heV[5].set(h.x - l.x, h.y - l.y, h.z - l.z).normalize();
   heQ.setFromUnitVectors(heUpV, heV[5]);
+  if (B.star.visible) {   // it bursts out over its size and settles
+    const u = Math.min(1, l.pop / N.pop), k = N.star * (u < 0.45 ? 0.3 + u / 0.45 * 1.25 : 1.55 - (u - 0.45) / 0.55 * 0.55);
+    B.star.matrix.copy(heM4).multiply(B.m4.compose(heV[6].copy(heV[4]).addScaledVector(heV[5], 0.25), heQ, heV[7].set(k, 1, k)));
+  }
   B.pad.matrix.copy(heM4).multiply(B.m4.compose(heV[4], heQ, heV[7].setScalar(N.pad * (1 + 0.4 * Math.max(0, 1 - Math.abs(l.k - 1) * 8)))));
 }
 // the scarf follows his neck the way a kite's tail follows a kite: each piece no further than its length from the last,
@@ -811,11 +843,13 @@ function heDrawScarf(dt, B, neck) {
   B.scarf.visible = true;
   if (p[0].distanceTo(neck) > 30) p.forEach((q, i) => q.copy(neck).setY(neck.y - i * 0.2));   // put somewhere new
   p[0].copy(neck);
+  const to = he.line.on ? -Math.sign((he.line.x - he.x) * Math.cos(he.psi) - (he.line.z - he.z) * Math.sin(he.psi)) || 1 : B.sideTo || 1;
+  B.sideTo = to; B.sideK = (B.sideK || 0) + clamp(to - (B.sideK || 0), -C.swap * 2 * dt, C.swap * 2 * dt);
   const sx = Math.cos(he.psi), sz = -Math.sin(he.psi), bx = Math.sin(he.psi), bz = Math.cos(he.psi), still = he.mode === "stand" ? 1 : 0;
   for (let i = 1; i < C.n; i++) {
     const q = p[i], w = Math.sin(t * C.drag * 1.5 - i * 0.8) * C.flutter * i / C.n;
-    // in the air it streams up over one shoulder and then the other, so it never lies over him in the picture
-    if (!still) { const v = state.speed * dt * i / C.n, a = Math.sin(t * C.swap) * C.side * v; q.x += sx * a; q.z += sz * a; q.y += C.lift * v; }
+    // in the air it goes with him, streaming out to the side away from his line: never up over his head, nor over his back
+    if (!still) { const v = state.speed * dt * i / C.n, a = B.sideK * C.side * v, c = C.carry * dt; q.x += sx * a + he.vx * c; q.z += sz * a + he.vz * c; q.y += C.lift * v + he.vy * c; }
     q.y -= C.g * dt * 0.5; q.x += (sx * (w * 3 + still * 4) + bx * still * 0.8) * dt; q.z += (sz * (w * 3 + still * 4) + bz * still * 0.8) * dt; q.y += (still * 2.6 + w * 2.4) * dt;
     if (still) q.y = Math.max(q.y, he.y - HE.height / 2 + 0.15);
     const d = heV[4].subVectors(q, p[i - 1]), len = d.length() || 1e-4;
@@ -864,12 +898,15 @@ function heCamera(dt) {
   camera.up.set(0, 1, 0);
   let c = he.cam;
   const fresh = !c;
-  if (fresh) c = he.cam = { yaw: he.psi, elev: 0, k: 1, lx: 0, ly: 0, lz: 0, lean: 0 };
+  if (fresh) c = he.cam = { yaw: he.psi, elev: 0, k: 1, lx: 0, ly: 0, lz: 0, lean: 0, up: C.upStand, gx: 0, gy: C.lookUp, gz: 0 };
   const e1 = (r) => fresh ? 1 : 1 - Math.exp(-r * dt);
   c.yaw += wrapPi(he.psi - c.yaw) * e1(he.mode === "stand" ? 1.6 : C.yawRate);
   c.lx += (he.vx - c.lx) * e1(C.rate); c.ly += (he.vy - c.ly) * e1(C.yRate); c.lz += (he.vz - c.lz) * e1(C.rate);
+  // how high it rides: down to his own height and under it through the bottom of a swing, so the walls stand over him
+  const low = he.mode === "swing" ? clamp(1.25 - Math.abs(he.phi + 0.1) * 1.7, 0, 1) : 0;
+  c.up += ((he.mode === "stand" ? C.upStand : lerp(C.up, C.upLow, low)) - c.up) * e1(C.upRate);
   const spot = (elev, k, o) => {
-    const D = Math.hypot(C.back, C.up), a = Math.atan2(C.up, C.back) + elev, h = Math.cos(a) * D, tk = C.trail;
+    const D = Math.hypot(C.back, c.up), a = Math.atan2(c.up, C.back) + elev, h = Math.cos(a) * D, tk = C.trail;
     return o.set(he.x + (Math.sin(c.yaw) * h - c.lx * tk) * k, he.y + 0.6 + (Math.sin(a) * D - c.ly * tk * 0.8) * k, he.z + (Math.cos(c.yaw) * h - c.lz * tk) * k);
   };
   const clearAt = (elev) => { const p = spot(elev, 1, heV[0]); return heClearTo(he.x, he.y + 0.6, he.z, p.x, p.y, p.z, C.clear); };
@@ -879,7 +916,7 @@ function heCamera(dt) {
   c.elev += (want - c.elev) * e1(want > c.elev ? C.elevRate * 2.4 : C.elevRate * 0.5);
   const k = clearAt(c.elev);
   c.k += (k - c.k) * e1(k < c.k ? C.in : C.out);
-  const D = Math.hypot(C.back, C.up);
+  const D = Math.hypot(C.back, c.up);
   const kk = Math.max(Math.min(c.k, k), Math.min(1, C.minBack / D));
   spot(c.elev, kk, camera.position);
   const gy = heGround(camera.position.x, camera.position.z) + 1.2;
@@ -889,7 +926,11 @@ function heCamera(dt) {
     const u = heClearTo(he.x, he.y + 0.6, he.z, he.x, he.y + D, he.z, C.clear);
     camera.position.set(he.x + Math.sin(c.yaw) * 0.6, he.y + 0.6 + Math.max(2.6, D * u), he.z + Math.cos(c.yaw) * 0.6);
   }
-  lookV.set(he.x + c.lx * C.lead, he.y + C.lookUp + c.ly * C.lead * 0.6, he.z + c.lz * C.lead);
+  // it looks a little over him, the way he goes; coming down on a line, over towards where the line is stuck
+  const l = he.line, on = l.on && he.phi < 0.1 && (he.mode === "swing" || he.mode === "fly"), dl = on ? Math.hypot(l.x - he.x, l.y - he.y, l.z - he.z) || 1 : 1;
+  c.gx += ((on ? (l.x - he.x) / dl * C.catch : 0) - c.gx) * e1(C.catchRate); c.gz += ((on ? (l.z - he.z) / dl * C.catch : 0) - c.gz) * e1(C.catchRate);
+  c.gy += ((on ? Math.max(C.lookUp, (l.y - he.y) / dl * C.catch) : C.lookUp) - c.gy) * e1(C.catchRate);
+  lookV.set(he.x + c.lx * C.lead + c.gx, he.y + c.gy + c.ly * C.leadUp, he.z + c.lz * C.lead + c.gz);
   // (looking ahead of him never takes him off the picture: no further than lookMax degrees off him, however near the camera is)
   const toHim = heV[1].set(he.x, he.y + 0.6, he.z).sub(camera.position).normalize(), ahead = heV[2].copy(lookV).sub(camera.position).normalize();
   const offHim = Math.acos(clamp(toHim.dot(ahead), -1, 1)), most = C.lookMax * DEG;

@@ -60,7 +60,7 @@ const BUTTONS = {
   // ---- the picker, and the go button, which share the top-left corner
   vehBtn:    { slot: "topLeft1", when: () => pickerCanOpen() && !btnWash() },
   skipBtn:   { slot: "topLeft1", when: () => btnSkipShows() },
-  camBtn:    { slot: "topLeft2", when: () => true },
+  camBtn:    { slot: "topLeft2", when: () => !state.vp.hero },   // (v276: the whole picture is his swing: a finger there points)
 
   // ---- the bottom ladders
   throttleBtn: { slot: "lowRight",  when: () => btnThrottleShows() },
