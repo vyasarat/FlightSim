@@ -38,11 +38,14 @@ const heliNdc = new THREE.Vector2();
 const heliHit = new THREE.Vector3();
 const heliPickList = [];
 
+// (v275) the ground for the helicopter: the terrain, or the rescue's mountain and pad where they stand (helirescue.js)
+function heliGround(x, z) { const t = terrainEff(x, z); return typeof hrGround === "function" ? Math.max(t, hrGround(x, z)) : t; }
+
 // The ground and the sea, marched analytically: no mesh needed, so it works the
 // same wherever the terrain chunks happen to be streamed in.
 function heliGroundHit(o, d, maxD) {
   if (d.y > -0.0005) return null;                       // pointing up: sky
-  const under = (t) => (o.y + d.y * t) <= Math.max(terrainEff(o.x + d.x * t, o.z + d.z * t), TUNE.waterLevel);
+  const under = (t) => (o.y + d.y * t) <= Math.max(heliGround(o.x + d.x * t, o.z + d.z * t), TUNE.waterLevel);
   let prev = 0;
   const lim = Math.min(maxD, H.pickRange);
   for (let t = H.pickStep; t <= lim; t += H.pickStep) {
@@ -53,7 +56,7 @@ function heliGroundHit(o, d, maxD) {
       for (let k = 1; k <= H.grazeSteps; k++) {
         const q = t + k * H.pickStep;
         if (q > lim) break;
-        const sy = Math.max(terrainEff(o.x + d.x * q, o.z + d.z * q), TUNE.waterLevel);
+        const sy = Math.max(heliGround(o.x + d.x * q, o.z + d.z * q), TUNE.waterLevel);
         if ((o.y + d.y * q) > sy + H.grazeMargin) { stays = false; break; }
       }
       if (!stays) { prev = t; continue; }
@@ -61,10 +64,10 @@ function heliGroundHit(o, d, maxD) {
       for (let i = 0; i < 8; i++) {
         const m = (lo + hi) / 2;
         const my = o.y + d.y * m;
-        if (my <= Math.max(terrainEff(o.x + d.x * m, o.z + d.z * m), TUNE.waterLevel)) hi = m; else lo = m;
+        if (my <= Math.max(heliGround(o.x + d.x * m, o.z + d.z * m), TUNE.waterLevel)) hi = m; else lo = m;
       }
       const px = o.x + d.x * hi, pz = o.z + d.z * hi;
-      heliHit.set(px, Math.max(terrainEff(px, pz), TUNE.waterLevel), pz);
+      heliHit.set(px, Math.max(heliGround(px, pz), TUNE.waterLevel), pz);
       return { point: heliHit, dist: hi };
     }
     prev = t;
@@ -160,8 +163,8 @@ function updateHeliControls() {
   for (const id of ["heliUpBtn", "heliDownBtn"]) el[id].classList.toggle("hidden", !visible);
   el.heliUpBtn.classList.toggle("pressed", visible && heli.vertical > 0);
   el.heliDownBtn.classList.toggle("pressed", visible && heli.vertical < 0);
-  el.heliTarget.classList.toggle("hidden", !visible || !heli.target);
-  if (!visible || !heli.target) return;
+  el.heliTarget.classList.toggle("hidden", !visible || !heli.target || rsqOn());   // (v275: a rescue draws its own rings)
+  if (!visible || !heli.target || rsqOn()) return;
   // A ring marks the selected surface (or held height for a sky bearing). An
   // arrow keeps the bearing readable even while the helicopter turns around.
   camera.updateMatrixWorld();
@@ -198,7 +201,7 @@ function heliFloorAt(x, z, skidY) {
   const o = heliFloorOut;
   const yPad = typeof yachtPadUnder === "function" ? yachtPadUnder(x, z) : null;
   if (yPad) { o.y = yPad.y; o.water = false; o.solid = null; return o; }
-  const t = terrainEff(x, z), sea = seaLevelAt(x, z);
+  const t = heliGround(x, z), sea = seaLevelAt(x, z);
   o.water = t < sea; o.y = o.water ? sea : t; o.solid = null;
   const reach = skidY + H.floorTol;
   if (typeof highway !== "undefined" && highway.built && typeof hwyNearest === "function") {
@@ -263,12 +266,13 @@ function updateHelicopter(dt) {
   if (touching && !state.touchIsPoint && (!heli.wasTouching || nx !== heli.lastNX || ny !== heli.lastNY)) heliAim(nx, ny);
   heli.wasTouching = touching; heli.lastNX = nx; heli.lastNY = ny;
   if (heli.vertical) heli.altitude = clamp(state.y + heli.vertical * H.altitudeLead, rest - 1, TUNE.otherVehicleCeiling);
-  let wantYaw = null, wantSpeed = 0;
+  let wantYaw = null, wantSpeed = 0, steep = false;
   // Anticipate rising terrain instead of waiting for an abrupt floor correction.
   if (heli.target && heli.vertical >= 0 && !grounded) {
     for (const t of [.5, 1]) {
-      const floor = Math.max(terrainEff(state.x + heli.vx * H.terrainLookahead * t, state.z + heli.vz * H.terrainLookahead * t), TUNE.waterLevel);
+      const floor = Math.max(heliGround(state.x + heli.vx * H.terrainLookahead * t, state.z + heli.vz * H.terrainLookahead * t), TUNE.waterLevel);
       heli.altitude = Math.max(heli.altitude, floor + H.terrainClearance);
+      if (typeof hrGround === "function" && floor > state.y && hrGround(state.x + heli.vx * H.terrainLookahead * t, state.z + heli.vz * H.terrainLookahead * t) >= floor) steep = true;   // (v275) the mountain's face: climbed, not run into
     }
   }
   // Coming down while still travelling: whatever stands ahead is a floor it will
@@ -325,6 +329,7 @@ function updateHelicopter(dt) {
 
   // ---- horizontal motion: ease into the selected destination
   if (heli.vertical < 0) wantSpeed *= clamp((state.y - rest) / H.landingBrakeH, 0, 1);
+  if (steep) wantSpeed = Math.min(wantSpeed, H.steepSpeed);
   if (heli.landBlock) wantSpeed = Math.min(wantSpeed, H.landCreep);
   if (grounded) wantSpeed = 0;
   // A helicopter can move sideways: heading follows smoothly without rotating

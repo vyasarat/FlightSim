@@ -87,13 +87,19 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    - **The voice on the big flight**, once it ships (the acts' lines are reused).
    - **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
      parent places them (ask then).
-4. **PARKED: rescues with his other vehicles** (the parent, 2026-12-12). Don't start until the
-   parent says how the shuttle's satellite rescue (v242) went with him. Same act format: about
-   2 minutes, about ten brisk steps, a big payoff, nobody ever hurt.
-   - The helicopter winches a climber off a peak, or lifts a broken-down car.
-   - The speedboat tows a drifting ship off the rocks.
-   - The monster truck pulls a stuck bus out of the mud.
-   - The rocket fetches a stranded astronaut from the Moon.
+4. **Rescues with his other vehicles** (the parent, 2026-12-22, unparked; in this order). About 2 minutes, ten brisk
+   steps, a big payoff, a voice saying what and why, nobody ever hurt. Found by playing: a flare and a radio call.
+   - ~~The helicopter winches a climber off a peak~~: v275 (`helirescue.js` on `rescuekit.js`).
+     - **Its spoken lines are not recorded** (the key was not set where it was built): VOICE.md "The rescues" has the
+       script and the two commands. Until then it plays with its cheers and no story.
+     - A competent hand does it in just over a minute; if he wants it "longer!", add steps, not longer pulls.
+   - **Next: the speedboat** tows a drifting ship off the rocks. **Then the monster truck** pulls a stuck bus out of the
+     mud. Each is a new def for `rescuekit.js` (its header lists the fields): the kit gives them the call and flare, the
+     join, quiet end and re-arm, the way of hoops, the glide on to a spot and the hold there, the side-on shot, whose the
+     finger is, every way out, people that wave, and the voice. Each needs its own go / steered / still / put for its
+     vehicle (the kit has no steering of its own), its touch let through in input.js where the drag drives it, and a
+     `VO_ACTS` row with `kind`.
+   - Later: the rocket fetches a stranded astronaut from the Moon.
 
 ## Process (small; next to whatever is in flight)
 

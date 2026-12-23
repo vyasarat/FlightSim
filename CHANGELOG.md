@@ -10,6 +10,21 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v275 (2026-12-22): he can rescue a climber off a mountain with the helicopter
+
+In his game: **flying the helicopter, a red flare goes up over a mountain and the radio calls. If he goes, he winches a
+stranded climber off the peak and flies them home to their family.** The parent: "Rescues with his other vehicles ... a
+flare and a radio call when he is in that vehicle. Never forced, and he can fly or drive away." There is a mountain now by
+each city, in the helicopter's world only. Ten steps, each one touch: the glowing hoops up to the peak, over the top, open
+the door, the line down, the hook across to the climber's hands, clip them on, wind them up, in through the door (they give
+a thumbs up in the window), the hoops home, and down on the green pad with the heart. Then the climber hops out, the family
+jumps for joy and a rainbow goes over. If he ignores the flare it goes quiet; if he flies off half way it ends quietly;
+it always calls again later. The climber can only ever be on the ledge, on the line or safe inside, a bang included, and
+nothing can be fired while someone waits. The mountain is a floor to the helicopter: he rides up over it, it never bangs
+him. **The voice is only half there**: the cheers and "so proud" play, but the lines that tell the story are written
+(VOICE.md) and not recorded yet. Built on a small rescue kit (`rescuekit.js`) for the speedboat's and the monster truck's,
+which come next. New checks: `heli_rescue_checks` (HR1-HR9), the leaving matrix and the voice's table.
+
 ## v274 (2026-12-18): the jumbo jets' cards say "Emirates!" and "Delta!"
 
 The parent: "for the jumbo jets there is an emirates plane call it Emirates ... it's delta airlines". The two airliner

@@ -110,6 +110,8 @@ const MODES = [
   { id: "planeParked", kind: "plane",      card: "prop",        say: "the prop parked on the runway (the picker button and the globe)" },
   { id: "planeDemo",   kind: "plane",      card: "prop",        say: "the prop over the demolition, counting" },
   { id: "heli",        kind: "heli",       card: "helicopter",  say: "the helicopter flying" },
+  { id: "heliRescueCall", kind: "heli",    card: "helicopter",  say: "the helicopter, a climber's flare up over the mountain (v275)" },
+  { id: "heliRescueLine", kind: "heli",    card: "helicopter",  say: "the helicopter over the peak, the climber half way up on the line (v275)" },
   { id: "planeTitan",  kind: "plane",      card: "prop",        say: "the prop beside the giant robot, just after a missile hit it (v218)" },
   { id: "heliTitan",   kind: "heli",       card: "helicopter",  say: "the helicopter beside the giant robot, just after a missile hit it (v218)" },
   { id: "planeTitanAttack", kind: "plane",  card: "prop",        say: "the prop flying at the giant robot, its boulder winding up at him -- the mark, the dotted path, the scrap in its hands (v219)" },
@@ -480,7 +482,7 @@ async function install(cfg) {
   // its tap: anywhere, behind the cards too, but not in pieces (voice.js voPickQuiet) -- or (v269) the planes' tower: in
   // a plane, not behind the cards, not in pieces, not in dad mode (voice.js voTowerQuiet)
   const voiceMine = () => vo.cur && vo.cur.kind === "tower" ? vehKind() === "plane" && !menuOpen() && !st.exploding && !dadActive() :
-    vo.cur && vo.cur.kind === "pick" ? !st.exploding : vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
+    vo.cur && vo.cur.kind === "pick" ? !st.exploding : typeof rsqAct === "function" && rsqAct() ? vehKind() === "heli" && !menuOpen() && !st.exploding : vehKind() === "shuttle" && !menuOpen() && !st.exploding &&
     (vo.cur && vo.cur.kind === "name" ? true : !!sh.m && typeof VO_ACTS !== "undefined" && !!VO_ACTS[sh.m.key] && !sh.m.skipped && sh.m.step !== "home");
   function strayTones() {
     const bad = [];
@@ -654,6 +656,15 @@ async function install(cfg) {
         if (held || moved) b("apron trucks held", "airport " + a.idx + "'s apron trucks held at home out of the shuttle (in the " + state.vehicleKey + ")");
       }
     }
+    // (v275) a rescue: any of it (its call, flare, hoops, climber, family, winch, the kit's strip and rings) where none is on
+    if (typeof rsq !== "undefined" && hr.built) {
+      const on = k === "heli" && !menuOpen() && !dadActive() && !eject.active;
+      if (rsq.m && !on) b("rescue left on", "a rescue still on in the " + state.vehicleKey);
+      const V = [["climber", hr.cl], ["tent", hr.tent], ["rainbow", hr.bow], ["winch", hr.kit.g], ["rope", hr.kit.rope], ["hook", hr.kit.hook], ["flare", rsq.flare && rsq.flare.g]].concat(hr.folk.map((g, i) => ["person " + i, g]), rsq.hoops ? rsq.hoops.list.map((q, i) => ["hoop " + i, q]) : []);
+      const left = V.filter(q => q[1] && q[1].visible).map(q => q[0]);
+      if (left.length && !(rsq.m || rsq.after)) b("rescue left drawn", "a rescue's things drawn with none on: " + left.join(", "));
+      if (k !== "heli" && hr.mts.some(q => q.visible)) b("rescue mountain left", "the helicopter's mountain drawn in the " + state.vehicleKey);
+    }
     // (v218) the giant robot: its edge arrow up where nothing wants it (behind the cards, in the rescue, in dad mode,
     // in something that cannot shoot, or with the robot not up), and any of its solids live where it is not drawn
     if (typeof titan !== "undefined" && titan.built) {
@@ -770,6 +781,12 @@ async function install(cfg) {
       for (let i = 0; i < 60 * 12 && !numUp(); i++) L.update(1 / 60);
     },
     heli() { L.api.setVehicle("helicopter"); L.api.spawnAt(0, 0); step(10); heli.vertical = 1; step(120); heli.vertical = 0; step(30); },
+    // (v275) the climber's rescue: calling; and at its seventh step, the climber hanging on the line, the shot on
+    heliRescueCall() { SETUP.heli(); st.heading = -69 * Math.PI / 180; rsqForce("climber"); step(60); },
+    heliRescueLine() {
+      SETUP.heliRescueCall(); const m = rsq.m; if (!m) return;
+      rsqJoin(m); const p = hrStation(m); hrPut(p.x, p.y, p.z, p.h); mkStageTo(m, m.k, 7); Object.assign(m.s, { doorOn: true, line: 1, off: 0, snap: true, clip: true, lift: 0.5 }); rsqGlide(m, hrStation(m), 0.2, () => { m.on = true; }); step(80);
+    },
     // (v218) beside the giant robot, a missile just into it: up, watching him, staggering
     planeTitan() { L.api.setVehicle("prop"); L.api.teleportAirborne(1200, 0, 320, 0); step(5); titanShot("plane"); },
     heliTitan() { SETUP.heli(); titanShot("heli"); },
@@ -1695,13 +1712,13 @@ const CFG = { HOLD, FROZEN, SETTLE, CLEAN, TONE_OWNER, SOURCE_TONES, DISTANCE_TO
 
 // (v222) each place's rows, in the order it runs them: written out, never read from state.js
 const LEAVE_ORDER = {
-  "vehicle:plane":  ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold",
+  "vehicle:plane":  ["monster", "robot", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold",
                      "reentry", "reentryRoar", "rocketButtons", "rover", "astro", "recovery", "body"],
-  "vehicle:boat":   ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "tones", "audioHold",
+  "vehicle:boat":   ["monster", "robot", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "tones", "audioHold",
                      "reentry", "reentryRoar", "rocketButtons", "rover", "astro", "recovery", "body"],
-  "vehicle:rocket": ["monster", "robot", "crane", "heavy", "heli", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold"],
-  "start":          ["audioHold", "race", "demo", "robot", "police", "track", "events", "towerCatch", "carrier", "heli"],
-  "picker":         ["throttle", "keys", "finger", "stick", "pieces", "rover", "astro", "recovery", "heli", "cannon", "horn", "race", "police"],   // (v223: police, Q-21)
+  "vehicle:rocket": ["monster", "robot", "crane", "heavy", "heli", "rescue", "track", "corvette", "shuttle", "rocketRoar", "cabin", "helm", "yacht", "cannon", "tones", "audioHold"],
+  "start":          ["audioHold", "race", "demo", "robot", "police", "track", "events", "towerCatch", "carrier", "heli", "rescue"],   // (v275: a rescue under way)
+  "picker":         ["throttle", "keys", "finger", "stick", "pieces", "rover", "astro", "recovery", "heli", "rescue", "cannon", "horn", "race", "police"],   // (v223: police, Q-21)
 };
 const LEAVE_ORDER_SAY = {
   "vehicle:plane": "a vehicle change to a plane (applyVehicle: not a boat, not a rocket)", "vehicle:boat": "a vehicle change to a boat",

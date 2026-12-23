@@ -31,6 +31,8 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v275: he sees the flare within his first helicopter flights, goes to it without being told, and asks to rescue the
+  climber "again!"; the hook-to-the-hands step is the one he needs help with first.
 - v269: he says "cleared for take-off!" back to the tower within a few flights, and flies to London to hear its hello.
 - v263: he will notice nothing in the picture (fewer draws and less work a frame, every pixel the same); if the
   iPad's bench confirms it, the game is a little smoother in the climb and over the city than in v262.

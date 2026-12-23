@@ -35,6 +35,7 @@ const NIGHTLY_ONLY = {
 
 // Modules that run a FAST TIER: what that tier keeps (each skipped group is named, with why, at its fastSkip() call).
 const FAST_SPLIT = {
+  heli_rescue_checks: "the helicopter's rescue whole in landscape (HR1-HR9), and in portrait the whole play by real touches, its times, every ring on the screen and clear of the buttons, the seat and the wild finger",
   bench_checks: "the game with no param (nothing of the bench), the quick run of every setting to the result screen, each really applied, the bars and their words -- without the second whole quick run under ?look=new (BN7, twelve minutes: the hook it uses is dusk_checks DK4's per change)",
   perf_game_checks: "the Falcon Heavy's and the shuttle's drops with the wins on and off, the helicopter's pick grids, the Mars drone's touch -- the rocket's, the starship's and the rival's drops nightly",
   dusk_checks: "the signals' lenses and disc, the cull between frames and only where it was judged, the cull and perf.js's merged draws in one draw at the river landscape (DK6; the five views both ways nightly), the budget landscape, the shadow under him, the signals table landscape a quarter of the way to dusk and at dusk (every step, upright too, nightly), the posts, the flight from California's light into New York's dusk (its pictures against today's nightly), the sweep of every triangle the dusk added, every kind of dusk solid met by an aircraft, the car and the boat, the bench's hook, and the car's three-minute loop of New York with one street in 8 driven six ways (the nightly drives one in 4, a different quarter each night)",
@@ -63,6 +64,7 @@ const FAST_SPLIT = {
 // start first; a module not here is costed by harness_shards.js COST (its FULL-tier minutes), then its DEFAULT. (v242's
 // run took 25.3 min because the rescue and the telescope, not in COST, were costed 1.0 and started last.)
 const FAST_COST = {
+  heli_rescue_checks: 5.5,
   dusk_checks: 12.0, perf_game_checks: 6.0, bench_checks: 6.6, lookcity_checks: 4.9, look_checks: 4.3, lookmat_checks: 4.2, picker_checks: 4.0,   // (v265: dusk 11.9 and the three look modules measured alone; under the six workers each took 2.3 times that -- the tier was 41.7 min wall for 46 modules, see QUEUE.md)
   shuttle_rescue_checks: 9.4, shuttle_ride_checks: 8.0, shuttle_mission_checks: 7.0, titan_checks: 8.6, shuttle_home_checks: 6.3, event_pool_checks: 5.0,
   frame_budget_checks: 5.5, race_track_checks: 5.5, shuttle_dock_checks: 5.0, race_checks: 4.7, shuttle_tele_checks: 4.5, shuttle_round2_checks: 4.2,
