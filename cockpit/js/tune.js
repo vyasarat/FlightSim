@@ -3059,9 +3059,9 @@ const TUNE = {
     floor: { sink: 3, lift: 14 },            // m under the hold the down button stops at; m/s he is lifted to it from lower
     hold: 2.5, offR: 14,                     // the hold on the spot: its pull (1/s); m off it and he has left
     // the lead: a hoop or a spot not in the clear (js/rescuekit.js rsqLead): px kept round the clear part; the hoop's radius inside the ring, px;
-    // `toward`: moved off his own vehicle, how much the side nearest the way to go is preferred;
+    // `toward`: moved off his own vehicle, how much the side nearest the way to go is preferred, and `graze`, what each px of it still over the vehicle costs where there is no room;
     // an arrow once the ring is moved over `off` px, its half length px, swaying `nudge` px; m out it is drawn; s to ease to its place
-    lead: { toward: 0.6, pad: 10, hoop: 60, off: 45, arrow: 26, nudge: 5, rate: 5, at: 60, ease: 0.5, edge: 0xf2f4f7 },
+    lead: { toward: 0.6, graze: 2, pad: 10, hoop: 60, off: 45, arrow: 26, nudge: 5, rate: 5, at: 60, ease: 0.5, edge: 0xf2f4f7 },
     farK: 2.2, tapPx: 22, tapT: 0.6, farT: 3.5,   // two quick taps this far (ring radii) from the ring fly him off
     payHold: 6,                              // s of the last scene a stray touch does not fly him out of
     cam: { t: 0.7, pad: 30 },                // the shot eased in and out (s); px kept round it
@@ -3086,7 +3086,7 @@ const TUNE = {
       call: 720, armR: 130, ahead: 40, aheadT: 8, tryT: 1.5, arena: 45, draw: 1500, gone: 230, look: 14,   // m a call may come from; near the bus it comes at once; degrees off his nose, for so many s; m round the arena no call comes
       bare: [-60, 400, -40, 75],              // the ground kept clear of trees and houses: a from, to, b from, to
       goV: 29, coastV: 17, coastT: 3.5, towV: 18, towCoast: 12, slowV: 9, steer: 2.4, near: 5, stall: 3,   // m/s sent to a hoop, drifting on to the next, towing; its steering; stuck this many s it stops trying
-      pass: 1.5, body: [6, 9, 7],             // m kept off the bus going round it (over his truck's own); his truck's half width, height, half length: a ring stands off it
+      pass: 2.5, body: [6, 9, 7],             // m kept off the bus going round it (over his truck's own); his truck's half width, height, half length: a ring stands off it
       leg: 72, hoopY: 9, from: [58, 0], round: 34,   // the hoops: m apart, up; the last one ahead of the bus; how far round its side
       back: { v: 16, t: [0.9, 2.3] }, box: [6, 9],  // backing up: m/s, s; the box's half sizes
       at: 28, hitch: [6, 4.4], out: [8, -0.5], rope: 10, reel: 4, reelT: 0.8,   // where he stands; where the line leaves the truck; the hook's end of step 3, from the eye; the tow line's length (m), its reeling

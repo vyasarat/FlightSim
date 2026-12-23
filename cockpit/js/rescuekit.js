@@ -141,9 +141,11 @@ function rsqPxOff(m, p, r) {
   const t = rsqPx(p, r); if (t.off || !(t.off2 > 0)) return t;
   const B = rsqBody(m), R = rsqRect(), q = r + RSQ.lead.pad; if (!B || t.x + q < B.x0 || t.x - q > B.x1 || t.y + q < B.y0 || t.y - q > B.y1) return t;
   const rx = t.x + t.ux * t.off2, ry = t.y + t.uy * t.off2; let best = null, bs = Infinity;
-  for (const [x, y] of [[t.x, B.y0 - q], [t.x, B.y1 + q], [B.x0 - q, t.y], [B.x1 + q, t.y]]) {
-    if (x < R.x0 + r || x > R.x1 - r || y < R.y0 + r || y > R.y1 - r) continue;
-    const dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy), s = d - RSQ.lead.toward * (dx * t.ux + dy * t.uy); if (s < bs) { bs = s; best = [dx, dy]; }
+  for (const [x0, y0] of [[t.x, B.y0 - q], [t.x, B.y1 + q], [B.x0 - q, t.y], [B.x1 + q, t.y]]) {
+    // (no room for all of it there: as near as there is, the overlap paid for; never back away from the way to go)
+    const x = clamp(x0, R.x0 + r, R.x1 - r), y = clamp(y0, R.y0 + r, R.y1 - r), dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy), way = dx * t.ux + dy * t.uy, over = Math.hypot(x - x0, y - y0);
+    if (way < -r) continue;
+    const s = d - RSQ.lead.toward * way + over * RSQ.lead.graze; if (s < bs) { bs = s; best = [dx, dy]; }
   }
   if (!best) return t;
   const e = smoothstep(0, RSQ.lead.off, t.off2); t.x += best[0] * e; t.y += best[1] * e;

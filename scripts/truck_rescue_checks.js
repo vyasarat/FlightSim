@@ -171,12 +171,12 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
       check(`TR13 (${at}) looking toward it, side on or away, in the chase and from the seat, at each place: at the call, every hoop of both ways and the box, the ring and the hoop as drawn are whole and clear of every control, and one moved from its place points the way`, c.every(q => q.seen > 5 && !q.bad.length), c.filter(q => !(q.seen > 5 && !q.bad.length)));
     }
     if (want(14)) {
-      const r = await ev("TR14 ring", (i) => { const H = __HR, o = { n: 0, on: 0, worst: 99, gates: 0, back: 0 }; H.start(i); rsqForce("bus"); H.act({ react: 0.1 });
+      const r = await ev("TR14 ring", (i) => { const H = __HR, o = { n: 0, on: 0, worst: 99, away: 0, gates: 0, back: 0 }; H.start(i); rsqForce("bus"); H.act({ react: 0.1 });
         const see = () => { const m = rsq.m; if (!m) return; if (rsqShotOn() || !m.call) o.gates += __lp.gates.filter(g => g.mesh.visible).length;
           const ts = H.ready(), t = ts && ts[0]; if (!t || m.on || !(t.off2 > RSQ.lead.off)) return; camera.updateMatrixWorld(); const B = rsqBody(m); if (!B) return;
-          o.n++; const d = Math.hypot(Math.max(B.x0 - t.x, 0, t.x - B.x1), Math.max(B.y0 - t.y, 0, t.y - B.y1)) - t.r; o.worst = Math.min(o.worst, +d.toFixed(1)); if (d < 0) o.on++; };
+          o.n++; const d = Math.hypot(Math.max(B.x0 - t.x, 0, t.x - B.x1), Math.max(B.y0 - t.y, 0, t.y - B.y1)) - t.r; o.worst = Math.min(o.worst, +d.toFixed(1)); if (d < -t.r * 0.7) o.on++;   /* (landscape has no room for all of it over the truck: its lower edge may graze it, its middle never) */ const T = rsqPx(m.way && m.way.pts[m.way.i] || m.def.station(m), t.r); if ((t.x - T.x) * T.ux + (t.y - T.y) * T.uy < -t.r) o.away++; };
         H.to("tow", { react: 0.1 }); H.onFrame = see; H.step(150); H.play({ react: 1 }, m => H.row() === "free"); H.onFrame = null; rsqReset(); H.step(80); o.back = __lp.gates.filter(g => !g.mesh.visible).length; return o; }, land ? 0 : 1);
-      check(`TR14 (${at}) from the pull to the road a ring moved off its thing never lies on his truck, and none of the sky's gold gates hangs in the picture (all back after)`, r.n > 0 && !r.on && !r.gates && !r.back, r);
+      check(`TR14 (${at}) from the pull to the road a ring moved off its thing never lies on his truck (its edge at most) nor back away from where he must go, and none of the sky's gold gates hangs in the picture (all back after)`, r.n > 0 && !r.on && !r.away && !r.gates && !r.back, r);
     }
     if (land && want(14)) {
       const c = await ev("TR14 camera", () => { const H = __HR, out = [], P = new THREE.Vector3(); for (const late of [0.1, 0.35, 0.6, 2]) { H.start(0); rsqForce("bus"); H.to("honk"); H.act({}); H.play({}, m => m.k.phase === "pay" && m.payShot);

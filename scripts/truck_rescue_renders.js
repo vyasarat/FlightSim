@@ -35,7 +35,7 @@ const BIG = (svg) => svg.map(q => `<div style="width:88px;height:88px;flex:none"
     await go((i) => { rsqReset(); __HR.start(i, undefined, undefined, false); rsqForce("bus"); __HR.step(120); }, site); await shot("11-seat-call");
     await go(() => { __HR.to("line"); }); await shot("12-seat-hook");
     // the strip, three times its size: are the hooks hooks?
-    if (!ONLY || "13-strip-large".includes(ONLY)) { const b = await go(() => { const e = document.getElementById("mkStrip"); return { svg: [...e.querySelectorAll("svg")].map(q => q.outerHTML) }; });
+    if (!ONLY || "13-strip-large".includes(ONLY)) { const b = await go(() => { return { svg: Object.values(BZ_ICON) }; });
       const big = await browser.newPage({ viewport: { width: 1000, height: 120 } }); await big.setContent(`<body style="margin:0;background:#5c6672;display:flex;gap:8px;padding:12px">${BIG(b.svg)}</body>`); await big.screenshot({ path: path.join(OUT, `${W}x${HH}-13-strip-large.png`) }); await big.close(); }
     await page.close();
   }
