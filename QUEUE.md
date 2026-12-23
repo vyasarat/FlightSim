@@ -104,6 +104,7 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
        the missile button goes at the call, not at the join; skin tones and positions in `helirescue.js` are literals;
        the hook's own ring is small beside the climber's (`MK.cue.handle`, shared with the acts). Not checked: joining
        with a toy on the magnet; turning the iPad round at the station. (An eject mid-rescue is: the leaving matrix.)
+     - **The helicopter's alarm comes late under a scribbling finger** (found 2026-12-23, in v274 too, no rescue needed): re-aimed several times a second close to a wall, he can meet its side with under 0.5 s of alarm, or none (v274: 4 of 9 bangs in 18 two-minute wild runs). An idea: slow it near a wall when the aim has just changed. Flight feel is tuned with him: ask first.
      - A competent hand does it in just over a minute; if he wants it "longer!", add steps, not longer pulls.
    - **Next: the speedboat** tows a drifting ship off the rocks. **Then the monster truck** pulls a stuck bus out of the
      mud. Each is a new def for `rescuekit.js` (its header lists the fields): the kit gives them the call and flare, the
