@@ -109,7 +109,6 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
 | `rocket.js` `heavy.js` `station.js` `shuttle.js` `shuttlemission.js` `missionkit.js` | rockets, the station, the shuttle and its acts on the shared mission kit |
 | `race.js` `raceitems.js` `raceevents.js` `track.js` | the races, power-ups, track events, the toy track |
 | `harbor.js` `lock.js` `boat.js` `yacht.js` `seaevents.js` | the port, the boats, events at sea |
-| `setpieces.js` and the set-piece files | demolition, crane, sled, fireworks, monster truck, Mars, toys |
+| `setpieces.js` and the set-piece files | demolition, crane, sled, fireworks, monster truck, Mars, toys; `hero.js`: Captain Kite |
 | `input.js` `hud.js` `audio.js` `models.js` `explosion.js` `collision.js` | touch and the picker, HUD, sound, GLB bodies, bangs and restores |
-| `hero.js` | Captain Kite, the swinging hero |
 | `dadmode.js` `dadair.js` `valley.js` `dad_*.js` | dad mode |
