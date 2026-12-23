@@ -139,13 +139,13 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
       check(`BR6 (${at}) a bang at each of the ten steps: the ship and its crew are untouched, and the rescue goes on to its happy end`, b.every(ok), b.filter(q => !ok(q)));
     }
     if (want(7)) {
-      const x = await page.evaluate(() => ["house", "picker", "vehicle"].flatMap(way => ["out", "pull", "in"].map(key => {
+      const x = await page.evaluate(() => ["eject", "picker", "vehicle"].flatMap(way => ["out", "pull", "in"].map(key => {
         const H = __HR; const got = H.reach(key);
-        if (way === "house") { const r = el.skipBtn.getBoundingClientRect(); H.tap(r.left + r.width / 2, r.top + r.height / 2); } else if (way === "picker") openPickerAnywhere(); else { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); }
-        const now = !rsq.m; H.step(30); const left = H.leaves(), own = way === "vehicle" && (bre.rocks.visible || bre.quay.visible); __lp.api.skipScreens(); return { way, key, got, now, left, own };
+        let went = true; if (way === "eject") { const r = el.ejectBtn.getBoundingClientRect(); H.tap(r.left + r.width / 2, r.top + r.height / 2); went = eject.active; } else if (way === "picker") openPickerAnywhere(); else { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); }
+        const now = !rsq.m; H.step(30); const left = H.leaves(), own = way === "vehicle" && (bre.rocks.visible || bre.quay.visible); __lp.api.skipScreens(); if (eject.active) ejectRestore(); return { way, key, got, went, now, left, own };
       })));
-      tick(); const ok = (q) => q.got && q.now && !q.left.length && !q.own;
-      check(`BR7 (${at}) the house, the picker and another vehicle, at three steps each: over that frame, nothing left (the rocks and the quay are the speedboat's alone)`, x.every(ok), x.filter(q => !ok(q)));
+      tick(); const ok = (q) => q.got && q.went && q.now && !q.left.length && !q.own;
+      check(`BR7 (${at}) eject, the picker and another vehicle (a boat has no house button), at three steps each: over that frame, nothing left (the rocks and the quay are the speedboat's alone)`, x.every(ok), x.filter(q => !ok(q)));
     }
     if (want(9)) {
       const s = await page.evaluate(() => {

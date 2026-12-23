@@ -154,6 +154,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
+- (v277) The ship rescue: in the steps beside the ship (throw, tie, turn, pull) the rocks are out of the picture, so the
+  danger shows only on the way in; bring them into the shot's edge without making his boat small again (`breShot`).
 - **v267 leftovers** (2026-12-16):
   - The dusk leaves on a climb to space in the first third of the sky's blend (`lookDuskEarth`: `spaceF * 3`): up to
     0.024 of the time of day a frame on a fast climb. Over the whole blend (`TUNE.dusk.place.leave: 1`, a patch is in
