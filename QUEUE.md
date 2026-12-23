@@ -116,6 +116,14 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
      - A competent hand does it in about 82 s (the aim was 100 to 120); if he wants it "longer!", add a step, not longer pulls.
    - Later: the rocket fetches a stranded astronaut from the Moon.
 
+4b. **Open and tap straight away** (the parent, 2026-12-23; nightly PT1 on v274: a first tap waited 12 s): the race
+   tracks, London and the streets are built in one go as the game opens. Build each when first needed, or in small
+   pieces. Ships straight after v276, before the truck and boat rescues.
+
+4c. **Dad mode leaks graphics memory on every visit** (DAD-2; the parent, 2026-12-23: behind the rescues). All six
+   missions (Canyon Strike 258, Doolittle 125, Dambusters 98, X-1 41.5, Apollo 18, Hudson 15; limit 8). Fix the leak in
+   `dadmode.js`, then add `"DAD-2"` to `FIXED` in `scripts/audit_dad_checks.js` so the check counts.
+
 ## Process (small; next to whatever is in flight)
 
 - The rescue's fast tier is 15.2 min, the long pole of `gate --run`: v244 ran 20.6 min, over the
