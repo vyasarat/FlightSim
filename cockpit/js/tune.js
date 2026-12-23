@@ -3075,8 +3075,11 @@ const TUNE = {
       drift: { m: 16, t: 22, gap: 11 },                              // it drifts `m` in, slower and slower (e-fold t s), and lies still `gap` m off the rocks
       body: [2.5, 4, 6],                                             // m, his boat's half width, height, half length: a ring moved from its thing stands off it
       lead: 17, side: -75, stern: 5.4, mark: 26, pullM: 26, rev: 0.95, stop: 60,   // m: his boat off its bow (turned `side` deg); his stern; the float he points at; the pull; the last hoop short of it
-      rope: { len: 24, least: 17, r: 0.13, n: 12, arc: 7 }, throwT: 0.9, slide: 1.2, lost: 90,
+      rope: { len: 24, least: 17, r: 0.13, shot: 2, n: 12, arc: 7 }, throwT: 0.9, slide: 1.2, lost: 90,
       nodes: [[1300, -6540], [1300, -6960], [1300, -7190], [1540, -6560], [1440, -7400]],   // the ways round: the mouth, the bridge, the breakwater's gap
+      way: { step: 12, y: [-0.5, 2.5] },                             // a way tried every `step` m, from under to over the water (m)
+      warn: 3.0,                                                     // s of bells and lamps before the spans move
+      foam: { every: 0.13, side: 2.6, size: 0.8, rise: 0.9, life: 0.55 },   // the pull's spray at his stern: low, small and to the sides
       wide: 11, leg: { out: 180, tow: 102 }, hoopY: 7, got: 20,
       speed: { out: 60, tow: 32, reel: 46, accel: 34 }, helm: 2.6, turnIn: 26, there: 9, stall: 3, look: [26, 52], coast: 90, leave: 60,
       lift: [1300, -6945], via: [1300, -7175], liftR: 165, berthIn: [1618, -6575], berth: [1580, -6612], moorT: 2.4,   // before the bridge; it opens by itself within `liftR` m; the quay
@@ -3086,7 +3089,7 @@ const TUNE = {
       pay: { out: 0.2, along: 0.5, throw: 1.7, tie: 1.7, turn: 1.0, pull: 1.4, tow: 0.2, bridge: 2.6, in: 0.1, loose: 10 },
       crewTurn: [1.2, 1.7], horn: 92, arcs: 12,
       show: [[0.1, ["horn", "confetti"]], [1.6, ["fanfare", "arcs"]], [3.4, ["cheer"]], [5.6, ["confetti", "horn"]]],
-      cam: { side: 1, down: 0.42, berth: { x: [-20, 46], y: [0, 15], fwd: [0.1, -0.36, -1] }, pay: { x: [-20, 104], y: [0, 26], fwd: [0.55, -0.26, -1] } },
+      cam: { help: { back: 0.8, side: 0.6, down: 0.34, rocks: 12, end: 8 }, berth: { x: [-20, 46], y: [0, 15], fwd: [0.1, -0.36, -1] }, pay: { x: [-20, 104], y: [0, 26], fwd: [0.55, -0.26, -1] } },
     },
     heli: {
       // a mountain and a pad by each city, clear of everything solid (surveyed 2026-12-22)
@@ -3305,7 +3308,7 @@ const TUNE = {
     // Cars on the coast road, so the drawbridge has something to keep waiting.
     // They QUEUE rather than vanish: the queue is half of what makes the lift
     // worth watching.
-    roadTraffic: { count: 8, x: [300, 2200], speed: [16, 24], queue: 150 },
+    roadTraffic: { count: 8, x: [300, 2200], speed: [16, 24], queue: 150, hurry: 110 },   // hurry: m/s at most, off the spans before they move
     visibleRange: 3400,              // the whole thing hides beyond this
     audio: { slapGain: 0.05, craneGain: 0.035, gullEvery: [7, 15] },
   },

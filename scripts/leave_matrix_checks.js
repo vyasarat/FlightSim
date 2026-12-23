@@ -883,7 +883,7 @@ async function install(cfg) {
     },
     boatRescueTow() {
       SETUP.boatRescueLine(); const m = rsq.m; if (!m) return;
-      mkStageTo(m, m.k, 7); st.x = BRQ.lift[0]; st.z = BRQ.lift[1] - 60; st.heading = Math.PI; Object.assign(m.s, { h: Math.PI, x: st.x, z: st.z - 45, bx: st.x, bz: st.z - 28 }); breTowOn(m); mkStageTo(m, m.k, 8); breLift(m); step(120);
+      mkStageTo(m, m.k, 7); st.x = BRQ.lift[0]; st.z = BRQ.lift[1] - 60; st.heading = Math.PI; Object.assign(m.s, { h: Math.PI, x: st.x, z: st.z - 45, bx: st.x, bz: st.z - 28 }); breTowOn(m); mkStageTo(m, m.k, 8); breLift(m); step(240);
     },
     boatSeat() { SETUP.boat(); L.api.setView(false); step(10, () => L.api.setStick(0, 0)); },
     yacht() { L.api.setVehicle("yacht"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },

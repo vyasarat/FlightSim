@@ -732,19 +732,25 @@ function hbUpdateRoadTraffic(dt) {
   // The stop line is at the tower on the side each car is approaching from, and
   // the cars WAIT rather than vanish: the whole point of a drawbridge is the
   // queue of traffic sitting there while he sails under the raised road.
-  const lifting = !!b && (b.want > 0 || b.open > 0.02);
+  const lifting = !!b && (b.want > 0 || b.open > 0.02 || b.state === "warn"), up = !!b && b.open > 0.02;
+  // (v281) one already past the line when the bells ring hurries off before the spans move; one still on them when they do
+  // (a lift with no warning) is not drawn until it is over the road again: never a car hanging in the air
+  const L0 = HB_TOWER_X[0] + 13, L1 = HB_TOWER_X[1] - 13;
   for (let i = 0; i < T.cars.length; i++) {
     const c = T.cars[i];
     const stopAt = c.dir > 0 ? HB_TOWER_X[0] - 22 : HB_TOWER_X[1] + 22;
     const beforeLine = c.dir > 0 ? c.x < stopAt : c.x > stopAt;
     const past = c.dir > 0 ? c.x > HB_TOWER_X[1] : c.x < HB_TOWER_X[0];
     const held = lifting && beforeLine && Math.abs(c.x - stopAt) < R.queue && !past;
-    if (!held) c.x += c.dir * c.v * dt;
+    let v = c.v;
+    if (lifting && !beforeLine && !past) v = Math.max(v, up ? R.hurry : Math.min(R.hurry, Math.abs((c.dir > 0 ? L1 + 6 : L0 - 6) - c.x) / Math.max(0.1, b.state === "warn" ? b.t : 0.1)));
+    if (!held) c.x += c.dir * v * dt;
     if (c.x > R.x[1]) c.x = R.x[0];
     if (c.x < R.x[0]) c.x = R.x[1];
     const y = hbRoadY(c.x) + 1.4;
     T.dummy.position.set(c.x, y, HB_ROAD_Z + c.lane * 5.5);
     T.dummy.rotation.set(0, c.dir > 0 ? -Math.PI / 2 : Math.PI / 2, 0);
+    T.dummy.scale.setScalar(up && c.x > L0 - 4 && c.x < L1 + 4 ? 0.0001 : 1);
     T.dummy.updateMatrix();
     T.mesh.setMatrixAt(i, T.dummy.matrix);
   }

@@ -7,7 +7,7 @@ const { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js");
 const { boatRescueInstall } = require("./boat_rescue_play.js");
 require("./testlock.js").acquire("boat_rescue_renders");
-const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v279")), ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
+const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v281")), ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const port = 8199, srv = serve(path.join(__dirname, ".."), port), browser = await launch(process.env.HARNESS_GL || "swiftshader");
@@ -26,14 +26,14 @@ const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) ||
     await go(() => __HR.to("tie")); await shot("04-tie");
     await go(() => __HR.to("turn")); await shot("05-turn");
     await go(() => __HR.to("pull")); await shot("06a-pull");
-    await go(() => { rsq.m.s.pull = 0.5; __HR.step(4); }); await shot("06b-half-off");
+    await go(() => { while (rsq.m.s.pull < 0.5) { rsq.m.s.pull += 1 / 156; __HR.step(1); } }); await shot("06b-half-off");
     await go(() => __HR.to("tow")); await shot("07a-tow");
     await go(() => { __HR.act({}); __HR.step(90); }); await shot("07b-towing");
     await go(() => __HR.to("bridge")); await shot("08a-bridge");
-    await go(() => { __HR.act({}); __HR.step(120); }); await shot("08b-bridge-lifting");
-    await go(() => __HR.to("in")); await shot("09a-in");
+    await go(() => { harbor.traffic.cars.forEach((c, i) => { c.x = HB_TOWER_X[0] + 40 + i * 26; }); __HR.act({}); __HR.step(50); }); await shot("08b-bridge-bells"); await go(() => __HR.step(200)); await shot("08c-bridge-lifting");
+    await go(() => __HR.to("in")); await shot("09a-in"); await go(() => __HR.play({}, m => m.s.tow && m.s.z > HB_ROAD_Z - 12)); await shot("09c-ship-under-the-bridge");
     await go(() => __HR.play({}, m => m.way && m.way.i >= m.way.pts.length - 1)); await shot("09b-the-quay");
-    await go(() => __HR.to("loose")); await shot("10a-let-go");
+    await go(() => __HR.to("loose")); await shot("10a-let-go"); await go(() => { __HR.act({}); __HR.step(45); }); await shot("10a2-after-let-go");
     await go(() => __HR.play({}, m => m.k.phase === "pay" && __HR.row() === "loose" && m.k.payT > 1.2)); await shot("10b-the-horn");
     await go(() => __HR.play({}, m => m.k.payT > 3.8)); await shot("10c-the-fireboat"); await go(() => __HR.play({}, m => m.k.payT > 6.5)); await shot("10d-everybody");
     await go(() => { rsqReset(); __HR.near(420, false); __HR.call(); __HR.step(110); }); await shot("11-seat-call");

@@ -11,6 +11,9 @@
 //   BR9  from the seat, and the seat given back; a wild finger for two minutes never bangs or sticks it
 //   BR10 never forced on him at his other boat games; the jet-ski does not break in
 //   BR12 the ring and the hoop he must tap, as drawn: clear of every control whichever way he looks, chase and seat
+//   BR13 the drawbridge: bells before it moves, and no road car drawn in the air while it is up
+//   BR15 at the ship: his boat, the ship and the rocks all in the picture
+//   BR14 put far away with the ship in tow: it ends quietly
 //   BR11 the drag is still his: a drag that starts on a hoop steers, joins nothing; a tap on it goes
 const { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js");
@@ -79,7 +82,11 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
         let t = H.ready()[0]; const h0 = S.heading; H.down(t.x, t.y); H.step(2); for (let i = 1; i <= 20; i++) { H.move(t.x + i * 8, t.y); H.step(1); } H.step(40); out.steers = Math.abs(wrapPi(S.heading - h0)) > 0.15; out.moves = S.speed > 10; out.call = !!rsq.m && rsq.m.call && !bre.auto; H.up(); H.step(5);
         H.near(600); H.call(); H.step(30); t = H.ready()[0]; H.tap(t.x, t.y); H.step(30); out.tap = !!rsq.m && !rsq.m.call && !!bre.auto && S.speed > 5;
         // a finger down on the water drives, whatever the rescue is doing, and the burst is still the burst
-        H.down(innerWidth * 0.5, innerHeight * 0.85); H.step(2); out.his = !bre.auto; H.step(60); H.move(innerWidth * 0.5, innerHeight * 0.45); const b = flags.boatBursts || 0; H.step(20); out.burst = (flags.boatBursts || 0) > b; H.up(); rsqEnd("left"); return out;
+        H.down(innerWidth * 0.5, innerHeight * 0.85); H.step(2); out.his = !bre.auto; H.step(60); H.move(innerWidth * 0.5, innerHeight * 0.45); const b = flags.boatBursts || 0; H.step(20); out.burst = (flags.boatBursts || 0) > b; H.up(); rsqEnd("left");
+        // (v281) the bridge's own ring, and the ring back to a step at the ship: a drag from either is his steering too
+        const drag = (t) => { const h = S.heading; H.down(t.x, t.y); H.step(2); for (let i = 1; i <= 20; i++) { H.move(t.x + (t.x > innerWidth / 2 ? -8 : 8) * i, t.y); H.step(1); } H.step(40); const r = Math.abs(wrapPi(S.heading - h)) > 0.15; H.up(); H.step(5); return r; };
+        H.reach("bridge"); t = H.ready()[0]; out.bridge = !!t && drag(t) && !bre.bridge;
+        H.reach("along"); { const R = rsqRect(); for (let k = 0; k < 3 && rsq.m && (rsq.m.on || rsq.m.gl); k++) { H.down(R.x0 + 8, R.y1 - 8); H.step(4); H.up(); H.step(10); } H.step(60); } t = H.ready()[0]; out.back = !!t && !rsq.m.on && drag(t) && !!rsq.m && !rsq.m.on && !rsq.m.gl; if (rsq.m) rsqEnd("left"); return out;
       });
       tick(); console.log(`BR11 ${at} ` + JSON.stringify(d));
       check(`BR11 (${at}) the drag is his: one that starts on a hoop steers and joins nothing, a tap on it goes, and his finger on the water always takes the wheel, burst and all`, Object.values(d).every(Boolean), d);
@@ -124,6 +131,57 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
         if (rsq.m) rsqEnd("left"); __lp.api.setView(true); return out; });
       tick(); console.log(`BR12 ${at} ` + JSON.stringify(c));
       check(`BR12 (${at}) looking toward it, side on or away, in the chase and from the seat: at the call, the hoops of every leg and the bridge, the ring and the hoop as drawn are whole and clear of every control, and one moved from its place points the way`, c.every(q => q.seen > 20 && !q.bad.length), c.filter(q => !(q.seen > 20 && !q.bad.length)));
+    }
+    if (want(12)) {
+      // the picture at the ship: the camera close by, and his boat, the ship and the rocks all in it, his boat a fair size
+      const v = await page.evaluate(() => ["throw", "tie", "turn", "pull"].map(key => {
+        const H = __HR, S = __lp.state, got = H.reach(key); H.step(70); if (key === "pull") { while (rsq.m.s.pull < 0.5) { rsq.m.s.pull += 1 / 156; H.step(1); } }
+        const P = (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return { x: Math.round((p.x + 1) / 2 * innerWidth), y: Math.round((1 - p.y) / 2 * innerHeight), z: p.z }; }, m = rsq.m, w = TUNE.waterLevel, h = S.heading;
+        const ps = { boat: P(S.x, w + 1, S.z), ship: P(m.s.x, w + 5, m.s.z), rocks: P(BRQ.site.x, w + 8, BRQ.site.z) }, a = P(S.x - Math.sin(h) * 6, w, S.z - Math.cos(h) * 6), b = P(S.x + Math.sin(h) * 6, w, S.z + Math.cos(h) * 6);
+        const r = { key, got, held: m.on, far: Math.round(camera.position.distanceTo(new THREE.Vector3(S.x, S.y, S.z))), up: Math.round(camera.position.y - w), px: Math.round(Math.hypot(a.x - b.x, a.y - b.y)), ps, inn: Object.values(ps).every(q => q.z < 1 && q.x > 0 && q.x < innerWidth && q.y > 0 && q.y < innerHeight * 0.85) }; rsqEnd("left"); return r;
+      }));
+      tick(); console.log(`BR15 ${at} ` + JSON.stringify(v));
+      check(`BR15 (${at}) throw, tie, turn and pull: his boat, the ship and the rocks are all in the picture, seen from close by`, v.every(q => q.got && q.held && q.inn && q.up > 3 && q.far < 260) && v[3].px > 40, v);
+    }
+    if (land && want(13)) {
+      // the drawbridge for the ship: bells and lamps first, and no road car ever drawn over a span that is not there
+      const g = await page.evaluate(() => {
+        const H = __HR, S = __lp.state, b = harbor.bridge, T = harbor.traffic, M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), K = new THREE.Vector3(), runs = [];
+        for (const [name, x0] of [["on the spans", HB_TOWER_X[0] + 40], ["at the line", HB_TOWER_X[0] - 30]]) {
+          H.near(420); H.call(); const got = H.to("bridge"); T.cars.forEach((c, i) => { c.x = x0 + i * 26; }); H.step(1);
+          const o = { name, got, warn: 0, air: 0, onAtLift: null, max: 0, jump: 0 }; breLift(rsq.m); o.state = b.state; o.lamps = b.hornT > 0;
+          let px = T.cars.map(c => c.x);
+          for (let i = 0; i < 900; i++) {
+            H.step(1); if (b.state === "warn" && b.open <= 0) o.warn++; o.max = Math.max(o.max, b.open);
+            const over = (x) => x > HB_TOWER_X[0] + 13 && x < HB_TOWER_X[1] - 13;
+            if (o.onAtLift === null && b.state === "lifting") o.onAtLift = T.cars.filter(c => over(c.x)).length;
+            if (b.open > 0.02) for (let k = 0; k < T.cars.length; k++) { T.mesh.getMatrixAt(k, M); M.decompose(P, Q, K); if (over(P.x) && K.x > 0.01) o.air++; }
+            T.cars.forEach((c, k) => { const d = Math.abs(c.x - px[k]); if (d < 500) o.jump = Math.max(o.jump, d); }); px = T.cars.map(c => c.x);
+          }
+          o.warn = +(o.warn / 60).toFixed(2); o.jump = +o.jump.toFixed(2); if (rsq.m) rsqEnd("left"); let t = 0; while (b.open > 0 && t < 900) { H.step(1); t++; } H.step(2);
+          o.back = T.cars.every((c, k) => { T.mesh.getMatrixAt(k, M); M.decompose(P, Q, K); return K.x > 0.9; }); runs.push(o);
+        }
+        // and driven for real, tapped at once or never tapped: the spans are up before the boat and the ship are under them
+        for (const tap of [true, false]) {
+          H.near(420); H.call(); const got = H.to("bridge"); let least = 1, under = 0; if (tap) H.act({ react: 0.1 });
+          H.onFrame = () => { const m = rsq.m; if (!m || !m.s.tow) return; if (Math.abs(m.s.z - HB_ROAD_Z) < BRQ.ship.len / 2 + 6) { under++; least = Math.min(least, b.open); } };
+          const t0 = S.gameT; if (tap) H.play({ react: 0.5, max: 120 }, m => m.k.i >= 8 && m.s.z > HB_ROAD_Z + BRQ.ship.len); else { while (rsq.m && S.gameT - t0 < 200 && rsq.m.s.z < HB_ROAD_Z + BRQ.ship.len) H.step(1); }
+          H.onFrame = null; runs.under = (runs.under || []).concat({ tap, got, under, least: +least.toFixed(2) }); if (rsq.m) rsqEnd("left"); H.step(600);
+        }
+        return { runs, under: runs.under };
+      });
+      tick(); console.log("BR13 " + JSON.stringify(g));
+      check("BR13 the drawbridge rings its bells and lights its lamps before it moves, the cars on it drive off first, and none is ever drawn in the air; they are all back after", g.runs.every(q => q.got && q.state === "warn" && q.lamps && q.warn >= 2.5 && q.warn <= 3.6 && q.max > 0.9 && !q.onAtLift && !q.air && q.jump < 3 && q.back), g);
+      check("BR13 tapped or left to open by itself, the drawbridge is well up before the ship is under it", g.under.every(q => q.got && q.under > 0 && q.least > 0.8), g.under);
+    }
+    if (land && want(14)) {
+      const f = await page.evaluate(() => ["tow", "bridge", "in", "loose"].map(key => {
+        const H = __HR, S = __lp.state, got = H.reach(key), tow = !!rsq.m && rsq.m.s.tow; S.x = 2500; S.z = -8300; H.step(6);
+        const end = rsq.log.slice(-1)[0], r = { key, got, tow, end: end && end.what, on: !!rsq.m, rope: bre.rope.visible }; H.step(300); r.left = H.leaves(); r.wait = Math.round(rsq.wait); r.bangs = H.bangs; return r;
+      }));
+      tick(); console.log("BR14 " + JSON.stringify(f));
+      // (at `loose` the ship lies at the quay, nothing on the line: the kit's own way of leaving)
+      check("BR14 put far away with the ship on his line: the rescue ends at once and quietly, no line across the harbour, nothing left, and it will call again", f.every(q => q.got && !q.on && (q.key === "loose" ? !q.tow && q.end === "end:away" : q.tow && q.end === "end:left") && !q.rope && !q.left.length && q.wait > 0 && !q.bangs), f);
     }
     if (want(4)) {
       const h = await page.evaluate(() => { const H = __HR, S = __lp.state; H.start(); H.call(); H.act({ react: 0.5 }); const t0 = S.gameT; let worst = 0, last = "", since = 0, gap = Infinity; while (rsq.m && S.gameT - t0 < 1500) { H.step(1); if (rsq.m) gap = Math.min(gap, H.shipGap()); const k = H.row() + (rsq.m && rsq.m.way ? rsq.m.way.i : ""); if (k !== last) { last = k; since = S.gameT; } worst = Math.max(worst, S.gameT - since); } return { t: Math.round(S.gameT - t0), worst: Math.round(worst), end: rsq.log.slice(-1)[0], bangs: H.bangs, gap: +gap.toFixed(1) }; });

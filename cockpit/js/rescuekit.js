@@ -34,6 +34,7 @@
 // OPTIONAL: tune -> its own { hoop, glide, away, joinD, offR, hold } over TUNE.rescue's (rsqT); glide(m, p) -> { T, path(e) -> { x, y, z, h } },
 // its own way on to a spot (a truck backs up); clear(m, p) -> may it glide there from here (else it is sent there first: go finds the way
 // round); body -> [half width, height, half length] of its vehicle: a ring moved from its thing keeps off that; ground: true, it never flies.
+// lost(m) (optional) -> he was put far from what is on his line: it ends.
 // dim (optional): `el` names of its vehicle's own buttons that step back during a pull.
 // HARNESS DOORS (nothing under cockpit/ calls them): rsq.off (no calls), rsqForce(key).
 // No Math.random anywhere here or in a def's build: the page's stream is shared (vkQuiet for the meshes).
@@ -215,7 +216,7 @@ function rsqTouchFrame(m) {
   const T = rsq.touch; if (!T) return;
   const x = (state.touchNX + 1) / 2 * innerWidth, y = (1 - state.touchNY) / 2 * innerHeight;
   if (state.touching) { if (isFinite(x)) T.moved = Math.max(T.moved, Math.hypot(x - T.x, y - T.y));
-    if (rsqDragDrives(m) && rsq.own && !m.on && !m.gl && !T.gave && m.way && T.moved > RSQ.tapPx) { T.gave = true; rsq.own = false; }   // (his drag: his stick)
+    if (rsqDragDrives(m) && rsq.own && !m.on && !m.gl && !T.gave && T.moved > RSQ.tapPx) { T.gave = true; rsq.own = false; }   // (his drag: his stick)
     return;
   }
   if (T.gave) { rsq.touch = null; rsq.hit = -1; return; }
@@ -313,7 +314,7 @@ function rsqStationRow(r) {
       if (live(m)) return r.frame(m, g, dt);
       if (m.on) return false;
       if (r.away && r.away(m, dt)) return true;
-      if (g.down && rsq.hit === 0) { rsqStationGo(m); chirp(); return true; }
+      if (rsqPick(m, g)) { rsqStationGo(m); chirp(); return true; }
       return !!m.gl || !!m.wantP;
     },
     assist(m, dt) { if (live(m)) r.assist(m, dt); else if (!m.on && !(r.away && r.away(m, 0))) rsqStationGo(m); },
@@ -430,10 +431,19 @@ function rsqShotSettle() { if (rsq.ease < 1) { const u = smoothstep(0, 1, rsq.ea
 // the sky's gold gates (landmarks.js) are not for a rescue's pictures: away in every shot, and all through one on the ground
 function rsqNoGates() { return rsqShotOn() || (rsqOn() && !!rsq.m.def.ground); }
 function rsqShotOn() { return rsq.camU > 0.02 || (!!rsq.m && rsq.m.on && !state.exploding); }
+// (v281) the same, worked out at once, for a shot whose points lie far apart ALONG the view (`deep`: near his boat, far to the
+// rocks): mkFit steps toward the answer and runs away there. Each edge of the picture is a plane through the camera, so the
+// nearest place that has every point inside all four is found directly.
+function rsqFitDeep(fwd, pts, rc, pos, look) {
+  const tv = Math.tan(camera.fov * DEG / 2), th = tv * camera.aspect, R = new THREE.Vector3().crossVectors(fwd, rsqV.set(0, 1, 0)).normalize(), U = new THREE.Vector3().crossVectors(R, fwd).normalize();
+  const side = (ax, l, h) => { let A = Infinity, B = -Infinity; for (const p of pts) { const c = p.dot(ax), z = p.dot(fwd); A = Math.min(A, c - l * z); B = Math.max(B, c - h * z); } return { A, B, l, h, z: (A - B) / (h - l) }; };
+  const X = side(R, rc.x0 * th, rc.x1 * th), Y = side(U, rc.y0 * tv, rc.y1 * tv), z = Math.min(X.z, Y.z), at = (Q) => (Q.A + Q.l * z + Q.B + Q.h * z) / 2;
+  pos.set(0, 0, 0).addScaledVector(R, at(X)).addScaledVector(U, at(Y)).addScaledVector(fwd, z); look.copy(pos).add(fwd);
+}
 function rsqShotFit(S) {
   const R = rsqRect(), p = RSQ.cam.pad, W = innerWidth, H = innerHeight;
   const rc = { x0: (R.x0 + p) / W * 2 - 1, x1: (R.x1 - p) / W * 2 - 1, y0: 1 - (R.y1 - p) / H * 2, y1: 1 - (R.y0 + p) / H * 2 };
-  mkFit(S.fwd, rsqV.set(0, 1, 0), S.pts, rc, rsq.sP, rsq.sL);
+  if (S.deep) rsqFitDeep(S.fwd, S.pts, rc, rsq.sP, rsq.sL); else mkFit(S.fwd, rsqV.set(0, 1, 0), S.pts, rc, rsq.sP, rsq.sL);
   rsqM4.lookAt(rsq.sP, rsq.sL, rsqV.set(0, 1, 0)); rsq.sQ.setFromRotationMatrix(rsqM4);
 }
 // applyCamera's first line (vehicle.js): the station's shot eased over the camera he has. true: it has set the camera
@@ -490,6 +500,7 @@ function rsqTick(dt) {
     if (d < m.d0 - J && !D.busy()) rsqJoin(m);
     else if (m.t > RSQ.callT || d > m.d0 + J * 2) { rsqEnd("ignored"); return; }
   } else {
+    if (D.lost && D.lost(m)) { rsqEnd("left"); return; }   // (v281: put somewhere far with a thing on his line)
     // flown away from what the step is about: quietly over
     const w = m.way, p = w && w.i < w.pts.length ? w.pts[w.i] : D.station(m), g = Math.hypot(p.x - state.x, p.z - state.z), key = m.k.i + "/" + (w ? w.i : 0);
     if (key !== m.nearKey) { m.nearKey = key; m.near = g; } m.near = Math.min(m.near, g);
