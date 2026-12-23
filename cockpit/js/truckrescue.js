@@ -399,7 +399,7 @@ const BZ_ROWS = [
     ghost(m) { const a = this.targets(m)[0], b = rsqPx(bzEye(bzB), 0); return { kind: "drag", x: a.x, y: a.y, tx: b.x, ty: b.y }; },
     frame(m, g) {
       const S = m.s, px = () => bzGap(bzHook(m, 1, bzH), bzEye(bzB));
-      if (g.up && px() < BZ.drop) { S.hk = true; return true; }
+      if (g.up && px() < BZ.dropHook) { S.hk = true; return true; }
       if (!g.touch || g.down || !(g.dx || g.dy)) return false;
       const was = px(), d = bzCarry(g, bzHook(m, 1, bzH), bzA.copy(m.site.f), bzUp); S.ha = clamp(S.ha + d.u, -1, BZ.out[0] * 1.5); S.hy = clamp(S.hy + d.v, -1.2, 5);
       const now = px(); if (now < BZ.snap) S.hk = true; return now < was;
@@ -430,7 +430,7 @@ const BZ_ROWS = [
   rsqWayRow({ key: "tow", icon: BZ_ICON.tow, pay: BZ.pay.tow,
     enter(m) { const B = bzr.bus, e = bzEye(bzB), H = bzHitch(bzA, 0); if (B.st === "mud") { B.st = "tow"; B.rope = Math.hypot(H.x - e.x, H.z - e.z); } rsqStationOff(m); },
     onDone(m) { rsqStationGo(m); },   // (through the last hoop: on to the spot beside the road by itself)
-    pts: (m) => BZ.towWay.map((q, i, A) => bzHoop(bzAt(m.site, q[0], q[1]), i === A.length - 1)) }),
+    pts: (m) => BZ.towWay.map((q) => bzHoop(bzAt(m.site, q[0], q[1]), false)) }),
   bzTapRow("free", () => bzEye(bzB), BZ.touchBig, "off", { onDone() { synthBlip("square", 700, 1900, 0.08, 0.16, 0); } }),
   bzTapRow("honk", bzBusMid, BZ.touchBus, "wake", {
     onDone(m) { m.payShot = true; for (const w of [0, 0.35, 0.7]) noiseBurst(0.22, 130, 0.35, w); synthBlip("sawtooth", 45, 95, 0.9, 0.14, 0.9); },

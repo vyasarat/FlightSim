@@ -844,8 +844,8 @@ async function install(cfg) {
       rsqJoin(m); mkStageTo(m, m.k, i); m.s.mats.forEach((q, j) => { q.in = true; q.a = q.a0 = BZ.mat.seat[j][0]; q.b = q.b0 = BZ.mat.seat[j][1]; }); Object.assign(m.s, { line: 1, hk: true, ha: 0, hy: 0, eyeOn: true, lock: true });
       const p = bzAt(m.site, BZ.at, 0); bzPut(p.x, 0, p.z, m.site.h);
     },
-    truckRescuePull() { SETUP.truckRescueAt(6); const m = rsq.m; if (!m) return; rsqStationGo(m); step(80); m.s.n = 1; step(5); },
-    truckRescueTow() { SETUP.truckRescueAt(7); const m = rsq.m; if (!m) return; step(30); bzGo(m.way.pts[0]); m.way.go = true; step(40); },
+    truckRescuePull() { SETUP.truckRescueAt(7); const m = rsq.m; if (!m) return; rsqStationGo(m); step(80); m.s.n = 1; step(5); },
+    truckRescueTow() { SETUP.truckRescueAt(8); const m = rsq.m; if (!m) return; step(30); bzGo(m.way.pts[0]); m.way.go = true; step(40); },
     sled() {
       L.api.setVehicle("sled"); L.api.spawnAt(0, 0); closeScreens(); step(10);
       L.api.setThrottle(true); for (let i = 0; i < 60 && sled.phase !== "count"; i++) L.update(1 / 60);

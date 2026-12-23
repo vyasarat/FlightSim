@@ -44,7 +44,7 @@ const rsq = {
   camU: 0, inCam: false, shot: null, shotKey: "", hud: false, drawn: false,
   bP: new THREE.Vector3(), bQ: new THREE.Quaternion(), sP: new THREE.Vector3(), sL: new THREE.Vector3(), sQ: new THREE.Quaternion(),
   rect: { x0: 0, y0: 0, x1: 0, y1: 0 }, rectF: -999, rectKey: "",
-  flare: null, hoops: null, log: [], dim: "",
+  flare: null, hoops: null, log: [], dim: "", wd: null,
 };
 const RSQ_NONE = [];
 // (v278) a number of the kit's, or the def's own in its place
@@ -413,6 +413,8 @@ function rsqTick(dt) {
   const D = rsqDefNow();
   if (rsq.m && rsq.m.def !== D) rsqEnd("left");
   if (rsq.after && rsq.after.def !== D) rsqAfterEnd();
+  if (rsq.wd && rsq.wd !== D) rsq.wd.world(false);   // (v278) his truck in a race is not in its rescue's world: its mud and bus go too
+  rsq.wd = D;
   if (!D) return;
   D.build(); D.world(true);
   if (menuOpen()) return;

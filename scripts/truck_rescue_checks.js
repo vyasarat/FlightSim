@@ -107,7 +107,8 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
     if (want(7)) {
       const x = await ev("TR7", () => ["cards", "vehicles", "vehicle"].flatMap(way => ["go", "pull", "tow"].map(key => {
         const H = __HR; H.start(0); rsqForce("bus"); H.act({ react: 0.1 }); const got = H.to(key); if (key === "tow") { H.act({ react: 0.1 }); H.step(60); }
-        const no = []; if (way !== "vehicle") { const b = way === "cards" ? el.menuBtn : el.vehBtn, r = b.getBoundingClientRect(); if (r.width < 2 || b.classList.contains("hidden")) no.push("no button"); H.tap(r.left + r.width / 2, r.top + r.height / 2); if (!menuOpen()) no.push("not opened"); } else { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); }
+        const no = []; if (way === "vehicles") { bzr.auto = null; __lp.state.speed = 0; H.step(3); }   /* (that button shows once he stands) */
+        if (way !== "vehicle") { const b = way === "cards" ? el.menuBtn : el.vehBtn, r = b.getBoundingClientRect(); if (r.width < 2 || b.classList.contains("hidden")) no.push("no button"); H.tap(r.left + r.width / 2, r.top + r.height / 2); if (!menuOpen()) no.push("not opened"); } else { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); }
         const now = !rsq.m; if (way === "vehicle") H.step(30); const left = way === "vehicle" ? H.leaves() : H.leaves().concat(bzr.bus.st !== "mud" ? ["the bus out of its mud"] : []); H.step(30); __lp.api.skipScreens(); return { way, key, got, now, left, no };
       })));
       check(`TR7 (${at}) both buttons that open the cards and another vehicle, at three steps each: over that frame, nothing left (the mud, the bus and its lane are the truck's alone)`, x.every(q => q.got && q.now && !q.left.length && !q.no.length), x.filter(q => !(q.got && q.now && !q.left.length && !q.no.length)));
@@ -157,7 +158,7 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
           const bad = [], face = (p) => { S.heading = Math.atan2(-(p.x - S.x), -(p.z - S.z)) + turn * Math.PI / 180; S.speed = 0; bzr.auto = null; monSnapCamera(); }, look = (n) => { for (let q = 0; q < n; q++) { H.step(1); if (q > 1) bad.push(...H.clear()); } }; let seen = 0;
           face(rsq.m.site); look(60); if (H.ready()) seen++;
           for (const key of ["go", "back", "tow"]) {   // every hoop of both ways, and the box, met from that side
-            if (key === "tow") { rsqJoin(rsq.m); mkStageTo(rsq.m, rsq.m.k, 7); H.step(2); }
+            if (key === "tow") { rsqJoin(rsq.m); mkStageTo(rsq.m, rsq.m.k, 8); H.step(2); }
             const m = rsq.m; if (!m) break;
             if (key === "back") { face(bzStation(m)); look(40); if (H.ready()) seen++; continue; }
             for (let g = 0; rsq.m === m && H.row() === key && m.way && g < 12; g++) { const p = m.way.pts[m.way.i]; if (!p) { H.step(1); continue; } face(p); look(40); if (H.ready()) seen++; bzPut(p.x, 0, p.z, S.heading); if (key === "go" && p.last) { H.step(40); break; } H.step(8); }

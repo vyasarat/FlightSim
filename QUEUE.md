@@ -111,6 +111,9 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
      finger is, every way out, people that wave, and the voice. Each needs its own go / steered / still / put for its
      vehicle (the kit has no steering of its own), its touch let through in input.js where the drag drives it, and a
      `VO_ACTS` row with `kind`.
+   - ~~The monster truck pulls a stuck bus out of the mud~~: v278 (`truckrescue.js`). Looks, left for later:
+     - In portrait the payoff is small in the frame: the bus, his truck and the families are wide apart, so the shot stands far back.
+     - A competent hand does it in about 82 s (the aim was 100 to 120); if he wants it "longer!", add a step, not longer pulls.
    - Later: the rocket fetches a stranded astronaut from the Moon.
 
 ## Process (small; next to whatever is in flight)

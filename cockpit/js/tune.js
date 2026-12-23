@@ -3084,17 +3084,17 @@ const TUNE = {
       kit: { hoop: { got: 15, touch: 72 }, glide: { far: 60 }, away: 300, joinD: 60, offR: 16, hold: 7 },   // the rescue kit's numbers, for a truck
       call: 720, armR: 130, ahead: 40, aheadT: 8, tryT: 1.5, arena: 45, draw: 1500, gone: 230, look: 14,   // m a call may come from; near the bus it comes at once; degrees off his nose, for so many s; m round the arena no call comes
       bare: [-60, 400, -40, 75],              // the ground kept clear of trees and houses: a from, to, b from, to
-      goV: 29, coastV: 17, coastT: 3.5, towV: 15, towCoast: 11, slowV: 9, steer: 2.4, near: 5, stall: 3,   // m/s sent to a hoop, drifting on to the next, towing; its steering; stuck this many s it stops trying
+      goV: 29, coastV: 17, coastT: 3.5, towV: 18, towCoast: 12, slowV: 9, steer: 2.4, near: 5, stall: 3,   // m/s sent to a hoop, drifting on to the next, towing; its steering; stuck this many s it stops trying
       leg: 72, hoopY: 9, from: [58, 0], round: 34,   // the hoops: m apart, up; the last one ahead of the bus; how far round its side
-      back: { v: 13, t: [0.9, 2.3] }, box: [6, 9],  // backing up: m/s, s; the box's half sizes
-      at: 28, hitch: [6, 4.4], out: [6, -0.5], rope: 10, reel: 4, reelT: 0.8,   // where he stands; where the line leaves the truck; the hook's end of step 3, from the eye; the tow line's length (m), its reeling
-      touch: 58, touchBig: 74, touchBus: 96, snap: 30, drop: 62, lineT: 2.4, assist: 5, takeT: 1.1, takePx: 60, burst: 0.35, help: 0.5,
+      back: { v: 16, t: [0.9, 2.3] }, box: [6, 9],  // backing up: m/s, s; the box's half sizes
+      at: 28, hitch: [6, 4.4], out: [8, -0.5], rope: 10, reel: 4, reelT: 0.8,   // where he stands; where the line leaves the truck; the hook's end of step 3, from the eye; the tow line's length (m), its reeling
+      touch: 58, touchBig: 74, touchBus: 96, snap: 30, drop: 62, dropHook: 42, lineT: 2.4, assist: 5, takeT: 1.1, takePx: 60, burst: 0.35, help: 0.5,
       heaves: 3, heaveT: 1.15, rest: 0.45, heaveA: [0.5, 1.4], pullA: 13, popT: 1.4, popA: 7,   // the pull: s a heave, the slump after; m it gives; the pop
       pay: { go: 0.3, back: 0.5, line: 1.1, hook: 1.2, lock: 1.6, mats: 1.4, pull: 2.8, tow: 0.3, free: 1.4, honk: 13 },
       mud: { a: 20, b: 13, up: 0.14, slow: 0.5, cols: [0x7a4e30, 0x6b4229, 0x94683f] },
       bus: { len: 17, w: 5, h: 6.3, win: 6, axle: 5.4, wheel: 1.15, eye: 1.7, at: -2, sunk: 0.95, nose: 3, roll: 6 },
       mat: { len: 5, w: 3.4, up: 0.35, v: 5, seat: [[7, 2.4], [-3.6, 2.4]], from: [[14, 15], [4, 17]] },
-      towWay: [[88, 3], [142, 11], [196, 21], [248, 26], [296, 26]], end: [318, 26], lane: { a: [215, 395], b: 52, w: 13, up: 0.16 },
+      towWay: [[88, 3], [134, 9], [180, 18], [226, 25], [268, 26], [306, 26]], end: [318, 26], lane: { a: [215, 395], b: 52, w: 13, up: 0.16 },
       stopA: 26, drive: 12, shelter: [47, 37], folk: [[41, 42.5], [45, 44], [49, 42.5]], keep: 13, person: 3.2,
       show: [[1.5, ["honk", "roll"]], [2.2, ["party", "fanfare"]], [7, ["cheer"]], [9.5, ["honk"]]], partyT: 7,
       cam: { down: 0.34, downEnd: 0.26, turn: 0.12 }, towCam: { back: 26, up: 15, t: 1.6 },

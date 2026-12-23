@@ -544,6 +544,7 @@ function pickerCanOpen() {
 }
 function openPicker() {
   if (!pickerCanOpen()) return;
+  rsqReset();                      // (v278) a rescue his parked truck was in: over, as the grid's button ends it
   if (swReloadWanted) { location.reload(); return; }   // (v212) new code waiting: the page comes back on the vehicles
   releaseThrottle();
   keys.clear();
