@@ -691,8 +691,9 @@ const FLICK_MAX_PX = 40, FLICK_MAX = 0.01;
 // LK6's limit: the share of a frame that may differ from today's (edges re-rasterised, the far sky's thin seam)
 const SAME_MAX = 0.01;
 
-module.exports = async function lookChecks({ newPage, check, beat }) {
+module.exports = async function lookChecks({ newPage, check, beat, hidden }) {
   beat = beat || (() => {});
+  if (hidden === "skip") return gameLook({ newPage, check });   // (harness_hidden.js: LK0 alone, his game; the rest after the night's verdict)
   // ================================ with ?look=new ======================================================================
   const { page, errors } = await openAt(newPage, 1024, 768, "?look=new");
   if (PLANT === "logdepth") await page.evaluate(() => { renderer.capabilities.logarithmicDepthBuffer = true; });
@@ -1077,6 +1078,9 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
     await p2.close();
   }
 
+  await gameLook({ newPage, check });
+};
+async function gameLook({ newPage, check }) {
   // ================================ (v271) his game, no param: ?look=old's ===============================================
   // The parent, 2026-12-17: his game back to the look before the dusk (what ?look=old shows), the dusk kept behind
   // ?look=new. With no param: no look, no New York look-buildings, no look sea, nothing of the dusk built.
@@ -1097,7 +1101,7 @@ module.exports = async function lookChecks({ newPage, check, beat }) {
     check("LK0: no page error with no param", !errs0.length, J(errs0.slice(0, 4)));
     await p0.close();
   }
-};
+}
 module.exports.lookScene = lookScene;
 module.exports.lookDrawRead = lookDrawRead;
 module.exports.lookTod = lookTod;
