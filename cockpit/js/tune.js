@@ -2659,7 +2659,7 @@ const TUNE = {
     zip: { up: 30, over: 9 },                      // straight up a line, out of anywhere
     wall: { up: 19, along: 0.5, leapDeg: 48 },   // against a wall: he runs up it, and leaps off its top
     line: { r: 0.13, shoot: 0.16, back: 0.22, segs: 10, sag: 0.1, reach: 270, pad: 0.75, minUp: 9 },
-    cam: { back: 8.6, up: 3.0, minBack: 4.2, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.16, lookUp: 1.2,
+    cam: { back: 8.6, up: 3.0, minBack: 4.2, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.16, lookUp: 1.2, lookMax: 22,
            lean: 0.16, leanMax: 11, leanRate: 3.2, elev: [0, 24, 46, 68, 84], elevRate: 3.5, trail: 0.1, in: 14, out: 1.6, clear: 0.9 },
     wind: { from: 12, full: 46, gain: 0.55 },      // the rush of air, by his speed
     streaks: { n: 26, from: 30, full: 46, op: 0.3, len: 0.055, rIn: 5, rOut: 15, ahead: 46 },

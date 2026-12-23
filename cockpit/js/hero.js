@@ -890,6 +890,13 @@ function heCamera(dt) {
     camera.position.set(he.x + Math.sin(c.yaw) * 0.6, he.y + 0.6 + Math.max(2.6, D * u), he.z + Math.cos(c.yaw) * 0.6);
   }
   lookV.set(he.x + c.lx * C.lead, he.y + C.lookUp + c.ly * C.lead * 0.6, he.z + c.lz * C.lead);
+  // (looking ahead of him never takes him off the picture: no further than lookMax degrees off him, however near the camera is)
+  const toHim = heV[1].set(he.x, he.y + 0.6, he.z).sub(camera.position).normalize(), ahead = heV[2].copy(lookV).sub(camera.position).normalize();
+  const offHim = Math.acos(clamp(toHim.dot(ahead), -1, 1)), most = C.lookMax * DEG;
+  if (offHim > most) {   // (turned back towards him, in the plane of the two)
+    ahead.addScaledVector(toHim, -toHim.dot(ahead)).normalize();
+    lookV.copy(camera.position).addScaledVector(toHim, Math.cos(most)).addScaledVector(ahead, Math.sin(most));
+  }
   camera.lookAt(lookV);
   c.lean += (clamp(-he.turn / DEG * C.lean, -C.leanMax, C.leanMax) - c.lean) * e1(C.leanRate);
   camera.rotateZ(c.lean * DEG * -1);
