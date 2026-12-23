@@ -2663,7 +2663,7 @@ const TUNE = {
     line: { r: 0.17, shoot: 0.16, back: 0.22, segs: 18, reach: 270, pad: 0.75, ups: [9, 3, -15, -40, -120],   // (`ups`: the spot is this far over him; with nothing that high, less)
             edge: 1.7, far: 110, farCost: 1.5, ahead: 22, star: 4.2, inset: 4.5, pop: 0.28 },   // its dark edge; a building further off than `far` costs; the arc's middle this much further on; the splat where it sticks: how big, how far in from the wall's edges, how long it pops
     lean: { line: 0.7, arc: 0.5, max: 62, side: 0.6, sideMax: 34 },   // his body along the line, and with the arc (Deg),
-    cam: { back: 6.6, up: 1.5, upLow: -0.5, upStand: 2.4, upRate: 2.2, minBack: 4.0, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.12, leadUp: 0.03, lookUp: 1.7, lookMax: 24,
+    cam: { back: 6.6, up: 1.5, upLow: -0.5, upStand: 2.4, upRate: 2.2, minBack: 4.0, overT: 0.3, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.12, leadUp: 0.03, lookUp: 1.7, lookMax: 24,
            catch: 5.5, catchSide: 1.6, catchRate: 2.6,   // while he comes down on a line the picture leans to where it is stuck
            lean: 0.16, leanMax: 11, leanRate: 3.2, elev: [0, 14, 28, 46, 68, 84], elevRate: 3.5, trail: 0.045, in: 14, out: 1.6, clear: 0.9 },
     wind: { from: 12, full: 46, gain: 0.55 },      // the rush of air, by his speed

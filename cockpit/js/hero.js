@@ -918,7 +918,7 @@ function heCamera(dt) {
   camera.up.set(0, 1, 0);
   let c = he.cam;
   const fresh = !c;
-  if (fresh) c = he.cam = { yaw: he.psi, elev: 0, k: 1, lx: 0, ly: 0, lz: 0, lean: 0, up: C.upStand, gx: 0, gy: C.lookUp, gz: 0 };
+  if (fresh) c = he.cam = { yaw: he.psi, elev: 0, k: 1, lx: 0, ly: 0, lz: 0, lean: 0, up: C.upStand, over: 0, gx: 0, gy: C.lookUp, gz: 0 };
   const e1 = (r) => fresh ? 1 : 1 - Math.exp(-r * dt);
   c.yaw += wrapPi(he.psi - c.yaw) * e1(he.mode === "stand" ? 1.6 : C.yawRate);
   c.lx += (he.vx - c.lx) * e1(C.rate); c.ly += (he.vy - c.ly) * e1(C.yRate); c.lz += (he.vz - c.lz) * e1(C.rate);
@@ -941,10 +941,13 @@ function heCamera(dt) {
   spot(c.elev, kk, camera.position);
   const gy = heGround(camera.position.x, camera.position.z) + 1.2;
   if (camera.position.y < gy) camera.position.y = gy;
-  // pressed against a wall with nowhere behind him: over his head
-  if (heBlocked(camera.position.x, camera.position.y, camera.position.z, C.clear * 0.6)) {
+  // pressed against a wall with nowhere behind him: over his head, gone to and come back from in `overT` s, never a cut
+  const shut = heBlocked(camera.position.x, camera.position.y, camera.position.z, C.clear * 0.6);
+  c.over = fresh ? (shut ? 1 : 0) : clamp(c.over + (shut ? dt : -dt) / C.overT, 0, 1);
+  if (c.over > 0) {
+    if (shut) { spot(c.elev, Math.max(k, 1.4 / D), camera.position); if (camera.position.y < gy) camera.position.y = gy; }   // (as near as is clear, on the way)
     const u = heClearTo(he.x, he.y + 0.6, he.z, he.x, he.y + D, he.z, C.clear);
-    camera.position.set(he.x + Math.sin(c.yaw) * 0.6, he.y + 0.6 + Math.max(2.6, D * u), he.z + Math.cos(c.yaw) * 0.6);
+    camera.position.lerp(heV[3].set(he.x + Math.sin(c.yaw) * 0.6, he.y + 0.6 + Math.max(2.6, D * u), he.z + Math.cos(c.yaw) * 0.6), c.over * c.over * (3 - 2 * c.over));
   }
   // it looks a little over him, the way he goes; coming down on a line, over towards where the line is stuck
   const l = he.line, on = l.on && he.phi < 0.1 && (he.mode === "swing" || he.mode === "fly"), dl = on ? Math.hypot(l.x - he.x, l.y - he.y, l.z - he.z) || 1 : 1;
