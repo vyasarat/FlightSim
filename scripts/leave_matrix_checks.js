@@ -363,7 +363,7 @@ const NA_PIN = {
     "sled/bang", "sled/eject", "sled/globe", "sled/own", "sled/race", "track/globe", "track/own", "track/race",
     "yacht/globe", "yacht/own", "yacht/race"],
   landscape: [
-    "astro/eject", "crane/eject", "dad/eject", "dad/picker", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
+    "astro/eject", "crane/eject", "dad/eject", "dad/picker", "hero/eject", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
     "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleSat01Doors/eject", "shuttleSat02Choose/eject", "shuttleSat03Reach/eject", "shuttleSat04Capture/eject", "shuttleSat05Lift/eject", "shuttleSat06Antennas/eject", "shuttleSat07Wings/eject", "shuttleSat08Release/eject", "shuttleSat09Back/eject", "shuttleSat10Count/eject", "shuttleSatLit/eject", "shuttleDockAim/eject", "shuttleDockJoin/eject", "shuttleDockLit/eject", "shuttleDockMod/eject", "shuttleTelWalk/eject", "shuttleTelPic/eject", "shuttleResPlug/eject", "shuttleResFire/eject", "shuttleJetTool/eject", "shuttleJetSun/eject"],
 };
 
@@ -726,7 +726,7 @@ async function install(cfg) {
       if (st.exploding) on.push("in pieces");
       if (eject.active) on.push("eject");
       const flags = { race: raceOn(), "toy track": trk.on, police: police.active, dad: dadActive(), station: astroActive(),
-                      rover: roverActive(), drone: marsDroneActive(), sled: srActive(), crane: crActive(), monster: !!(state.vp && state.vp.monster),
+                      rover: roverActive(), drone: marsDroneActive(), sled: srActive(), crane: crActive(), hero: vehKind() === "hero", monster: !!(state.vp && state.vp.monster),
                       heli: heliActive(), boat: !!(state.vp && state.vp.boat), car: vehIsCar() };
       for (const k in flags) if (flags[k]) on.push(k);
       // (only now, after the reading: the demolition a row set off is world state, re-armed so the next row starts the same)
@@ -960,6 +960,7 @@ async function install(cfg) {
     track: () => trk.on && !trk.lift,
     race: () => race.phase === "race",
     monster: () => st.speed > 1,
+    hero: () => vehKind() === "hero" && he.mode !== "stand" && st.speed > 5,
     sled: () => sled.phase === "count" && numUp(), crane: () => cr.phase === "count" && numUp(),
     boat: () => st.speed > 2, boatSeat: () => st.speed > 2 && !state.viewChase && !!boat.helm && shownObj(boat.helm),
     yacht: () => st.speed > 1, yachtSeat: () => st.speed > 1 && !state.viewChase && !!yacht.bridgeG && shownObj(yacht.bridgeG),

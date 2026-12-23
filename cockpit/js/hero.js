@@ -41,7 +41,7 @@ const heHue = (part) => TUNE.palette[HE.suit[part]];
 for (const part in HE.suit) document.documentElement.style.setProperty("--hero-" + part, "#" + heHue(part).toString(16).padStart(6, "0"));   // his card
 const he = {
   mode: "stand",          // stand | fly | swing | leg | zip | wall
-  x: 0, y: 0, z: 0, psi: 0, phi: 0, s: 0, turn: 0, L: 60, yb: 40, psiT: 0, out: 1,   // the moving part (heStep's own names)
+  x: 0, y: 0, z: 0, psi: 0, phi: 0, s: 0, turn: 0, L: 60, yb: 40, psiT: 0, out: 1, edgeSg: 0,   // the moving part (heStep's own names)
   held: false, want: 0, upK: 0, dnK: 0, planT: 0, wasHeld: false, modeT: 0, freeT: 0, offs: 0,
   perch: null, leg: null, wall: null, crouch: 0, street: false, zipTo: 0,
   line: { on: false, k: 0, back: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 1, taut: 0 },
@@ -268,9 +268,14 @@ function hePlan(from, free) {
 function heInward(sg) {
   const E = HE.edge, B = CITY_DATA.ny.bounds, m = E.inset + E.near;
   const ex = he.x < B[0] + m ? -1 : he.x > B[2] - m ? 1 : 0, ez = he.z < B[1] + m ? -1 : he.z > B[3] - m ? 1 : 0;
-  if (!ex && !ez) return;
-  const side = sg, was = he.want;
+  if (!ex && !ez) { he.edgeSg = 0; return; }
+  const was = he.want, d = E.inset, at = he.x < B[0] + d || he.x > B[2] - d || he.z < B[1] + d || he.z > B[3] - d;
+  // (right at the edge one way round is kept till he is well inside again: a scribbling finger changes sides faster
+  // than he can turn, and he would go straight on out)
+  sg = he.edgeSg || sg;
+  const side = sg;
   if (!sg) sg = wrapPi(Math.atan2(he.x - (B[0] + B[2]) / 2, he.z - (B[1] + B[3]) / 2) - he.want) > 0 ? 1 : -1;
+  if (at) he.edgeSg = sg;
   for (let i = 0; i < 18 && (-Math.sin(he.want) * ex > 0.2 || -Math.cos(he.want) * ez > 0.2); i++) he.want += sg * 15 * DEG;
   // (never so far round that the short way there is the other side of him)
   if (side && he.want !== was) { const d = ((he.want - he.psi) * sg % TAU2 + TAU2) % TAU2; if (d > 115 * DEG) he.want = he.psi + sg * 115 * DEG; }
