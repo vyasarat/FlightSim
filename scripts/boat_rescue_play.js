@@ -12,6 +12,11 @@ function boatRescueInstall() {
   // out on the open sea, `d` m from the rocks on their open side
   H.near = (d, chase) => { H.start(chase); const q = BRQ.site; S.x = q.x + bre.a.x * d; S.z = q.z + bre.a.z * d; S.heading = Math.atan2(bre.a.x, bre.a.z); S.speed = 0; H.step(5); H.bangs = 0; };
   H.call = () => { const ok = rsqForce("ship"); H.step(2); return ok; };
+  // called and played as far as step `key`: the way out from the marina (from close by, one tap is the whole of it), the rest from near
+  H.reach = (key) => {
+    if (key !== "out") { H.near(420); H.call(); return H.to(key); }
+    H.start(); H.call(); H.act({ react: 0.1 }); return !!rsq.m && !rsq.m.call && H.row() === "out";
+  };
   H.leaves = () => {
     const out = [], vis = (n, o) => { if (o && o.visible) out.push(n); };
     if (rsq.m) out.push("m"); if (rsq.after) out.push("after"); if (bre.auto) out.push("auto"); if (bre.bridge || harbor.bridge.want) out.push("bridge");

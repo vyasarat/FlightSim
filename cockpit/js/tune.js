@@ -3017,20 +3017,20 @@ const TUNE = {
       site: { x: 1830, z: -7560, away: [-1, 0.25] },                 // the rocks' middle; the way out to open water
       rocks: { r: 27, list: [[0, 0, 13, 15], [14, 9, 9, 9], [-13, 8, 8, 8], [5, -15, 10, 11], [-11, -12, 7, 6], [19, -7, 6, 5]] },   // [x, z, r, h] m
       ship: { len: 34, beam: 9, turn: 55 },                          // m, and how far (deg) it lies off the way out
-      drift: { m: 30, t: 22, gap: 13 },                              // it drifts `m` in, slower and slower (e-fold t s), and lies still `gap` m off the rocks
-      lead: 17, side: -75, stern: 5.4, mark: 30, pullM: 34, stop: 60,   // m: his boat off its bow (turned `side` deg); his stern; the float he points at; the pull; the last hoop short of it
-      rope: { len: 24, least: 17, r: 0.22, n: 12, arc: 7 }, throwT: 0.9, slide: 1.2, lost: 90,
+      drift: { m: 16, t: 22, gap: 11 },                              // it drifts `m` in, slower and slower (e-fold t s), and lies still `gap` m off the rocks
+      lead: 17, side: -75, stern: 5.4, mark: 26, pullM: 26, stop: 60,   // m: his boat off its bow (turned `side` deg); his stern; the float he points at; the pull; the last hoop short of it
+      rope: { len: 24, least: 17, r: 0.13, n: 12, arc: 7 }, throwT: 0.9, slide: 1.2, lost: 90,
       nodes: [[1300, -6540], [1300, -6960], [1300, -7190], [1540, -6560], [1440, -7400]],   // the ways round: the mouth, the bridge, the breakwater's gap
-      wide: 11, leg: { out: 200, tow: 112 }, hoopY: 7, got: 20,
-      speed: { out: 60, tow: 32, reel: 46 }, helm: 2.6, turnIn: 26, there: 9, stall: 3, look: [26, 52], coast: 90, leave: 60,
-      lift: [1300, -6945], liftR: 165, berthIn: [1580, -6575], berth: [1540, -6612], moorT: 2.4,   // before the bridge; it opens by itself within `liftR` m; the quay
-      quay: { x: 1545, z: -6640, len: 84, w: 36, y: 3.2 },
+      wide: 11, leg: { out: 180, tow: 102 }, hoopY: 7, got: 20,
+      speed: { out: 60, tow: 32, reel: 46, accel: 34 }, helm: 2.6, turnIn: 26, there: 9, stall: 3, look: [26, 52], coast: 90, leave: 60,
+      lift: [1300, -6945], via: [1300, -7175], liftR: 165, berthIn: [1618, -6575], berth: [1580, -6612], moorT: 2.4,   // before the bridge; it opens by itself within `liftR` m; the quay
+      quay: { x: 1585, z: -6640, len: 84, w: 36, y: 3.2 },
       draw: 2600, call: [240, 1900], ahead: 40, aheadT: 8, keep: { ramp: 190, lock: [1150, 1850, -6150] }, gone: 260,
       touch: 58, touchBig: 74, pull: 2.6, assist: 5, snap: 0.9,
-      pay: { out: 0.2, along: 0.5, throw: 1.7, tie: 1.7, turn: 1.0, pull: 1.4, tow: 0.2, bridge: 2.6, in: 0.3, loose: 10 },
+      pay: { out: 0.2, along: 0.5, throw: 1.7, tie: 1.7, turn: 1.0, pull: 1.4, tow: 0.2, bridge: 2.6, in: 0.1, loose: 10 },
       crewTurn: [1.2, 1.7], horn: 92, arcs: 12,
       show: [[0.1, ["horn", "confetti"]], [1.6, ["fanfare", "arcs"]], [3.4, ["cheer"]], [5.6, ["confetti", "horn"]]],
-      cam: { side: 1, down: 0.42, berth: { x: [-20, 46], y: [0, 15], fwd: [0.1, -0.36, -1] }, pay: { x: [-24, 46], y: [0, 24], fwd: [0.35, -0.3, -1] } },
+      cam: { side: 1, down: 0.42, berth: { x: [-20, 46], y: [0, 15], fwd: [0.1, -0.36, -1] }, pay: { x: [-20, 104], y: [0, 26], fwd: [0.55, -0.26, -1] } },
     },
     heli: {
       // a mountain and a pad by each city, clear of everything solid (surveyed 2026-12-22)

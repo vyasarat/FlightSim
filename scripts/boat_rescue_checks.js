@@ -61,7 +61,8 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
         const none = () => { let t = 0; while (t < 40 && !rsq.m) { rsq.wait = Math.min(rsq.wait, -20); H.step(1); t += 1 / 60; } const q = !rsq.m; if (rsq.m) rsqEnd("left"); return q; };
         sit(HB.ramp.x + 60, HB.ramp.z - 40); out.ramp = none(); sit(1450, -6070); out.lock = none();
         sit(fire.x + 120, fire.z - 60); out.fireOn = boatCannonCan(); out.fire = none();
-        const y = yachtGarageMouth(); sit(y.x, y.z); out.garageOn = yachtGarageCan(); out.garage = none();
+        __lp.api.setVehicle("yacht"); __lp.api.spawnAt(1, 1); H.step(20); yacht.tender = false; const y = yachtGarageMouth(); sit(y.x, y.z);   // (the yacht at its berth: it is built when he first takes it)
+        out.garageOn = yachtGarageCan(); out.garage = none();
         H.near(500); sea.ski.state = "race"; out.ski = !BRQ.x && rsqDefNow().playing(); sea.ski.state = "away";
         // up already, and he makes for the ramp: it goes quiet
         H.near(500); H.call(); rsq.m.forced = false; const up = !!rsq.m; S.x = HB.ramp.x + 90; S.z = HB.ramp.z - 60; H.step(3); out.quiet = up && !rsq.m && /end:(ignored|left)/.test(rsq.log.slice(-1)[0].what); out.left = H.leaves();
@@ -109,13 +110,13 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
     if (want(4)) {
       const h = await page.evaluate(() => { const H = __HR, S = __lp.state; H.start(); H.call(); H.act({ react: 0.5 }); const t0 = S.gameT; let worst = 0, last = "", since = 0, gap = Infinity; while (rsq.m && S.gameT - t0 < 1500) { H.step(1); if (rsq.m) gap = Math.min(gap, H.shipGap()); const k = H.row() + (rsq.m && rsq.m.way ? rsq.m.way.i : ""); if (k !== last) { last = k; since = S.gameT; } worst = Math.max(worst, S.gameT - since); } return { t: Math.round(S.gameT - t0), worst: Math.round(worst), end: rsq.log.slice(-1)[0], bangs: H.bangs, gap: +gap.toFixed(1) }; });
       // and called, joined, and left to drift for a quarter of an hour (the help off): it lies still short of the rocks
-      const l = await page.evaluate(() => { const H = __HR; H.near(150); H.call(); rsqJoin(rsq.m); rsq.m.s.t = 900; H.step(5); const g = H.shipGap(); rsqEnd("left"); return +g.toFixed(1); });
+      const l = await page.evaluate(() => { const H = __HR; H.near(420); H.call(); rsqJoin(rsq.m); rsq.m.s.t = 900; H.step(5); const g = H.shipGap(); rsqEnd("left"); return +g.toFixed(1); });
       tick(); console.log(`BR4 ${at} ` + JSON.stringify({ h, l }));
       check(`BR4 (${at}) joined and then left alone, the help does every step with him: the ship in, no bang, no step stuck, and the ship never at the rocks, however long`, h.end.what === "end:done" && !h.bangs && h.worst < 90 && h.gap >= 5 && l >= 5, { h, l });
     }
     if (want(5)) {
-      const a = await page.evaluate((STEPS) => STEPS.map((key, i) => {
-        const H = __HR, S = __lp.state; H.near(420); H.call(); if (!i) H.act({ react: 0.1 }); const got = H.to(key), on = !!rsq.m && rsq.m.on;
+      const a = await page.evaluate((STEPS) => STEPS.map((key) => {
+        const H = __HR, S = __lp.state; const got = H.reach(key), on = !!rsq.m && rsq.m.on;
         if (on) { const R = rsqRect(); for (let k = 0; k < 2; k++) { H.down(R.x0 + 8, R.y1 - 8); H.step(4); H.up(); H.step(10); } H.step(150); }
         const off = !!rsq.m && !rsq.m.on; let t = 0;
         // his own finger, off and away (from the harbour's steps out to sea, by the mouth): put on open water a way off, as a long drive leaves him
@@ -127,8 +128,8 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
       check(`BR5 (${at}) he drives away at each of the ten steps: it ends by itself, nothing is left, and it will call again`, a.every(ok), a.filter(q => !ok(q)));
     }
     if (want(6)) {
-      const b = await page.evaluate((STEPS) => STEPS.map((key, i) => {
-        const H = __HR, S = __lp.state; H.near(420); H.call(); if (!i) H.act({ react: 0.1 }); const got = H.to(key); if (key === "pull") { rsq.m.s.pull = 0.5; H.step(2); }
+      const b = await page.evaluate((STEPS) => STEPS.map((key) => {
+        const H = __HR, S = __lp.state; const got = H.reach(key); if (key === "pull") { rsq.m.s.pull = 0.5; H.step(2); }
         const s0 = { x: rsq.m.s.x, z: rsq.m.s.z }; shatterAround(S.x, S.y, S.z); boat.crashCool = 0; boatCrash(); let bang = false, safe = true, n = 0;
         while (S.exploding && n < 900) { H.step(1); n++; const m = rsq.m; if (!m) { safe = false; break; } bang = bang || m.bang; if (!bre.ship.visible || bre.crew.some(c => !c.visible || c.position.y < 3.8) || Math.hypot(m.s.x - s0.x, m.s.z - s0.z) > 40) safe = false; }
         H.play({ react: 0.5, max: 300 }); return { key, got, bang, safe, back: !S.exploding, end: rsq.log.slice(-1)[0].what, bangs: H.bangs };
@@ -139,7 +140,7 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
     }
     if (want(7)) {
       const x = await page.evaluate(() => ["house", "picker", "vehicle"].flatMap(way => ["out", "pull", "in"].map(key => {
-        const H = __HR; H.near(420); H.call(); H.act({ react: 0.1 }); const got = H.to(key);
+        const H = __HR; const got = H.reach(key);
         if (way === "house") { const r = el.skipBtn.getBoundingClientRect(); H.tap(r.left + r.width / 2, r.top + r.height / 2); } else if (way === "picker") openPickerAnywhere(); else { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); }
         const now = !rsq.m; H.step(30); const left = H.leaves(), own = way === "vehicle" && (bre.rocks.visible || bre.quay.visible); __lp.api.skipScreens(); return { way, key, got, now, left, own };
       })));

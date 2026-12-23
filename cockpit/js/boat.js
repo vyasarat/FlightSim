@@ -215,7 +215,7 @@ function updateBoat(dt) {
   const step = spdMul();
   const top = (auto ? auto.max : Math.min(BT.cruise * step * bursting, typeof breTop === "function" ? breTop() : Infinity)) * (onWater ? 1 : BT.beachedMax);
   const want = touching ? top : 0;
-  const rate = (want > state.speed ? BT.accel : BT.drag) * dt;
+  const rate = (want > state.speed ? (auto ? TUNE.rescue.boat.speed.accel : BT.accel) : BT.drag) * dt;
   state.speed += clamp(want - state.speed, -rate, rate);
   state.speed = clamp(state.speed, 0, Math.max(BT.cruise * step * BT.burst * 1.05, rsqOn() ? TUNE.rescue.boat.speed.out : 0));
   if (state.speed < 0.05) state.speed = 0;

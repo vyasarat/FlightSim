@@ -262,7 +262,10 @@ const BR_ROWS = [
     ghost(m) { const t = this.targets(m)[0], ax = breAxis(m, BRQ.mark), L = Math.max(60, ax.len); return { kind: "pull", x: t.x, y: t.y, tx: t.x + ax.ux * L, ty: t.y + ax.uy * L, dur: 2 }; },
     frame(m, g, dt) { if (!mkAlongStick(g, breAxis(m, BRQ.mark))) return false; m.s.pull = Math.min(1, m.s.pull + dt / BRQ.pull); breFoam(m, dt); return true; },
     assist(m, dt) { m.s.pull = Math.min(1, m.s.pull + dt / BRQ.assist); breFoam(m, dt); }, done: (m) => m.s.pull >= 1, onDone(m) { m.s.waveT = 3; } }),
-  rsqWayRow({ key: "tow", icon: BR_ICON.tow, pay: BRQ.pay.tow, enter(m) { rsqStationOff(m); m.s.turn = m.s.pull = m.s.fly = 1; breShipAt(m); breTowOn(m); }, pts: () => breHoops(breRoute(state, { x: BRQ.lift[0], z: BRQ.lift[1] }), BRQ.leg.tow) }),
+  rsqWayRow({ key: "tow", icon: BR_ICON.tow, pay: BRQ.pay.tow, enter(m) { rsqStationOff(m); m.s.turn = m.s.pull = m.s.fly = 1; breShipAt(m); breTowOn(m); }, pts() {   // round to the breakwater's gap first, so the bridge is straight ahead as he comes to it
+      const v = { x: BRQ.via[0], z: BRQ.via[1] }, l = { x: BRQ.lift[0], z: BRQ.lift[1] };
+      return breHoops(state.z < v.z ? breRoute(state, v).concat(breRoute(v, l)) : breRoute(state, l), BRQ.leg.tow);
+    } }),
   { key: "bridge", icon: BR_ICON.bridge, gesture: "tap", pay: BRQ.pay.bridge,
     targets: () => [rsqPx(breV.set(HB.cx, HB_DECK_Y, HB_ROAD_Z), RSQ.hoop.touch)], cue: (m, ts) => mkCueTap(m, ts), ghost(m) { return rsqTapGhost(m, this.targets(m)); },
     enter(m) { m.way = null; },
@@ -324,8 +327,9 @@ function breShot(m) {
     for (const a of p.x) for (const y of p.y) { P(BRQ.berth[0] + a, y, BRQ.berth[1]); if (m.payShot) P(BRQ.berth[0] + a, y, BRQ.quay.z + BRQ.quay.w / 2 - 5); }
     return { fwd: new THREE.Vector3(...p.fwd).normalize(), pts };
   }
-  const s = breStation(m), a = bre.a, d0 = BRQ.rocks.r * 0.35, d1 = BRQ.pullM * (1 - m.s.pull) + BRQ.mark * 0.7;
-  for (const y of [0, 9]) { P(BRQ.site.x + a.x * d0, y, BRQ.site.z + a.z * d0); P(s.x + a.x * d1, y, s.z + a.z * d1); }
+  // the ship's far end to the end of his pull: the rocks fill the edge behind it (fitted too, his boat was a speck)
+  const s = breStation(m), a = bre.a, d0 = -BRQ.ship.len * 0.5, d1 = BRQ.pullM * (1 - m.s.pull) + BRQ.mark * 0.4;
+  for (const y of [0, 9]) { P(m.s.x + a.x * d0, y, m.s.z + a.z * d0); P(s.x + a.x * d1, y, s.z + a.z * d1); }
   P(m.s.x, 15, m.s.z);
   return { fwd: new THREE.Vector3().addScaledVector(bre.r, C.side).setY(-C.down).normalize(), pts };
 }
