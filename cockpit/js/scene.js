@@ -434,12 +434,17 @@ const waterNormalTex = (() => {
     [2, 1, 0.55, 0.0], [1, 3, 0.40, 1.7], [3, 2, 0.30, 3.1],
     [5, 1, 0.18, 5.2], [1, 5, 0.15, 2.4], [4, 4, 0.12, 0.8],
   ];
-  const h = (x, y) => {
-    const u = x / N * Math.PI * 2, v = y / N * Math.PI * 2;
-    let a = 0;
-    for (const [fx, fy, amp, ph] of WAVES) a += Math.sin(u * fx + v * fy + ph) * amp;
-    return a;
-  };
+  // each height is asked once and kept (v277): its four neighbours all want it
+  const field = new Float64Array(N * N);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const u = x / N * Math.PI * 2, v = y / N * Math.PI * 2;
+      let a = 0;
+      for (const [fx, fy, amp, ph] of WAVES) a += Math.sin(u * fx + v * fy + ph) * amp;
+      field[y * N + x] = a;
+    }
+  }
+  const h = (x, y) => field[y * N + x];
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
       const dx = h((x + 1) % N, y) - h((x - 1 + N) % N, y);

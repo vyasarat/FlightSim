@@ -17,6 +17,7 @@
 // - What a builder holds while it runs -- its own random stream, the solids region it registers into -- is let go at
 //   every `yield` and taken up again after it (bootQuiet, bootHold): a model or a city may land between two pieces,
 //   and must never draw from, or register into, a builder's own.
+// - What lands by itself while he waits (a city's file, the atlas) is taken in pieces too: bootSpread.
 // - No clock: a piece is what is between two yields, however long the machine takes over it.
 // - Anything asked for early (never by the game itself, which starts when all of it stands) can be finished at once:
 //   bootNow(steps) runs a builder to its end.
@@ -39,6 +40,18 @@ function* bootHold(take, letGo, it) {
 function bootQuiet(rand, it) {
   let R = null;
   return bootHold(() => { R = Math.random; Math.random = rand; }, () => { Math.random = R; }, it);
+}
+
+// Something that lands by itself -- a city's file, the atlas -- and is big: a piece a task, beside whatever else is being
+// built, and after the game has started too. `failed`: what to do if it throws.
+function bootSpread(it, failed) {
+  const ch = new MessageChannel();
+  ch.port1.onmessage = () => {
+    let over = true;
+    try { over = !!it.next().done; } catch (err) { failed(err); }
+    if (over) ch.port1.close(); else ch.port2.postMessage(0);
+  };
+  ch.port2.postMessage(0);
 }
 
 function bootStart() {

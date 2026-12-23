@@ -26,7 +26,8 @@
 // A building he crashes into shatters and comes back like any other: its proxy
 // takes `visible` from collision.js and zeroes or restores its instance.
 // ---------------------------------------------------------------------------
-const CITY = { nearDist: 650, lodDist: 1000, sink: 0.8, groundLift: 0.3, sidewalkLift: 0.45, reassign: 0.3 };
+const CITY = { nearDist: 650, lodDist: 1000, sink: 0.8, groundLift: 0.3, sidewalkLift: 0.45, reassign: 0.3,
+               bootTypes: 8, bootBuildings: 40, bootGround: 2500 };   // (v277) how much of a city is put together in one piece as its file lands
 const cities = {};
 
 // The height of the ground as the chunks DRAW it: the same lattice and the same
@@ -210,7 +211,8 @@ function cityAssign(c) {
   c.camX = p.x; c.camZ = p.z;
 }
 
-function cityBuildMeshes(c, gltf) {
+// (v277) In pieces (boot.js bootSpread): `c.ready` is its last word, and nothing reads the city before that.
+function* cityBuildMeshes(c, gltf) {
   const byName = {};
   gltf.scene.traverse(o => { if (o.isMesh) byName[o.name] = o; });
   const D = c.data, g = c.group;
@@ -224,7 +226,9 @@ function cityBuildMeshes(c, gltf) {
 
   const counts = D.types.map(() => 0);
   D.buildings.forEach(b => { counts[b[0]]++; });
-  D.types.forEach((T, k) => {
+  yield;
+  for (let k = 0; k < D.types.length; k++) {
+    if (k % CITY.bootTypes === 0) yield;
     for (const [name, list, shadow] of [["T" + k, c.near, true], ["T" + k + "L", c.farI, false]]) {
       const geo = citySlotAttr(byName[name].geometry);
       geo.boundingSphere = sphere.clone();
@@ -237,15 +241,16 @@ function cityBuildMeshes(c, gltf) {
       list[k] = im;
       g.add(im);
     }
-  });
+  }
 
   // LOD1: every building's tiers merged into one mesh, the tint in its vertex colours
   {
     const pos = [], nor = [], uv = [], lay = [], col = [];
     const nm = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3();
     const lods = c.farI.map(m => m.geometry.toNonIndexed());
-    D.buildings.forEach((b, i) => {
-      const G = lods[b[0]];
+    for (let i = 0; i < D.buildings.length; i++) {
+      if (i % CITY.bootBuildings === 0) yield;
+      const b = D.buildings[i], G = lods[b[0]];
       cityMatrix(c, i, cityM);
       nm.getNormalMatrix(cityM);
       cityCol.setHex(b[4]);
@@ -256,7 +261,8 @@ function cityBuildMeshes(c, gltf) {
         uv.push(U.getX(v), U.getY(v)); lay.push(A.getX(v));
         col.push(cityCol.r, cityCol.g, cityCol.b);
       }
-    });
+    }
+    yield;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
@@ -268,12 +274,14 @@ function cityBuildMeshes(c, gltf) {
     g.add(c.lod1);
   }
 
+  yield;
   // the ground, draped
   {
     const geo = citySlotAttr(byName.ground.geometry);
     const P = geo.attributes.position, A = geo.attributes.artLayerA;
     const col = new Float32Array(P.count * 3);
     for (let v = 0; v < P.count; v++) {
+      if (v % CITY.bootGround === CITY.bootGround - 1) yield;
       const wx = P.getX(v), wz = P.getZ(v);   // Blender wrote world coordinates
       const lift = P.getY(v) > 0.05 ? CITY.sidewalkLift : CITY.groundLift;
       P.setXYZ(v, wx - c.ax, terrainMeshY(wx, wz) + lift - c.gy, wz - c.az);
@@ -286,6 +294,7 @@ function cityBuildMeshes(c, gltf) {
     c.ground.receiveShadow = true;
     g.add(c.ground);
   }
+  yield;
   c.ready = true;
   cityAssign(c);
 }
@@ -295,13 +304,12 @@ function cityBuildMeshes(c, gltf) {
 // a uuid for each, and a city that did not exist in the seeded stream must not move it. The bytes
 // are fetched first and parsed in one go (the GLB has no textures to wait on), so the stream is
 // swapped only while nothing else can run, and put back before the parse's last callback returns.
+const cityFailed = c => e => { c.failed = true; console.warn("city: build failed", c.key, e); };
 function cityLoad(c, rand) {
   if (typeof THREE.GLTFLoader !== "function") { c.failed = true; return; }
   const loader = new THREE.GLTFLoader();
   if (!rand) {
-    loader.load(c.data.glb, (gltf) => {
-      try { cityBuildMeshes(c, gltf); } catch (e) { c.failed = true; console.warn("city: build failed", c.key, e); }
-    }, undefined, () => { c.failed = true; });
+    loader.load(c.data.glb, (gltf) => bootSpread(cityBuildMeshes(c, gltf), cityFailed(c)), undefined, () => { c.failed = true; });
     return;
   }
   (c.file || fetch(c.data.glb).then(r => r.arrayBuffer())).then(buf => {
@@ -311,8 +319,8 @@ function cityLoad(c, rand) {
     const done = () => { Math.random = R; };
     try {
       loader.parse(buf, "", (gltf) => {
-        try { cityBuildMeshes(c, gltf); } catch (e) { c.failed = true; console.warn("city: build failed", c.key, e); }
         done();
+        bootSpread(bootQuiet(rand, cityBuildMeshes(c, gltf)), cityFailed(c));
       }, () => { c.failed = true; done(); });
     } catch (e) { c.failed = true; done(); }
   }).catch(() => { c.failed = true; });
@@ -322,9 +330,7 @@ function cityLoadAll() {
   const loader = new THREE.GLTFLoader();
   for (const k in cities) {
     const c = cities[k];
-    loader.load(c.data.glb, (gltf) => {
-      try { cityBuildMeshes(c, gltf); } catch (e) { c.failed = true; console.warn("city: build failed", k, e); }
-    }, undefined, () => { c.failed = true; });
+    loader.load(c.data.glb, (gltf) => bootSpread(cityBuildMeshes(c, gltf), cityFailed(c)), undefined, () => { c.failed = true; });
   }
 }
 
