@@ -30,6 +30,9 @@
 // site or null, begin(m), frame(m, dt), hide(), bang(m), station(m) -> { x, y, z, h }, shot(m) -> { fwd, pts } or null,
 // go(p) / going(p) / coast(p) (its vehicle sent to a point), steered() (he is driving it), still() (its own speed
 // zeroed), put(x, y, z, h), fly(nx, ny), far(m) -> the finished scene is far behind }.
+// OPTIONAL: tune -> its own { hoop, glide, away, joinD, offR, hold } over TUNE.rescue's (rsqT); glide(m, p) -> { T, path(e) -> { x, y, z, h } },
+// its own way on to a spot (a truck backs up); clear(m, p) -> may it glide there from here (else it is sent there first: go finds the way
+// round); body -> [half width, height, half length] of its vehicle: a ring moved from its thing keeps off that; ground: true, it never flies.
 // dim (optional): `el` names of its vehicle's own buttons that step back during a pull.
 // HARNESS DOORS (nothing under cockpit/ calls them): rsq.off (no calls), rsqForce(key).
 // No Math.random anywhere here or in a def's build: the page's stream is shared (vkQuiet for the meshes).
@@ -39,12 +42,14 @@ const RSQ_DEFS = [];
 const rsq = {
   off: false, m: null, after: null, wait: RSQ.first,
   own: false, hit: -1, touch: null, farN: 0, farT: 0,
-  camU: 0, inCam: false, shot: null, shotKey: "", hud: false, drawn: false,
+  camU: 0, ease: 1, inCam: false, shot: null, shotKey: "", hud: false, drawn: false,
   bP: new THREE.Vector3(), bQ: new THREE.Quaternion(), sP: new THREE.Vector3(), sL: new THREE.Vector3(), sQ: new THREE.Quaternion(),
   rect: { x0: 0, y0: 0, x1: 0, y1: 0 }, rectF: -999, rectKey: "",
-  flare: null, hoops: null, log: [], dim: "",
+  flare: null, hoops: null, log: [], dim: "", wd: null,
 };
 const RSQ_NONE = [];
+// (v278) a number of the kit's, or the def's own in its place
+function rsqT(m, k) { const t = m.def.tune, a = t && t[k]; return a === undefined ? RSQ[k] : typeof a === "object" ? Object.assign({}, RSQ[k], a) : a; }
 const rsqV = new THREE.Vector3(), rsqW = new THREE.Vector3(), rsqM4 = new THREE.Matrix4();
 function rsqRegister(def) { RSQ_DEFS.push(def); return def; }
 function rsqDefNow() { const k = typeof vehKind === "function" ? vehKind() : null; return RSQ_DEFS.find(d => d.kind === k) || null; }
@@ -119,6 +124,34 @@ function rsqPx(p, r) {
   const X = clamp(x, R.x0 + r, R.x1 - r), Y = clamp(y, R.y0 + r, R.y1 - r), d = Math.hypot(x - X, y - Y);
   return { x: X, y: Y, r, off: !isFinite(x) || !isFinite(y), off2: d, ux: d ? (x - X) / d : 0, uy: d ? (y - Y) / d : 0 };
 }
+// (v278) the same, and one moved from its thing is not on his own vehicle either (def.body, where the vehicle is drawn): it stands
+// beside it, on the side nearest the way to go. Eased in with how far it was moved, so it never jumps as the thing comes into the picture
+const rsqBx = { x0: 0, y0: 0, x1: 0, y1: 0 };
+function rsqBody(m) {   // his vehicle's box on the screen, or null
+  const D = m.def.body; if (!D || !vehicleModel.visible || !(state.viewChase || rsqShotOn())) return null;
+  const c = Math.cos(state.heading), s = Math.sin(state.heading), B = rsqBx; B.x0 = B.y0 = 1e9; B.x1 = B.y1 = -1e9;
+  for (let i = 0; i < 8; i++) {
+    const a = i & 1 ? D[0] : -D[0], l = i & 2 ? D[2] : -D[2]; rsqW.set(state.x + a * c + l * s, state.y + (i & 4 ? D[1] : 0), state.z - a * s + l * c).project(camera);
+    if (!(rsqW.z < 1)) return null;
+    const x = (rsqW.x + 1) / 2 * innerWidth, y = (1 - rsqW.y) / 2 * innerHeight; B.x0 = Math.min(B.x0, x); B.x1 = Math.max(B.x1, x); B.y0 = Math.min(B.y0, y); B.y1 = Math.max(B.y1, y);
+  }
+  return B;
+}
+function rsqPxOff(m, p, r) {
+  const t = rsqPx(p, r); if (t.off || !(t.off2 > 0)) return t;
+  const B = rsqBody(m), R = rsqRect(), q = r + RSQ.lead.pad; if (!B || t.x + q < B.x0 || t.x - q > B.x1 || t.y + q < B.y0 || t.y - q > B.y1) return t;
+  const rx = t.x + t.ux * t.off2, ry = t.y + t.uy * t.off2; let best = null, bs = Infinity;
+  for (const [x0, y0] of [[t.x, B.y0 - q], [t.x, B.y1 + q], [B.x0 - q, t.y], [B.x1 + q, t.y]]) {
+    // (no room for all of it there: as near as there is, the overlap paid for; never back away from the way to go)
+    const x = clamp(x0, R.x0 + r, R.x1 - r), y = clamp(y0, R.y0 + r, R.y1 - r), dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy), way = dx * t.ux + dy * t.uy, over = Math.hypot(x - x0, y - y0);
+    if (way < -r) continue;
+    const s = d - RSQ.lead.toward * way + over * RSQ.lead.graze; if (s < bs) { bs = s; best = [dx, dy]; }
+  }
+  if (!best) return t;
+  const e = smoothstep(0, RSQ.lead.off, t.off2); t.x += best[0] * e; t.y += best[1] * e;
+  t.off2 = Math.hypot(rx - t.x, ry - t.y); t.ux = (rx - t.x) / (t.off2 || 1); t.uy = (ry - t.y) / (t.off2 || 1);
+  return t;
+}
 
 // ---- the call, the end --------------------------------------------------------------------------------------------
 function rsqCall(def, site) {
@@ -147,7 +180,7 @@ function rsqAfterEnd() { if (rsq.after) { rsq.after.def.hide(); rsq.after = null
 // every way out of the vehicle or the flight (state.js LEAVE row `rescue`, the house button): nothing left of any of it
 function rsqReset() {
   rsqEnd("left"); rsqAfterEnd();
-  rsq.wait = RSQ.first; rsq.camU = 0; rsq.shot = null;
+  rsq.wait = RSQ.first; rsq.camU = 0; rsq.ease = 1; rsq.shot = null;
   for (const d of RSQ_DEFS) d.world(false);
   if (rsq.hud) { rsq.hud = false; el.hud.classList.toggle("chase", state.viewChase); }
 }
@@ -175,13 +208,15 @@ function rsqTouchFrame(m) {
 }
 
 // ---- a glide on to a spot, and the station ---------------------------------------------------------------------------
-function rsqGlide(m, to, T, then) { m.def.still(); m.wantP = null; m.gl = { x: state.x, y: state.y, z: state.z, h: state.heading, to, T, t: 0, then }; }
+function rsqGlide(m, to, T, then, path) { m.def.still(); m.wantP = null; m.gl = { x: state.x, y: state.y, z: state.z, h: state.heading, to, T, t: 0, then, path }; }
 function rsqStationGo(m) {
   if (m.gl) return;
-  const p = m.def.station(m), d = Math.hypot(p.x - state.x, p.y - state.y, p.z - state.z);
-  if (d > RSQ.glide.far) { m.wantP = p; m.def.go(p); return; }   // (a long way back: flown there first, the glide when near)
-  rsqGlide(m, p, clamp(d / RSQ.glide.v, RSQ.glide.t[0], RSQ.glide.t[1]), () => { m.on = true; rsq.shot = null; rsqLog("station"); });
+  const p = m.def.station(m), d = Math.hypot(p.x - state.x, p.y - state.y, p.z - state.z), L = rsqT(m, "glide");
+  if (d > L.far || !rsqGlideOk(m, p)) { m.wantP = p; m.def.go(p); return; }   // (a long way back, or something between: sent there first, the glide when near)
+  const own = m.def.glide ? m.def.glide(m, p) : null;
+  rsqGlide(m, p, own ? own.T : clamp(d / L.v, L.t[0], L.t[1]), () => { m.on = true; rsq.shot = null; rsqLog("station"); }, own && own.path);
 }
+function rsqGlideOk(m, p) { return !m.def.clear || m.def.clear(m, p); }
 function rsqStationOff(m) { m.on = false; rsq.shot = null; }
 // over a spot the down button stops above it: `sink` m under the hold and no lower, so he never sets down on who is there.
 // (within `offR` m of it across, held or not; from lower he is lifted at `lift` m/s, never thrown)
@@ -196,15 +231,16 @@ function rsqMove(m, dt) {
   if (G) {
     if (D.steered()) { m.gl = null; return; }   // his own steering always wins
     G.t += dt; const u = clamp(G.t / G.T, 0, 1), e = u * u * (3 - 2 * u);
-    D.still(); D.put(G.x + (G.to.x - G.x) * e, G.y + (G.to.y - G.y) * e, G.z + (G.to.z - G.z) * e, G.h + wrapPi(G.to.h - G.h) * e);
+    D.still(); if (G.path) { const q = G.path(e); D.put(q.x, q.y, q.z, q.h); }
+    else D.put(G.x + (G.to.x - G.x) * e, G.y + (G.to.y - G.y) * e, G.z + (G.to.z - G.z) * e, G.h + wrapPi(G.to.h - G.h) * e);
     if (u >= 1) { m.gl = null; if (G.then) G.then(); }
   } else if (m.wantP) {
     if (!D.going(m.wantP)) m.wantP = null;
-    else if (Math.hypot(m.wantP.x - state.x, m.wantP.y - state.y, m.wantP.z - state.z) < RSQ.glide.far) { m.wantP = null; rsqStationGo(m); }
+    else if (Math.hypot(m.wantP.x - state.x, m.wantP.y - state.y, m.wantP.z - state.z) < rsqT(m, "glide").far && rsqGlideOk(m, m.wantP)) { m.wantP = null; rsqStationGo(m); }
   } else if (m.on) {
     const p = D.station(m), d = Math.hypot(p.x - state.x, p.y - state.y, p.z - state.z);
-    if (d > RSQ.offR) { rsqStationOff(m); rsqLog("off"); }
-    else if (!D.steered()) { const k = 1 - Math.exp(-RSQ.hold * dt); D.still(); D.put(state.x + (p.x - state.x) * k, state.y + (p.y - state.y) * k, state.z + (p.z - state.z) * k, state.heading + wrapPi(p.h - state.heading) * k); }
+    if (d > rsqT(m, "offR")) { rsqStationOff(m); rsqLog("off"); }
+    else if (!D.steered()) { const k = 1 - Math.exp(-rsqT(m, "hold") * dt); D.still(); D.put(state.x + (p.x - state.x) * k, state.y + (p.y - state.y) * k, state.z + (p.z - state.z) * k, state.heading + wrapPi(p.h - state.heading) * k); }
   }
 }
 
@@ -217,15 +253,15 @@ function rsqWayRow(o) {
   return {
     key: o.key, icon: o.icon, gesture: "tap", pay: o.pay, onDone: o.onDone,
     enter(m) { m.way = { pts: o.pts(m), i: 0, go: false, help: false, best: Infinity, flash: 0 }; if (o.enter) o.enter(m); },
-    targets(m) { const p = at(m); return p ? [rsqPx(p, RSQ.hoop.touch)] : RSQ_NONE; },
+    targets(m) { const p = at(m); return p ? [rsqPxOff(m, p, rsqT(m, "hoop").touch)] : RSQ_NONE; },
     cue: (m, ts) => mkCueTap(m, ts), ghost(m) { return rsqTapGhost(m, this.targets(m)); },
     frame(m, g) {
-      const w = m.way, P = w.pts; let ok = false;
+      const w = m.way, P = w.pts, got = rsqT(m, "hoop").got; let ok = false;
       if (g.down && rsq.hit === 0) { rsqJoin(m); send(m, false); chirp(); ok = true; }
       const end = P[P.length - 1], dEnd = Math.hypot(end.x - state.x, end.z - state.z);
       // through this one (or a later one, or already nearer the end than it: his own way there is as good)
       for (let j = P.length - 1; j >= w.i; j--) {
-        const p = P[j], near = Math.hypot(p.x - state.x, p.z - state.z) < RSQ.hoop.got, past = j < P.length - 1 && dEnd < Math.hypot(end.x - p.x, end.z - p.z) - RSQ.hoop.got;
+        const p = P[j], near = Math.hypot(p.x - state.x, p.z - state.z) < got, past = j < P.length - 1 && dEnd < Math.hypot(end.x - p.x, end.z - p.z) - got;
         if (!near && !past) continue;
         const flown = w.go && m.def.going(at(m)), help = w.help;
         for (let i = w.i; i <= j; i++) ringNote(i);
@@ -248,7 +284,7 @@ function rsqWayRow(o) {
 // A STATION ROW: `r` works only on the spot. Off it, the ring is the way back; `r.away(m, dt)` -> true where the step may
 // finish by itself away from it (someone on the line is always taken in)
 function rsqStationRow(r) {
-  const back = (m) => m.gl ? RSQ_NONE : [rsqPx(m.def.station(m), RSQ.hoop.touch)];
+  const back = (m) => m.gl ? RSQ_NONE : [rsqPxOff(m, m.def.station(m), RSQ.hoop.touch)];
   const live = (m) => m.on && rsq.camU >= 1;
   return Object.assign({}, r, {
     station: true,
@@ -370,6 +406,11 @@ function rsqClearY(a, b, y, ground) {
 }
 
 // ---- the camera -----------------------------------------------------------------------------------------------------------------
+const rsqOP = new THREE.Vector3(), rsqOQ = new THREE.Quaternion(), rsqM4Q = new THREE.Quaternion();   // the shot it eases from
+// (v278) a shot still easing is, from here on, the picture he has now: the next ease, or the way back to his camera, starts there
+function rsqShotSettle() { if (rsq.ease < 1) { const u = smoothstep(0, 1, rsq.ease); rsq.sP.lerpVectors(rsqOP, rsqV.copy(rsq.sP), u); rsq.sQ.copy(rsqM4Q.copy(rsqOQ).slerp(rsq.sQ, u)); rsq.ease = 1; } }
+// the sky's gold gates (landmarks.js) are not for a rescue's pictures: away in every shot, and all through one on the ground
+function rsqNoGates() { return rsqShotOn() || (rsqOn() && !!rsq.m.def.ground); }
 function rsqShotOn() { return rsq.camU > 0.02 || (!!rsq.m && rsq.m.on && !state.exploding); }
 function rsqShotFit(S) {
   const R = rsqRect(), p = RSQ.cam.pad, W = innerWidth, H = innerHeight;
@@ -382,9 +423,10 @@ function rsqCamera(dt) {
   if (rsq.inCam) return false;
   const m = rsq.m, want = !!m && !state.exploding && (m.on || (m.k.phase === "pay" && !!m.payShot));
   if (state.exploding) rsq.camU = 0;
+  if (!want) rsqShotSettle();
   if (!want && rsq.camU <= 0) return false;
   const key = innerWidth + "x" + innerHeight + (m && m.payShot ? "p" : "");
-  if (want && (!rsq.shot || (rsq.shotKey !== key && !state.touching))) { const S = m.def.shot(m); if (S) { rsqShotFit(S); rsq.shot = S; rsq.shotKey = key; } }
+  if (want && (!rsq.shot || (rsq.shotKey !== key && !state.touching))) { const S = m.def.shot(m); if (S) { const cut = !!rsq.shot && rsq.camU >= 1; if (cut) { rsqShotSettle(); rsqOP.copy(rsq.sP); rsqOQ.copy(rsq.sQ); } rsqShotFit(S); rsq.shot = S; rsq.shotKey = key; rsq.ease = cut ? 0 : 1; } }
   if (rsq.camU <= 0) { rsq.bP.copy(camera.position); rsq.bQ.copy(camera.quaternion); }
   rsq.camU = clamp(rsq.camU + (want ? dt : -dt) / RSQ.cam.t, 0, 1);
   // the vehicle's own camera goes on underneath, from where it was
@@ -392,7 +434,10 @@ function rsqCamera(dt) {
   rsq.inCam = true; try { applyCamera(dt); } finally { rsq.inCam = false; }
   rsq.bP.copy(camera.position); rsq.bQ.copy(camera.quaternion);
   const e = smoothstep(0, 1, rsq.camU);
-  camera.position.lerpVectors(rsq.bP, rsq.sP, e); camera.quaternion.copy(rsq.bQ).slerp(rsq.sQ, e); camera.up.set(0, 1, 0);
+  camera.position.lerpVectors(rsq.bP, rsq.sP, e); camera.quaternion.copy(rsq.bQ).slerp(rsq.sQ, e);
+  // (v278) from one shot to the next (the payoff's wider one): eased, never a cut
+  if (rsq.ease < 1) { rsq.ease = Math.min(1, rsq.ease + dt / RSQ.cam.t); const u = smoothstep(0, 1, rsq.ease); camera.position.lerpVectors(rsqOP, rsq.sP, u); camera.quaternion.copy(rsqOQ).slerp(rsq.sQ, u); }
+  camera.up.set(0, 1, 0);
   camera.updateMatrixWorld();
   return true;
 }
@@ -403,9 +448,11 @@ function rsqTick(dt) {
   const D = rsqDefNow();
   if (rsq.m && rsq.m.def !== D) rsqEnd("left");
   if (rsq.after && rsq.after.def !== D) rsqAfterEnd();
+  if (rsq.wd && rsq.wd !== D) rsq.wd.world(false);   // (v278) his truck in a race is not in its rescue's world: its mud and bus go too
+  rsq.wd = D;
   if (!D) return;
+  if (menuOpen()) return;   // (nothing built or put out behind the cards)
   D.build(); D.world(true);
-  if (menuOpen()) return;
   if (rsq.after) { rsq.after.t += dt; D.frame(rsq.after, dt); if (D.far(rsq.after)) rsqAfterEnd(); }
   const m = rsq.m;
   if (!m) {
@@ -421,13 +468,14 @@ function rsqTick(dt) {
   const d = Math.hypot(m.site.x - state.x, m.site.z - state.z);
   if (m.call) {
     if (D.playing() && !m.forced) { rsqEnd("ignored"); return; }   // (he has gone to play at something of his own: never forced)
-    if (d < m.d0 - RSQ.joinD && !D.busy()) rsqJoin(m);
-    else if (m.t > RSQ.callT || d > m.d0 + RSQ.joinD * 2) { rsqEnd("ignored"); return; }
+    const J = rsqT(m, "joinD");
+    if (d < m.d0 - J && !D.busy()) rsqJoin(m);
+    else if (m.t > RSQ.callT || d > m.d0 + J * 2) { rsqEnd("ignored"); return; }
   } else {
     // flown away from what the step is about: quietly over
     const w = m.way, p = w && w.i < w.pts.length ? w.pts[w.i] : D.station(m), g = Math.hypot(p.x - state.x, p.z - state.z), key = m.k.i + "/" + (w ? w.i : 0);
     if (key !== m.nearKey) { m.nearKey = key; m.near = g; } m.near = Math.min(m.near, g);
-    if (g > m.near + RSQ.away) { rsqEnd("away"); return; }
+    if (g > m.near + rsqT(m, "away")) { rsqEnd("away"); return; }
     // left alone: the clock stands still while the help is flying him, or the rescue would end under its own help
     const helped = !!m.gl || !!m.wantP || (!!w && w.go && w.help);
     m.quietT = helped || m.k.idle < (m.idle0 || 0) ? 0 : (m.quietT || 0) + dt; m.idle0 = m.k.idle;

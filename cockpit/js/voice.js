@@ -135,6 +135,11 @@ const VO_ACTS = {
     rows: { fly: "1", hover: "2", door: "3", lower: "4", hook: "5", clip: "6", up: "7", aboard: "8", home: "9", land: "10" },
     cheers: { fly: ["right_there"], hover: ["nice_and_close"], door: ["door_open"], lower: ["nice_and_gentle"], hook: ["hooked_on"], clip: ["clipped_on"],
               up: ["up_it_goes"], aboard: ["all_aboard"], home: ["home_again"] } },
+  // (v278) the monster truck's: the bus out of the mud (truckrescue.js)
+  bus: { dir: "bus", end: "honk", celebrate: "celebrate", kind: "monster",
+    rows: { go: "1", back: "2", line: "3", hook: "4", lock: "5", mats: "6", pull: "7", tow: "8", free: "9", honk: "10" },
+    cheers: { go: ["right_there"], back: ["perfect_parking"], line: ["nice_and_gentle"], hook: ["right_on_target"], lock: ["hooked_on"], mats: ["all_in"],
+              pull: ["whoosh"], tow: ["through_the_hoops"], free: ["nice_and_safe"] } },
 };
 // the general pool (every act), and the end's "so proud" (said once, right before the celebration)
 const VO_CHEER_ANY = ["great_job", "you_did_it", "perfect", "well_done", "brilliant", "thats_it", "nice_flying"];
