@@ -129,6 +129,7 @@ function hookRelease() {
 // CONFIG.TOTAL_MS in all). opts.pid: take it for another process
 // (no release hooks then: that process releases it). Returns {took} (false: nested under a holder, nothing to release).
 function acquire(label, opts = {}) {
+  require("./page_ready.js").install();     // (v280) goto and reload hand back a built game (its header)
   const pid = opts.pid || process.pid;
   label = String(label || [path.basename(process.argv[1] || "node"), ...process.argv.slice(2)].join(" ")).replace(/\s+/g, " ").slice(0, 200);
   const t0 = Date.now();

@@ -312,15 +312,16 @@ function* warmPieces() {
 }
 
 bootBuild(function* () {
-  lpRestoreChoice();
+  // (each in bootTry: whatever goes wrong in one of them, the game starts -- never a card left spinning)
+  yield* bootTry((function* () { lpRestoreChoice(); })());
   yield;
-  yield* chunksPieces(state.x, state.z);
+  yield* bootTry(chunksPieces(state.x, state.z));
   updateScenery(state.x, state.z, true);
   for (const c of clouds) respawnCloud(c, state.x, state.z, 0, -1, false);
   terLatticeMemo = null;       // (city.js: from here on the ground is asked, never remembered)
   yield;
-  yield* bootLandings();
-  yield* warmPieces();
+  yield* bootTry(bootLandings());
+  yield* bootTry(warmPieces());
   grabWakeLock();
   lpExpose();
   last = performance.now();

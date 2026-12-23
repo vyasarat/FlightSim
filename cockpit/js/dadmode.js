@@ -134,6 +134,7 @@ const DAD_ICON = {
 };
 
 function dadKeyTap() {
+  if (!window.__lp) return;          // (v280) the world is still being built: the star sleeps until the game stands
   // (v215) The star sits in the picker's corner under the menu button: his second tap of a double tap,
   // or a mash, landed on it and opened the pad (and could lock the parent out). It answers only once the
   // picker has been up, with nothing touching the star, for TUNE.dad.keyCalm -- a tap sooner starts that

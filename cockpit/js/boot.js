@@ -24,7 +24,7 @@
 // - No clock: a piece is what is between two yields, however long the machine takes over it.
 // - Anything asked for early (never by the game itself, which starts when all of it stands) can be finished at once:
 //   bootNow(steps) runs a builder to its end.
-const boot = { q: [], started: false, done: false, files: 0, pieces: 0, land: [], open: false, spreads: 0 };
+const boot = { q: [], started: false, done: false, files: 0, pieces: 0, land: [], open: false, spreads: 0, whole: false };
 
 function bootBuild(steps) { boot.q.push(steps()); }
 function bootNow(it) { for (;;) { const r = it.next(); if (r.done) return r.value; } }
@@ -75,28 +75,29 @@ function bootGlb(loader, file, done, failed) {
   }), undefined, failed);
 }
 
-// THE PAGE'S `load` STILL MEANS "THE GAME IS WHOLE" (v280). The parser no longer runs the files, so by itself `load`
-// would come between two pieces, with half a game: the service worker would start fetching all of it again beside the
-// build (input.js), and everything that opens the page and waits for `load` (the harness) would read a half-built world.
-// An empty frame whose document is left open holds it, and closing that document lets it go.
-function bootHoldLoad() {
-  const f = document.createElement("iframe");
-  f.style.display = "none";
-  document.body.appendChild(f);
-  try { f.contentDocument.open(); } catch (e) { f.remove(); return () => {}; }
-  return () => { try { f.contentDocument.close(); } catch (e) {} setTimeout(() => f.remove(), 0); };
-}
-// Whole: built, and what lands by itself (the atlas, the cities, the bodies) in or given up on.
-function bootWhole() {
+// WHOLE: built, and what lands by itself (the atlas, the cities, the bodies) in or given up on -- or TUNE.pickerTap.wholeTries
+// looks later, whatever a slow network still owes: nothing may wait for a file that never comes. The page's own `load`
+// comes earlier now, between two pieces, so what must not run beside the build waits for this instead: bootWhen (input.js:
+// the service worker, which fetches every file of the game again). The harness waits for boot.done / boot.whole the same way
+// (scripts/page_ready.js). NEVER hold `load` itself with an empty frame: the harness's start-up scripts run in every
+// frame, and one of them empties localStorage -- his stored choice was gone before it was read.
+const bootWaiting = [];
+function bootWhen(f) { if (boot.whole) f(); else bootWaiting.push(f); }
+function bootWhole(n) {
   const L = window.__lp;
-  return !L || !L.artReady || (L.artReady() && Object.values(modelState).every(s => s !== "loading"));
+  const whole = L && L.artReady && L.artReady() && Object.values(modelState).every(s => s !== "loading");
+  if (!whole && n < TUNE.pickerTap.wholeTries) { setTimeout(bootWhole, 50, n + 1); return; }
+  boot.whole = true;
+  for (const f of bootWaiting.splice(0)) f();
 }
-function bootLetLoad(letGo) { if (bootWhole()) letGo(); else setTimeout(bootLetLoad, 50, letGo); }
+// a step the game can start without: a throw in it is reported, and the next one goes on
+function* bootTry(it) {
+  try { yield* it; } catch (err) { console.error("boot", err); }
+}
 
 function bootStart() {
   if (boot.started) return;
   boot.started = true;
-  const letGo = bootHoldLoad();
   const files = [...document.querySelectorAll('script[type="lp/boot"]')].map(t => t.getAttribute("src"));
   // all of them asked for at once, as the parser would have, whatever is being built meanwhile
   for (const f of files) {
@@ -118,7 +119,7 @@ function bootStart() {
       return;
     }
     if (i >= files.length && !boot.open) { boot.q.push(bootLandings()); next(); return; }     // (main.js has; unless it threw)
-    if (i >= files.length) { boot.done = true; ch.port1.close(); bootLetLoad(letGo); return; }
+    if (i >= files.length) { boot.done = true; ch.port1.close(); bootWhole(0); return; }
     const src = files[i++];
     const run = again => {
       const s = document.createElement("script");

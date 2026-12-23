@@ -20,6 +20,8 @@
 //   PT6  the pieces left nothing out: once the game takes a tap every race venue, the three cities' streets, London, the
 //        toy track and the harbour stand, nothing is still to build, no builder kept the page's random stream, and
 //        London's region holds London's solids and nobody else's
+//   PT7  nothing can leave him on a spinning card: with what lands and the shaders' warming both made to throw, and a
+//        body's file that never arrives, the game still starts, takes his tap, and calls itself whole in bounded time
 // INFO lines carry the numbers: first paint, each tap's answer, first tap to start, the long tasks.
 const TAP_MS = 100;
 const COLD_NET = { latency: 40, down: 1.25e6, up: 0.5e6 };   // ~10 Mbit/s, 40 ms: a slow home Wi-Fi, the cache empty
@@ -216,6 +218,19 @@ module.exports = async function ({ newPage, check, beat }) {
   await p6.close();
   console.log(`INFO  PT6: ${JSON.stringify(w)}`);
   check("PT6: built in pieces, nothing left out: every venue, city, track and harbour stands and no builder kept anything of its own", !w.bad.length, JSON.stringify(w));
+
+  const { page: p7 } = await newPage(1024, 768);
+  const src = f => require("fs").readFileSync(require("path").join(__dirname, "..", "cockpit", "js", f), "utf8");
+  const plant = (f, a) => { const s = src(f), t = s.replace(a, a + ' if (!window.__pt7) window.__pt7 = []; if (window.__pt7.push("' + f + '") < 3) throw new Error("planted in ' + f + '");'); if (t === s) throw new Error("PT7: nothing to plant in " + f); return t; };
+  const bodies = { "boot.js": plant("boot.js", "function* bootLandings() {"), "main.js": plant("main.js", "function* warmPieces() {") };
+  for (const f in bodies) await p7.route("**/js/" + f, rt => rt.fulfill({ contentType: "application/javascript", body: bodies[f] }));
+  await p7.route("**/models/car.glb", () => {});           // (never answered)
+  await p7.reload({ timeout: 120000 });
+  const whole = await p7.waitForFunction(() => boot.whole, null, { timeout: 60000 }).then(() => true).catch(() => false);
+  const r7 = await p7.evaluate(() => ({ lp: !!(window.__lp && window.__lp.state), taps: window.__lpTap.ready, planted: window.__pt7, open: boot.open, land: boot.land.length, car: modelState.car, frames: window.__rafQueue ? window.__rafQueue.length : null }));
+  await p7.close();
+  check("PT7: what lands, or the warming, throws and a file never comes: the game still starts, takes his tap, and is whole in bounded time",
+    whole && r7.lp && r7.taps && r7.open && !r7.land && r7.car === "loading" && r7.planted.length >= 2, JSON.stringify(Object.assign(r7, { whole })));
 };
 module.exports.measure = measure;
 module.exports.brief = brief;
