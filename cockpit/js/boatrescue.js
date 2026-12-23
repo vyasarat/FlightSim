@@ -274,7 +274,9 @@ const BR_ROWS = [
   breTap("loose", (m) => breCleat(m, breV), "loosed", { enter(m) { rsqStationGo(m); }, onDone(m) { m.payShot = true; m.s.beat = 0; },
     payFrame(m) { for (const b of BRQ.show) if (m.s.beat < b[0] && m.k.payT >= b[0]) { m.s.beat = b[0]; for (const w of b[1]) breShow(m, w); } } }),
 ];
-function breFoam(m, dt) {
+// how hard his engine works in the pull, held on the spot as he is (boat.js boatSound): up while the pull is on, else 0
+function breRev() { return rsq.m && rsq.m.key === "ship" && rsq.m.on && state.gameT - (bre.revT || -9) < 0.15 ? BRQ.rev : 0; }
+function breFoam(m, dt) { bre.revT = state.gameT;
   m.s.foamT -= dt; if (m.s.foamT > 0) return; m.s.foamT = 0.07; const p = breStern(breV);
   for (const s of [-1, 1]) wakePuff(p.x + Math.cos(state.heading) * s * 2, boatSeaY() + 0.4, p.z - Math.sin(state.heading) * s * 2, 0xf2f4f7, 1.5, 2.4, 0.9);
 }

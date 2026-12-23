@@ -92,6 +92,7 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
         H.onFrame = () => {
           const m = rsq.m; if (!m) return; const k = m.k, key = k.rows[k.i].key; n++;
           if (o.at[key] === undefined) { o.at[key] = +(S.gameT - o.t0).toFixed(1); o.steps.push(key); }
+          if (key === "pull" && m.s.pull > 0 && m.s.pull < 1 && S.touching) o.rev = Math.max(o.rev || 0, engineLevelNow());
           o.gap = Math.min(o.gap, H.shipGap()); if (n % 10 === 0 && !m.s.moor && !boatWaterAt(m.s.x, m.s.z)) o.sea++;
           const rd = H.ready(), last = key === "loose" && k.phase === "pay"; idle = rd || S.touching || last || m.call ? 0 : idle + 1 / 60; if (idle > o.wait) { o.wait = idle; o.waitAt = key; }
           if (rd && n % 6 === 0) { const B = boxes(); for (const t of rd) { const r = Math.min(48, mkTR(t)); if (t.x - r < 0 || t.y - r < 0 || t.x + r > innerWidth || t.y + r > innerHeight) o.bad.push([key, "off", Math.round(t.x), Math.round(t.y)]); for (const b of B) { const d = Math.hypot(Math.max(b.x0 - t.x, 0, t.x - b.x1), Math.max(b.y0 - t.y, 0, t.y - b.y1)); if (d < r) o.bad.push([key, b.id, Math.round(d)]); } } }
@@ -104,7 +105,7 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
         o.arcs = sea.fboat.state === "show" || !!flags.fireboatShows; let q = 0; H.down(innerWidth / 2, innerHeight * 0.8); while (rsq.after && q < 60) { H.step(1); q += 1 / 60; } H.up(); H.step(200); o.left = H.leaves(); return o;
       });
       tick(); console.log(`BR2 ${at} ` + JSON.stringify(p));
-      check(`BR2 (${at}) a whole competent rescue by real touches: the ten steps in order, the ship safe at the quay, no bang, nothing left once he drives off`, JSON.stringify(p.steps) === JSON.stringify(STEPS) && p.end.what === "end:done" && !p.bangs && !p.left.length && !p.solid && p.arcs, p);
+      check(`BR2 (${at}) a whole competent rescue by real touches: the ten steps in order, the ship safe at the quay, no bang, his engine roaring in the pull, nothing left once he drives off`, JSON.stringify(p.steps) === JSON.stringify(STEPS) && p.end.what === "end:done" && !p.bangs && !p.left.length && !p.solid && p.arcs && p.rev > 0.8, p);
       check(`BR2 (${at}) brisk: about two minutes (${p.total} s), no wait over 4 s (${p.wait} s, ${p.waitAt}), no pull over 5 s (${p.hold} s)`, p.total < 150 && p.wait <= 4 && p.hold <= 5, { total: p.total, wait: p.wait, waitAt: p.waitAt, hold: p.hold });
       check(`BR2 (${at}) the ship never comes within 5 m of the rocks, and is on water all the way home`, p.gap >= 5 && !p.sea, { gap: p.gap, dry: p.sea });
       check(`BR3 (${at}) every ring and hoop he must touch, as drawn, is whole on the screen and clear of every button, the strip and the dials, every step; zero text`, !p.bad.length && !p.text.length, { bad: p.bad, text: p.text });

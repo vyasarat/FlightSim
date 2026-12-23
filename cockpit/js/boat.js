@@ -497,7 +497,7 @@ function boatSound() {
   const air = boat.air > 0;
   // The outboard is the shared two-loop voice; the HULL SLAP is its own, because
   // it is the water and not the engine -- and it stops the moment he is airborne.
-  setEngine(n);
+  setEngine(Math.max(n, typeof breRev === "function" ? breRev() : 0));   // (v279: it roars in the rescue's pull, where he is held on the spot)
   if (air) engSurge(0.5);          // off a wave: a bend, not a simulation
   setTone("boatHull", "triangle", 70 + n * 60, !air && state.speed > 4 ? BT.slapGain * n : 0);
 }

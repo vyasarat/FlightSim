@@ -183,12 +183,14 @@ const MODES = [
 const OWN_TONE = {
   plane: "tone:dive", planeDemo: "tone:demo", heli: "engine:heli", heliRescueCall: "engine:heli", heliRescueLine: "engine:heli", planeTitan: "engine:prop", heliTitan: "engine:heli", planeTitanAttack: "engine:prop", heliTitanAttack: "engine:heli", car: "tone:carTyre", carSeat: "tone:carTyre",
   cybertruck: "tone:carTyre", corvette: "tone:cvRoar", police: "tone:policeSiren", track: "tone:trkRattle", race: "tone:raceCrowd",
-  monster: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", hero: "reentry", boat: "tone:boatHull", boatSeat: "tone:boatHull", boatRescueCall: "engine:boat", boatRescueLine: "engine:boat", boatRescueTow: "engine:boat",
+  monster: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", hero: "reentry", boat: "tone:boatHull", boatSeat: "tone:boatHull", boatRescueCall: "engine:boat",
   yacht: "tone:yachtHull", yachtSeat: "tone:yachtHull", rocket: "rocket", rover: "tone:rover", drone: "tone:rover", astro: "tone:fans",
   dad: "engine:jet", shuttlePad: "rocket", shuttleClimb: "rocket",
   shuttleBurn: "rocket", shuttleReentry: "reentry", shuttleGlide: "reentry", shuttleRoll: "reentry",
 };
 const NO_OWN_TONE = {
+  boatRescueLine: "held on the spot between two pulls: the engine at its floor, and it roars only while he pulls (boatrescue.js breRev; boat_rescue_checks BR2 hears it)",
+  boatRescueTow: "waiting at the drawbridge, still: the engine at its floor, no hull slap under 4 m/s (boat.js boatSound)",
   planeParked: "parked and still: the engine voice is at its floor (engines.js engUpdate: out 0.0002 under level 0.015) and nothing else of the plane sounds",
   london: "parked and still in the car: no tyres (car.js:1190 needs speed > 2), the engine at its floor",
   shuttleOrbit: "in orbit its engines are cut (the tank went at the edge of space): nothing of the shuttle sounds (shuttle.js shUpdate)",
@@ -258,6 +260,7 @@ const COUNTER_FILES = ["crane.js", "fireworksbarge.js", "launchsite.js", "monste
 const HUD7 = "HUD-7 (B3/B5): the bang branch never calls engUpdate -- the engine voice holds its pre-crash level through the bang (flight.js:405-460)";
 // (Q-16, fixed in v224: a tone owned per frame and not written this frame is swept to zero -- audio.js TONES_OWNED, carTyre; checked in engine_sound_checks "tone ownership")
 const DEAD_EJECT = "Q-15 (new): the eject button is offered (eject.js:29-31 updateEjectControl does not exclude it) but ejectStart refuses -- no TUNE.eject.families entry (tune.js:2215-2242; eject.js:110) -- a button that does nothing";
+const TOW_NO_BANG = "by design (v279): with a ship on the line a touch of anything is a bump and never a bang (boatrescue.js breSafe)";
 const TRACK_SOLID = "Q-20 (new): on the giant toy track vehSolid() says solid (vehicles.js:127, every car) but nothing there asks the registry -- car.js:865 hands the frame to trackUpdate first; the track's bangs are its own (a fall, track.js:975). REVIEW finding 18: the track is not a contract row";
 const REASSEMBLY_FRAME = "Q-17 (new): on the frame he is put back together his model is not drawn (in every vehicle the bang branch serves) -- the bang branch poses the model (flight.js:432, hidden while exploding) BEFORE it reassembles him (flight.js:437-458) and returns, so that frame is drawn without him: a one-frame blink";
 const EJECT_FRAME = "Q-19 (new): on the frame he bangs, the eject button is still drawn -- updateEjectControl (eject.js:24-31) runs at the top of update() (flight.js:371) before the bang that frame, and the bang branch does not call it again (the Q-6 family: B3)";
@@ -274,7 +277,7 @@ const KNOWN = {
   "corvette/bang:mid/button/ejectBtn": EJECT_FRAME,
   "police/bang:mid/button/ejectBtn": EJECT_FRAME,
   "london/bang:mid/button/ejectBtn": EJECT_FRAME,
-  "boat/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueCall/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueLine/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueTow/bang:mid/button/ejectBtn": EJECT_FRAME,
+  "boat/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueCall/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueLine/bang:mid/button/ejectBtn": EJECT_FRAME,
   "yacht/bang:mid/button/ejectBtn": EJECT_FRAME,
   "rocket/bang:mid/button/ejectBtn": EJECT_FRAME,
   "plane/bang:mid/tone/engine:prop": HUD7,
@@ -296,7 +299,7 @@ const KNOWN = {
   "corvette/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "police/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "london/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
-  "boat/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueCall/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueLine/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueTow/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
+  "boat/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueCall/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueLine/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "yacht/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "rocket/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "shuttleClimb/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
@@ -327,6 +330,7 @@ const KNOWN = {
   "shuttleGlide/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235 the way home: the same blink)
   "shuttleRoll/bang:mid/model/his model hidden": REASSEMBLY_FRAME,    // (v235 the way home: the same blink)
   "track/bang/ran/no bang": TRACK_SOLID,
+  "boatRescueTow/bang/ran/no bang": TOW_NO_BANG,
   "monster/eject/ran/ejectStart returned false": DEAD_EJECT,
   "yacht/eject/ran/ejectStart returned false": DEAD_EJECT,
   "yachtSeat/eject/ran/ejectStart returned false": DEAD_EJECT,
@@ -334,7 +338,7 @@ const KNOWN = {
 // the cells the game does not offer, by name (portrait / landscape): an exit hidden or newly offered moves it
 const NA_PIN = {
   portrait: [
-    "astro/bang", "astro/eject", "astro/globe", "astro/own", "astro/race", "boat/globe", "boat/own", "boat/race", "boatRescueCall/globe", "boatRescueCall/own", "boatRescueCall/race", "boatRescueLine/globe", "boatRescueLine/own", "boatRescueLine/race", "boatRescueTow/globe", "boatRescueTow/own", "boatRescueTow/race",
+    "astro/bang", "astro/eject", "astro/globe", "astro/own", "astro/race", "boat/globe", "boat/own", "boat/race", "boatRescueCall/globe", "boatRescueCall/own", "boatRescueCall/race", "boatRescueLine/own", "boatRescueLine/race", "boatRescueTow/own", "boatRescueTow/race",
     "car/globe", "car/own", "corvette/globe", "corvette/own", "crane/bang", "crane/eject", "crane/globe", "crane/own",
     "crane/race", "cybertruck/globe", "cybertruck/own", "dad/bang", "dad/eject", "dad/globe", "dad/picker", "dad/race",
     "drone/bang", "drone/globe", "drone/own", "drone/race", "hero/bang", "hero/eject", "hero/globe", "hero/own", "hero/race", "heli/globe", "heli/own", "heli/race", "heliRescueCall/globe", "heliRescueCall/own", "heliRescueCall/race", "heliRescueLine/globe", "heliRescueLine/own", "heliRescueLine/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
@@ -849,7 +853,7 @@ async function install(cfg) {
     hero() { L.api.setVehicle("hero"); L.api.spawnAt(0, 0); closeScreens(); step(10); finger(60 * 5); },
     boat() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
     // (v279) the ship's rescue: calling; at its sixth step, the line on and the ship half off; and in tow at the open bridge
-    boatRescueCall() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); st.x = BRQ.site.x + bre.a.x * 420; st.z = BRQ.site.z + bre.a.z * 420; step(10); rsqForce("ship"); step(60); },
+    boatRescueCall() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); st.x = BRQ.site.x + bre.a.x * 420; st.z = BRQ.site.z + bre.a.z * 420; step(10); finger(60 * 4); rsqForce("ship"); finger(20); },
     boatRescueLine() {
       SETUP.boatRescueCall(); const m = rsq.m; if (!m) return;
       rsqJoin(m); mkStageTo(m, m.k, 6); Object.assign(m.s, { thrown: true, tied: true, fly: 1, turn: 1, snap: true, pull: 0.5 }); breShipAt(m); const p = breStation(m); st.x = p.x; st.z = p.z; st.heading = p.h; rsqGlide(m, p, 0.2, () => { m.on = true; }); step(80);

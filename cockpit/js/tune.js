@@ -3072,7 +3072,7 @@ const TUNE = {
       rocks: { r: 27, list: [[0, 0, 13, 15], [14, 9, 9, 9], [-13, 8, 8, 8], [5, -15, 10, 11], [-11, -12, 7, 6], [19, -7, 6, 5]] },   // [x, z, r, h] m
       ship: { len: 34, beam: 9, turn: 55 },                          // m, and how far (deg) it lies off the way out
       drift: { m: 16, t: 22, gap: 11 },                              // it drifts `m` in, slower and slower (e-fold t s), and lies still `gap` m off the rocks
-      lead: 17, side: -75, stern: 5.4, mark: 26, pullM: 26, stop: 60,   // m: his boat off its bow (turned `side` deg); his stern; the float he points at; the pull; the last hoop short of it
+      lead: 17, side: -75, stern: 5.4, mark: 26, pullM: 26, rev: 0.95, stop: 60,   // m: his boat off its bow (turned `side` deg); his stern; the float he points at; the pull; the last hoop short of it
       rope: { len: 24, least: 17, r: 0.13, n: 12, arc: 7 }, throwT: 0.9, slide: 1.2, lost: 90,
       nodes: [[1300, -6540], [1300, -6960], [1300, -7190], [1540, -6560], [1440, -7400]],   // the ways round: the mouth, the bridge, the breakwater's gap
       wide: 11, leg: { out: 180, tow: 102 }, hoopY: 7, got: 20,
