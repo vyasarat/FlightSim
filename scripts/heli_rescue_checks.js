@@ -100,7 +100,7 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
       const H = __HR, S = __lp.state; H.start(i % 3); rsqForce("climber"); if (i === 0) H.act({ react: 0.1 }); const got = H.to(key); if (key === "up") { rsq.m.s.lift = 0.5; H.step(2); }
       // the bang as the game makes it (collision.js resolveSolidWalls): in pieces, the fireball, put back above where it was
       shatterAround(S.x, S.y, S.z); triggerExplosion(S.x, S.y, S.z, 0.5); S.exploding = true; S.explodeTimer = TUNE.reassembleDelay; safePos.x = S.x + 30; safePos.z = S.z; safePos.y = S.y + 40;
-      let bang = false;   // (the rescue itself took it as a bang) let safe = true, n = 0, held = 0; while (S.exploding && n < 900) { H.step(1); n++; const c = hr.cl, m = rsq.m; if (!m) { safe = false; break; } bang = bang || m.bang; if (c.visible && Math.abs(c.position.y - m.site.top) > 1.2) safe = false; }
+      let bang = false;   /* (the rescue itself took it as a bang) */ let safe = true, n = 0, held = 0; while (S.exploding && n < 900) { H.step(1); n++; const c = hr.cl, m = rsq.m; if (!m) { safe = false; break; } bang = bang || m.bang; if (c.visible && Math.abs(c.position.y - m.site.top) > 1.2) safe = false; }
       H.play({ react: 0.5, max: 200 }); return { key, got, bang, safe, back: !S.exploding, end: rsq.log.slice(-1)[0].what, bangs: H.bangs };
     }), STEPS);
     tick(); console.log(`HR6 ${at} ` + JSON.stringify(b));
