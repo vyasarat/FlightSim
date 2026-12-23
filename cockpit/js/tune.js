@@ -24,6 +24,7 @@ const TUNE = {
   chunkSize: 320,
   chunkSegments: 24,
   chunkRadius: 5,
+  chunkBoot: 3,                  // (v277, boot.js) how many of the first ground's chunks are built in one piece as the game opens
 
   fogNear: 950,                  // art sprint: the city 1.2 km off reads through it
   fogFar: 1560,                  // the terrain edge is >= 1600 m out (chunkRadius 5 x 320)
@@ -521,6 +522,7 @@ const TUNE = {
 
   // ---- The city streets (js/streets.js): both block cities, driveable.
   city: {
+    boot: { blocks: 12, nodes: 12, kerbs: 6 },   // (v277, boot.js) how much of a city's streets is laid in one piece as the game opens
     hashCell: 64,                // the street lookup's bucket
     wideHalf: 10,                // a street this half-wide has two lanes and parking
     laneWide: 3.75, laneNarrow: 3.5,   // lane centres from the centreline: wide / narrow street
@@ -3540,7 +3542,7 @@ const TUNE = {
     // colours, all from the palette: snow, rock, the pines (grassMid, darkened)
     rockSlope: 1.9,              // rise over run past which the snow cannot hold: rock
     pineBelow: 190,              // pines only this far above the floor
-    pineCell: 26, pineChance: 0.55, pineMax: 6000, pineSegs: 10,
+    pineBoot: 12, pineCell: 26, pineChance: 0.55, pineMax: 6000, pineSegs: 10,
     pineShade: 0.42,             // grassMid times this: the film's dark blue-green
     // the bunker: a squat concrete block in the bowl, its vent hatch tilted up on top.
     // `vent` is the hatch's centre over the block, in the block's own frame.
@@ -3697,7 +3699,9 @@ const TUNE = {
   // further than slopPx between down and up was a scroll, not a choice (the early script, which runs before this file
   // has loaded, carries the same number until it has); answerMs is the most a tap may wait for the card to react
   // (picker_tap_checks: pointerdown to the card's change on the screen)
-  pickerTap: { slopPx: 12, answerMs: 100 },
+  // (v277) taskMs: the longest the page may be busy in one go between the picker's first paint and the game taking a tap
+  // (picker_tap_checks PT5, at an iPad-like CPU)
+  pickerTap: { slopPx: 12, answerMs: 100, taskMs: 100 },
 
   vehicles: {
     prop:             { cruiseSpeed: 60, turnRateDeg: 18, pitchLimitDeg: 30, bankLimitDeg: 45, accel: 16, capped: true, size: 1.0, hasGear: true },
@@ -3734,6 +3738,8 @@ const TUNE = {
     cart: { halfW: 1.15, halfH: 1.1, halfL: 4.9, zOff: -3.4 },
   },
   race: {
+    // (v277, boot.js) how much of a venue is built in one piece as the game opens: samples laid, samples decked, rows of snow, meshes cut and boxed
+    boot: { lay: 120, deck: 80, snowRows: 3, cull: 60 },
     site: { x: 1050, z: -3150, heading: 180 },   // (surveyed: flat to 4 m, 500 m off the motorway, nothing near) the start line's middle; heading as the game's (forward = -sin, -cos): the main straight (v173: raced south, along +z; it ran north)
     width: 26, kerbW: 1.8, kerbStep: 4, wallH: 1.1,
     lift: 0.25, smooth: 40,            // the deck this far over the ground under it, its height smoothed over this many metres
@@ -4307,7 +4313,7 @@ const TUNE = {
       airport: { x: 170, z0: 13700, r: 150, to: [-114, 14356], halfW: 7, ease: 40 },
       startS: 40,                                     // a car started in London stands this far along it, bound for the city
       embank: 0.6,                                    // the river's edge holds him this far above the water line, as a rail would
-      pave: { step: 8, cols: 2, over: 0.5, under: 0.05 },   // the tarmac under every street: m along, columns across, past the kerb, under the city's
+      pave: { step: 8, cols: 2, over: 0.5, under: 0.05, boot: 12 },   // the tarmac under every street: m along, columns across, past the kerb, under the city's
     },
   },
 

@@ -32,18 +32,29 @@ const cities = {};
 // The height of the ground as the chunks DRAW it: the same lattice and the same
 // diagonal as buildChunk's PlaneGeometry (scene.js), so a street laid on it
 // follows every facet instead of cutting under the convex ones.
+// (v277) While the world is being built the lattice's heights are remembered: every kerb, stripe and paving stone of
+// three cities asks for the same few thousand, over and over. Only from when the ground is final (streets.js: after the
+// motorway has cut its tunnel) to when the game starts (main.js), so it can never answer for ground that has changed.
+let terLatticeMemo = null;
+function terLattice(x, z) {
+  if (!terLatticeMemo) return terrainEff(x, z);
+  const k = Math.round(x * 4) * 4194304 + Math.round(z * 4);
+  let h = terLatticeMemo.get(k);
+  if (h === undefined) terLatticeMemo.set(k, h = terrainEff(x, z));
+  return h;
+}
 function terrainMeshY(x, z) {
   const cs = TUNE.chunkSize, step = cs / TUNE.chunkSegments;
   const gx = (x + cs / 2) / step, gz = (z + cs / 2) / step;
   const ix = Math.floor(gx), iz = Math.floor(gz);
   const fx = gx - ix, fz = gz - iz;
   const X0 = ix * step - cs / 2, Z0 = iz * step - cs / 2;
-  const hb = terrainEff(X0, Z0 + step), hd = terrainEff(X0 + step, Z0);
+  const hb = terLattice(X0, Z0 + step), hd = terLattice(X0 + step, Z0);
   if (fx + fz <= 1) {
-    const ha = terrainEff(X0, Z0);
+    const ha = terLattice(X0, Z0);
     return ha + (hd - ha) * fx + (hb - ha) * fz;
   }
-  const hc = terrainEff(X0 + step, Z0 + step);
+  const hc = terLattice(X0 + step, Z0 + step);
   return hc + (hb - hc) * (1 - fx) + (hd - hc) * (1 - fz);
 }
 

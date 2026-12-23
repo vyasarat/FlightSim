@@ -746,7 +746,8 @@ const chunkQueue = [];
 const CHUNKS_PER_FRAME = 2;
 let chunkNeed = new Set();
 
-function updateChunks(px, pz, buildAllNow) {
+// (v277) `later`: only say what is needed; chunksPieces builds it (the first ground, as the game opens: main.js)
+function updateChunks(px, pz, buildAllNow, later) {
   const cs = TUNE.chunkSize;
   const ccx = Math.round(px / cs), ccz = Math.round(pz / cs);
   if (ccx !== lastCellX || ccz !== lastCellZ) {
@@ -771,7 +772,10 @@ function updateChunks(px, pz, buildAllNow) {
       }
     }
   }
-  let budget = buildAllNow ? Infinity : CHUNKS_PER_FRAME;
+  if (later) return;
+  chunkDrain(buildAllNow ? Infinity : CHUNKS_PER_FRAME);
+}
+function chunkDrain(budget) {
   while (chunkQueue.length && budget-- > 0) {
     const q = chunkQueue.shift();
     if (chunks.has(q.k) || !chunkNeed.has(q.k)) continue;
@@ -779,6 +783,10 @@ function updateChunks(px, pz, buildAllNow) {
     chunks.set(q.k, m);
     scene.add(m);
   }
+}
+function* chunksPieces(px, pz) {
+  updateChunks(px, pz, true, true);
+  while (chunkQueue.length) { chunkDrain(TUNE.chunkBoot); yield; }
 }
 
 // ---------------------------------------------------------------------------

@@ -205,7 +205,7 @@ const hwyBores = [];              // one entry per run of tunnel samples
 const hwyBoreIndex = new Map();   // cell -> the bore samples that could reach it
 
 function hwyBoreCell(x, z) {
-  return Math.floor(x / HW.clearCell) + "," + Math.floor(z / HW.clearCell);
+  return Math.floor(x / HW.clearCell) * 65536 + Math.floor(z / HW.clearCell);   // (v277: a number, as hwyCell)
 }
 
 function hwyIndexBores() {
@@ -217,7 +217,7 @@ function hwyIndexBores() {
       const cx = Math.floor(p.x / HW.clearCell), cz = Math.floor(p.z / HW.clearCell);
       for (let dx = -span; dx <= span; dx++) {
         for (let dz = -span; dz <= span; dz++) {
-          const k = (cx + dx) + "," + (cz + dz);
+          const k = (cx + dx) * 65536 + cz + dz;
           let list = hwyBoreIndex.get(k);
           if (!list) hwyBoreIndex.set(k, list = []);
           list.push(p);
@@ -271,47 +271,38 @@ const hwyCorridorNodes = [];
 const hwyCorridorIndex = new Map();
 
 function hwyClaimCorridor(pts) {
-  for (const p of pts) hwyCorridorNodes.push({ x: p.x, z: p.z });
+  for (const p of pts) hwyCorridorNodes.push({ x: p.x, z: p.z, ix: false });
 }
 
-const hwyCell = (x, z) => Math.floor(x / HW.clearCell) + "," + Math.floor(z / HW.clearCell);
+// (v277) one number per cell, not a string: the index and its questions are most of what the roads cost at load
+const hwyCell = (x, z) => Math.floor(x / HW.clearCell) * 65536 + Math.floor(z / HW.clearCell);
 
-function hwyIndexCorridor() {
-  hwyCorridorIndex.clear();
-  // Reach far enough that a query anywhere in a cell finds every node that
-  // could be inside the widest margin anyone asks for.
-  const reach = HW.clearHalf + HW.clearMaxExtra + HW.clearCell;
-  const span = Math.ceil(reach / HW.clearCell);
-  for (const n of hwyCorridorNodes) {
-    const cx = Math.floor(n.x / HW.clearCell), cz = Math.floor(n.z / HW.clearCell);
-    for (let dx = -span; dx <= span; dx++) {
-      for (let dz = -span; dz <= span; dz++) {
-        const k = (cx + dx) + "," + (cz + dz);
-        let list = hwyCorridorIndex.get(k);
-        if (!list) hwyCorridorIndex.set(k, list = []);
-        list.push(n);
-      }
-    }
+// Reach far enough that a query anywhere in a cell finds every node that
+// could be inside the widest margin anyone asks for.
+function hwyIndexNode(n) {
+  n.ix = true;
+  const span = Math.ceil((HW.clearHalf + HW.clearMaxExtra + HW.clearCell) / HW.clearCell);
+  const cx = Math.floor(n.x / HW.clearCell), cz = Math.floor(n.z / HW.clearCell);
+  for (let dx = -span; dx <= span; dx++) for (let dz = -span; dz <= span; dz++) {
+    const k = (cx + dx) * 65536 + cz + dz;
+    let list = hwyCorridorIndex.get(k);
+    if (!list) hwyCorridorIndex.set(k, list = []);
+    list.push(n);
   }
+}
+
+// Everything claimed and not indexed yet. (v277) It used to clear the index and lay every node again, at every road,
+// harbour, track and race venue: the same index, built ten times over as the game opened.
+let hwyIndexed = 0;   // hwyCorridorNodes before this one are all in the index
+function hwyIndexCorridor() {
+  for (; hwyIndexed < hwyCorridorNodes.length; hwyIndexed++) if (!hwyCorridorNodes[hwyIndexed].ix) hwyIndexNode(hwyCorridorNodes[hwyIndexed]);
 }
 
 // (v198) Claim and index a road laid after the index was built (London's links) -- these points
 // only: indexing everything again would also index what others claimed since and never indexed,
 // and move the streamed scenery (and the random stream it draws) a world away.
 function hwyIndexAdd(pts) {
-  const reach = HW.clearHalf + HW.clearMaxExtra + HW.clearCell;
-  const span = Math.ceil(reach / HW.clearCell);
-  for (const p of pts) {
-    const n = { x: p.x, z: p.z };
-    hwyCorridorNodes.push(n);
-    const cx = Math.floor(n.x / HW.clearCell), cz = Math.floor(n.z / HW.clearCell);
-    for (let dx = -span; dx <= span; dx++) for (let dz = -span; dz <= span; dz++) {
-      const k = (cx + dx) + "," + (cz + dz);
-      let list = hwyCorridorIndex.get(k);
-      if (!list) hwyCorridorIndex.set(k, list = []);
-      list.push(n);
-    }
-  }
+  for (const p of pts) { const n = { x: p.x, z: p.z, ix: false }; hwyCorridorNodes.push(n); hwyIndexNode(n); }
 }
 
 // Metres from here to the nearest piece of road, or Infinity if nothing is near.

@@ -283,12 +283,27 @@ function lpRestoreChoice() {
   el.screenDest.classList.add("hiddenS");
   el.screenMission.classList.add("hiddenS");   // (v238, A2) never the mission screen on a relaunch, known key or not
 }
-lpRestoreChoice();
-updateChunks(state.x, state.z, true);
-updateScenery(state.x, state.z, true);
-for (const c of clouds) respawnCloud(c, state.x, state.z, 0, -1, false);
-grabWakeLock();
+// (v277) THE GAME'S LAST PIECES (boot.js): his last choice, the ground and the scenery round it, a few milliseconds at a
+// time -- then `window.__lp`, the first frame and the tap that has been waiting. Nothing asks for the game before this
+// is over: `window.__lp.state` is how everyone, the harness too, knows it stands.
+bootBuild(function* () {
+  lpRestoreChoice();
+  yield;
+  yield* chunksPieces(state.x, state.z);
+  updateScenery(state.x, state.z, true);
+  for (const c of clouds) respawnCloud(c, state.x, state.z, 0, -1, false);
+  terLatticeMemo = null;       // (city.js: from here on the ground is asked, never remembered)
+  yield;
+  grabWakeLock();
+  lpExpose();
+  last = performance.now();
+  requestAnimationFrame(frame);
+  // (v270) the game can take a tap now: a vehicle he chose while it loaded (its card spinning) starts here, as if tapped
+  // now; from here on the cards are input.js's (index.html THE EARLY TAP)
+  if (window.__lpTap) { try { window.__lpTap.flush(); } catch (err) { console.error("early tap", err); } }
+});
 
+function lpExpose() {
 window.__lp = {
   toyWorld, TW, twRelease, twWashStart, twWashCan, twWelcome, twHorn, updateToyWorld,
   TUNE, state, flags, update, terrainEff, shapedTerrain, apronVehiclesTo, ringsGroupVisible: () => ringsGroup.visible, flattenMask, AIRPORTS, ROUTE_LANDMARKS, wrapPi,
@@ -419,8 +434,9 @@ window.__lp = {
     }
   }
 };
+}
 
-let last = performance.now();
+let last = 0;
 function frame(now) {
   let dt = (now - last) / 1000;
   last = now;
@@ -446,10 +462,6 @@ function frame(now) {
     if (!Number.isFinite(state.x) || !Number.isFinite(state.y) || !Number.isFinite(state.z)) spawnAtAirport(state.originIdx);   // (v214) paired
   }
 }
-requestAnimationFrame(frame);
-// (v270) the game can take a tap now: a vehicle he chose while it loaded (its card spinning) starts here, as if tapped
-// now; from here on the cards are input.js's (index.html THE EARLY TAP)
-if (window.__lpTap) { try { window.__lpTap.flush(); } catch (err) { console.error("early tap", err); } }
 // (v246) ART.md step 1: `?bench=1` alone loads the parent's measuring page (bench.js, which loads its own vendored
 // post-processing when it needs it), so the game never parses either
 if (/[?&]bench=1(&|$)/.test(location.search)) {

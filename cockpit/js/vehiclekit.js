@@ -51,9 +51,10 @@ const VK_ART_STRENGTH = 0.4;
 // these numbers and everything does.
 const VK_V125_DRAWS = { hwyTraffic: 176, stTraffic: 268, stParked: 36, policeCar: 168 };
 let vkSeed = 0x6b1d2f37;
+function vkRand() { vkSeed = (vkSeed * 1664525 + 1013904223) >>> 0; return vkSeed / 4294967296; }
 function vkQuiet(draws, fn) {
   const R = Math.random;
-  Math.random = () => { vkSeed = (vkSeed * 1664525 + 1013904223) >>> 0; return vkSeed / 4294967296; };
+  Math.random = vkRand;
   try { return fn(); } finally {
     Math.random = R;
     for (let i = 0; i < draws; i++) R();
