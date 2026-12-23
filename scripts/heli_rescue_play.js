@@ -46,7 +46,7 @@ function heliRescueInstall() {
         if (Math.hypot((x0 + x1) / 2 - t.x, (y0 + y1) / 2 - t.y) > 60) bad.push([H.row(), "hoop not in its ring", Math.round((x0 + x1) / 2 - t.x), Math.round((y0 + y1) / 2 - t.y)]);
       }
       // the real place, and the way the arrow points (its own tip, on the glass)
-      const p = w && w.key === H.row() ? w.pts[w.i] : H.row() === "land" ? m.site.pad : hrStation(m), e = new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(camera.matrixWorldInverse), A = rsqLd.arrow, on = !!A && A.visible;
+      const p = w && w.key === H.row() ? w.pts[w.i] : H.row() === "land" ? m.site.pad : m.def.station(m), e = new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(camera.matrixWorldInverse), A = rsqLd.arrow, on = !!A && A.visible;
       const far = e.z > 0 || Math.abs(e.x / e.z) > Math.tan(camera.fov * DEG / 2) * camera.aspect; if (far && !on) bad.push([H.row(), "no arrow", Math.round(e.x), Math.round(e.z)]);
       if (far && on) { A.updateMatrixWorld(); const tip = v.set(1, 0, 0).applyMatrix4(A.matrixWorld).project(camera).x, c = new THREE.Vector3().setFromMatrixPosition(A.matrixWorld).project(camera).x; if (Math.abs(e.x) > 60 && Math.sign(tip - c) !== Math.sign(e.x)) bad.push([H.row(), "arrow the wrong way", Math.round(e.x), +(tip - c).toFixed(3)]); }
       return bad;

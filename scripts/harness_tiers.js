@@ -35,7 +35,7 @@ const NIGHTLY_ONLY = {
 
 // Modules that run a FAST TIER: what that tier keeps (each skipped group is named, with why, at its fastSkip() call).
 const FAST_SPLIT = {
-  truck_rescue_checks: "the monster truck's bus rescue whole in landscape (TR1-TR12), and in portrait the whole play by real touches, its times, every ring on the screen and clear of the buttons, the seat and the wild finger",
+  truck_rescue_checks: "the monster truck's bus rescue whole in landscape (TR1-TR13), and in portrait the whole play by real touches, its times, every ring on the screen and clear of the buttons, the seat and the wild finger",
   heli_rescue_checks: "the helicopter's rescue whole in landscape (HR1-HR10), and in portrait the whole play by real touches, its times, every ring on the screen and clear of the buttons, the seat and the wild finger",
   bench_checks: "the game with no param (nothing of the bench), the quick run of every setting to the result screen, each really applied, the bars and their words -- without the second whole quick run under ?look=new (BN7, twelve minutes: the hook it uses is dusk_checks DK4's per change)",
   perf_game_checks: "the Falcon Heavy's and the shuttle's drops with the wins on and off, the helicopter's pick grids, the Mars drone's touch -- the rocket's, the starship's and the rival's drops nightly",

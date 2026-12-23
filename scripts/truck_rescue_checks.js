@@ -14,6 +14,7 @@
 //   TR10 the mud never holds him: from anywhere in it, any way he points, he is out in a few seconds
 //   TR11 never called away from his own games: the arena, a crush, a count; a call goes quiet if he makes for the arena
 //   TR12 from the seat, and the seat given back; a wild finger for two minutes never bangs or sticks it
+//   TR13 the ring and the hoop he must tap, as drawn: whole and clear of every control whichever way he looks, chase and seat
 const { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js");
 const { truckRescueInstall } = require("./truck_rescue_play.js");
@@ -61,6 +62,7 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
           idle = rd || S.touching || last || m.call ? 0 : idle + 1 / 60; if (idle > o.wait) { o.wait = idle; o.waitAt = key; }
           if (n % 10 === 0 && !last) { const q = new THREE.Vector3(S.x, S.y + 5, S.z).project(camera); if (!(q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1) || !vehicleModel.visible) o.hid++; }
           if (rd && n % 6 === 0) { const B = boxes(); for (const t of rd) { const r = Math.min(48, mkTR(t)); if (t.x - r < 0 || t.y - r < 0 || t.x + r > innerWidth || t.y + r > innerHeight) o.bad.push([key, "off", Math.round(t.x), Math.round(t.y)]); for (const b of B) { const d = Math.hypot(Math.max(b.x0 - t.x, 0, t.x - b.x1), Math.max(b.y0 - t.y, 0, t.y - b.y1)); if (d < r) o.bad.push([key, b.id, Math.round(d)]); } } }
+          if (rd && !S.touching && n % 3 === 0) o.bad.push(...H.clear());
           if (n % 30 === 0) { const s = [...document.querySelectorAll("#mkStrip, #mkLayer, #mkGhost")].map(e => e.textContent.trim()).join(""); if (s) o.text.push(s.slice(0, 40)); }
         };
         H.play({ react: 1.3 }); H.onFrame = null;
@@ -70,7 +72,7 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
       }, land ? 0 : 1);
       check(`TR2 (${at}) a whole competent rescue by real touches: the ten steps in order, the bus at its stop, no bang, nothing left once he drives off and the bus back in its mud`, JSON.stringify(p.steps) === JSON.stringify(STEPS) && p.done === 1 && p.end.what === "end:done" && p.st === "stop" && !p.bangs && !p.left.length && !p.solid && p.back === "mud", p);
       check(`TR2 (${at}) brisk: about two minutes at the most (${p.total} s), no wait over 4 s (${p.wait} s, ${p.waitAt}), no pull over 5 s (${p.hold} s)`, p.total > 80 && p.total < 150 && p.wait <= 4 && p.hold <= 5, { total: p.total, wait: p.wait, waitAt: p.waitAt, hold: p.hold });
-      check(`TR3 (${at}) every ring he must touch is on the screen and clear of every button, every step; his truck always in the picture; zero text`, !p.bad.length && !p.text.length && !p.hid, { bad: p.bad, text: p.text, hid: p.hid });
+      check(`TR3 (${at}) every ring and hoop he must touch, as drawn, is whole on the screen and clear of every button, the strip and the dials, every step; his truck always in the picture; zero text`, !p.bad.length && !p.text.length && !p.hid, { bad: p.bad, text: p.text, hid: p.hid });
     }
     if (want(4)) {
       const h = await ev("TR4", (i) => { const H = __HR, S = __lp.state; H.start(i); rsqForce("bus"); H.act({ react: 0.5 }); const t0 = S.gameT; let worst = 0, last = "", since = S.gameT; while (rsq.m && S.gameT - t0 < 1500) { H.step(1); const k = H.row() + (rsq.m && rsq.m.way ? rsq.m.way.i : "") + (rsq.m ? rsq.m.s.mats[0].in : ""); if (k !== last) { last = k; since = S.gameT; } worst = Math.max(worst, S.gameT - since); } return { t: Math.round(S.gameT - t0), worst: Math.round(worst), end: rsq.log.slice(-1)[0], bangs: H.bangs }; }, land ? 1 : 0);
@@ -147,6 +149,22 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
         const see = (n) => { const draw = () => { renderer.render(scene, camera); return renderer.info.render.calls; }, a = draw(), V = own(); V.forEach(q => { q.visible = false; }); const b = draw(); V.forEach(q => { q.visible = true; }); out[n] = { all: a, ours: a - b }; };
         H.step(120); see("call"); H.act({}); H.to("line"); see("station"); H.to("pull"); see("pull"); H.to("tow"); H.step(60); see("tow"); H.to("honk"); see("road"); H.act({}); H.play({}, m => m.k.phase === "pay" && m.k.payT > 5); see("home"); return out; });
       check(`TR3 (${at}) the rescue's own things are few draws (under 45) in every picture of it`, Object.values(d).every(q => q.ours < 45 && q.all > 0), d);
+    }
+    if (want(13)) {
+      const c = await ev("TR13", () => { const H = __HR, S = __lp.state, out = [];
+        for (let i = 0; i < bzr.sites.length; i++) for (const chase of [true, false]) for (const turn of [0, 90, 180, 270]) {
+          H.start(i, undefined, undefined, chase); if (!rsqForce("bus")) { out.push({ i, chase, turn, bad: ["no call"] }); continue; }
+          const bad = [], face = (p) => { S.heading = Math.atan2(-(p.x - S.x), -(p.z - S.z)) + turn * Math.PI / 180; S.speed = 0; bzr.auto = null; monSnapCamera(); }, look = (n) => { for (let q = 0; q < n; q++) { H.step(1); if (q > 1) bad.push(...H.clear()); } }; let seen = 0;
+          face(rsq.m.site); look(60); if (H.ready()) seen++;
+          for (const key of ["go", "back", "tow"]) {   // every hoop of both ways, and the box, met from that side
+            if (key === "tow") { rsqJoin(rsq.m); mkStageTo(rsq.m, rsq.m.k, 7); H.step(2); }
+            const m = rsq.m; if (!m) break;
+            if (key === "back") { face(bzStation(m)); look(40); if (H.ready()) seen++; continue; }
+            for (let g = 0; rsq.m === m && H.row() === key && m.way && g < 12; g++) { const p = m.way.pts[m.way.i]; if (!p) { H.step(1); continue; } face(p); look(40); if (H.ready()) seen++; bzPut(p.x, 0, p.z, S.heading); if (key === "go" && p.last) { H.step(40); break; } H.step(8); }
+          }
+          out.push({ i, chase, turn, seen, n: bad.length, bad: [...new Set(bad.map(q => q.join(" ")))].slice(0, 6) }); rsqEnd("left");
+        } return out; });
+      check(`TR13 (${at}) looking toward it, side on or away, in the chase and from the seat, at each place: at the call, every hoop of both ways and the box, the ring and the hoop as drawn are whole and clear of every control, and one moved from its place points the way`, c.every(q => q.seen > 5 && !q.bad.length), c.filter(q => !(q.seen > 5 && !q.bad.length)));
     }
     const nan = await page.evaluate(() => [...new Set(__nanBlips)].slice(0, 4));
     check(`TR (${at}) no page error, no sound asked for with a broken number`, !(errors || []).length && !nan.length, { errors: (errors || []).slice(0, 4), nan });
