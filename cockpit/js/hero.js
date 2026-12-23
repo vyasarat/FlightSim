@@ -119,6 +119,12 @@ function heClearTo(ax, ay, az, bx, by, bz, r) {
   }
   return 1;
 }
+// nothing behind him on this perch, where the camera looks from (asked once, when first wanted)
+function heOpen(p) {
+  const C = HE.cam;
+  if (p.open === undefined) p.open = !!p.street || heClearTo(p.x, p.y + 0.6, p.z, p.x - p.nx * C.back, p.y + 0.6 + C.up, p.z - p.nz * C.back, C.clear) >= 1;
+  return p.open;
+}
 // where he can stand: the edges of every flat top with nothing standing on it there -- roofs, and the ledges of the
 // stepped towers -- facing out over the street; and the corners of the pavements
 function hePerchBuild(g) {
@@ -133,13 +139,15 @@ function hePerchBuild(g) {
       g.perches.push({ x, y: y + H, z, nx, nz });
     }
   }
+  // (a block runs from street middle to street middle, streets.js: the kerb is half a street in, his feet a step past it)
+  const kx = CITY_DATA.ny.avenueW / 2 + P.kerb, kz = CITY_DATA.ny.streetW / 2 + P.kerb;
   for (const r of CITY_DATA.ny.blocks) {
-    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const x = (sx > 0 ? r[2] : r[0]) - sx * 1.5, z = (sz > 0 ? r[3] : r[1]) - sz * 1.5;
+    const x0 = r[0] + kx, x1 = r[2] - kx, z0 = r[1] + kz, z1 = r[3] - kz, xm = (x0 + x1) / 2;
+    for (const [x, z, nx, nz] of [[x0, z0, -1, 0], [x0, z1, -1, 0], [x1, z0, 1, 0], [x1, z1, 1, 0], [xm, z0, 0, -1], [xm, z1, 0, 1]]) {
       if (x < B[0] + E || x > B[2] - E || z < B[1] + E || z > B[3] - E) continue;
       const y = terrainMeshY(x, z) + CITY.sidewalkLift;
-      if (terrainEff(x, z) < seaLevelAt(x, z) + 1 || heBlocked(x, y + H, z, 1.2)) continue;
-      g.walks.push({ x, y: y + H, z, nx: sx * 0.7071, nz: sz * 0.7071, street: true });
+      if (terrainEff(x, z) < seaLevelAt(x, z) + 1 || heBlocked(x, y + H, z, 1)) continue;
+      g.walks.push({ x, y: y + H, z, nx, nz, street: true });
     }
   }
 }
@@ -211,7 +219,9 @@ function hePlan(from, free) {
   const base = g + (he.dnK > 0 ? lerp(W.mid, W.low, he.dnK) : lerp(W.mid, W.high, he.upK));
   let best = null, bc = Infinity;
   for (const lift of P.lifts) for (const a of P.turns) for (const sg of a === 0 || a === 180 ? [1] : [1, -1]) {
-    const d = a * DEG * sg, cost0 = Math.abs(d) * P.turnCost + lift * P.liftCost;
+    const d = a * DEG * sg;
+    let cost0 = Math.abs(d) * P.turnCost + lift * P.liftCost;
+    if (he.side && !free && wrapPi(he.want + d - S0.psi) * he.side < -0.1) cost0 += P.wrong;   // round the other side of him from where he points: only if it must be
     if (cost0 >= bc) continue;
     const S = heCopy(S0);
     S.psiT = he.want + d; S.yb = heLow(S0, base + lift); S.out = he.upK; S.held = he.held;
@@ -240,7 +250,7 @@ function heInward(sg) {
 // ---- the finger ----------------------------------------------------------------
 function heFinger(dt) {
   const F = HE.finger;
-  he.held = !!state.touching && !menuOpen();
+  he.held = !!state.touching && !menuOpen(); he.side = 0;
   let nx = 0, ny = 0;
   if (he.held) {
     if (state.touchIsPoint) { nx = state.touchNX; ny = state.touchNY; } else { nx = state.ctrlBank; ny = state.ctrlPitch; }
@@ -254,7 +264,8 @@ function heFinger(dt) {
   if (Math.abs(nx) < F.deadX) { if (!he.wasHeld) he.want = he.psi; he.want += wrapPi(he.psi - he.want) * Math.min(1, F.wantEase * dt); heInward(0); return; }
   const half = Math.atan(Math.tan(camera.fov * DEG / 2) * camera.aspect);
   he.want = yaw - Math.atan(nx * Math.tan(Math.max(half, 45 * DEG))) * F.gain;
-  heInward(nx > 0 ? -1 : 1);
+  he.side = nx > 0 ? -1 : 1;
+  heInward(he.side);
 }
 
 // ---- a leg: a smooth line through the air to a place (a perch, a pavement), tried before it is flown ---------------
@@ -282,7 +293,7 @@ function heLegTo(list, R) {
     if (d > R || d < 9 || dy > P.up || dy < -P.down) continue;
     if (p === he.perch) continue;
     const ahead = (dx * hx + dz * hz) / d;
-    near.push({ p, d, c: Math.abs(d - 55) * 0.6 + (1 - ahead) * 45 + Math.max(0, dy - 25) * 0.8 });
+    near.push({ p, d, c: Math.abs(d - 55) * 0.6 + (1 - ahead) * 45 + Math.max(0, dy - 25) * 0.8 + (heOpen(p) ? 0 : 25) });
   }
   near.sort((a, b) => a.c - b.c);
   for (let i = 0; i < Math.min(P.tries, near.length); i++) {
@@ -323,7 +334,9 @@ function heAnchor(px, py, pz) {
     const useX = ex && (!ez || Math.abs(he.x - b.x) - b.hw > Math.abs(he.z - b.z) - b.hd);
     if (useX) { x = b.x + ex * b.hw; nx = ex; } else { z = b.z + ez * b.hd; nz = ez; }
     const y = clamp(py, Math.max(minY, b.y0 + 1), b.y1 - 0.8);
-    c.push({ x, y, z, nx, nz, d: Math.hypot(x - px, (y - py) * 0.8, z - pz) });
+    // (one behind him would lead the line back past the camera)
+    const back = Math.max(0, (x - he.x) * Math.sin(he.psi) + (z - he.z) * Math.cos(he.psi));
+    c.push({ x, y, z, nx, nz, d: Math.hypot(x - px, (y - py) * 0.8, z - pz) + back * 3 });
   }
   c.sort((a, b) => a.d - b.d);
   for (let i = 0; i < Math.min(14, c.length); i++) {
@@ -357,10 +370,11 @@ function heSpawn() {
   let best = null, bd = Infinity;
   for (const p of he.grid.perches) {
     if (p.y < P.yMin || p.y > P.yMax) continue;
+    const d = Math.hypot(p.x - P.near[0], p.z - P.near[1]) + (p.nx * P.face[0] + p.nz * P.face[1] > 0.5 ? 0 : 1e4);
+    if (d >= bd || !heOpen(p)) continue;
     // open air in front of him: he sees the city, and so does the camera behind him
     if (heClearTo(p.x + p.nx * 7, p.y, p.z + p.nz * 7, p.x + p.nx * 70, p.y, p.z + p.nz * 70, 3) < 1) continue;
-    const d = Math.hypot(p.x - P.near[0], p.z - P.near[1]);
-    if (d < bd) { bd = d; best = p; }
+    bd = d; best = p;
   }
   best = best || he.grid.perches[0];
   he.line.on = false; he.line.back = 0; he.leg = null; he.wall = null; he.flip = 0; he.flipV = 0; he.offs = 0; he.swings = 0;
@@ -740,7 +754,7 @@ function heDrawLine(dt, B, h) {
     const a = at(i / N.segs, heV[4]), b = at((i + 1) / N.segs, heV[5]), d = heV[6].subVectors(b, a), len = d.length() || 1e-3;
     heQ.setFromUnitVectors(heUpV, d.multiplyScalar(1 / len));
     // (a little thicker the further it is from the camera, so all of it reads)
-    const w = N.r * (0.7 + Math.min(2.2, a.distanceTo(camera.position) / 45));
+    const q = clamp(heV[7].subVectors(camera.position, a).dot(d), 0, len), dc = heV[7].copy(a).addScaledVector(d, q).distanceTo(camera.position), w = N.r * Math.min(1, dc / 13) * (0.7 + Math.min(2.2, dc / 45));
     B.line.setMatrixAt(i, B.m4 ? B.m4.compose(a.add(b).multiplyScalar(0.5), heQ, heV[7].set(w, len, w)) : (B.m4 = new THREE.Matrix4()).compose(a.add(b).multiplyScalar(0.5), heQ, heV[7].set(w, len, w)));
   }
   B.line.instanceMatrix.needsUpdate = true;
@@ -762,7 +776,7 @@ function heDrawScarf(dt, B, neck) {
     const q = p[i], w = Math.sin(t * C.drag * 1.5 - i * 0.8) * C.flutter * i / C.n;
     // in the air it streams up over one shoulder and then the other, so it never lies over him in the picture
     if (!still) { const v = state.speed * dt * i / C.n, a = Math.sin(t * C.swap) * C.side * v; q.x += sx * a; q.z += sz * a; q.y += C.lift * v; }
-    q.y -= C.g * dt * 0.5; q.x += (sx * w * 3 + bx * still * 3.4) * dt; q.z += (sz * w * 3 + bz * still * 3.4) * dt; q.y += (still * 2.6 + w * 2.4) * dt;
+    q.y -= C.g * dt * 0.5; q.x += (sx * (w * 3 + still * 4) + bx * still * 0.8) * dt; q.z += (sz * (w * 3 + still * 4) + bz * still * 0.8) * dt; q.y += (still * 2.6 + w * 2.4) * dt;
     if (still) q.y = Math.max(q.y, he.y - HE.height / 2 + 0.15);
     const d = heV[4].subVectors(q, p[i - 1]), len = d.length() || 1e-4;
     if (len > C.seg) q.copy(p[i - 1]).addScaledVector(d, C.seg / len);

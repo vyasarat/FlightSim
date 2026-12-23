@@ -2516,7 +2516,7 @@ const TUNE = {
         // the tether's post in the bay (its foot, `h` m tall; the hook on its top `hook` m across) and the tether: a slack
         // line of `segs` pieces from the hook to the astronaut's waist, its middle bowed up `sag` of its length
         post: { at: [1.9, 2.0, 6.8], h: 1.1, hook: 0.2, colors: { post: 0xffd23e, off: 0xffd23e, on: 0x36c46a } },
-        tether: { segs: 10, sag: 0.12, r: 0.06, color: 0xf2f4f7 },
+        tether: { segs: 18, sag: 0.12, r: 0.06, color: 0xf2f4f7 },
         // the jetpack (a chair on the astronaut's back, its two lamps, its little flame under it once lit)
         jet: { w: 0.62, h: 0.85, d: 0.3, y: 0.85, flame: [0.35, 0.6], flameRate: 23, lampOff: 0x3a3f46, lampOn: 0x5ff1ff,
                colors: { pack: 0xe8ecf0, rail: 0x9aa2ad, flame: 0xffa040 } },
@@ -2628,7 +2628,7 @@ const TUNE = {
     suit: { body: "fire", limbs: "teal", line: "warning", glass: "cyan" },
     // his whoops: at a bottom at least this fast or a big letting-go, one in `gap` seconds at most, `odds` of the time
     voice: { fast: 38, gap: 9, odds: 0.75, seed: 90417, late: 0.25 },
-    spawn: { near: [-300, 4150], yMin: 60, yMax: 125 },   // the first perch: a roof or ledge this high, the nearest to here
+    spawn: { near: [-150, 4130], face: [-1, 0], yMin: 60, yMax: 125 },   // the first perch: a roof or ledge this high, the nearest to here that looks this way (over the city)
     // the city as he reads it: a height map built once from the solids registry (solids.js), so a whole swing can be
     // tried ahead of time. `clear`: how far off a wall every planned swing stays; `body`: his own size against a wall
     grid: { margin: 90, cell: 4, clear: 3.4, body: 1.5, over: 3.0, bucket: 24, pad: 8 },
@@ -2651,9 +2651,9 @@ const TUNE = {
     // the way ahead, tried `every` frames: headings off the finger's (Deg) and heights over the wanted one, each flown
     // `ahead` seconds in steps of `dt`; what a turn, a climb, a wall and the city's edge cost
     plan: { every: 5, ahead: 4.4, dt: 0.1, turns: [0, 8, 16, 26, 38, 52, 70, 95, 125, 180], lifts: [0, 16, 38, 70],
-            turnCost: 1.5, liftCost: 0.012, hit: 60, keep: 0.12, sure: 2.4, late: 0.8 },
+            turnCost: 1.5, liftCost: 0.012, hit: 60, keep: 0.12, sure: 2.4, late: 0.8, wrong: 3 },
     // hands off: from this far over the street a line takes him up to a roof or a ledge
-    perch: { from: 32, wait: 1.4, reach: 170, up: 60, down: 70, speed: 25, tMin: 1.5, tMax: 4.6, tries: 60, inset: 1.6, room: 1.7,
+    perch: { from: 32, wait: 1.4, reach: 170, up: 60, down: 70, speed: 25, tMin: 1.5, tMax: 4.6, tries: 60, inset: 1.6, room: 1.7, kerb: 1.5,
              minH: 12, streetEvery: 3, streetStay: 0.9, streetReach: 90 },
     leap: { deg: 52, speed: 25, crouch: 0.16 },    // off a perch
     zip: { up: 30, over: 9 },                      // straight up a line, out of anywhere

@@ -30,7 +30,7 @@ the ship checklist; this file describes the game.
 - On first launch he picks a vehicle, then a place (v253): one picture card per place that
   vehicle can really start -- New York's skyline (start NY, fly south), the Golden Gate (start CA,
   fly north), Big Ben (London) -- and only those (`VEHICLE_PLACES` in `js/vehicles.js`). A vehicle
-  with one place (the yacht, the monster truck, the rocket sled, the crane, the heavy) has no second
+  with one place (the yacht, the monster truck, the rocket sled, the crane, the heavy, Captain Kite) has no second
   screen: its card starts it there. The space shuttle's second screen is its missions. The choice is
   remembered, and a relaunch puts back the vehicle and the place, on the vehicles screen.
 
