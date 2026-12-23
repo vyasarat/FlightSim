@@ -3089,7 +3089,7 @@ const TUNE = {
       pay: { out: 0.2, along: 0.5, throw: 1.7, tie: 1.7, turn: 1.0, pull: 1.4, tow: 0.2, bridge: 2.6, in: 0.1, loose: 10 },
       crewTurn: [1.2, 1.7], horn: 92, arcs: 12,
       show: [[0.1, ["horn", "confetti"]], [1.6, ["fanfare", "arcs"]], [3.4, ["cheer"]], [5.6, ["confetti", "horn"]]],
-      cam: { help: { back: 0.8, side: 0.6, down: 0.34, rocks: 12, end: 8 }, berth: { x: [-20, 46], y: [0, 15], fwd: [0.1, -0.36, -1] }, pay: { x: [-20, 104], y: [0, 26], fwd: [0.55, -0.26, -1] } },
+      cam: { help: { back: 0.8, side: -0.6, down: 0.5, rocks: 12, end: 8 }, berth: { x: [-20, 46], y: [0, 15], fwd: [0.1, -0.36, -1] }, pay: { x: [-20, 104], y: [0, 26], fwd: [0.55, -0.26, -1] } },
     },
     heli: {
       // a mountain and a pad by each city, clear of everything solid (surveyed 2026-12-22)
