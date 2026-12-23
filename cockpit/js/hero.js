@@ -729,7 +729,7 @@ function heBuildModel() {
   const B = he.built = {};
   const N = HE.line;
   const ym = new THREE.MeshBasicMaterial({ color: Y });
-  B.line = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1), ym, N.segs);
+  B.line = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), ym, N.segs);
   B.edge = new THREE.InstancedMesh(B.line.geometry, new THREE.MeshBasicMaterial({ color: K, side: THREE.BackSide }), N.segs);
   // the splat where it sticks: a bright star flat on the wall, pale on yellow on a dark edge
   const star = (r, y, c, n) => { const G = new THREE.CircleGeometry(r, n * 2), a = G.attributes.position; for (let i = 1; i < a.count; i++) if (i % 2 === 0) { a.setX(i, a.getX(i) * 0.55); a.setY(i, a.getY(i) * 0.55); } return [c, G, 0, y, 0, -Math.PI / 2]; };
