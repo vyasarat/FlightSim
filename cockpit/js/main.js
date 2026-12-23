@@ -463,6 +463,7 @@ window.__lp = {
 }
 
 let last = 0;
+let frameFirst = true;      // (v277) the first frame is moved in one turn and drawn in the next: both are long, and a tap may land between
 function frame(now) {
   let dt = (now - last) / 1000;
   last = now;
@@ -475,6 +476,7 @@ function frame(now) {
   if (window.__benchFrame) { window.__benchFrame(now); return; }
   try {
     update(dt);
+    if (frameFirst) { frameFirst = false; return; }
     if (!(window.__lp && window.__lp.noRender)) { if (LOOK.isNew) lookRender(); else renderer.render(scene, camera); }   // (v248) ?look=new: look.js draws
     if (state.photoPending) {
       // grab the frame we just drew (still in the buffer until the next clear)

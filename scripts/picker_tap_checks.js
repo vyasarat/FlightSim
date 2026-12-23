@@ -37,6 +37,11 @@ function initScript() {
   }, true);
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.name === "first-contentful-paint") T.fcp = performance.timeOrigin + e.startTime; }).observe({ type: "paint", buffered: true }); } catch (e) {}
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) T.long.push([Math.round(performance.timeOrigin + e.startTime), Math.round(e.duration)]); }).observe({ type: "longtask", buffered: true }); } catch (e) {}
+  // The sound's own start: the browser makes an audio context inside his first tap (audio.js unlockAudio; it must be in
+  // the tap, and nothing can cut it up). That tap is already answered by then, so PT5 leaves that one task out and says so.
+  T.audio = null;
+  const AC = window.AudioContext;
+  if (AC) window.AudioContext = class extends AC { constructor(...a) { const t = now(); super(...a); if (!T.audio) T.audio = [t, now()]; } };
   const raf = window.requestAnimationFrame.bind(window);
   const mo = new MutationObserver(recs => {
     const t = now();
@@ -128,7 +133,8 @@ function judge(r) {
       ms: at === null ? null : Math.round(at - from), by: ans ? ans.what : null });
   }
   // (PT5) the tasks that ran between the first paint and the game taking a tap (the one that made it ready included)
-  const before = L.long.filter(x => x[0] + x[1] > fcp && L.ready !== null && x[0] < L.ready);
+  const before = L.long.filter(x => x[0] + x[1] > fcp && L.ready !== null && x[0] < L.ready)
+    .filter(x => !(L.audio && x[0] <= L.audio[0] + 2 && x[0] + x[1] >= L.audio[1] - 2));
   const sentAfter = r.sends.filter(s => s.t >= fcp), gone = L.vis.find(v => v.what === "pickerGone");
   return {
     answerMs, fcp: Number.isFinite(fcp) ? Math.round(fcp - r.T0) : null, sentAfterPaint: sentAfter.length, received: rows.length, rows,
@@ -138,7 +144,7 @@ function judge(r) {
     firstTapToStart: sentAfter[0] && gone ? Math.round(gone.t - sentAfter[0].t) : null,
     ready: L.ready === null || !Number.isFinite(fcp) ? null : Math.round(L.ready - fcp), taskMs: r.log.taskMs, busiest: before.reduce((m, x) => Math.max(m, x[1]), 0),
     busy: before.filter(x => x[1] > r.log.taskMs).map(x => [Math.round(x[0] - fcp), x[1]]),
-    key: r.log.key, pickerUp: r.log.picker, errors: r.errors,
+    audio: L.audio ? Math.round(L.audio[1] - L.audio[0]) : null, key: r.log.key, pickerUp: r.log.picker, errors: r.errors,
     long: L.long.filter(x => x[0] >= r.T0).map(x => [x[0] - r.T0, x[1]]), longMax: L.long.reduce((m, x) => Math.max(m, x[1]), 0),
   };
 }
@@ -167,7 +173,7 @@ async function measure(browser, url, { which = ["cold", "warm", "switch"], w = 1
 }
 
 const brief = o => JSON.stringify({ fcp: o.fcp, sentAfterPaint: o.sentAfterPaint, received: o.received, late: o.late, worstReact: o.worstReact, worstFromSent: o.worst, firstTapToStart: o.firstTapToStart,
-  ready: o.ready, busiest: o.busiest, busy: o.busy, key: o.key, longMax: o.longMax, answers: o.rows.slice(0, 12).map(x => x.ms), errors: o.errors.slice(0, 2) });
+  ready: o.ready, busiest: o.busiest, busy: o.busy, audio: o.audio, key: o.key, longMax: o.longMax, answers: o.rows.slice(0, 12).map(x => x.ms), errors: o.errors.slice(0, 2) });
 
 module.exports = async function ({ newPage, check, beat }) {
   const { page } = await newPage(1024, 768);   // (only for the browser and the address: the measured pages are their own)

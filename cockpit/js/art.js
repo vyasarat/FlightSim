@@ -392,15 +392,18 @@ function* artSlice(img, T, N) {
   return { tex, data, means };
 }
 
+// (v277) As a bitmap: a browser decodes that off the page's own thread, where an <img> drawn to a canvas is decoded on
+// it, in one go. A browser that cannot has the <img> as before.
 function artFetch(src, done) {
-  const img = new Image();
-  img.onerror = () => { art.failed = true; };
-  img.onload = () => {
-    const go = () => bootSpread(done(img), e => { art.failed = true; console.warn("art: atlas failed", src, e); });
-    // (v277: decoded off the page's own thread, where the browser can)
-    if (img.decode) img.decode().then(go, go); else go();
+  const land = (pic) => bootSpread(done(pic), e => { art.failed = true; console.warn("art: atlas failed", src, e); });
+  const asImage = () => {
+    const img = new Image();
+    img.onerror = () => { art.failed = true; };
+    img.onload = () => land(img);
+    img.src = src;
   };
-  img.src = src;
+  if (typeof createImageBitmap !== "function" || typeof fetch !== "function") { asImage(); return; }
+  fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => createImageBitmap(b)).then(land, asImage);
 }
 
 // Called once from the end of scene.js, when the renderer and the sea exist.
