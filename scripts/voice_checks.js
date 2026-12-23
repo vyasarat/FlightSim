@@ -417,7 +417,7 @@ async function voicePickerChecks({ newPage, check, beat }) {
   beat = beat || (() => {});
   const T = readTable();
   const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8");
-  const cards = readCards().concat(T ? Object.keys(T.acts).map(k => ({ kind: "mission", key: k })) : []);
+  const cards = readCards().concat(T ? Object.keys(T.acts).filter(k => !T.acts[k].kind).map(k => ({ kind: "mission", key: k })) : []);   // (v275: a rescue has no card, he finds it by playing)
   const F = { disk: f => fs.existsSync(path.join(ROOT, "cockpit/audio/voice", f + ".mp3")), assets: f => sw.includes(`"./audio/voice/${f}.mp3"`), md: readScript("picker"), names: readScript("names") };
   // ---- VP1 / VP0 ----
   {
