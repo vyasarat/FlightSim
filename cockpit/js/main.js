@@ -338,7 +338,7 @@ window.__lp = {
   titan, TITAN, tnForce, tnReset, tnHide, tnStandDown, tnMissileHit, tnArrowPlace, tnGap, tnPlatesGone, tnLampsLit, tnPointsMax, tnOnScreen, tnInside, updateTitan,
   tnAtkShown, tnAtkPath, tnAtkLiveTo, tnAtkLead, tnTailRec, tnEyeMid, tnHisVel, tnLanding, tnAtkStop, tnAtkWhyNot, tnTailGap, tnGround, tnIsWater, RECOVERY, cityCovers,   // (v219) the second line: its attacks
   sr, SR, srActive, srSpawn, srFlameEnds, srGo, srCanGo, srParked, srPlace,
-  he, HE, heActive, heParked, heSpawn, heHit, heGround, heGridBuild, heLeave,
+  CITY_DATA, he, HE, heActive, heParked, heSpawn, heHit, heGround, heGridBuild, heLeave,
   cr, CR, crActive, crSpawn, crCanGo, crParked, crAimed, crGroups, crTowers, crBall, crCrane, crHomeError, crLeave, crCovers,
   vl, vlCovers, vlBunkerAt, vlCenterZ, vlCenterSlope, vlFloorY, vlBowlCentre, vlWeight,
   dad, dadActive, dadEnter, dadExit, dadStart, dadTick, dadKeyTap, dadPadPress, dadFlare, dadDropBomb, dadFireMissile, dadBombCan,

@@ -111,4 +111,5 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
 | `harbor.js` `lock.js` `boat.js` `yacht.js` `seaevents.js` | the port, the boats, events at sea |
 | `setpieces.js` and the set-piece files | demolition, crane, sled, fireworks, monster truck, Mars, toys |
 | `input.js` `hud.js` `audio.js` `models.js` `explosion.js` `collision.js` | touch and the picker, HUD, sound, GLB bodies, bangs and restores |
+| `hero.js` | Captain Kite, the swinging hero |
 | `dadmode.js` `dadair.js` `valley.js` `dad_*.js` | dad mode |

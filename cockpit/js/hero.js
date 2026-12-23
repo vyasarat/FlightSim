@@ -3,9 +3,12 @@
 // WORKING RULES -- CAPTAIN KITE, THE SWINGING HERO (v276; the parent, 2026-12-22: "He swings between the skyscrapers of
 // New York by day on a line, high over the streets").
 //
-// HE IS OURS. An orange and teal suit, a flyer's cap and round goggles, a kite on his back and a long kite-tail scarf, a
-// reel on his wrist that shoots a yellow line with a round sucker pad on its end. Nothing of him, his name, his suit or
-// his moves is anybody else's: no webs, no masks with big eyes, no spider, no bat, no red and blue. Keep it so.
+// HE IS OURS. An orange and teal suit, a teal mask over his whole head with round flyer's goggles on it, a big bright kite
+// on his back and a long kite-tail scarf, and a yellow line with a round sucker pad that shoots from the palm of his
+// glove. Nothing of him, his name, his suit or his moves is anybody else's: no webs, no big white eyes, no spider, no
+// bat, no red and blue. Keep it so. HIS COLOURS are TUNE.hero.suit (names in TUNE.palette; the model, the line, the scarf
+// and the card in index.html all read them); HIS NAME is one spoken line (VOICE.md `### act picker`, hero). He has a boy's
+// voice of his own: a whoop now and then on a big swing (voice.js, "the hero's whoops").
 //
 // ONE FINGER, POINTING, NEVER TIMING. Finger down: a line catches a building by itself and he swings the way the finger
 // points (where it is on the screen: across = which way he comes round, up = higher, never inverted). Held, he swings for
@@ -33,7 +36,9 @@
 // COST: nothing is built until he is picked (its own random stream, vkQuiet), a dozen draws while he is, and all of it
 // goes when he is left (heLeave, state.js LEAVE `hero`). Every number is TUNE.hero. Game time only, never a clock.
 // ---------------------------------------------------------------------------
-const HE = TUNE.hero;
+const HE = TUNE.hero, TAU2 = Math.PI * 2;
+const heHue = (part) => TUNE.palette[HE.suit[part]];
+for (const part in HE.suit) document.documentElement.style.setProperty("--hero-" + part, "#" + heHue(part).toString(16).padStart(6, "0"));   // his card
 const he = {
   mode: "stand",          // stand | fly | swing | leg | zip | wall
   x: 0, y: 0, z: 0, psi: 0, phi: 0, s: 0, turn: 0, L: 60, yb: 40, psiT: 0, out: 1,   // the moving part (heStep's own names)
@@ -213,10 +218,23 @@ function hePlan(from, free) {
     if (free) S.psi = S.psiT;
     const clear = heTry(S);
     let c = cost0 + heFar * HE.edge.far + Math.abs(wrapPi(he.want + d - he.psiT)) * P.keep;
-    if (clear < P.ahead) c += P.hit * (1.2 - clear / P.ahead);
+    if (clear < P.ahead) c += clear < P.sure ? P.hit * (1.2 - clear / P.ahead) : P.late * (1 - clear / P.ahead);   // (a wall that far off: there is time yet)
     if (c < bc) { bc = c; best = { psi: he.want + d, yb: S.yb, clear: clear >= P.ahead ? P.ahead : clear }; }
   }
   return best;
+}
+
+// Near the city's edge a way that leads out of it goes on round, to the side he points (`sg`; 0: the side nearer the
+// middle of the city), till it leads back in. So he is never carried off over the fields, finger or none
+function heInward(sg) {
+  const E = HE.edge, B = CITY_DATA.ny.bounds, m = E.inset + E.near;
+  const ex = he.x < B[0] + m ? -1 : he.x > B[2] - m ? 1 : 0, ez = he.z < B[1] + m ? -1 : he.z > B[3] - m ? 1 : 0;
+  if (!ex && !ez) return;
+  const side = sg, was = he.want;
+  if (!sg) sg = wrapPi(Math.atan2(he.x - (B[0] + B[2]) / 2, he.z - (B[1] + B[3]) / 2) - he.want) > 0 ? 1 : -1;
+  for (let i = 0; i < 18 && (-Math.sin(he.want) * ex > 0.2 || -Math.cos(he.want) * ez > 0.2); i++) he.want += sg * 15 * DEG;
+  // (never so far round that the short way there is the other side of him)
+  if (side && he.want !== was) { const d = ((he.want - he.psi) * sg % TAU2 + TAU2) % TAU2; if (d > 115 * DEG) he.want = he.psi + sg * 115 * DEG; }
 }
 
 // ---- the finger ----------------------------------------------------------------
@@ -229,13 +247,14 @@ function heFinger(dt) {
   }
   he.upK = clamp((ny - F.upFrom) / (F.upTo - F.upFrom), 0, 1);
   he.dnK = clamp((F.downFrom - ny) / (F.downFrom - F.downTo), 0, 1);
-  if (!he.held) { he.want = he.psi; return; }
+  if (!he.held) { he.want = he.psi; heInward(0); return; }
   // where he points, as a heading: the way his finger is on the picture the camera draws. Straight on keeps the way he
   // was going -- and learns the way he had to turn, so the city's edge turns him once and not for ever
   const yaw = he.cam ? he.cam.yaw : he.psi;
-  if (Math.abs(nx) < F.deadX) { if (!he.wasHeld) he.want = he.psi; he.want += wrapPi(he.psi - he.want) * Math.min(1, F.wantEase * dt); return; }
+  if (Math.abs(nx) < F.deadX) { if (!he.wasHeld) he.want = he.psi; he.want += wrapPi(he.psi - he.want) * Math.min(1, F.wantEase * dt); heInward(0); return; }
   const half = Math.atan(Math.tan(camera.fov * DEG / 2) * camera.aspect);
   he.want = yaw - Math.atan(nx * Math.tan(Math.max(half, 45 * DEG))) * F.gain;
+  heInward(nx > 0 ? -1 : 1);
 }
 
 // ---- a leg: a smooth line through the air to a place (a perch, a pavement), tried before it is flown ---------------
@@ -348,6 +367,7 @@ function heSpawn() {
   he.held = he.wasHeld = false; he.turn = 0; he.upK = he.dnK = 0;
   hePutOn(best, true);
   he.cam = null;
+  document.body.classList.add("hero");   // no cockpit round him (index.html): the whole picture is the city
   heShow();
   heToState(0);
 }
@@ -362,7 +382,8 @@ function hePutOn(p, quiet) {
 function heMode(m) { he.mode = m; he.modeT = 0; if (m !== "leg") he.leg = null; if (m !== "wall") he.wall = null; }
 function heLeave() {
   if (he.line.on || he.line.back) { he.line.on = false; he.line.back = 0; }
-  setReentryRoar(0);
+  setReentryRoar(0); he.windK = 0;
+  document.body.classList.remove("hero");
   if (he.built) for (const o of [he.built.line, he.built.pad, he.built.streaks, he.built.scarf]) o.visible = false;
 }
 
@@ -373,7 +394,7 @@ function heLeap() {
   const from = { ...S };
   he.want = he.held ? he.want : he.psi;
   const p = hePlan(from, true);
-  if (p && p.clear >= HE.plan.ahead * 0.6) {
+  if (p && p.clear >= HE.plan.sure) {
     he.psi = he.psiT = p.psi; he.yb = p.yb; he.s = J.speed; he.phi = J.deg * DEG; he.y += 0.5; he.turn = 0;
     heMode("fly"); whoosh();
   } else heZip(p);
@@ -404,7 +425,7 @@ function updateHero(dt) {
     if (press) { he.planT = 0; heLetGo(); }
     if (lift && (he.mode === "swing" || he.mode === "fly")) {   // off the arc, with a flourish
       if (he.mode === "swing") heMode("fly");
-      heLetGo(); if (he.s * Math.sin(he.phi) > -6) heFlip(); whoosh(); he.offs++; he.planT = 0;
+      heLetGo(); if (he.s * Math.sin(he.phi) > -6) { heFlip(); voHeroWhoop(); } whoosh(); he.offs++; he.planT = 0;
     }
     if (he.mode === "leg") heLegFly(dt);
     else if (he.mode === "zip") heZipFly(dt);
@@ -464,6 +485,7 @@ function heAir(dt, press) {
   if (he.mode === "swing" && wasPhi < 0 && he.phi >= 0) {   // through the bottom
     he.swings++; flags.heroSwings = (flags.heroSwings || 0) + 1;
     noiseBurst(0.5, 620, 0.26, 0); synthBlip("sine", 90, 260, 0.4, 0.12, 0);
+    if (he.s >= HE.voice.fast) voHeroWhoop();
   }
   if (he.mode === "fly" && was === "swing") { heLetGo(); if (he.swings % 3 === 0) heFlip(); }
   heMeet();
@@ -489,6 +511,14 @@ function heMeet() {
   heMode("wall"); he.wall = w; heLetGo(); thunk();
   flags.heroWalls = (flags.heroWalls || 0) + 1;
 }
+// under something (a bridge's deck, a jetty): out from under it by its nearest side, never up through it
+function heUnder(h, up, dt) {
+  if (!h || h.ny > -0.5) return false;
+  const b = h.b, dx = b.hw - Math.abs(he.x - b.x), dz = b.hd - Math.abs(he.z - b.z), v = up * dt;
+  he.y -= v + h.d;
+  if (dx < dz) he.x += (he.x < b.x ? -v : v); else he.z += (he.z < b.z ? -v : v);
+  return true;
+}
 // against a wall: up it at a run, sliding along it the way he was going; over its top, a leap
 function heWallRun(dt) {
   const W = HE.wall, w = he.wall, vh = he.s * Math.cos(he.phi);
@@ -496,6 +526,7 @@ function heWallRun(dt) {
   const into = tx * w.nx + tz * w.nz; tx -= into * w.nx; tz -= into * w.nz;
   he.x += tx * vh * W.along * dt; he.z += tz * vh * W.along * dt; he.y += W.up * dt;
   const h = heHit(he.x, he.y, he.z, HE.grid.body);
+  if (heUnder(h, W.up, dt)) return;
   if (h && Math.abs(h.ny) < 0.7) { he.x += h.nx * (h.d + 0.02); he.z += h.nz * (h.d + 0.02); w.nx = h.nx; w.nz = h.nz; w.b = h.b; }
   if (!heBlocked(he.x - w.nx * 1.2, he.y - 1, he.z - w.nz * 1.2, HE.grid.body)) {   // over the top, or past its corner
     he.s = HE.leap.speed; he.phi = W.leapDeg * DEG; he.turn = 0; heMode("fly"); he.planT = 0;
@@ -509,6 +540,7 @@ function heZipFly(dt) {
   he.y += he.s * dt;
   he.psi += wrapPi(he.psiT - he.psi) * Math.min(1, 3 * dt);
   const h = heHit(he.x, he.y, he.z, HE.grid.body);
+  if (heUnder(h, he.s, dt)) return;
   if (h) { he.x += h.nx * h.d; he.z += h.nz * h.d; if (h.ny > 0) he.y += h.ny * h.d; }
   // (as soon as a leap from here would be clear, whichever way it has to go: no higher than he needs)
   he.planT -= 1;
@@ -567,29 +599,28 @@ function hePart(list, mat) {
 }
 function buildHeroModel() { return vkQuiet(0, heBuildModel); }
 function heBuildModel() {
-  const P = TUNE.palette, O = P.fire, T = P.teal, Y = P.warning, K = P.ink, F = P.sand;
+  const P = TUNE.palette, O = heHue("body"), T = heHue("limbs"), Y = heHue("line"), G2 = heHue("glass"), K = P.ink;
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, emissive: 0x20201e });
   const cyl = (a, b, h, n) => new THREE.CylinderGeometry(a, b, h, n || 12), ball = (q) => new THREE.SphereGeometry(q, 14, 10), box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
   const outer = new THREE.Group(), g = new THREE.Group();
-  // a kite: four flat facets, two colours, a cross of sticks (his mark, front and back)
-  const kite = (z, k, turn) => {
+  // his mark, a kite: two colours on a dark edge; big on his back, where the camera is, and small on his chest
+  const kite = (z, k, turn) => [...kiteAt(z - Math.cos(turn) * 0.004, k * 1.22, turn, K, K), ...kiteAt(z, k, turn, Y, T)];
+  const kiteAt = (z, k, turn, c1, c2) => {
     const G = new THREE.BufferGeometry(), a = 0.17 * k, b = 0.14 * k, c = 0.25 * k;
     G.setAttribute("position", new THREE.Float32BufferAttribute([0, a, 0, -b, 0, 0, 0, 0, 0, 0, 0, 0, b, 0, 0, 0, a, 0], 3)); G.computeVertexNormals();
     const H = new THREE.BufferGeometry();
     H.setAttribute("position", new THREE.Float32BufferAttribute([-b, 0, 0, 0, -c, 0, 0, 0, 0, 0, 0, 0, 0, -c, 0, b, 0, 0], 3)); H.computeVertexNormals();
-    return [[Y, G, 0, 0.4, z, 0, turn, 0], [T, H, 0, 0.4, z, 0, turn, 0]];
+    return [[c1, G, 0, 0.42, z, 0, turn, 0], [c2, H, 0, 0.42, z, 0, turn, 0]];
   };
   const body = hePart([
     [O, cyl(0.25, 0.17, 0.46, 14), 0, 0.36, 0, 0, 0, 0, 1, 1, 0.78], [O, ball(0.2), 0, 0.57, 0, 0, 0, 0, 1.28, 0.62, 0.95],
     [T, cyl(0.17, 0.19, 0.2, 14), 0, 0.04, 0, 0, 0, 0, 1, 1, 0.82], [Y, cyl(0.186, 0.186, 0.07, 14), 0, 0.14, 0, 0, 0, 0, 1, 1, 0.84],
-    ...kite(0.222, 1.05, 0), ...kite(-0.205, 0.8, Math.PI),
-    // the scarf's knot round his neck, his head, the flyer's cap with its flaps, the round goggles on their strap
-    [Y, cyl(0.13, 0.17, 0.1, 12), 0, 0.68, 0], [F, ball(0.17), 0, 0.86, -0.01, 0, 0, 0, 0.95, 1.05, 1],
-    [T, new THREE.SphereGeometry(0.19, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), 0, 0.88, 0.015], [T, cyl(0.187, 0.165, 0.14, 14, true), 0, 0.83, 0.045, 0, 0, 0, 1, 1, 0.8],
-    [K, cyl(0.196, 0.196, 0.045, 16), 0, 0.89, 0.01], [Y, ball(0.035), 0, 1.075, 0.015],
-    [Y, cyl(0.068, 0.068, 0.05, 14), -0.075, 0.885, -0.165, Math.PI / 2], [Y, cyl(0.068, 0.068, 0.05, 14), 0.075, 0.885, -0.165, Math.PI / 2],
-    [P.cyan, cyl(0.048, 0.048, 0.06, 12), -0.075, 0.885, -0.168, Math.PI / 2], [P.cyan, cyl(0.048, 0.048, 0.06, 12), 0.075, 0.885, -0.168, Math.PI / 2],
-    [P.red, box(0.09, 0.018, 0.02), 0, 0.775, -0.158],
+    ...kite(0.235, 1.42, 0), ...kite(-0.21, 0.72, Math.PI),
+    // the scarf's knot round his neck; the mask, over his whole head; the round goggles on their strap
+    [Y, cyl(0.13, 0.17, 0.1, 12), 0, 0.68, 0], [T, ball(0.19), 0, 0.87, 0, 0, 0, 0, 0.96, 1.1, 1],
+    [K, cyl(0.19, 0.19, 0.05, 16), 0, 0.89, 0],
+    [Y, cyl(0.076, 0.076, 0.06, 16), -0.08, 0.89, -0.17, Math.PI / 2], [Y, cyl(0.076, 0.076, 0.06, 16), 0.08, 0.89, -0.17, Math.PI / 2],
+    [G2, cyl(0.055, 0.055, 0.07, 14), -0.08, 0.89, -0.173, Math.PI / 2], [G2, cyl(0.055, 0.055, 0.07, 14), 0.08, 0.89, -0.173, Math.PI / 2],
   ], mat);
   g.add(body);
   const joint = (parent, x, y, z) => { const j = new THREE.Group(); j.position.set(x, y, z); parent.add(j); return j; };
@@ -598,7 +629,7 @@ function heBuildModel() {
     const sh = J["a" + n] = joint(g, sx * 0.29, 0.57, 0), el2 = J["e" + n] = joint(sh, 0, -0.3, 0);
     sh.add(hePart([[O, ball(0.095), 0, 0, 0], [O, cyl(0.082, 0.07, 0.3), 0, -0.15, 0]], mat));
     const fore = [[T, ball(0.075), 0, 0, 0], [T, cyl(0.07, 0.062, 0.26), 0, -0.13, 0], [Y, cyl(0.078, 0.078, 0.045), 0, -0.2, 0], [T, ball(0.082), 0, -0.3, 0]];
-    if (n === "R") fore.push([K, cyl(0.1, 0.1, 0.09, 12), 0.02, -0.15, -0.09, 0, 0, Math.PI / 2], [Y, cyl(0.07, 0.07, 0.11, 12), 0.02, -0.15, -0.09, 0, 0, Math.PI / 2]);   // the reel
+    fore.push([Y, cyl(0.05, 0.05, 0.05, 12), 0, -0.375, 0]);   // the round spot in his palm, where the line comes out
     el2.add(hePart(fore, mat));
     const hip = J["l" + n] = joint(g, sx * 0.105, 0, 0), kn = J["k" + n] = joint(hip, 0, -0.43, 0);
     hip.add(hePart([[T, ball(0.105), 0, 0, 0], [T, cyl(0.105, 0.085, 0.43), 0, -0.215, 0]], mat));
@@ -688,7 +719,7 @@ function hePoseModel(m, dt) {
     heQ2.setFromUnitVectors(heDown, heV[1]); J.aR.quaternion.slerp(heQ2, he.aim);
     J.aR.updateMatrixWorld(true);
   }
-  heV[2].set(0, -0.3, 0).applyMatrix4(J.eR.matrixWorld);   // his hand
+  heV[2].set(0, -0.39, 0).applyMatrix4(J.eR.matrixWorld);   // the palm of his hand
   heM4.copy(m.matrixWorld).invert();
   for (const o of [B.line, B.pad, B.scarf, B.streaks]) { o.matrixAutoUpdate = false; o.matrix.copy(heM4); }
   heDrawLine(dt, B, heV[2]);
@@ -729,13 +760,15 @@ function heDrawScarf(dt, B, neck) {
   const sx = Math.cos(he.psi), sz = -Math.sin(he.psi), bx = Math.sin(he.psi), bz = Math.cos(he.psi), still = he.mode === "stand" ? 1 : 0;
   for (let i = 1; i < C.n; i++) {
     const q = p[i], w = Math.sin(t * C.drag * 1.5 - i * 0.8) * C.flutter * i / C.n;
+    // in the air it streams up over one shoulder and then the other, so it never lies over him in the picture
+    if (!still) { const v = state.speed * dt * i / C.n, a = Math.sin(t * C.swap) * C.side * v; q.x += sx * a; q.z += sz * a; q.y += C.lift * v; }
     q.y -= C.g * dt * 0.5; q.x += (sx * w * 3 + bx * still * 3.4) * dt; q.z += (sz * w * 3 + bz * still * 3.4) * dt; q.y += (still * 2.6 + w * 2.4) * dt;
     if (still) q.y = Math.max(q.y, he.y - HE.height / 2 + 0.15);
     const d = heV[4].subVectors(q, p[i - 1]), len = d.length() || 1e-4;
     if (len > C.seg) q.copy(p[i - 1]).addScaledVector(d, C.seg / len);
   }
   const a = B.scarf.geometry.attributes.position.array;
-  const wide = i => C.w * (i % 3 === 0 && i > 0 ? 0.34 : 0.62) * (i === 0 ? 0.5 : 1);
+  const wide = i => C.w * (i % 3 === 0 && i > 0 ? 0.3 : 0.6) * (i === 0 ? 0.5 : 1);
   const side = (i, o) => {
     const q0 = p[Math.max(0, i - 1)], q1 = p[Math.min(C.n - 1, i + 1)];
     return o.subVectors(q1, q0).cross(heV[6].subVectors(camera.position, p[i])).normalize().multiplyScalar(wide(i));

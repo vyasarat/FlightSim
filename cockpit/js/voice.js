@@ -512,6 +512,35 @@ function voTowerFrame() {
   // (the duck: voLoose, right after)
 }
 
+// ---- (v276) the hero's whoops: Captain Kite's own boy's voice (hero.js; VOICE.md) -----------------------------------
+// asked for at a fast bottom or a big letting-go; said only now and then, never the same twice running, never over a line
+const VO_HERO = ["woohoo", "whee", "herewego", "yippee"], VO_HERO_DIR = "hero/";
+const VO_HERO_FILES = VO_HERO.map(k => VO_HERO_DIR + k);
+const voHero = { loading: false, next: 0, last: null, ask: -1e9, seed: ((TUNE.hero && TUNE.hero.voice.seed) || 1) >>> 0 };
+function voHeroRnd() { voHero.seed = (voHero.seed * 1664525 + 1013904223) >>> 0; return voHero.seed / 4294967296; }
+function voHeroWhoop() { voHero.ask = vo.t; }
+function voHeroQuiet() {
+  if (vo.off) return "off";
+  if (typeof heActive !== "function" || !heActive()) return "left";
+  if (menuOpen()) return "picker";
+  return document.hidden ? "hidden" : "";
+}
+function voHeroFrame() {
+  const H = voHero, V = TUNE.hero.voice, why = voHeroQuiet(), c = vo.cur;
+  if (c && c.kind === "hero") {
+    if (why) { voCut(why); voDuckSet(); } else if (vo.t >= c.t1 - 1e-9) { vo.cur = null; vo.lastEnd = c.t1; }
+  }
+  if (why) { H.ask = -1e9; return; }
+  if (!H.loading && voCanLoad()) { H.loading = true; for (const f of VO_HERO_FILES) voFetch(f, () => true); }
+  if (vo.t - H.ask > V.late) return;
+  H.ask = -1e9;
+  if (vo.cur || vo.t < H.next || voHeroRnd() > V.odds) return;
+  const from = VO_HERO.filter(id => id !== H.last && vo.bufs[VO_HERO_DIR + id]);
+  if (!from.length) return;   // (none here: silent)
+  const id = from[Math.floor(voHeroRnd() * from.length) % from.length];
+  if (voSay(id, "hero", -1, VO_HERO_DIR + id)) { H.last = id; H.next = vo.t + V.gap; }
+}
+
 // ---- the act ------------------------------------------------------------------------------------------------
 function voAct() { return typeof sh !== "undefined" && sh.m && VO_ACTS[sh.m.key] && sh.m.k ? sh.m : null; }
 // a row's line (`kind` step or hint): its id, the file's name in the act's folder
@@ -559,7 +588,7 @@ function voLoose() {
     const why = voNameQuiet();
     if (why) voStop(why, false);
     else if (vo.t >= c.t1 - 1e-9) { vo.cur = null; vo.lastEnd = c.t1; vo.breathUntil = c.t1 + VO.breath; }
-  } else if (c && c.kind !== "pick" && c.kind !== "tower") voStop("left", false);   // (v269: the tower's are voTowerFrame's)
+  } else if (c && c.kind !== "pick" && c.kind !== "tower" && c.kind !== "hero") voStop("left", false);   // (v269: the tower's are voTowerFrame's)
   if (vo.cur || vo.duck !== 1) voDuckSet();
 }
 
@@ -571,7 +600,7 @@ function voFrame(dt) {
   voPickFrame();
   const m = voAct();
   if (m !== vo.m) { voStop("left", false, true); voBegin(m); }
-  if (!m) { voTowerFrame(); voLoose(); return; }
+  if (!m) { voTowerFrame(); voHeroFrame(); voLoose(); return; }
   const why = voQuiet(m);
   if (why) { if (vo.cur || vo.pend.cheer || vo.pend.celeb1 || vo.pend.celeb2 || vo.digit || vo.duck !== 1) voStop(why, why !== "left" && why !== "off"); return; }
   const A = VO_ACTS[m.key], k = m.k, row = k.rows[k.i];

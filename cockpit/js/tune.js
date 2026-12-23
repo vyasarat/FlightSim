@@ -2624,12 +2624,15 @@ const TUNE = {
   // between New York's towers on a line; the whole of how it feels is `swing` and `cam`.
   hero: {
     height: 3.1,                 // how tall he is drawn (a shade over life: he must read from the chase camera)
-    footLift: 0,                 // his feet over what he stands on
+    // his colours, by their names in TUNE.palette, in this one place (his card reads them too). His name: VOICE.md
+    suit: { body: "fire", limbs: "teal", line: "warning", glass: "cyan" },
+    // his whoops: at a bottom at least this fast or a big letting-go, one in `gap` seconds at most, `odds` of the time
+    voice: { fast: 38, gap: 9, odds: 0.75, seed: 90417, late: 0.25 },
     spawn: { near: [-300, 4150], yMin: 60, yMax: 125 },   // the first perch: a roof or ledge this high, the nearest to here
     // the city as he reads it: a height map built once from the solids registry (solids.js), so a whole swing can be
     // tried ahead of time. `clear`: how far off a wall every planned swing stays; `body`: his own size against a wall
     grid: { margin: 90, cell: 4, clear: 3.4, body: 1.5, over: 3.0, bucket: 24, pad: 8 },
-    edge: { inset: 40, far: 0.05 },   // he is turned back into the city this far inside its edge
+    edge: { inset: 40, near: 60, far: 0.05 },   // he is turned back into the city this far inside its edge
     swing: {
       g: 23, gFly: 21,           // the pull on the line, and off it
       hang: 0.55, hangV: 9,      // at the top of a flight the pull eases to this share, under this rise or fall (the float)
@@ -2648,19 +2651,19 @@ const TUNE = {
     // the way ahead, tried `every` frames: headings off the finger's (Deg) and heights over the wanted one, each flown
     // `ahead` seconds in steps of `dt`; what a turn, a climb, a wall and the city's edge cost
     plan: { every: 5, ahead: 4.4, dt: 0.1, turns: [0, 8, 16, 26, 38, 52, 70, 95, 125, 180], lifts: [0, 16, 38, 70],
-            turnCost: 1, liftCost: 0.016, hit: 60, keep: 0.3 },
+            turnCost: 1.5, liftCost: 0.012, hit: 60, keep: 0.12, sure: 2.4, late: 0.8 },
     // hands off: from this far over the street a line takes him up to a roof or a ledge
     perch: { from: 32, wait: 1.4, reach: 170, up: 60, down: 70, speed: 25, tMin: 1.5, tMax: 4.6, tries: 60, inset: 1.6, room: 1.7,
              minH: 12, streetEvery: 3, streetStay: 0.9, streetReach: 90 },
     leap: { deg: 52, speed: 25, crouch: 0.16 },    // off a perch
     zip: { up: 30, over: 9 },                      // straight up a line, out of anywhere
-    wall: { up: 19, along: 0.5, off: 5, leapDeg: 48 },   // against a wall: he runs up it, and leaps off its top
+    wall: { up: 19, along: 0.5, leapDeg: 48 },   // against a wall: he runs up it, and leaps off its top
     line: { r: 0.13, shoot: 0.16, back: 0.22, segs: 10, sag: 0.1, reach: 270, pad: 0.75, minUp: 9 },
-    cam: { back: 9.5, up: 3.6, minBack: 4.2, rate: 6.5, yRate: 5, yawRate: 2.6, lookRate: 9, lead: 0.16, lookUp: 1.2,
-           lean: 0.16, leanMax: 11, leanRate: 3.2, elev: [0, 24, 46, 68, 84], elevRate: 3.5, trail: 0.1, in: 14, out: 1.6, clear: 0.9, },
+    cam: { back: 8.6, up: 3.0, minBack: 4.2, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.16, lookUp: 1.2,
+           lean: 0.16, leanMax: 11, leanRate: 3.2, elev: [0, 24, 46, 68, 84], elevRate: 3.5, trail: 0.1, in: 14, out: 1.6, clear: 0.9 },
     wind: { from: 12, full: 46, gain: 0.55 },      // the rush of air, by his speed
     streaks: { n: 26, from: 30, full: 46, op: 0.3, len: 0.055, rIn: 5, rOut: 15, ahead: 46 },
-    scarf: { n: 14, seg: 0.42, w: 0.42, drag: 7, g: 7, flutter: 0.35 },
+    scarf: { n: 14, seg: 0.38, w: 0.32, drag: 7, g: 7, flutter: 0.35, side: 0.95, lift: 0.75, swap: 0.8 },
   },
 
   // v144: THE ROCKET SLED HE RIDES (sledride.js): the set-piece's own sled

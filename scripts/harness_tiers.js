@@ -53,6 +53,7 @@ const FAST_SPLIT = {
   fireworksbarge_checks: "the barge, its count, the numeral source checks, without the slowest staged count sweeps",
   titan_checks: "every titan check but its noisy finger (DODGEABLE BY THE NOISY FINGER, 13 minutes)",
   race_track_checks: "each track's own features (its site, shortcut, tunnel, lake, snow, splash, sky road, the road never hidden by his car) on every track; the questions asked of every track alike (a lap, surfaces, jumps, the pitch, slip, the podium, a whole race, the barrier, the spray, the fireworks) on one or two that stand for the rest (v243) -- the sweep over every track, and the noisy-hand races, nightly",
+  hero_checks: "every check of Captain Kite; the held finger 40 s each way and the scribbles a minute each (three and four minutes nightly)",
   race_checks: "every race check but the noisy finger in every car",
   race_event_checks: "every event's checks but the whole noisy-hand races",
   race_item_checks: "every power-up check but the noisy hand's whole races",
