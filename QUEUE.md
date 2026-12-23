@@ -92,6 +92,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    - ~~The helicopter winches a climber off a peak~~: v275 (`helirescue.js` on `rescuekit.js`).
      - **Its spoken lines are not recorded** (the key was not set where it was built): VOICE.md "The rescues" has the
        script and the two commands. Until then it plays with its cheers and no story.
+     - Looks, left for later: in portrait in California the flare can start half behind the left-hand buttons (its ring
+       is always clear of them); over New York's mountain the helicopter's near side is in shade.
      - A competent hand does it in just over a minute; if he wants it "longer!", add steps, not longer pulls.
    - **Next: the speedboat** tows a drifting ship off the rocks. **Then the monster truck** pulls a stuck bus out of the
      mud. Each is a new def for `rescuekit.js` (its header lists the fields): the kit gives them the call and flare, the
