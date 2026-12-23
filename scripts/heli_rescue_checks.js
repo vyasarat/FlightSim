@@ -11,7 +11,7 @@
 //   HR12 the help never ends the rescue it is flying; the down button never sets him on the climber
 //   HR11 the ring and the hoop he must tap, as drawn: clear of every control whichever way he looks, chase and seat
 //   HR10 never forced on him at the toy blocks
-//   HR9  from the seat, and the seat given back; a wild finger for two minutes never bangs or sticks it
+//   HR9  from the seat, and the seat given back; under a wild finger the rescue never brings the bang (heli_rescue_play.js whose)
 const { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js");
 const { fastSkip } = require("./harness_tiers.js");
@@ -161,14 +161,14 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
     const s = await page.evaluate(() => {
       const H = __HR, S = __lp.state; H.start(0, false); rsqForce("climber"); const seen = []; H.onFrame = () => { const m = rsq.m; if (m && m.on && rsq.camU >= 1 && !vehicleModel.visible) seen.push(H.row()); };
       H.play({ react: 0.6 }); H.onFrame = null; H.step(120); const seat = { end: rsq.log.slice(-1)[0].what, hid: seen.length, view: S.viewChase, chase: el.hud.classList.contains("chase"), camOff: Math.round(camera.position.distanceTo(new THREE.Vector3(S.x, S.y, S.z))) };
-      H.start(1); rsqForce("climber"); H.act({ react: 0.3 }); const steps = {}; let nan = 0;
+      H.start(1); rsqForce("climber"); H.act({ react: 0.3 }); const steps = {}; let nan = 0; const W = H.whose();
       for (let i = 0; i < 260; i++) { if (!rsq.m) rsqForce("climber"); H.down(40 + H.rnd() * (innerWidth - 80), innerHeight * (0.2 + 0.6 * H.rnd())); for (let k = 0; k < 14; k++) { if (k % 4 === 0) H.move(40 + H.rnd() * (innerWidth - 80), innerHeight * (0.2 + 0.6 * H.rnd())); H.step(1); } H.up(); H.step(12); if (rsq.m) steps[H.row()] = 1; if (!isFinite(S.x + S.y + S.z + camera.position.x)) nan++; }
-      const bangs = H.bangs; let fin = null; if (rsq.m) rsqEnd("left"); H.start(1); fin = rsqForce("climber") && (H.play({ react: 0.5 }), rsq.log.slice(-1)[0].what);
-      return { seat, wild: { steps: Object.keys(steps), nan, bangs, fin } };
+      const bangs = H.bangs, w = W.stop(); let fin = null; if (rsq.m) rsqEnd("left"); H.start(1); fin = rsqForce("climber") && (H.play({ react: 0.5 }), rsq.log.slice(-1)[0].what);
+      return { seat, wild: { steps: Object.keys(steps), nan, bangs, ...w, fin } };
     });
     tick(); console.log(`HR9 ${at} ` + JSON.stringify(s));
     check(`HR9 (${at}) from the seat: his helicopter shown in every winch step, the whole rescue flown, the seat given back`, s.seat.end === "end:done" && !s.seat.hid && !s.seat.view && !s.seat.chase && s.seat.camOff < 3, s.seat);
-    check(`HR9 (${at}) a wild finger for two minutes: no bang, nothing broken, and the next rescue flies to its end`, !s.wild.nan && !s.wild.bangs && s.wild.fin === "end:done", s.wild);
+    check(`HR9 (${at}) a wild finger for two minutes: the rescue never flies him into anything nor hands him back with something solid newly ahead, never keeps the alarm quiet, nothing broken, and the next rescue flies to its end (his own finger into a wall is the helicopter's one bang, v139, the same with no rescue)`, !s.wild.nan && s.wild.hits.length === s.wild.bangs && s.wild.hits.every(h => h.kind && !h.helped && !h.led) && !s.wild.mute && s.wild.fin === "end:done", s.wild);
     // (the same picture with and without the rescue's own things: what it costs, wherever he is)
     const d = await page.evaluate(() => { const H = __HR; H.start(0); rsqForce("climber"); const out = {}, own = () => [hr.cl, hr.tent, hr.bow, ...hr.folk, hr.kit.g, hr.kit.rope, hr.kit.hook, ...hr.mts, ...hr.pads, rsq.flare && rsq.flare.g, ...(rsq.hoops ? rsq.hoops.list : [])].filter(q => q && q.visible);
       const see = (n) => { const draw = () => { renderer.render(scene, camera); return renderer.info.render.calls; }, a = draw(), V = own(); V.forEach(q => { q.visible = false; }); const b = draw(); V.forEach(q => { q.visible = true; }); out[n] = { all: a, ours: a - b }; };

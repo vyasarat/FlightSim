@@ -104,14 +104,19 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
        the missile button goes at the call, not at the join; skin tones and positions in `helirescue.js` are literals;
        the hook's own ring is small beside the climber's (`MK.cue.handle`, shared with the acts). Not checked: joining
        with a toy on the magnet; turning the iPad round at the station. (An eject mid-rescue is: the leaving matrix.)
+     - **The helicopter's alarm comes late under a scribbling finger** (found 2026-12-23, in v274 too, no rescue needed): re-aimed several times a second close to a wall, he can meet its side with under 0.5 s of alarm, or none (v274: 4 of 9 bangs in 18 two-minute wild runs). An idea: slow it near a wall when the aim has just changed. Flight feel is tuned with him: ask first.
      - A competent hand does it in just over a minute; if he wants it "longer!", add steps, not longer pulls.
    - ~~The speedboat tows a drifting ship off the rocks~~: v279 (`boatrescue.js`), in California's harbour only: there is
      no call on the Thames.
-   - **Next: the monster truck** pulls a stuck bus out of the mud. It is a new def for `rescuekit.js` (its header lists
-     the fields): the kit gives it the call and flare, the join, quiet end and re-arm, the way of hoops, the glide on to
-     a spot and the hold there, the side-on shot, whose the finger is, every way out, people that wave, and the voice. It
-     needs its own go / steered / still / put (the kit has no steering of its own; `dragDrives` keeps the drag his), and a
-     `VO_ACTS` row with `kind`.
+   - ~~The monster truck pulls a stuck bus out of the mud~~: v278 (`truckrescue.js`). Looks, left for later:
+     - In portrait the payoff is small in the frame: the bus, his truck and the families are wide apart, so the shot stands far back.
+     - A competent hand does it in about 82 s (the aim was 100 to 120); if he wants it "longer!", add a step, not longer pulls.
+     - From the review (2026-12-23), none of it holding: numbers still literal in `truckrescue.js` (`bzGlide`'s curve, `bzShot`'s
+       framing points, `fly`'s 45 m and 2.4 s, the pull's 0.12 s, the shelter's box) and in `rescuekit.js` (`rsqFloor` and the way
+       back's ring read `RSQ` directly, not through `rsqT`); TR3 asks where a ring lands on the glass, not whether something in the
+       world covers it; switching seat and chase while on the spot is not checked; a landmark already standing at a place when he
+       gets into the truck is not checked.
+     - The parked-vehicle button (`openPicker`, input.js) ends any rescue now, a landed helicopter's too: meant, the same as the grid button.
    - Later: the rocket fetches a stranded astronaut from the Moon.
 
 4b. **Open and tap straight away** (the parent, 2026-12-23; nightly PT1 on v274: a first tap waited 12 s): the race

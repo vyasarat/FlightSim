@@ -3059,8 +3059,9 @@ const TUNE = {
     floor: { sink: 3, lift: 14 },            // m under the hold the down button stops at; m/s he is lifted to it from lower
     hold: 2.5, offR: 14,                     // the hold on the spot: its pull (1/s); m off it and he has left
     // the lead: a hoop or a spot not in the clear (js/rescuekit.js rsqLead): px kept round the clear part; the hoop's radius inside the ring, px;
+    // `toward`: moved off his own vehicle, how much the side nearest the way to go is preferred, and `graze`, what each px of it still over the vehicle costs where there is no room;
     // an arrow once the ring is moved over `off` px, its half length px, swaying `nudge` px; m out it is drawn; s to ease to its place
-    lead: { pad: 10, hoop: 60, off: 45, arrow: 26, nudge: 5, rate: 5, at: 60, ease: 0.5, edge: 0xf2f4f7 },
+    lead: { toward: 0.6, graze: 2, pad: 10, hoop: 60, off: 45, arrow: 26, nudge: 5, rate: 5, at: 60, ease: 0.5, edge: 0xf2f4f7 },
     farK: 2.2, tapPx: 22, tapT: 0.6, farT: 3.5,   // two quick taps this far (ring radii) from the ring fly him off
     payHold: 6,                              // s of the last scene a stray touch does not fly him out of
     cam: { t: 0.7, pad: 30 },                // the shot eased in and out (s); px kept round it
@@ -3072,6 +3073,7 @@ const TUNE = {
       rocks: { r: 27, list: [[0, 0, 13, 15], [14, 9, 9, 9], [-13, 8, 8, 8], [5, -15, 10, 11], [-11, -12, 7, 6], [19, -7, 6, 5]] },   // [x, z, r, h] m
       ship: { len: 34, beam: 9, turn: 55 },                          // m, and how far (deg) it lies off the way out
       drift: { m: 16, t: 22, gap: 11 },                              // it drifts `m` in, slower and slower (e-fold t s), and lies still `gap` m off the rocks
+      body: [2.5, 4, 6],                                             // m, his boat's half width, height, half length: a ring moved from its thing stands off it
       lead: 17, side: -75, stern: 5.4, mark: 26, pullM: 26, rev: 0.95, stop: 60,   // m: his boat off its bow (turned `side` deg); his stern; the float he points at; the pull; the last hoop short of it
       rope: { len: 24, least: 17, r: 0.13, n: 12, arc: 7 }, throwT: 0.9, slide: 1.2, lost: 90,
       nodes: [[1300, -6540], [1300, -6960], [1300, -7190], [1540, -6560], [1440, -7400]],   // the ways round: the mouth, the bridge, the breakwater's gap
@@ -3098,6 +3100,29 @@ const TUNE = {
       folk: 9, out: [0.9, 2.2], gone: 230,   // m the family stands out; the climber hops out at, for (s); m off and the scene goes
       show: [[0.1, ["fanfare", "confetti"]], [2.6, ["cheer", "rainbow"]], [5.2, ["confetti"]]],
       bow: { r: 27, w: 1.35, seg: 40, back: 34, t: 1.6, o: 0.8 }, payCam: [0.5, 0.2],
+    },
+    // (v278) the monster truck's (js/truckrescue.js): a bus out of the mud. A place is laid out in `a` m along the pull, `b` m to its right
+    truck: {
+      sites: [{ x: 580, z: 580, h: 315 }, { x: -180, z: 580, h: 60 }],
+      kit: { hoop: { got: 15, touch: 72 }, glide: { far: 60 }, away: 300, joinD: 60, offR: 16, hold: 7 },   // the rescue kit's numbers, for a truck
+      call: 720, armR: 130, ahead: 40, aheadT: 8, tryT: 1.5, arena: 45, draw: 1500, gone: 230, look: 14,   // m a call may come from; near the bus it comes at once; degrees off his nose, for so many s; m round the arena no call comes
+      bare: [-60, 400, -40, 75],              // the ground kept clear of trees and houses: a from, to, b from, to
+      goV: 29, coastV: 17, coastT: 3.5, towV: 18, towCoast: 12, slowV: 9, steer: 2.4, near: 5, stall: 3,   // m/s sent to a hoop, drifting on to the next, towing; its steering; stuck this many s it stops trying
+      pass: 2.5, body: [6, 9, 7],             // m kept off the bus going round it (over his truck's own); his truck's half width, height, half length: a ring stands off it
+      leg: 72, hoopY: 9, from: [58, 0], round: 34,   // the hoops: m apart, up; the last one ahead of the bus; how far round its side
+      back: { v: 16, t: [0.9, 2.3] }, box: [6, 9],  // backing up: m/s, s; the box's half sizes
+      at: 28, hitch: [6, 4.4], out: [8, -0.5], rope: 10, reel: 4, reelT: 0.8,   // where he stands; where the line leaves the truck; the hook's end of step 3, from the eye; the tow line's length (m), its reeling
+      touch: 58, touchBig: 74, touchBus: 96, snap: 30, drop: 62, dropHook: 42, lineT: 2.4, assist: 5, takeT: 1.1, takePx: 60, burst: 0.35, help: 0.5,
+      heaves: 3, heaveT: 1.15, rest: 0.45, heaveA: [0.5, 1.4], pullA: 13, popT: 1.4, popA: 7,   // the pull: s a heave, the slump after; m it gives; the pop
+      pay: { go: 0.3, back: 0.5, line: 1.1, hook: 1.2, lock: 1.6, mats: 1.4, pull: 2.8, tow: 0.3, free: 1.4, honk: 13 },
+      mud: { a: 20, b: 13, up: 0.14, slow: 0.5, cols: [0x7a4e30, 0x6b4229, 0x94683f] },
+      bus: { len: 17, w: 5, h: 6.3, win: 6, axle: 5.4, wheel: 1.15, eye: 1.7, at: -2, sunk: 0.95, nose: 3, roll: 6 },
+      mat: { len: 5, w: 3.4, up: 0.35, v: 5, seat: [[7, 2.4], [-3.6, 2.4]], from: [[14, 15], [4, 17]] },
+      towWay: [[88, 3], [134, 9], [180, 18], [226, 25], [268, 26], [306, 26]], end: [318, 26], lane: { a: [215, 395], b: 52, w: 13, up: 0.16 },
+      stopA: 26, drive: 12, shelter: [47, 37], folk: [[41, 42.5], [45, 44], [49, 42.5]], keep: 13, person: 3.2,
+      show: [[1.5, ["honk", "roll"]], [2.2, ["party", "fanfare"]], [7, ["cheer"]], [9.5, ["honk"]]], partyT: 7,
+      cam: { down: 0.34, downEnd: 0.26, turn: 0.12 }, towCam: { back: 26, up: 15, t: 1.6 },
+      puffs: 150, gravity: 17,
     },
   },
 
