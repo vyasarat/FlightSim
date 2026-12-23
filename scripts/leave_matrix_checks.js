@@ -878,7 +878,7 @@ async function install(cfg) {
     // (v279) the ship's rescue: calling; at its sixth step, the line on and the ship half off; and in tow at the open bridge
     boatRescueCall() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); st.x = BRQ.site.x + bre.a.x * 420; st.z = BRQ.site.z + bre.a.z * 420; step(10); finger(60 * 4); rsqForce("ship"); finger(20); },
     boatRescueLine() {
-      SETUP.boatRescueCall(); step(1, () => L.api.setStick(0, 0)); st.speed = 0; const m = rsq.m; if (!m) return;
+      SETUP.boatRescueCall(); L.api.clearStick(); st.speed = 0; const m = rsq.m; if (!m) return;
       rsqJoin(m); mkStageTo(m, m.k, 6); Object.assign(m.s, { thrown: true, tied: true, fly: 1, turn: 1, snap: true, pull: 0.5 }); breShipAt(m); const p = breStation(m); st.x = p.x; st.z = p.z; st.heading = p.h; rsqGlide(m, p, 0.2, () => { m.on = true; }); step(80);
     },
     boatRescueTow() {
