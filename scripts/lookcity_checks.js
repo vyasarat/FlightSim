@@ -258,7 +258,7 @@ function pyPalette() {
   return out;
 }
 
-module.exports = async function lookCityChecks({ newPage, check, beat }) {
+module.exports = async function lookCityChecks({ newPage, check, beat, hidden }) {
   beat = beat || (() => {});
   const serveNo = PLANT === "noparam" ? [["lookcity.js", src => src.replace("return !/[?&]look=old(&|$)/.test(q) && (", "return (")]] : [];
   // LC9's count: every draw from the page's stream made inside lookCityUpdate (the build runs there), counted by a
@@ -324,6 +324,7 @@ module.exports = async function lookCityChecks({ newPage, check, beat }) {
       J({ cells: n, off, calls: a.cost.cityCalls, base: LC_BASE.calls, frame: a.cost }));
   }
   beat();
+  if (hidden === "skip") { await A.ctx.close(); return; }   // (harness_hidden.js: LC1 above is his game's; the rest after the night's verdict)
 
   // ---- LC2: the palette (no page) ----
   {

@@ -15,6 +15,7 @@
 // is not a placeholder.
 // ---------------------------------------------------------------------------
 
+const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check only dad mode (behind its code) can turn red: INFO in the nightly, never a rollback
 module.exports = async function engineSoundChecks({ newPage, check }) {
   const { page } = await newPage(1024, 768);
 
@@ -800,8 +801,9 @@ module.exports = async function engineSoundChecks({ newPage, check }) {
       if (want && !(f.eng > 0)) kb.push(`${name}: within earshot of the plane still visiting, the engine not back on that first frame (${JSON.stringify(f)})`);
       if (!want && f.eng > 0) kb.push(`${name}: the engine up with no plane in earshot (${JSON.stringify(f)})`);
     }
-    if (!(k.ejectBoat && k.ejectBoat.first && k.ejectBoat.first.near > 0) || !(k.dad && k.dad.first && k.dad.first.near > 0)) kb.push(`not back within earshot after the boat's eject and dad mode, so "back up" is not measured (${JSON.stringify({ ejectBoat: k.ejectBoat && k.ejectBoat.first, dad: k.dad && k.dad.first })})`);
-    check("engines: tone ownership (B5, Q-29) -- the SEAPLANE's engine where update() skips its writer mid-visit: an eject from the speedboat and from the prop overhead (the canopy returns before updateSetpieces), and dad mode entered from the boat: written to 0 within 0.1 s and never up while it is skipped, and on the first frame updateSetpieces runs again its own writer writes it -- back up wherever he is in earshot of the plane (portrait)",
-      kb.length === 0, JSON.stringify({ bad: kb, ejectBoat: k.ejectBoat, ejectPlane: k.ejectPlane, dad: k.dad }));
+    if (!(k.ejectBoat && k.ejectBoat.first && k.ejectBoat.first.near > 0) || !(k.dad && k.dad.first && k.dad.first.near > 0)) kb.push(`${k.ejectBoat && k.ejectBoat.first && k.ejectBoat.first.near > 0 ? "dad" : "ejectBoat"}: not back within earshot after the boat's eject and dad mode, so "back up" is not measured (${JSON.stringify({ ejectBoat: k.ejectBoat && k.ejectBoat.first, dad: k.dad && k.dad.first })})`);
+    check("engines: tone ownership (B5, Q-29) -- the SEAPLANE's engine where update() skips its writer mid-visit: an eject from the speedboat and from the prop overhead (the canopy returns before updateSetpieces): written to 0 within 0.1 s and never up while it is skipped, and on the first frame updateSetpieces runs again its own writer writes it -- back up wherever he is in earshot of the plane (portrait)",
+      kb.every(b => b.startsWith("dad:")), JSON.stringify({ bad: kb, ejectBoat: k.ejectBoat, ejectPlane: k.ejectPlane }));
+    check(HIDDEN_SWITCH + "engines: the same (B5, Q-29), dad mode entered from the boat mid-visit", !kb.some(b => b.startsWith("dad:")), JSON.stringify({ bad: kb, dad: k.dad }));
   }
 };

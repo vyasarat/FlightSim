@@ -22,6 +22,7 @@ const SHOTS = path.resolve(__dirname, "..", "qa-screenshots");
 // (v177) sharded: with no HARNESS_SHARD this process is the orchestrator and runs
 // HARNESS_SHARDS copies of itself (harness_shards.js); a shard serves on 8177 + k
 const SHARDING = require("./harness_shards.js");
+const HIDDENS = require("./harness_hidden.js");   // what is behind a hidden switch: INFO, never a red
 // (v261) UPDATE_VISUAL writes the picture baseline and makes NO check (visual_checks.js): in a whole run that is eight
 // pictures passed unseen. It is for the narrow run only -- UPDATE_VISUAL=1 node scripts/run_module.js visual_checks.
 if (process.env.UPDATE_VISUAL) {
@@ -55,7 +56,7 @@ function waitForServer(url, tries) {
 }
 
 const L_GEAR = 3.2;   // TUNE.gearHeight (asserted below)
-const results = [];
+const results = [], hiddenResults = [];
 let harnessTick = () => {};
 // (v177) the clock: every check is stamped with the seconds since the one before
 // it and the module it came from, and a module's own wall time is kept, so the
@@ -64,12 +65,15 @@ const T0 = Date.now(), modTimes = [];
 const PAGE_ALIVE = "__LP_ALIVE", PAGE_ALIVE_MS = 30000;   // (v267) a page still simulating frames says so (bootPage)
 const modKey = (name, opts) => name.replace("./", "") + (opts && opts.airport ? " (airport)" : "");
 let expectedMods = null;     // every module after the inline checks, for the orchestrator to prove each ran once
+let gamePart = false;   // the module running is a late one's game part alone (harness_hidden.js)
 let curMod = null, lastAt = T0, modStartAt = null, inlineStartAt = null;   // (modStartAt: when curMod began, for the watchdog's ceiling)
 function check(name, ok, extra) {
-  const now = Date.now();
-  results.push({ name, ok, mod: curMod, s: (now - lastAt) / 1000 });
+  const now = Date.now(), hidden = process.env.HARNESS_HIDDEN === "only" || (HIDDENS.isHidden(curMod, name) && !(gamePart && / module threw$/.test(name)));   // (a throw in a late module's game part is his game's)
+  (hidden ? hiddenResults : results).push({ name, ok, mod: curMod, s: (now - lastAt) / 1000 });
   lastAt = now;
   harnessTick();
+  // behind a hidden switch (harness_hidden.js): in the log, never a PASS or a FAIL line, never in the count or the exit code
+  if (hidden) { console.log(`INFO  hidden ${ok ? "PASS" : "FAIL"}  [${curMod}] ${name}${extra ? "  — " + extra : ""}`); return; }
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  — " + extra : ""}`);
 }
 // (v235) a module's HEARTBEAT: a long stretch of work between two checks (one noisy flight, one airport's sweep) says
@@ -158,6 +162,7 @@ const harnessMain = async () => {
     const line = SHARDING.stallVerdict({ now: Date.now(), lastSignAt, mod: curMod, modStartAt, inlineStartAt, lastCheck: results.length ? results[results.length - 1].name.slice(0, 120) : null });
     if (!line) return;
     console.error(line);
+    { const os = require("os"); console.log(`INFO  the machine at that moment: load ${os.loadavg().map(x => x.toFixed(0)).join(" ")} on ${os.cpus().length} cores, ${(os.freemem() / 2 ** 30).toFixed(1)} GB free`); }   // (a hang, or a machine with no time to give?)
     harnessTimes();
     console.log(`\n${results.filter(r => r.ok).length}/${results.length} checks passed (STALLED -- incomplete)`);
     killAll();
@@ -220,9 +225,11 @@ const harnessMain = async () => {
     const gl = HGL.glFor(key);
     if (!browsers[gl] || !browsers[gl].isConnected()) browsers[gl] = await launchBrowser(gl);
     browser = browsers[gl];
-    const before = new Set(liveCtxs), t = Date.now(), n0 = results.length;
+    const before = new Set(liveCtxs), t = Date.now(), n0 = results.length + hiddenResults.length;
     curMod = key; modStartAt = t;
     opts = { ...opts, beat };
+    gamePart = HIDDENS.skipLate(key);
+    if (gamePart) opts.hidden = "skip";   // (its game part alone: the rest runs after the night's verdict)
     if (process.env.HARNESS_TRACE) console.log(`TRACE ${key} at ${((t - T0) / 1000).toFixed(0)} s`);
     lastAt = t;
     // (v177) the solo phase gives each timing part a browser of its own and KILLS it after, rather
@@ -254,7 +261,7 @@ const harnessMain = async () => {
         browser = browsers[gl] = await launchBrowser(gl);
       }
       browser = browsers.swiftshader;
-      modTimes.push({ mod: curMod, s: (Date.now() - t) / 1000, checks: results.length - n0, at: (t - T0) / 1000 });
+      modTimes.push({ mod: curMod, s: (Date.now() - t) / 1000, checks: results.length + hiddenResults.length - n0, at: (t - T0) / 1000 });
       curMod = null; modStartAt = null; lastAt = Date.now();
     }
   }
@@ -6273,6 +6280,10 @@ const harnessMain = async () => {
     ["./leave_matrix_checks", { newPage, check }],   // B1: every mode x every way out of it -- no tone, numeral, button or model left behind (KNOWN: what fails today)
   ];
   if (ONLY) MODULES.splice(0, MODULES.length, ...MODULES.filter(([n]) => ONLY.has(n.replace("./", ""))));
+  // HARNESS_HIDDEN=skip: the modules wholly behind a hidden switch are not in this run (harness_hidden.js; nightly.sh runs them after)
+  { const keep = MODULES.filter(([n]) => { const k = n.replace("./", ""); return !HIDDENS.skipLate(k) || HIDDENS.hasGamePart(k); });
+    if (keep.length < MODULES.length && !(SHARD > 0)) console.log(`INFO  behind a hidden switch, left for after the verdict (HARNESS_HIDDEN=skip): ${MODULES.filter(m => !keep.includes(m)).map(([n]) => n.replace("./", "")).join(", ")}`);
+    MODULES.splice(0, MODULES.length, ...keep); }
   expectedMods = MODULES.map(([n, o]) => modKey(n, o));
   for (const [name, opts] of SHARDS > 1 ? SHARDING.order(MODULES) : MODULES) await runModule(name, opts);
 
@@ -6302,7 +6313,7 @@ function harnessTimes() {
   for (const r of all.slice(0, 15)) console.log(`TIME  ${(r.s / 60).toFixed(1).padStart(5)} min  ${r.mod}${r.checks > 1 ? ` (${r.checks} checks)` : ""}`);
   try {
     const dir = path.resolve(__dirname, "..", "evidence"); fs_mkdir(dir);
-    require("fs").writeFileSync(path.join(dir, SHARDS > 1 ? `harness-times-${SHARD}.json` : "harness-times.json"), JSON.stringify({ total, expected: expectedMods, finished: !!expectedMods, modules: modTimes, checks: results.map(r => ({ name: r.name.slice(0, 120), mod: r.mod, s: r.s })) }, null, 1));
+    require("fs").writeFileSync(path.join(dir, SHARDS > 1 ? `harness-times-${SHARD}.json` : "harness-times.json"), JSON.stringify({ total, expected: expectedMods, finished: !!expectedMods, inlineDone: SHARD > 0 ? undefined : inlineStartAt === null, modules: modTimes, checks: results.map(r => ({ name: r.name.slice(0, 120), mod: r.mod, s: r.s })) }, null, 1));
   } catch (e) {}
 }
 

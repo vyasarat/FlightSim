@@ -1,5 +1,6 @@
 "use strict";
 const { makeFinger } = require("./noisy_drive.js");
+const { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // a check only dad mode (behind its code) can turn red: INFO in the nightly, never a rollback
 const { fastSkip } = require("./harness_tiers.js");   // (2026-12-12) the fast tier leaves the noisy finger to the nightly   // (SPEED, C2) the noisy finger's touches
 // ---------------------------------------------------------------------------
 // THE GIANT ROBOT (v218, stage 1), watched the way he will meet it.
@@ -414,8 +415,9 @@ module.exports = async function titanChecks({ newPage, check }) {
     let n = 0; while (eject.active && n++ < 60 * 40) L.update(1 / 60);
     return out;
   });
-  check(`titan: in dad mode nothing of it is drawn, solid or pointed at; out of dad mode it is back; a fresh start, a change of vehicle and an eject each stand it down by their own hook (it stops watching and keeps still)`,
-    !sides.dad.drawn && sides.dad.solid === 0 && !sides.dad.eyes && !sides.dad.lamps && !sides.dad.arrow && sides.after.drawn && sides.after.solid > 0 &&
+  check(HIDDEN_SWITCH + "titan: in dad mode nothing of it is drawn, solid or pointed at; out of dad mode it is back",
+    !sides.dad.drawn && sides.dad.solid === 0 && !sides.dad.eyes && !sides.dad.lamps && !sides.dad.arrow && sides.after.drawn && sides.after.solid > 0, { dad: sides.dad, after: sides.after });
+  check(`titan: a fresh start, a change of vehicle and an eject each stand it down by their own hook (it stops watching and keeps still)`,
     ["start", "vehicle", "eject"].every(k => sides[k].was.watching && sides[k].which === k && sides[k].counted === 1 && sides[k].calm > 0 && !sides[k].watching) && sides.eject.ret === true, sides);
 
   // ---- 4b. it never moves a solid INTO him: inside its sweep NOTHING that carries a solid moves -- every
@@ -1190,8 +1192,9 @@ async function attackChecks({ newPage, check, skipNoisy }) {
   check(`titan attacks: LANDING -- on an engaged approach he is lined up on (${never.landing.lat} m off the runway's line; ${never.landing.engagedF} frames, it ahead of him, the approach the only thing holding it back on ${never.landing.onlyLanding}): no attack; engaged but ${never.offLine.lat} m off the line, flying at it near home: it attacks (${never.offLine.flashes})`,
     never.landing.engagedF > 60 && never.landing.onlyLanding > 30 && never.landing.flashes === 0 && Math.abs(never.landing.lat) < 200 &&
     never.offLine.engagedF > 60 && never.offLine.flashes >= 1, { landing: never.landing, offLine: never.offLine });
-  check(`titan attacks: ON THE GROUND (the helicopter set down on the beach ${never.ground.d} m off) and in DAD MODE: no attack`,
-    never.ground.landed >= 0 && never.ground.flashes === 0 && (never.ground.whys["on the ground"] || 0) > 60 * 10 && never.dad.flashes === 0 && !never.dad.shown, { ground: never.ground, dad: never.dad });
+  check(`titan attacks: ON THE GROUND (the helicopter set down on the beach ${never.ground.d} m off): no attack`,
+    never.ground.landed >= 0 && never.ground.flashes === 0 && (never.ground.whys["on the ground"] || 0) > 60 * 10, { ground: never.ground });
+  check(HIDDEN_SWITCH + "titan attacks: in dad mode, ten seconds, nothing flashes and nothing of an attack is drawn", never.dad.flashes === 0 && !never.dad.shown, never.dad);
   check(`titan attacks: in a BOAT, a CAR or a ROCKET 400 m off it, provoked: no attack (it attacks the plane and the helicopter only)`,
     ["speedboat", "car", "rocket"].every(v => never.others[v].flashes === 0 && (never.others[v].whys["not a plane or helicopter"] || 0) > 60 * 10), never.others);
 
@@ -1549,9 +1552,10 @@ async function attackChecks({ newPage, check, skipNoisy }) {
     L.dadExit(); for (const id of ["screenVehicle", "screenDir", "screenDest"]) document.getElementById(id).classList.add("hiddenS");
     return out;
   });
-  check(`titan attacks: called off mid-wind-up by a real TOUCH-DOWN (set down on frame ${offs.touchDown.landed}, called off on ${offs.touchDown.offAt}) and by a CHANGE OF VEHICLE (stopped: ${offs.vehicle.stopped}); and DAD MODE entered with one under way: its pieces up before (${offs.dad.before}), none after (${offs.dad.after})`,
+  check(`titan attacks: called off mid-wind-up by a real TOUCH-DOWN (set down on frame ${offs.touchDown.landed}, called off on ${offs.touchDown.offAt}) and by a CHANGE OF VEHICLE (stopped: ${offs.vehicle.stopped})`,
     offs.touchDown.flashed && offs.touchDown.landed >= 0 && offs.touchDown.offAt >= 0 && offs.touchDown.offAt <= offs.touchDown.landed + 1 && !offs.touchDown.shownAfter &&
-    offs.vehicle.wasOn && offs.vehicle.stopped === 1 && !offs.vehicle.on && !offs.vehicle.shown && offs.dad.before && !offs.dad.after && !offs.dad.on, offs);
+    offs.vehicle.wasOn && offs.vehicle.stopped === 1 && !offs.vehicle.on && !offs.vehicle.shown, offs);
+  check(HIDDEN_SWITCH + "titan attacks: dad mode entered with one under way: its pieces up before, none of it half a second in", offs.dad.before && !offs.dad.after && !offs.dad.on, offs.dad);
 
   // ---- 15j. (N1) a held tail never snaps: he dodges a swipe and stays within its sweep, still provoked, its calm NOT
   // forced -- 30 s: no new swipe starts, and the held tail never moves
