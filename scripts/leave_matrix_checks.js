@@ -176,7 +176,7 @@ const MODES = [
 // each row's OWN voice, which the before-reading must hear (else "no tone after" means nothing); a row with
 // none says why in NO_OWN_TONE
 const OWN_TONE = {
-  plane: "tone:dive", planeDemo: "tone:demo", heli: "engine:heli", planeTitan: "engine:prop", heliTitan: "engine:heli", planeTitanAttack: "engine:prop", heliTitanAttack: "engine:heli", car: "tone:carTyre", carSeat: "tone:carTyre",
+  plane: "tone:dive", planeDemo: "tone:demo", heli: "engine:heli", heliRescueCall: "engine:heli", heliRescueLine: "engine:heli", planeTitan: "engine:prop", heliTitan: "engine:heli", planeTitanAttack: "engine:prop", heliTitanAttack: "engine:heli", car: "tone:carTyre", carSeat: "tone:carTyre",
   cybertruck: "tone:carTyre", corvette: "tone:cvRoar", police: "tone:policeSiren", track: "tone:trkRattle", race: "tone:raceCrowd",
   monster: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", boat: "tone:boatHull", boatSeat: "tone:boatHull",
   yacht: "tone:yachtHull", yachtSeat: "tone:yachtHull", rocket: "rocket", rover: "tone:rover", drone: "tone:rover", astro: "tone:fans",
@@ -259,7 +259,7 @@ const EJECT_FRAME = "Q-19 (new): on the frame he bangs, the eject button is stil
 const KNOWN = {
   "plane/bang:mid/button/ejectBtn": EJECT_FRAME,
   "planeDemo/bang:mid/button/ejectBtn": EJECT_FRAME,
-  "heli/bang:mid/button/ejectBtn": EJECT_FRAME,
+  "heli/bang:mid/button/ejectBtn": EJECT_FRAME, "heliRescueCall/bang:mid/button/ejectBtn": EJECT_FRAME, "heliRescueLine/bang:mid/button/ejectBtn": EJECT_FRAME,
   "planeTitan/bang:mid/button/ejectBtn": EJECT_FRAME,
   "heliTitan/bang:mid/button/ejectBtn": EJECT_FRAME,
   "planeTitanAttack/bang:mid/button/ejectBtn": EJECT_FRAME,
@@ -276,7 +276,7 @@ const KNOWN = {
   "plane/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "planeDemo/bang:mid/tone/engine:prop": HUD7,
   "planeDemo/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
-  "heli/bang:mid/tone/engine:heli": HUD7,
+  "heli/bang:mid/tone/engine:heli": HUD7, "heliRescueCall/bang:mid/tone/engine:heli": HUD7, "heliRescueLine/bang:mid/tone/engine:heli": HUD7,
   "planeTitan/bang:mid/tone/engine:prop": HUD7,
   "planeTitan/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "heliTitan/bang:mid/tone/engine:heli": HUD7,
@@ -285,7 +285,7 @@ const KNOWN = {
   "planeTitanAttack/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "heliTitanAttack/bang:mid/tone/engine:heli": HUD7,
   "heliTitanAttack/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
-  "heli/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
+  "heli/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "heliRescueCall/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "heliRescueLine/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "car/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "cybertruck/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "corvette/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
@@ -332,7 +332,7 @@ const NA_PIN = {
     "astro/bang", "astro/eject", "astro/globe", "astro/own", "astro/race", "boat/globe", "boat/own", "boat/race",
     "car/globe", "car/own", "corvette/globe", "corvette/own", "crane/bang", "crane/eject", "crane/globe", "crane/own",
     "crane/race", "cybertruck/globe", "cybertruck/own", "dad/bang", "dad/eject", "dad/globe", "dad/picker", "dad/race",
-    "drone/bang", "drone/globe", "drone/own", "drone/race", "heli/globe", "heli/own", "heli/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
+    "drone/bang", "drone/globe", "drone/own", "drone/race", "heli/globe", "heli/own", "heli/race", "heliRescueCall/globe", "heliRescueCall/own", "heliRescueCall/race", "heliRescueLine/globe", "heliRescueLine/own", "heliRescueLine/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
     "monster/bang", "monster/globe", "monster/own", "plane/globe", "plane/own", "plane/race", "planeDemo/globe", "planeDemo/own",
     "planeDemo/race", "planeParked/bang", "planeParked/own", "planeParked/race", "planeTitan/globe", "planeTitan/own", "planeTitan/race", "planeTitanAttack/globe", "planeTitanAttack/own", "planeTitanAttack/race", "police/own", "race/bang", "race/eject", "race/globe",
     "race/race", "rocket/globe", "rocket/own", "rocket/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
@@ -965,6 +965,9 @@ async function install(cfg) {
     planeDemo: () => demo.phase === "charging" && numUp(),
     heli: () => air(),
     planeTitan: () => air() && titan.phase === "up" && titan.watching && titan.tnRowHit === 1 && titan.stagger > 0,
+    // (v275) calling, its flare's rescue under way; and the climber half way up on the line, the shot on
+    heliRescueCall: () => air() && !!rsq.m && rsq.m.key === "climber" && rsq.m.call,
+    heliRescueLine: () => air() && !!rsq.m && rsq.m.on && rsq.m.k.rows[rsq.m.k.i].key === "up" && rsq.m.s.lift > 0 && rsq.m.s.lift < 1 && hr.cl.visible && rsqShotOn(),
     heliTitan: () => air() && titan.phase === "up" && titan.watching && titan.tnRowHit === 1 && titan.stagger > 0,
     planeTitanAttack: () => air() && !!titan.atk && titan.atk.on && titan.atk.kind === "boulder" && titan.atk.stage === "wind" && titan.boulder.visible && titan.atkRing.visible,
     heliTitanAttack: () => air() && !!titan.atk && titan.atk.on && titan.atk.kind === "beam" && titan.atk.stage === "wind" && titan.atkGlow.visible && titan.atkRing.visible,

@@ -301,6 +301,8 @@ rsqRegister({
   // a call only when he is free: no water in the bucket, no robot going for him, no rescue seat, no race. (A toy on his
   // magnet does not stop a call: he keeps it until he touches the ring; then the magnet lets it down, toyworld.js)
   busy: () => !!toyWorld.held,
+  // at a toy yard, or on his way to one: the blocks are his game, and a flare's ring over them would take his taps
+  playing: () => toyWorld.yards.some(y => Math.hypot(state.x - y.x, state.z - y.z) < HRQ.toys || (heli.target && Math.hypot(heli.target.x - y.x, heli.target.z - y.z) < TUNE.toyWorld.playground.radius)),
   free: () => !((typeof bucket !== "undefined" && bucket.state !== "empty") || eject.active || (typeof titan !== "undefined" && titan.atk && titan.atk.on) || (typeof raceOn === "function" && raceOn())),
   site(force) {
     let best = null, bd = Infinity;

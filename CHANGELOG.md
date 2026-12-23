@@ -19,11 +19,12 @@ each city, in the helicopter's world only. Ten steps, each one touch: the glowin
 the door, the line down, the hook across to the climber's hands, clip them on, wind them up, in through the door (they give
 a thumbs up in the window), the hoops home, and down on the green pad with the heart. Then the climber hops out, the family
 jumps for joy and a rainbow goes over. If he ignores the flare it goes quiet; if he flies off half way it ends quietly;
-it always calls again later. The climber can only ever be on the ledge, on the line or safe inside, a bang included, and
+it always calls again later. It never calls while he is at the toy
+blocks, and a call that is up goes quiet if he makes for them. The climber can only ever be on the ledge, on the line or safe inside, a bang included, and
 nothing can be fired while someone waits. The mountain is a floor to the helicopter: he rides up over it, it never bangs
 him. **The voice is only half there**: the cheers and "so proud" play, but the lines that tell the story are written
 (VOICE.md) and not recorded yet. Built on a small rescue kit (`rescuekit.js`) for the speedboat's and the monster truck's,
-which come next. New checks: `heli_rescue_checks` (HR1-HR9), the leaving matrix and the voice's table.
+which come next. New checks: `heli_rescue_checks` (HR1-HR10), the leaving matrix and the voice's table.
 
 ## v274 (2026-12-18): the jumbo jets' cards say "Emirates!" and "Delta!"
 

@@ -25,7 +25,8 @@
 // THE HELP: the kit's ladder. A hoop leg the help flies is not progress, so the help flies the whole way once it starts.
 // A BANG in the middle: the steps wait, the def puts its people somewhere safe (def.bang), and it goes on after.
 //
-// A DEF: { key (its voice.js act), kind (vehKind()), rows, build(), world(on), free() -> may it call now, busy() -> only a touch joins, site() -> a
+// A DEF: { key (its voice.js act), kind (vehKind()), rows, build(), world(on), free() -> may it call now, busy() -> only a touch joins,
+// playing() -> he is at something of his own there: no call comes, and one that is up goes quiet, site() -> a
 // site or null, begin(m), frame(m, dt), hide(), bang(m), station(m) -> { x, y, z, h }, shot(m) -> { fwd, pts } or null,
 // go(p) / going(p) / coast(p) (its vehicle sent to a point), steered() (he is driving it), still() (its own speed
 // zeroed), put(x, y, z, h), fly(nx, ny), far(m) -> the finished scene is far behind }.
@@ -142,7 +143,7 @@ function rsqReset() {
   for (const d of RSQ_DEFS) d.world(false);
   if (rsq.hud) { rsq.hud = false; el.hud.classList.toggle("chase", state.viewChase); }
 }
-function rsqForce(key) { const d = RSQ_DEFS.find(q => q.key === key), s = d && d === rsqDefNow() && d.site(true); if (!s) return false; if (rsq.m) rsqEnd("left"); rsqCall(d, s); return true; }
+function rsqForce(key) { const d = RSQ_DEFS.find(q => q.key === key), s = d && d === rsqDefNow() && d.site(true); if (!s) return false; if (rsq.m) rsqEnd("left"); rsqCall(d, s); rsq.m.forced = true; return true; }
 
 // ---- the finger ----------------------------------------------------------------------------------------------------
 function rsqTargets(m) { const k = m.k, r = k.rows[k.i]; return k.phase === "do" && r.targets ? r.targets(m) : RSQ_NONE; }
@@ -346,7 +347,7 @@ function rsqTick(dt) {
   if (rsq.after) { rsq.after.t += dt; D.frame(rsq.after, dt); if (D.far(rsq.after)) rsqAfterEnd(); }
   const m = rsq.m;
   if (!m) {
-    if (rsq.off || state.phase !== "AIRBORNE" && D.kind === "heli" || state.exploding || !D.free()) return;
+    if (rsq.off || state.phase !== "AIRBORNE" && D.kind === "heli" || state.exploding || !D.free() || D.playing()) return;
     rsq.wait -= dt;
     if (rsq.wait <= 0) { const s = D.site(false); if (s) rsqCall(D, s); }
     return;
@@ -357,6 +358,7 @@ function rsqTick(dt) {
   rsqTouchFrame(m); rsqMove(m, dt);
   const d = Math.hypot(m.site.x - state.x, m.site.z - state.z);
   if (m.call) {
+    if (D.playing() && !m.forced) { rsqEnd("ignored"); return; }   // (he has gone to play at something of his own: never forced)
     if (d < m.d0 - RSQ.joinD && !D.busy()) rsqJoin(m);
     else if (m.t > RSQ.callT || d > m.d0 + RSQ.joinD * 2) { rsqEnd("ignored"); return; }
   } else {

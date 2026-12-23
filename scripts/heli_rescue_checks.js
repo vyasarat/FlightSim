@@ -8,6 +8,7 @@
 //   HR6  a bang at every step: the climber is on the ledge or aboard, and the rescue goes on to its end
 //   HR7  every other way out (the house, the picker, another vehicle) at three steps: nothing left
 //   HR8  the places: mountain and pad clear of every solid, on dry land; the mountain is a floor, met at full speed
+//   HR10 never forced on him at the toy blocks
 //   HR9  from the seat, and the seat given back; a wild finger for two minutes never bangs or sticks it
 const { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js");
@@ -39,6 +40,11 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
       tick(); console.log("HR1 " + JSON.stringify(r));
       check(`HR1 the call comes by itself at each city within a minute of free flight, shows no strip, ignored it goes quiet by itself leaving nothing, and calls again`,
         r.every(q => q.first !== null && !q.strip && q.ends.what === "end:ignored" && !q.left.length && q.again !== null && !q.bangs), r);
+      // HR10: never forced on him at the toys: no call near the blocks, and one that is up goes quiet when he makes for them
+      const g = await page.evaluate(() => { const H = __HR, S = __lp.state, y = toyWorld.yards[0]; H.start(0); S.x = y.x + 150; S.z = y.z; S.y = Math.max(S.y, 70); heliHover(); let t = 0; rsq.wait = 0; while (t < 60 && !rsq.m) { H.step(1); t += 1 / 60; }
+        const at = !rsq.m; H.start(0); S.x = y.x - 560; S.z = y.z + 40; heliHover(); rsq.wait = 0; let u = 0; while (u < 40 && !rsq.m) { H.step(1); u += 1 / 60; } const call = !!rsq.m; heli.target = { x: y.x, y: S.y, z: y.z }; H.step(3);
+        return { at, call, u: +u.toFixed(1), quiet: !rsq.m && rsq.log.slice(-1)[0].what === "end:ignored", left: H.leaves() }; });
+      check("HR10 at the toy blocks nothing calls him away in a minute, and a call that is up goes quiet by itself when he makes for them", g.at && g.call && g.quiet && !g.left.length, g);
       const w = await page.evaluate(() => hr.sites.map(s => {
         const near = (x, z, R) => { let n = 0; forEachSolid(b => { if (!isSolidHidden(b) && Math.hypot(Math.max(0, Math.abs(b.x - x) - b.hw), Math.max(0, Math.abs(b.z - z) - b.hd)) < R) n++; }, x, z, R + 60); return n; };
         const wet = (x, z, R) => { for (let i = 0; i < 24; i++) if (__lp.terrainEff(x + Math.cos(i) * R, z + Math.sin(i) * R) < __lp.seaLevelAt(x + Math.cos(i) * R, z + Math.sin(i) * R)) return true; return false; };
