@@ -132,7 +132,7 @@ const VO_ACTS = {
   // (v275) the helicopter's mountain rescue (helirescue.js; rsq.m, not sh.m). `unrecorded`: its own lines have no files
   // yet, so none is asked for and none is in sw.js -- its cheers and "so proud" (files the other acts share) play.
   // scripts/voice_install.js climber puts the recorded files in place and takes the word out
-  climber: { dir: "climber", end: "land", celebrate: "celebrate", kind: "heli", unrecorded: true,
+  climber: { dir: "climber", end: "land", celebrate: "celebrate", kind: "heli",
     rows: { fly: "1", hover: "2", door: "3", lower: "4", hook: "5", clip: "6", up: "7", aboard: "8", home: "9", land: "10" },
     cheers: { fly: ["right_there"], hover: ["nice_and_close"], door: ["door_open"], lower: ["nice_and_gentle"], hook: ["hooked_on"], clip: ["clipped_on"],
               up: ["up_it_goes"], aboard: ["all_aboard"], home: ["home_again"] } },

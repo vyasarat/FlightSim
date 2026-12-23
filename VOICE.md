@@ -459,9 +459,8 @@ The map, by each act's row keys (`VO_ACTS[act].cheers` in `cockpit/js/voice.js`;
 Mission Control's voice (Brian) tells the rescues of his other vehicles too (`js/rescuekit.js`). The opening is the radio
 call, heard as the flare goes up. The cheers are the shuttle's own files; "so proud" is said once, before the celebration.
 
-**Not recorded yet (2026-12-22):** the key was not set where this was built. Until they are, the act plays with its cheers
-and without these lines. To record and install them:
-`ELEVENLABS_API_KEY=... python3 scripts/voice_record.py --acts climber`, then `node scripts/voice_install.js climber`.
+Recorded and installed on 2026-12-22 (`python3 scripts/voice_record.py --acts climber`, then
+`node scripts/voice_install.js climber`). A rescue whose lines are not recorded yet plays with its cheers alone.
 
 ### act climber
 - open: "Calling the helicopter! A climber is stuck on top of the mountain, and can't get down. Can you help?"
