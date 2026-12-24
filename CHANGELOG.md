@@ -10,6 +10,11 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v284 (2026-12-24): the real names
+
+The cards say what his cars and his rocket really are, in the same voice as the rest: "Tesla Model Y!", "Cybertruck!",
+"Corvette!" and "Starship!". Nothing else he hears used the old names. From now on real vehicles get their real names.
+
 ## v283 (2026-12-24): Captain Kite catches the robbers
 
 While he swings as Captain Kite, a flare goes up over a roof and the radio calls: two robbers have taken the baker's giant cake
