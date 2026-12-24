@@ -41,15 +41,16 @@ const heHue = (part) => TUNE.palette[HE.suit[part]];
 for (const part in HE.suit) document.documentElement.style.setProperty("--hero-" + part, "#" + heHue(part).toString(16).padStart(6, "0"));   // his card
 const he = {
   mode: "stand",          // stand | fly | swing | leg | zip | wall
-  x: 0, y: 0, z: 0, psi: 0, phi: 0, s: 0, turn: 0, L: 60, yb: 40, psiT: 0, out: 1, edgeSg: 0,   // the moving part (heStep's own names)
-  held: false, nx: 0, ny: 0, want: 0, upK: 0, dnK: 0, planT: 0, wasHeld: false, modeT: 0, freeT: 0, offs: 0,
+  x: 0, y: 0, z: 0, psi: 0, phi: 0, s: 0, turn: 0, L: 60, yb: 40, psiT: 0, out: 1,   // the moving part (heStep's own names)
+  held: false, nx: 0, ny: 0, want: 0, upK: 0, aimY: null, planT: 0, wasHeld: false, modeT: 0,
+  goal: null, picks: 0, fx: 0, fy: 0, fl: 0, pressT: 0, drag: false, sway: 0, ringOf: null, rx: 0, ry: 0, way: null, stuckT: 0, ringU: 0,   // where he is going (hePick), the finger as it was when it last chose; the way round to it (heWay)
   perch: null, leg: null, wall: null, crouch: 0, street: false, zipTo: 0,
   line: { on: false, k: 0, back: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 1, taut: 0 },
   flip: 0, flipV: 0, vx: 0, vy: 0, vz: 0, low: false, swings: 0,
   grid: null, built: null, cam: null, windK: 0,
 };
 function heActive() { return !!(state.vp && state.vp.hero); }
-function heParked() { return he.mode === "stand" && !he.held && he.crouch <= 0 && !he.street; }
+function heParked() { return he.mode === "stand" && !he.held && he.crouch <= 0 && (!he.goal || he.goal.done); }
 
 // ---- the city, as he reads it ------------------------------------------------
 function heGridBuild() {
@@ -135,24 +136,33 @@ function heOpen(p) {
 function heRoofClear(p, ex, ey, ez) {
   const c = cities.ny;
   if (!c || !c.ready) return null;
-  const D = c.data, roof = p.y - HE.height / 2, v = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const D = c.data, roof = p.y - HE.height / 2;
   for (let i = 0; i < D.buildings.length; i++) {
     const b = D.buildings[i], t = D.types[b[0]].tiers[0], R = Math.max(t[2], t[3]) + 1;
     if (Math.abs(p.x - b[1]) > R || Math.abs(p.z - b[2]) > R) continue;
-    const g = c.near[c.lookKind ? c.lookKind[i] : b[0]].geometry, P = g.attributes.position.array, I = g.index && g.index.array, n = I ? I.length : P.length / 3;
-    const co = Math.cos(b[3] * Math.PI / 2), si = Math.sin(b[3] * Math.PI / 2), top = roof + 0.4 - c.base[i];
-    for (let k = 0; k < n; k += 3) {
-      let hi = -1e9;
-      for (let q = 0; q < 3; q++) { const a = (I ? I[k + q] : k + q) * 3; v[q * 3] = P[a] * co + P[a + 2] * si + b[1]; v[q * 3 + 1] = P[a + 1]; v[q * 3 + 2] = -P[a] * si + P[a + 2] * co + b[2]; if (P[a + 1] > hi) hi = P[a + 1]; }
-      if (hi < top) continue;
-      const x0 = Math.min(v[0], v[3], v[6]), x1 = Math.max(v[0], v[3], v[6]), z0 = Math.min(v[2], v[5], v[8]), z1 = Math.max(v[2], v[5], v[8]), y1 = hi + c.base[i], y0 = Math.min(v[1], v[4], v[7]) + c.base[i];
-      for (let u = 0; u <= 1; u += 0.1) {   // (his whole height at his end, a camera's width at the other)
-        const x = p.x + (ex - p.x) * u, y = p.y + (ey - p.y) * u, z = p.z + (ez - p.z) * u, w = 0.8, h = u < 0.35 ? 1.1 : 0.7;
-        if (x + w > x0 && x - w < x1 && z + w > z0 && z - w < z1 && y + h > y0 && y - h < y1) return false;
-      }
+    const L = heRoofThings(c, i, roof);
+    for (let k = 0; k < L.length; k += 6) for (let u = 0; u <= 1; u += 0.1) {   // (his whole height at his end, a camera's width at the other)
+      const x = p.x + (ex - p.x) * u, y = p.y + (ey - p.y) * u, z = p.z + (ez - p.z) * u, w = 0.8, h = u < 0.35 ? 1.1 : 0.7;
+      if (x + w > L[k] && x - w < L[k + 1] && z + w > L[k + 4] && z - w < L[k + 5] && y + h > L[k + 2] && y - h < L[k + 3]) return false;
     }
   }
   return true;
+}
+// everything drawn over this roof of this building: the boxes round its triangles, six numbers each (found once, kept: a finger on the
+// glass asks a good many places)
+function heRoofThings(c, i, roof) {
+  const M = he.things || (he.things = new Map()), key = i + ":" + roof.toFixed(1); let L = M.get(key); if (L) return L;
+  L = []; M.set(key, L);
+  const D = c.data, b = D.buildings[i], g = c.near[c.lookKind ? c.lookKind[i] : b[0]].geometry, P = g.attributes.position.array, I = g.index && g.index.array, n = I ? I.length : P.length / 3;
+  const co = Math.cos(b[3] * Math.PI / 2), si = Math.sin(b[3] * Math.PI / 2), top = roof + 0.4 - c.base[i];
+  for (let k = 0; k < n; k += 3) {
+    let hi = -1e9, lo = 1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let q = 0; q < 3; q++) { const a = (I ? I[k + q] : k + q) * 3, y = P[a + 1]; if (y > hi) hi = y; if (y < lo) lo = y; }
+    if (hi < top) continue;
+    for (let q = 0; q < 3; q++) { const a = (I ? I[k + q] : k + q) * 3, x = P[a] * co + P[a + 2] * si + b[1], z = -P[a] * si + P[a + 2] * co + b[2]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    L.push(x0, x1, lo + c.base[i], hi + c.base[i], z0, z1);
+  }
+  return L;
 }
 // where he can stand: the edges of every flat top with nothing standing on it there -- roofs, and the ledges of the
 // stepped towers -- facing out over the street; and the corners of the pavements
@@ -202,17 +212,13 @@ function heStep(S, dt) {
     if (S.phi > lerp(W.outDeg, W.outUpDeg, S.out) * DEG) S.mode = "fly";
   } else {
     let vh = S.s * Math.cos(S.phi), vy = S.s * Math.sin(S.phi);
-    if (S.held || vy > 0) {
+    {
       const k = Math.abs(vy) < W.hangV ? lerp(W.hang, 1, Math.abs(vy) / W.hangV) : 1;
       vy = Math.max(-W.fallMax, vy - W.gFly * k * dt);
       vh += (W.fly - vh) * Math.min(1, W.flyRate * dt);
-    } else {   // no finger: down on his scarf
-      const D = HE.glide;
-      vy += (-D.sink - vy) * Math.min(1, D.rate * dt);
-      vh += (D.speed - vh) * Math.min(1, D.rate * dt);
     }
     S.phi = Math.atan2(vy, vh); S.s = Math.hypot(vy, vh);
-    if (S.held && vy < 0) {
+    if (vy < 0) {
       const need = (S.y - S.yb) / Math.max(1e-3, 1 - Math.cos(S.phi));
       if ((S.phi < -W.inDeg * DEG && need <= W.L) || S.y < S.yb + 2) { S.mode = "swing"; S.L = clamp(need, W.Lmin, W.Lmax); }
     }
@@ -223,7 +229,7 @@ function heStep(S, dt) {
 
 // ---- the plan ----------------------------------------------------------------
 const heSim = {};
-function heCopy(S) { for (const k of ["x", "y", "z", "psi", "phi", "s", "turn", "L", "yb", "psiT", "mode", "held", "out"]) heSim[k] = S[k]; return heSim; }
+function heCopy(S) { for (const k of ["x", "y", "z", "psi", "phi", "s", "turn", "L", "yb", "psiT", "mode", "out"]) heSim[k] = S[k]; return heSim; }
 // how long this way ahead stays clear (s), up to plan.ahead; `heFar`: how far outside the city's inner edge it ends
 let heFar = 0;
 function heTry(S) {
@@ -244,16 +250,14 @@ function heLow(S, yb) { return S.mode === "swing" ? Math.max(yb, S.yb) : yb; }
 // `free`: he may set off any way he likes (standing still). Returns the best: { psi, yb, clear }.
 function hePlan(from, free) {
   const P = HE.plan, W = HE.swing, S0 = from || he;
-  const g = heGround(S0.x, S0.z);
-  const base = he.aimY != null ? Math.max(g + W.low, he.aimY) : g + (he.dnK > 0 ? lerp(W.mid, W.low, he.dnK) : lerp(W.mid, W.high, he.upK));
+  const g = heGround(S0.x, S0.z), base = Math.max(g + W.low, he.aimY === null ? g + W.mid : he.aimY);
   let best = null, bc = Infinity;
   for (const lift of P.lifts) for (const a of P.turns) for (const sg of a === 0 || a === 180 ? [1] : [1, -1]) {
     const d = a * DEG * sg;
     let cost0 = Math.abs(d) * P.turnCost + lift * P.liftCost;
-    if (he.side && !free && wrapPi(he.want + d - S0.psi) * he.side < -0.1) cost0 += P.wrong;   // round the other side of him from where he points: only if it must be
     if (cost0 >= bc) continue;
     const S = heCopy(S0);
-    S.psiT = he.want + d; S.yb = heLow(S0, base + lift); S.out = he.upK; S.held = he.held;
+    S.psiT = he.want + d; S.yb = heLow(S0, base + lift); S.out = he.upK;
     if (free) S.psi = S.psiT;
     const clear = heTry(S);
     let c = cost0 + heFar * HE.edge.far + Math.abs(wrapPi(he.want + d - he.psiT)) * P.keep;
@@ -263,47 +267,224 @@ function hePlan(from, free) {
   return best;
 }
 
-// Near the city's edge a way that leads out of it goes on round, to the side he points (`sg`; 0: the side nearer the
-// middle of the city), till it leads back in. So he is never carried off over the fields, finger or none
-function heInward(sg) {
-  const E = HE.edge, B = CITY_DATA.ny.bounds, m = E.inset + E.near;
-  const ex = he.x < B[0] + m ? -1 : he.x > B[2] - m ? 1 : 0, ez = he.z < B[1] + m ? -1 : he.z > B[3] - m ? 1 : 0;
-  if (!ex && !ez) { he.edgeSg = 0; return; }
-  const was = he.want, d = E.inset, at = he.x < B[0] + d || he.x > B[2] - d || he.z < B[1] + d || he.z > B[3] - d;
-  // (right at the edge one way round is kept till he is well inside again: a scribbling finger changes sides faster
-  // than he can turn, and he would go straight on out)
-  sg = he.edgeSg || sg;
-  const side = sg;
-  if (!sg) sg = wrapPi(Math.atan2(he.x - (B[0] + B[2]) / 2, he.z - (B[1] + B[3]) / 2) - he.want) > 0 ? 1 : -1;
-  if (at) he.edgeSg = sg;
-  for (let i = 0; i < 18 && (-Math.sin(he.want) * ex > 0.2 || -Math.cos(he.want) * ez > 0.2); i++) he.want += sg * 15 * DEG;
-  // (never so far round that the short way there is the other side of him)
-  if (side && he.want !== was) { const d = ((he.want - he.psi) * sg % TAU2 + TAU2) % TAU2; if (d > 115 * DEG) he.want = he.psi + sg * 115 * DEG; }
+// ---- the finger: a place touched is where he goes (the parent, 2026-12-24: "touch a place and he goes there") --------------
+// What is under the finger, on the glass: the nearest building's wall or roof, the street, or nothing (the sky). Asked of
+// the city as he reads it (heGridBuild's boxes), which is what he flies by.
+const heR = { b: null, t: 0, x: 0, y: 0, z: 0, up: false, dx: 0, dy: 0, dz: 0, ground: false };
+function heRayAt(nx, ny) {
+  const d = heV[0].set(nx, ny, 0.5).unproject(camera).sub(camera.position).normalize(), o = camera.position, R = heR, far = HE.touch.far;
+  R.b = null; R.t = far; R.up = R.ground = false; R.dx = d.x; R.dy = d.y; R.dz = d.z;
+  for (const b of he.grid.boxes) {
+    let t0 = 0, t1 = R.t, up = false;
+    for (let i = 0; i < 3; i++) {
+      const p = i === 0 ? o.x - b.x : i === 1 ? o.y : o.z - b.z, v = i === 0 ? d.x : i === 1 ? d.y : d.z, lo = i === 1 ? b.y0 : i === 0 ? -b.hw : -b.hd, hi = i === 1 ? b.y1 : i === 0 ? b.hw : b.hd;
+      if (Math.abs(v) < 1e-9) { if (p < lo || p > hi) { t1 = -1; break; } continue; }
+      const a = ((v > 0 ? lo : hi) - p) / v, c = ((v > 0 ? hi : lo) - p) / v;
+      if (a > t0) { t0 = a; up = i === 1 && v < 0; } if (c < t1) t1 = c;
+      if (t0 > t1) break;
+    }
+    if (t0 > t1 || t0 <= 0 || t0 >= R.t) continue;
+    R.b = b; R.t = t0; R.up = up;
+  }
+  if (d.y < -0.01) for (let t = 4; t < R.t; t += 5) {   // the street before any building?
+    const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, k = heCellAt(x, z);
+    if (k < 0) { if (y < 0) break; continue; }
+    if (y < he.grid.ground[k] + 0.3) { R.b = null; R.t = t; R.ground = true; break; }
+  }
+  R.x = o.x + d.x * R.t; R.y = o.y + d.y * R.t; R.z = o.z + d.z * R.t;
+  return R;
+}
+// a place to stand: { x, y, z } his middle there, (nx, nz) the way he will look, `street`
+function heFace(p, dx, dz) { const n = Math.hypot(dx, dz); if (n > 6) { p.nx = dx / n; p.nz = dz / n; } else { p.nx = -Math.sin(he.psi); p.nz = -Math.cos(he.psi); } return p; }
+// on this roof, as near (x, z) as there is room to stand and be seen
+function heRoofSpot(b, x, z) {
+  const P = HE.perch, H = HE.height / 2, ix = Math.max(0, b.hw - P.inset), iz = Math.max(0, b.hd - P.inset), x0 = clamp(x, b.x - ix, b.x + ix), z0 = clamp(z, b.z - iz, b.z + iz);
+  const ok = (X, Z) => {
+    const q = { x: X, y: b.y1 + H, z: Z };
+    if (heBlocked(X, b.y1 + P.room + 0.2, Z, P.room) || heTopOver(X, b.y1, Z)) return null;
+    heFace(q, X - he.x, Z - he.z); if (heOpen(q)) return q;
+    const nx = q.nx, nz = q.nz;   // (nor from behind him: looking another way, then)
+    for (const [ax, az] of [[-nz, nx], [nz, -nx], [-nx, -nz]]) { const w = { x: X, y: q.y, z: Z, nx: ax, nz: az }; if (heOpen(w)) return w; }
+    return null;
+  };
+  let q = ok(x0, z0); if (q) return q;
+  for (const r of HE.touch.rings) for (let i = 0; i < 8; i++) {
+    const X = clamp(x0 + Math.cos(i * Math.PI / 4) * r, b.x - ix, b.x + ix), Z = clamp(z0 + Math.sin(i * Math.PI / 4) * r, b.z - iz, b.z + iz);
+    if (Math.hypot(X - x0, Z - z0) < r * 0.5) continue;
+    if ((q = ok(X, Z))) return q;
+  }
+  return null;
+}
+// is there another box standing on this roof here?
+function heTopOver(x, y, z) { for (const b of heBucket(x, z)) if (b.y1 > y + 0.5 && b.y0 < y + 3 && Math.abs(x - b.x) < b.hw + 1 && Math.abs(z - b.z) < b.hd + 1) return b; return null; }
+// up this wall to the roof over the place touched
+function heWallSpot(b, x, z) {
+  const P = HE.perch, ix = Math.max(0, b.hw - P.inset), iz = Math.max(0, b.hd - P.inset), X = clamp(x, b.x - ix, b.x + ix), Z = clamp(z, b.z - iz, b.z + iz);
+  for (let i = 0, o; i < 6 && (o = heTopOver(X, b.y1, Z)); i++) b = o;
+  return heRoofSpot(b, X, Z);
+}
+// on the pavement nearest the place touched in the street (a block runs from street middle to street middle, streets.js); a square is stood on where it is touched
+function heStreetSpot(x, z) {
+  const N = CITY_DATA.ny, P = HE.perch, H = HE.height / 2, kx = N.avenueW / 2 + P.kerb, kz = N.streetW / 2 + P.kerb, E = HE.edge.inset, B = N.bounds;
+  const at = (X, Z) => { X = clamp(X, B[0] + E, B[2] - E); Z = clamp(Z, B[1] + E, B[3] - E); const y = terrainMeshY(X, Z) + CITY.sidewalkLift; return terrainEff(X, Z) < seaLevelAt(X, Z) + 1 || heBlocked(X, y + H, Z, 1) ? null : heFace({ x: X, y: y + H, z: Z, street: true }, X - he.x, Z - he.z); };
+  let best = null, bd = Infinity;
+  for (const r of N.blocks) {
+    const x0 = r[0] + kx, x1 = r[2] - kx, z0 = r[1] + kz, z1 = r[3] - kz, X = clamp(x, x0, x1), Z = clamp(z, z0, z1), d = Math.hypot(X - x, Z - z);
+    if (d < bd) { bd = d; best = [X, Z, x0, x1, z0, z1]; }
+  }
+  if (!best) return null;
+  const [X, Z, x0, x1, z0, z1] = best;
+  for (const u of [0, 3, -3, 6, -6, 10, -10, 15, -15, 22, -22]) { const alongX = Z === z0 || Z === z1, q = at(alongX ? clamp(X + u, x0, x1) : X, alongX ? Z : clamp(Z + u, z0, z1)); if (q) return q; }
+  return null;
+}
+// the roof nearest to where he points, in the picture (the sky; past the city's edge)
+function heFarSpot(dx, dy, dz, from) {
+  const T = HE.touch, o = from || camera.position, a = Math.atan2(-dx, -dz), e = Math.atan2(dy, Math.hypot(dx, dz)), c = [];
+  for (const p of he.grid.perches) {
+    const x = p.x - o.x, z = p.z - o.z, d = Math.hypot(x, z); if (d < T.skyMin || d > T.skyMax) continue;
+    const w = Math.abs(wrapPi(Math.atan2(-x, -z) - a)); if (w > 1.2) continue;
+    c.push([w * 1.6 + Math.abs(Math.atan2(p.y - o.y, d) - e) * (from ? 0.2 : 0.7) + Math.abs(d - T.skyBest) / 900, p]);
+  }
+  c.sort((x, y) => x[0] - y[0]);
+  for (let i = 0; i < Math.min(12, c.length); i++) { const p = c[i][1]; if (p !== he.perch && heOpen(p)) return p; }
+  return c.length ? c[0][1] : null;
+}
+// THE PLACE he is to go to, from a finger at (nx, ny) on the glass. A small finger is wide and a far roof is a thin line: a ring of
+// spots round the finger is asked too, and the place whose ring would stand nearest the finger is meant. The roof he is standing on is meant
+// only if there is nothing else there
+function hePick(nx, ny) {
+  const T = HE.touch, W = innerWidth / 2, H = innerHeight / 2, seen = new Set(); let best = null, bs = Infinity;
+  const own = he.mode === "stand" && he.perch;
+  const off = (p) => { const v = heV[6].set(p.x, p.y - HE.height / 2 + 0.4, p.z).project(camera); return v.z < 1 ? Math.hypot((v.x - nx) * W, (v.y - ny) * H) : 1e3; };
+  for (let i = -1; i < 8; i++) {
+    const o = i < 0 ? 0 : T.wide, R = heRayAt(nx + Math.cos(i * Math.PI / 4) * o / W, ny + Math.sin(i * Math.PI / 4) * o / H);
+    if (!R.b && !R.ground) continue;
+    const key = R.b ? he.grid.boxes.indexOf(R.b) + (R.up ? "r" : "w") + (i < 0 ? "c" : "") : "g" + Math.round(R.x / 8) + "," + Math.round(R.z / 8); if (seen.has(key)) continue; seen.add(key);
+    let s = o * T.aside + (R.b ? 0 : T.street); if (s >= bs) continue;
+    const x = R.x, y = R.y, z = R.z, b = R.b, up = R.up; let p = !b ? heStreetSpot(x, z) : up ? heRoofSpot(b, x, z) : heWallSpot(b, x, z);
+    if (!p && i < 0) p = hePerchNear(x, y, z);   // (no room on it: beside it)
+    if (!p) continue;
+    const d = off(p); s += b && !up ? Math.min(T.wall, d * 0.3) : d;
+    if (own && Math.abs(p.y - own.y) < 1 && Math.hypot(p.x - own.x, p.z - own.z) < 30) s += T.own;
+    if (s < bs) { bs = s; best = { p, x: p.x, y: p.y, z: p.z, wall: b && !up ? { x, y, z } : null, far: false, dx: 0, dz: 0, done: false }; }
+  }
+  if (!best || bs > T.miss) {   // the sky, the river: the roof nearest to there in the picture
+    const R = heRayAt(nx, ny), p = heFarSpot(R.dx, R.dy, R.dz); if (p) best = { p, x: p.x, y: p.y, z: p.z, wall: null, far: !R.b && !R.ground, dx: R.dx, dz: R.dz, done: false };
+  }
+  he.picks++;
+  if (best) heGo(best);
+}
+function hePerchNear(x, y, z) {
+  const c = [];
+  for (const p of he.grid.perches) { const d = Math.hypot(p.x - x, (p.y - y) * 0.6, p.z - z); if (d < 80) c.push([d, p]); }
+  c.sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < Math.min(10, c.length); i++) if (heOpen(c[i][1])) return c[i][1];
+  return c.length ? c[0][1] : null;
+}
+// (the same place again is no news: a wobbling finger does not start him over)
+function heGo(g) {
+  const o = he.goal, same = o && Math.hypot(o.x - g.x, o.y - g.y, o.z - g.z) < 2.5;
+  if (same) { if (!o.done) o.wall = g.wall; return; }
+  he.goal = g; he.way = null; he.planT = 0; he.stuckT = 0; he.ringU = 0;
+  if (he.mode === "leg" && !krHold()) heFree();   // (on his way somewhere else: off that, at once)
+}
+// Read every frame. A finger down chooses; one that moves on the glass chooses again, at once; one that only trembles, or
+// slides slowly as a resting finger does, does not. A quick touch counts as much as a long one: he goes all the way. A longer one
+// let go in the air: the nearest roof ahead, and he lands (heAhead)
+function heFinger(dt) {
+  const F = HE.touch, hold = krHold(), auto = krAuto(), down = !!state.touching && !menuOpen() && !hold;
+  he.held = down || (auto && !hold);
+  if (down) {
+    if (state.touchIsPoint) { he.nx = state.touchNX; he.ny = state.touchNY; } else { he.nx = state.ctrlBank * 0.8; he.ny = state.ctrlPitch * 0.8; }
+    const x = he.nx * innerWidth / 2, y = he.ny * innerHeight / 2, aim = krAim();
+    if (!he.down) { he.down = true; he.pressT = 0; he.fx = he.lx = x; he.fy = he.ly = y; he.fl = 0; he.drag = false; he.sway = 0; he.ringOf = null; he.pickT = 0; hePick(he.nx, he.ny); }
+    else {
+      he.pressT += dt; he.pickT -= 1;
+      const k = Math.min(1, F.ease * dt); he.fx += (x - he.fx) * k; he.fy += (y - he.fy) * k;
+      const mx = x - he.fx, my = y - he.fy, was = he.fl > 0;
+      if (Math.hypot(mx, my) > F.drag) { he.fl = F.dragT; he.drag = true; } else he.fl = Math.max(0, he.fl - dt);
+      // a drag is a new place. But where he goes already moves on the glass as the picture turns, and a finger that stays with it lags behind:
+      // on its ring, going after it, or no further off than the turning picture can explain, it means the same place. A real drag waits those moments out
+      const G = he.goal && !he.goal.done ? he.goal : null; let ring = 1e4, after = false, keep = F.keep, seen = false;
+      if (G) {
+        const v = heV[6].set(G.x, G.y - HE.height / 2 + 0.4, G.z).project(camera), rx = v.x * innerWidth / 2, ry = v.y * innerHeight / 2; seen = v.z < 1;
+        if (seen) {
+          ring = Math.hypot(rx - x, ry - y); after = he.fl > 0 && (rx - x) * mx + (ry - y) * my > 0.5 * ring * Math.hypot(mx, my);
+          keep = clamp(F.keepM * innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360) / Math.max(1, Math.hypot(G.x - camera.position.x, G.y - camera.position.y, G.z - camera.position.z)), F.keep, F.keepMax);
+          if (he.ringOf === G) he.sway = Math.max(he.sway, Math.min(F.swayMax, Math.hypot(rx - he.rx, ry - he.ry) / Math.max(dt, 1e-3) * F.lag));
+          he.rx = rx; he.ry = ry;
+        }
+      }
+      he.ringOf = seen ? G : null; he.sway = G ? he.sway * Math.exp(-dt / F.lag) : 0;
+      if (he.drag) {
+        if (ring <= keep) he.drag = false;
+        else if (ring > keep + he.sway && !after && he.pickT <= 0 && (he.fl <= 0 || Math.hypot(x - he.lx, y - he.ly) > F.step)) { he.pickT = F.every; he.lx = x; he.ly = y; hePick(he.nx, he.ny); if (he.fl <= 0) he.drag = false; }
+      } else if (!aim && (!he.goal || he.aimed) && he.pickT <= 0) { he.pickT = 20; hePick(he.nx, he.ny); }   // (what he was after is caught: on to where the finger is)
+    }
+    he.aimed = !!aim;
+  } else if (he.down) {
+    he.down = false; he.aimed = false;
+    if (!hold && !auto && he.mode !== "stand" && he.pressT > F.tap) { const g = heAhead(); if (g) heGo(g); }
+  }
 }
 
-// ---- the finger ----------------------------------------------------------------
-function heFinger(dt) {
-  const F = HE.finger;
-  he.held = !!state.touching && !menuOpen(); he.side = 0; he.aimY = null;
-  if (krHold()) he.held = false; else if (krAuto()) he.held = true;   // (v283: on the police station's roof the finger is the step's; the help holds on for him)
-  let nx = 0, ny = 0;
-  if (he.held && state.touching) {
-    if (state.touchIsPoint) { nx = state.touchNX; ny = state.touchNY; } else { nx = state.ctrlBank; ny = state.ctrlPitch; }
+// ---- the way round ------------------------------------------------------------------------------------------------------------
+// Straight there if he can; else round what is taller than the way there, over what is lower: the cheapest way over the
+// height map (A*), asked again a few times on the way. heWay answers the point to swing towards now: the furthest along it he can see
+const heA = { g: null, from: null, heap: [], hn: 0 };
+function heOver(k, u, y0, y1) { return Math.max(0, he.grid.top[k] - lerp(y0, y1, u) - HE.way.over); }
+function heRoute(G) {
+  const g = he.grid, n = g.nx * g.nz, W = HE.way, A = heA;
+  if (!A.g || A.g.length !== n) { A.g = new Float32Array(n); A.from = new Int32Array(n); A.f = new Float32Array(n); }
+  A.g.fill(Infinity); A.from.fill(-1);
+  const s = heCellAt(he.x, he.z), e = heCellAt(G.x, G.z); if (s < 0 || e < 0) return null;
+  const ex = e % g.nx, ez = (e / g.nx) | 0, D = Math.max(8, Math.hypot(G.x - he.x, G.z - he.z)) / g.c, y0 = he.y, y1 = G.y;
+  const H = []; const push = (k) => { let i = H.length; H.push(k); while (i > 0) { const q = (i - 1) >> 1; if (A.f[H[q]] <= A.f[k]) break; H[i] = H[q]; i = q; } H[i] = k; };
+  const pop = () => { const r = H[0], l = H.pop(); if (H.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && A.f[H[c + 1]] < A.f[H[c]]) c++; if (A.f[H[c]] >= A.f[l]) break; H[i] = H[c]; i = c; } H[i] = l; } return r; };
+  A.g[s] = 0; A.f[s] = 0; push(s);
+  for (let it = 0; H.length && it < W.most; it++) {
+    const k = pop(); if (k === e) break;
+    const i = k % g.nx, j = (k / g.nx) | 0, gk = A.g[k];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      if (!a && !b) continue; const I = i + a, J = j + b; if (I < 0 || J < 0 || I >= g.nx || J >= g.nz) continue;
+      const q = J * g.nx + I, h = Math.hypot(I - ex, J - ez), u = clamp(1 - h / D, 0, 1), ov = h < 4 ? 0 : heOver(q, u, y0, y1);
+      const c = gk + (a && b ? 1.4142 : 1) * (1 + (ov > 0 ? W.wall + ov * W.climb : 0));
+      if (c < A.g[q] - 1e-4) { A.g[q] = c; A.f[q] = c + h * W.greed; A.from[q] = k; push(q); }
+    }
   }
-  he.nx = nx; he.ny = ny;
-  he.upK = clamp((ny - F.upFrom) / (F.upTo - F.upFrom), 0, 1);
-  he.dnK = clamp((F.downFrom - ny) / (F.downFrom - F.downTo), 0, 1);
-  if (!he.held) { he.want = he.psi; heInward(0); return; }
-  const A = krAim();   // (v283: his finger is on a robber, or the station: straight there)
-  if (A) { he.want = Math.atan2(he.x - A.x, he.z - A.z); he.aimY = A.y; he.upK = he.dnK = 0; heInward(0); return; }
-  // where he points, as a heading: the way his finger is on the picture the camera draws. Straight on keeps the way he
-  // was going -- and learns the way he had to turn, so the city's edge turns him once and not for ever
-  const yaw = he.cam ? he.cam.yaw : he.psi;
-  if (Math.abs(nx) < F.deadX) { if (!he.wasHeld) he.want = he.psi; he.want += wrapPi(he.psi - he.want) * Math.min(1, F.wantEase * dt); heInward(0); return; }
-  const half = Math.atan(Math.tan(camera.fov * DEG / 2) * camera.aspect);
-  he.want = yaw - Math.atan(nx * Math.tan(Math.max(half, 45 * DEG))) * F.gain;
-  he.side = nx > 0 ? -1 : 1;
-  heInward(he.side);
+  if (A.from[e] < 0) return null;
+  const pts = []; for (let k = e; k >= 0; k = A.from[k]) pts.push(k); pts.reverse();
+  return { gx: G.x, gz: G.z, pts, t: 0, at: 0 };
+}
+// how much there is over the line from him to this cell that he must get over (m, summed), as he will fly it
+function heLineOver(x, z, G) {
+  const d = Math.hypot(x - he.x, z - he.z), D = Math.max(1, Math.hypot(G.x - he.x, G.z - he.z)), n = Math.ceil(d / 3); let s = 0;
+  for (let i = 1; i < n; i++) { const u = i / n, q = heCellAt(he.x + (x - he.x) * u, he.z + (z - he.z) * u); if (q >= 0 && d * (1 - u) + (Math.hypot(G.x - x, G.z - z)) > 10) s += heOver(q, Math.min(1, d * u / D), he.y, G.y); }
+  return s;
+}
+const heWp = { x: 0, z: 0 };
+function heWay(G) {
+  const W = HE.way, g = he.grid;
+  if (heLineOver(G.x, G.z, G) < 1) { he.way = null; heWp.x = G.x; heWp.z = G.z; return heWp; }
+  let w = he.way;
+  if (!w || Math.hypot(w.gx - G.x, w.gz - G.z) > 14 || (w.t += HE.plan.every / 60) > W.again) w = he.way = heRoute(G);
+  if (!w) { heWp.x = G.x; heWp.z = G.z; return heWp; }
+  const X = (k) => g.x0 + (k % g.nx + 0.5) * g.c, Z = (k) => g.z0 + (((k / g.nx) | 0) + 0.5) * g.c;
+  let near = w.at, nd = Infinity; for (let i = w.at; i < Math.min(w.pts.length, w.at + 40); i++) { const d = Math.hypot(X(w.pts[i]) - he.x, Z(w.pts[i]) - he.z); if (d < nd) { nd = d; near = i; } }
+  w.at = near;
+  let best = Math.min(near + 3, w.pts.length - 1);
+  for (let i = Math.min(w.pts.length - 1, near + Math.ceil(W.look / g.c)); i > best; i -= 2) if (heLineOver(X(w.pts[i]), Z(w.pts[i]), G) < 1) { best = i; break; }
+  heWp.x = X(w.pts[best]); heWp.z = Z(w.pts[best]);
+  return heWp;
+}
+// which way to swing now, and how low the swings go: from where he is to a little over the place
+function heSteer() {
+  const A = krAim(), G = A || he.goal, W = HE.way;
+  if (!G || (G.done && !A)) { he.want = he.psi; he.aimY = null; he.upK = 0; return; }
+  const p = heWay(G), d = Math.hypot(G.x - he.x, G.z - he.z);
+  he.want = Math.atan2(he.x - p.x, he.z - p.z);
+  const rise = G.y + W.above - he.y, y = he.y + (rise > 0 ? rise * clamp(W.climbIn / Math.max(W.climbIn, d), 0, 1) : rise * clamp(W.sinkIn / Math.max(W.sinkIn, d), 0, 1));
+  he.aimY = y - W.dip; he.upK = clamp(rise / 30, 0, 1);
 }
 
 // ---- a leg: a smooth line through the air to a place (a perch, a pavement), tried before it is flown ---------------
@@ -323,44 +504,33 @@ function heLegClear(l) {
   }
   return true;
 }
-function heLegTo(list, R) {
-  const P = HE.perch, hx = -Math.sin(he.psi), hz = -Math.cos(he.psi);
-  const near = [];
-  for (const p of list) {
-    const dx = p.x - he.x, dz = p.z - he.z, d = Math.hypot(dx, dz), dy = p.y - he.y;
-    if (d > R || d < 9 || dy > P.up || dy < -P.down) continue;
-    if (p === he.perch) continue;
-    const ahead = (dx * hx + dz * hz) / d;
-    near.push({ p, d, c: Math.abs(d - 55) * 0.6 + (1 - ahead) * 45 + Math.max(0, dy - 25) * 0.8 });
+// on to that place from here: straight in, slower, or over the edge of it from above. Null if none of them is clear
+function heLegIn(p, stand) {
+  const P = HE.perch, dx = p.x - he.x, dz = p.z - he.z, d = Math.hypot(dx, dz), D = Math.hypot(d, p.y - he.y), n = d || 1, ux = d > 2 ? dx / n : -Math.sin(he.psi), uz = d > 2 ? dz / n : -Math.cos(he.psi);
+  if (d > P.in || p.y - he.y > P.up || he.y - p.y > P.down) return null;
+  const v = stand ? [ux * Math.min(P.speed, d * 0.5), P.jump, uz * Math.min(P.speed, d * 0.5)] : [he.vx, he.vy, he.vz];
+  for (const [k, dn, up] of P.ways) {
+    const T = clamp(D / P.speed, P.tMin, P.tMax) * k, l = { p0: [he.x, he.y, he.z], v0: up ? [v[0] * 0.5, up, v[2] * 0.5] : v, p1: [p.x, p.y, p.z], v1: [ux * Math.min(6, d * 0.3), -dn, uz * Math.min(6, d * 0.3)], T, t: 0, to: p };
+    if (heLegClear(l)) return l;
   }
-  near.sort((a, b) => a.c - b.c);
-  // the nearest he can reach through clear air and be seen on; with none of those, one he can reach
-  let second = null;
-  for (let i = 0; i < Math.min(P.tries, near.length); i++) {
-    const { p, d } = near[i];
-    if (second && !heOpen(p)) continue;
-    for (const k of [1, 1.45]) {
-      const D = Math.hypot(d, p.y - he.y), T = clamp(D / P.speed, P.tMin, P.tMax) * k;
-      const ux = (p.x - he.x) / d, uz = (p.z - he.z) / d;
-      const l = { p0: [he.x, he.y, he.z], v0: [he.vx, he.vy, he.vz], p1: [p.x, p.y, p.z], v1: [ux * 6, p.street ? -5 : -8, uz * 6], T, t: 0, to: p };
-      if (!heLegClear(l)) continue;
-      if (heOpen(p)) return l;
-      second = second || l;
-      break;
-    }
-  }
-  return second;
+  return null;
 }
-// near the street with no finger: the next place to stand. True if he is on his way
-function heHome() {
-  const P = HE.perch;
-  let l = null;
-  if (he.offs % P.streetEvery === P.streetEvery - 1 && he.y - heGround(he.x, he.z) < P.from + 12) l = heLegTo(he.grid.walks, P.streetReach);
-  if (!l) l = heLegTo(he.grid.perches, P.reach);
-  if (!l) return false;
-  he.leg = l; heMode("leg");
-  if (!l.to.street) heShoot(l);
-  return true;
+function heTake(l, line) { he.leg = l; heMode("leg"); he.leg = l; he.planT = 0; if (line) heShoot(l); }
+// his finger is off the glass: the nearest roof ahead of him that he can come down on, seen, through clear air
+function heAhead() {
+  const P = HE.perch, hx = -Math.sin(he.psi), hz = -Math.cos(he.psi), c = [], G = he.goal;
+  if (G && !G.done && he.mode === "leg" && he.leg && he.leg.to === G.p) return null;   // (coming in on it already)
+  for (const p of he.grid.perches) {
+    const dx = p.x - he.x, dz = p.z - he.z, d = Math.hypot(dx, dz), dy = p.y - he.y;
+    if (d > P.reach || d < P.least || dy > P.up || dy < -P.down) continue;
+    const a = (dx * hx + dz * hz) / d; if (a < P.ahead) continue;
+    c.push([Math.abs(d - P.best) + (1 - a) * 60 + Math.max(0, dy) * 1.2 + Math.max(0, -dy - 30) * 0.5, p]);
+  }
+  c.sort((a, b) => a[0] - b[0]);
+  let first = null;
+  for (let i = 0; i < Math.min(P.tries, c.length); i++) { const p = c[i][1]; if (!heOpen(p)) continue; first = first || p; if (heLegIn(p)) { first = p; break; } }
+  const p = first || (c.length ? c[0][1] : hePerchNear(he.x + hx * 40, he.y, he.z + hz * 40));
+  return p ? { p, x: p.x, y: p.y, z: p.z, wall: null, far: false, done: false } : null;
 }
 
 // ---- the line ----------------------------------------------------------------
@@ -426,8 +596,8 @@ function heSpawn() {
     bd = d; best = p;
   }
   best = best || he.grid.perches[0];
-  he.line.on = false; he.line.back = 0; he.leg = null; he.wall = null; he.flip = 0; he.flipV = 0; he.offs = 0; he.swings = 0;
-  he.held = he.wasHeld = false; he.turn = 0; he.upK = he.dnK = 0;
+  he.line.on = false; he.line.back = 0; he.leg = null; he.wall = null; he.flip = 0; he.flipV = 0; he.swings = 0;
+  he.held = he.wasHeld = he.down = he.aimed = false; he.turn = 0; he.upK = 0; he.aimY = null; he.goal = null; he.way = null;
   hePutOn(best, true);
   he.cam = null;
   document.body.classList.add("hero");   // no cockpit round him (index.html): the whole picture is the city
@@ -439,7 +609,8 @@ function hePutOn(p, quiet) {
   he.landPsi = Math.atan2(-p.nx, -p.nz);
   if (quiet) he.psi = he.landPsi;
   he.want = he.psiT = he.psi; he.s = 0; he.phi = 0; he.turn = 0; he.vx = he.vy = he.vz = 0; he.crouch = 0;
-  heMode("stand"); heLetGo();
+  heMode("stand"); heLetGo(); he.way = null;
+  if (he.goal) { if (Math.hypot(he.goal.x - p.x, he.goal.y - p.y, he.goal.z - p.z) < 14) he.goal.done = true; else he.goal = null; }
   if (!quiet) { thunk(); noiseBurst(0.12, 420, 0.12, 0); flags.heroLandings = (flags.heroLandings || 0) + 1; if (p.street) flags.heroStreet = (flags.heroStreet || 0) + 1; }
 }
 function heMode(m) { he.mode = m; he.modeT = 0; if (m !== "leg") he.leg = null; if (m !== "wall") he.wall = null; }
@@ -447,7 +618,7 @@ function heLeave() {
   if (he.line.on || he.line.back) { he.line.on = false; he.line.back = 0; }
   setReentryRoar(0); he.windK = 0;
   document.body.classList.remove("hero");
-  if (he.built) for (const o of [he.built.line, he.built.pad, he.built.streaks, he.built.scarf]) o.visible = false;
+  if (he.built) for (const o of [he.built.line, he.built.pad, he.built.streaks, he.built.scarf, he.built.ring]) o.visible = false;
 }
 
 // into the air from standing: a leap the way he is pointed, if the whole of it is clear; else straight up a line
@@ -455,18 +626,18 @@ function heLeap() {
   const J = HE.leap, S = heCopy(he);
   S.s = J.speed; S.phi = J.deg * DEG; S.mode = "fly"; S.turn = 0; S.y += 0.5;
   const from = { ...S };
-  he.want = he.held ? he.want : he.psi;
+  heSteer();
   const p = hePlan(from, true);
   if (p && p.clear >= HE.plan.sure) {
     he.psi = he.psiT = p.psi; he.yb = p.yb; he.s = J.speed; he.phi = J.deg * DEG; he.y += 0.5; he.turn = 0;
     heMode("fly"); whoosh();
   } else heZip(p);
 }
-function heZip(p) {
+function heZip(p, up) {   // `up`: to this height, for a place high over him
   let top = he.y;
   for (let dx = -20; dx <= 20; dx += 4) for (let dz = -20; dz <= 20; dz += 4) top = Math.max(top, heTop(he.x + dx, he.z + dz));
-  he.zipTo = top + HE.zip.over;
-  if (p) he.psiT = p.psi;
+  he.zipTo = Math.max(top + HE.zip.over, up || 0); he.zipG = !!up;
+  he.psiT = p ? p.psi : he.want;
   heMode("zip"); heShoot({ p1: [he.x, he.y + 20, he.z] }); whoosh();
   flags.heroZips = (flags.heroZips || 0) + 1;
 }
@@ -481,16 +652,11 @@ function updateHero(dt) {
   he.modeT += dt;
   const press = he.held && !he.wasHeld, lift = !he.held && he.wasHeld;
   he.wasHeld = he.held;
-  he.freeT = he.held ? 0 : he.freeT + dt;
   const ox = he.x, oy = he.y, oz = he.z;
   if (he.mode === "stand") heStand(dt);
   else {
-    if (press && he.mode === "leg") { heFree(); }
-    if (press) { he.planT = 0; heLetGo(); }
-    if (lift && (he.mode === "swing" || he.mode === "fly")) {   // off the arc, with a flourish
-      if (he.mode === "swing") heMode("fly");
-      heLetGo(); if (he.s * Math.sin(he.phi) > -6) { heFlip(); voHeroWhoop(); } whoosh(); he.offs++; he.planT = 0;
-    }
+    if (press && he.mode !== "leg") { he.planT = 0; heLetGo(); }
+    if (lift && he.pressT > HE.touch.tap && he.mode !== "zip" && he.mode !== "wall") { heFlip(); voHeroWhoop(); whoosh(); }   // a flourish, and down on to the roof the ring is on
     if (he.held && he.mode !== "leg") krDive();
     if (he.mode === "leg") heLegFly(dt);
     else if (he.mode === "zip") heZipFly(dt);
@@ -517,35 +683,47 @@ function heFree() {
 }
 
 function heStand(dt) {
-  he.psi += wrapPi((he.landPsi === undefined ? he.psi : he.landPsi) - he.psi) * Math.min(1, 3 * dt);
-  if (he.held || he.crouch > 0) {
-    he.crouch += dt;
-    if (he.crouch >= HE.leap.crouch) { he.crouch = 0; heLeap(); }
-    return;
-  }
-  // on the pavement he does not stay: a breath, and up again by himself
-  if (he.street && he.modeT > HE.perch.streetStay) {
-    he.vx = he.vz = 0; he.vy = 16; he.street = false;
-    const l = heLegTo(he.grid.perches, HE.perch.reach);
-    if (l) { he.leg = l; heMode("leg"); he.leg = l; heShoot(l); whoosh(); } else heZip(null);
-  }
+  const A = krAim(), G = A || he.goal, go = A ? he.held : !!G && !G.done;
+  he.psi += wrapPi((go || he.crouch > 0 ? Math.atan2(he.x - G.x, he.z - G.z) : he.landPsi === undefined ? he.psi : he.landPsi) - he.psi) * Math.min(1, (go ? 9 : 3) * dt);
+  if (!go) { he.crouch = 0; return; }
+  if ((he.crouch += dt) < HE.leap.crouch) return;
+  he.crouch = 0;
+  const l = !A && !(G.far && he.held) && heLegIn(G.p, true);   // near: one leap and he is there
+  if (l) { heTake(l, l.T > 1.2); whoosh(); } else heLeap();
 }
 
+// Asked a few times a second, in the air: is the place near enough to come in on? True if he is on his way on to it
+function heArrive() {
+  const P = HE.perch, T = HE.touch;
+  if (krAim() || krHold()) return false;
+  if (!he.goal || he.goal.done) { const g = heAhead(); if (!g) return false; heGo(g); }
+  let G = he.goal; const d = Math.hypot(G.x - he.x, G.z - he.z);
+  if (G.far && he.held) {   // his finger is on the sky: on and on that way, from roof to roof, as far as the city goes
+    if (d > T.skyNext) return false;
+    const p = heFarSpot(G.dx, -0.05, G.dz, he); if (p && p !== G.p && (p.x - he.x) * G.dx + (p.z - he.z) * G.dz > 0) { heGo({ p, x: p.x, y: p.y, z: p.z, wall: null, far: true, dx: G.dx, dz: G.dz, done: false }); return false; }
+    G.far = false;
+  }
+  const l = heLegIn(G.p);
+  if (l) { heTake(l, l.T > 1.4); return true; }
+  if (d < HE.way.zipIn && G.y - he.y > P.up * 0.6) { heZip(null, G.y + HE.zip.over); return true; }   // high over him: straight up a line
+  if (d < P.in && (he.stuckT += HE.plan.every / 60) > HE.way.late) { he.stuckT = 0; heZip(null, G.y + HE.zip.over * 2); return true; }   // (round and round it: up, and down on to it)
+  return false;
+}
 function heAir(dt, press) {
   he.planT -= 1;
   if (he.planT <= 0) {
     he.planT = HE.plan.every;
+    if (heArrive()) return;
+    heSteer();
     const p = hePlan();
     if (p) { he.psiT = p.psi; he.yb = p.yb; he.out = he.upK; he.clear = p.clear; }
-    // hands off and near the street: a line takes him home
-    if (!he.held && he.freeT > HE.perch.wait && (he.y - heGround(he.x, he.z) < HE.perch.from || !p || p.clear < 1.2) && heHome()) return;
   }
   // a new finger catches at once, wherever he is on his flight
   if (press && he.mode === "fly" && he.phi < 0.2) heCatch();
   const was = he.mode, wasPhi = he.phi;
   heStep(he, dt);
   if (he.mode === "swing" && was === "fly") { he.modeT = 0; he.low = false; }
-  if (he.held && !he.line.on && (he.mode === "swing" || press || he.s * Math.sin(he.phi) < 3)) heShoot();
+  if (!he.line.on && (he.mode === "swing" || press || he.s * Math.sin(he.phi) < 3)) heShoot();
   if (he.mode === "swing" && he.line.on && !he.line.taut && he.line.k >= 1) { he.line.taut = 1; heTwang(); }
   if (he.mode === "swing" && wasPhi < 0 && he.phi >= 0) {   // through the bottom
     he.swings++; flags.heroSwings = (flags.heroSwings || 0) + 1;
@@ -567,7 +745,7 @@ function heMeet() {
   if (!h) return;
   he.x += h.nx * (h.d + 0.02); he.y += Math.max(0, h.ny) * (h.d + 0.02); he.z += h.nz * (h.d + 0.02);
   if (h.ny > 0.7) {
-    const p = !he.held && { x: he.x, y: h.b.y1 + HE.height / 2, z: he.z, nx: -Math.sin(he.psi), nz: -Math.cos(he.psi) };
+    const G = he.goal, p = G && !G.done && !krAim() && Math.hypot(G.x - he.x, G.z - he.z) < 14 && Math.abs(h.b.y1 + HE.height / 2 - G.y) < 2 && { x: he.x, y: h.b.y1 + HE.height / 2, z: he.z, nx: -Math.sin(he.psi), nz: -Math.cos(he.psi) };
     if (p && h.b.hw > 2.5 && h.b.hd > 2.5 && !heBlocked(p.x, h.b.y1 + 1.9, p.z, 1.6) && heOpen(p)) { hePutOn(p); return; }
     he.phi = HE.leap.deg * DEG; he.s = HE.leap.speed; heMode("fly"); heLetGo(); flags.heroHops = (flags.heroHops || 0) + 1; thunk();
     return;
@@ -585,14 +763,13 @@ function heUnder(h, up, dt) {
   return true;
 }
 // against a wall: up it at a run, sliding along it the way he was going; over its top, a leap
-// (or off it, as soon as his finger says so: to a side, along the wall and out from it; down, straight out)
+// (or off it, as soon as the way there is not through it: along the wall and out from it)
 function hePushOff() {
-  const W = HE.wall, w = he.wall, sd = he.nx > W.off ? 1 : he.nx < -W.off ? -1 : 0;
-  if (!he.held || (!sd && he.ny > W.down)) return false;
-  const yaw = he.cam ? he.cam.yaw : he.psi, dx = Math.cos(yaw) * sd, dz = -Math.sin(yaw) * sd, into = dx * w.nx + dz * w.nz;
-  if (into < -W.into) return false;                     // that side is the wall's: on up it
+  const W = HE.wall, w = he.wall; heSteer();
+  const dx = -Math.sin(he.want), dz = -Math.cos(he.want), into = dx * w.nx + dz * w.nz;
+  if (into < -W.into) return false;                     // the way there is through it: on up it
   let tx = dx - into * w.nx, tz = dz - into * w.nz; const n = Math.hypot(tx, tz) || 1; tx /= n; tz /= n;
-  const o = sd ? W.out * DEG : Math.PI / 2, x = tx * Math.cos(o) + w.nx * Math.sin(o), z = tz * Math.cos(o) + w.nz * Math.sin(o);
+  const o = into > 0.7 ? Math.PI / 2 : W.out * DEG, x = tx * Math.cos(o) + w.nx * Math.sin(o), z = tz * Math.cos(o) + w.nz * Math.sin(o);
   he.x += w.nx * 0.5; he.z += w.nz * 0.5;
   he.want = he.psi = he.psiT = Math.atan2(-x, -z); he.s = HE.leap.speed; he.phi = -0.1; he.turn = 0;
   heMode("fly"); he.planT = 0;
@@ -604,7 +781,7 @@ function hePushOff() {
 function heCatch() { const need = (he.y - he.yb) / Math.max(1e-3, 1 - Math.cos(he.phi)); heMode("swing"); he.L = clamp(need, HE.swing.Lmin * 1.4, HE.swing.Lmax); }
 function heWallRun(dt) {
   const W = HE.wall, w = he.wall, vh = he.s * Math.cos(he.phi);
-  if (he.modeT > W.after && hePushOff()) return;
+  if ((he.planT -= 1) <= 0) { he.planT = HE.plan.every; if (heArrive()) return; if (he.modeT > W.after && hePushOff()) return; }
   let tx = -Math.sin(he.psi), tz = -Math.cos(he.psi);
   const into = tx * w.nx + tz * w.nz; tx -= into * w.nx; tz -= into * w.nz;
   he.x += tx * vh * W.along * dt; he.z += tz * vh * W.along * dt; he.y += W.up * dt;
@@ -628,7 +805,12 @@ function heZipFly(dt) {
   // (as soon as a leap from here would be clear, whichever way it has to go: no higher than he needs)
   he.planT -= 1;
   let go = he.y >= he.zipTo;
-  if (!go && he.modeT > 0.4 && he.planT <= 0) {
+  if (he.modeT > 0.25 && he.planT <= 0) {
+    const G = he.goal, l = G && !G.done && !krAim() && !krHold() && !(G.far && he.held) && heLegIn(G.p);
+    if (l) { heLetGo(); heTake(l, false); return; }
+    heSteer();
+  }
+  if (!go && !he.zipG && he.modeT > 0.4 && he.planT <= 0) {
     he.planT = HE.plan.every;
     const S = { ...heCopy(he), phi: 60 * DEG, s: 22, turn: 0, mode: "fly" }, p = hePlan(S, true);
     go = !!p && p.clear >= HE.plan.ahead;
@@ -749,7 +931,12 @@ function heBuildModel() {
   const A = HE.streaks, ag = new THREE.BufferGeometry(); ag.setAttribute("position", new THREE.BufferAttribute(new Float32Array(A.n * 6), 3));
   B.streaks = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ color: P.white, transparent: true, opacity: 0, depthWrite: false }));
   B.air = []; for (let i = 0; i < A.n; i++) B.air.push(new THREE.Vector3(0, -1e4, 0));
-  for (const o of [B.line, B.edge, B.star, B.pad, B.scarf, B.streaks]) { o.frustumCulled = false; o.visible = false; o.userData.heroFx = true; outer.add(o); }
+  // THE RING on the place he is going: always over the buildings, always behind him, always as big on the glass
+  const ring = (r0, r1, c, z) => [c, new THREE.RingGeometry(r0, r1, 40), 0, 0, z];
+  B.ring = hePart([ring(0.6, 1.16, K, 0), ring(0.7, 1.04, Y, 0.01), [K, new THREE.CircleGeometry(0.24, 20), 0, 0, 0], [P.white, new THREE.CircleGeometry(0.17, 20), 0, 0, 0.01]], new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide, depthFunc: THREE.AlwaysDepth }));
+  B.ring.renderOrder = 5; outer.traverse(o => { if (o.isMesh) o.renderOrder = 6; });
+  for (const o of [B.line, B.edge, B.star, B.pad, B.scarf]) o.renderOrder = 6;
+  for (const o of [B.line, B.edge, B.star, B.pad, B.scarf, B.streaks, B.ring]) { o.frustumCulled = false; o.visible = false; o.userData.heroFx = true; outer.add(o); }
   return outer;
 }
 // (his line, his scarf and the streaks are children of the model, so they go when it goes; each is written in the
@@ -795,7 +982,7 @@ function hePoseModel(m, dt) {
   else if (he.mode === "leg") {
     const k = he.leg ? he.leg.t / he.leg.T : 1;
     pose = k > 0.8 ? HE_POSE.crouch : he.line.on ? HE_POSE.reach : HE_POSE.fall; aim = he.line.on ? 1 : 0; bp = k > 0.8 ? 0 : -0.35;
-  } else if (!he.held && lift < 0) { pose = HE_POSE.glide; bp = -1.25; }
+  }
   else if (lift > 3) { pose = HE_POSE.rise; bp = -0.45; }
   else { pose = he.line.on ? HE_POSE.reach : HE_POSE.fall; aim = he.line.on ? 1 : 0; bp = -0.7; if (hung) hang(); }
   if (he.flip > 0) { he.flip = Math.max(0, he.flip - dt / 0.85); if (he.flip > 0.2) { pose = HE_POSE.tuck; aim = 0; } }
@@ -824,11 +1011,37 @@ function hePoseModel(m, dt) {
   }
   heV[2].set(0, -0.39, 0).applyMatrix4(J.eR.matrixWorld);   // the palm of his hand
   heM4.copy(m.matrixWorld).invert();
-  for (const o of [B.line, B.edge, B.star, B.pad, B.scarf, B.streaks]) { o.matrixAutoUpdate = false; o.matrix.copy(heM4); }
+  for (const o of [B.line, B.edge, B.star, B.pad, B.scarf, B.streaks, B.ring]) { o.matrixAutoUpdate = false; o.matrix.copy(heM4); }
   heDrawLine(dt, B, heV[2]);
   heDrawScarf(dt, B, heV[3].set(0, 0.68, 0.17).applyMatrix4(u.g.matrixWorld));
   heDrawAir(dt, B);
   m.updateMatrixWorld(true);
+}
+// THE RING (the parent: "a bright ring sits on the exact spot he's heading for, all the time the finger is down"; and on the roof he is
+// coming down on when it is not). On the roof itself; while that is over the top of the picture, on the wall under it, as high as
+// can be seen, so it is always where he touched and then goes up with him. Off the glass (behind a corner): at its edge.
+// Called once the frame's camera is set (heCamera), so it never lags behind the picture.
+const heRg = new THREE.Vector3();
+function heRingAt(G) {   // -> heRg, in the world; true if he can see the place itself
+  const N = HE.ring, y1 = G.y - HE.height / 2 + 0.4, see = (x, y, z) => { heV[6].set(x, y, z).project(camera); return heV[6].z < 1 && Math.abs(heV[6].x) < N.in && Math.abs(heV[6].y) < N.in; };
+  heRg.set(G.x, y1, G.z); if (see(G.x, y1, G.z) || !G.wall) return heV[6].z < 1 && Math.abs(heV[6].x) < N.in && Math.abs(heV[6].y) < N.in;
+  const w = G.wall; for (let i = 11; i >= 0; i--) { const u = i / 12, y = lerp(w.y, y1, u); if (see(w.x, y, w.z)) { heRg.set(w.x, y, w.z); return true; } }
+  return false;
+}
+function heRingFrame(dt) {
+  const B = he.built, G = he.goal, N = HE.ring; if (!B || !vehicleModel || !vehicleModel.userData.J) return;
+  const on = !!G && (he.held || !G.done) && !krAim() && !krHold() && !menuOpen(); B.ring.visible = on; if (!on) { he.ringK = 0; return; }
+  camera.updateMatrixWorld(true); const seen = heRingAt(G);
+  if (!seen) {   // at the edge of the glass, on the side it is
+    heV[6].copy(heRg).project(camera); let x = heV[6].x, y = heV[6].y; if (heV[6].z >= 1) { x = -x; y = -y; } const k = N.in / Math.max(Math.abs(x), Math.abs(y), 1e-3);
+    heRg.set(x * k, y * k, 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(60).add(camera.position);
+  }
+  he.ringSeen = seen; he.ringK = Math.min(1, (he.ringK || 0) + dt / N.pop);
+  const d = heRg.distanceTo(camera.position), u = he.ringK, near = clamp((d - 9) / 12, 0.45, 1);
+  const r = N.px * near * (1 + N.beat * Math.sin(state.gameT * N.rate)) * (1 + 0.7 * Math.sin(u * Math.PI) * (1 - u)) * 2 * d * Math.tan(camera.fov * DEG / 2) / innerHeight;
+  if (!B.m4) B.m4 = new THREE.Matrix4();
+  B.ring.matrix.copy(vehicleModel.matrixWorld).invert().multiply(B.m4.compose(heRg, camera.quaternion, heV[7].setScalar(r)));
+  B.ring.matrixWorldNeedsUpdate = true;
 }
 function heDrawLine(dt, B, h) {
   const N = HE.line, l = he.line;
@@ -927,7 +1140,19 @@ function heCamera(dt) {
   if (fresh) c = he.cam = { yaw: he.psi, elev: 0, k: 1, lx: 0, ly: 0, lz: 0, lean: 0, up: C.upStand, over: 0, gx: 0, gy: C.lookUp, gz: 0 };
   const e1 = (r) => fresh ? 1 : 1 - Math.exp(-r * dt);
   const look = krLook();   // (v283)
-  c.yaw += wrapPi((look === null ? he.psi : look) - c.yaw) * e1(look !== null ? KR.wind.yaw / kr.slow : he.mode === "stand" ? 1.6 : C.yawRate);
+  // to the place he is going, a little beside it, so that he is not in front of its ring; never more than `aside` off the way he
+  // flies; and still, when he is as good as there
+  const A = krAim(), T = A || (he.goal && !he.goal.done ? he.goal : null), dT = T ? Math.hypot(T.x - he.x, T.z - he.z) : 0;
+  let to = he.psi, tilt = 0;
+  if (T) {
+    const b = Math.atan2(he.x - T.x, he.z - T.z), e = Math.atan2(T.y - he.y, Math.max(12, dT)), off = C.beside * DEG * Math.min(1, camera.aspect * 0.9) * smoothstep(C.near, C.near * 2.5, dT);
+    if (he.camGoal !== T && !A) { he.camGoal = T; c.side = wrapPi(b - c.yaw) > 0 ? -1 : 1; }
+    to = dT < C.near ? c.yaw : he.psi + clamp(wrapPi(b + (c.side || 1) * off - he.psi), -C.aside * DEG, C.aside * DEG);
+    tilt = clamp(e * C.tilt, -C.tiltMax * DEG, C.tiltMax * DEG) * smoothstep(C.near * 0.5, C.near * 2, dT);
+  } else if (he.mode !== "stand") to = he.psi;
+  c.tilt = (c.tilt || 0) + (tilt - (c.tilt || 0)) * e1(C.tiltRate);
+  if (look !== null) c.yaw += wrapPi(look - c.yaw) * e1(KR.wind.yaw / kr.slow);
+  else { const w = wrapPi(to - c.yaw), r = he.mode === "stand" && !T ? 1.6 : C.yawRate; c.yawV = fresh ? 0 : (c.yawV || 0) + (clamp(w * r, -C.yawMax * DEG, C.yawMax * DEG) - (c.yawV || 0)) * Math.min(1, C.yawLag * dt); c.yaw = fresh ? to : c.yaw + c.yawV * dt; }
   c.lx += (he.vx - c.lx) * e1(C.rate); c.ly += (he.vy - c.ly) * e1(C.yRate); c.lz += (he.vz - c.lz) * e1(C.rate);
   // how high it rides: down to his own height and under it through the bottom of a swing, so the walls stand over him
   const low = he.mode === "swing" ? clamp(1.25 - Math.abs(he.phi + 0.1) * 1.7, 0, 1) : 0;
@@ -963,7 +1188,7 @@ function heCamera(dt) {
   const sd = ax * rx + az * rz, cut = clamp(sd, -C.catchSide * camera.aspect, C.catchSide * camera.aspect) - sd;
   c.gx += (ax + rx * cut - c.gx) * e1(C.catchRate); c.gz += (az + rz * cut - c.gz) * e1(C.catchRate);
   c.gy += ((on ? Math.max(C.lookUp, (l.y - he.y) / dl * C.catch) : C.lookUp) - c.gy) * e1(C.catchRate);
-  lookV.set(he.x + c.lx * C.lead + c.gx, he.y + c.gy + c.ly * C.leadUp, he.z + c.lz * C.lead + c.gz);
+  lookV.set(he.x + c.lx * C.lead + c.gx, he.y + c.gy + c.ly * C.leadUp + Math.tan(c.tilt) * C.back, he.z + c.lz * C.lead + c.gz);
   krLookAt(lookV, c, look !== null, dt);   // (v283: down a little to the robber while the line winds him up; nothing with no mission)
   // (looking ahead of him never takes him off the picture: no further than lookMax degrees off him, however near the camera is)
   const toHim = heV[1].set(he.x, he.y + 0.6, he.z).sub(camera.position).normalize(), ahead = heV[2].copy(lookV).sub(camera.position).normalize();
@@ -975,4 +1200,5 @@ function heCamera(dt) {
   camera.lookAt(lookV);
   c.lean += (clamp(-he.turn / DEG * C.lean, -C.leanMax, C.leanMax) - c.lean) * e1(C.leanRate);
   camera.rotateZ(c.lean * DEG * -1);
+  heRingFrame(dt);
 }

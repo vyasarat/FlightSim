@@ -2628,46 +2628,54 @@ const TUNE = {
     // his colours, by their names in TUNE.palette, in this one place (his card reads them too). His name: VOICE.md
     suit: { body: "fire", limbs: "teal", line: "warning", glass: "cyan" },
     // his whoops: at a bottom at least this fast or a big letting-go, one in `gap` seconds at most, `odds` of the time
-    voice: { fast: 38, gap: 9, odds: 0.75, seed: 90417, late: 0.25 },
+    voice: { fast: 28, gap: 9, odds: 0.75, seed: 90417, late: 0.25 },
     spawn: { near: [-150, 4130], face: [-1, 0], yMin: 60, yMax: 125 },   // the first perch: a roof or ledge this high, the nearest to here that looks this way (over the city)
     // the city as he reads it: a height map built once from the solids registry (solids.js), so a whole swing can be
     // tried ahead of time. `clear`: how far off a wall every planned swing stays; `body`: his own size against a wall
     grid: { margin: 90, cell: 4, clear: 3.4, body: 1.5, over: 3.0, bucket: 24, pad: 8 },
     edge: { inset: 50, near: 60, far: 0.05 },   // he is turned back into the city this far inside its edge
     swing: {
-      g: 23, gFly: 21,           // the pull on the line, and off it
+      // (v285: slower and tighter; before: g 23, gFly 21, bottom 42/46, L 62/24/95, fly 23, turn 2.4/72/4, slow 16)
+      g: 19, gFly: 18,           // the pull on the line, and off it
       hang: 0.55, hangV: 9,      // at the top of a flight the pull eases to this share, under this rise or fall (the float)
-      bottom: 42, bottomUp: 46,  // the speed through the bottom of a swing (m/s), and with his finger high
-      L: 62, Lmin: 24, Lmax: 95, reel: 5,   // the line's length: the swing starts as the fall fits this; how fast it is taken in
+      bottom: 31, bottomUp: 34,  // the speed through the bottom of a swing (m/s), and with his finger high
+      L: 40, Lmin: 16, Lmax: 62, reel: 6,   // the line's length: the swing starts as the fall fits this; how fast it is taken in
       inDeg: 16,                 // never before he is falling at least this steeply
       outDeg: 46, outUpDeg: 58,  // he lets go of the top this steep (finger high: steeper)
-      pump: 1.6, pumpMax: 26, drain: 5, slow: 16,    // what keeps every swing as big as the last; never slower than this on the line
-      fly: 23, flyRate: 0.8,     // the forward speed a flight settles to
-      turnGain: 2.4, turnMaxDeg: 72, turnLag: 4,   // how he comes round to where the finger points
-      low: 15, mid: 21, high: 80, // the bottom of the swing over the street: finger low, level, high
+      pump: 1.8, pumpMax: 26, drain: 6, slow: 13,    // what keeps every swing as big as the last; never slower than this on the line
+      fly: 18, flyRate: 1.2,     // the forward speed a flight settles to
+      turnGain: 4.5, turnMaxDeg: 135, turnLag: 10,   // how he comes round to where the finger points
+      low: 13, mid: 21,          // the bottom of the swing over the street: never lower, and with nowhere to go
       fallMax: 34,
     },
-    glide: { sink: 9, speed: 21, rate: 1.4 },      // no finger: down gently on his scarf
-    finger: { gain: 1.25, deadX: 0.1, upFrom: 0.2, upTo: 0.8, downFrom: -0.3, downTo: -0.8, wantEase: 0.5 },
+    // the finger: how far off he can touch (m); round a touched spot with no room to stand, looked for this far out; the sky: a roof this near
+    // to this far, best at, and the next one at `skyNext` m; `wide`: how wide a finger is (px), and what a px beside it, the street, a wall, his own roof count against (px); a finger that has moved `drag` px off where it lately was (eased at `ease`) is
+    // dragging, till `dragT` s after: asked again every `step` px, at most every `every` frames, but not while it goes after the ring, or is within `keep` px of it (or `keepM` metres where the ring is, `keepMax` px at most: near by, a roof is wide on the glass); `lag`: how late a finger stays with a turning picture (s), `swayMax` px of that at most; shorter than `tap` s: a tap, he goes all the way
+    touch: { far: 1500, rings: [4, 8, 13, 20], wide: 20, aside: 1.2, street: 4, wall: 9, own: 60, miss: 110, skyMin: 55, skyMax: 420, skyBest: 170, skyNext: 60, drag: 32, keep: 70, keepM: 16, keepMax: 170, dragT: 0.15, lag: 0.4, swayMax: 420, step: 5, every: 3, ease: 1.8, tap: 0.5 },
+    // the way round: what is higher than `over` m under the straight line there costs `wall`, and `climb` more a metre; looked `look` m along it; asked again
+    // every `again` s; `above`: m over the place he makes for, climbing within `climbIn` m of it, sinking within `sinkIn`; swings dip `dip` under that; nearer than
+    // `zipIn` and far under it: straight up a line; `late` s near it without coming in: up, and down on to it
+    way: { over: -7, wall: 0.7, climb: 0.05, greed: 1.5, most: 60000, look: 130, again: 1.2, above: 5, climbIn: 170, sinkIn: 120, dip: 9, zipIn: 45, late: 5 },
+    ring: { px: 34, in: 0.86, pop: 0.28, beat: 0.07, rate: 7 },   // how big on the glass (px), how far out on it, how it pops up and beats
     // the way ahead, tried `every` frames: headings off the finger's (Deg) and heights over the wanted one, each flown
     // `ahead` seconds in steps of `dt`; what a turn, a climb, a wall and the city's edge cost
-    plan: { every: 5, ahead: 4.4, dt: 0.1, turns: [0, 8, 16, 26, 38, 52, 70, 95, 125, 180], lifts: [0, 16, 38, 70],
-            turnCost: 2, liftCost: 0.03, hit: 60, keep: 0.12, sure: 2.4, late: 0.8, wrong: 3 },
-    // hands off: from this far over the street a line takes him up to a roof or a ledge
-    perch: { from: 32, wait: 1.4, reach: 170, up: 60, down: 70, speed: 25, tMin: 1.5, tMax: 4.6, tries: 60, inset: 1.6, room: 1.7, kerb: 1.5,
-             minH: 12, streetEvery: 3, streetStay: 0.9, streetReach: 90 },
+    plan: { every: 5, ahead: 3.4, dt: 0.1, turns: [0, 8, 16, 26, 38, 52, 70, 95, 125, 180], lifts: [0, 16, 38, 70],
+            turnCost: 3, liftCost: 0.03, hit: 60, keep: 0.12, sure: 1.8, late: 0.8 },
+    // coming in on a place: from `in` m, this far up or down, at `speed`; `ways`: each tried in turn, slower by, m/s down on to it, m/s up at first (over an edge);
+    // let go in the air: a roof `least` to `reach` m off, best at `best`, no more to the side than `ahead` (cos)
+    perch: { in: 100, up: 55, down: 90, speed: 24, tMin: 0.9, tMax: 4.6, jump: 13, ways: [[1, 5], [1.25, 7], [1.6, 9], [1.2, 9, 13], [1.6, 10, 22], [2, 11, 32]],
+             least: 16, reach: 130, best: 50, ahead: 0.35, tries: 40, inset: 1.6, room: 1.7, kerb: 1.5, minH: 12 },
     leap: { deg: 52, speed: 25, crouch: 0.16 },    // off a perch
     zip: { up: 30, over: 9 },                      // straight up a line, out of anywhere
-    wall: { up: 19, along: 0.5, leapDeg: 48,   // against a wall: he runs up it, and leaps off its top
-            off: 0.35, down: -0.5, out: 48, after: 0.12, into: 0.6 },   // against a wall: he runs up it, and leaps off its top
+    wall: { up: 19, along: 0.5, leapDeg: 48, out: 48, after: 0.12, into: 0.6 },   // against a wall: he runs up it, and leaps off its top; off it, if the way there is not through it
     line: { r: 0.17, shoot: 0.16, back: 0.22, segs: 18, reach: 270, pad: 0.75, ups: [9, 3, -15, -40, -120],   // (`ups`: the spot is this far over him; with nothing that high, less)
             edge: 1.7, far: 110, farCost: 1.5, ahead: 22, star: 4.2, inset: 4.5, pop: 0.28 },   // its dark edge; a building further off than `far` costs; the arc's middle this much further on; the splat where it sticks: how big, how far in from the wall's edges, how long it pops
     lean: { line: 0.7, arc: 0.5, max: 62, side: 0.6, sideMax: 34 },   // his body along the line, and with the arc (Deg),
-    cam: { back: 6.6, up: 1.5, upLow: -0.5, upStand: 2.4, upRate: 2.2, minBack: 4.0, overT: 0.3, rate: 6.5, yRate: 5, yawRate: 2.6, lead: 0.12, leadUp: 0.03, lookUp: 1.7, lookMax: 24,
-           catch: 5.5, catchSide: 1.6, catchRate: 2.6,   // while he comes down on a line the picture leans to where it is stuck
-           lean: 0.16, leanMax: 11, leanRate: 3.2, elev: [0, 14, 28, 46, 68, 84], elevRate: 3.5, trail: 0.045, in: 14, out: 1.6, clear: 0.9 },
-    wind: { from: 12, full: 46, gain: 0.55 },      // the rush of air, by his speed
-    streaks: { n: 26, from: 30, full: 46, op: 0.3, len: 0.055, rIn: 5, rOut: 15, ahead: 46 },
+    cam: { back: 6.6, up: 1.5, upLow: -0.5, upStand: 2.4, upRate: 2.2, minBack: 4.0, overT: 0.3, rate: 6.5, yRate: 5, yawRate: 2.6, yawMax: 100, yawLag: 9, aside: 60, near: 14, beside: 12, tilt: 0.6, tiltMax: 20, tiltRate: 2.4, lead: 0.12, leadUp: 0.03, lookUp: 1.7, lookMax: 24,
+           catch: 2.2, catchSide: 0.5, catchRate: 2.6,   // while he comes down on a line the picture leans to where it is stuck
+           lean: 0.06, leanMax: 5, leanRate: 3.2, elev: [0, 14, 28, 46, 68, 84], elevRate: 3.5, trail: 0.045, in: 14, out: 1.6, clear: 0.9 },
+    wind: { from: 10, full: 36, gain: 0.55 },      // the rush of air, by his speed
+    streaks: { n: 26, from: 24, full: 36, op: 0.3, len: 0.055, rIn: 5, rOut: 15, ahead: 46 },
     scarf: { n: 10, seg: 0.36, w: 0.3, drag: 7, g: 7, flutter: 0.35, side: 0.8, lift: 0.1, carry: 0.85, swap: 1.6 },
   },
 
