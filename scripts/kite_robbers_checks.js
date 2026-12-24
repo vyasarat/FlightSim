@@ -9,6 +9,7 @@
 //   KR6  the parts: never the same twice running, every one of them comes, every one has its lines and its route
 //   KR7  the routes clear of every solid and of the roofs' own boxes; robbers are no solid; the station is in no registry
 //   KR8  with no mission on nothing here touches his swinging
+//   KR10 (v285) the robbers are seen running, the ring is not on Kite, the ways to the roof are clear, the whoops counted
 const { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js");
 const { fastSkip } = require("./harness_tiers.js");
 const STEPS = ["find1", "wrap1", "take1", "drop1", "find2", "wrap2", "take2", "drop2", "home"];
@@ -24,27 +25,32 @@ module.exports = async function kiteRobbersChecks({ newPage, check, beat }) {
       const r = await ev("KR1", () => { const H = __HR; H.start(); let t = 0; while (!rsq.m && t < 30) { H.step(1); t += 1 / 60; } H.step(3); const o = { t: +t.toFixed(1), call: !!rsq.m && rsq.m.call, flare: !!rsq.flare && rsq.flare.g.visible, strip: mk.stripOn }; let q = 0; while (rsq.m && q < 60) { H.step(1); q += 1 / 60; } o.quiet = +q.toFixed(1); o.end = rsq.log.slice(-1)[0].what; o.left = H.leaves();
         // joined, then swung away from: a finger always pointing off from the robber
         H.start(); H.call({ nick: "twirl" }); rsqJoin(rsq.m); let a = 0; while (rsq.m && a < 200) { const g = krGoal(rsq.m), c = he.cam ? he.cam.yaw : he.psi, w = wrapPi(Math.atan2(g.x - he.x, g.z - he.z) - c); __lp.api.setTouch(w < 0 ? 0.6 : -0.6, 0.5); if (rsqPxOff(rsq.m, krRingAt(rsq.m), KR.touch).x > innerWidth / 2 === w < 0 && kr.aimed) __lp.api.setTouch(0, 0.9); H.step(1); a += 1 / 60; } __lp.api.clearStick(); o.away = rsq.m ? "still on" : rsq.log.slice(-1)[0].what; o.awayT = +a.toFixed(0); o.left2 = H.leaves(); return o; });
-      check("KR1 the call comes by itself (a flare, no strip); ignored it goes quiet; swung away from it ends or lets him be, and nothing is left", r.call && r.flare && !r.strip && r.t < 15 && r.end === "end:ignored" && !r.left.length && /^end:/.test(r.away) && !r.left2.length, r);
+      check("KR1 the call comes by itself (a flare, no strip); ignored it goes quiet; swung away from it ends or lets him be, and nothing is left", r.call && r.flare && !r.strip && r.t < 15 && r.end === "end:ignored" && !r.left.length && r.away === "end:away" && r.awayT < 105 && !r.left2.length, r);
     }
     if (want(2)) for (const parts of land ? PARTS : [PARTS[1]]) {
       const p = await ev("KR2", (parts) => {
-        const H = __HR, S = __lp.state; H.start(); H.call(parts); const m0 = rsq.m, o = { steps: [], at: {}, bad: [], text: [], arrow: 0, wound: 0, woundOff: 0, off: 0, solid: 0 }, t0 = S.gameT; let n = 0, call = true;
+        const H = __HR, S = __lp.state; H.start(); H.call(parts); const m0 = rsq.m, o = { steps: [], at: {}, bad: [], text: [], arrow: 0, wound: 0, woundOff: 0, off: 0, solid: 0, run: {}, whoops: 0, forced: 0, onKite: 0 }, whoop0 = voHeroWhoop, forced0 = kr.forced || 0, t0 = S.gameT; let n = 0, call = true;
         const inB = (p) => { const v = new THREE.Vector3(p.x, p.y, p.z).project(camera); return v.z < 1 && Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98; };
+        voHeroWhoop = () => { o.whoops++; whoop0(); };
         H.onFrame = () => {
           const m = rsq.m; if (!m) return; n++; const k = m.k, key = H.row(); if (o.at[key] === undefined) { o.at[key] = +(S.gameT - t0).toFixed(1); o.steps.push(key); }
           if (call && !m.call) { call = false; o.joined = +(S.gameT - t0).toFixed(1); }
           camera.updateMatrixWorld();
           if (/^find/.test(key) && k.phase === "do" && n > 2) { const A = kr.arrow; const v = A.getWorldPosition(new THREE.Vector3()).project(camera); if (!(A.visible && Math.abs(v.x) < 0.97 && Math.abs(v.y) < 0.97)) o.arrow++; }
+          // (v285) running after him: in the picture for how much of it; and the ring, the thing far off, never on Kite himself
+          if (/^wrap/.test(key) && k.phase === "do") { const R = o.run[key] = o.run[key] || [0, 0]; R[1]++; if (inB(krMid(krWho(m), {}))) R[0]++; }
+          if (/^(find|take)/.test(key) && k.phase === "do" && kr.lift >= 1) { const t = krRing(m), c = rsqPx(he, 1); if (t.off2 < 1 && Math.hypot(t.x - c.x, t.y - c.y) < KR.touch) o.onKite++; }
           if (k.phase === "do" && !m.kitWait && !m.gl && n % 5 === 0) { const R = m.k.rows[k.i].targets(m)[0]; if (R) { const r = R.r * 0.9; if (R.x - r < 0 || R.y - r < 0 || R.x + r > innerWidth || R.y + r > innerHeight) o.bad.push([key, "off", R.x | 0, R.y | 0]); for (const b of H.boxes()) if (Math.hypot(Math.max(b.x0 - R.x, 0, R.x - b.x1), Math.max(b.y0 - R.y, 0, R.y - b.y1)) < r) o.bad.push([key, b.id, R.x | 0, R.y | 0]); } }
           if (/^wrap/.test(key) && k.phase === "pay" && k.payT > 0.35 && k.payT < KR.wind.t) { o.wound++; const q = krMid(krWho(m), {}); if (!inB(q)) { o.woundOff++; const v = new THREE.Vector3(q.x, q.y, q.z).project(camera); (o.woundAt = o.woundAt || []).push([key, +k.payT.toFixed(2), +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(3)]); } }
           if (n % 6 === 0 && !m.on && !m.payShot && rsq.camU <= 0 && !inB(he)) o.off++;
           if (n % 30 === 0) { const s = [...document.querySelectorAll("#mkStrip, #mkLayer, #mkGhost")].map(e => e.textContent.trim()).join(""); if (s) o.text.push(s.slice(0, 30)); }
         };
-        o.T = H.run(240); H.onFrame = null; o.end = rsq.log.slice(-1)[0].what; o.jail = [kr.rob.nick.st, kr.rob.paul.st]; o.loot = kr.st.loot.map(q => q.visible); o.bangs = H.bangs; o.bad = o.bad.slice(0, 8);
+        o.T = H.run(240); H.onFrame = null; voHeroWhoop = whoop0; o.forced = (kr.forced || 0) - forced0; o.end = rsq.log.slice(-1)[0].what; o.jail = [kr.rob.nick.st, kr.rob.paul.st]; o.loot = kr.st.loot.map(q => q.visible); o.bangs = H.bangs; o.bad = o.bad.slice(0, 8);
         for (const g of [kr.rob.nick.g, kr.rob.paul.g]) g.traverse(q => { if (q.isMesh && !(q.userData.noSolid && q.userData.noShatter)) o.solid++; });
         // off he goes: the happy scene is put away behind him
         let q = 0; H.down(innerWidth * 0.5, innerHeight * 0.3); while (rsq.after && q < 60) { H.step(1); q += 1 / 60; } H.up(); if (rsq.after) rsqAfterEnd(); H.step(2); o.left = H.leaves(); return o;
       }, parts);
+      check(`KR10 (${at}, ${parts.nick}/${parts.paul}) he sees them run: in the picture for a good part of each chase; the far ring never on Kite; no way to the roof through a wall; whoops as he goes`, Object.values(p.run).every(q => q[0] / q[1] > 0.4) && !p.onKite && !p.forced && p.whoops >= 3, { run: p.run, onKite: p.onKite, forced: p.forced, whoops: p.whoops });
       const tag = `(${at}, ${parts.loot}/${parts.nick}/${parts.paul})`;
       check(`KR2 ${tag} the finger held on the ring: the nine steps in order, both behind bars, the loot home, no bang, nothing left (${p.T} s)`, JSON.stringify(p.steps) === JSON.stringify(STEPS) && p.end === "end:done" && p.jail.every(q => q === "jail") && p.loot.filter(Boolean).length === 1 && !p.bangs && !p.solid && !p.left.length && p.T > 55 && p.T < 170, p);
       check(`KR2 ${tag} what he must point at is always on the glass and clear of the buttons; the yellow arrow there every frame he looks for one; the robber in the picture while he is wound; Kite in it; zero text`, !p.bad.length && !p.text.length && !p.arrow && p.wound > 20 && p.woundOff <= p.wound * 0.15 && !p.off, { bad: p.bad, text: p.text, arrow: p.arrow, wound: p.wound, woundOff: p.woundOff, woundAt: (p.woundAt || []).filter((q, i) => i % 4 === 0), off: p.off });
