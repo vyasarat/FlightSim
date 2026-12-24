@@ -26,17 +26,17 @@
 // With no mission on, krAim, krHold, krDt and krBack answer nothing: his plain swinging is untouched.
 // ---------------------------------------------------------------------------
 const KR = RSQ.kite;
-const KR_PARTS = {
+const KR_PARTS = deckParts("robbers", {
   loot: ["cake", "trumpet", "teddy"],          // the baker's, the music shop's, the toy shop's
   nick: ["tiptoe", "hop", "twirl"],            // over the roofs: TUNE.rescue.kite.routes
   paul: ["roll", "march", "skip"],             // down on the street
-};
+});
 const kr = { built: false, on: false, seed: 0x2c91, last: {}, st: null, auto: false, aimed: false, rob: {}, slow: 1, back: 0, hangT: 0, bits: [], bitAt: 0, sq: 0 };
 const krV = new THREE.Vector3(), krW = new THREE.Vector3(), krU = new THREE.Vector3(), krC = new THREE.Color(), krQ = new THREE.Quaternion(), krE = new THREE.Euler(), krM = new THREE.Matrix4(), krUp = new THREE.Vector3(0, 1, 0);
 function krRnd() { kr.seed = (kr.seed * 1664525 + 1013904223) >>> 0; return kr.seed / 4294967296; }   // (its own stream)
 function krNow() { return rsq.m && rsq.m.def === KR_DEF ? rsq.m : null; }
 function krRow(m) { return m.k.rows[m.k.i]; }
-function krPick() { const p = {}; for (const k in KR_PARTS) { const from = KR_PARTS[k].filter(q => q !== kr.last[k]); p[k] = kr.last[k] = from[Math.floor(krRnd() * from.length) % from.length]; } return p; }
+function krPick() { return deckHand("robbers", true); }   // (v286: js/deck.js)
 
 // ---- what hero.js asks ---------------------------------------------------------------------------------------------------
 // where he is to go, or null: { x, y, z } (his finger near the ring, or the help)

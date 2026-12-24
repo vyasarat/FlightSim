@@ -111,7 +111,7 @@ const MODULES = {
   "voice.js": ["voice_checks", "leave_matrix_checks"],   // (v245) Mission Control's voice: its own module, and the leaving matrix's voice row (0g) and tone probe
   "boatrescue.js": ["boat_rescue_checks", "boat_checks", "sea_checks", "voice_checks", "leave_matrix_checks"],   // (v279)
   "kiterobbers.js": ["kite_robbers_checks", "hero_checks", "voice_checks", "leave_matrix_checks"],   // (v283)
-  "rescuekit.js": ["kite_robbers_checks", "boat_rescue_checks", "heli_rescue_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks"], "helirescue.js": ["heli_rescue_checks", "voice_checks", "leave_matrix_checks"], "truckrescue.js": ["truck_rescue_checks", "voice_checks", "leave_matrix_checks", "monster_checks"],   // (v275) the rescues of his other vehicles
+  "deck.js": ["deck_checks", "kite_robbers_checks"], "rescuekit.js": ["deck_checks", "kite_robbers_checks", "boat_rescue_checks", "heli_rescue_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks"], "helirescue.js": ["heli_rescue_checks", "voice_checks", "leave_matrix_checks"], "truckrescue.js": ["truck_rescue_checks", "voice_checks", "leave_matrix_checks", "monster_checks"],   // (v275) the rescues of his other vehicles
   "missionkit.js": ["heli_rescue_checks", "truck_rescue_checks", "touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
   "shuttlemission.js": ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
   "eventpool.js": ["event_pool_checks", "shuttle_picker_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
@@ -213,7 +213,7 @@ const TUNE_MODULES = {
   lock: {},
   boat: { add: ["vehicle_contract_checks"] },
   yacht: { add: ["vehicle_contract_checks"] },
-  rescue: { add: ["kite_robbers_checks", "heli_rescue_checks", "boat_rescue_checks", "truck_rescue_checks"] },   // (v275)
+  rescue: { add: ["deck_checks", "kite_robbers_checks", "heli_rescue_checks", "boat_rescue_checks", "truck_rescue_checks"] },   // (v275)
   seaEvents: {},
   harbor: {},
   firefight: { add: ["heli_control_checks"], partial: "the fire rig's set-piece is an inline T-SP section of headless_test.js" },

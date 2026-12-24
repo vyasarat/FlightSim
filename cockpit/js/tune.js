@@ -2368,7 +2368,10 @@ const TUNE = {
       // v242: THE RESCUE (shuttlemission.js), the fourth act -- rescue the tumbling satellite with the jetpack astronaut,
       // ten steps. Raw metres in the act's frame (the orbiter's as the act began: x starboard, y up, z toward the tail)
       // unless named; times in seconds.
-      rescue: {
+      // (v286) the decks the missions and their parts are dealt from (js/deck.js)
+  deck: { seed: 0x51c3a7, save: "lp.decks" },
+
+  rescue: {
         // (the parent's, as the other acts') no passive interval longer than `passiveCapS`; no hold or held pull over `briskS`
         passiveCapS: 4, briskS: 5,
         // the bay doors: this act's own (a hook, as the satellite's): open over `doorsT` from the act's start (the clock's,

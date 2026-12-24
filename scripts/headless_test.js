@@ -6225,6 +6225,7 @@ const harnessMain = async () => {
     ["./shuttle_dock_checks", { newPage, check }],    // v237: its second mission, the dock; v240: rebuilt as the twelve-step act (DA1-DA23, the DK checks kept or re-pointed)
     ["./shuttle_tele_checks", { newPage, check }],    // v241: its third mission, the telescope on a spacewalk (TE1-TE14)
     ["./shuttle_rescue_checks", { newPage, check }],  // v242: its fourth mission, rescue the tumbling satellite (RS1-RS17)
+    ["./deck_checks", { newPage, check }],   // v286: the decks the missions and their parts are dealt from (DK1-DK6)
     ["./heli_rescue_checks", { newPage, check, beat }],  // v275: the helicopter's mountain rescue -- the call, the ten steps by touch, hands off, away and a bang at each step (HR1-HR9)
     ["./boat_rescue_checks", { newPage, check, beat }],  // v279: the speedboat's ship rescue -- the call, the ten steps by touch, hands off, away and a bang at each step, his drag (BR1-BR11)
     ["./truck_rescue_checks", { newPage, check, beat }],  // v278: the monster truck's bus rescue -- the call, the ten steps by touch, hands off, away and a bang at each step, the bus never hit, the mud never a trap (TR1-TR13)
