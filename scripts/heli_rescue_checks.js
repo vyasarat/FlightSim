@@ -56,7 +56,7 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
         for (const s of hr.sites) for (let a = 0; a < 6; a++) { __lp.heliReset(); S.phase = "AIRBORNE"; S.exploding = false; const c = Math.cos(a * 1.05), q = Math.sin(a * 1.05); S.x = s.x + c * 330; S.z = s.z + q * 330; S.y = heliGround(S.x, S.z) + 26; heli.altitude = S.y; heli.target = { x: s.x - c * 330, y: 0, z: s.z - q * 330 }; const b = H.bangs; let low = 9, jump = 0, py = S.y; for (let i = 0; i < 1300; i++) { H.step(1); low = Math.min(low, S.y - TUNE.gearHeight - heliGround(S.x, S.z)); jump = Math.max(jump, S.y - py); py = S.y; } out.push({ s: s.x, a, bang: H.bangs - b, low: +low.toFixed(2), jump: +jump.toFixed(2), over: Math.hypot(S.x - s.x, S.z - s.z) > 200 }); }
         rsq.off = false; return out; });
       tick(); console.log("HR8 " + JSON.stringify({ w, worst: { low: Math.min(...f.map(q => q.low)), jump: Math.max(...f.map(q => q.jump)) } }));
-      check("HR8 each mountain and pad stands clear of every solid and on dry land", w.length === 3 && w.every(q => !q.peak && !q.pad && !q.wetPeak && !q.wetPad), w);
+      check("HR8 each mountain and pad stands clear of every solid and on dry land", w.length === 9 && w.every(q => !q.peak && !q.pad && !q.wetPeak && !q.wetPad), w);
       check("HR8 flown straight at from six sides at each city, the mountain is climbed over: never a bang, never inside it, no leap", f.every(q => !q.bang && q.low > -0.8 && q.jump < 0.8 && q.over), f.filter(q => q.bang || q.low <= -0.8 || q.jump >= 0.8 || !q.over));
     }
     // ---- HR2, HR3: a whole competent rescue
@@ -89,7 +89,7 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
     if (land && want(12)) {
     const h = await page.evaluate(() => [0, 1, 2].map(ap => { const H = __HR, S = __lp.state; H.start(ap); const s = hr.sites[ap]; let d = 0;   // joined from as far as a call comes
       for (const a of [0, 1.57, 3.14, 4.71]) { S.x = s.x + Math.cos(a) * (TUNE.rescue.heli.call[1] - 30); S.z = s.z + Math.sin(a) * (TUNE.rescue.heli.call[1] - 30); if (!solidQuery(S.x, heliGround(S.x, S.z) + 60, S.z, 30, vehSolidClass(), heliGround(S.x, S.z))) break; }
-      S.y = heliGround(S.x, S.z) + 60; S.phase = "AIRBORNE"; heliHover(); H.step(10); rsqForce("climber"); if (!rsq.m) return { ap, none: true }; d = Math.round(rsq.m.d0); rsqJoin(rsq.m); const t0 = S.gameT; while (rsq.m && S.gameT - t0 < 1500) H.step(1); return { ap, d, end: rsq.log.slice(-1)[0].what, t: Math.round(S.gameT - t0), bangs: H.bangs }; }));
+      S.y = heliGround(S.x, S.z) + 60; S.phase = "AIRBORNE"; heliHover(); H.step(10); rsqForce("climber", { who: "climber", wrong: "balloon", surprise: "goat", end: "family", where: "snow" }); if (!rsq.m) return { ap, none: true }; d = Math.round(rsq.m.d0); rsqJoin(rsq.m); const t0 = S.gameT; while (rsq.m && S.gameT - t0 < 1500) H.step(1); return { ap, d, end: rsq.log.slice(-1)[0].what, t: Math.round(S.gameT - t0), bangs: H.bangs }; }));
     tick(); console.log("HR12 " + JSON.stringify(h));
     check("HR12 joined from the farthest a call comes and left alone: the help flies him all the way, it never ends quietly under it", h.every(q => q.d > 1300 && q.end === "end:done" && !q.bangs), h);
     const f = await page.evaluate(() => ["door", "clip", "up"].map(key => { const H = __HR, S = __lp.state; H.start(1); rsqForce("climber"); H.act({ react: 0.1 }); const got = H.to(key), s = rsq.m.site; const r = el.heliDownBtn.getBoundingClientRect(), bt = H.bangs; let low = 99;
