@@ -502,7 +502,7 @@ function krPose(r, dt, t) {
 function krFrame(m, dt) {
   const live = m === rsq.m, k = m.k, S = m.s, key = live ? krRow(m).key : "over", t = state.gameT, st = kr.st, N = kr.rob.nick, P = kr.rob.paul;
   if (!live || k.lvl < 4 || state.touching || k.phase !== "do") kr.auto = false;
-  if (!live || k.phase !== "do" || !/^(find|wrap|take)/.test(key)) { kr.aimed = false; kr.latch = null; }
+  if (!live || !/^(find|wrap|take)/.test(key) || (k.phase !== "do" && !/^find/.test(key))) { kr.aimed = false; kr.latch = null; }   // (found: straight on after him, held as he was)
   for (const r of [N, P]) {
     if (r.st === "away") continue;
     r.t += dt; r.k = r.st === "jail" ? r.o.jail : r.in ? KR.tub.k : r.leapT && (r.st === "sit" || r.st === "wound") ? KR.tub.kOut : r.o.k; r.hop = false;
