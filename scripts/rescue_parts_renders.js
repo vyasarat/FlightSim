@@ -29,7 +29,7 @@ const SETS = {
         const H = __HR, S = __lp.state, D = RSQ_DEFS.find(d => d.key === act), p = {}; for (const k in D.parts) p[k] = D.parts[k][n % D.parts[k].length]; p.where = D.where[n % D.where.length]; window.__hand = p;
         if (name === "heli") { rsqReset(); H.start(n % 3); const s = hr.sites.filter(q => q.where === p.where).sort((a, b) => Math.hypot(a.x - S.x, a.z - S.z) - Math.hypot(b.x - S.x, b.z - S.z))[0]; S.x = s.x - s.f.x * 420 + s.r.x * 90; S.z = s.z - s.f.z * 420 + s.r.z * 90; S.y = s.top + 14; heliHover(); S.heading = Math.atan2(-(s.x - S.x), -(s.z - S.z)); }
         if (name === "boat") { rsqReset(); H.start(); const q = bre.sites.find(q => q.where === p.where) || bre.sites[0]; breSet(q); S.x = q.x + q.a.x * 420; S.z = q.z + q.a.z * 420; S.heading = Math.atan2(q.a.x, q.a.z); S.speed = 0; H.step(5); }
-        if (name === "truck") { rsqReset(); H.start(Math.max(0, bzr.sites.findIndex(s => s.where === p.where)), 95, 95); }
+        if (name === "truck") { rsqReset(); if (!bzr.sites.length) H.start(); H.start(Math.max(0, bzr.sites.findIndex(s => s.where === p.where)), 95, 95); }
         const ok = rsqForce(act, p); H.step(20); return { ok, p, got: rsq.m && rsq.m.parts }; }, [name, Q.act, n]);
       console.log(name, n, JSON.stringify(hand)); if (!hand.ok) continue;
       for (const [step, what, tag] of Q.shots) {
