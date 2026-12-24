@@ -405,17 +405,17 @@ function heFinger(dt) {
       if (Math.hypot(mx, my) > F.drag) { he.fl = F.dragT; he.drag = true; } else he.fl = Math.max(0, he.fl - dt);
       // a drag is a new place. But where he goes already moves on the glass as the picture turns, and a finger that stays with it lags behind:
       // on its ring, going after it, or no further off than the turning picture can explain, it means the same place. A real drag waits those moments out
-      const G = he.goal && !he.goal.done ? he.goal : null; let ring = 1e4, after = false, keep = F.keep, seen = false;
+      const G = aim || (he.goal && !he.goal.done ? he.goal : null), of = aim ? "aim" : G; let ring = 1e4, after = false, keep = F.keep, seen = false;
       if (G) {
         const v = heV[6].set(G.x, G.y - HE.height / 2 + 0.4, G.z).project(camera), rx = v.x * innerWidth / 2, ry = v.y * innerHeight / 2; seen = v.z < 1;
         if (seen) {
           ring = Math.hypot(rx - x, ry - y); after = he.fl > 0 && (rx - x) * mx + (ry - y) * my > 0.5 * ring * Math.hypot(mx, my);
           keep = clamp(F.keepM * innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360) / Math.max(1, Math.hypot(G.x - camera.position.x, G.y - camera.position.y, G.z - camera.position.z)), F.keep, F.keepMax);
-          if (he.ringOf === G) he.sway = Math.max(he.sway, Math.min(F.swayMax, Math.hypot(rx - he.rx, ry - he.ry) / Math.max(dt, 1e-3) * F.lag));
+          if (he.ringOf === of) he.sway = Math.max(he.sway, Math.min(F.swayMax, Math.hypot(rx - he.rx, ry - he.ry) / Math.max(dt, 1e-3) * F.lag));
           he.rx = rx; he.ry = ry;
         }
       }
-      he.ringOf = seen ? G : null; he.sway = G ? he.sway * Math.exp(-dt / F.lag) : 0;
+      he.ringOf = seen ? of : null; he.sway = G ? he.sway * Math.exp(-dt / F.lag) : 0;
       if (he.drag) {
         if (ring <= keep) he.drag = false;
         else if (ring > keep + he.sway && !after && he.pickT <= 0 && (he.fl <= 0 || Math.hypot(x - he.lx, y - he.ly) > F.step)) { he.pickT = F.every; he.lx = x; he.ly = y; hePick(he.nx, he.ny); if (he.fl <= 0) he.drag = false; }

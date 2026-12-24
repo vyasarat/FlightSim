@@ -20,8 +20,8 @@
 // stream drawn, nothing of streets.js touched. It tires as they all do: a wheel comes off, it stops, he hops out and sits.
 // Never a crash. Wrapped while still in it, he is lifted out and the tub finishes its jump and rolls to a stop by itself.
 //
-// POINTING IS THE WHOLE CONTROL. The finger steers him as it always does; while it is on or near the ring round what he is
-// after (`aimPx`), he goes to THAT (krAim, read by hero.js heFinger). Near enough, and seen, the line goes out by itself:
+// POINTING IS THE WHOLE CONTROL. The finger names the place he goes to as it always does; on or near the ring round what he is
+// after (`aimPx`), he goes to THAT (krAim, read by hero.js), and holds on to it as it runs (`kr.latch`) till the finger is dragged elsewhere. Near enough, and seen, the line goes out by itself:
 // a touch that slides on to the robber counts like a fresh one. The reach grows as the robber tires; at last he sits
 // down, and then any finger will do. Hands off, the kit's ladder: a hint, a hand, then the help flies him (the same aim).
 // On the station's roof (the kit's spot) every touch is the step's, and there is one thing to do.
@@ -36,7 +36,7 @@ const KR_PARTS = {
   nick: ["tiptoe", "hop", "twirl"],            // over the roofs: TUNE.rescue.kite.routes
   paul: ["roll", "march", "skip", "tub"],      // down on the street; "tub": in his bathtub on wheels
 };
-const kr = { built: false, on: false, seed: 0x2c91, last: {}, st: null, auto: false, aimed: false, rob: {}, slow: 1, back: 0, hangT: 0, bits: [], bitAt: 0, sq: 0 };
+const kr = { built: false, on: false, seed: 0x2c91, last: {}, st: null, auto: false, aimed: false, latch: null, latchN: 0, rob: {}, slow: 1, back: 0, hangT: 0, bits: [], bitAt: 0, sq: 0 };
 const krV = new THREE.Vector3(), krW = new THREE.Vector3(), krU = new THREE.Vector3(), krC = new THREE.Color(), krQ = new THREE.Quaternion(), krE = new THREE.Euler(), krM = new THREE.Matrix4(), krUp = new THREE.Vector3(0, 1, 0);
 function krRnd() { kr.seed = (kr.seed * 1664525 + 1013904223) >>> 0; return kr.seed / 4294967296; }   // (its own stream)
 function krNow() { return rsq.m && rsq.m.def === KR_DEF ? rsq.m : null; }
@@ -46,7 +46,8 @@ function krPick() { const p = {}; for (const k in KR_PARTS) { const from = KR_PA
 // ---- what hero.js asks ---------------------------------------------------------------------------------------------------
 // where he is to go, or null: { x, y, z } (his finger near the ring, or the help)
 function krAim() { return (kr.aimed || kr.auto) && krNow() ? krGoal(rsq.m) : null; }
-function krAuto() { return kr.auto && !!krNow(); }
+// (the help flies him, or he touched the robber and let go: he goes after him by himself)
+function krAuto() { return (kr.auto || (!!kr.latch && kr.aimed && !state.touching)) && !!krNow(); }
 // his finger is not his line's now: he is on his way on to the station's roof, or on it
 // (or in the last scene: the picture is the square's and stands still, so he stands in it; payFrame gives him back, and
 // he goes as soon as the picture is behind him again)
@@ -267,7 +268,7 @@ function krWorld(on) {
   s.shops.forEach((q, i) => { q.visible = on && i === (kr.shopN || 0); });
 }
 function krHide() {
-  kr.auto = kr.aimed = false; kr.slow = 1; kr.back = 0;
+  kr.auto = kr.aimed = false; kr.latch = null; kr.slow = 1; kr.back = 0;
   if (!kr.built) return;
   for (const k in kr.rob) { const r = kr.rob[k]; r.g.visible = false; r.st = "away"; }
   kr.tub.on = false;
@@ -337,12 +338,17 @@ function krSeen(p) { return heClearTo(he.x, he.y + 0.6, he.z, p.x, p.y, p.z, 0.1
 function krTouch() { return !!state.touching && !state.exploding && !menuOpen(); }
 function krPoint(m, dt) {
   // (his finger is read as it is, not through the kit's gesture: one already down when the call comes is swinging him, and counts)
-  krLiftFrame(m, dt); const t = krRing(m), x = (state.touchNX + 1) / 2 * innerWidth, y = (1 - state.touchNY) / 2 * innerHeight, near = krTouch() && Math.min(Math.hypot(x - t.x, y - t.y), Math.hypot(x - t.rx, y - t.ry)) < KR.aimPx;
+  krLiftFrame(m, dt); const t = krRing(m), x = (state.touchNX + 1) / 2 * innerWidth, y = (1 - state.touchNY) / 2 * innerHeight, d = krTouch() ? Math.min(Math.hypot(x - t.x, y - t.y), Math.hypot(x - t.rx, y - t.ry)) : 1e9, near = d < KR.aimPx;
+  // a touch on him holds on to him: the finger need not keep up with him as he runs, and a quick tap is enough. Dragged off to another
+  // place (hero.js counts the places he chooses: he.picks), or lifted after a longer hold, he is let go
+  const key = krRow(m).key.replace(/^(find|wrap)/, "rob");
+  if (kr.latch !== key || (krTouch() ? !near && he.picks !== kr.latchN : he.pressT > HE.touch.tap)) kr.latch = null;
+  if (near && (!m.call || d < KR.touch)) { kr.latch = key; kr.latchN = he.picks; }
   // (he has sat down puffing a while, and Kite is about with a finger down: any finger will do)
-  const r = krWho(m), any = /^wrap/.test(krRow(m).key) && r.st === "sit" && krTouch() && r.t > KR.run.tire + KR.anyT && krFar(krMid(r, krT)) < KR.anyR;
-  kr.aimed = near || any;
-  if (m.call && near && (m.s.pt = (m.s.pt || 0) + dt) > KR.joinT) rsqJoin(m);
-  return near;
+  const r = krWho(m), any = /^wrap/.test(krRow(m).key) && r.st === "sit" && krTouch() && r.t > KR.run.tire + KR.anyT && krFar(krMid(r, krT)) < KR.anyR, on = near || !!kr.latch;
+  kr.aimed = on || any;
+  if (m.call && on && (m.s.pt = (m.s.pt || 0) + dt) > KR.joinT) rsqJoin(m);
+  return on;
 }
 const krRings = { targets: (m) => [krRing(m)], cue: (m, ts) => mkCueTap(m, ts), ghost(m) { return rsqTapGhost(m, this.targets(m)); }, assist() { kr.auto = true; } };
 function krProg(m, near) { const d = krFar(krGoal(m)), ok = near || d < (m.s.best === undefined ? 1e9 : m.s.best) - 2; if (d < (m.s.best === undefined ? 1e9 : m.s.best)) m.s.best = d; return ok; }
@@ -478,7 +484,7 @@ function krPose(r, dt, t) {
 function krFrame(m, dt) {
   const live = m === rsq.m, k = m.k, S = m.s, key = live ? krRow(m).key : "over", t = state.gameT, st = kr.st, N = kr.rob.nick, P = kr.rob.paul;
   if (!live || k.lvl < 4 || state.touching || k.phase !== "do") kr.auto = false;
-  if (!live || k.phase !== "do" || !/^(find|wrap|take)/.test(key)) kr.aimed = false;
+  if (!live || k.phase !== "do" || !/^(find|wrap|take)/.test(key)) { kr.aimed = false; kr.latch = null; }
   for (const r of [N, P]) {
     if (r.st === "away") continue;
     r.t += dt; r.k = r.st === "jail" ? r.o.jail : r.in ? KR.tub.k : r.leapT && (r.st === "sit" || r.st === "wound") ? KR.tub.kOut : r.o.k; r.hop = false;

@@ -3152,7 +3152,7 @@ const TUNE = {
       run: { sneak: 3.5, v: 13, puffed: 4, tire: 16, hopV: 13, hop: [3, 0.16] },
       start: 170, see: 95,                                           // m from Kite he sets out at, about; he is found nearer than this
       reach: [20, 32, 14, 55], least: 5,                           // the line's reach (m): at first, once he has run this long (s), and sat down; never before he has run `least` s
-      dive: { after: 4, aside: 0.25, from: 135, off: 12, up: 6.5, v: 34, t: [1.2, 3.4], v1: 9, every: 5, round: [0, 0.5, -0.5, 1.1, -1.1] },   // a line in to him: from so far (m), to `off` m from him and `up` over his middle
+      dive: { after: 4, aside: 0.25, from: 135, off: 12, up: 6.5, v: 28, t: [1.2, 3.8], v1: 9, every: 5, round: [0, 0.5, -0.5, 1.1, -1.1] },   // a line in to him: from so far (m), to `off` m from him and `up` over his middle
       // (v285) his bathtub: its size (m; between the lanes there are 2.05 m either side of the middle, the traffic's boxes off it); his size in it and beside it; where he sits; the loot's size on it; s between honks, suds; m/s^2 it stops at
       // without him; how far out in front he hops, over s; how far the line lifts him out of it; its turn at each end, in the air: from so far, so high; put away further than `gone` m
       tub: { w: 3.4, l: 6.4, h: 1.9, k: 1.35, kOut: 1.55, seat: 0.55, loot: 0.52, honk: 2.6, bubble: 0.16, brake: 14, hopV: 17, hop: 10.5, out: 6.2, leap: 0.7, lift: 3.4, turn: [8, 5.2], gone: 110 },
