@@ -312,8 +312,8 @@ function voInstall() {
 // globe's), the rocket's destination cards, and the shuttle's mission cards (their names, v247). Each tap starts its line
 // the same frame, never delaying the start; the newest tap cuts the last; nothing queues.
 //   VP1  every card has its line (node-side, from index.html and the table): its file on disk, in sw.js ASSETS, in VOICE.md
-//        (`### act picker`; a mission's in `### act names`); one or two words; no two vehicle cards saying the same thing
-//   VP2  the files are plausible as decoded: each 0.4-1.5 s, none silent
+//        (`### act picker`; a mission's in `### act names`); one to three words; no two vehicle cards saying the same thing
+//   VP2  the files are plausible as decoded: each 0.4-1.8 s, none silent
 //   VP3  a tap plays its line that frame: a vehicle, a place, the rocket's destination, the globe's city, a one-place
 //        vehicle (its name only); the line plays on behind the next screen and into the game, whole, the engine ducked
 //   VP4  the newest tap wins: taps in quick succession (no frame between, and a few frames between) leave only the newest
@@ -365,7 +365,7 @@ function judgePickCards(cards, P, F) {
     if (!F.assets(file)) bad.push(`${tag}: ${file}.mp3 not in sw.js ASSETS`);
     const text = (mission ? F.names : F.md)[c.key];
     if (!text) { bad.push(`${tag}: not in VOICE.md`); continue; }
-    if (!mission && text.replace(/[^\w\s']/g, "").trim().split(/\s+/).length > 2) bad.push(`${tag}: "${text}" more than two words`);
+    if (!mission && text.replace(/[^\w\s']/g, "").trim().split(/\s+/).length > 3) bad.push(`${tag}: "${text}" more than three words`);   // (three: "Tesla Model Y!", real names since v284)
     if (c.kind === "veh") { if (texts[text] && texts[text] !== c.key) bad.push(`${tag}: "${text}", as ${texts[text]} says`); texts[text] = c.key; }
   }
   return bad;
@@ -423,7 +423,7 @@ async function voicePickerChecks({ newPage, check, beat }) {
   // ---- VP1 / VP0 ----
   {
     const bad = judgePickCards(cards, T && T.pick, F), n = (k) => cards.filter(c => c.kind === k).length;
-    check(`voice VP1 (v255): every card on the picker has its own line -- the ${n("veh")} vehicle cards, the ${n("place")} place cards (the place screen's and the globe's), the ${n("dest")} destination cards and the ${n("mission")} mission cards: a line in the table (VO_PICK; a mission's its name), its file on disk under cockpit/audio/voice/ and in sw.js ASSETS, its words in VOICE.md (\`### act picker\` / \`### act names\`), one or two words, no two vehicle cards saying the same thing`,
+    check(`voice VP1 (v255): every card on the picker has its own line -- the ${n("veh")} vehicle cards, the ${n("place")} place cards (the place screen's and the globe's), the ${n("dest")} destination cards and the ${n("mission")} mission cards: a line in the table (VO_PICK; a mission's its name), its file on disk under cockpit/audio/voice/ and in sw.js ASSETS, its words in VOICE.md (\`### act picker\` / \`### act names\`), one to three words, no two vehicle cards saying the same thing`,
       !!T && !!T.pick && n("veh") >= 17 && n("place") >= 6 && n("dest") >= 3 && n("mission") === 5 && !bad.length, { bad, cards: cards.length, pick: T && T.pick });
     const realP = (T && T.pick) || { veh: [], place: [], dest: [] };
     const okF = { disk: () => true, assets: () => true, md: { a: "Car!", b: "Big jet!", ny: "New York!" }, names: { m: "Deliver the satellite!" } };
@@ -440,7 +440,7 @@ async function voicePickerChecks({ newPage, check, beat }) {
       noTable: judgePickCards(C0, null, okF).length > 0,
       realPlaceMissing: judgePickCards(readCards(), Object.assign({}, realP, { place: (realP.place || []).filter(p => p !== "ldn") }), F).length > 0,
     };
-    check("voice VP0 (v255): the cards' judge finds a card with no line, its file missing or not cached, its words not in VOICE.md, more than two words, two vehicle cards saying the same thing, a mission with no name, no table, and the real cards with London's line taken away -- and passes a good set",
+    check("voice VP0 (v255): the cards' judge finds a card with no line, its file missing or not cached, its words not in VOICE.md, more than three words, two vehicle cards saying the same thing, a mission with no name, no table, and the real cards with London's line taken away -- and passes a good set",
       Object.values(r).every(Boolean), r);
   }
 
@@ -513,8 +513,8 @@ async function voicePickerChecks({ newPage, check, beat }) {
         let peak = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i])); }
         return { f, len: +b.duration.toFixed(2), peak: +peak.toFixed(2) }; });
     });
-    const bad = r.none ? ["none"] : r.filter(x => x.none || x.len < 0.4 || x.len > 1.5 || x.peak < 0.1);
-    check("voice VP2 (v255): the picker's lines as decoded -- every one 0.4-1.5 s long and none silent (its peak at least 0.1)", !r.none && r.length >= 23 && !bad.length, { bad, lines: r.none ? null : r.map(x => `${x.f.split("/")[1]} ${x.len}s ${x.peak}`).join(", ") });
+    const bad = r.none ? ["none"] : r.filter(x => x.none || x.len < 0.4 || x.len > 1.8 || x.peak < 0.1);
+    check("voice VP2 (v255): the picker's lines as decoded -- every one 0.4-1.8 s long and none silent (its peak at least 0.1)", !r.none && r.length >= 23 && !bad.length, { bad, lines: r.none ? null : r.map(x => `${x.f.split("/")[1]} ${x.len}s ${x.peak}`).join(", ") });
   }
   // ---- VP3 / VP4: taps, one after another ----
   {
@@ -659,8 +659,8 @@ async function voicePickerChecks({ newPage, check, beat }) {
       const r = await page.evaluate(() => { for (let i = 0; i < 5; i++) window.__lp.update(1 / 60);
         const pk = window.__vpPk();
         return { live: audioCtx.sampleRate, rates: [...new Set(pk.map(b => b.sampleRate))], n: pk.length, all: window.__vpHold.all,
-                 lens: pk.map(b => +b.duration.toFixed(2)).filter(d => d < 0.4 || d > 1.5).length }; });
-      check("voice VP14 (v256): where the game's audio runs at another rate than the load-time decode, each line is decoded once more in the game's own context, once -- a page whose load-time decoder runs at 32 kHz: before a touch its 18 free lines are decoded at 32 kHz (playable as they are); once the audio runs each is decoded again at the audio's own rate, once each and no more over the next frames, every line still 0.4-1.5 s long",
+                 lens: pk.map(b => +b.duration.toFixed(2)).filter(d => d < 0.4 || d > 1.8).length }; });
+      check("voice VP14 (v256): where the game's audio runs at another rate than the load-time decode, each line is decoded once more in the game's own context, once -- a page whose load-time decoder runs at 32 kHz: before a touch its 18 free lines are decoded at 32 kHz (playable as they are); once the audio runs each is decoded again at the audio's own rate, once each and no more over the next frames, every line still 0.4-1.8 s long",
         pre.offline === 1 && pre.n === 18 && pre.rates.join() === "32000" && r.live !== 32000 && r.n === 18 && r.rates.join() === String(r.live) && r.lens === 0 && r.all - pre.all === 18 + towerSmall, { pre: { n: pre.n, rates: pre.rates, all: pre.all, offline: pre.offline, tower: pre.tower }, r });   // (v269: + the tower's lines, each decoded once more too)
     }
     // ---- VP7: tapped at t = 0, ready 3 s later, the picker still up ----

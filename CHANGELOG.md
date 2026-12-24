@@ -29,6 +29,11 @@ out of the top; in jail they cross their arms, and a rubber duck sits on Nick's 
 himself when a robber is far off, and the arrow shows the way to the police station as soon as the parcel is up. At the end
 the ducks come back: a fountain of them out of the chute, over the cheering square.
 
+## v284 (2026-12-24): the real names
+
+The cards say what his cars and his rocket really are, in the same voice as the rest: "Tesla Model Y!", "Cybertruck!",
+"Corvette!" and "Starship!". Nothing else he hears used the old names. From now on real vehicles get their real names.
+
 ## v283 (2026-12-24): Captain Kite catches the robbers
 
 While he swings as Captain Kite, a flare goes up over a roof and the radio calls: two robbers have taken the baker's giant cake

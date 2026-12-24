@@ -146,7 +146,8 @@ RB="$REPO/scripts/nightly_rollback.sh"
 record() { REC="record unchanged (NIGHTLY_NO_ROLLBACK)"; [[ -n "${NIGHTLY_NO_ROLLBACK:-}" ]] && return
   step bash "$RB" record "$OUT" > "$LOG/record.txt"; REC=$(cat "$LOG/record.txt"); REC=${REC:-the record was not written}; }
 # A CAREFUL NIGHT (the parent, 2026-12-23: the first night on v275 to v279, "don't let one red take all four away from
-# him"). On the night whose date stands in evidence/nightly/careful-night, and on no other, a FAIL rolls back only if a red
+# him"; and 2026-12-24, for the nights of the 25th and the 26th). On a night whose date stands on a line of
+# evidence/nightly/careful-night, and on no other, a FAIL rolls back only if a red
 # says the game will not start, crashes or leaves him stuck (SEVERE_RE: a page error, a module that threw, the word in the
 # check's own name), and then only as far as the newest release that does not have it: the modules those reds belong to
 # (found by the check's label in the scripts) are run again, alone, on each release deployed since the previous run,
@@ -197,7 +198,7 @@ else
   if [[ -n "${NIGHTLY_NO_ROLLBACK:-}" ]]; then ROLLED="not rolled back (NIGHTLY_NO_ROLLBACK)"
   elif [[ -n "$STALE" ]]; then ROLLED="not rolled back: the fetch failed, so this may not be the rev he has"
   elif [[ -n "$GOOD" && "$GOOD" == "$REV" ]]; then ROLLED="nothing to roll back: the last good rev is this one (a flaky check or the harness itself)"
-  elif [[ "$(cat "$OUT/careful-night" 2>/dev/null | tr -d '[:space:]')" == "$STAMP" ]]; then careful
+  elif cat "$OUT/careful-night" 2>/dev/null | tr -d ' \t\r' | grep -xF "$STAMP" >/dev/null; then careful
   else step bash "$RB" rollback "$OUT" "$LOG" "$REV" "$GOOD" > "$LOG/rolled.txt"; ROLLED=$(cat "$LOG/rolled.txt"); ROLLED=${ROLLED:-the rollback was cut off before its result: look at the server}
   fi
   record
