@@ -3137,7 +3137,7 @@ const TUNE = {
         twirl: { pts: [[-384.4, 4414, 69.3], [-347.4, 4414, 69.3], [-339.4, 4399, 75], [-323.4, 4399, 75], [-320.4, 4374, 69.8], [-357.4, 4374, 69.8]], hops: [1, 3] },
         roll: { pts: [[-281, 4240], [-281, 4284], [-281, 4306], [-281, 4350], [-281, 4372], [-281, 4412]], hops: [1, 3] },
         march: { pts: [[-280.6, 4044], [-280.6, 4086], [-280.6, 4108], [-280.6, 4152], [-280.6, 4174], [-280.6, 4218]], hops: [1, 3] },
-        skip: { pts: [[-627.6, 4044], [-627.6, 4086], [-627.6, 4108], [-627.6, 4152], [-627.6, 4174], [-627.6, 4218]], hops: [1, 3] },
+        skip: { pts: [[-280.6, 4044], [-280.6, 4086], [-280.6, 4108], [-280.6, 4152], [-280.6, 4174], [-280.6, 4218]], hops: [1, 3] },   // (v285) where he marches: on an avenue further west he was out of the picture most of the way
         tub: { pts: [[-292, 4118], [-292, 4135], [-292, 4191], [-292, 4201], [-292, 4257], [-292, 4267], [-292, 4323], [-292, 4340]], hops: [1, 3, 5], tub: true },   // (v285) the middle of an avenue with no signals; over its crossings, up well before a car turning there and down well after
       },
       // `sneak` m/s till he is spotted, then `v` down to `puffed` over `tire` s, then he sits; a jump's height: m, and per m of it
