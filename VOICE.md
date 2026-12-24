@@ -571,8 +571,8 @@ Recorded and installed on 2026-12-22 (`python3 scripts/voice_record.py --acts cl
 ## The double catch (v284; the parent, 2026-12-24: "The voice tells it all")
 
 Mission Control's voice (Brian) tells the Starship's long mission (`js/doublecatch.js`): the tower catches the booster, and
-later the ship too. It is our own story, told after a real flight of 21 December 2026; no real company, rocket or person is
-named, here or in any picture. Steps 1 to 12 are the first half (v284), with an ending of its own (`half`). Steps 13 to 24
+later the ship too. It is our own story, told after a real flight of 21 December 2026. The rocket has its real name, Starship
+(the parent, 2026-12-24: real vehicles get their real names); no company or person is named, and there is no logo. Steps 1 to 12 are the first half (v284), with an ending of its own (`half`). Steps 13 to 24
 are the second half (the next release), ending with `celebrate`. Record them all together:
 `python3 scripts/voice_record.py --acts catch cheers` (separate words; it records every cheer again).
 v284 plays `open1`, steps and hints 1 to 12, `safe`, `hover`, the two engine lines, `half` and `half2`; the rest wait in
@@ -585,8 +585,8 @@ v284 plays `open1`, steps and hints 1 to 12, `safe`, `hover`, the two engine lin
 - The new cheers are the last fifteen of `### act cheers`, from `lift_off` to `stacked_up`.
 
 ### act catch
-- open: "Calling the big rocket! Today we'll try something amazing. We'll fly to space, and the tower will catch you when you come home!"
-- open1: "Calling the big rocket! Today we'll try something amazing. We'll fly up to space, and the tower will catch the booster, right out of the sky!"
+- open: "Calling Starship! Today we'll try something amazing. We'll fly to space, and the tower will catch you when you come home!"
+- open1: "Calling Starship! Today we'll try something amazing. We'll fly up to space, and the tower will catch the booster, right out of the sky!"
 - step1: "All the engines are ready. Hold the big fire button, and lift off!"
 - step2: "Up, up, up! Now drag to tip the rocket over, toward space."
 - step3: "The bottom part is called the booster. It's nearly out of fuel. Tap the ship's engines, to light them."
