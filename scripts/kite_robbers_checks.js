@@ -81,6 +81,20 @@ module.exports = async function kiteRobbersChecks({ newPage, check, beat }) {
       const r = await ev("KR8", () => { const H = __HR; H.start(); rsq.off = true; const o = { n: 0, bad: 0 }; H.down(innerWidth * 0.7, innerHeight * 0.4); H.onFrame = () => { o.n++; if (krAim() || krAuto() || krHold() || krDt(0.5) !== 0.5 || krBack() || krLook() !== null || he.aimY !== null) o.bad++; }; H.step(600); H.onFrame = null; H.up(); rsq.off = false; return o; });
       check("KR8 with no mission on, nothing here touches his swinging", r.n === 600 && !r.bad, r);
     }
+    if (want(9)) {   // (the law review: he tapped through the confetti, and swung off out of a picture that did not follow him)
+      const r = await ev("KR9", () => ["taps", "held", "late"].map(way => {
+        const H = __HR, S = __lp.state; H.start(); H.call(); const got = H.toRow("home", 300); H.run(60, m => m.k.phase === "pay" && m.k.rows[m.k.i].key === "home"); H.lift();
+        const o = { way, got, n: 0, early: 0, worst: 0, off: 0, swung: false }, m = rsq.m; let run = 0, down = false;
+        while (rsq.m === m && !m.k.fin && o.n < 900) {
+          const t = m.k.payT, on = way === "held" ? true : way === "taps" ? o.n % 18 < 6 : t > 7;
+          if (on && !down) { H.down(innerWidth * (0.2 + 0.6 * H.rnd()), innerHeight * (0.25 + 0.4 * H.rnd())); down = true; } else if (!on && down) { H.up(); down = false; }
+          H.step(1); o.n++; camera.updateMatrixWorld(); const v = new THREE.Vector3(he.x, he.y, he.z).project(camera), out = !(v.z < 1 && Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98);
+          if (out) { o.off++; run++; if (t < RSQ.payHold) o.early++; if (he.mode !== "stand") o.lost = (o.lost || 0) + 1; } else run = 0; o.worst = Math.max(o.worst, run); if (t < RSQ.payHold && he.mode !== "stand" && he.mode !== "leg") o.swung = he.mode; if (t > RSQ.payHold + 0.5 && he.mode !== "stand") o.free = true;
+        }
+        if (down) H.up(); const u0 = S.gameT; while (rsq.m && S.gameT - u0 < 20) H.step(1); o.end = rsq.log.slice(-1)[0].what; o.turn = Math.round(RSQ.cam.t * 60); rsqReset(); return o;
+      }));
+      check("KR9 a finger all through the last scene, tapping or held: Kite stays in the picture among them; after that it is his again and the picture goes with him", r.every(q => q.got && q.n > 200 && !q.early && !q.swung && q.free && !q.lost && q.worst <= q.turn), r);   // (off it only while the camera turns back to him, standing still)
+    }
     check(`KR0 (${at}) no error on the page`, !errors.length, errors.slice(0, 5));
     await ctx.close();
   }
