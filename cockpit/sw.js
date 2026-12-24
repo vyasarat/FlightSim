@@ -1,4 +1,4 @@
-const CACHE_NAME = "little-pilot-cockpit-v284";
+const CACHE_NAME = "little-pilot-cockpit-v286";
 const ASSETS = [
   "./",
   "./index.html",
@@ -284,6 +284,7 @@ const ASSETS = [
   "./audio/voice/jetride/hint18.mp3",
   "./audio/voice/jetride/hint19.mp3",
   "./audio/voice/jetride/celebrate.mp3",
+  "./audio/voice/robbers/step5_tub.mp3",
   "./audio/voice/robbers/open_cake.mp3",
   "./audio/voice/robbers/open_trumpet.mp3",
   "./audio/voice/robbers/open_teddy.mp3",
