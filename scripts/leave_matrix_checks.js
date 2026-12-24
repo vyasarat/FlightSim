@@ -263,7 +263,6 @@ const COUNTER_FILES = ["crane.js", "fireworksbarge.js", "launchsite.js", "monste
 const HUD7 = "HUD-7 (B3/B5): the bang branch never calls engUpdate -- the engine voice holds its pre-crash level through the bang (flight.js:405-460)";
 // (Q-16, fixed in v224: a tone owned per frame and not written this frame is swept to zero -- audio.js TONES_OWNED, carTyre; checked in engine_sound_checks "tone ownership")
 const DEAD_EJECT = "Q-15 (new): the eject button is offered (eject.js:29-31 updateEjectControl does not exclude it) but ejectStart refuses -- no TUNE.eject.families entry (tune.js:2215-2242; eject.js:110) -- a button that does nothing";
-const TOW_NO_BANG = "by design (v279): with a ship on the line a touch of anything is a bump and never a bang (boatrescue.js breSafe)";
 const TRACK_SOLID = "Q-20 (new): on the giant toy track vehSolid() says solid (vehicles.js:127, every car) but nothing there asks the registry -- car.js:865 hands the frame to trackUpdate first; the track's bangs are its own (a fall, track.js:975). REVIEW finding 18: the track is not a contract row";
 const REASSEMBLY_FRAME = "Q-17 (new): on the frame he is put back together his model is not drawn (in every vehicle the bang branch serves) -- the bang branch poses the model (flight.js:432, hidden while exploding) BEFORE it reassembles him (flight.js:437-458) and returns, so that frame is drawn without him: a one-frame blink";
 const EJECT_FRAME = "Q-19 (new): on the frame he bangs, the eject button is still drawn -- updateEjectControl (eject.js:24-31) runs at the top of update() (flight.js:371) before the bang that frame, and the bang branch does not call it again (the Q-6 family: B3)";
@@ -280,7 +279,7 @@ const KNOWN = {
   "corvette/bang:mid/button/ejectBtn": EJECT_FRAME,
   "police/bang:mid/button/ejectBtn": EJECT_FRAME,
   "london/bang:mid/button/ejectBtn": EJECT_FRAME,
-  "boat/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueCall/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueLine/bang:mid/button/ejectBtn": EJECT_FRAME,
+  "boat/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueCall/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueLine/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueTow/bang:mid/button/ejectBtn": EJECT_FRAME,   // (v281: put far off beside a wall, the ship is let go, and he bangs as any boat)
   "yacht/bang:mid/button/ejectBtn": EJECT_FRAME,
   "rocket/bang:mid/button/ejectBtn": EJECT_FRAME,
   "plane/bang:mid/tone/engine:prop": HUD7,
@@ -302,7 +301,7 @@ const KNOWN = {
   "corvette/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "police/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "london/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
-  "boat/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueCall/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueLine/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
+  "boat/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueCall/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueLine/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueTow/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "yacht/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "rocket/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "shuttleClimb/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
@@ -333,7 +332,6 @@ const KNOWN = {
   "shuttleGlide/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235 the way home: the same blink)
   "shuttleRoll/bang:mid/model/his model hidden": REASSEMBLY_FRAME,    // (v235 the way home: the same blink)
   "track/bang/ran/no bang": TRACK_SOLID,
-  "boatRescueTow/bang/ran/no bang": TOW_NO_BANG,
   "monster/eject/ran/ejectStart returned false": DEAD_EJECT, "truckRescueCall/eject/ran/ejectStart returned false": DEAD_EJECT,
   "truckRescuePull/eject/ran/ejectStart returned false": DEAD_EJECT, "truckRescueTow/eject/ran/ejectStart returned false": DEAD_EJECT,
   "yacht/eject/ran/ejectStart returned false": DEAD_EJECT,
@@ -883,7 +881,7 @@ async function install(cfg) {
     },
     boatRescueTow() {
       SETUP.boatRescueLine(); const m = rsq.m; if (!m) return;
-      mkStageTo(m, m.k, 7); st.x = BRQ.lift[0]; st.z = BRQ.lift[1] - 60; st.heading = Math.PI; Object.assign(m.s, { h: Math.PI, x: st.x, z: st.z - 45, bx: st.x, bz: st.z - 28 }); breTowOn(m); mkStageTo(m, m.k, 8); breLift(m); step(120);
+      mkStageTo(m, m.k, 7); st.x = BRQ.lift[0]; st.z = BRQ.lift[1] - 60; st.heading = Math.PI; Object.assign(m.s, { h: Math.PI, x: st.x, z: st.z - 45, bx: st.x, bz: st.z - 28 }); breTowOn(m); mkStageTo(m, m.k, 8); breLift(m); step(240);
     },
     boatSeat() { SETUP.boat(); L.api.setView(false); step(10, () => L.api.setStick(0, 0)); },
     yacht() { L.api.setVehicle("yacht"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },

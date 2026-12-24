@@ -77,14 +77,17 @@ function toyHelicopter(g, colors) {
 // toyHelicopter above is still built first, every time, and this only puts the modelled body in its place: so the page's
 // random stream moves exactly as it did, the file being late or missing costs the look and nothing else, and everything
 // that reaches for the helicopter's parts finds the same objects -- userData.rotor (eject.js folds it), rotorBlur,
-// tailRotor -- where they were. Three meshes, one material: colour is the vertices' (TUNE.palette's, with the shade of
+// tailRotor -- where they were. Three meshes and a shadow's outline, one material: colour is the vertices' (TUNE.palette's, with the shade of
 // its own corners), and the colour's alpha is how shiny that place is, so glass, paint and rubber share one draw.
-const heliBody={parts:null,mat:null,state:"loading"};
+const heliBody={parts:null,mat:null,shade:null,state:"loading"};
 function heliBodyMaterial(){
   const B=TUNE.heli.body,m=new THREE.MeshPhongMaterial({color:0xffffff,vertexColors:true,shininess:B.shininess,specular:TUNE.palette[B.specular],flatShading:false});
   m.onBeforeCompile=sh=>{
     sh.fragmentShader=sh.fragmentShader.replace("#include <color_fragment>","diffuseColor.rgb *= vColor.rgb;")
-      .replace("#include <specularmap_fragment>","float specularStrength = vColor.a;");
+      .replace("#include <specularmap_fragment>","float specularStrength = vColor.a;")
+      // the shaded side: the grass's green bounce turned yellow olive and white grey, so the sky's and ground's light on it
+      // is evened out and lifted (B.fill). It is the scene's own light still: at night it goes down with it.
+      .replace("#include <lights_fragment_maps>","#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\n irradiance = mix( irradiance, vec3( dot( irradiance, vec3( 0.3333 ) ) ), "+B.fill[0].toFixed(3)+" ) * "+B.fill[1].toFixed(3)+";\n#endif");
   };
   return m;
 }
@@ -104,9 +107,11 @@ function heliBodyDress(g){
   try{vkQuiet(0,()=>{
     const geos=new Set(),mats=new Set(),blur=ud.rotorBlur;
     const strip=parent=>{for(const m of parent.children.slice())if(m.isMesh&&m!==blur){geos.add(m.geometry);mats.add(m.material);parent.remove(m);}};
-    const put=(parent,name,cast)=>{const p=H.parts[name],m=new THREE.Mesh(p.geo,H.mat);m.name="heli_"+name;m.castShadow=cast;m.userData.toySupportPoints=p.support;parent.add(m);};
+    const put=(parent,name,cast)=>{const p=H.parts[name],m=new THREE.Mesh(p.geo,H.mat);m.name="heli_"+name;m.castShadow=cast;m.userData.toySupportPoints=p.support;parent.add(m);return m;};
     strip(g);strip(ud.rotor);strip(ud.tailRotor);geos.forEach(q=>q.dispose());mats.forEach(q=>q.dispose());
-    put(g,"body",true);put(ud.rotor,"rotor",true);put(ud.tailRotor,"tail",false);   // (the shell and the blades cast, as the toy's did)
+    put(g,"body",false);put(ud.rotor,"rotor",true);put(ud.tailRotor,"tail",false);
+    // the body's shadow is cast by a plain outline of it (a few hundred corners, not thousands), itself never seen
+    const cast=put(g,"shadow",true);cast.material=H.shade;cast.userData.toySupportPoints=[];
     ud.tailRotor.position.fromArray(H.parts.tail.at);
     ud.heliBody=true;
   });}finally{vkSeed=seed;}
@@ -120,8 +125,8 @@ function heliBodyLoad(){
     const done=()=>{Math.random=R;};
     try{new THREE.GLTFLoader().parse(buf,"",gltf=>{
       try{
-        const parts={};for(const name of ["body","rotor","tail"]){const o=gltf.scene.getObjectByName(name);parts[name]={geo:o.geometry,at:o.position.toArray(),support:heliBodySupport(o.geometry)};}
-        H.mat=heliBodyMaterial();H.parts=parts;H.state="ready";
+        const parts={};for(const name of ["body","rotor","tail","shadow"]){const o=gltf.scene.getObjectByName(name);parts[name]={geo:o.geometry,at:o.position.toArray(),support:heliBodySupport(o.geometry)};}
+        H.mat=heliBodyMaterial();H.shade=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});H.parts=parts;H.state="ready";
         if(state.vehicleKey==="helicopter"&&vehicleModel)heliBodyDress(vehicleModel);   // he is in it already: swapped under him
       }catch(e){no(e);}
       done();

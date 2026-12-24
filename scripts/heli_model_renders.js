@@ -12,9 +12,64 @@ const arg = (k, d) => { const a = process.argv.find(q => q.startsWith(`--${k}=`)
 const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v282"));
 const ROOT = path.resolve(arg("root", path.join(__dirname, ".."))), ONLY = arg("only", ""), QUICK = process.argv.includes("--quick");
 // the camera, in the helicopter's own frame (m; x right, y up, z behind), and what it looks at
+//   --moments: the eject with its rotor folding, a bang and the coming back, and the body landing late under him
+//   --time --root=<the older build>: ms a frame, that build and this one in turn, the same scene (never an iPad's ms)
 const VIEWS = { "1-front": [[2.6, 0.9, -12.5], [0, 0.1, 0]], "2-side": [[14, 0.9, 0.6], [0, 0.2, 0.6]], "3-rear": [[5.2, 6.2, 11.5], [0, 0.2, 0.6]], "4-top": [[0, 16, 0.5], [0, 0, 0.5]], "7-front-quarter": [[8, 2.4, -9.5], [0, 0.1, 0.3]] };
+
+async function moments() {
+  const port = 8199, srv = serve(path.join(__dirname, ".."), port), browser = await launch("swiftshader");
+  const page = await openGame(browser, port, { width: 1024, height: 768, errors: [] });
+  await page.evaluate(() => __lp.api.skipScreens()); await page.evaluate(fakeTouchInstall); await page.evaluate(heliRescueInstall);
+  await page.waitForFunction(() => heliBody.state === "ready");
+  const shot = async (n) => { const i = await page.evaluate(() => { renderer.render(scene, camera); return { eject: eject.phase, exploding: !!state.exploding, seen: vehicleModel.visible, body: !!vehicleModel.userData.heliBody, y: Math.round(state.y) }; }); await page.screenshot({ path: path.join(OUT, `moment-${n}.png`), timeout: 180000 }); console.log(n, JSON.stringify(i)); };
+  await page.evaluate(() => { __HR.start(0, true); __HR.step(60); ejectStart(); for (let i = 0; i < 600 && eject.phase !== "open"; i++) __HR.step(1); __HR.step(Math.round(eject.openT * 60 * 0.85)); });
+  await shot("1-eject-rotor-folding");
+  await page.evaluate(() => { for (let i = 0; i < 600 && eject.phase !== "launch"; i++) __HR.step(1); __HR.step(20); }); await shot("2-eject-seat-away");
+  await page.evaluate(() => { for (let i = 0; i < 6000 && eject.active; i++) __HR.step(1); __HR.step(30); }); await shot("3-eject-back-again");
+  await page.evaluate(() => { __HR.start(0, true); triggerExplosion(0, 1, 0, 0.8); __HR.step(12); }); await shot("4-bang");
+  await page.evaluate(() => { for (let i = 0; i < 1200 && state.exploding; i++) __HR.step(1); __HR.step(8); }); await shot("5-back-together");
+  await page.evaluate(() => __HR.step(60)); await shot("6-flying-again");
+  await page.close();
+  // how long after the page is up the file is there, and the swap when it is held back
+  const late = await browser.newPage({ viewport: { width: 1024, height: 768 } }); let go; const held = new Promise(r => { go = r; });
+  await late.route("**/helicopter.glb", async r => { await held; await r.continue(); });
+  await late.addInitScript(() => { try { localStorage.clear(); } catch (e) {} window.requestAnimationFrame = () => 1; });
+  await late.goto(`http://127.0.0.1:${port}/cockpit/index.html`, { timeout: 120000 }); await late.waitForFunction(() => window.__lp && window.__lp.state && __lp.artReady());
+  await late.evaluate(() => { __lp.noRender = true; __lp.api.skipScreens(); }); await late.evaluate(fakeTouchInstall); await late.evaluate(heliRescueInstall);
+  const snap = async (n) => { console.log(n, JSON.stringify(await late.evaluate(() => { renderer.render(scene, camera); return { body: !!vehicleModel.userData.heliBody, kids: vehicleModel.children.length, y: +vehicleModel.position.y.toFixed(3) }; }))); await late.screenshot({ path: path.join(OUT, `moment-${n}.png`), timeout: 180000 }); };
+  await late.evaluate(() => __HR.start(0, true)); await snap("7-file-held-back"); go(); await late.waitForFunction(() => heliBody.state === "ready", null, { polling: 50 }); await snap("8-file-landed-same-frame");
+  await late.close();
+  const quick = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  await quick.addInitScript(() => { const t = setInterval(() => { try { if (heliBody.state === "ready") { window.__heliAt = performance.now(); clearInterval(t); } } catch (e) {} }, 5); });
+  await quick.goto(`http://127.0.0.1:${port}/cockpit/index.html`, { timeout: 120000 }); await quick.waitForFunction(() => window.__heliAt, null, { polling: 100 });
+  console.log("the body landed", JSON.stringify(await quick.evaluate(() => ({ ms: Math.round(window.__heliAt), domReady: Math.round(performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd), load: Math.round(performance.getEntriesByType("navigation")[0].loadEventEnd) }))));
+  await browser.close(); srv.close(); process.exit(0);
+}
+async function timeIt() {
+  for (const gl of ["metal", "swiftshader"]) {
+    const ports = [8201, 8202], srvs = [serve(ROOT, ports[0]), serve(path.join(__dirname, ".."), ports[1])], browser = await launch(gl), pages = [];
+    for (const p of ports) { const page = await openGame(browser, p, { width: 1024, height: 768, errors: [] }); await page.evaluate(() => __lp.api.skipScreens()); await page.evaluate(fakeTouchInstall); await page.evaluate(heliRescueInstall); pages.push(page); }
+    await pages[1].waitForFunction(() => heliBody.state === "ready");
+    for (const [scene, set] of [["chase", () => { __HR.start(0, true); __HR.step(120); }], ["rescue", () => { rsqReset(); __HR.start(0); rsqForce("climber"); __HR.to("clip"); }]]) {
+      for (const page of pages) await page.evaluate(set);
+      const ms = [[], []], off = [[], []];
+      const run = (page, show) => page.evaluate((show) => {
+        const gl = renderer.getContext(), px = new Uint8Array(4), v = vehicleModel.visible, out = []; if (!show) vehicleModel.visible = false;
+        for (let i = 0; i < 12; i++) { const t = performance.now(); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i > 1) out.push(performance.now() - t); }
+        vehicleModel.visible = v; return out;
+      }, show);
+      for (let k = 0; k < 16; k++) for (const j of k % 2 ? [1, 0] : [0, 1]) { ms[j].push(...await run(pages[j], true)); off[j].push(...await run(pages[j], false)); }
+      const q = (a, f) => { a = a.slice().sort((x, y) => x - y); return +a[Math.floor(a.length * f)].toFixed(2); };
+      console.log("FRAME", gl, scene, JSON.stringify({ old: { med: q(ms[0], 0.5), p95: q(ms[0], 0.95), without: q(off[0], 0.5) }, new: { med: q(ms[1], 0.5), p95: q(ms[1], 0.95), without: q(off[1], 0.5) }, n: ms[0].length }));
+    }
+    await browser.close(); srvs.forEach(q => q.close());
+  }
+  process.exit(0);
+}
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
+  if (process.argv.includes("--time")) return timeIt();
+  if (process.argv.includes("--moments")) return moments();
   const port = 8199, srv = serve(ROOT, port), browser = await launch(process.env.HARNESS_GL || "swiftshader"), cost = {};
   for (const [W, HH] of QUICK ? [[1024, 768]] : [[1024, 768], [820, 1180]]) {
     const errors = [], page = await openGame(browser, port, { width: W, height: HH, errors });

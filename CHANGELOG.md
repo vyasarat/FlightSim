@@ -20,6 +20,15 @@ teal, white underneath, a bright yellow tail and doors, and a white heart, the s
 written on it. It is the same size, flies the same, and the cameras, the winch and the door are where they were. It is
 made by a script (`scripts/models/build_helicopter.py`), like the cities, and it takes fewer draw calls than the old one.
 If its file is late or missing he gets the old toy until it lands.
+## v281 (2026-12-23): the ship rescue, clearer where he pulls and at the bridge
+
+In his game: **when he pulls the ship away he now sees his boat, the ship and the rocks it must not reach in one picture,
+and the drawbridge rings its bells before it opens.** The ring stays on his boat through the pull, with the arrows starting
+clear of it and the spray low and to the sides. At the bridge the road cars hurry off before the spans move, for the yacht
+too: none hangs in the air where the road was, and the ones that come later queue at the line. A drag that starts on the bridge's ring, or on the ring back to a step, is
+his steering, like on the hoops. If he is put far away with the ship on his line, the rescue ends quietly instead of
+stretching the rope across the harbour. Working out the way over the water no longer holds the picture still when he taps a hoop. New
+checks: BR13 (the bridge) and BR14 (put far away), and two more drags in BR11.
 
 ## v279 (2026-12-23): he can tow a drifting ship off the rocks with the speedboat
 
