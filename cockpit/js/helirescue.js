@@ -317,7 +317,7 @@ function hrMate(m, S, s, c, out, ot, h, t) {
   }
   if (n === "gust") { if (!S.clip) return; const a = Q.gust; g.rotation.order = "YXZ"; rpPut(name, c.position.x + s.sf.x * a[0], c.position.y + a[1], c.position.z + s.sf.z * a[0], t * (S.lift > 0 && !out ? 2.2 : 0.3), k); g.rotation.z = 0.18 * Math.sin(t * 2.4); return; }
   const hang = !out && S.lift > 0, w = Q.goat, hop = out ? Math.abs(Math.sin(t * 6.5)) * 0.9 : hang ? 0 : Math.abs(Math.sin(t * 5)) * 0.3;
-  if (out) rpPut(name, c.position.x + s.f.x * 2.2, s.pad.y + hop, c.position.z + s.f.z * 2.2, c.rotation.y, k);
+  if (out) rpPut(name, c.position.x + s.r.x * w[2] + s.f.x * w[3], s.pad.y + hop, c.position.z + s.r.z * w[2] + s.f.z * w[3], c.rotation.y - 0.5, k);
   else { rpPut(name, c.position.x + s.sf.x * w[0], c.position.y + (hang ? w[1] : hop), c.position.z + s.sf.z * w[0], s.sh - Math.PI / 2 + 0.5, k); if (hang) g.rotation.z = 0.12 * Math.sin(t * 7); }
 }
 function hrShot(m) {

@@ -3075,7 +3075,7 @@ const TUNE = {
     // (v279) the speedboat's ship rescue (boatrescue.js), in California's harbour: surveyed clear of the channel, the cruise ship, the ramp and the ferry
     boat: {
       site: { x: 1830, z: -7560, away: [-1, 0.25], where: "rocks" },                 // the rocks' middle; the way out to open water
-      sites: [],
+      sites: [{ x: 1080, z: -7640, away: [0.7, 0.7], where: "light" }, { x: 600, z: -7340, away: [1, 0], where: "palm" }],   // (v286) the lighthouse and the palm island, surveyed clear of the cruise ship's lane
       // (v286) the parts: the smoke [s between puffs, size, rise, life]; the octopus on the ship's side and the seal on its bow [x, y, z, size, turn]; the dolphins [turns a s, m ahead, m aside, m up, size]; the gull on the line [how far along, m over it, size]
       parts: { smoke: [0.16, 3.2, 7, 1.9], octopus: [4.6, 3.2, -3, 1.25], seal: [0, 3.9, -8.6, 1.5, 0.6], dolphin: [0.55, 6, 7.5, 3.2, 1.5], gull: [0.45, 0.2, 1.9], dogs: [4, 1.25], comeT: 1.1 },
       rocks: { r: 27, list: [[0, 0, 13, 15], [14, 9, 9, 9], [-13, 8, 8, 8], [5, -15, 10, 11], [-11, -12, 7, 6], [19, -7, 6, 5]] },   // [x, z, r, h] m
@@ -3101,12 +3101,15 @@ const TUNE = {
     },
     heli: {
       // a mountain and a pad by each city, clear of everything solid (surveyed 2026-12-22)
-      sites: [{ x: 880, z: 6290, pad: [560, 5730], flip: true, where: "snow" }, { x: -640, z: -6170, pad: [-320, -6810], where: "snow" }, { x: -280, z: 13070, pad: [440, 12950], where: "snow" }],
+      sites: [{ x: 880, z: 6290, pad: [560, 5730], flip: true, where: "snow" }, { x: -640, z: -6170, pad: [-320, -6810], where: "snow" }, { x: -280, z: 13070, pad: [440, 12950], where: "snow" },
+        // (v286) a red rock and a green hill by each city too, surveyed the same way (2026-12-24)
+        { x: -460, z: 6090, pad: [-155, 6216], where: "red" }, { x: -280, z: 5550, pad: [50, 5550], where: "green" }, { x: 480, z: -5890, pad: [810, -5890], where: "red" },
+        { x: -840, z: -4990, pad: [-510, -4990], where: "green" }, { x: 600, z: 13530, pad: [930, 13530], where: "red" }, { x: 960, z: 14190, pad: [1290, 14190], where: "green" }],
       // (v286) the other mountains: over `peak`'s numbers. The red rock stands like a tower; the green hill has waterfalls at these bearings (rad), so wide and so far off it (m)
       peaks: { snow: {}, red: { r: 120, h: 104, pow: 0.62, ridge: 0.08 }, green: { r: 165, h: 92, pow: 1.05, ridge: 0.05, falls: [0.6, 2.7, 4.8], fallW: 3, fallUp: 0.9 } },
-      // the parts on the top: what went wrong [m to the right of the hover, m ahead, its size, m up, its turn]; the surprise's sizes, s the gull takes to come, the goat's place [m ahead, m up on the line], the umbrella's, the gust's swing (m)
+      // the parts on the top: what went wrong [m to the right of the hover, m ahead, its size, m up, its turn]; the surprise's sizes, s the gull takes to come, the goat's place [m ahead, m up on the line; at home m to the right of them, m nearer], the umbrella's, the gust's swing (m)
       wrong: { balloon: [-5.6, 1.5, 1.0, -0.4, 0.4], snowball: [-5.4, 2, 1.0, -0.4, 0], ladder: [-4.4, 1.5, 0.95, 0, 0] },
-      mate: { k: { goat: 1.15, gull: 1.35, gust: 1.0 }, inT: 1.4, goat: [1.9, -0.3], gust: [0.75, 1.5], sway: 0.7 },
+      mate: { k: { goat: 1.15, gull: 1.35, gust: 1.0 }, inT: 1.4, goat: [1.9, -0.3, -2.5, 0.6], gust: [0.75, 1.5], sway: 0.7 },
       balls: { k: 1, up: 1.6, top: 70 }, dogs: [8.5, 3.2, 1.05],   // the balloons' rise; the dogs: m out from the pad's middle, their ring, their size
       peak: { r: 170, h: 112, flat: 9, pow: 1.3, ridge: 0.16, skirt: 16, rings: 11, seg: 40, snow: 0.55 },
       draw: 2300, toys: 380, call: [300, 1500], ahead: 28, aheadT: 10,   // m it is drawn from; m a call may come from; degrees off his nose, for so many s
@@ -3120,7 +3123,7 @@ const TUNE = {
     },
     // (v278) the monster truck's (js/truckrescue.js): a bus out of the mud. A place is laid out in `a` m along the pull, `b` m to its right
     truck: {
-      sites: [{ x: 580, z: 580, h: 315, where: "field" }, { x: -180, z: 580, h: 60, where: "farm" }],
+      sites: [{ x: 580, z: 580, h: 315, where: "field" }, { x: -180, z: 580, h: 60, where: "farm" }, { x: -200, z: 1050, h: 330, where: "pond" }],
       stay: 330,                              // (v286) m within which the bus he can see stays the one it is
       // the parts, in a place's own (a, b): what went wrong [a, b, size, turn]; the pig [a, b, size], the guests on the roof [m up, m back, size]; s they take to come; the party's table [a from the stop, b, size]
       parts: { cow: [14, -10, 1.45, -2.2], ducks: [9, -9, 1.5, -1.4], tree: [12, -13, 1.25, 1.35], pig: [-13, 2.6, 1.6], frog: [6.2, 5.2, 1.35], goose: [6.2, 5.4, 1.35], comeT: 0.9, table: [33, 43.5, 1.25], sheepK: 1.5 },
