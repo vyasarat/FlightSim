@@ -113,8 +113,43 @@ function heliBodyDress(g){
     // the body's shadow is cast by a plain outline of it (a few hundred corners, not thousands), itself never seen
     const cast=put(g,"shadow",true);cast.material=H.shade;cast.userData.toySupportPoints=[];
     ud.tailRotor.position.fromArray(H.parts.tail.at);
+    // for the eject alone (heliEjectPose): the roof's hatch on its hinge, and the hole it leaves
+    for(const name of ["hatch","hole"]){const m=ud[name]=put(g,name,false);m.position.fromArray(H.parts[name].at);m.userData.toySupportPoints=[];m.visible=false;}
     ud.heliBody=true;
   });}finally{vkSeed=seed;}
+}
+// The eject (eject.js): f 0..1 through its opening. The blades swing back over the tail about their own grips, long as they
+// are, the hub staying on its mast; then the hatch, a piece of the roof itself, turns up about the roof's front edge.
+const heliFold={base:null,blade:null};
+function heliFoldBlades(u){
+  const P=heliBody.parts.rotor.geo.attributes.position,F=heliFold,E=TUNE.eject.heli,A=2*Math.PI/5;
+  if(!F.base){
+    F.base=P.array.slice();F.blade=new Int8Array(P.count);
+    for(let i=0;i<P.count;i++){const x=P.getX(i),z=P.getZ(i);F.blade[i]=Math.hypot(x,z)<E.grip+.15?-1:((Math.round(Math.atan2(-z,x)/A)%5)+5)%5;}
+  }
+  P.array.set(F.base);
+  if(u>0)for(let i=0;i<P.count;i++){
+    if(F.blade[i]<0)continue;
+    // the blades' own frame has one of them straight back (heliEjectPose turns the rotor so): k steps round from it
+    const k=((F.blade[i]-F.back+7)%5)-2,a=F.blade[i]*A,hx=E.grip*Math.cos(a),hz=-E.grip*Math.sin(a),t=-k*A*u-Math.sign(k)*E.bundle*u;
+    const x=P.getX(i)-hx,z=P.getZ(i)-hz,c=Math.cos(t),s=Math.sin(t);
+    P.setXYZ(i,hx+c*x+s*z,P.getY(i)+u*(E.stack*Math.abs(k)+E.rise*Math.hypot(x,z)),hz-s*x+c*z);
+  }
+  P.needsUpdate=true;
+}
+function heliEjectPose(model,save,f){
+  const ud=model.userData,E=TUNE.eject.heli,A=2*Math.PI/5,ease=(a,b)=>{const u=clamp((f-a)/(b-a),0,1);return u*u*(3-2*u);};
+  const r=ud.rotor,u=ease(0,E.foldBy),h=ease(E.hatchFrom,1),back=-Math.PI/2,n=Math.round((back-save.rotation.y)/A);
+  r.position.copy(save.position);r.scale.copy(save.scale);
+  heliFold.back=((n%5)+5)%5;r.rotation.y=save.rotation.y+(back-n*A-save.rotation.y)*u;
+  if(f<1||!ud.folded)heliFoldBlades(u);
+  if(f>=1&&!ud.folded){ud.folded=true;const m=r.children.find(q=>q.name==="heli_rotor");if(m)m.userData.toySupportPoints=heliBodySupport(m.geometry);}
+  ud.hatch.visible=ud.hole.visible=h>0;ud.hatch.rotation.x=-h*E.angle;
+}
+function heliEjectDone(model){
+  const ud=model.userData;if(!ud.hatch)return;
+  ud.hatch.visible=ud.hole.visible=false;ud.folded=false;if(heliFold.base)heliFoldBlades(0);
+  const m=ud.rotor.children.find(q=>q.name==="heli_rotor");if(m)m.userData.toySupportPoints=heliBody.parts.rotor.support;
 }
 // Fetched at load; parsed in one go on a stream of its own, as London's city is (city.js cityLoad).
 function heliBodyLoad(){
@@ -125,7 +160,7 @@ function heliBodyLoad(){
     const done=()=>{Math.random=R;};
     try{new THREE.GLTFLoader().parse(buf,"",gltf=>{
       try{
-        const parts={};for(const name of ["body","rotor","tail","shadow"]){const o=gltf.scene.getObjectByName(name);parts[name]={geo:o.geometry,at:o.position.toArray(),support:heliBodySupport(o.geometry)};}
+        const parts={};for(const name of ["body","rotor","tail","shadow","hatch","hole"]){const o=gltf.scene.getObjectByName(name);parts[name]={geo:o.geometry,at:o.position.toArray(),support:heliBodySupport(o.geometry)};}
         H.mat=heliBodyMaterial();H.shade=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});H.parts=parts;H.state="ready";
         if(state.vehicleKey==="helicopter"&&vehicleModel)heliBodyDress(vehicleModel);   // he is in it already: swapped under him
       }catch(e){no(e);}

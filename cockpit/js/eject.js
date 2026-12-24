@@ -167,6 +167,7 @@ function ejectStart() {
 }
 function ejectPoseHatch(f) {
   const E=TUNE.eject,p=eject.pool;
+  if(eject.model.userData.hatch){p.hatch.visible=false;heliEjectPose(eject.model,eject.rotorSave,f);return;}   // (v282) the helicopter's own hatch and folding blades (toyfinish.js)
   p.hatch.position.copy(eject.anchor);
   if(eject.family==='helicopter'){
     p.hatch.position.addScaledVector(eject.side,1.6+Math.sin(f*E.hatchAngle)*.7);
@@ -205,6 +206,7 @@ function ejectEmptyStep(dt) {
 function ejectRestore() {
   const p=eject.pool;
   if(eject.rotorSave){const r=eject.model.userData.rotor,s=eject.rotorSave;r.position.copy(s.position);r.rotation.copy(s.rotation);r.scale.copy(s.scale);}
+  if(eject.model.userData.hatch)heliEjectDone(eject.model);
   eject.model.scale.copy(eject.original.scale);eject.model.rotation.copy(eject.original.rotation);
   eject.model.position.copy(eject.original.position);eject.model.visible=true;
   for(const s of eject.droneRotors){s.r.position.copy(s.position);s.r.scale.copy(s.scale);}
@@ -251,7 +253,7 @@ function updateEjection(realDt) {
     // The hatch pivots visibly before any seat launch. The rotor is stopped,
     // folded and slid behind the cabin; the seat never crosses spinning blades.
     ejectPoseHatch(f);
-    if(eject.rotorSave){const r=eject.model.userData.rotor;r.position.copy(eject.rotorSave.position);r.position.z+=f*E.rotorSlide;r.position.y+=f*E.rotorLift;r.scale.set(1-f*E.rotorFold,1,1-f*E.rotorFold);}
+    if(eject.rotorSave&&!eject.model.userData.hatch){const r=eject.model.userData.rotor;r.position.copy(eject.rotorSave.position);r.position.z+=f*E.rotorSlide;r.position.y+=f*E.rotorLift;r.scale.set(1-f*E.rotorFold,1,1-f*E.rotorFold);}
     for(const s of eject.droneRotors){s.r.position.copy(s.position).add(ejRotorOff.set(0,f*E.rotorLift,f*E.rotorSlide));s.r.scale.setScalar(1-f*E.rotorFold);}
     if(f===1){eject.events.opened=true;eject.events.rotorsClear=true;p.seat.position.copy(eject.anchor);p.seat.visible=true;ejectPhase('launch');whoosh();}
   }else if(eject.phase==='launch'){

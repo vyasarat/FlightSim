@@ -17,19 +17,28 @@ const ROOT = path.resolve(arg("root", path.join(__dirname, ".."))), ONLY = arg("
 const VIEWS = { "1-front": [[2.6, 0.9, -12.5], [0, 0.1, 0]], "2-side": [[14, 0.9, 0.6], [0, 0.2, 0.6]], "3-rear": [[5.2, 6.2, 11.5], [0, 0.2, 0.6]], "4-top": [[0, 16, 0.5], [0, 0, 0.5]], "7-front-quarter": [[8, 2.4, -9.5], [0, 0.1, 0.3]] };
 
 async function moments() {
-  const port = 8199, srv = serve(path.join(__dirname, ".."), port), browser = await launch("swiftshader");
+  const cost = {};
+  fs.mkdirSync(OUT, { recursive: true });
+  const port = 8199, OLD = arg("root", "") !== "", srv = serve(ROOT, port), browser = await launch("swiftshader");
   const page = await openGame(browser, port, { width: 1024, height: 768, errors: [] });
   await page.evaluate(() => __lp.api.skipScreens()); await page.evaluate(fakeTouchInstall); await page.evaluate(heliRescueInstall);
-  await page.waitForFunction(() => heliBody.state === "ready");
-  const shot = async (n) => { const i = await page.evaluate(() => { renderer.render(scene, camera); return { eject: eject.phase, exploding: !!state.exploding, seen: vehicleModel.visible, body: !!vehicleModel.userData.heliBody, y: Math.round(state.y) }; }); await page.screenshot({ path: path.join(OUT, `moment-${n}.png`), timeout: 180000 }); console.log(n, JSON.stringify(i)); };
+  if (!OLD) await page.waitForFunction(() => heliBody.state === "ready");
+  const shot = async (n) => { const i = await page.evaluate(() => { const count = () => { renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, camera); const r = renderer.info.render, o = [r.calls, r.triangles]; renderer.info.autoReset = true; return o; };
+    // his helicopter and whatever hatch is on it
+    const v = vehicleModel.visible, p = eject.pool && eject.pool.hatch, w = p && p.visible; vehicleModel.visible = false; if (p) p.visible = false; const b = count(); vehicleModel.visible = v; if (p) p.visible = w; const a = count();
+    return { heliDraws: a[0] - b[0], heliTris: a[1] - b[1], eject: eject.phase, exploding: !!state.exploding, seen: vehicleModel.visible, body: !!vehicleModel.userData.heliBody, y: Math.round(state.y) }; }); await page.screenshot({ path: path.join(OUT, `moment-${n}.png`), timeout: 180000 }); cost[n] = i; console.log(n, JSON.stringify(i)); };
+  const near = (n, p, l) => page.evaluate(([p, l]) => { const m = vehicleModel, q = { p: camera.position.clone(), r: camera.quaternion.clone() }; m.updateMatrixWorld(true); camera.position.set(...p).applyMatrix4(m.matrixWorld); camera.lookAt(new THREE.Vector3(...l).applyMatrix4(m.matrixWorld)); camera.updateMatrixWorld(); window.__cam = q; }, [p, l]).then(() => shot(n)).then(() => page.evaluate(() => { camera.position.copy(__cam.p); camera.quaternion.copy(__cam.r); }));
   await page.evaluate(() => { __HR.start(0, true); __HR.step(60); ejectStart(); for (let i = 0; i < 600 && eject.phase !== "open"; i++) __HR.step(1); __HR.step(Math.round(eject.openT * 60 * 0.85)); });
   await shot("1-eject-rotor-folding");
+  await near("1b-eject-near", [7, 5.5, 8.5], [0, 0.8, 0.6]); await near("1c-eject-front", [7, 4.5, -8], [0, 0.8, 0.6]);
   await page.evaluate(() => { for (let i = 0; i < 600 && eject.phase !== "launch"; i++) __HR.step(1); __HR.step(20); }); await shot("2-eject-seat-away");
   await page.evaluate(() => { for (let i = 0; i < 6000 && eject.active; i++) __HR.step(1); __HR.step(30); }); await shot("3-eject-back-again");
   await page.evaluate(() => { __HR.start(0, true); shatterAround(state.x, state.y, state.z); triggerExplosion(state.x, state.y, state.z, 0.6); state.exploding = true; state.explodeTimer = TUNE.reassembleDelay; safePos.x = state.x; safePos.y = state.y + 40; safePos.z = state.z; __HR.step(12); }); await shot("4-bang");
   await page.evaluate(() => { for (let i = 0; i < 1200 && state.exploding; i++) __HR.step(1); __HR.step(8); }); await shot("5-back-together");
   await page.evaluate(() => __HR.step(60)); await shot("6-flying-again");
   await page.close();
+  fs.writeFileSync(path.join(OUT, "cost-moments.json"), JSON.stringify(cost, null, 1));
+  if (OLD) { await browser.close(); srv.close(); process.exit(0); }
   // how long after the page is up the file is there, and the swap when it is held back
   const late = await browser.newPage({ viewport: { width: 1024, height: 768 } }); let go; const held = new Promise(r => { go = r; });
   await late.route("**/helicopter.glb", async r => { await held; await r.continue(); });

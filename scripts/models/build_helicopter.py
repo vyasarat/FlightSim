@@ -38,7 +38,8 @@ off the side photo (evidence/v282/ref/2-left-side.jpg, 79 px to the metre, z fro
 
 The frame is the game's: x right, y up, z BEHIND (the nose is at -z), the origin the old toy's. Colours are
 TUNE.palette's, as drawn (COLOR_0 is what the screen shows before the light). COLOR_0's alpha is how shiny it is.
-Four nodes: body, rotor (about its hub), tail (about its hub), and shadow, a plain outline that casts the body's shadow.
+Six nodes: body, rotor (about its hub), tail (about its hub), shadow, a plain outline that casts the body's shadow,
+and for the eject the roof's hatch (about its hinge) and the hole under it.
 """
 import math
 import os
@@ -66,7 +67,7 @@ MATS = {
     "body": (("teal", "cyan", 0.06), "paint"), "belly": ("white", "paint"), "mark": ("white", "matt"), "tail": ("fire", "paint"),
     "door": ("warning", "paint"), "tip": ("warning", "matt"), "nose": (("teal", "night", 0.80), "matt"), "glass": ("sea", "glass"),
     "trim": ("ink", "matt"), "frame": ("slate", "matt"), "tyre": ("ink", "rubber"), "metal": ("steel", "metal"),
-    "pipe": (("slate", "steel", 0.25), "metal"), "dark": ("ink", "rubber"), "blade": ("slate", "matt"), "hub": ("grey", "metal"),
+    "pipe": (("slate", "steel", 0.25), "metal"), "dark": ("ink", "rubber"), "blade": (("slate", "steel", 0.40), "matt"), "deck": (("teal", "cyan", 0.24), "paint"), "hub": ("grey", "metal"),
     "cap": ("steel", "paint"), "red": ("red", "glass"), "green": ("green", "glass"), "lamp": ("white", "glass"),
 }
 
@@ -314,19 +315,19 @@ def build_body():
             P.decal([(z0, -2), (z1, -2), (z1, y1 + d), (z0, y0 + d)], "side", m, spare=("trim",))
     P.decal([(2.62, -2), (6, -2), (6, 2), (2.62, 2)], "side", "tail")
     P.decal([(2.62, -2), (2.80, -2), (2.80, 2), (2.62, 2)], "side", "mark")
-    # the nose top: a shallow dark crescent along the foot of the windscreen
-    arc = [(x, -2.50 - 0.40 * math.sqrt(max(0.0, 1 - (x / 0.86) ** 2))) for x in (0.86 * math.sin(math.radians(q)) for q in (-90, -70, -50, -25, 0, 25, 50, 70, 90))]
-    for (x0, z0), (x1, z1) in zip(arc, arc[1:]):
-        P.decal([(x0, -2.46), (x1, -2.46), (x1, z1), (x0, z0)], "top", "nose", lambda c, n: n.y > 0.05 and c.z < -2.3)
     # the windscreen: two panes and the post between them; two roof windows over it
     fwd = lambda c, n: -2.47 < c.z < -1.4 and (n.z < -0.12 or n.y > 0.3)
     for s in (-1, 1):
         pane = [(s * 0.09, 0.10), (s * 1.02, 0.02), (s * 1.12, 0.36), (s * 0.99, 0.86), (s * 0.09, 0.90)]
         P.decal(rounded(grown(pane, 0.045), 0.12), "front", "frame", fwd)
         P.decal(rounded(pane, 0.10), "front", "glass", fwd)
-        eye = [(s * 0.58, -1.32), (s * 1.12, -1.32), (s * 1.12, -1.06), (s * 0.66, -1.06)]
+        eye = [(s * 0.58, -1.28), (s * 1.08, -1.28), (s * 1.08, -1.02), (s * 0.66, -1.02)]
         P.decal(rounded(grown(eye, 0.04), 0.08, 2), "top", "frame", lambda c, n: n.y > 0.5)
         P.decal(rounded(eye, 0.07, 2), "top", "glass", lambda c, n: n.y > 0.5)
+    # the nose top: dark against the glare, running up to the windscreen's own foot
+    arc = [(x, -2.36 - 0.42 * math.sqrt(max(0.0, 1 - (x / 0.98) ** 2))) for x in (0.98 * math.sin(math.radians(q)) for q in (-90, -66, -42, -20, 0, 20, 42, 66, 90))]
+    for (x0, z0), (x1, z1) in zip(arc, arc[1:]):
+        P.decal([(x0, -2.18), (x1, -2.18), (x1, z1), (x0, z0)], "top", "nose", lambda c, n: c.y > -0.3 and c.y < 0.16 and c.z < -2.0, ("frame", "glass"))
     # side windows: the pilots', the one behind them, two in each sliding door; chin windows
     pilot = [(-2.00, 0.02), (-1.42, 0.02), (-1.42, 0.74), (-1.62, 0.74)]
     second = [(-1.24, 0.02), (-0.72, 0.02), (-0.72, 0.74), (-1.24, 0.74)]
@@ -342,7 +343,7 @@ def build_body():
         for s in (-1, 1):
             a, b, r = cu + s * k / 2, cv + up * k / 2, k / math.sqrt(2)
             P.decal(long([(a + r * math.cos(t), b + r * math.sin(t)) for t in (2 * math.pi * (q + 0.5) / n for q in range(n))]), view, "mark", keep)
-    heart(1.60, 0.36, 0.23, "side", side)
+    heart(1.47, 0.40, 0.18, "side", side)
 
     # ---- the engine deck: one skin from the windscreen's top to the tail, up over the gearbox and out over the engines
     deck = [(-1.50, 0.30, 0.93, 0.03, 0.00), (-1.15, 0.72, 0.95, 0.17, 0.04), (-0.75, 0.98, 0.94, 0.40, 0.14), (-0.45, 1.08, 0.93, 0.56, 0.34),
@@ -351,23 +352,30 @@ def build_body():
     rs = [[P.bm.verts.new(q) for q in deck_ring(*d)] for d in deck]
     for a, b in zip(rs, rs[1:]):
         for i in range(len(a) - 1):
-            P.face([b[i], b[i + 1], a[i + 1], a[i]], "body")[P.soft] = 1
+            P.face([b[i], b[i + 1], a[i + 1], a[i]], "deck")[P.soft] = 1
+    # the hatch in the cabin roof: its seam, and inside it the deck's colour from edge to edge
+    hatch = [(-HATCH[0], HATCH[1]), (HATCH[0], HATCH[1]), (HATCH[0], HATCH[2]), (-HATCH[0], HATCH[2])]
+    up = lambda c, n: n.y > 0.15 and c.y > 0.6
+    P.decal(grown(hatch, 0.022), "top", "trim", up, ("frame", "glass"))
+    P.decal(hatch, "top", "deck", up, ("frame", "glass"))
     on_deck = lambda c, n: c.y > 0.97 and n.y > 0.2 and abs(c.x) < 1.1
     heart(0.0, 1.42, 0.40, "top", on_deck, -1, 12, 1.45)
     for s in (-1, 1):
-        P.decal(rounded([(s * 0.54, 1.10), (s * 0.90, 1.10), (s * 0.88, 1.27), (s * 0.56, 1.27)], 0.06, 2), "front", "trim", lambda c, n: n.z < -0.15 and -0.85 < c.z < -0.15 and c.y > 0.97)
+        P.decal(rounded([(s * 0.52, -0.62), (s * 0.90, -0.60), (s * 0.86, -0.40), (s * 0.56, -0.40)], 0.07), "top", "trim", lambda c, n: n.y > 0.1 and c.y > 0.97)
         a, b = Vector((s * 0.68, 1.08, 1.45)), Vector((s * 0.90, 1.19, 2.00))
-        P.tube([a, b, b, a.lerp(b, 0.62)], [0.21, 0.205, 0.17, 0.09], "pipe", 10, (False, True), True)[1][P.mat] = NAMES.index("dark")
-    P.tube([(0, 1.40, 0), (0, 1.60, 0), (0, 1.74, 0)], [0.62, 0.44, 0.41], "body", 12, (False, True))
+        # a fairing in the deck's colour, and only the pipe's lip dark
+        P.tube([a, a.lerp(b, 0.78), a.lerp(b, 0.80)], [0.27, 0.235, 0.19], "deck", 10, (False, False), True)
+        P.tube([a.lerp(b, 0.72), b, b, a.lerp(b, 0.62)], [0.195, 0.19, 0.16, 0.09], "pipe", 10, (False, True), True)[1][P.mat] = NAMES.index("dark")
+    P.tube([(0, 1.36, 0), (0, 1.66, 0), (0, 1.74, 0)], [0.52, 0.45, 0.40], "deck", 12, (False, True))
     P.tube([(0, 1.70, 0), (0, 2.0, 0)], [0.13, 0.12], "hub", 6, (False, False))
 
     # ---- the tail: a tall swept fin with the rotor's gearbox at its tip, a low tailplane with its tips turned up
     P.skin(airfoil([(3.30, 5.08, 0.20, lambda q, z: (q, 0.58, z)), (3.86, 5.16, 0.18, lambda q, z: (q, 0.88, z)),
                     (4.56, 5.36, 0.14, lambda q, z: (q, 1.40, z)), (4.86, 5.46, 0.09, lambda q, z: (q, 1.66, z))]), "tail")
-    P.skin(airfoil([(4.45, 5.08, 0.12, lambda q, z: (q, 0.46, z)), (4.78, 5.14, 0.06, lambda q, z: (q, 0.10, z))]), "tail")
+    P.skin(airfoil([(4.40, 5.06, 0.14, lambda q, z: (q, 0.46, z)), (4.60, 5.04, 0.12, lambda q, z: (q, 0.24, z))]), "tail")
     fin = lambda c, n: c.y > 0.95 and abs(c.x) < 0.11 and c.z > 3.8 and abs(n.x) > 0.5
-    P.decal([(3.0, 1.02), (6, 1.02), (6, 1.18), (3.0, 1.18)], "side", "mark", fin)
-    P.ball((0.02, 1.40, 5.02), (0.13, 0.13, 0.30), "tail", 8, 5)
+    P.decal([(3.0, 0.98), (6, 0.98), (6, 1.80), (3.0, 1.80)], "side", "mark", fin)
+    P.ball((0.04, 1.40, 4.98), (0.16, 0.18, 0.36), "tail", 10, 7)
     P.tube([(0.05, 1.40, 4.98), (0.24, 1.40, 4.98)], [0.08, 0.055], "metal", 6)
     for s in (-1, 1):
         P.skin(airfoil([(4.02, 4.62, 0.09, lambda q, z, s=s: (s * 0.10, 0.44 + q, z)), (4.18, 4.62, 0.07, lambda q, z, s=s: (s * 1.16, 0.44 + q, z)),
@@ -375,13 +383,14 @@ def build_body():
         P.paint(lambda c, n, s=s: c.x * s > 1.17 and c.z > 4, "mark")
         P.ball((s * 1.31, 0.52, 4.29), 0.05, "green" if s > 0 else "red", 6, 4)
 
-    # ---- wheels: a nose pair, one under each sponson (their feet at today's skids' level), each on its short leg
+    # ---- wheels: a nose pair, one under each sponson (their feet at today's skids' level), each on its trailing arm
     foot = -1.71
     for s in (-1, 1):
-        P.skin([ring(z, w, b, t, n, 0, 10, s * x) for z, x, w, b, t, n in
-                ((0.35, 1.36, 0.10, -1.18, -1.04, 2.4), (0.70, 1.40, 0.28, -1.25, -0.94, 3.0), (1.05, 1.42, 0.36, -1.27, -0.88, 3.6),
-                 (1.72, 1.38, 0.36, -1.25, -0.84, 3.6), (2.00, 1.30, 0.29, -1.14, -0.80, 3.0), (2.10, 1.26, 0.14, -1.04, -0.86, 2.4))], "belly", soft=True)
-        P.tube([(s * 1.38, -1.15, 1.18), (s * 1.38, foot + 0.32, 1.34), (s * 1.50, foot + 0.30, 1.35)], [0.085, 0.07, 0.06], "metal", 6)
+        # the sponson: a flat top with a crisp outer edge, its front growing out of the belly
+        P.skin([[(s * x, y, z) for x, y in ((1.05, t), (o, t), (o - 0.01, t - 0.09), (o - 0.12, b + 0.04), (1.42, b), (1.05, b))][::s] for z, o, b, t in
+                ((0.20, 1.46, -1.19, -1.06), (0.62, 1.68, -1.21, -0.93), (1.05, 1.78, -1.22, -0.86), (1.76, 1.75, -1.21, -0.84), (2.02, 1.66, -1.12, -0.85), (2.12, 1.54, -1.00, -0.88))], "belly")
+        P.tube([(s * 1.69, -1.12, 0.84), (s * 1.70, foot + 0.30, 1.35)], [0.075, 0.055], "metal", 6)
+        P.tube([(s * 1.71, foot + 0.30, 1.35), (s * 1.50, foot + 0.30, 1.35)], [0.06, 0.06], "metal", 6, (True, False))
         for x, z, r, w in ((s * 1.54, 1.35, 0.30, 0.20), (s * 0.14, -2.15, 0.22, 0.13)):
             c = foot + r
             P.tube([(x - w / 2, c, z), (x - w / 2 + 0.035, c, z), (x + w / 2 - 0.035, c, z), (x + w / 2, c, z)], [r * 0.8, r, r, r * 0.8], "tyre", 12)
@@ -411,14 +420,52 @@ def build_body():
     P.tube([(-1.30, -1.00, -1.35), (-1.72, -1.12, -1.40)], [0.05, 0.05], "metal", 5, (False, False))
     P.tube([(-1.80, -1.14, -1.18), (-1.80, -1.14, -1.52), (-1.80, -1.14, -1.62)], [0.09, 0.17, 0.17], "trim", 10)
     P.tube([(-1.80, -1.14, -1.60), (-1.80, -1.14, -1.635)], [0.14, 0.14], "lamp", 8, (False, True))
-    P.tube([(0, -0.92, -2.88), (0, -1.14, -2.88)], [0.17, 0.15], "frame", 8, (False, False))
-    P.ball((0, -1.24, -2.88), 0.18, "trim", 10, 6)
-    P.ball((0, -1.25, -3.02), 0.075, "glass", 6, 4)
-    P.box((0, 0.98, 2.98), (0.03, 0.24, 0.13), "mark", (-0.4, 0, 0))
+    P.tube([(0, -0.90, -3.00), (0, -1.08, -3.00)], [0.16, 0.14], "belly", 8, (False, False))
+    P.ball((0, -1.17, -3.00), 0.17, "hub", 8, 5)
+    P.ball((0, -1.18, -3.13), 0.075, "trim", 6, 4)
     P.box((0, -1.30, 0.2), (0.03, 0.22, 0.20), "trim", (0.4, 0, 0))
     P.ball((0, 1.665, 5.20), (0.05, 0.07, 0.07), "red", 6, 4)
     P.ball((0, -1.20, 0.75), (0.08, 0.06, 0.08), "red", 6, 4)
     return P
+
+
+HATCH = (1.20, -1.38, -0.72)      # the seat's way out: half its width, and its front and back edge, in the cabin roof
+HINGE = (0.0, 0.93, -1.38)        # on the roof's front edge, over the windscreen, across
+
+
+def build_hatch(B):
+    """the hatch, cut from the finished roof itself (skin, colours, windows) and given a thickness; and the dark hole it
+    leaves, lying on the roof under it. Both are drawn only while he ejects. The hatch is about its hinge."""
+    w, z0, z1 = HATCH
+    B.bm.normal_update()
+    B.bm.faces.ensure_lookup_table()
+    tree, H, O = BVHTree.FromBMesh(B.bm), Part(), Part()
+    H.hull, H.ref = H.bm.faces.layers.int.new("hull"), B.ref
+    O.hull, O.ref = O.bm.faces.layers.int.new("hull"), B.ref
+    for f in B.bm.faces:
+        c = f.calc_center_median()
+        if abs(c.x) < w and z0 < c.z < z1 and c.y > 0.5 and f.normal.y > 0.15:
+            for P, up, m in ((H, 0.05, None), (O, 0.035, "dark")):
+                g = P.face([P.bm.verts.new(v.co + Vector((0, up, 0))) for v in f.verts], m or NAMES[f[B.mat]])
+                g[P.soft], g[P.hull] = f[B.soft], f[B.hull]
+    for P in (H, O):
+        bmesh.ops.remove_doubles(P.bm, verts=P.bm.verts, dist=1e-4)
+    top = lambda x, z: tree.ray_cast(Vector((x, 3, z)), Vector((0, -1, 0)))[0].y
+    # its lining, and its edge all round
+    nx, nz = 8, 2
+    g = [[H.bm.verts.new((x, top(x, z) - 0.09, z)) for x in (-w + 2 * w * i / nx for i in range(nx + 1))] for z in (z0 + (z1 - z0) * k / nz for k in range(nz + 1))]
+    for a, b in zip(g, g[1:]):
+        for i in range(nx):
+            H.face([a[i], a[i + 1], b[i + 1], b[i]], "mark")[H.soft] = 1
+    rim = [(-w + 2 * w * i / 16, z0) for i in range(16)] + [(w, z0), (w, (z0 + z1) / 2)] + [(w - 2 * w * i / 16, z1) for i in range(16)] + [(-w, z1), (-w, (z0 + z1) / 2)]
+    low, up = [[H.bm.verts.new((x, top(x, z) + d, z)) for x, z in rim] for d in (-0.09, 0.05)]
+    for i in range(len(rim)):
+        k = (i + 1) % len(rim)
+        H.face([low[i], up[i], up[k], low[k]], "door")
+    for v in H.bm.verts:
+        v.co -= Vector(HINGE)
+    H.hull = None                       # (moved: its normals are its own)
+    return H, O
 
 
 def build_shadow():
@@ -499,7 +546,7 @@ def shade(co, no, tree):
     return (1 - 0.42 * occ) * (1 - 0.10 * max(0.0, -no.y))
 
 
-def to_object(P, name, at, ao):
+def to_object(P, name, at, ao, closed=True):
     bm = P.bm
     bmesh.ops.dissolve_degenerate(bm, dist=1e-4, edges=bm.edges)
     # what the cuts left lying flat inside one colour is joined up again
@@ -507,7 +554,8 @@ def to_object(P, name, at, ao):
         f.material_index = f[P.mat]
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.6), use_dissolve_boundaries=False, verts=bm.verts, edges=bm.edges, delimit={"MATERIAL"})
     bmesh.ops.triangulate(bm, faces=bm.faces, quad_method="BEAUTY", ngon_method="BEAUTY")
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if closed:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.normal_update()
     tree = BVHTree.FromBMesh(bm) if ao else None
     mats = [f[P.mat] for f in bm.faces]
@@ -564,8 +612,11 @@ def to_object(P, name, at, ao):
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    obs = [to_object(build_body(), "body", (0, 0, 0), True), to_object(build_rotor(), "rotor", HUB, False), to_object(build_tail(), "tail", TAIL, False),
-           to_object(build_shadow(), "shadow", (0, 0, 0), False)]
+    B = build_body()
+    H, O = build_hatch(B)
+    obs = [to_object(B, "body", (0, 0, 0), True), to_object(build_rotor(), "rotor", HUB, False), to_object(build_tail(), "tail", TAIL, False),
+           to_object(build_shadow(), "shadow", (0, 0, 0), False),
+           to_object(H, "hatch", HINGE, False, False), to_object(O, "hole", (0, 0, 0), False, False)]
     for ob in obs:
         ob.select_set(True)
     bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_yup=True, export_normals=True, export_texcoords=False,
@@ -583,7 +634,8 @@ def main():
 
 
 def preview(out):
-    bpy.data.objects["shadow"].hide_render = True
+    for n in ("shadow", "hatch", "hole"):
+        bpy.data.objects[n].hide_render = True
     os.makedirs(out, exist_ok=True)
     sc = bpy.context.scene
     sc.render.engine = "BLENDER_WORKBENCH"

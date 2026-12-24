@@ -3532,6 +3532,10 @@ const TUNE = {
     emptyRoll: 0.16, emptyPitch: 0.7, emptyPitchRate: 0.1, clearFraction: 0.45,
     seatSide: 4, landingDrift: 10, celebrationHop: 0.35, sway: 0.045,
     cameraRate: 3, cameraMin: 32, cameraMax: 95, cameraEmptyWeight: 0.4, cameraFrameMargin: 0.82, cameraImpactHold: 1.3, fastRate: 3.5,
+    // (v282) the helicopter's own body: the blades are back by `foldBy` of the opening, turning about their grips' ends (m from
+    // the hub), a little inwards (`bundle`, radians), each pair over the last (`stack`, m), rising to clear the tail (`rise`, m
+    // a metre); the roof's hatch starts at `hatchFrom` and opens to `angle`
+    heli: { foldBy: 0.65, grip: 0.8, bundle: 0.05, stack: 0.06, rise: 0.05, hatchFrom: 0.35, angle: 1.8 },
     families: {
       prop: { opening: 1, hatch: 'canopy', seat: 'spring', front: 0.6, roof: 1.2, color: 0xffd23e },
       fighter: { opening: 0.7, hatch: 'pop', seat: 'rocket', front: 4, roof: 0.9, color: 0xe0483e },

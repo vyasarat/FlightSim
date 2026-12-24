@@ -16,9 +16,11 @@ In his game: **the helicopter is a proper rescue machine now: a glass nose with 
 engines with exhausts, a winch over the right-hand door, wheels, a searchlight, five long blades and a tail with its own
 rotor.** It was a toy made of balls and boxes. The parent: "use Blender to give the helicopter a proper model." Its shape
 follows a real coastguard helicopter (an AW139), from photos and a measured list of parts; the colours are our own: his
-teal, white underneath, yellow doors, an orange stripe and an all-orange tail he can find against the grass, and a white
-heart, the same mark as the rescue pad, on each side and a big one on its back, where he looks from. Nothing is written on it. It is the same size, flies the same, and the cameras, the winch and the door are where they were. It is
-made by a script (`scripts/models/build_helicopter.py`), like the cities, and it takes fewer draw calls than the old one.
+teal, white underneath, yellow doors, an orange stripe, an orange tail with a white fin he can find against the grass, and
+a white heart, the same mark as the rescue pad, on each side and a big one on its back, where he looks from. Nothing is
+written on it. It is the same size, flies the same, and the cameras, the winch and the door are where they were. It is made
+by a script (`scripts/models/build_helicopter.py`), like the cities. When he ejects, the long blades fold back over the tail
+and a hatch cut from its own roof swings up. It takes fewer draw calls than the old one.
 If its file is late or missing he gets the old toy until it lands.
 ## v281 (2026-12-23): the ship rescue, clearer where he pulls and at the bridge
 
