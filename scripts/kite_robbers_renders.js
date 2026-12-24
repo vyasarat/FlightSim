@@ -10,7 +10,7 @@ const out = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[
 // --parts=loot,nick,paul: another mission (the default: the cake, tiptoeing, marching)
 const PP = (process.argv.find(a => a.startsWith("--parts=")) || "--parts=cake,tiptoe,march").slice(8).split(","), PARTS = { loot: PP[0], nick: PP[1], paul: PP[2] };
 const SHOTS = [["01-call", "find1", "call", 2.2], ["02-find", "find1", "do", 3.5], ["03-roof-chase", "wrap1", "do", 1.6], ["04-roof-chase-near", "wrap1", "do", 4.4], ["05-wrap-line", "wrap1", "pay", 0.55], ["06-wrap", "wrap1", "pay", 1.2], ["07-parcel-up", "wrap1", "pay", 2.1],
-  ["08-parcel-flying", "take1", "do", 1.5], ["09-chute-ring", "drop1", "on", 0.4], ["10-chute", "drop1", "pay", 1.2], ["11-ducks", "drop1", "pay", 3.4], ["12-jail", "drop1", "pay", 5.6], ["13-find-two", "find2", "do", 1.2], ["14b-street-chase-near", "wrap2", "near", 0], ["14-street-chase", "wrap2", "do", 2.6], ["15-street-wrap", "wrap2", "pay", 1.2],
+  ["08-parcel-flying", "take1", "do", 1.5], ["09-chute-ring", "drop1", "on", 0.4], ["10-chute", "drop1", "pay", 1.2], ["11-ducks", "drop1", "pay", 3.4], ["12-jail", "drop1", "pay", 5.6], ["13-find-two", "find2", "do", 1.2], ["14b-street-chase-near", "wrap2", "near", 0], ["14-street-chase", "wrap2", "do", 2.6], ["14c-street-chase-late", "wrap2", "do", 4.8], ["15-street-wrap", "wrap2", "pay", 1.2],
   ["16-parcel-two", "take2", "do", 0.8], ["17-chute-two", "drop2", "pay", 1.3], ["17b-jail-two", "drop2", "pay", 5.6], ["18-loot", "home", "on", 0.5], ["18b-loot-ring", "home", "on", 1.8], ["19-ending", "home", "pay", 2.4], ["20-ending-late", "home", "pay", 5.9]];
 (async () => {
   fs.mkdirSync(out, { recursive: true });
