@@ -213,6 +213,7 @@ const TUNE_MODULES = {
   lock: {},
   boat: { add: ["vehicle_contract_checks"] },
   yacht: { add: ["vehicle_contract_checks"] },
+  deck: { add: ["deck_checks", "rescue_parts_checks", "kite_robbers_checks"] },   // (v286)
   rescue: { add: ["deck_checks", "rescue_parts_checks", "kite_robbers_checks", "heli_rescue_checks", "boat_rescue_checks", "truck_rescue_checks"] },   // (v275)
   seaEvents: {},
   harbor: {},

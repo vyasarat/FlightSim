@@ -3077,7 +3077,7 @@ const TUNE = {
       site: { x: 1830, z: -7560, away: [-1, 0.25], where: "rocks" },                 // the rocks' middle; the way out to open water
       sites: [{ x: 1080, z: -7640, away: [0.7, 0.7], where: "light" }, { x: 600, z: -7340, away: [1, 0], where: "palm" }],   // (v286) the lighthouse and the palm island, surveyed clear of the cruise ship's lane
       // (v286) the parts: the smoke [s between puffs, size, rise, life]; the octopus on the ship's side and the seal on its bow [x, y, z, size, turn]; the dolphins [turns a s, m ahead, m aside, m up, size]; while they tow it is on his own boat's bow [m ahead, m up, size, turn off facing him]; where they wait on the quay [m along it, m between them, size]; the gull on the line [how far along, m over it, size]
-      parts: { smoke: [0.16, 3.2, 7, 1.9], octopus: [4.6, 3.2, -3, 1.25], seal: [0, 3.9, -8.6, 1.5, 0.6], sealOn: [3.4, 1.3, 2.0, 0.35], quay: [-30, 5, 1.8], dolphin: [0.55, 6, 7.5, 3.2, 1.5], gull: [0.24, 0.2, 1.5], dogs: [5, 1.9], comeT: 1.1 },
+      parts: { smoke: [0.16, 3.2, 7, 1.9], octopus: [4.6, 3.2, -3, 1.25], seal: [0, 3.9, -8.6, 1.5, 0.6], sealOn: [2.2, 0.4, 1.5, 0.35], quay: [-30, 5, 1.8], dolphin: [0.55, 6, 7.5, 3.2, 1.5], gull: [0.35, 0.2, 1.2], dogs: [5, 1.9], comeT: 1.1 },
       rocks: { r: 27, list: [[0, 0, 13, 15], [14, 9, 9, 9], [-13, 8, 8, 8], [5, -15, 10, 11], [-11, -12, 7, 6], [19, -7, 6, 5]] },   // [x, z, r, h] m
       ship: { len: 34, beam: 9, turn: 55 },                          // m, and how far (deg) it lies off the way out
       drift: { m: 16, t: 22, gap: 11 },                              // it drifts `m` in, slower and slower (e-fold t s), and lies still `gap` m off the rocks
@@ -3143,7 +3143,7 @@ const TUNE = {
       bus: { len: 17, w: 5, h: 6.3, win: 6, axle: 5.4, wheel: 1.15, eye: 1.7, at: -2, sunk: 0.95, nose: 3, roll: 6 },
       mat: { len: 5, w: 3.4, up: 0.35, v: 5, seat: [[7, 2.4], [-3.6, 2.4]], from: [[14, 15], [4, 17]] },
       towWay: [[88, 3], [134, 9], [180, 18], [226, 25], [268, 26], [306, 26]], end: [318, 26], lane: { a: [215, 395], b: 52, w: 13, up: 0.16 },
-      stopA: 26, drive: 12, shelter: [47, 37], folk: [[41, 42.5], [45, 44], [49, 42.5]], keep: 13, person: 3.2,
+      stopA: 26, drive: 12, shelter: [47, 37], folk: [[41, 42.5], [45, 44], [49, 42.5]], keep: 13, person: 4.4,
       show: [[1.5, ["honk", "roll"]], [2.2, ["party", "fanfare"]], [7, ["cheer"]], [9.5, ["honk"]]], partyT: 7,
       cam: { down: 0.34, downEnd: 0.26, turn: 0.12 }, towCam: { back: 26, up: 15, t: 1.6 },
       puffs: 150, gravity: 17,
