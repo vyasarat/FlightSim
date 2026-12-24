@@ -321,6 +321,21 @@ The map, by each act's row keys (`VO_ACTS[act].cheers` in `cockpit/js/voice.js`;
 - thats_it: "That's it!"
 - nice_flying: "Wow, nice flying!"
 - so_proud: "Mission Control is so proud!"
+- lift_off: "We have lift off!"
+- over_we_go: "Over we go!"
+- ship_is_lit: "The ship is lit!"
+- bye_booster: "Bye bye, booster!"
+- turned_round: "All turned round!"
+- flying_home: "It's flying home!"
+- steady_now: "Steady as can be!"
+- slowing_down: "It's slowing down!"
+- arms_wide: "Arms open wide!"
+- caught_it: "Clang! You caught it!"
+- honk_honk: "Honk, honk! Hooray!"
+- off_you_pop: "Off to space they go!"
+- round_the_world: "All the way round the world!"
+- belly_first: "Belly first!"
+- stacked_up: "All stacked up!"
 
 ### act dock
 - open: "Hello again, pilot! This is Mission Control. Today we're flying to the space station, where astronauts live and work. They need new supplies, and we're bringing them. Let's go!"
@@ -552,3 +567,80 @@ Recorded and installed on 2026-12-22 (`python3 scripts/voice_record.py --acts cl
 - hint9: "Tap the hook."
 - hint10: "Tap the yellow bus."
 - celebrate: "Hooray! Everybody is safe, and home in time for dinner. What a strong truck, and what a great driver!"
+
+## The double catch (v284; the parent, 2026-12-24: "The voice tells it all")
+
+Mission Control's voice (Brian) tells the Starship's long mission (`js/doublecatch.js`): the tower catches the booster, and
+later the ship too. It is our own story, told after a real flight of 21 December 2026; no real company, rocket or person is
+named, here or in any picture. Steps 1 to 12 are the first half (v284), with an ending of its own (`half`). Steps 13 to 24
+are the second half (the next release), ending with `celebrate`. Record them all together:
+`python3 scripts/voice_record.py --acts catch,cheers`.
+
+- `safe` is said once, as the picture goes from the ship to the booster: why nobody is flying the ship.
+- `hover` is said once if the arms are not lined up when the booster arrives. It is good news, never a mistake.
+- `s_` lines are the surprises, shuffled in, one or two a flight: said as each one shows. `s_engine_ok` ends the engine's.
+- `half` and `celebrate` each have a second one, so the ending is not the same twice running.
+- The new cheers are the last fifteen of `### act cheers`, from `lift_off` to `stacked_up`.
+
+### act catch
+- open: "Calling the big rocket! Today we'll try something amazing. We'll fly to space, and the tower will catch you when you come home!"
+- step1: "All the engines are ready. Hold the big fire button, and lift off!"
+- step2: "Up, up, up! Now drag to tip the rocket over, toward space."
+- step3: "The bottom part is called the booster. It's nearly out of fuel. Tap the ship's engines, to light them."
+- step4: "The ship can fly by itself now. Tap the booster, to let it go."
+- step5: "The booster wants to go home. Drag to turn it all the way round."
+- step6: "Now tap its engines, to fly back to the tower."
+- step7: "It's falling fast! Tap the little wings at the top, to help it steer."
+- step8: "Here comes the ground. Tap the engines, to slow it down!"
+- step9: "Look, there's our tower! It has two giant arms. Tap them, to open them wide."
+- step10: "Here it comes! Drag the arms under the booster. When the light turns green, they'll catch it."
+- step11: "The tower is holding it tight! Tap the tower, to tell everybody."
+- step12: "The booster worked hard, and now it needs a rest. Tap the truck, to roll it away."
+- step13: "Back to you, in the ship! You're in space now. Tap the engines, to switch them off."
+- step14: "We brought some satellites with us. Tap the little door, to open it."
+- step15: "Tap each satellite, to slide it out into space."
+- step16: "One of them has a camera, and it's looking at you! Tap the picture, to see your ship."
+- step17: "Let's go all the way round the Earth. Drag the world, to fly round it."
+- step18: "Time to go home. Tap the engines, to slow the ship down."
+- step19: "Now drag the ship flat, so its belly goes first. The belly keeps us safe from the heat."
+- step20: "The air is glowing orange, all around us! Drag to keep the ship steady."
+- step21: "There's the tower again! Drag the ship, to point it that way."
+- step22: "We're falling on our tummy! Tap the three engines, to flip the ship up straight."
+- step23: "The same tower, and the same big arms. Drag them under the ship!"
+- step24: "One last job. Tap the ship, to put it back on top of its booster."
+- hint1: "Put your finger on the fire button, and hold it."
+- hint2: "Drag your finger, and the rocket tips over."
+- hint3: "Tap the ship's engines."
+- hint4: "Tap the booster."
+- hint5: "Drag your finger, and the booster turns."
+- hint6: "Tap the booster's engines."
+- hint7: "Tap the little wings."
+- hint8: "Tap the booster's engines."
+- hint9: "Tap the tower's arms."
+- hint10: "Drag your finger, and the arms move. Put them under the booster."
+- hint11: "Tap the tower."
+- hint12: "Tap the truck."
+- hint13: "Tap the ship's engines."
+- hint14: "Tap the little door."
+- hint15: "Tap a satellite."
+- hint16: "Tap the picture."
+- hint17: "Drag your finger across the world."
+- hint18: "Tap the engines."
+- hint19: "Drag your finger, and the ship tips over."
+- hint20: "Drag your finger, to hold the ship steady."
+- hint21: "Drag the ship over to the tower."
+- hint22: "Tap the engines."
+- hint23: "Drag your finger, and the arms move. Put them under the ship."
+- hint24: "Tap the ship."
+- safe: "Your ship keeps flying up, all by itself. Let's look after the booster."
+- hover: "It isn't over the arms yet, so it's waiting for you. Take your time."
+- boom: "Boom, boom! That's the sound of coming home really, really fast."
+- s_engine: "Uh oh, one engine won't light. That's okay! The other engines will help."
+- s_engine_ok: "The other engines saved it. That's what friends are for!"
+- s_wind: "It's a windy day! The wind is pushing, so keep the arms under it."
+- s_night: "It's night time. Look at the tower, all lit up!"
+- s_fog: "It's so foggy! Look for the bright lights on the tower."
+- half: "You caught a rocket, right out of the sky! The booster is home, and your ship is on its way to space."
+- half2: "What a catch! The horns are honking, the lights are flashing, and it's all because of you."
+- celebrate: "The booster is home, and the ship is home. You caught the whole rocket! And now it's ready to fly again."
+- celebrate2: "You flew to space, you went round the whole world, and the tower caught you. Welcome home, pilot!"
