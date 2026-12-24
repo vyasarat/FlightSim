@@ -2368,10 +2368,7 @@ const TUNE = {
       // v242: THE RESCUE (shuttlemission.js), the fourth act -- rescue the tumbling satellite with the jetpack astronaut,
       // ten steps. Raw metres in the act's frame (the orbiter's as the act began: x starboard, y up, z toward the tail)
       // unless named; times in seconds.
-      // (v286) the decks the missions and their parts are dealt from (js/deck.js)
-  deck: { seed: 0x51c3a7, save: "lp.decks" },
-
-  rescue: {
+      rescue: {
         // (the parent's, as the other acts') no passive interval longer than `passiveCapS`; no hold or held pull over `briskS`
         passiveCapS: 4, briskS: 5,
         // the bay doors: this act's own (a hook, as the satellite's): open over `doorsT` from the act's start (the clock's,
@@ -3051,6 +3048,9 @@ const TUNE = {
   // never takes anything away. The jet-ski is rubber-banded like the rival
   // rocket, so there is no winner and nothing to lose by being slow.
   // ---- (v275) RESCUES with his other vehicles (js/rescuekit.js), and the helicopter's (js/helirescue.js)
+  // (v286) the decks the missions and their parts are dealt from (js/deck.js)
+  deck: { seed: 0x51c3a7, save: "lp.decks" },
+
   rescue: {
     first: 5, again: 80, callT: 26,         // s of free flying before the first call; before the next one after any ending; a call nobody answers goes quiet
     radioT: 0.5,                             // (v286) s between askings whether the radio button has a mission to give
