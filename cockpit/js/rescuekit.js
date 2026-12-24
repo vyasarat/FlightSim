@@ -37,26 +37,54 @@
 // lost(m) (optional) -> he was put far from what is on his line: it ends.
 // pointing (optional, v283): his finger always steers him; the kit owns a touch only on the spot (hero.js reads krAim). late(m): drawn on the frame's own camera.
 // m.shotN: another number is another shot, eased to.
+// (v286) MISSIONS THAT DO NOT REPEAT. Several DEFs may share a kind: rsqDefsNow is his vehicle's list, dealt from one deck (deck.js), and
+// free() / playing() / site() say which can start here. A new mission is a new DEF. PARTS: parts -> { part: [ids] }, a hand of them dealt at each
+// call into m.parts; where -> [ids] of its places, and site(force, where) gives { x, z, where }: the place whose turn it is among those he can reach (where "near", a check's: the nearest).
+// The voice says a part's own line (voice.js `by`), and only the chosen parts' lines are decoded (rsqVoiced).
 // dim (optional): `el` names of its vehicle's own buttons that step back during a pull.
 // HARNESS DOORS (nothing under cockpit/ calls them): rsq.off (no calls), rsqForce(key).
 // No Math.random anywhere here or in a def's build: the page's stream is shared (vkQuiet for the meshes).
 // ---------------------------------------------------------------------------
 const RSQ = TUNE.rescue;
-const RSQ_DEFS = [];
+const RSQ_DEFS = [], RSQ_NONE = [];
 const rsq = {
   off: false, m: null, after: null, wait: RSQ.first,
   own: false, hit: -1, touch: null, farN: 0, farT: 0,
   camU: 0, ease: 1, inCam: false, shot: null, shotKey: "", hud: false, drawn: false,
   bP: new THREE.Vector3(), bQ: new THREE.Quaternion(), sP: new THREE.Vector3(), sL: new THREE.Vector3(), sQ: new THREE.Quaternion(),
   rect: { x0: 0, y0: 0, x1: 0, y1: 0 }, rectF: -999, rectKey: "",
-  flare: null, hoops: null, log: [], dim: "", wd: null,
+  flare: null, hoops: null, log: [], dim: "", wd: RSQ_NONE,
 };
-const RSQ_NONE = [];
 // (v278) a number of the kit's, or the def's own in its place
 function rsqT(m, k) { const t = m.def.tune, a = t && t[k]; return a === undefined ? RSQ[k] : typeof a === "object" ? Object.assign({}, RSQ[k], a) : a; }
 const rsqV = new THREE.Vector3(), rsqW = new THREE.Vector3(), rsqU = new THREE.Vector3(), rsqM4 = new THREE.Matrix4();
-function rsqRegister(def) { RSQ_DEFS.push(def); return def; }
-function rsqDefNow() { const k = typeof vehKind === "function" ? vehKind() : null; return RSQ_DEFS.find(d => d.kind === k) || null; }
+function rsqRegister(def) { RSQ_DEFS.push(def); if (def.parts) deckParts(def.key, def.parts); return def; }
+// (v286) THE MISSIONS OF HIS VEHICLE: every DEF of its kind, dealt from one deck (deck.js); rsqNext is the one that comes next
+const rsqKd = { k: null, n: -1, list: RSQ_NONE, keys: RSQ_NONE };
+function rsqDefsNow() {
+  const k = typeof vehKind === "function" ? vehKind() : null;
+  if (k !== rsqKd.k || rsqKd.n !== RSQ_DEFS.length) { rsqKd.k = k; rsqKd.n = RSQ_DEFS.length; rsqKd.list = RSQ_DEFS.filter(d => d.kind === k); rsqKd.keys = rsqKd.list.map(d => d.key); }
+  return rsqKd.list;
+}
+function rsqNext(ok) { const L = rsqDefsNow(), c = L.length ? deckPeek("kind." + rsqKd.k, rsqKd.keys, ok && (q => ok(L.find(d => d.key === q)))) : null; return c === null ? null : L.find(d => d.key === c); }
+// the one that is on, else the one that comes next (null: a vehicle with none)
+function rsqDefNow() { return rsq.m && rsq.m.kind === vehKind() ? rsq.m.def : rsqNext(); }
+// a mission's parts: the next hand of its deck, seen or dealt. def.keep() (optional): the parts he can see already (the bus in front of him), which stay
+function rsqHand(d, take) {
+  if (!deckS.hands[d.key]) return null;
+  const h = deckHand(d.key), k = d.keep && d.keep(); if (k) Object.assign(h, k);
+  if (take) for (const p in h) deckDealt(d.key + "." + p, deckS.hands[d.key][p], h[p]);
+  return h;
+}
+// where it could start now, or null
+function rsqCan(d, force) { return d.free() && !d.playing() ? d.site(!!force) : null; }
+// what the voice gets ready (voice.js): the missions, each with its parts, whose lines may be wanted next
+function rsqVoiced() {
+  if (rsq.m) return [rsq.m];
+  const d = rsqNext(), out = d ? [{ key: d.key, parts: rsqHand(d) }] : [];
+  if (rsq.after && rsq.wait > RSQ.again - RSQ.tellT) out.push(rsq.after);   // (its last line may still be to come)
+  return out;
+}
 // the rescue voice.js tells: from its call to its end
 function rsqAct() { return rsq.m; }
 function rsqOn() { return !!rsq.m && !rsq.m.call; }
@@ -87,7 +115,7 @@ function rsqMesh(parts) {
   return m;
 }
 // a person, feet at 0, facing -z, `RSQ.person` m tall: the body in one mesh, each arm its own (they wave)
-function rsqPerson(jacket, trousers, skin, hat) {
+function rsqPerson(jacket, trousers, skin, hat, more) {
   const S = new THREE.SphereGeometry(1, 12, 9), B = new THREE.BoxGeometry(1, 1, 1), C = new THREE.CylinderGeometry(1, 1, 1, 10), K = TUNE.palette, g = new THREE.Group();
   const body = rsqMesh([
     { g: C, c: trousers, p: [-0.2, 0.42, 0], s: [0.17, 0.84, 0.17] }, { g: C, c: trousers, p: [0.2, 0.42, 0], s: [0.17, 0.84, 0.17] },
@@ -97,7 +125,7 @@ function rsqPerson(jacket, trousers, skin, hat) {
     { g: S, c: hat, p: [0, 2.2, 0.03], s: [0.47, 0.36, 0.46] },
     { g: S, c: K.ink, p: [-0.15, 2.04, -0.37], s: [0.06, 0.08, 0.05] }, { g: S, c: K.ink, p: [0.15, 2.04, -0.37], s: [0.06, 0.08, 0.05] },
     { g: B, c: K.white, p: [0, 1.86, -0.37], s: [0.2, 0.06, 0.05] },
-  ]);
+  ].concat(more || []));   // (`more`: what they wear and carry, rescueparts.js rpDress)
   g.add(body);
   g.userData.arms = [-1, 1].map(s => { const a = rsqMesh([{ g: C, c: jacket, p: [0, -0.36, 0], s: [0.13, 0.72, 0.13] }, { g: S, c: skin, p: [0, -0.78, 0], s: [0.16, 0.16, 0.16] }]); a.position.set(s * 0.45, 1.55, 0); g.add(a); return a; });
   g.scale.setScalar(RSQ.person / 2.55);
@@ -158,10 +186,14 @@ function rsqPxOff(m, p, r) {
 }
 
 // ---- the call, the end --------------------------------------------------------------------------------------------
-function rsqCall(def, site) {
+function rsqCall(def, site, parts) {
   if (rsq.after) rsqAfterEnd();
   const m = rsq.m = { key: def.key, def, site, kind: def.kind, call: true, t: 0, on: false, gl: null, way: null, near: Infinity, nearKey: "", bang: false, skipped: false, step: "", gone: false, pic: 0, fin: false, kitWait: false, noStrip: true, d0: 0, s: {} };
   m.k = mkNew(def.rows);
+  // (v286) its parts, dealt now (`parts`: a check's own choice, which deals nothing)
+  deckDealt("kind." + def.kind, RSQ_DEFS.filter(d => d.kind === def.kind).map(d => d.key), def.key);
+  m.parts = def.parts ? Object.assign(rsqHand(def, !parts), parts) : {};
+  if (site.where) { m.parts.where = site.where; if (!parts) deckDealt(def.key + ".where", def.where, site.where); }
   def.begin(m);
   const r0 = m.k.rows[0]; if (r0.enter) r0.enter(m);
   m.d0 = Math.hypot(site.x - state.x, site.z - state.z);
@@ -188,7 +220,8 @@ function rsqReset() {
   for (const d of RSQ_DEFS) d.world(false);
   if (rsq.hud) { rsq.hud = false; el.hud.classList.toggle("chase", state.viewChase); }
 }
-function rsqForce(key) { const d = RSQ_DEFS.find(q => q.key === key), s = d && d === rsqDefNow() && d.site(true); if (!s) return false; if (rsq.m) rsqEnd("left"); rsqCall(d, s); rsq.m.forced = true; return true; }
+function rsqForce(key, parts) { const d = rsqDefsNow().find(q => q.key === key), s = d && d.site(true, (parts && parts.where) || "near");   // (no place asked for: the nearest)
+  if (!s) return false; if (rsq.m) rsqEnd("left"); rsqCall(d, s, parts); rsq.m.forced = true; return true; }
 
 // ---- the finger ----------------------------------------------------------------------------------------------------
 function rsqTargets(m) { const k = m.k, r = k.rows[k.i]; return k.phase === "do" && r.targets ? r.targets(m) : RSQ_NONE; }
@@ -488,22 +521,26 @@ function rsqCamera(dt) {
 // ---- every frame -------------------------------------------------------------------------------------------------------------------
 // (setpieces.js updateSetpieces: before the vehicle moves)
 function rsqTick(dt) {
-  const D = rsqDefNow();
-  if (rsq.m && rsq.m.def !== D) rsqEnd("left");
-  if (rsq.after && rsq.after.def !== D) rsqAfterEnd();
-  if (rsq.wd && rsq.wd !== D) rsq.wd.world(false);   // (v278) his truck in a race is not in its rescue's world: its mud and bus go too
-  rsq.wd = D;
-  if (!D) return;
+  const L = rsqDefsNow();
+  if (rsq.m && !L.includes(rsq.m.def)) rsqEnd("left");
+  if (rsq.after && !L.includes(rsq.after.def)) rsqAfterEnd();
+  if (rsq.wd !== L) { for (const d of rsq.wd) if (!L.includes(d)) d.world(false); rsq.wd = L; }   // (v278) his truck in a race is not in its rescue's world: its mud and bus go too
+  if (!L.length) return;
   if (menuOpen()) return;   // (nothing built or put out behind the cards)
-  D.build(); D.world(true);
-  if (rsq.after) { rsq.after.t += dt; D.frame(rsq.after, dt); if (D.far(rsq.after)) rsqAfterEnd(); }
+  for (const d of L) { d.build(); d.world(true); }
+  if (rsq.after) { const a = rsq.after; a.t += dt; a.def.frame(a, dt); if (a.def.far(a)) rsqAfterEnd(); }
   const m = rsq.m;
   if (!m) {
-    if (rsq.off || state.phase !== "AIRBORNE" && D.kind === "heli" || state.exploding || !D.free() || D.playing()) return;
+    if (rsq.off || state.phase !== "AIRBORNE" && L[0].kind === "heli" || state.exploding || !L.some(d => d.free() && !d.playing())) return;
     rsq.wait -= dt;
-    if (rsq.wait <= 0) { const s = D.site(false); if (s) rsqCall(D, s); }
+    if (rsq.wait <= 0) {
+      const d = rsqNext(), s = rsqCan(d); if (s) { rsqCall(d, s); return; }
+      // the one whose turn it is has nowhere to start for `other` s: another that can has the turn (called `readyT` s later, its lines ready)
+      if (L.length > 1 && rsq.wait < -RSQ.other && rsqNext(q => q !== d && !!rsqCan(q))) rsq.wait = -RSQ.other + RSQ.readyT;
+    }
     return;
   }
+  const D = m.def;
   m.t += dt;
   if (state.exploding) { if (!m.bang) { m.bang = true; m.gl = null; rsq.own = false; rsq.touch = null; rsqStationOff(m); D.bang(m); rsqLog("bang"); } D.frame(m, dt); return; }
   m.bang = false;
