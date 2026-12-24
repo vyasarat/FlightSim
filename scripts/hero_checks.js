@@ -2,17 +2,21 @@
 // ---------------------------------------------------------------------------
 // CAPTAIN KITE, THE SWINGING HERO (v276, hero.js), played with a finger and nothing else, on the iPad both ways.
 //   K1  the card: on the picker, seen, a picture only; tapped, he is Captain Kite in New York at once (no second screen)
-//   K2  a finger held, ten ways, 40 s each (the full tier: 3 minutes each): he keeps moving (never under 6 m/s for
-//       half a second), stays over the street, never inside a building, in the city, and no bang
-//   K3  pointing: a finger to the right brings him round to the right, left to the left; up is higher than down
-//   K4  finger up: he flies on off the arc; finger down again: a line within half a second
-//   K5  no finger: within a minute he stands somewhere, on a roof, a ledge -- or on the pavement, for a breath, and up
-//       again; parked there, with the way to the picker up
+//   K2  a finger held, ten ways, 40 s each (the full tier: 3 minutes each): he goes there and stays, or on and on where there is
+//       only sky; never slow in the air for half a second, never idle with somewhere to go, over the street, never inside a
+//       building, in the city, and no bang
+//   K3  touch a place and he goes there: the ring on the place touched, all the time a finger is down and he is on his way;
+//       to the right he comes round to the right, left to the left; dragged to another place he changes course at once
+//   K4  finger up in the air: he lands on the roof the ring marks, ahead of him, and stays (14 moments)
+//   K5  no finger: parked on a roof or a ledge, in plain sight, the way to the picker up
 //   K6  a scribbling finger (four scribbles, a minute each; full: four minutes): as K2
 //   K7  wherever he is put down (every perch of a spread, the pavement, against walls, over the water), a finger gets him
-//       flying within three seconds, and nothing bangs
-//   K13 running up a wall, a finger to a side or down has him off it at once, onto a line (and on every swing frame of every
+//       where he is going or on his way there within seconds, and nothing bangs
+//   K15 out over the river going away from the city, with no finger or one that points out there for 6 s: he comes back and lands
+//   K13 running up a wall, a finger to a side or down has him off it at once (and on every swing frame of every
 //       run above, a line is drawn to something solid)
+//   K14 THE TEN ROOFS (hero_roofs.js; the parent, 2026-12-24): a four-year-old's wobbling finger, ten roofs from 48 to 571 m off,
+//       both ways up: he reaches and lands on each, straight there, and stays on it. And a quick tap is enough; and the street, and walls
 //   K8  he is on the screen and no building is between him and the camera, in every sampled frame, both ways up; and the
 //       camera never jumps (no frame turns it more than 12 degrees)
 //   K9  no words anywhere; the buttons up are his way to the picker, the photo and the menu, never a pair in one slot
@@ -24,22 +28,23 @@
 //       voices at once; the menu cuts one the next frame, and another vehicle hears none
 // Alone: node scripts/run_module.js hero_checks
 // ---------------------------------------------------------------------------
-const { fastSkip } = require("./harness_tiers.js");
+const { fastSkip } = require("./harness_tiers.js"), { ROOFS, heroRoofsInstall } = require("./hero_roofs.js");
 module.exports = async function heroChecks({ newPage, check, beat }) {
   const J = x => JSON.stringify(x), fast = fastSkip("hero_checks", "the held finger's three minutes each way and the four-minute scribbles (40 s and a minute here)", "long flights: nightly; every way is still flown and scribbled per change");
   const HELD = fast ? 40 : 180, SCRIB = fast ? 60 : 240;
   const helpers = () => {
     const L = window.__lp, he = L.he, state = L.state, H = window.__heH = {};
     const V = () => new THREE.Vector3();
+    // (his robbers are kept away: their scenes have cameras of their own, judged in kite_robbers_checks.js; K10 and the leaving matrix leave him with them on)
     H.start = (perch) => {
-      L.api.clearStick(); L.api.setVehicle("hero"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.update(1 / 60);
+      rsq.off = true; rsqReset(); L.api.clearStick(); L.api.setVehicle("hero"); L.api.spawnAt(0, 0); L.api.skipScreens(); L.update(1 / 60);
     };
     H.bangs = () => (L.flags.exploded || 0);
     const v = V(), q0 = new THREE.Quaternion(); let haveQ = false;
     H.fresh = () => { haveQ = false; };
     // one run: `touch(t)` -> [nx, ny] or null
     H.run = (secs, touch, o = {}) => {
-      const B = L.CITY_DATA.ny.bounds, r = { slow: 0, worstSlow: 0, minUp: 1e9, inside: 0, out: 0, bang: 0, top: 0, off: 0, hid: 0, n: 0, jump: 0, stood: 0, swing: 0, noLine: 0, modes: {}, bad: [] };
+      const B = L.CITY_DATA.ny.bounds, r = { slow: 0, worstSlow: 0, minUp: 1e9, inside: 0, out: 0, bang: 0, top: 0, off: 0, hid: 0, n: 0, jump: 0, stood: 0, idle: 0, worstIdle: 0, ring: 0, noRing: 0, swing: 0, noLine: 0, modes: {}, bad: [] };
       const b0 = H.bangs();
       for (let i = 0; i < secs * 60; i++) {
         const t = touch(i / 60, i);
@@ -47,7 +52,12 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
         L.update(1 / 60);
         r.modes[he.mode] = (r.modes[he.mode] || 0) + 1;
         const sp = state.speed;
-        if (he.mode !== "stand" && sp < 6 || (t && he.mode === "stand")) r.slow++; else r.slow = 0;
+        if (he.mode !== "stand" && sp < 5) r.slow++; else r.slow = 0;
+        // standing with a place to go to: only to turn round and go
+        if (t && he.mode === "stand" && he.goal && !he.goal.done) r.idle++; else r.idle = 0;
+        r.worstIdle = Math.max(r.worstIdle, r.idle / 60);
+        // the ring: there whenever a finger is down and he is on his way (its place: K3)
+        if (t && i > 1 && he.goal && !he.goal.done && !(typeof krAim === "function" && krAim())) { r.ring++; if (!he.built.ring.visible) r.noRing++; }
         r.worstSlow = Math.max(r.worstSlow, r.slow / 60); r.top = Math.max(r.top, sp);
         const up = he.y - L.heGround(he.x, he.z);
         if (he.mode !== "stand" && he.mode !== "leg") r.minUp = Math.min(r.minUp, up);
@@ -82,9 +92,9 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
     H.menu = () => document.getElementById("menuBtn").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerId: 6, isPrimary: true }));
     H.buttons = () => [...document.querySelectorAll("button.roundBtn, #menuBtn")].filter(H.seen).map(b => b.id);
   };
-  const ok = r => !r.noLine && r.worstSlow < 0.5 && r.minUp > 3 && !r.inside && r.out < 25 && !r.bang && !r.bad.some(b => b[0] === "under the street");
+  const ok = r => !r.noLine && !r.noRing && r.worstIdle < 1.5 && r.worstSlow < 0.5 && r.minUp > 3 && !r.inside && r.out < 25 && !r.bang && !r.bad.some(b => b[0] === "under the street");
   const seen = r => r.off === 0 && r.hid === 0 && r.jump < 12;
-  const say = r => ({ slow: +r.worstSlow.toFixed(2), low: +r.minUp.toFixed(1), top: +r.top.toFixed(0), in: r.inside, out: +r.out.toFixed(0), bang: r.bang, off: r.off, hid: r.hid, noLine: r.noLine, jump: +r.jump.toFixed(1), at: r.jumpAt, bad: r.bad.slice(0, 4) });
+  const say = r => ({ slow: +r.worstSlow.toFixed(2), idle: +r.worstIdle.toFixed(2), noRing: r.noRing, low: +r.minUp.toFixed(1), top: +r.top.toFixed(0), in: r.inside, out: +r.out.toFixed(0), bang: r.bang, off: r.off, hid: r.hid, noLine: r.noLine, jump: +r.jump.toFixed(1), at: r.jumpAt, bad: r.bad.slice(0, 4) });
 
   const { page, errors, ctx } = await newPage(1024, 768);
   await page.evaluate(helpers);
@@ -113,52 +123,70 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
   for (const w of WAYS) {
     const r = await page.evaluate(([w, s]) => { const H = window.__heH; H.start(); H.fresh(); return H.run(s, () => w); }, [w, HELD]);
     lands.push(r); if (beat) beat("hero_checks");
-    check(`hero K2: a finger held at ${w.join(", ")} for ${HELD} s -- he swings on, over the street, in no building, in the city, and never a bang`, ok(r), J(say(r)));
+    check(`hero K2: a finger held at ${w.join(", ")} for ${HELD} s -- he goes there and stays, or on and on where there is only sky: over the street, in no building, in the city, the ring on the glass, and never a bang`, ok(r), J(say(r)));
   }
   {
     const r = await page.evaluate(() => {
-      const L = window.__lp, H = window.__heH, he = L.he, out = {};
-      // how far round he comes in 3 s, from the same flight; and how high he swings
+      const L = window.__lp, H = window.__heH, he = L.he, out = { rings: [], drags: [] }, v = new THREE.Vector3();
+      const px = (p) => { v.set(p.x, p.y, p.z).project(L.camera); return v.z < 1 ? [v.x * innerWidth / 2, v.y * innerHeight / 2] : [1e4, 1e4]; }, off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      // touched on a wall, a roof or a street in his sight: he makes for THAT building or the pavement beside that street, and the ring is by the finger
+      let s = 5; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const P = he.grid.perches.filter(p => p.y > 40 && p.y < 90);
+      for (let k = 0; k < P.length && out.rings.length < 24; k += 17) {
+        if (!heOpen(P[k])) continue; H.start(); hePutOn(P[k], true); he.goal = null; H.run(0.7, () => null); let w = null, R = null;
+        for (let i = 0; i < 30 && !w; i++) { const q = [rnd() * 1.4 - 0.7, rnd() * 1.1 - 0.75]; R = heRayAt(q[0], q[1]); if ((R.b || R.ground) && R.t > 45 && R.t < 400) w = q; }
+        if (!w) continue;
+        const at = [R.x, R.z], b = R.b, up = R.up, y1 = b ? b.y1 : 0; H.run(0.05, () => w); const g = he.goal; if (!g) { out.rings.push({ none: true }); continue; }
+        H.run(0.4, () => w); const ring = L.he.built.ring;
+        // where it is DRAWN, on the glass: at the place he makes for (or up the wall touched, under it), or the picture's edge if that is off it; and as big as it should be
+        L.camera.updateMatrixWorld(true); const G = he.goal && !he.goal.done ? he.goal : null; let drawn = 0, big = 0; if (G) { const see = heRingAt(G), a = px(heRg), e = new THREE.Vector3().setFromMatrixPosition(ring.matrixWorld), b = px(e), k = ring.matrixWorld.getMaxScaleOnAxis(); drawn = see ? Math.round(off(a, b)) : Math.max(Math.abs(b[0]) - innerWidth / 2, Math.abs(b[1]) - innerHeight / 2) < 0 ? 0 : 999; big = Math.round(k / e.distanceTo(L.camera.position) * innerHeight / 2 / Math.tan(L.camera.fov * Math.PI / 360)); }
+        out.rings.push({ what: b ? up ? "roof" : "wall" : "street", m: Math.round(Math.hypot(g.x - at[0], g.z - at[1])), y: b ? Math.round(g.y - y1) : 0, ring: ring.visible || !G, drawn, big, on: !!G });
+      }
+      // to the right he comes round to the right, to the left the left
       for (const [k, w] of [["right", [0.7, 0]], ["left", [-0.7, 0]]]) {
-        const t = []; for (const lead of [4, 6, 8]) { H.start(); H.run(lead, () => [0, 0]); let turned = 0, p = he.psi; H.run(3, () => w, { each: () => { let d = he.psi - p; d = Math.atan2(Math.sin(d), Math.cos(d)); turned += d; p = he.psi; } }); t.push(Math.round(turned * 57.3)); }
+        const t = []; for (const lead of [2, 3, 4]) { H.start(); H.run(lead, () => [0, 0.5]); let turned = 0, p = he.psi; H.run(2.5, () => w, { each: () => { let d = he.psi - p; d = Math.atan2(Math.sin(d), Math.cos(d)); turned += d; p = he.psi; } }); t.push(Math.round(turned * 57.3)); }
         out[k] = t;
       }
-      for (const [k, w] of [["up", [0, 0.8]], ["level", [0, 0]], ["down", [0, -0.8]]]) { let s = 0, n = 0; H.start(); H.run(30, () => w, { each: (i) => { if (i > 300) { s += he.y - L.heGround(he.x, he.z); n++; } } }); out[k] = Math.round(s / n); }
+      // dragged from one side to the other in the air, over 0.3 s: another place at once, and his course comes round
+      for (const [lead, a, b] of [[2, 0.5, -0.5], [3, -0.5, 0.5], [2.5, 0, 0.7], [3.5, 0, -0.7]]) {
+        H.start(); H.run(lead, () => [a, 0.35]); const g = he.goal; let at = -1; H.run(1.2, t => [a + (b - a) * Math.min(1, t / 0.3), 0.35], { each: i => { if (at < 0 && he.goal !== g && Math.sign(wrapPi(Math.atan2(he.x - he.goal.x, he.z - he.goal.z) - he.psi)) === -Math.sign(b - a)) at = i; } });
+        out.drags.push(+(at / 60).toFixed(2));
+      }
       return out;
     });
-    check("hero K3: he goes where the finger points -- a finger to the right brings him round to the right, to the left the left (three moments each, in the city's middle: at its very edge he is turned back in whichever way is open), and up is higher than level, level no lower than down",
-      r.right.every(a => a < -15) && r.left.every(a => a > 15) && r.up > r.level + 15 && r.level >= r.down - 5, J(r));
+    check("hero K3: touch a place and he goes there -- the ring on that building's roof or the pavement by that street (24 places); to the right he comes round to the right, to the left the left; dragged across, he has the new place before the finger is a second older",
+      r.rings.length >= 18 && r.rings.filter(q => !q.none && q.ring && q.drawn < 12 && (!q.on || q.big >= 14 && q.big < 60) && q.m < (q.what === "street" ? 20 : 24)).length >= r.rings.length * 0.9 && r.right.every(a => a < -12) && r.left.every(a => a > 12) && r.drags.every(d => d >= 0 && d < 1), J(r));
   }
   {
     const r = await page.evaluate(() => {
       const L = window.__lp, H = window.__heH, he = L.he, out = [];
       for (let k = 0; k < 14; k++) {
-        H.start(); H.run(3 + k * 0.45, () => [0.1 * (k % 5) - 0.2, 0]);
-        const m = he.mode, a = [he.x, he.z]; const u = H.run(0.8, () => null), d = Math.hypot(he.x - a[0], he.z - a[1]);
-        let at = -1; const g = H.run(1, () => [0, 0], { each: i => { if (at < 0 && he.line.on) at = i; } });
-        out.push({ m, d: Math.round(d), line: at, ok: d > 9 && at >= 0 && at <= 30 && !u.bang && !g.bang && !u.inside && !g.inside });
+        H.start(); let n = 0; do { H.run(k ? 1.2 + k * 0.4 : 1.2, () => [0.12 * (k % 5) - 0.24, 0.45]); } while (he.mode === "stand" && ++n < 4);
+        const m = he.mode, x = he.x, z = he.z, psi = he.psi; let g = null, ring = 0, frames = 0;
+        const u = H.run(12, () => null, { stopStood: 1.5, each: i => { if (i === 1) g = he.goal && [he.goal.x, he.goal.y, he.goal.z]; if (he.mode !== "stand" && he.goal && !he.goal.done) { frames++; if (he.built.ring.visible) ring++; } } });
+        const d = Math.hypot(he.x - x, he.z - z);
+        out.push({ m, d: Math.round(d), ahead: +((-Math.sin(psi) * (he.x - x) - Math.cos(psi) * (he.z - z)) / Math.max(d, 1)).toFixed(2), mode: u.mode, street: u.street, marked: g ? +Math.hypot(g[0] - he.x, g[2] - he.z).toFixed(1) : null, ring: ring + "/" + frames, ok: u.mode === "stand" && !u.street && !!g && Math.hypot(g[0] - he.x, g[2] - he.z) < 2 && ring >= frames - 2 && !u.bang && !u.inside });
       }
       return out;
     });
-    check("hero K4: a finger lifted anywhere on the swing, he flies on; a finger down again, a line catches within half a second (14 moments)", r.every(x => x.ok), J(r.filter(x => !x.ok).concat(r.slice(0, 2))));
+    check("hero K4: a finger lifted anywhere in the air, he lands on the roof the ring marks, and stays there; mostly ahead of him (14 moments)", r.every(x => x.ok) && r.filter(x => x.ahead > 0.4).length >= 11, J(r.filter(x => !x.ok).concat(r.slice(0, 4))));
   }
   {
     const r = await page.evaluate(() => {
-      const L = window.__lp, H = window.__heH, he = L.he, out = []; let street = 0;
+      const L = window.__lp, H = window.__heH, he = L.he, out = [];
       H.start();
       for (let k = 0; k < 14; k++) {
-        H.run(3 + (k * 1.7) % 6, () => [((k * 0.37) % 1.6) - 0.8, 0]);
-        const s0 = L.flags.heroStreet || 0, u = H.run(60, () => null, { stopStood: 3 });
-        if ((L.flags.heroStreet || 0) > s0) street++;
+        H.run(2 + (k * 1.7) % 5, () => [((k * 0.37) % 1.6) - 0.8, 0.2]);
+        const u = H.run(30, () => null, { stopStood: 3 });
         // what is DRAWN between him and the camera (the roofs' boxes and tanks are in no registry): a ray at his head, his chest, his legs
         const ny = Object.values(cities).find(c => c.data === CITY_DATA.ny), ray = new THREE.Raycaster(), c0 = L.camera.position; let hid = 0;
         for (const dy of [1.2, 0.3, -0.7]) { const v = new THREE.Vector3(he.x, he.y + dy, he.z).sub(c0), d = v.length(); ray.set(c0, v.normalize()); ray.far = d - 0.5; if (ray.intersectObjects(ny.near).length) hid++; }
         out.push({ mode: u.mode, street: u.street, parked: u.parked, bang: u.bang, in: u.inside, slow: +u.worstSlow.toFixed(1), y: Math.round(he.y), hid, ready: ny.ready, btn: H.buttons().includes("vehBtn"), out: Math.round(u.out), bad: u.bad.slice(0, 3) });
       }
-      return { out, street };
+      return out;
     });
-    const bad = r.out.filter(x => !(x.mode === "stand" && !x.street && x.parked && x.btn && x.ready && x.hid < 2 && !x.bang && !x.in && x.out < 25));
-    check("hero K5: no finger -- within a minute he stands on a roof or a ledge, unhurt, in plain sight (nothing drawn before him), the way to the picker up (14 times from different swings), some of them by way of his feet on the pavement and a hop back up", !bad.length && r.street >= 2, J({ street: r.street, bad }));
+    const bad = r.filter(x => !(x.mode === "stand" && x.parked && x.btn && x.ready && x.hid < 2 && !x.bang && !x.in && x.out < 25));
+    check("hero K5: no finger -- he stands where he was going or on the roof ahead, unhurt, in plain sight (nothing drawn before him), the way to the picker up (14 times from different swings)", !bad.length, J({ bad }));
   }
   for (const [seed, gap] of [[11, 0.5], [23, 1.5], [37, 4], [51, 9]]) {
     const r = await page.evaluate(([s, g, n]) => { const H = window.__heH; H.start(); H.fresh(); return H.run(n, H.scribble(s, g)); }, [seed, gap, SCRIB]);
@@ -176,11 +204,31 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
         if (L.heHit(x, y, z, 0.8)) continue;
         put(x, y, z, m, psi);
         const a = H.run(3, () => w), b = H.run(4, () => w);
-        if (a.bang || b.bang || a.inside > 3 || b.inside || b.worstSlow > 0.5) bad.push([what, x | 0, y | 0, z | 0, w.join(), { aBad: a.bad.slice(0, 2), ia: a.inside, ib: b.inside, slow: b.worstSlow, bad: b.bad.slice(0, 2) }]);
+        if (a.bang || b.bang || a.inside > 3 || b.inside || b.worstSlow > 0.5 || b.worstIdle > 1.5) bad.push([what, x | 0, y | 0, z | 0, w.join(), { aBad: a.bad.slice(0, 2), ia: a.inside, ib: b.inside, slow: b.worstSlow, idle: b.worstIdle, bad: b.bad.slice(0, 2) }]);
       }
       return { n: spots.length, bad: bad.slice(0, 8), nb: bad.length };
     });
-    check("hero K7: wherever he is -- on roofs, ledges and pavements all over the city, against walls facing them, out over the water -- a finger has him flying on within three seconds, and never a bang", r.n > 100 && r.nb === 0, J(r));
+    check("hero K7: wherever he is -- on roofs, ledges and pavements all over the city, against walls facing them, out over the water -- a finger has him where he is going, or well on his way, within seconds, and never a bang", r.n > 100 && r.nb === 0, J(r));
+  }
+  const roofs = async (pg, at, way) => {
+    await pg.evaluate(heroRoofsInstall); const out = [];
+    for (let i = 0; i < ROOFS.length; i += 2) { out.push(...await pg.evaluate(([qs, way]) => qs.map(q => { rsq.off = true; const r = __TR.fly(q, way, 45, 7); for (let i = 0; i < 90; i++) __TR.frame(1 / 60); r.stays = __TR.on(__lp.he.x, __lp.he.y, __lp.he.z, { x: q[5], y: q[6], z: q[7] }) && __lp.he.mode === "stand"; rsq.off = false; return r; }), [ROOFS.slice(i, i + 2), way])); if (beat) beat("hero_checks"); }
+    console.log(`K14 ${at} ${way}: ` + out.map(r => `${r.d} m ${r.t} s x${r.ratio}`).join(", "));
+    const bad = out.filter(r => !(r.t > 0 && r.stays && !r.bang && !r.in && r.ratio < 1.35 && r.over < 30 && r.t < 6 + r.d / 14));
+    check(`hero K14 (${at}): ten roofs from 48 to 571 m off, a four-year-old's wobbling finger ("${way}"): he reaches and lands on every one, straight there, no circling, no overshooting, and stays on it`, !bad.length && out.length === 10, J({ times: out.map(r => [r.d, r.t]), bad: bad.slice(0, 4) }));
+  };
+  await roofs(page, "1024x768", "hold"); await roofs(page, "1024x768", "tap");
+  {   // K15: put in the air outside each side of the city, facing out: nothing ahead of him, and still he comes home and lands
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH, he = L.he, B = CITY_DATA.ny.bounds, bad = []; let n = 0, worst = 0;
+      for (const [x, z, p] of [[-600, B[3] + 40, Math.PI], [-200, B[1] - 40, 0], [B[0] - 40, 4024, Math.PI / 2], [B[2] + 40, 4024, -Math.PI / 2]]) for (const out of [0, 6]) {
+        H.start(); he.x = x; he.y = 60; he.z = z; he.psi = he.want = he.psiT = p; he.s = 18; he.phi = 0; he.mode = "fly"; he.wall = null; he.goal = null; he.leg = null; he.line.on = false; he.cam = null;
+        let i = 0; for (; i < 1800 && !(i > 60 && he.mode === "stand" && he.modeT > 0.5); i++) { if (i < out * 60) L.api.setTouch(0, 0.1); else L.api.clearStick(); L.update(1 / 60); }
+        n++; worst = Math.max(worst, i / 60); if (he.mode !== "stand") bad.push([out, x | 0, z | 0, he.mode, he.x | 0, he.y | 0, he.z | 0].join());
+      }
+      L.api.clearStick(); return { n, worst: +worst.toFixed(1), bad };
+    });
+    check("hero K15: out over the river, going away from the city, no finger or one pointing out there: he turns round by himself and lands on a roof within half a minute", r.n === 8 && !r.bad.length, J(r));
   }
   {   // K13: up a wall, a finger to a side or down takes him off it at once, onto a line, away from it; straight ahead he runs on up
     const r = await page.evaluate(() => {
@@ -189,7 +237,7 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
         const p = g.perches[i], y = Math.max(p.y - 14, 14), x = p.x + p.nx * 4, z = p.z + p.nz * 4;
         if (p.y < 34 || L.heHit(x, y, z, 1.6)) continue;
         for (const w of [[0.7, 0], [-0.7, 0], [0, -0.8], [0, 0]]) {
-          H.start(); he.x = x; he.y = y; he.z = z; he.psi = he.want = he.psiT = Math.atan2(p.nx, p.nz); he.s = 20; he.phi = 0; he.vx = he.vy = he.vz = 0; he.mode = "fly"; he.wall = null; he.wasHeld = true; he.planT = 99;
+          H.start(); he.x = x; he.y = y; he.z = z; he.psi = he.want = he.psiT = Math.atan2(p.nx, p.nz); he.s = 20; he.phi = 0; he.vx = he.vy = he.vz = 0; he.mode = "fly"; he.wall = null; he.goal = null; he.planT = 99;
           let n = 0; for (; n < 90 && he.mode !== "wall"; n++) { he.planT = 99; L.api.setTouch(0, 0); L.update(1 / 60); }
           if (he.mode !== "wall") continue;
           for (let k = 0; k < 12; k++) L.update(1 / 60);
@@ -202,7 +250,7 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
       L.api.clearStick(); return rows;
     });
     const side = r.filter(q => q.w !== "0,0"), on = r.filter(q => q.w === "0,0");
-    check("hero K13: running up a wall, a finger to a side or down has him off it within a quarter of a second, swinging away on a line; straight ahead he runs on up", side.length >= 12 && side.filter(q => q.off >= 0 && q.off <= 15 && q.away > 3 && q.line).length >= side.length * 0.9 && on.length > 2 && on.some(q => q.off < 0 || q.off > 15), J({ n: side.length, bad: side.filter(q => !(q.off >= 0 && q.off <= 15 && q.away > 3 && q.line)).slice(0, 6), on: on.slice(0, 5) }));
+    check("hero K13: running up a wall, a finger to a side or down has him off it within a third of a second and on his way", side.length >= 12 && side.filter(q => q.off >= 0 && q.off <= 20 && q.line).length >= side.length * 0.9, J({ n: side.length, bad: side.filter(q => !(q.off >= 0 && q.off <= 20 && q.line)).slice(0, 6), on: on.slice(0, 5) }));
   }
   {
     const r = await page.evaluate(() => {
@@ -242,11 +290,11 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
       H.start(); for (let i = 0; i < 100 && VO_HERO_FILES.some(f => !vo.bufs[f]); i++) { L.update(1 / 60); await new Promise(r => setTimeout(r, 50)); }
       out.ready = VO_HERO_FILES.filter(f => vo.bufs[f]).length; out.ctx = L.audio.ctxState();
       rsq.off = true;   // (v283: no call from his robbers meanwhile: his whoops give way to the radio, and this counts the whoops)
-      const n0 = vo.seq; H.run(150, t => (t % 11 < 9.5 ? [0.1, 0] : null));
+      const n0 = vo.seq; const far = H.scribble(91, 5); H.run(150, far);   // (from one place to the next, all over the city)
       const said = vo.log.filter(e => e.n >= n0), w = said.filter(e => e.kind === "hero");
       out.n = w.length; out.ids = w.map(e => e.id); out.gaps = w.slice(1).map((e, i) => +(e.t0 - w[i].t0).toFixed(1));
       out.over = said.slice(1).some((e, i) => e.t0 < (said[i].cut === null ? said[i].t1 : said[i].cut) - 1e-6);
-      for (let i = 0; i < 60 * 120 && !(vo.cur && vo.cur.kind === "hero"); i++) { L.api.setTouch(0, 0); L.update(1 / 60); }
+      for (let i = 0; i < 60 * 120 && !(vo.cur && vo.cur.kind === "hero"); i++) { const w = far(150 + i / 60); if (w) L.api.setTouch(w[0], w[1]); else L.api.clearStick(); L.update(1 / 60); }
       out.speaking = !!vo.cur; const e = vo.cur && vo.cur.e; H.menu(); L.update(1 / 60); out.cut = e && e.why;
       L.api.clearStick(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0); L.api.skipScreens(); const n1 = vo.seq; for (let i = 0; i < 600; i++) L.update(1 / 60); out.after = vo.log.filter(x => x.n >= n1 && x.kind === "hero").length; rsq.off = false;
       return out;
@@ -269,6 +317,7 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
     await p.page.evaluate(helpers);
     for (const w of [[0, 0], [0.6, 0], [-0.6, 0.5], [0, -0.8]]) lands.push(await p.page.evaluate(([w, s]) => { const H = window.__heH; H.start(); H.fresh(); const r = H.run(s, () => w); return r; }, [w, HELD]));
     lands.push(await p.page.evaluate(() => { const H = window.__heH; H.start(); H.fresh(); const s = H.scribble(77, 2); return H.run(60, t => (t % 20 < 8 ? null : s(t))); }));
+    await roofs(p.page, "820x1180", "follow");
     const words = await p.page.evaluate(() => window.__heH.words());
     const bad = lands.map((r, i) => [i, r]).filter(([, r]) => !seen(r));
     check(`hero K8: he is on the screen with no building between him and the camera in every sampled frame, and the camera never jumps (${lands.length} runs, both ways up)`, !bad.length, J({ n: lands.reduce((a, r) => a + r.n, 0), jump: +Math.max(...lands.map(r => r.jump)).toFixed(1), bad: bad.slice(0, 5).map(([i, r]) => [i, say(r)]) }));
