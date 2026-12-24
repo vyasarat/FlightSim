@@ -949,7 +949,7 @@ function updatePad(dt, grounded) {
     const TC = TUNE.towerCatch;
     // open wide the moment one is on its way down: that is the wind-up
     const wantA = a.catchClosed ? TC.armClosed : (towerCatchInbound() ? TC.armWide : TC.armIdle);
-    for (const [i, arm] of a.catchArms.entries()) { const sgn = i === 0 ? 1 : -1; arm.rotation.y += (sgn * wantA - arm.rotation.y) * Math.min(1, TC.armRate * dt); }
+    for (const [i, arm] of a.catchArms.entries()) { const sgn = i === 0 ? -1 : 1; arm.rotation.y += (sgn * wantA - arm.rotation.y) * Math.min(1, TC.armRate * dt); }
   }
   const steaming = (onPad && rk.igniteT > 0.4) || (rk.delugeT || 0) > 0;
   if (rk.delugeT > 0) rk.delugeT -= dt;
