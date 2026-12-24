@@ -959,7 +959,7 @@ function updatePad(dt, grounded) {
   }
 }
 
-// ---- T-0: a white flash and a ring racing out across the pad
+// ---- T-0: a warm glow and a ring racing out across the pad
 let shockwave = null;
 function shockRing(x, z) {
   if (!shockwave) {
@@ -973,8 +973,9 @@ function shockRing(x, z) {
 }
 function liftoffShockwave() {
   shockRing(state.x, state.z);
-  el.flash.classList.add("on");
-  setTimeout(() => el.flash.classList.remove("on"), 110);
+  // (v284) a warm glow over the scene, under his buttons (it was the photo's white flash over the whole glass: it looked as if the iPad had gone off)
+  const glow = document.getElementById("liftGlow"); glow.classList.add("on");
+  setTimeout(() => glow.classList.remove("on"), 110);
   deepPop();
   flags.shockwaves = (flags.shockwaves || 0) + 1;
 }

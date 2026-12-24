@@ -242,6 +242,7 @@ function buildVehicleModel(key) {
   vehicleModel = vehTagPlayer(g);
 }
 
+const litC = new THREE.Color();
 function updateVehicleModel(dt) {
   if (!vehicleModel) return;
   // v147: the dad jet poses itself (dadmode.js): yaw-pitch-roll at any attitude
@@ -315,7 +316,13 @@ function updateVehicleModel(dt) {
       heat.position.z = f.position.z + TUNE.sky.heatSize * 0.25;
     }
   }
-  if (vehicleModel.userData.plumeLight) {
+  // (v284) the Starship up in space: a floor on its brightness (black tiles and a shaded side on black were lost)
+  if (state.vp.starship && vehicleModel.userData.rocket) {
+    const p = vehicleModel.userData.rocket, L = RK.starship.lit;
+    if (!p.lit) { p.lit = [new Set(), new Set()]; for (const g of [p.booster, p.stage2]) g.traverse(q => { const i = q.isMesh && q.material.emissive ? L.of.indexOf(q.material.color.getHex()) : -1; if (i >= 0) p.lit[i].add(q.material); }); }   // (the ones toyfinish.js put on it)
+    p.lit.forEach((set, i) => { for (const q of set) q.emissive.setHex(L.air[i]).lerp(litC.setHex(L.space[i]), state.spaceF); });
+  }
+  if (vehicleModel.userData.plumeLight && vehicleModel.userData.plumeLight.parent === vehicleModel) {   // (v284: not while the double catch has it at the tower)
     const on = vehicleModel.userData.flame.visible && state.nightF > 0.3;
     vehicleModel.userData.plumeLight.intensity = on ? 4 * state.nightF : 0;
     vehicleModel.userData.plumeLight.position.z = vehicleModel.userData.flame.position.z + 1;

@@ -19,11 +19,11 @@ const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) ||
     await upto("split", "04a-let-go"); await pay("04b-parting", 100); await upto("turn", "05a-turn"); await pay("05b-turned", 30);
     await upto("burn", "06a-fly-back"); await pay("06b-burning", 90); await upto("fins", "07a-little-wings"); await pay("07b-wings-out", 60);
     await upto("slow", "08a-slow"); await pay("08b-one-will-not-light", 60); await go(() => __DC.step(90)); await shot("08c-the-others-save-it");
-    await upto("open", "09-open-the-arms"); await upto("arms", "10a-here-it-comes", 60);
+    await upto("open", "09a-open-the-arms"); await pay("09b-arms-opening", 14); await upto("arms", "10a-here-it-comes", 60);
     await go(() => __DC.step(260)); await shot("10b-hovering-not-lined-up");
     await go(() => { const m = dc.m, t = __DC.ready()[0]; let x = t.x; __DC.down(x, t.y); for (let i = 0; i < 300 && !m.s.lined; i++) { const c = m.k.rows[m.k.i].cue(m); x += Math.sign(c.socket.x - c.handle.x) * 4; __DC.move(x, t.y); __DC.step(1); } __DC.step(6); }); await shot("10c-green");
-    await go(() => { for (let i = 0; i < 90; i++) { const m = dc.m, c = m.k.rows[m.k.i].cue(m); __DC.step(1); if (m.s.lock) break; } __DC.up(); __DC.step(80); }); await shot("10d-coming-through");
-    await go(() => { __DC.play({ react: 0.1 }, m => !!m.s.caught); __DC.step(12); }); await shot("10e-caught");
+    await go(() => { for (let i = 0; i < 90; i++) { const m = dc.m, c = m.k.rows[m.k.i].cue(m); __DC.step(1); if (m.s.lock) break; } __DC.up(); __DC.step(80); }); await shot("10d-coming-through"); await go(() => { for (let i = 0; i < 200 && dc.m.s.wide; i++) __DC.step(1); __DC.step(12); }); await shot("10d2-arms-closing");
+    await go(() => { __DC.play({ react: 0.1 }, m => !!m.s.caught); __DC.step(6); }); await shot("10e-caught"); await go(() => __DC.step(30)); await shot("10f-steam");
     await upto("horn", "11a-tell-everybody"); await pay("11b-horns", 100); await upto("crew", "12a-the-truck"); await pay("12b-let-down", 120); await go(() => __DC.step(140)); await shot("12c-rolling-away"); await go(() => __DC.step(120)); await shot("12d-hooray");
     await go(() => { __DC.play({}); __DC.step(90); }); await shot("13-flying-on");
     if (!ONLY) { const svg = await go(() => Object.values(DC_ICON)); const big = await browser.newPage({ viewport: { width: 1200, height: 120 } }); await big.setContent(`<body style="margin:0;background:#5c6672;display:flex;gap:8px;padding:12px">${svg.map(q => `<div style="width:88px;height:88px;flex:none">${q}</div>`).join("")}</body>`); await big.screenshot({ path: path.join(OUT, `${W}x${HH}-14-strip-large.png`) }); await big.close(); }

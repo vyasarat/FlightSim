@@ -912,7 +912,7 @@ async function install(cfg) {
     yachtSeat() { SETUP.yacht(); L.api.setView(false); step(10, () => L.api.setStick(0, 0)); },
     rocket() { L.api.setVehicle("rocket"); L.api.placeOnRunway(); step(10); L.api.setThrottle(true); step(60 * 5); },
     rocketCatch() {   // (v284) its call, joined, staged to the arms: the booster made on the way
-      dc.off = false; L.api.setVehicle("starship"); L.api.placeOnRunway(); step(90); dc.off = true; const m = dc.m; if (!m) return;
+      dc.off = false; L.api.setVehicle("starship"); L.api.placeOnRunway(); dc.skip = 0; step(90); dc.off = true; const m = dc.m; if (!m) return;
       L.api.setThrottle(true); step(60 * 2); step(20); m.s.tip = 1; dcBoosterMake(m); mkStageTo(m, m.k, 10); step(60 * 6);
     },
     rover() {
