@@ -10,7 +10,7 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v285 (2026-12-24): he catches the booster with the tower's arms (the double catch, first half)
+## v287 (2026-12-24): he catches the booster with the tower's arms (the double catch, first half)
 
 In his game: **standing on the pad in the Starship, the radio calls: today the tower will catch the booster, right out of
 the sky. He launches as he always does, and he is in it.** The parent: "HE moves the tower's arms: drag them to line up
@@ -26,6 +26,25 @@ lights run up the tower with the horns. For every rocket: the ship shows up agai
 under the buttons instead of a white flash over them, and the tower's idle arms no longer cross in an X. The
 voice tells all of it. New: `cockpit/js/doublecatch.js`, `TUNE.doubleCatch`, 31 lines and 11 cheers; checks DC1 to DC8 and a
 row in the leaving matrix. Next: the second half, where the same arms catch the ship too.
+
+## v286 (2026-12-24): touch a place and Captain Kite goes there; a robber in a bathtub on wheels
+
+**He touches a roof, a wall, a street or a robber, and Kite swings to THAT and lands on it.** The parent: "Captain Kite is very
+hard to steer ... Make it 'touch a place and he goes there'." A bright ring sits on the exact spot all the time he is on his
+way. If a tower is in between he goes round it and comes straight back on course; a drag to another place turns him at once; a quick
+tap is enough; let go in the air and he lands on the nearest roof ahead, with the ring on it first. On a roof he stays until the next
+touch. He is slower and turns quicker, and the camera stays behind him and looks where he is going. Ten roofs, 48 to 571 m
+off, with a four-year-old's wobbling finger: the old steering reached 1 of the 10 within a minute each, the same upright; now
+all ten, both ways up, straight there (`scripts/hero_roofs.js`, check K14). A touch on a robber holds on to him as he runs, even a tap.
+
+Sometimes Pudding Paul now gets away in a bathtub on wheels. It wobbles down the middle of the avenue honking its shower head,
+suds flying, the stolen cake (or trumpet, or teddy) tied on behind, and boings over every crossing on its springs, so it never
+meets the traffic. It tires like they all do: a wheel hops off, it stops, Paul climbs out puffing, and the yellow line has him.
+The rest of the robbers is easier to see and funnier: the camera looks down to them as they run; the line stops at the
+shoulders, so a cross face and kicking feet stick out of the parcel; they go down the chute head first with their legs waving
+out of the top; in jail they cross their arms, and a rubber duck sits on Nick's head. The big ring no longer sits on Kite
+himself when a robber is far off, and the arrow shows the way to the police station as soon as the parcel is up. At the end
+the ducks come back: a fountain of them out of the chute, over the cheering square.
 
 ## v284 (2026-12-24): the real names
 

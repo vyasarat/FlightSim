@@ -156,7 +156,7 @@ const VO_ACTS = {
     open: { by: "loot", cake: "open_cake", trumpet: "open_trumpet", teddy: "open_teddy" },
     celebrate: { by: "loot", cake: "celebrate_cake", trumpet: "celebrate_trumpet", teddy: "celebrate_teddy" },
     rows: { find1: { by: "nick", tiptoe: "1_tiptoe", hop: "1_hop", twirl: "1_twirl" }, wrap1: "2", take1: "3", drop1: "4",
-            find2: { by: "paul", roll: "5_roll", march: "5_march", skip: "5_skip" }, wrap2: "6", take2: "7", drop2: "8",
+            find2: { by: "paul", roll: "5_roll", march: "5_march", skip: "5_skip", tub: "5_tub" }, wrap2: "6", take2: "7", drop2: "8",
             home: { by: "loot", cake: "9_cake", trumpet: "9_trumpet", teddy: "9_teddy" } },
     hints: { find1: "1", find2: "5", home: "9" },
     cheers: { find1: ["robbers/cheer1"], wrap1: ["robbers/cheer2"], take1: ["robbers/cheer3"], drop1: ["robbers/cheer4"], find2: ["robbers/cheer5"], wrap2: ["robbers/cheer6"], take2: ["robbers/cheer7"], drop2: ["robbers/cheer8"] } },

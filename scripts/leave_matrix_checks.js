@@ -688,7 +688,7 @@ async function install(cfg) {
     }
     // (v283) Captain Kite's robbers: them, the loot, the line, the arrow with none on; his town's station out of the hero
     if (typeof kr !== "undefined" && kr.built) {
-      const on = k === "hero" && !menuOpen() && !dadActive(), left = [["Nick", kr.rob.nick.g], ["Paul", kr.rob.paul.g], ["line", kr.line], ["star", kr.st.star], ["arrow", kr.arrow], ["ducks", kr.ducks], ["confetti", kr.conf]].concat(kr.st.loot.map((g, i) => ["loot " + i, g]), kr.st.crowd.map((g, i) => ["person " + i, g])).filter(q => q[1].visible).map(q => q[0]);
+      const on = k === "hero" && !menuOpen() && !dadActive(), left = [["Nick", kr.rob.nick.g], ["Paul", kr.rob.paul.g], ["line", kr.line], ["star", kr.st.star], ["arrow", kr.arrow], ["ducks", kr.ducks], ["confetti", kr.conf], ["tub", kr.tub.g], ["tub wheel", kr.tub.wheel]].concat(kr.st.loot.map((g, i) => ["loot " + i, g]), kr.st.crowd.map((g, i) => ["person " + i, g])).filter(q => q[1].visible).map(q => q[0]);
       if (left.length && !(on && (rsq.m || rsq.after))) b("robbers left drawn", "the robbers' things drawn with none on: " + left.join(", "));
       if ((kr.auto || kr.aimed || kr.slow !== 1) && !(on && rsq.m)) b("robbers left on", "Kite still steered or slowed for a mission that is over");
       if (!on && (kr.st.body.visible || kr.st.beam.visible)) b("robbers' station left", "the police station drawn in the " + state.vehicleKey);
