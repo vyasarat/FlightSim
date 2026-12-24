@@ -53,7 +53,7 @@ function krAuto() { return (kr.auto || (!!kr.latch && kr.aimed && !state.touchin
 // he goes as soon as the picture is behind him again)
 function krHold() { const m = krNow(); return !!m && (m.on || !!m.gl || !!m.payShot || (!!m.s.free && rsq.camU > 0)); }
 // a robber is just being wound up, or has just been found: something to see, nowhere new to go (no ring of his own meanwhile, and no new place out of a finger still down)
-function krShow() { const m = krNow(); return !!m && !m.call && m.k.phase !== "do"; }
+function krPayoff() { const m = krNow(); return !!m && !m.call && m.k.phase !== "do"; }
 // time for him goes slowly while the line winds a robber up: he hangs in the air and watches
 function krDt(dt) { return kr.slow === 1 ? dt : dt * kr.slow; }
 // the way the camera turns (rad) while the line winds a robber up, or null: to him, a little to the side, so that Kite is not over him
