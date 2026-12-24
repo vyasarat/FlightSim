@@ -89,7 +89,7 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
 ## Architecture that bites everywhere
 
 - Classic scripts share **one global scope**, loaded in `index.html` order. A new file under
-  `cockpit/js/` needs its script tag in the right place, an entry in `ASSETS` in `sw.js`, and a
+  `cockpit/js/` needs its script tag in the right place with `type="lp/boot"` (v280, `boot.js`; the gate fails without it), an entry in `ASSETS` in `sw.js`, and a
   `CACHE_NAME` bump.
 - **One owner each**: every button in `buttons.js`; every solid in `solids.js`, which every
   vehicle asks; every vehicle a row in `vehicles.js` (ask `vehParked()`/`vehSolid()`, not phase).
