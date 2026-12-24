@@ -622,6 +622,8 @@ const BZ_DEF = rsqRegister({
   // his own games in it: the arena (its ramp, its junk cars, the giant truck's show), a count anywhere, the fireworks
   playing: () => mtCovers(state.x, state.z, BZ.arena) || spCounters.some(c => c.counting()) || el.bigNum.classList.contains("on") ||
     (mtruck.phase !== "armed" && Math.hypot(state.x - mtruck.x, state.z - mtruck.z) < TUNE.monsterTruck.monsterQuiet) || (typeof fbarge !== "undefined" && fbarge.phase === "show"),
+  // (no radio button in a countdown, nor while the bus he has just helped stands before him with its party on)
+  mine: () => spCounters.some(c => c.counting()) || (!!rsq.after && !!bzr.bus && Math.hypot(bzr.bus.x - state.x, bzr.bus.z - state.z) < BZ.party),
   // not in the middle of a crush or a jump; and not while the last bus is still in front of him
   free: (force) => !!bzr.bus && (force || bzr.bus.st === "mud") && !(mon.lastCrushT > 0) && !mon.air && !eject.active && !(typeof raceOn === "function" && raceOn()) && !(typeof trk !== "undefined" && trk.on),
   parts: BZ_PARTS, where: BZ_WHERE, keep: () => bzr.bus && bzr.on && Math.hypot(bzr.bus.x - state.x, bzr.bus.z - state.z) < BZ.stay ? { who: bzr.look } : null,

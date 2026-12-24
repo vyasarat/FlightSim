@@ -432,6 +432,7 @@ rsqRegister({
     const near = (x, z, r) => Math.hypot(state.x - x, state.z - z) < r, R = harbor.ramp, L = BRQ.keep.lock;
     return boatCannonCan() || boat.air > 0 || (!!R && near(R.x, R.z, BRQ.keep.ramp)) || (state.x > L[0] && state.x < L[1] && state.z > L[2]) || (lock.state !== "idle" && lock.state !== "done") || sea.ski.state === "race" || yachtGarageCan();
   },
+  mine: () => (lock.state !== "idle" && lock.state !== "done") || sea.ski.state === "race",   // (the lock is filling round him, or he is racing: no radio button)
   parts: BR_PARTS, where: BR_WHERE,
   // (v286) the place whose turn it is among those he can reach and has in front of him
   site(force, where) {

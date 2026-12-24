@@ -78,12 +78,12 @@ function rsqHand(d, take) {
   return h;
 }
 // where it could start now, or null
-function rsqCan(d, force) { return d.free(force) && (force || !d.playing()) ? d.site(!!force) : null; }
+function rsqCan(d, force) { return d.free(force) && !(force ? d.mine && d.mine() : d.playing()) ? d.site(!!force) : null; }
 // ... only asked (a def with no places of its own can start anywhere, and its site() deals: not asked)
-function rsqMay(d, force) { return d.free(force) && (force || !d.playing()) && (!d.where || !!d.site(!!force)); }
+function rsqMay(d, force) { return d.free(force) && !(force ? d.mine && d.mine() : d.playing()) && (!d.where || !!d.site(!!force)); }
 // THE RADIO BUTTON (v286; the parent, 2026-12-24: "ONE MISSION BUTTON. A glowing radio button in every vehicle that has missions. He taps it and a
 // random one starts near him"): up while one can start here and none is on or calling. His tap starts the one whose turn it is, joined at once: he asked
-// for it. It asks every `radioT` s whether one can (rsq.radio), not every frame.
+// for it. It asks every `radioT` s whether one can (rsq.radio), not every frame. Down only while def.mine() (optional): he is in the middle of something it would break.
 function rsqRadioAsk(L, dt) {
   el.radioBtn.classList.toggle("lowSlot", L[0].kind === "heli");
   if (rsq.m || state.exploding || eject.active || (L[0].kind === "heli" && state.phase !== "AIRBORNE")) { rsq.radio = false; rsq.radioT = 0; return; }
