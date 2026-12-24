@@ -647,3 +647,51 @@ v284 plays `open1`, steps and hints 1 to 12, `safe`, `hover`, the two engine lin
 - half2: "What a catch! The horns are honking, the lights are flashing, and it's all because of you."
 - celebrate: "The booster is home, and the ship is home. You caught the whole rocket! And now it's ready to fly again."
 - celebrate2: "You flew to space, you went round the whole world, and the tower caught you. Welcome home, pilot!"
+
+## Captain Kite's robbers (v283; the parent, 2026-12-24: "The voice says who they are and what they took")
+
+Brian again, for a mission built out of parts: a line with a second part to its name is one of several, picked with the part
+(what was taken, how that robber runs), so no two missions in a row sound the same. The robbers, NOODLE NICK (tall and thin,
+on the roofs) and PUDDING PAUL (short and round, down on the street), never speak: they grumble, and that is made in the
+game, not recorded. Kite's whoops are his own, as they were. The cheers here are the mission's own files (`cheerN`).
+Record: `python3 scripts/voice_record.py --acts robbers`, then `node scripts/voice_install.js robbers`.
+
+### act robbers
+- open_cake: "Calling Captain Kite! Two silly robbers took the baker's giant cake! Can you catch them?"
+- open_trumpet: "Calling Captain Kite! Two silly robbers took the golden trumpet from the music shop! Can you catch them?"
+- open_teddy: "Calling Captain Kite! Two silly robbers took the biggest teddy bear in the toy shop! Can you catch them?"
+- step1_tiptoe: "Swing to the yellow arrow. It's Noodle Nick, tiptoeing over the roofs!"
+- step1_hop: "Swing to the yellow arrow. It's Noodle Nick, hopping over the roofs like a frog!"
+- step1_twirl: "Swing to the yellow arrow. It's Noodle Nick, twirling over the roofs like a dancer!"
+- step2: "There he goes! Point right at him, and your yellow line will wrap him up."
+- step3: "He's wrapped up like a present! Now swing him to the big blue light."
+- step4: "This is the police station. Tap the chute, and down he goes!"
+- step5_roll: "Oh! Nick's sack was full of rubber ducks! Pudding Paul has the real one, and he's rolling down the street like a ball!"
+- step5_march: "Oh! Nick's sack was full of rubber ducks! Pudding Paul has the real one, and he's marching down the street!"
+- step5_skip: "Oh! Nick's sack was full of rubber ducks! Pudding Paul has the real one, and he's skipping down the street!"
+- step6: "He's puffing already! Point right at him, and wrap him up too."
+- step7: "Look at his little legs wiggle! Swing him to the big blue light."
+- step8: "One more for the police station. Tap the chute!"
+- step9_cake: "Now let's take the cake home, so everybody can have some. Tap the cake!"
+- step9_trumpet: "Now let's take the trumpet home, so we can hear it play. Tap the trumpet!"
+- step9_teddy: "Now let's take the teddy bear home, for a great big hug. Tap the teddy!"
+- hint1: "Hold your finger on the yellow arrow."
+- hint2: "Hold your finger on the robber."
+- hint3: "Hold your finger on the blue light."
+- hint4: "Tap the big round chute."
+- hint5: "Hold your finger on the yellow arrow."
+- hint6: "Hold your finger on the robber."
+- hint7: "Hold your finger on the blue light."
+- hint8: "Tap the big round chute."
+- hint9: "Tap the ring, to give it back."
+- cheer1: "You found him!"
+- cheer2: "All wrapped up!"
+- cheer3: "Special delivery!"
+- cheer4: "Down the chute! Clang!"
+- cheer5: "There he is!"
+- cheer6: "Round and round, and a bow on top!"
+- cheer7: "Two silly robbers!"
+- cheer8: "In he goes! Clang!"
+- celebrate_cake: "Hooray for Captain Kite! The cake is home, and there's a slice for everybody. Well, not for those two!"
+- celebrate_trumpet: "Hooray for Captain Kite! The golden trumpet is home, and the whole city wants to dance!"
+- celebrate_teddy: "Hooray for Captain Kite! The teddy bear is home, and it's hugs for everybody!"

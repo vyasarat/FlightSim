@@ -32,6 +32,7 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 ## Open predictions (one line each, marked from a sitting only)
 
 - v284: he hears the radio on the pad and launches; at the tower he drags the arms under the booster without the ghost hand, shouts at the clang, and goes back to the pad to do it again.
+- v283: the first time he sees the big yellow arrow as Captain Kite he swings to it, and he asks to catch the robbers again.
 - v281: he pulls the ship off without help, because he can see the rocks behind it.
 - v279: he goes for the ship the first time he sees its flare from the speedboat, and what he talks about after is the
   bridge going up; pointing the boat at the float is the step he needs help with first.

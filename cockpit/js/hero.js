@@ -245,7 +245,7 @@ function heLow(S, yb) { return S.mode === "swing" ? Math.max(yb, S.yb) : yb; }
 function hePlan(from, free) {
   const P = HE.plan, W = HE.swing, S0 = from || he;
   const g = heGround(S0.x, S0.z);
-  const base = g + (he.dnK > 0 ? lerp(W.mid, W.low, he.dnK) : lerp(W.mid, W.high, he.upK));
+  const base = he.aimY != null ? Math.max(g + W.low, he.aimY) : g + (he.dnK > 0 ? lerp(W.mid, W.low, he.dnK) : lerp(W.mid, W.high, he.upK));
   let best = null, bc = Infinity;
   for (const lift of P.lifts) for (const a of P.turns) for (const sg of a === 0 || a === 180 ? [1] : [1, -1]) {
     const d = a * DEG * sg;
@@ -284,15 +284,18 @@ function heInward(sg) {
 // ---- the finger ----------------------------------------------------------------
 function heFinger(dt) {
   const F = HE.finger;
-  he.held = !!state.touching && !menuOpen(); he.side = 0;
+  he.held = !!state.touching && !menuOpen(); he.side = 0; he.aimY = null;
+  if (krHold()) he.held = false; else if (krAuto()) he.held = true;   // (v283: on the police station's roof the finger is the step's; the help holds on for him)
   let nx = 0, ny = 0;
-  if (he.held) {
+  if (he.held && state.touching) {
     if (state.touchIsPoint) { nx = state.touchNX; ny = state.touchNY; } else { nx = state.ctrlBank; ny = state.ctrlPitch; }
   }
   he.nx = nx; he.ny = ny;
   he.upK = clamp((ny - F.upFrom) / (F.upTo - F.upFrom), 0, 1);
   he.dnK = clamp((F.downFrom - ny) / (F.downFrom - F.downTo), 0, 1);
   if (!he.held) { he.want = he.psi; heInward(0); return; }
+  const A = krAim();   // (v283: his finger is on a robber, or the station: straight there)
+  if (A) { he.want = Math.atan2(he.x - A.x, he.z - A.z); he.aimY = A.y; he.upK = he.dnK = 0; heInward(0); return; }
   // where he points, as a heading: the way his finger is on the picture the camera draws. Straight on keeps the way he
   // was going -- and learns the way he had to turn, so the city's edge turns him once and not for ever
   const yaw = he.cam ? he.cam.yaw : he.psi;
@@ -366,7 +369,7 @@ function heHome() {
 function heAnchor(px, py, pz, up) {
   const N = HE.line, minY = he.y + up, c = [];
   for (const b of he.grid.boxes) {
-    if (b.y1 < minY + 1 || b.o3 || b.cap || b.hw < 2) continue;
+    if (b.y1 < minY + 1 || b.o3 || b.cap || b.hw < 2 || b.noAnchor) continue;
     if (Math.abs(b.x - px) > N.reach || Math.abs(b.z - pz) > N.reach) continue;
     let x = clamp(px, b.x - b.hw, b.x + b.hw), z = clamp(pz, b.z - b.hd, b.z + b.hd), nx = 0, nz = 0;
     // on the face that looks at him
@@ -470,6 +473,7 @@ function heZip(p) {
 
 // ---- the frame --------------------------------------------------------------------
 function updateHero(dt) {
+  dt = krDt(dt);                       // (v283: he hangs in the air while his line winds a robber up)
   el.rotateArrow.classList.remove("on");
   state.phase = "TAXI";                // "not flying" -- so nothing in the air meets him (vehicles.js)
   setEngine(0);
@@ -487,6 +491,7 @@ function updateHero(dt) {
       if (he.mode === "swing") heMode("fly");
       heLetGo(); if (he.s * Math.sin(he.phi) > -6) { heFlip(); voHeroWhoop(); } whoosh(); he.offs++; he.planT = 0;
     }
+    if (he.held && he.mode !== "leg") krDive();
     if (he.mode === "leg") heLegFly(dt);
     else if (he.mode === "zip") heZipFly(dt);
     else if (he.mode === "wall") heWallRun(dt);
@@ -641,7 +646,7 @@ function heLegFly(dt) {
   he.phi = Math.atan2(heLp[4], Math.max(vh, 0.5)); he.s = Math.hypot(vh, heLp[4]);
   if (he.line.on && he.line.k >= 1 && !he.line.taut) { he.line.taut = 1; heTwang(); }
   if (he.line.on && u > 0.72) heLetGo();
-  if (u >= 1) hePutOn(l.to);
+  if (u >= 1) { if (l.to) hePutOn(l.to); else heFree(); }   // (v283: a leg to a robber ends in the air)
 }
 function heWind(dt) {
   const W = HE.wind, want = he.mode === "stand" ? 0 : clamp((state.speed - W.from) / (W.full - W.from), 0, 1);
@@ -916,17 +921,19 @@ function heDrawAir(dt, B) {
 function heCamera(dt) {
   const C = HE.cam;
   camera.up.set(0, 1, 0);
+  const kb = krBack(), Cb = C.back + kb * KR.back, Cu = kb * KR.backUp;   // (v283: back from him with a parcel on his line; 0 with none)
   let c = he.cam;
   const fresh = !c;
   if (fresh) c = he.cam = { yaw: he.psi, elev: 0, k: 1, lx: 0, ly: 0, lz: 0, lean: 0, up: C.upStand, over: 0, gx: 0, gy: C.lookUp, gz: 0 };
   const e1 = (r) => fresh ? 1 : 1 - Math.exp(-r * dt);
-  c.yaw += wrapPi(he.psi - c.yaw) * e1(he.mode === "stand" ? 1.6 : C.yawRate);
+  const look = krLook();   // (v283)
+  c.yaw += wrapPi((look === null ? he.psi : look) - c.yaw) * e1(look !== null ? KR.wind.yaw / kr.slow : he.mode === "stand" ? 1.6 : C.yawRate);
   c.lx += (he.vx - c.lx) * e1(C.rate); c.ly += (he.vy - c.ly) * e1(C.yRate); c.lz += (he.vz - c.lz) * e1(C.rate);
   // how high it rides: down to his own height and under it through the bottom of a swing, so the walls stand over him
   const low = he.mode === "swing" ? clamp(1.25 - Math.abs(he.phi + 0.1) * 1.7, 0, 1) : 0;
   c.up += ((he.mode === "stand" ? C.upStand : lerp(C.up, C.upLow, low)) - c.up) * e1(C.upRate);
   const spot = (elev, k, o) => {
-    const D = Math.hypot(C.back, c.up), a = Math.atan2(c.up, C.back) + elev, h = Math.cos(a) * D, tk = C.trail;
+    const D = Math.hypot(Cb, c.up + Cu), a = Math.atan2(c.up + Cu, Cb) + elev, h = Math.cos(a) * D, tk = C.trail;
     return o.set(he.x + (Math.sin(c.yaw) * h - c.lx * tk) * k, he.y + 0.6 + (Math.sin(a) * D - c.ly * tk * 0.8) * k, he.z + (Math.cos(c.yaw) * h - c.lz * tk) * k);
   };
   const clearAt = (elev) => { const p = spot(elev, 1, heV[0]); return heClearTo(he.x, he.y + 0.6, he.z, p.x, p.y, p.z, C.clear); };
@@ -936,7 +943,7 @@ function heCamera(dt) {
   c.elev += (want - c.elev) * e1(want > c.elev ? C.elevRate * 2.4 : C.elevRate * 0.5);
   const k = clearAt(c.elev);
   c.k += (k - c.k) * e1(k < c.k ? C.in : C.out);
-  const D = Math.hypot(C.back, c.up);
+  const D = Math.hypot(Cb, c.up + Cu);
   const kk = Math.max(Math.min(c.k, k), Math.min(1, C.minBack / D));
   spot(c.elev, kk, camera.position);
   const gy = heGround(camera.position.x, camera.position.z) + 1.2;
@@ -957,6 +964,7 @@ function heCamera(dt) {
   c.gx += (ax + rx * cut - c.gx) * e1(C.catchRate); c.gz += (az + rz * cut - c.gz) * e1(C.catchRate);
   c.gy += ((on ? Math.max(C.lookUp, (l.y - he.y) / dl * C.catch) : C.lookUp) - c.gy) * e1(C.catchRate);
   lookV.set(he.x + c.lx * C.lead + c.gx, he.y + c.gy + c.ly * C.leadUp, he.z + c.lz * C.lead + c.gz);
+  krLookAt(lookV, c, look !== null, dt);   // (v283: down a little to the robber while the line winds him up; nothing with no mission)
   // (looking ahead of him never takes him off the picture: no further than lookMax degrees off him, however near the camera is)
   const toHim = heV[1].set(he.x, he.y + 0.6, he.z).sub(camera.position).normalize(), ahead = heV[2].copy(lookV).sub(camera.position).normalize();
   const offHim = Math.acos(clamp(toHim.dot(ahead), -1, 1)), most = C.lookMax * DEG;
