@@ -43,7 +43,9 @@ function krPick() { const p = {}; for (const k in KR_PARTS) { const from = KR_PA
 function krAim() { return (kr.aimed || kr.auto) && krNow() ? krGoal(rsq.m) : null; }
 function krAuto() { return kr.auto && !!krNow(); }
 // his finger is not his line's now: he is on his way on to the station's roof, or on it
-function krHold() { const m = krNow(); return !!m && (m.on || !!m.gl); }
+// (or in the last scene: the picture is the square's and stands still, so he stands in it; payFrame gives him back, and
+// he goes as soon as the picture is behind him again)
+function krHold() { const m = krNow(); return !!m && (m.on || !!m.gl || !!m.payShot || (!!m.s.free && rsq.camU > 0)); }
 // time for him goes slowly while the line winds a robber up: he hangs in the air and watches
 function krDt(dt) { return kr.slow === 1 ? dt : dt * kr.slow; }
 // the way the camera turns (rad) while the line winds a robber up, or null: to him, a little to the side, so that Kite is not over him
@@ -347,7 +349,8 @@ const KR_ROWS = [
     assist(m) { m.s.go = true; }, done: (m) => m.s.go === true,
     // (Kite comes down to stand among them: a leg to a place in the square, tried clear; if it is not, he stays on the roof)
     onDone(m) { m.payShot = true; m.s.beat = 0; krBow(); whoosh(); synthBlip("sine", 400, 1300, 0.5, 0.12, 0); },
-    payFrame(m) { const t = m.k.payT, S = m.s; for (const b of KR.show) if (S.beat < b[0] && t >= b[0]) { S.beat = b[0]; for (const w of b[1]) krShow(m, w); } } }),
+    // (a finger after payHold s: Kite is his again, and the picture goes back to him)
+    payFrame(m) { const t = m.k.payT, S = m.s; if (t >= RSQ.payHold && state.touching && !m.on) { m.payShot = false; S.free = true; } for (const b of KR.show) if (S.beat < b[0] && t >= b[0]) { S.beat = b[0]; for (const w of b[1]) krShow(m, w); } } }),
 ];
 function krShow(m, w) {
   if (w === "home") { thunk(); synthBlip("triangle", 784, 1568, 0.4, 0.14, 0); if (m.parts.loot === "trumpet") [523, 659, 784, 1047].forEach((f, i) => synthBlip("sawtooth", f, f, i > 2 ? 0.5 : 0.14, 0.09, 0.2 + i * 0.16)); }
