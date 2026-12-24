@@ -109,6 +109,10 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
       The flares still come by themselves.
    Then the Blender helicopter (branch `heli-model`, 70118f4, parked: a third pair of fresh judges, the tier, one review),
    and the rescue's door, doorway and winch in its style if the parent says yes.
+3a. **Kite's steering, polish** (v286's reviews, 2026-12-24; none of it blocks): the twirling Nick is behind a building for the first second
+   and a half of his chase (KR10 red on it: 209 of 301 frames, 211 asked; Paul 301 of 301); upright, a grey post stands before Kite when he lands on
+   the pavement; the ring is half behind Kite when the place is right behind him, and close to the bottom edge when he lets go; a touched
+   roof may be a box that stands crooked or a deck with cars on it (`heRoofSpot`); the starburst outshouts the ring on a wall.
 3b. **Things for the hero to do** (Captain Kite, v276; the parent, 2026-12-22): after the parent has watched him swing. Not
    before: v276 is only the swinging. (A new name or colours for him: VOICE.md's `### act picker` `hero` line, `TUNE.hero.suit`.)
    - From the law review of v276, for later: his map of the city is built once a page and never again (a box that has gone is an

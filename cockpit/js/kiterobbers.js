@@ -346,8 +346,11 @@ function krPoint(m, dt) {
   const key = krRow(m).key.replace(/^(find|wrap)/, "rob");
   if (kr.latch !== key || (krTouch() ? !near && he.picks !== kr.latchN : he.pressT > HE.touch.tap)) kr.latch = null;
   if (near && (!m.call || d < KR.touch)) { kr.latch = key; kr.latchN = he.picks; }
+  const r = krWho(m);
+  // (he has sat down puffing, and Kite rests on a roof somewhere with the finger simply left down: off he goes to fetch him)
+  if (!kr.latch && /^wrap/.test(krRow(m).key) && r.st === "sit" && r.t > KR.run.tire + KR.anyT && krTouch() && he.mode === "stand" && he.modeT > KR.restT) { kr.latch = key; kr.latchN = he.picks; }
   // (he has sat down puffing a while, and Kite is about with a finger down: any finger will do)
-  const r = krWho(m), any = /^wrap/.test(krRow(m).key) && r.st === "sit" && krTouch() && r.t > KR.run.tire + KR.anyT && krFar(krMid(r, krT)) < KR.anyR, on = near || !!kr.latch;
+  const any = /^wrap/.test(krRow(m).key) && r.st === "sit" && krTouch() && r.t > KR.run.tire + KR.anyT && krFar(krMid(r, krT)) < KR.anyR, on = near || !!kr.latch;
   kr.aimed = on || any;
   if (m.call && on && (m.s.pt = (m.s.pt || 0) + dt) > KR.joinT) rsqJoin(m);
   return on;
@@ -462,7 +465,9 @@ function krFound(m) {
   const r = krWho(m), d = krFar(krMid(r, krG)); if (m.call || d >= KR.see || !krSeen(krG)) return false;
   const S = m.s; S.seeN = (S.seeN || 0) + 1; if (S.seeN > KR.seeMost * 60 || d < KR.dive.off * 2) return true;
   if (S.seeN % 4 !== 1 || he.mode === "stand" || rsqPx(krMid(r, krT), 1).off2 > KR.chase.in) return false;   // (and in the picture: the camera is turning to him)
-  const w = krWayIn(r, d); return !!w && w.n >= 5;
+  const w = krWayIn(r, d); if (!w || w.n < 5) return false;
+  const c = camera.position, q = krMid(r, krT), h = r.mid * r.o.k; for (const u of [-0.8, 0, 0.9]) if (heClearTo(c.x, c.y, c.z, q.x, q.y + u * h, q.z, 0.1) < 0.985) return false;   // (and he sees him too, feet to head, not only Kite)
+  return true;
 }
 
 function krBow() {
