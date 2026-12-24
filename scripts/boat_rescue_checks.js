@@ -156,6 +156,7 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
             const over = (x) => x > HB_TOWER_X[0] + 13 && x < HB_TOWER_X[1] - 13;
             if (o.onAtLift === null && b.state === "lifting") o.onAtLift = T.cars.filter(c => over(c.x)).length;
             if (b.open > 0.02) for (let k = 0; k < T.cars.length; k++) { T.mesh.getMatrixAt(k, M); M.decompose(P, Q, K); if (over(P.x) && K.x > 0.01) o.air++; }
+            if (i === 700) o.wait = T.cars.filter((c, k) => Math.abs(c.x - px[k]) < 0.001 && (c.dir > 0 ? c.x < HB_TOWER_X[0] - 20 && c.x > HB_TOWER_X[0] - 90 : c.x > HB_TOWER_X[1] + 20 && c.x < HB_TOWER_X[1] + 90)).length;
             T.cars.forEach((c, k) => { const d = Math.abs(c.x - px[k]); if (d < 500) o.jump = Math.max(o.jump, d); }); px = T.cars.map(c => c.x);
           }
           o.warn = +(o.warn / 60).toFixed(2); o.jump = +o.jump.toFixed(2); if (rsq.m) rsqEnd("left"); let t = 0; while (b.open > 0 && t < 900) { H.step(1); t++; } H.step(2);
@@ -171,7 +172,7 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
         return { runs, under: runs.under };
       });
       tick(); console.log("BR13 " + JSON.stringify(g));
-      check("BR13 the drawbridge rings its bells and lights its lamps before it moves, the cars on it drive off first, and none is ever drawn in the air; they are all back after", g.runs.every(q => q.got && q.state === "warn" && q.lamps && q.warn >= 2.5 && q.warn <= 3.6 && q.max > 0.9 && !q.onAtLift && !q.air && q.jump < 3 && q.back), g);
+      check("BR13 the drawbridge rings its bells and lights its lamps before it moves, the cars on it drive off first, none is ever drawn in the air, and one that comes later waits at the line; they are all back after", g.runs.every(q => q.got && q.state === "warn" && q.lamps && q.warn >= 2.5 && q.warn <= 3.6 && q.max > 0.9 && !q.onAtLift && !q.air && q.jump < 3 && q.back) && g.runs[1].wait > 0, g);
       check("BR13 tapped or left to open by itself, the drawbridge is well up before the ship is under it", g.under.every(q => q.got && q.under > 0 && q.least > 0.8), g.under);
     }
     if (land && want(14)) {

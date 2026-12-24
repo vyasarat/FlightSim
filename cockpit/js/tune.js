@@ -3308,7 +3308,7 @@ const TUNE = {
     // Cars on the coast road, so the drawbridge has something to keep waiting.
     // They QUEUE rather than vanish: the queue is half of what makes the lift
     // worth watching.
-    roadTraffic: { count: 8, x: [300, 2200], speed: [16, 24], queue: 150, hurry: 110 },   // hurry: m/s at most, off the spans before they move
+    roadTraffic: { count: 8, x: [300, 2200], speed: [16, 24], queue: 12, hurry: 110 },   // queue: m from one car to the next at the bridge's line; hurry: m/s at most, off the spans before they move
     visibleRange: 3400,              // the whole thing hides beyond this
     audio: { slapGain: 0.05, craneGain: 0.035, gullEvery: [7, 15] },
   },

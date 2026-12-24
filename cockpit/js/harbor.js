@@ -741,7 +741,9 @@ function hbUpdateRoadTraffic(dt) {
     const stopAt = c.dir > 0 ? HB_TOWER_X[0] - 22 : HB_TOWER_X[1] + 22;
     const beforeLine = c.dir > 0 ? c.x < stopAt : c.x > stopAt;
     const past = c.dir > 0 ? c.x > HB_TOWER_X[1] : c.x < HB_TOWER_X[0];
-    const held = lifting && beforeLine && Math.abs(c.x - stopAt) < R.queue && !past;
+    // (v281) up to the line and one behind another there: they used to stop the moment they came within 150 m of it
+    let ahead = 0; if (beforeLine) for (const o of T.cars) if (o !== c && o.dir === c.dir && (c.dir > 0 ? o.x > c.x && o.x < stopAt : o.x < c.x && o.x > stopAt)) ahead++;
+    const held = lifting && beforeLine && Math.abs(c.x - stopAt) < R.queue * (ahead + 0.5);
     let v = c.v;
     if (lifting && !beforeLine && !past) v = Math.max(v, up ? R.hurry : Math.min(R.hurry, Math.abs((c.dir > 0 ? L1 + 6 : L0 - 6) - c.x) / Math.max(0.1, b.state === "warn" ? b.t : 0.1)));
     if (!held) c.x += c.dir * v * dt;
