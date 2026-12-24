@@ -41,7 +41,8 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
         H.up(); const first = rsq.m ? +t.toFixed(1) : null; H.step(5); const strip = !document.getElementById("mkStrip").classList.contains("mkHidden"), d = rsq.m ? Math.round(rsq.m.d0) : 0, flare = !!rsq.flare && rsq.flare.g.visible;
         S.speed = 0; let q = 0; while (rsq.m && q < 40) { H.step(1); q += 1 / 60; }
         const left = H.leaves(), ends = rsq.log.slice(-1)[0], bus = bzr.bus.g.visible && bzr.bus.st === "mud"; let a = 0; while (!rsq.m && a < 130) { H.step(1); a += 1 / 60; }
-        const again = rsq.m ? +a.toFixed(1) : null; rsqReset(); H.start(i, 20, 200); rsq.wait = 60; const p = bzAt(s, 40, 45); let n = 0; H.down(innerWidth / 2, innerHeight * 0.5); while (!rsq.m && n < 20) { S.heading = Math.atan2(-(p.x - S.x), -(p.z - S.z)); H.step(1); n += 1 / 60; } H.up();
+        const again = rsq.m ? +a.toFixed(1) : null; rsqReset(); H.start(i, 20, 200); if (bzr.bus.site !== s) bzMudBus(s); rsq.wait = 60;   // (v286: the bus stands at one of the three)
+        const p = bzAt(s, 40, 45); let n = 0; H.down(innerWidth / 2, innerHeight * 0.5); while (!rsq.m && n < 20) { S.heading = Math.atan2(-(p.x - S.x), -(p.z - S.z)); H.step(1); n += 1 / 60; } H.up();
         return { i, first, d, strip, flare, q: +q.toFixed(1), left, ends, bus, again, near: rsq.m ? +n.toFixed(1) : null, bangs: H.bangs };
       }) : []);
       check("TR1 the call comes by itself within a minute of free driving at each place (a flare, no strip); ignored it goes quiet leaving nothing but the bus waiting, and calls again; driven up to, the bus calls at once",
@@ -101,7 +102,7 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
         const H = __HR, S = __lp.state; H.start(i % bzr.sites.length); rsqForce("bus"); if (i === 0) H.act({ react: 0.1 }); const got = H.to(key);
         // (his truck never bangs by itself: this one is forced, as a blast in the game makes it)
         shatterAround(S.x, S.y, S.z); triggerExplosion(S.x, S.y, S.z, 0.5); S.exploding = true; S.explodeTimer = TUNE.reassembleDelay; safePos.x = S.x; safePos.z = S.z; safePos.y = S.y;
-        let bang = false, safe = true, n = 0; while (S.exploding && n < 900) { H.step(1); n++; if (!rsq.m) { safe = false; break; } bang = bang || rsq.m.bang; if (!bzr.bus.g.visible || !bzr.bus.g.children[0].visible) safe = false; }
+        let bang = false, safe = true, n = 0; while (S.exploding && n < 900) { H.step(1); n++; if (!rsq.m) { safe = false; break; } bang = bang || rsq.m.bang; if (!bzr.bus.g.visible || bzr.bus.bodies.filter(q => q.visible).length !== 1 || bzr.look !== rsq.m.parts.who) safe = false; }
         H.play({ react: 0.5, max: 200 }); return { key, got, bang, safe, back: !S.exploding, end: rsq.log.slice(-1)[0].what, bangs: H.bangs };
       }), STEPS);
       const ok = q => q.got && q.safe && q.back && q.end === "end:done" && q.bang && !q.bangs;
