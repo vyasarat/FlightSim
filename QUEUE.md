@@ -177,8 +177,18 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
 
 ## Polish (from reviews; small; take one when passing that file)
 
-- (v279) The ship rescue: in the steps beside the ship (throw, tie, turn, pull) the rocks are out of the picture, so the
-  danger shows only on the way in; bring them into the shot's edge without making his boat small again (`breShot`).
+- (v281) The ship rescue, held upright (820x1180): his boat is small in the payoff at the quay, and the first call from the
+  marina can come up with the flare out of the picture (the arrow at the edge points to it).
+- (v281, the review) The ship rescue and the bridge:
+  - The cars leave the spans at up to 110 m/s, as if fired off; slower, with longer bells or fewer cars let on.
+  - No bell or lamp to see at the bridge while it warns (08b); the pale shape in the sky there (08a) is the
+    lighthouse's beam.
+  - The road's tarmac (`hbBuildRoad`) is one strip and stays across the gap when the spans lift, for the yacht too: seen only
+    from above, as from a plane.
+  - The rope is a hairline in the throw and the tie (03b, 04); his white boat lies on the sun's glare at the quay.
+  - Upright, his boat is about 43 px long at the ship, and the bridge's white ring is faint on the pale sky.
+  - Numbers outside TUNE in `harbor.js` (hbUpdateRoadTraffic) and `boatrescue.js`.
+  - No check: a touch in tow is a bump and never a bang (the leaving matrix used to), and the yacht's lift with the new queue.
 - **v267 leftovers** (2026-12-16):
   - The dusk leaves on a climb to space in the first third of the sky's blend (`lookDuskEarth`: `spaceF * 3`): up to
     0.024 of the time of day a frame on a fast climb. Over the whole blend (`TUNE.dusk.place.leave: 1`, a patch is in

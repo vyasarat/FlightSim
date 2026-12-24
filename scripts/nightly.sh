@@ -145,6 +145,46 @@ RB="$REPO/scripts/nightly_rollback.sh"
 # (sets REC; never inside $( ): there the limit could not stop an ssh that hangs)
 record() { REC="record unchanged (NIGHTLY_NO_ROLLBACK)"; [[ -n "${NIGHTLY_NO_ROLLBACK:-}" ]] && return
   step bash "$RB" record "$OUT" > "$LOG/record.txt"; REC=$(cat "$LOG/record.txt"); REC=${REC:-the record was not written}; }
+# A CAREFUL NIGHT (the parent, 2026-12-23: the first night on v275 to v279, "don't let one red take all four away from
+# him"). On the night whose date stands in evidence/nightly/careful-night, and on no other, a FAIL rolls back only if a red
+# says the game will not start, crashes or leaves him stuck (SEVERE_RE: a page error, a module that threw, the word in the
+# check's own name), and then only as far as the newest release that does not have it: the modules those reds belong to
+# (found by the check's label in the scripts) are run again, alone, on each release deployed since the previous run,
+# newest first (the server's history; a module a release does not have yet cannot be red there). The first without a
+# severe red is where the walk stops. None found, no module found, the history not read, or the time up (NIGHTLY_BISECT_S):
+# the whole day's deploys, as on any night. Every other red is in LATEST for the morning, and nothing moves.
+SEVERE_RE=${NIGHTLY_SEVERE_RE:-'pageerror|page error|module threw|stuck|crash|not start|never start|blank'}
+careful() {
+  local sev; sev=$(grep -iE "$SEVERE_RE" <<<"$REDS")
+  if [[ -z "$sev" ]]; then ROLLED="not rolled back (a careful night, evidence/nightly/careful-night: no red says the game will not start, crashes or leaves him stuck)"; return; fi
+  local prev mods="" label f line r have m target="" why="no module found for them"
+  prev=$(cat "$OUT/deployed-at-last-run" 2>/dev/null | tr -d '[:space:]')
+  while IFS= read -r line; do
+    label=$(sed -E 's/^FAIL +//; s/:.*//; s/ \([a-z ]+\)$//' <<<"$line"); [[ -z "$label" ]] && continue
+    if [[ -f "$WT/scripts/$label.js" ]]; then mods="$mods $label"; continue; fi
+    for f in $(grep -lF -- "$label" "$WT"/scripts/*_checks.js 2>/dev/null); do mods="$mods $(basename "$f" .js)"; done
+    grep -qF -- "$label" "$WT/scripts/headless_test.js" 2>/dev/null && mods="$mods inline"
+  done <<<"$sev"
+  mods=$(tr ' ' '\n' <<<"$mods" | grep . | sort -u | tr '\n' ' ')
+  LIMIT=""; arm "${NIGHTLY_BISECT_S:-5400}"
+  if [[ -n "$mods" && "$prev" =~ ^[0-9a-f]{40}$ ]]; then
+    why="every release since the previous run has them"
+    step bash "$RB" history "$OUT" > "$LOG/history.txt" 2>> "$LOG/rollback.txt"
+    for r in $(awk -v p="$prev" '$0==p{n=NR} {a[NR]=$0} END{if(n) for(i=NR-1;i>n;i--) print a[i]}' "$LOG/history.txt"); do
+      [[ -n "$LIMIT" ]] && { why="the time for it ran out"; break; }
+      ${NIGHTLY_BISECT_CO:-git -C "$WT" checkout -q --detach} "$r" 2>> "$LOG/rollback.txt" || { why="${r:0:7} could not be checked out"; break; }
+      have=""; for m in $mods; do [[ "$m" == inline || -f "$WT/scripts/$m.js" ]] && have="$have,$m"; done; have=${have#,}
+      if [[ -z "$have" ]]; then target=$r; break; fi
+      step in_wt env HARNESS_HIDDEN=skip HARNESS_ONLY="$have" HARNESS_SHARDS=1 ${NIGHTLY_RETRY_CMD:-node scripts/headless_test.js} > "$LOG/bisect_${r:0:7}.txt" 2>&1
+      if grep -qE '^[0-9]+/[0-9]+ checks passed' "$LOG/bisect_${r:0:7}.txt" && ! grep '^FAIL' "$LOG/bisect_${r:0:7}.txt" | grep -qiE "$SEVERE_RE"; then target=$r; break; fi
+    done
+    git -C "$WT" checkout -q --detach "$REV" 2>/dev/null
+  fi
+  LIMIT=""; arm 600
+  step bash "$RB" rollback "$OUT" "$LOG" "$REV" "${target:-$GOOD}" > "$LOG/rolled.txt"; ROLLED=$(cat "$LOG/rolled.txt"); ROLLED=${ROLLED:-the rollback was cut off before its result: look at the server}
+  if [[ -n "$target" ]]; then ROLLED="a careful night: $(grep -c . <<<"$sev") red(s) say will-not-start, crash or stuck (${mods% }); ${target:0:7} is the newest release without them; $ROLLED"
+  else ROLLED="a careful night: $(grep -c . <<<"$sev") red(s) say will-not-start, crash or stuck; no release to stop at ($why), so the day's deploys; $ROLLED"; fi
+}
 CODE=0
 if [[ $NREDS -eq 0 && -z "$NOTRUN" ]]; then
   echo "$REV" > "$OUT/last-good"
@@ -157,6 +197,7 @@ else
   if [[ -n "${NIGHTLY_NO_ROLLBACK:-}" ]]; then ROLLED="not rolled back (NIGHTLY_NO_ROLLBACK)"
   elif [[ -n "$STALE" ]]; then ROLLED="not rolled back: the fetch failed, so this may not be the rev he has"
   elif [[ -n "$GOOD" && "$GOOD" == "$REV" ]]; then ROLLED="nothing to roll back: the last good rev is this one (a flaky check or the harness itself)"
+  elif [[ "$(cat "$OUT/careful-night" 2>/dev/null | tr -d '[:space:]')" == "$STAMP" ]]; then careful
   else step bash "$RB" rollback "$OUT" "$LOG" "$REV" "$GOOD" > "$LOG/rolled.txt"; ROLLED=$(cat "$LOG/rolled.txt"); ROLLED=${ROLLED:-the rollback was cut off before its result: look at the server}
   fi
   record

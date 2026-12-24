@@ -482,9 +482,9 @@ function mkCuesDraw(k, c, ts, t) {
   if (mkCueShow(C, "mkCueTrack", C.track, !!tr)) mkTrackDraw(C.track, tr, t);
   // to: a handle on what he moves, a socket where it goes -- (v252) drawn as the thing's own outline where the act gives
   // one (`shape`, mkSeatShape's px points: still, its dashes running), else the round socket
-  if (mkCueShow(C, "mkCueTo", C.to, kind === "to" && !!c.socket && !!c.handle)) {
+  if (mkCueShow(C, "mkCueTo", C.to, !!c && !!c.handle && ((kind === "to" && !!c.socket) || (kind === "along" && !!c.ring)))) {   // (v281: a pull may keep the ring on its thing too, with no socket)
     const O = C.to, sp = c.shape && c.shape.length > 2 ? c.shape : null;
-    for (const e of [O.socket, O.sEdge]) { e.style.display = sp ? "none" : ""; if (!sp) { e.setAttribute("cx", c.socket.x.toFixed(1)); e.setAttribute("cy", c.socket.y.toFixed(1)); e.setAttribute("r", (R * s).toFixed(1)); } }
+    for (const e of [O.socket, O.sEdge]) { e.style.display = sp || !c.socket ? "none" : ""; if (!sp && c.socket) { e.setAttribute("cx", c.socket.x.toFixed(1)); e.setAttribute("cy", c.socket.y.toFixed(1)); e.setAttribute("r", (R * s).toFixed(1)); } }
     if (O.shape) {
       const d = sp ? mkPathD(sp) : "";
       for (const e of [O.shape, O.shEdge]) { e.style.display = sp ? "" : "none"; if (sp) e.setAttribute("d", d); }
