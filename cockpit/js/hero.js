@@ -52,7 +52,7 @@ const he = {
   mode: "stand",          // stand | fly | swing | leg | zip | wall
   x: 0, y: 0, z: 0, psi: 0, phi: 0, s: 0, turn: 0, L: 60, yb: 40, psiT: 0, out: 1,   // the moving part (heStep's own names)
   held: false, nx: 0, ny: 0, want: 0, upK: 0, aimY: null, planT: 0, wasHeld: false, modeT: 0,
-  goal: null, picks: 0, fx: 0, fy: 0, fl: 0, pressT: 0, drag: false, sway: 0, ringOf: null, rx: 0, ry: 0, way: null, stuckT: 0, ringU: 0,   // where he is going (hePick), the finger as it was when it last chose; the way round to it (heWay)
+  goal: null, picks: 0, fx: 0, fy: 0, fl: 0, pressT: 0, drag: false, sway: 0, ringOf: null, rx: 0, ry: 0, way: null, stuckT: 0, late: 0, ringU: 0,   // where he is going (hePick), the finger as it was when it last chose; the way round to it (heWay)
   perch: null, leg: null, wall: null, crouch: 0, street: false, zipTo: 0,
   line: { on: false, k: 0, back: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 1, taut: 0 },
   flip: 0, flipV: 0, vx: 0, vy: 0, vz: 0, low: false, swings: 0,
@@ -383,9 +383,9 @@ function hePick(nx, ny) {
   he.picks++;
   if (best) heGo(best);
 }
-function hePerchNear(x, y, z) {
+function hePerchNear(x, y, z, r = 80) {
   const c = [];
-  for (const p of he.grid.perches) { const d = Math.hypot(p.x - x, (p.y - y) * 0.6, p.z - z); if (d < 80) c.push([d, p]); }
+  for (const p of he.grid.perches) { const d = Math.hypot(p.x - x, (p.y - y) * 0.6, p.z - z); if (d < r) c.push([d, p]); }
   c.sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < Math.min(10, c.length); i++) if (heOpen(c[i][1])) return c[i][1];
   return c.length ? c[0][1] : null;
@@ -394,7 +394,7 @@ function hePerchNear(x, y, z) {
 function heGo(g) {
   const o = he.goal, same = o && Math.hypot(o.x - g.x, o.y - g.y, o.z - g.z) < 2.5;
   if (same) { if (!o.done) o.wall = g.wall; return; }
-  he.goal = g; he.way = null; he.planT = 0; he.stuckT = 0; he.ringU = 0;
+  he.goal = g; he.way = null; he.planT = 0; he.stuckT = he.late = 0; he.ringU = 0;
   if (he.mode === "leg" && !krHold()) heFree();   // (on his way somewhere else: off that, at once)
 }
 // Read every frame. A finger down chooses; one that moves on the glass chooses again, at once; one that only trembles, or
@@ -476,8 +476,8 @@ function heWay(G) {
   const W = HE.way, g = he.grid;
   if (heLineOver(G.x, G.z, G) < 1) { he.way = null; heWp.x = G.x; heWp.z = G.z; return heWp; }
   let w = he.way;
-  if (!w || Math.hypot(w.gx - G.x, w.gz - G.z) > 14 || (w.t += HE.plan.every / 60) > W.again) w = he.way = heRoute(G);
-  if (!w) { heWp.x = G.x; heWp.z = G.z; return heWp; }
+  if (!w || Math.hypot(w.gx - G.x, w.gz - G.z) > 14 || (w.t += HE.plan.every / 60) > W.again) w = he.way = heRoute(G) || { gx: G.x, gz: G.z, pts: null, t: 0, at: 0 };
+  if (!w.pts) { heWp.x = G.x; heWp.z = G.z; return heWp; }
   const X = (k) => g.x0 + (k % g.nx + 0.5) * g.c, Z = (k) => g.z0 + (((k / g.nx) | 0) + 0.5) * g.c;
   let near = w.at, nd = Infinity; for (let i = w.at; i < Math.min(w.pts.length, w.at + 40); i++) { const d = Math.hypot(X(w.pts[i]) - he.x, Z(w.pts[i]) - he.z); if (d < nd) { nd = d; near = i; } }
   w.at = near;
@@ -538,7 +538,7 @@ function heAhead() {
   c.sort((a, b) => a[0] - b[0]);
   let first = null;
   for (let i = 0; i < Math.min(P.tries, c.length); i++) { const p = c[i][1]; if (!heOpen(p)) continue; first = first || p; if (heLegIn(p)) { first = p; break; } }
-  const p = first || (c.length ? c[0][1] : hePerchNear(he.x + hx * 40, he.y, he.z + hz * 40));
+  const p = first || (c.length ? c[0][1] : hePerchNear(he.x + hx * 40, he.y, he.z + hz * 40) || hePerchNear(he.x, he.y, he.z, Infinity));   // (out over the river, nothing ahead: round he comes, home to the nearest)
   return p ? { p, x: p.x, y: p.y, z: p.z, wall: null, far: false, done: false } : null;
 }
 
@@ -693,7 +693,7 @@ function heFree() {
 
 function heStand(dt) {
   const A = krAim(), G = A || he.goal, go = A ? he.held : !!G && !G.done;
-  he.psi += wrapPi((go || he.crouch > 0 ? Math.atan2(he.x - G.x, he.z - G.z) : he.landPsi === undefined ? he.psi : he.landPsi) - he.psi) * Math.min(1, (go ? 9 : 3) * dt);
+  he.psi += wrapPi((G && (go || he.crouch > 0) ? Math.atan2(he.x - G.x, he.z - G.z) : he.landPsi === undefined ? he.psi : he.landPsi) - he.psi) * Math.min(1, (go ? 9 : 3) * dt);
   if (!go) { he.crouch = 0; return; }
   if ((he.crouch += dt) < HE.leap.crouch) return;
   he.crouch = 0;
@@ -715,7 +715,14 @@ function heArrive() {
   const l = heLegIn(G.p);
   if (l) { heTake(l, l.T > 1.4); return true; }
   if (d < HE.way.zipIn && G.y - he.y > P.up * 0.6) { heZip(null, G.y + HE.zip.over); return true; }   // high over him: straight up a line
-  if (d < P.in && (he.stuckT += HE.plan.every / 60) > HE.way.late) { he.stuckT = 0; heZip(null, G.y + HE.zip.over * 2); return true; }   // (round and round it: up, and down on to it)
+  if (d < P.in && (he.stuckT += HE.plan.every / 60) > HE.way.late) {
+    he.stuckT = 0;
+    if (++he.late > HE.way.lates) {   // (no way on to it from anywhere: the nearest place to it that he can come in on now, and the ring goes there with him)
+      const c = he.grid.perches.filter(p => p !== G.p).map(p => [Math.hypot(p.x - G.x, (p.y - G.y) * 0.6, p.z - G.z), p]).sort((a, b) => a[0] - b[0]);
+      for (let i = 0; i < Math.min(40, c.length); i++) { const p = c[i][1], n = heOpen(p) && heLegIn(p); if (n) { heGo({ p, x: p.x, y: p.y, z: p.z, wall: null, far: false, dx: 0, dz: 0, done: false }); heTake(n, n.T > 1.4); return true; } }
+    }
+    heZip(null, G.y + HE.zip.over * 2); return true;
+  }   // (round and round it: up, and down on to it)
   return false;
 }
 function heAir(dt, press) {

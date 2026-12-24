@@ -2654,8 +2654,8 @@ const TUNE = {
     touch: { far: 1500, rings: [4, 8, 13, 20], wide: 20, aside: 1.2, street: 4, wall: 9, own: 60, miss: 110, skyMin: 55, skyMax: 420, skyBest: 170, skyNext: 60, drag: 32, keep: 70, keepM: 16, keepMax: 170, dragT: 0.15, lag: 0.4, swayMax: 420, step: 5, every: 3, ease: 1.8, tap: 0.5 },
     // the way round: what is higher than `over` m under the straight line there costs `wall`, and `climb` more a metre; looked `look` m along it; asked again
     // every `again` s; `above`: m over the place he makes for, climbing within `climbIn` m of it, sinking within `sinkIn`; swings dip `dip` under that; nearer than
-    // `zipIn` and far under it: straight up a line; `late` s near it without coming in: up, and down on to it
-    way: { over: -7, wall: 0.7, climb: 0.05, greed: 1.5, most: 60000, look: 130, again: 1.2, above: 5, climbIn: 170, sinkIn: 120, dip: 9, zipIn: 45, late: 5 },
+    // `zipIn` and far under it: straight up a line; `late` s near it without coming in: up, and down on to it; more than `lates` times: the nearest place to it he can land on
+    way: { over: -7, wall: 0.7, climb: 0.05, greed: 1.5, most: 60000, look: 130, again: 1.2, above: 5, climbIn: 170, sinkIn: 120, dip: 9, zipIn: 45, late: 5, lates: 2 },
     ring: { px: 34, in: 0.86, pop: 0.28, beat: 0.07, rate: 7 },   // how big on the glass (px), how far out on it, how it pops up and beats
     // the way ahead, tried `every` frames: headings off the finger's (Deg) and heights over the wanted one, each flown
     // `ahead` seconds in steps of `dt`; what a turn, a climb, a wall and the city's edge cost

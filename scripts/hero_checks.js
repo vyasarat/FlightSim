@@ -12,6 +12,7 @@
 //   K6  a scribbling finger (four scribbles, a minute each; full: four minutes): as K2
 //   K7  wherever he is put down (every perch of a spread, the pavement, against walls, over the water), a finger gets him
 //       where he is going or on his way there within seconds, and nothing bangs
+//   K15 out over the river going away from the city, with no finger or one that points out there for 6 s: he comes back and lands
 //   K13 running up a wall, a finger to a side or down has him off it at once (and on every swing frame of every
 //       run above, a line is drawn to something solid)
 //   K14 THE TEN ROOFS (hero_roofs.js; the parent, 2026-12-24): a four-year-old's wobbling finger, ten roofs from 48 to 571 m off,
@@ -217,6 +218,18 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
     check(`hero K14 (${at}): ten roofs from 48 to 571 m off, a four-year-old's wobbling finger ("${way}"): he reaches and lands on every one, straight there, no circling, no overshooting, and stays on it`, !bad.length && out.length === 10, J({ times: out.map(r => [r.d, r.t]), bad: bad.slice(0, 4) }));
   };
   await roofs(page, "1024x768", "hold"); await roofs(page, "1024x768", "tap");
+  {   // K15: put in the air outside each side of the city, facing out: nothing ahead of him, and still he comes home and lands
+    const r = await page.evaluate(() => {
+      const L = window.__lp, H = window.__heH, he = L.he, B = CITY_DATA.ny.bounds, bad = []; let n = 0, worst = 0;
+      for (const [x, z, p] of [[-600, B[3] + 40, Math.PI], [-200, B[1] - 40, 0], [B[0] - 40, 4024, Math.PI / 2], [B[2] + 40, 4024, -Math.PI / 2]]) for (const out of [0, 6]) {
+        H.start(); he.x = x; he.y = 60; he.z = z; he.psi = he.want = he.psiT = p; he.s = 18; he.phi = 0; he.mode = "fly"; he.wall = null; he.goal = null; he.leg = null; he.line.on = false; he.cam = null;
+        let i = 0; for (; i < 1800 && !(i > 60 && he.mode === "stand" && he.modeT > 0.5); i++) { if (i < out * 60) L.api.setTouch(0, 0.1); else L.api.clearStick(); L.update(1 / 60); }
+        n++; worst = Math.max(worst, i / 60); if (he.mode !== "stand") bad.push([out, x | 0, z | 0, he.mode, he.x | 0, he.y | 0, he.z | 0].join());
+      }
+      L.api.clearStick(); return { n, worst: +worst.toFixed(1), bad };
+    });
+    check("hero K15: out over the river, going away from the city, no finger or one pointing out there: he turns round by himself and lands on a roof within half a minute", r.n === 8 && !r.bad.length, J(r));
+  }
   {   // K13: up a wall, a finger to a side or down takes him off it at once, onto a line, away from it; straight ahead he runs on up
     const r = await page.evaluate(() => {
       const L = window.__lp, H = window.__heH, he = L.he, g = he.grid, rows = [];
