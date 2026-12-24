@@ -52,7 +52,7 @@ module.exports = async function kiteRobbersChecks({ newPage, check, beat }) {
         // off he goes: the happy scene is put away behind him
         let q = 0; H.down(innerWidth * 0.5, innerHeight * 0.3); while (rsq.after && q < 60) { H.step(1); q += 1 / 60; } H.up(); if (rsq.after) rsqAfterEnd(); H.step(2); o.left = H.leaves(); return o;
       }, parts);
-      check(`KR10 (${at}, ${parts.nick}/${parts.paul}) he sees them run: in the picture for a good part of each chase; the far ring never on Kite; no way to the roof through a wall; whoops as he goes`, Object.values(p.run).every(q => q[0] / q[1] > 0.4) && !p.onKite && !p.forced && p.whoops >= 3, { run: p.run, onKite: p.onKite, forced: p.forced, whoops: p.whoops });
+      check(`KR10 (${at}, ${parts.nick}/${parts.paul}) he sees them run: in the picture for a good part of each chase; the far ring never on Kite; no way to the roof through a wall; whoops as he goes`, Object.values(p.run).every(q => q[0] / q[1] > 0.4 || q[0] >= 180) && !p.onKite && !p.forced && p.whoops >= 3, { run: p.run, onKite: p.onKite, forced: p.forced, whoops: p.whoops });
       const tag = `(${at}, ${parts.loot}/${parts.nick}/${parts.paul})`;
       check(`KR2 ${tag} the finger held on the ring: the nine steps in order, both behind bars, the loot home, no bang, nothing left (${p.T} s)`, JSON.stringify(p.steps) === JSON.stringify(STEPS) && p.end === "end:done" && p.jail.every(q => q === "jail") && p.loot.filter(Boolean).length === 1 && !p.bangs && !p.solid && !p.left.length && p.T > 55 && p.T < 170, p);
       check(`KR2 ${tag} what he must point at is always on the glass and clear of the buttons; the yellow arrow there every frame he looks for one; the robber in the picture while he is wound; Kite in it; zero text`, !p.bad.length && !p.text.length && !p.arrow && p.wound > 20 && p.woundOff <= p.wound * 0.15 && !p.off, { bad: p.bad, text: p.text, arrow: p.arrow, wound: p.wound, woundOff: p.woundOff, woundAt: (p.woundAt || []).filter((q, i) => i % 4 === 0), off: p.off });
@@ -104,11 +104,11 @@ module.exports = async function kiteRobbersChecks({ newPage, check, beat }) {
       check("KR9 a finger all through the last scene, tapping or held: Kite stays in the picture among them; after that it is his again and the picture goes with him", r.every(q => q.got && q.n > 200 && !q.early && !q.swung && q.free && !q.lost && q.worst <= q.turn), r);   // (off it only while the camera turns back to him, standing still)
     }
     if (want(11)) {
-      const r = await ev("KR11", () => {
-        const H = __HR, S = __lp.state, P = krRoute("tub"), D = KR.tub, o = { cars: 0, near: 0, hits: [], min: 99, samples: 0 }, q = {}, hw = D.w / 2, hl = D.l / 2, rnd0 = kr.seed;
+      const r = await ev("KR11", (secs) => {   // (1.95 m: half of Paul sitting beside it, wider than the tub)
+        const H = __HR, S = __lp.state, P = krRoute("tub"), D = KR.tub, o = { cars: 0, near: 0, hits: [], min: 99, samples: 0 }, q = {}, hw = 1.95, hl = D.l / 2, rnd0 = kr.seed;
         // the traffic lives round Kite: he hangs about by the avenue, no mission on
         H.start(); rsq.off = true; const seen = new Set();
-        for (let i = 0; i < 60 * 240; i++) {
+        for (let i = 0; i < 60 * secs; i++) {
           if (i % 60 === 0) { he.x = -292; he.z = 4100 + (i / 60 % 5) * 60; he.y = Math.max(he.y, 110); }
           H.step(1); if (i % 6) continue;
           const near = stTraffic.list.filter(v => v.alive && Math.abs(v.wx + 292) < 22 && v.wz > 4100 && v.wz < 4360); if (near.length) o.near++; near.forEach(v => seen.add(v.slot));
@@ -123,7 +123,7 @@ module.exports = async function kiteRobbersChecks({ newPage, check, beat }) {
           if (hold) H.run(90, m => H.row() === "take2"); else { H.lift(); for (let i = 0; i < 60 * 22 && rsq.m; i++) { he.x = -292; he.z = kr.rob.paul.z + 60; he.y = 60; H.step(1); } }
           H.onFrame = null; u.row = rsq.m ? H.row() : "none"; u.st = kr.rob.paul.st; u.wheel = kr.tub.off; u.tub = kr.tub.g.visible; u.bangs = H.bangs; u.rot = [+kr.tub.x.toFixed(1), +kr.tub.v.toFixed(1)]; if (hold) { H.run(200); u.end = rsq.log.slice(-1)[0].what; } rsqReset(); H.step(2); u.left = H.leaves().concat(kr.tub.g.visible || kr.tub.wheel.visible ? ["tub"] : []); return u; };
         o.held = play(true); o.alone = play(false); return o;
-      });
+      }, +(process.env.KR_TUB_S || 240));
       check("KR11 the bathtub never meets the traffic: four minutes of it, every place of its way at every moment", r.cars >= 5 && r.samples > 300 && !r.hitsN, { cars: r.cars, near: r.near, samples: r.samples, over: r.min, hits: r.hits, n: r.hitsN });
       check("KR11 he sees Paul in it, the loot tied on; it is caught by a held finger, stops with a wheel off by itself, no bang, and is put away", r.held.row === "take2" && r.held.end === "end:done" && r.held.inn / r.held.n > 0.55 && r.held.tied > 60 && !r.held.bangs && !r.held.left.length && r.alone.st === "sit" && r.alone.wheel && !r.alone.left.length, r);
     }

@@ -18,7 +18,7 @@
 // MIDDLE of an avenue without signals, between the two lanes, and over every crossing in one jump on its springs (a leg in
 // `hops`), and round at the ends in the air. So it never meets the traffic, and the traffic never knows of it: no solid, no
 // stream drawn, nothing of streets.js touched. It tires as they all do: a wheel comes off, it stops, he hops out and sits.
-// Never a crash. Wrapped while still in it, he is lifted out and the tub rolls to a stop by itself.
+// Never a crash. Wrapped while still in it, he is lifted out and the tub finishes its jump and rolls to a stop by itself.
 //
 // POINTING IS THE WHOLE CONTROL. The finger steers him as it always does; while it is on or near the ring round what he is
 // after (`aimPx`), he goes to THAT (krAim, read by hero.js heFinger). Near enough, and seen, the line goes out by itself:
@@ -91,8 +91,8 @@ function krOn(name, s, out) {
   const P = krRoute(name), T = 2 * P.len, u = ((s % T) + T) % T, back = u > P.len, w = back ? T - u : u;
   const l = P.L.find(q => w <= q.s + q.d) || P.L[P.L.length - 1], k = clamp((w - l.s) / l.d, 0, 1);
   out.x = lerp(l.a.x, l.b.x, k); out.z = lerp(l.a.z, l.b.z, k);
-  out.y = l.hop ? lerp(l.a.y, l.b.y, k) + 4 * k * (1 - k) * (KR.run.hop[0] + l.d * KR.run.hop[1]) : l.roof ? l.a.y : (P.tub ? krRoad : krFeet)(out.x, out.z);
-  out.h = Math.atan2(-(l.b.x - l.a.x), -(l.b.z - l.a.z)) + (back ? Math.PI : 0); out.hop = l.hop; out.k = k;
+  out.y = l.hop ? lerp(l.a.y, l.b.y, k) + (P.tub ? (1 - Math.pow(Math.abs(2 * k - 1), 3)) * KR.tub.hop : 4 * k * (1 - k) * (KR.run.hop[0] + l.d * KR.run.hop[1])) : l.roof ? l.a.y : (P.tub ? krRoad : krFeet)(out.x, out.z);
+  out.h = Math.atan2(-(l.b.x - l.a.x), -(l.b.z - l.a.z)) + (back ? Math.PI : 0); out.hop = l.hop; out.k = k; out.left = (back ? k : 1 - k) * l.d;
   // (the tub turns round in the air, over the lanes it would swing its ends across)
   if (P.tub) { const D = KR.tub.turn, e = Math.min(w, P.len - w); if (e < D[0]) { out.y += D[1] * (1 - (e / D[0]) * (e / D[0])); out.hop = true; } }
   return out;
@@ -376,7 +376,7 @@ function krThree(who, n, hat, w) {   // the four steps of one robber
       frame(m, g, dt) { return krProg(m, krPoint(m, dt)); },
       done(m) {
         const r = krWho(m), p = krMid(r, krG), R = KR.reach, d = krFar(p), worn = r.st === "sit";
-        if (d > (worn ? R[3] : lerp(R[0], R[1], clamp(r.t / R[2], 0, 1))) || r.t < KR.least || (r.in && r.hop)) return false;
+        if (d > (worn ? R[3] : lerp(R[0], R[1], clamp(r.t / R[2], 0, 1))) || r.t < KR.least) return false;
         const t = rsqPx(p, 1); if (t.off2 > 1 && !worn) return false;      // (he sees it happen)
         return (kr.aimed || kr.auto || (worn && state.touching)) && (krSeen(p) || r.t > KR.run.tire * 1.6);
       },
@@ -484,10 +484,11 @@ function krFrame(m, dt) {
     r.t += dt; r.k = r.st === "jail" ? r.o.jail : r.in ? KR.tub.k : r.leapT && (r.st === "sit" || r.st === "wound") ? KR.tub.kOut : r.o.k; r.hop = false;
     if (r.st === "sneak" || r.st === "run") {
       const R = KR.run; let v = r.st === "sneak" ? R.sneak : lerp(R.v, R.puffed, clamp(r.t / R.tire, 0, 1));
-      krOn(r.name, r.s, krT); if (krT.hop) v = Math.max(v, R.hopV);
+      krOn(r.name, r.s, krT); if (krT.hop) v = Math.max(v, r.in ? KR.tub.hopV : R.hopV);
       r.s += v * dt; krOn(r.name, r.s, krT); r.x = krT.x; r.y = krT.y; r.z = krT.z; r.h += wrapPi(krT.h - r.h) * (1 - Math.exp(-(r.in ? 6 : 9) * dt)); r.hop = krT.hop;
       if (krT.hop && !r.hopped) krEep(r); r.hopped = krT.hop;
-      if (r.st === "run" && r.t > R.tire && !krT.hop) { if (r.in) krTubStop(r); else { r.st = "sit"; krGrumble(r); } }
+      if (r.st === "run" && r.t > R.tire && !krT.hop && (!r.in || krT.left > KR.tub.out + 1)) {   // (from his bath, only with room to climb out short of the next crossing)
+        if (r.in) krTubStop(r); else { r.st = "sit"; krGrumble(r); } }
     } else if (r.st === "sit") {
       if (r.t < r.leapT) { const u = 1 - (r.leapT - r.t) / KR.tub.leap; r.x = lerp(r.l0.x, r.l1.x, u); r.z = lerp(r.l0.z, r.l1.z, u); r.y = lerp(r.l0.y, r.l1.y, u) + 4 * u * (1 - u) * 3.2; }
       r.puff -= dt; if (r.puff <= 0) { r.puff = 0.9; noiseBurst(0.25, 700, 0.05, 0); } }
@@ -537,7 +538,7 @@ function krTubFrame(m, dt) {
     if ((T.honk -= dt) <= 0) { T.honk = D.honk; synthBlip("square", 330, 310, 0.13, 0.07, 0); synthBlip("square", 440, 415, 0.2, 0.07, 0.17); }
     if ((T.t -= dt) <= 0) { T.t = D.bubble; const q = krThrow(kr.bits, T.x + Math.sin(T.h) * D.l * 0.5, T.y + D.h + 1, T.z + Math.cos(T.h) * D.l * 0.5, 1.5, 5, T.y, 1.6); q.c = 5; }   // suds
   } else if (!T.off) {   // (he is lifted out of it: it rolls on a little, still on its way, and never stops in the air)
-    T.v = Math.max(T.air ? KR.run.hopV * 0.7 : 0, T.v - D.brake * dt); T.s += T.v * dt; krOn("tub", T.s, krT); T.x = krT.x; T.y = krT.y; T.z = krT.z; T.air = krT.hop; if (T.v < 0.1 && !T.air) krTubWheel();
+    T.v = Math.max(T.air ? D.hopV * 0.8 : 0, T.v - D.brake * dt); T.s += T.v * dt; krOn("tub", T.s, krT); T.x = krT.x; T.y = krT.y; T.z = krT.z; T.air = krT.hop; if (T.v < 0.1 && !T.air) krTubWheel();
   }
   T.squash = Math.max(0, (T.squash || 0) - dt * 3.5);
   const run = r.in || !T.off, k = 1 - 0.22 * Math.sin(T.squash * Math.PI) * (T.squash > 0 ? 1 : 0), dip = T.off ? 0.13 : 0;

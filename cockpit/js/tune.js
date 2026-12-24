@@ -3138,7 +3138,7 @@ const TUNE = {
         roll: { pts: [[-281, 4240], [-281, 4284], [-281, 4306], [-281, 4350], [-281, 4372], [-281, 4412]], hops: [1, 3] },
         march: { pts: [[-280.6, 4044], [-280.6, 4086], [-280.6, 4108], [-280.6, 4152], [-280.6, 4174], [-280.6, 4218]], hops: [1, 3] },
         skip: { pts: [[-627.6, 4044], [-627.6, 4086], [-627.6, 4108], [-627.6, 4152], [-627.6, 4174], [-627.6, 4218]], hops: [1, 3] },
-        tub: { pts: [[-292, 4118], [-292, 4145], [-292, 4181], [-292, 4211], [-292, 4247], [-292, 4277], [-292, 4313], [-292, 4342]], hops: [1, 3, 5], tub: true },   // (v285) the middle of an avenue with no signals; over its crossings
+        tub: { pts: [[-292, 4118], [-292, 4135], [-292, 4191], [-292, 4201], [-292, 4257], [-292, 4267], [-292, 4323], [-292, 4340]], hops: [1, 3, 5], tub: true },   // (v285) the middle of an avenue with no signals; over its crossings, up well before a car turning there and down well after
       },
       // `sneak` m/s till he is spotted, then `v` down to `puffed` over `tire` s, then he sits; a jump's height: m, and per m of it
       run: { sneak: 3.5, v: 13, puffed: 4, tire: 16, hopV: 13, hop: [3, 0.16] },
@@ -3147,11 +3147,11 @@ const TUNE = {
       dive: { after: 4, aside: 0.25, from: 135, off: 12, up: 6.5, v: 34, t: [1.2, 3.4], v1: 9, every: 5, round: [0, 0.5, -0.5, 1.1, -1.1] },   // a line in to him: from so far (m), to `off` m from him and `up` over his middle
       // (v285) his bathtub: its size (m; between the lanes there are 2.05 m either side of the middle, the traffic's boxes off it); his size in it and beside it; where he sits; the loot's size on it; s between honks, suds; m/s^2 it stops at
       // without him; how far out in front he hops, over s; how far the line lifts him out of it; its turn at each end, in the air: from so far, so high; put away further than `gone` m
-      tub: { w: 3.4, l: 6.4, h: 1.9, k: 1.35, kOut: 1.55, seat: 0.55, loot: 0.52, honk: 2.6, bubble: 0.16, brake: 7, out: 6.2, leap: 0.7, lift: 3.4, turn: [8, 5.2], gone: 110 },
+      tub: { w: 3.4, l: 6.4, h: 1.9, k: 1.35, kOut: 1.55, seat: 0.55, loot: 0.52, honk: 2.6, bubble: 0.16, brake: 14, hopV: 17, hop: 10.5, out: 6.2, leap: 0.7, lift: 3.4, turn: [8, 5.2], gone: 110 },
       col: { pink: 0xe58ab0, bear: 0xb9793f, bearLight: 0xe6bd86, room: 0xf4d9a4, cream: 0xf0d8b0, skins: [0xe0a878, 0x8d5a3a, 0xe8b48c, 0xc98a5e, 0x6f4630, 0xf0c39a] },   // (the sweet things, the bear, people: not in the palette)
       coilTop: 0.42, chuteK: 0.85, flareUp: 34,                      // the parcel stops so far (his own m) under his shoulders; his size in the chute; m over him the call's flare starts
       lift: { from: 75, px: 128, t: 0.45 },                          // (v285) a thing further than this (m), or behind a wall: its ring keeps so far (px) off Kite, eased over s
-      chase: { near: 70, far: 130, look: 0.6 },                      // (v285) the camera looks this much of the way down to him, all of it nearer than `near` m
+      chase: { near: 115, far: 180, look: 0.6 },                      // (v285) the camera looks this much of the way down to him, all of it nearer than `near` m
       legs: [[1, 0], [1.4, 0], [1.8, 0], [1.5, 24], [1.9, 38]],      // the ways on to the roof, tried in turn: slower by, and up at first (m/s)
       over: 5, touch: 74, touchBig: 82, aimPx: 165, joinT: 0.35,     // m over his middle Kite makes for; the ring; a finger this near it (px) is on it; s on it joins
       anyT: 4, anyR: 260,                                            // sat this long (s) and Kite within so far (m): any finger goes to him
@@ -3166,7 +3166,7 @@ const TUNE = {
       station: { x: -481, z: 4196, hw: 11, hd: 14, h: 22, win: { w: 17, y0: 7, y1: 15.5, deep: 6 }, chute: { x: 5, z: -5, r: 3.4, h: 4.2 }, perch: { x: 9, z: 5 },
         lamp: { x: -6, z: 0, r: 2.8, up: 240, wide: 2.6, color: 0x1f7bff, beam: 0.5 } },
       shop: { x: 41, z: 15, d: 9, w: 12, h: 8 }, crowd: { x: 41, z: 1, n: 8, gap: 1.7 }, loot: { x: 42, z: -11, k: 1.25, fly: 1.3, arc: 9 }, starUp: 9.6, starR: 2.3, bow: { x: 47.5, z: -3.5, t: 1.5 }, lootT: 0.8,
-      ducks: { n: 16, every: 0.1, life: 7, g: 20, k: 0.9, end: { up: 15, x: [15, 13], z: 15 } }, confetti: 130, partyT: 6.5,
+      ducks: { n: 16, every: 0.1, life: 7, g: 20, k: 0.9, end: { up: 8, x: [13, 12], z: 15 } }, confetti: 130, partyT: 6.5,
       arrow: { px: 44, bob: 7, edge: 30 },
       show: [[1.25, ["home", "party", "whoop"]], [1.5, ["cheer"]], [2.6, ["fanfare"]], [4.6, ["ducks"]], [6.4, ["sulk", "whoop"]], [7.4, ["cheer"]]],
       cam: { fwd: [-1, -0.17, 0.05], w: 10.5, y: [4, 6.5], fwdEnd: [-1, -0.2, 0.1], end: [[46, 0, -15], [44, 0, 21], [44, 22, 17], [48, 0, -8]] },   // the shots: his station, its half width and how far down and up; the square
