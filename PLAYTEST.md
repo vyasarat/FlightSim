@@ -31,6 +31,7 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v284: he taps the car, hears "Tesla Model Y!", and taps all of them again to hear the names.
 - v283: the first time he sees the big yellow arrow as Captain Kite he swings to it, and he asks to catch the robbers again.
 - v281: he pulls the ship off without help, because he can see the rocks behind it.
 - v279: he goes for the ship the first time he sees its flare from the speedboat, and what he talks about after is the
