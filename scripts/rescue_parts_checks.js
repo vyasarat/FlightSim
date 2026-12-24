@@ -51,7 +51,8 @@ module.exports = async function rescuePartsChecks({ newPage, check, beat }) {
           if (name === "truck") {
             H.to("line"); H.step(20); const b = bzr.bus.bodies[BZ_PARTS.who.indexOf(p.who)]; look("who " + p.who, b, 100); if (bzr.bus.bodies.filter(q => q.visible).length !== 1) o.bad.push("two buses"); const w = p.wrong === "tree" ? "log" : p.wrong; look("wrong " + w, rpHeld[w], 40); only(["cow", "ducks", "log"], w);
             H.to("pull"); H.step(90); look("surprise " + p.surprise, rpHeld[p.surprise], 30); only(["pig", "frog", "goose"], p.surprise);
-            H.to("honk"); H.step(30); if (p.end === "sheep") for (let j = 0; j < 3; j++) look("sheep" + j, rpHeld["sheep:" + j], 14); else bzr.folk.forEach((g, j) => look("folk" + j, g, 12)); if (p.end === "party") look("table", rpHeld.table, 30);
+            H.to("honk"); H.play({ react: 0.2 }, q => q.k.i === q.k.rows.length - 1 && q.k.phase === "pay" && q.k.payT > 9); if (p.end === "sheep")   // (they come into the picture as the bus drives up)
+              for (let j = 0; j < 3; j++) look("sheep" + j, rpHeld["sheep:" + j], 14); else bzr.folk.forEach((g, j) => look("folk" + j, g, 12)); if (p.end === "party") look("table", rpHeld.table, 30);
           }
           o.p = p; o.bangs = H.bangs; rsqReset(); const left = H.leaves(); if (left.length) o.bad.push(["left", left]); return o;
         }, [name, act, n]);
