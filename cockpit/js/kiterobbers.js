@@ -14,7 +14,7 @@
 // file's own stream, no part the same twice running; m.parts holds the choice, and voice.js says the lines of that choice
 // (`by` in VO_ACTS). A new loot or route is a row here, its place in TUNE.rescue.kite.routes and its lines in VOICE.md.
 //
-// THE BATHTUB (v285, the parent: "or flee in a silly car") is one more way for Paul to go: a route with `tub`, down the
+// THE BATHTUB (v286, the parent: "or flee in a silly car") is one more way for Paul to go: a route with `tub`, down the
 // MIDDLE of an avenue without signals, between the two lanes, and over every crossing in one jump on its springs (a leg in
 // `hops`), and round at the ends in the air. So it never meets the traffic, and the traffic never knows of it: no solid, no
 // stream drawn, nothing of streets.js touched. It tires as they all do: a wheel comes off, it stops, he hops out and sits.
@@ -65,7 +65,7 @@ function krLook() {
   return y + a * kr.side;
 }
 // he is after a robber and not far: the camera looks part of the way down to him, so that he is seen running
-function krChase() { const m = krNow(); if (!m || m.k.phase !== "do" || !/^wrap/.test(krRow(m).key) || !(kr.aimed || kr.auto)) return 0; return 1 - smoothstep(KR.chase.near, KR.chase.far, krFar(krMid(krWho(m), krG))); }
+function krChase() { const m = krNow(); if (!m || m.k.phase !== "do" || !/^(find|wrap)/.test(krRow(m).key) || !(kr.aimed || kr.auto)) return 0; return 1 - smoothstep(KR.chase.near, KR.chase.far, krFar(krMid(krWho(m), krG))); }
 // and it looks part of the way to him meanwhile (real time: only Kite's own is slowed), and back again after
 function krLookAt(out, c, on, dt) {
   const w = c.wd || 0, ch = on ? 0 : krChase(), to = on ? KR.wind.look : KR.chase.look * ch; if (!to && w < 0.002) { c.wd = 0; return; }
@@ -374,9 +374,9 @@ const KR_ICON = {
 function krThree(who, n, hat, w) {   // the four steps of one robber
   return [
     Object.assign({ key: "find" + n, icon: KR_ICON.find(hat, w), gesture: "hold", pay: KR.pay.find, onDone(m) { krWho(m).seen = true; krEep(krWho(m)); },
-      enter(m) { krOut(m, who, m.parts[who]); rsqStationOff(m); m.s.pt = 0; if (n > 1) m.s.next = true; },
+      enter(m) { krOut(m, who, m.parts[who]); rsqStationOff(m); m.s.pt = 0; m.s.seeN = 0; if (n > 1) m.s.next = true; },
       frame(m, g, dt) { return krProg(m, krPoint(m, dt)); },
-      done: (m) => !m.call && krFar(krMid(krWho(m), krG)) < KR.see && krSeen(krG) }, krRings),
+      done: krFound }, krRings),
     Object.assign({ key: "wrap" + n, icon: KR_ICON.wrap(hat, w), gesture: "hold", pay: KR.pay.wrap,
       enter(m) { const r = krWho(m); r.st = "run"; r.t = 0; m.s.best = undefined; },
       frame(m, g, dt) { return krProg(m, krPoint(m, dt)); },
@@ -430,19 +430,37 @@ function krLeg(any) {
   return null;
 }
 
+const krD = { x: 0, y: 0, z: 0 }, krLp = [0, 0, 0, 0, 0, 0];
 // near a robber he is on, and in the clear: a line takes him in to him, not past him (hero.js, before each step of his swinging)
 function krDive() {
   const m = krNow(); if (!m || m.k.phase !== "do" || !/^wrap/.test(krRow(m).key) || !(kr.aimed || kr.auto)) return;
-  const r = krWho(m), D = KR.dive, q = krMid(r, krG), d = krFar(q);
+  const r = krWho(m), D = KR.dive, d = krFar(krMid(r, krG));
   if (r.t < D.after || d > D.from || d < D.off * 1.6 || (kr.diveT = (kr.diveT || 0) - 1) > 0) return;
-  kr.diveT = D.every;
-  const dx = he.x - q.x, dz = he.z - q.z, h = Math.hypot(dx, dz) || 1, a0 = h > 4 ? Math.atan2(dz, dx) : he.psi;
+  kr.diveT = D.every; const w = krWayIn(r, d); if (!w) return;
+  he.leg = w.l; heMode("leg"); he.leg = w.l; heShoot(w.l); whoosh();
+}
+// (v286) the line in: to where the robber will be by then, not where he is; and of the ways that are clear, the one that has him in
+// sight the most of it (`n` of 5 looks), or null
+function krWayIn(r, d) {
+  const D = KR.dive, dx = he.x - r.x, dz = he.z - r.z, h = Math.hypot(dx, dz), a0 = h > 4 ? Math.atan2(dz, dx) : he.psi;
   const w = D.aside * Math.min(1, camera.aspect) * (kr.sq = kr.sq > 0 ? -1 : 1);   // (looking a little past him: Kite's own back is not over him)
+  const T = clamp(d / D.v, D.t[0], D.t[1]), v = r.st === "sit" ? 0 : lerp(KR.run.v, KR.run.puffed, clamp(((r.st === "run" ? r.t : 0) + T / 2) / KR.run.tire, 0, 1));
+  const on = (t) => { if (v) krOn(r.name, r.s + v * t, krD); else { krD.x = r.x; krD.y = r.y; krD.z = r.z; } krD.y += r.mid * r.o.k; return krD; };
+  let best = null, bs = -1; const e = on(T), ex = e.x, ey = e.y, ez = e.z;
   for (const a of D.round) {
-    const c = Math.cos(a0 + a), s = Math.sin(a0 + a), l = { p0: [he.x, he.y, he.z], v0: [he.vx, he.vy, he.vz], p1: [q.x + c * D.off, q.y + D.up, q.z + s * D.off], v1: [-Math.cos(a0 + a + w) * D.v1, 2, -Math.sin(a0 + a + w) * D.v1], T: clamp(d / D.v, D.t[0], D.t[1]), t: 0, to: null };
+    const c = Math.cos(a0 + a), s = Math.sin(a0 + a), l = { p0: [he.x, he.y, he.z], v0: [he.vx, he.vy, he.vz], p1: [ex + c * D.off, ey + D.up, ez + s * D.off], v1: [-Math.cos(a0 + a + w) * D.v1, 2, -Math.sin(a0 + a + w) * D.v1], T, t: 0, to: null };
     if (!heLegClear(l)) continue;
-    he.leg = l; heMode("leg"); he.leg = l; heShoot(l); whoosh(); return;
+    let n = 0; for (const u of [0.1, 0.3, 0.5, 0.75, 1]) { heLegAt(l, u, krLp); const q = on(T * u); if (heClearTo(krLp[0], krLp[1] + 1.5, krLp[2], q.x, q.y, q.z, 0.3) > 0.97) n++; }
+    if (n > bs) { bs = n; best = l; } if (n === 5) break;
   }
+  return best && { l: best, n: bs };
+}
+// (v286) found: near, in sight, and with a line in to him that keeps him there -- not a glimpse between two towers --, and in the picture; or near and in sight for so long
+function krFound(m) {
+  const r = krWho(m), d = krFar(krMid(r, krG)); if (m.call || d >= KR.see || !krSeen(krG)) return false;
+  const S = m.s; S.seeN = (S.seeN || 0) + 1; if (S.seeN > KR.seeMost * 60 || d < KR.dive.off * 2) return true;
+  if (S.seeN % 4 !== 1 || he.mode === "stand" || rsqPx(krMid(r, krT), 1).off2 > KR.chase.in) return false;   // (and in the picture: the camera is turning to him)
+  const w = krWayIn(r, d); return !!w && w.n >= 5;
 }
 
 function krBow() {

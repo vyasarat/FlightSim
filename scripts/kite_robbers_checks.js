@@ -9,9 +9,9 @@
 //   KR6  the parts: never the same twice running, every one of them comes, every one has its lines and its route
 //   KR7  the routes clear of every solid and of the roofs' own boxes; robbers are no solid; the station is in no registry
 //   KR8  with no mission on nothing here touches his swinging
-//   KR11 (v285) the bathtub: over four minutes of traffic, no place of its way at any moment is in a car; chased by a finger it is
+//   KR11 (v286) the bathtub: over four minutes of traffic, no place of its way at any moment is in a car; chased by a finger it is
 //        seen, hops the crossings, loses a wheel by itself, he is wrapped out of it or beside it, and it is put away
-//   KR10 (v285) the robbers are seen running, the ring is not on Kite, the ways to the roof are clear, the whoops counted
+//   KR10 (v286) the robbers are seen running, whole and with nothing before them, the ring is not on Kite, the ways to the roof are clear, the whoops counted
 const { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js");
 const { fastSkip } = require("./harness_tiers.js");
 const STEPS = ["find1", "wrap1", "take1", "drop1", "find2", "wrap2", "take2", "drop2", "home"];
@@ -39,8 +39,8 @@ module.exports = async function kiteRobbersChecks({ newPage, check, beat }) {
           if (call && !m.call) { call = false; o.joined = +(S.gameT - t0).toFixed(1); }
           camera.updateMatrixWorld();
           if (/^find/.test(key) && k.phase === "do" && n > 2) { const A = kr.arrow; const v = A.getWorldPosition(new THREE.Vector3()).project(camera); if (!(A.visible && Math.abs(v.x) < 0.97 && Math.abs(v.y) < 0.97)) o.arrow++; }
-          // (v285) running after him: in the picture for how much of it; and the ring, the thing far off, never on Kite himself
-          if (/^wrap/.test(key) && k.phase === "do") { const R = o.run[key] = o.run[key] || [0, 0]; R[1]++; if (inB(krMid(krWho(m), {}))) R[0]++; }
+          // (v286) running after him: in the picture for how much of it; and the ring, the thing far off, never on Kite himself
+          if (/^wrap/.test(key) && k.phase === "do") { const R = o.run[key] = o.run[key] || [0, 0]; R[1]++; if (H.whole(krWho(m))) R[0]++; }
           if (/^(find|take)/.test(key) && k.phase === "do" && kr.lift >= 1) { const t = krRing(m), c = rsqPx(he, 1); if (t.off2 < 1 && Math.hypot(t.x - c.x, t.y - c.y) < KR.touch) o.onKite++; }
           if (k.phase === "do" && !m.kitWait && !m.gl && n % 5 === 0) { const R = m.k.rows[k.i].targets(m)[0]; if (R) { const r = R.r * 0.9; if (R.x - r < 0 || R.y - r < 0 || R.x + r > innerWidth || R.y + r > innerHeight) o.bad.push([key, "off", R.x | 0, R.y | 0]); for (const b of H.boxes()) if (Math.hypot(Math.max(b.x0 - R.x, 0, R.x - b.x1), Math.max(b.y0 - R.y, 0, R.y - b.y1)) < r) o.bad.push([key, b.id, R.x | 0, R.y | 0]); } }
           if (/^wrap/.test(key) && k.phase === "pay" && k.payT > 0.35 && k.payT < KR.wind.t) { o.wound++; const q = krMid(krWho(m), {}); if (!inB(q)) { o.woundOff++; const v = new THREE.Vector3(q.x, q.y, q.z).project(camera); (o.woundAt = o.woundAt || []).push([key, +k.payT.toFixed(2), +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(3)]); } }
@@ -52,7 +52,7 @@ module.exports = async function kiteRobbersChecks({ newPage, check, beat }) {
         // off he goes: the happy scene is put away behind him
         let q = 0; H.down(innerWidth * 0.5, innerHeight * 0.3); while (rsq.after && q < 60) { H.step(1); q += 1 / 60; } H.up(); if (rsq.after) rsqAfterEnd(); H.step(2); o.left = H.leaves(); return o;
       }, parts);
-      check(`KR10 (${at}, ${parts.nick}/${parts.paul}) he sees them run: in the picture for a good part of each chase; the far ring never on Kite; no way to the roof through a wall; whoops as he goes`, Object.values(p.run).every(q => q[0] / q[1] > 0.4) && !p.onKite && !p.forced && p.whoops >= 3, { run: p.run, onKite: p.onKite, forced: p.forced, whoops: p.whoops });
+      check(`KR10 (${at}, ${parts.nick}/${parts.paul}) he sees them run: all of him, head to feet, with no building before him, for the whole of Paul's chase but a moment and most of Nick's; the far ring never on Kite; no way to the roof through a wall; whoops as he goes`, p.run.wrap1[0] / p.run.wrap1[1] > 0.7 && p.run.wrap2[0] / p.run.wrap2[1] > 0.85 && !p.onKite && !p.forced && p.whoops >= 3, { run: p.run, onKite: p.onKite, forced: p.forced, whoops: p.whoops });
       const tag = `(${at}, ${parts.loot}/${parts.nick}/${parts.paul})`;
       check(`KR2 ${tag} the finger held on the ring: the nine steps in order, both behind bars, the loot home, no bang, nothing left (${p.T} s)`, JSON.stringify(p.steps) === JSON.stringify(STEPS) && p.end === "end:done" && p.jail.every(q => q === "jail") && p.loot.filter(Boolean).length === 1 && !p.bangs && !p.solid && !p.left.length && p.T > 55 && p.T < 170, p);
       check(`KR2 ${tag} what he must point at is always on the glass and clear of the buttons; the yellow arrow there every frame he looks for one; the robber in the picture while he is wound; Kite in it; zero text`, !p.bad.length && !p.text.length && !p.arrow && p.wound > 20 && p.woundOff <= p.wound * 0.15 && !p.off, { bad: p.bad, text: p.text, arrow: p.arrow, wound: p.wound, woundOff: p.woundOff, woundAt: (p.woundAt || []).filter((q, i) => i % 4 === 0), off: p.off });
@@ -86,8 +86,8 @@ module.exports = async function kiteRobbersChecks({ newPage, check, beat }) {
       check("KR7 the robbers' ways are clear of every wall and of the roofs' own boxes; the station is a wall to nobody but him", !r.hit.length && !r.roof.length && !r.null && !r.reg, r);
     }
     if (want(8)) {
-      const r = await ev("KR8", () => { const H = __HR; H.start(); rsq.off = true; const o = { n: 0, bad: 0 }; H.down(innerWidth * 0.7, innerHeight * 0.4); H.onFrame = () => { o.n++; if (krAim() || krAuto() || krHold() || krDt(0.5) !== 0.5 || krBack() || krLook() !== null || he.aimY !== null) o.bad++; }; H.step(600); H.onFrame = null; H.up(); rsq.off = false; return o; });
-      check("KR8 with no mission on, nothing here touches his swinging", r.n === 600 && !r.bad, r);
+      const r = await ev("KR8", () => { const H = __HR; H.start(); rsq.off = true; const o = { n: 0, bad: 0 }; H.down(innerWidth * 0.7, innerHeight * 0.4); H.onFrame = () => { o.n++; if (krAim() || krAuto() || krHold() || krDt(0.5) !== 0.5 || krBack() || krLook() !== null) o.bad++; }; H.step(600); H.onFrame = null; H.up(); rsq.off = false; return o; });
+      check("KR8 with no mission on, nothing here steers him, holds him or turns the camera", r.n === 600 && !r.bad, r);
     }
     if (want(9)) {   // (the law review: he tapped through the confetti, and swung off out of a picture that did not follow him)
       const r = await ev("KR9", () => ["taps", "held", "late"].map(way => {

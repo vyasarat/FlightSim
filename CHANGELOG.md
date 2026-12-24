@@ -10,7 +10,15 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v285 (2026-12-24): a robber in a bathtub on wheels
+## v286 (2026-12-24): touch a place and Captain Kite goes there; a robber in a bathtub on wheels
+
+**He touches a roof, a wall, a street or a robber, and Kite swings to THAT and lands on it.** The parent: "Captain Kite is very
+hard to steer ... Make it 'touch a place and he goes there'." A bright ring sits on the exact spot all the time he is on his
+way. If a tower is in between he goes round it and comes straight back on course; a drag to another place turns him at once; a quick
+tap is enough; let go in the air and he lands on the nearest roof ahead, with the ring on it first. On a roof he stays until the next
+touch. He is slower and turns quicker, and the camera stays behind him and looks where he is going. Ten roofs, 48 to 571 m
+off, with a four-year-old's wobbling finger: the old steering reached 1 of the 10 within a minute each, the same upright; now
+all ten, both ways up, straight there (`scripts/hero_roofs.js`, check K14). A touch on a robber holds on to him as he runs, even a tap.
 
 Sometimes Pudding Paul now gets away in a bathtub on wheels. It wobbles down the middle of the avenue honking its shower head,
 suds flying, the stolen cake (or trumpet, or teddy) tied on behind, and boings over every crossing on its springs, so it never

@@ -2635,7 +2635,7 @@ const TUNE = {
     grid: { margin: 90, cell: 4, clear: 3.4, body: 1.5, over: 3.0, bucket: 24, pad: 8 },
     edge: { inset: 50, near: 60, far: 0.05 },   // he is turned back into the city this far inside its edge
     swing: {
-      // (v285: slower and tighter; before: g 23, gFly 21, bottom 42/46, L 62/24/95, fly 23, turn 2.4/72/4, slow 16)
+      // (v286: slower and tighter; before: g 23, gFly 21, bottom 42/46, L 62/24/95, fly 23, turn 2.4/72/4, slow 16)
       g: 19, gFly: 18,           // the pull on the line, and off it
       hang: 0.55, hangV: 9,      // at the top of a flight the pull eases to this share, under this rise or fall (the float)
       bottom: 31, bottomUp: 34,  // the speed through the bottom of a swing (m/s), and with his finger high
@@ -3145,21 +3145,21 @@ const TUNE = {
         twirl: { pts: [[-384.4, 4414, 69.3], [-347.4, 4414, 69.3], [-339.4, 4399, 75], [-323.4, 4399, 75], [-320.4, 4374, 69.8], [-357.4, 4374, 69.8]], hops: [1, 3] },
         roll: { pts: [[-281, 4240], [-281, 4284], [-281, 4306], [-281, 4350], [-281, 4372], [-281, 4412]], hops: [1, 3] },
         march: { pts: [[-280.6, 4044], [-280.6, 4086], [-280.6, 4108], [-280.6, 4152], [-280.6, 4174], [-280.6, 4218]], hops: [1, 3] },
-        skip: { pts: [[-280.6, 4044], [-280.6, 4086], [-280.6, 4108], [-280.6, 4152], [-280.6, 4174], [-280.6, 4218]], hops: [1, 3] },   // (v285) where he marches: on an avenue further west he was out of the picture most of the way
-        tub: { pts: [[-292, 4118], [-292, 4135], [-292, 4191], [-292, 4201], [-292, 4257], [-292, 4267], [-292, 4323], [-292, 4340]], hops: [1, 3, 5], tub: true },   // (v285) the middle of an avenue with no signals; over its crossings, up well before a car turning there and down well after
+        skip: { pts: [[-280.6, 4044], [-280.6, 4086], [-280.6, 4108], [-280.6, 4152], [-280.6, 4174], [-280.6, 4218]], hops: [1, 3] },   // (v286) where he marches: on an avenue further west he was out of the picture most of the way
+        tub: { pts: [[-292, 4118], [-292, 4135], [-292, 4191], [-292, 4201], [-292, 4257], [-292, 4267], [-292, 4323], [-292, 4340]], hops: [1, 3, 5], tub: true },   // (v286) the middle of an avenue with no signals; over its crossings, up well before a car turning there and down well after
       },
       // `sneak` m/s till he is spotted, then `v` down to `puffed` over `tire` s, then he sits; a jump's height: m, and per m of it
       run: { sneak: 3.5, v: 13, puffed: 4, tire: 16, hopV: 13, hop: [3, 0.16] },
-      start: 170, see: 95,                                           // m from Kite he sets out at, about; he is found nearer than this
+      start: 170, see: 95, seeMost: 4,                                          // m from Kite he sets out at, about; he is found nearer than this, with a clear line in to him; without one, once he has been in sight so long (s)
       reach: [20, 32, 14, 55], least: 5,                           // the line's reach (m): at first, once he has run this long (s), and sat down; never before he has run `least` s
-      dive: { after: 4, aside: 0.25, from: 135, off: 12, up: 6.5, v: 28, t: [1.2, 3.8], v1: 9, every: 5, round: [0, 0.5, -0.5, 1.1, -1.1] },   // a line in to him: from so far (m), to `off` m from him and `up` over his middle
-      // (v285) his bathtub: its size (m; between the lanes there are 2.05 m either side of the middle, the traffic's boxes off it); his size in it and beside it; where he sits; the loot's size on it; s between honks, suds; m/s^2 it stops at
+      dive: { after: 0.15, aside: 0.25, from: 135, off: 12, up: 6.5, v: 28, t: [1.2, 3.8], v1: 9, every: 5, round: [0, 0.5, -0.5, 1.1, -1.1, 1.8, -1.8, 2.6, -2.6] },   // a line in to him: from so far (m), to `off` m from him and `up` over his middle
+      // (v286) his bathtub: its size (m; between the lanes there are 2.05 m either side of the middle, the traffic's boxes off it); his size in it and beside it; where he sits; the loot's size on it; s between honks, suds; m/s^2 it stops at
       // without him; how far out in front he hops, over s; how far the line lifts him out of it; its turn at each end, in the air: from so far, so high; put away further than `gone` m
       tub: { w: 3.4, l: 6.4, h: 1.9, k: 1.35, kOut: 1.55, seat: 0.55, loot: 0.52, honk: 2.6, bubble: 0.16, brake: 14, hopV: 17, hop: 10.5, out: 6.2, leap: 0.7, lift: 3.4, turn: [8, 5.2], gone: 110 },
       col: { pink: 0xe58ab0, bear: 0xb9793f, bearLight: 0xe6bd86, room: 0xf4d9a4, cream: 0xf0d8b0, skins: [0xe0a878, 0x8d5a3a, 0xe8b48c, 0xc98a5e, 0x6f4630, 0xf0c39a] },   // (the sweet things, the bear, people: not in the palette)
       coilTop: 0.42, chuteK: 1.45, chuteUp: 1.6, flareUp: 34,                      // the parcel stops so far (his own m) under his shoulders; his size in the chute, how far he sticks out of it (m); m over him the call's flare starts
-      lift: { from: 75, px: 128, t: 0.45 },                          // (v285) a thing further than this (m), or behind a wall: its ring keeps so far (px) off Kite, eased over s
-      chase: { near: 115, far: 180, look: 0.6 },                      // (v285) the camera looks this much of the way down to him, all of it nearer than `near` m
+      lift: { from: 75, px: 128, t: 0.45 },                          // (v286) a thing further than this (m), or behind a wall: its ring keeps so far (px) off Kite, eased over s
+      chase: { near: 115, far: 180, look: 0.6, aside: 17, over: 10, steep: 62, min: 5, rate: 3, in: 0.8 },                      // (v286) the camera looks this much of the way down to him, all of it nearer than `near` m; (v286) and stands across Kite from him, so many degrees aside and over the line between them
       legs: [[1, 0], [1.4, 0], [1.8, 0], [1.5, 24], [1.9, 38]],      // the ways on to the roof, tried in turn: slower by, and up at first (m/s)
       over: 5, touch: 74, touchBig: 82, aimPx: 165, joinT: 0.35,     // m over his middle Kite makes for; the ring; a finger this near it (px) is on it; s on it joins
       anyT: 4, anyR: 260,                                            // sat this long (s) and Kite within so far (m): any finger goes to him

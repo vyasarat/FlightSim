@@ -195,7 +195,7 @@ function rsqTargets(m) { const k = m.k, r = k.rows[k.i]; return k.phase === "do"
 function rsqTouchBegin(x, y) {   // input.js takeStick: a finger just landed
   rsq.own = false; rsq.hit = -1; rsq.touch = null;
   const m = rsq.m; if (!m || state.exploding || menuOpen() || m.k.fin) return;
-  if (m.def.pointing && !m.on && !(m.k.rows[m.k.i].station && m.k.phase === "do")) return;   // (v285: but the way back to the spot takes a tap)
+  if (m.def.pointing && !m.on && !(m.k.rows[m.k.i].station && m.k.phase === "do")) return;   // (v286: but the way back to the spot takes a tap)
   camera.updateMatrixWorld();
   rsq.hit = mkNearest(rsqTargets(m), x, y);
   rsq.own = rsq.hit >= 0 || m.on || (!!m.payShot && m.k.payT < RSQ.payHold);

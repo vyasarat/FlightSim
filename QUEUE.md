@@ -93,7 +93,7 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    1. **Captain Kite catches bad guys**: cartoon robbers with sacks of loot over New York's roofs and streets, or in a silly
       car. He points, the yellow line wraps one up like a parcel; they tire, so he always catches them. To the police
       station: down the chute, clang, the robber sulks, the loot goes home. (Runners: v283. The
-      bathtub on wheels: built, v285.)
+      bathtub on wheels: built, v286.)
    2. **The double catch**, on the Starship, after the real Flight 16 (2026-12-21/22): he drags the tower's arms under the
       booster; satellites; round the Earth; belly-first, a double boom, the flip, the same arms; the whole rocket home and
       stacked again. A miss hovers. Surprises: an engine that won't light, wind, night, fog. No real logos or names.

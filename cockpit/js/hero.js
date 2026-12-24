@@ -10,11 +10,19 @@
 // and the card in index.html all read them); HIS NAME is one spoken line (VOICE.md `### act picker`, hero). He has a boy's
 // voice of his own: a whoop now and then on a big swing (voice.js, "the hero's whoops").
 //
-// ONE FINGER, POINTING, NEVER TIMING. Finger down: a line catches a building by itself and he swings the way the finger
-// points (where it is on the screen: across = which way he comes round, up = higher, never inverted). Held, he swings for
-// ever: at the top of every arc he lets go, floats, and the next line catches. Finger up: he flies off the arc with a
-// flourish. No finger: he glides down on his scarf, and near the street a line takes him up to a roof or a ledge -- or he
-// lands on his feet on the pavement and hops back up -- and there he stands until the next finger.
+// TOUCH A PLACE AND HE GOES THERE (v286; the parent, 2026-12-24: "Make it 'touch a place and he goes there'"). One finger, no
+// timing. The finger is a ray into the city (hePick): a roof is that spot on it, a wall the roof over it, the street the pavement beside
+// it, a robber the robber (kiterobbers.js krAim), the sky or the river the roofs that way, on and on. A finger is wide: the places round it are
+// asked too, and the one whose ring would stand nearest the finger is meant (`TUNE.hero.touch`). THE RING (heRingFrame) is on the
+// exact spot, through anything in front of it, all the time he is on his way. HELD OR ONLY TAPPED he goes all the way, lands and stays.
+// DRAGGED he has the new place at once; but a finger that trembles, slides slowly, or stays with the place as the picture turns
+// means the same place (heFinger: `keep`, `sway`). LET GO in the air after a longer hold: the nearest roof ahead (heAhead), and
+// the ring goes to it before he does.
+//   THE WAY: straight there; if something taller stands between, the cheapest way round it over the height map (heRoute, A*), and
+// heWay gives the furthest point along it he can see, so he comes straight back on course. Near, one smooth leg, tried before
+// it is flown (heLegIn), sets him down on the spot. High over him: up a line (heZip). Round and round it (`stuckT`): up, and down on it.
+//   CONTROL BEFORE SPEED: the arcs are smaller, slower and turn quicker than in v276 (TUNE.hero L, fly, turn); the big swoop is what
+// is left between far places. scripts/hero_roofs.js is the proof: ten roofs, a wobbling finger, both ways up. Run it after any change here.
 //
 // HE IS A LIVING THING: nothing hits him, he never bangs, never falls hurt. There is no way from this file to the bang
 // (vehicles.js: solid() is false, so the shared wall law never runs for him; his phase is "TAXI", so nothing in the air
@@ -22,15 +30,16 @@
 // way out of everywhere: no corner can hold him.
 //
 // HOW HE MOVES. A swing is a true arc: his way through the air bends upward at speed/length, as on a line of that length
-// (heStep). What the finger decides is only which way he comes round and how low the arc goes. THE WAY AHEAD IS TRIED
-// FIRST (hePlan): a few times a second a fan of headings and heights round the finger's is flown ahead, a whole swing
+// (heStep). What the place he goes to decides is only which way he comes round and how low the arc goes (heSteer). THE WAY AHEAD
+// IS TRIED FIRST (hePlan): a few times a second a fan of headings and heights round that is flown ahead, a whole swing
 // each, by the same heStep over a height map of the city (heGridBuild: every building asked of the ONE registry,
-// solids.js), and the one nearest the finger's that meets nothing is his. So he goes round a tower or over a roof by
+// solids.js), and the one nearest it that meets nothing is his. So he goes round a tower or over a roof by
 // himself, and is turned back at the city's edge. The wall rule is only the net under that.
 //   THE LINE HE SEES is caught on a real building near that arc's middle (heAnchor), and stays there for the swing. The
 // arc is the plan's, not the anchor's: the line shows it, and never has to be exact.
 //
-// THE CAMERA (heCamera) is built from his own smooth motion and never from the anchor, so a new line never jerks it. It
+// THE CAMERA (heCamera) stays behind him and turns to the place he is going, never faster than `yawMax`, a little beside it so that he is
+// not in front of its ring; built from his own smooth motion and never from the anchor, so a new line never jerks it. It
 // goes higher, then nearer, rather than have a building between it and him.
 //
 // COST: nothing is built until he is picked (its own random stream, vkQuiet), a dozen draws while he is, and all of it
@@ -1143,13 +1152,16 @@ function heCamera(dt) {
   // to the place he is going, a little beside it, so that he is not in front of its ring; never more than `aside` off the way he
   // flies; and still, when he is as good as there
   const A = krAim(), T = A || (he.goal && !he.goal.done ? he.goal : null), dT = T ? Math.hypot(T.x - he.x, T.z - he.z) : 0;
-  let to = he.psi, tilt = 0;
+  const chT = look === null && A ? krChase() : 0, ch = c.ch = (c.ch || 0) + (chT - (c.ch || 0)) * e1(KR.chase.rate);   // (v286: after a robber, the camera is across Kite from HIM)
+  let to = he.psi, tilt = 0, down = 0;
   if (T) {
     const b = Math.atan2(he.x - T.x, he.z - T.z), e = Math.atan2(T.y - he.y, Math.max(12, dT)), off = C.beside * DEG * Math.min(1, camera.aspect * 0.9) * smoothstep(C.near, C.near * 2.5, dT);
     if (he.camGoal !== T && !A) { he.camGoal = T; c.side = wrapPi(b - c.yaw) > 0 ? -1 : 1; }
-    to = dT < C.near ? c.yaw : he.psi + clamp(wrapPi(b + (c.side || 1) * off - he.psi), -C.aside * DEG, C.aside * DEG);
+    to = dT < lerp(C.near, KR.chase.min, ch) ? c.yaw : he.psi + clamp(wrapPi(b + (c.side || 1) * lerp(off, KR.chase.aside * DEG * Math.min(1, camera.aspect), ch) - he.psi), -lerp(C.aside, 180, ch) * DEG, lerp(C.aside, 180, ch) * DEG);
     tilt = clamp(e * C.tilt, -C.tiltMax * DEG, C.tiltMax * DEG) * smoothstep(C.near * 0.5, C.near * 2, dT);
+    if (ch > 0.01) { tilt *= 1 - ch; const q = krMid(krWho(rsq.m), heV[6]); down = Math.max(0, Math.atan2(he.y + 0.6 - q.y, Math.max(3, dT)) + KR.chase.over * DEG - Math.atan2(c.up + Cu, Cb)) * ch; }
   } else if (he.mode !== "stand") to = he.psi;
+  c.down = (c.down || 0) + (Math.min(down, KR.chase.steep * DEG) - (c.down || 0)) * e1(KR.chase.rate);
   c.tilt = (c.tilt || 0) + (tilt - (c.tilt || 0)) * e1(C.tiltRate);
   if (look !== null) c.yaw += wrapPi(look - c.yaw) * e1(KR.wind.yaw / kr.slow);
   else { const w = wrapPi(to - c.yaw), r = he.mode === "stand" && !T ? 1.6 : C.yawRate; c.yawV = fresh ? 0 : (c.yawV || 0) + (clamp(w * r, -C.yawMax * DEG, C.yawMax * DEG) - (c.yawV || 0)) * Math.min(1, C.yawLag * dt); c.yaw = fresh ? to : c.yaw + c.yawV * dt; }
@@ -1158,7 +1170,7 @@ function heCamera(dt) {
   const low = he.mode === "swing" ? clamp(1.25 - Math.abs(he.phi + 0.1) * 1.7, 0, 1) : 0;
   c.up += ((he.mode === "stand" ? C.upStand : lerp(C.up, C.upLow, low)) - c.up) * e1(C.upRate);
   const spot = (elev, k, o) => {
-    const D = Math.hypot(Cb, c.up + Cu), a = Math.atan2(c.up + Cu, Cb) + elev, h = Math.cos(a) * D, tk = C.trail;
+    const D = Math.hypot(Cb, c.up + Cu), a = Math.min(1.5, Math.atan2(c.up + Cu, Cb) + c.down + elev), h = Math.cos(a) * D, tk = C.trail;
     return o.set(he.x + (Math.sin(c.yaw) * h - c.lx * tk) * k, he.y + 0.6 + (Math.sin(a) * D - c.ly * tk * 0.8) * k, he.z + (Math.cos(c.yaw) * h - c.lz * tk) * k);
   };
   const clearAt = (elev) => { const p = spot(elev, 1, heV[0]); return heClearTo(he.x, he.y + 0.6, he.z, p.x, p.y, p.z, C.clear); };
