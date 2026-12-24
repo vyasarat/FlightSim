@@ -139,7 +139,8 @@ night_case() {
   local name=$1 start=$2 holds=$3 wantN=$4 wantR=$5 W="$TMP/night"; local N="$W/$name" O="$W/FlightSim/evidence/nightly"
   export FAKE_SRV="$N/srv"; mkdir -p "$FAKE_SRV"; : > "$FAKE_SRV/rolled"; : > "$FAKE_SRV/calls"; cp "$TMP/roll.sh" "$FAKE_SRV/roll.sh"
   for v in 245 246 247 248; do rev "$v"; echo; done > "$FAKE_SRV/history"; rev 248 > "$FAKE_SRV/deployed-rev"
-  rm -rf "$O"; mkdir -p "$O"; rev 247 > "$O/deployed-at-last-run"; rev 246 > "$O/last-good"
+  rm -rf "$O"; mkdir -p "$O"; rev "${PREVV:-247}" > "$O/deployed-at-last-run"; rev 246 > "$O/last-good"
+  [[ -n "${CAREFUL:-}" ]] && date +%Y-%m-%d > "$O/careful-night"
   [[ -f "$N/harness" ]] || printf 'PASS  a\n1/1 checks passed\n' > "$N/harness"; [[ -f "$N/harness.code" ]] || echo 0 > "$N/harness.code"
   [[ -f "$N/sweep" ]] || echo "PASS race" > "$N/sweep"; [[ -f "$N/sweep.code" ]] || echo 0 > "$N/sweep.code"
   [[ -f "$N/hidden" ]] || echo "INFO  behind a hidden switch (x): 1/2 held; red: [dusk_checks] DK1" > "$N/hidden"
@@ -195,6 +196,22 @@ night x-limit-in-the-sweep harness <<<$'FAIL  car: x\n0/1 checks passed'; night 
 export NIGHTLY_MAX_S=8 SWEEP_SLEEPS=60 NO_HIDDEN=1
 night_case x-limit-in-the-sweep FAIL '*NOT RUN: race-sweep(exit-124)*stopped by the limit*hidden switch: not run, no time left*' 1 ""
 unset NIGHTLY_MAX_S SWEEP_SLEEPS
+# (2026-12-23) A CAREFUL NIGHT (evidence/nightly/careful-night holds the night's date): a red that is not will-not-start,
+# crash or stuck moves nothing; one that is rolls back to the newest release without it, found by running its module
+# again on each release since the previous run (v245 here: three deploys since); none found, the day's deploys (here to v246, the last good one, where the walk stops on any night).
+export CAREFUL=1 PREVV=245 NIGHTLY_BISECT_CO=true
+night ca-careful-plain-red harness <<<$'FAIL  car: x\n0/1 checks passed'; night ca-careful-plain-red harness.code <<<1
+night_case ca-careful-plain-red FAIL '*not rolled back (a careful night*FAIL  car: x*' 0 ""
+night cb-careful-no-module harness <<<$'FAIL  car: pageerror: x is not defined\n0/1 checks passed'; night cb-careful-no-module harness.code <<<1
+night_case cb-careful-no-module FAIL '*no release to stop at (no module found*rolled back 2 deploy(s)*' 2 ""
+: > "$TMP/night/FlightSim-nightly/scripts/new_checks.js"
+CN=$'FAIL  new_checks: module threw  \xe2\x80\x94 TypeError: x\n0/1 checks passed'
+night cc-careful-one-release harness <<<"$CN"; night cc-careful-one-release harness.code <<<1; night cc-careful-one-release retry.new_checks <<<$'PASS  t\n1/1 checks passed'
+night_case cc-careful-one-release FAIL '*0247000 is the newest release without them*rolled back 1 deploy(s)*' 1 "new_checks"
+night cd-careful-all-red harness <<<"$CN"; night cd-careful-all-red harness.code <<<1; night cd-careful-all-red retry.new_checks <<<"$CN"
+night_case cd-careful-all-red FAIL '*every release since the previous run has them*rolled back 2 deploy(s)*' 2 "new_checks new_checks"
+rm "$TMP/night/FlightSim-nightly/scripts/new_checks.js"
+unset CAREFUL PREVV NIGHTLY_BISECT_CO
 # Dec 22: the fetch never works. The rev this Mac last knew is judged; a red on it rolls nothing back
 git -C "$TMP/night/FlightSim" remote set-url origin "$TMP/night/nowhere"
 night_case y-no-network PASS '*git fetch failed 4 times*' 0 ""

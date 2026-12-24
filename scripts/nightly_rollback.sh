@@ -6,6 +6,7 @@
 #
 #   bash scripts/nightly_rollback.sh record   <OUT>                    # after every judged run, pass or fail
 #   bash scripts/nightly_rollback.sh rollback <OUT> <LOG> <REV> <GOOD> # on a FAIL; prints one line for LATEST
+#   bash scripts/nightly_rollback.sh history  <OUT>                    # the server's history, oldest first
 #
 # <OUT>/deployed-at-last-run holds the rev the server served when the previous run ended. A rollback walks deploy.sh
 # --rollback (one rev each) until the server serves that rev or the last good one, whichever it meets first, and never a
@@ -69,6 +70,9 @@ record)
   NOW=$(deployed)
   if [[ "$NOW" =~ ^[0-9a-f]{40}$ ]]; then echo "$NOW" > "$REC"; echo "recorded ${NOW:0:7} as deployed at this run"
   else rm -f "$REC"; echo "the server's deployed rev could not be read: no record (the next failing run rolls back nothing)"; fi
+  ;;
+history)   # (the careful night, nightly.sh: the revs the server has served, oldest first)
+  srv cat "$STATE/history" 2>/dev/null | tr -d '\r'
   ;;
 rollback)
   LOG=${3:?LOG}; REV=${4:?REV}; GOOD=${5:-}
