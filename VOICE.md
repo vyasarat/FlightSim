@@ -116,7 +116,8 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
   globe's: New York, California, London); the rocket's destination cards say where it is going; the shuttle's mission
   cards say the mission's name (`### act names`, as since v247). A vehicle with one place starts at once and says only
   its own name.
-- **Plain words a four-year-old says**, no brand names; two cards that differ never say the same thing.
+- **Real vehicles get their real names** (the parent, 2026-12-24: "real vehicles get their real names from now on"), here and
+  in every mission; the rest are plain words a four-year-old says. Two cards that differ never say the same thing.
 - **Never in the way.** The start happens at the tap, the same frame as with no voice; the line plays over it, and keeps
   playing behind the next screen and into the game.
 - **Ready before his first touch** (v256; the parent, 2026-12-13: "Don't leave the silent-first-tap risk to chance.
@@ -138,9 +139,9 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
   loads (they are small) and are kept for the session.
 
 ### act picker
-- car: "Car!"
-- cybertruck: "Pickup truck!"
-- corvette: "Race car!"
+- car: "Tesla Model Y!"
+- cybertruck: "Cybertruck!"
+- corvette: "Corvette!"
 - monster: "Monster truck!"
 - sled: "Rocket sled!"
 - crane: "Big crane!"
@@ -149,7 +150,7 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
 - yacht: "Big boat!"
 - prop: "Little plane!"
 - helicopter: "Helicopter!"
-- starship: "Silver rocket!"
+- starship: "Starship!"
 - rocket: "Rocket!"
 - heavy: "Big rocket!"
 - shuttle: "Space shuttle!"
