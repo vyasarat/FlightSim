@@ -7,9 +7,10 @@
 //   RP4  the radio button: up in all four vehicles with a mission, in its own slot, clear of every other button; a tap starts one, joined, and the
 //        button goes; it is back after; gone behind the cards
 //   RP5  the bus he can see never changes: near it, its place and its look stay, and the call is about it
-const { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { boatRescueInstall } = require("./boat_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js");
+const { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { boatRescueInstall } = require("./boat_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js");
 const fs = require("fs"), path = require("path");
-const SETS = [["heli", "climber", 4, [heliRescueInstall]], ["boat", "ship", 3, [heliRescueInstall, boatRescueInstall]], ["truck", "bus", 3, [heliRescueInstall, truckRescueInstall]]];
+const SETS = [["heli", "climber", 4, [heliRescueInstall]], ["boat", "ship", 3, [heliRescueInstall, boatRescueInstall]], ["truck", "bus", 3, [heliRescueInstall, truckRescueInstall]],
+  ["kite", "robbers", 0, [heliRescueInstall, kiteRobbersInstall]]];   // (his parts are kite_robbers_checks' own: only the button here)
 module.exports = async function rescuePartsChecks({ newPage, check, beat }) {
   for (const [W, HH] of [[1024, 768], [820, 1180]]) {
     const at = `${W}x${HH}`, land = W > HH;
@@ -54,8 +55,8 @@ module.exports = async function rescuePartsChecks({ newPage, check, beat }) {
         }, [name, act, n]);
         if (beat) beat(); console.log(`RP1 ${at} ${name} ${n} ` + JSON.stringify(r)); all.push(r);
       }
-      check(`RP1 ${at} ${name}: every value of every part is drawn at its step, in the picture, big enough, under no button, no other value's thing with it, no solid, no bang, nothing left`, all.length === hands && all.every(r => !r.bad.length && !r.bangs), all.filter(r => r.bad.length || r.bangs));
-      if (land) {
+      if (hands) check(`RP1 ${at} ${name}: every value of every part is drawn at its step, in the picture, big enough, under no button, no other value's thing with it, no solid, no bang, nothing left`, all.length === hands && all.every(r => !r.bad.length && !r.bangs), all.filter(r => r.bad.length || r.bangs));
+      if (land && hands) {
         const r = await page.evaluate((act) => {
           const A = VO_ACTS[act], D = RSQ_DEFS.find(d => d.key === act), o = { no: [], extra: [], n: voActLines(act).length }, T = [A.open, A.celebrate, ...Object.values(A.rows)].filter(v => v && v.by), P = Object.assign({ where: D.where }, D.parts);
           for (const k in P) { const t = T.filter(v => v.by === k); if (!t.length) o.no.push(k); for (const q of P[k]) if (!t.every(v => v[q])) o.no.push([k, q]); for (const v of t) for (const q in v) if (q !== "by" && !P[k].includes(q)) o.extra.push([k, q]); }
