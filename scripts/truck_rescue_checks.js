@@ -41,7 +41,7 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
         H.up(); const first = rsq.m ? +t.toFixed(1) : null; H.step(5); const strip = !document.getElementById("mkStrip").classList.contains("mkHidden"), d = rsq.m ? Math.round(rsq.m.d0) : 0, flare = !!rsq.flare && rsq.flare.g.visible;
         S.speed = 0; let q = 0; while (rsq.m && q < 40) { H.step(1); q += 1 / 60; }
         const left = H.leaves(), ends = rsq.log.slice(-1)[0], bus = bzr.bus.g.visible && bzr.bus.st === "mud"; let a = 0; while (!rsq.m && a < 130) { H.step(1); a += 1 / 60; }
-        const again = rsq.m ? +a.toFixed(1) : null; rsqReset(); H.start(i, 20, 200); if (bzr.bus.site !== s) bzMudBus(s); rsq.wait = 60;   // (v286: the bus stands at one of the three)
+        const again = rsq.m ? +a.toFixed(1) : null; rsqReset(); H.start(i, 20, 200); if (bzr.bus.site !== s) { bzMudBus(s); bzPose(); } rsq.wait = 60;   // (v286: the bus stands at one of the three)
         const p = bzAt(s, 40, 45); let n = 0; H.down(innerWidth / 2, innerHeight * 0.5); while (!rsq.m && n < 20) { S.heading = Math.atan2(-(p.x - S.x), -(p.z - S.z)); H.step(1); n += 1 / 60; } H.up();
         return { i, first, d, strip, flare, q: +q.toFixed(1), left, ends, bus, again, near: rsq.m ? +n.toFixed(1) : null, bangs: H.bangs };
       }) : []);
