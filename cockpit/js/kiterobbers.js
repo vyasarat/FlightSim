@@ -12,8 +12,13 @@
 //
 // A MISSION IS MADE OF PARTS (KR_PARTS): what was taken and whose it is, how and where each robber runs. krPick draws them on this
 // file's own stream, no part the same twice running; m.parts holds the choice, and voice.js says the lines of that choice
-// (`by` in VO_ACTS). A new loot or route is a row here, its place in TUNE.rescue.kite.routes and its lines in VOICE.md. THE
-// SILLY CAR (next release) is a third robber row: a `where` of its own, with its own mover beside krRun.
+// (`by` in VO_ACTS). A new loot or route is a row here, its place in TUNE.rescue.kite.routes and its lines in VOICE.md.
+//
+// THE BATHTUB (v285, the parent: "or flee in a silly car") is one more way for Paul to go: a route with `tub`, down the
+// MIDDLE of an avenue without signals, between the two lanes, and over every crossing in one jump on its springs (a leg in
+// `hops`), and round at the ends in the air. So it never meets the traffic, and the traffic never knows of it: no solid, no
+// stream drawn, nothing of streets.js touched. It tires as they all do: a wheel comes off, it stops, he hops out and sits.
+// Never a crash. Wrapped while still in it, he is lifted out and the tub rolls to a stop by itself.
 //
 // POINTING IS THE WHOLE CONTROL. The finger steers him as it always does; while it is on or near the ring round what he is
 // after (`aimPx`), he goes to THAT (krAim, read by hero.js heFinger). Near enough, and seen, the line goes out by itself:
@@ -29,7 +34,7 @@ const KR = RSQ.kite;
 const KR_PARTS = {
   loot: ["cake", "trumpet", "teddy"],          // the baker's, the music shop's, the toy shop's
   nick: ["tiptoe", "hop", "twirl"],            // over the roofs: TUNE.rescue.kite.routes
-  paul: ["roll", "march", "skip"],             // down on the street
+  paul: ["roll", "march", "skip", "tub"],      // down on the street; "tub": in his bathtub on wheels
 };
 const kr = { built: false, on: false, seed: 0x2c91, last: {}, st: null, auto: false, aimed: false, rob: {}, slow: 1, back: 0, hangT: 0, bits: [], bitAt: 0, sq: 0 };
 const krV = new THREE.Vector3(), krW = new THREE.Vector3(), krU = new THREE.Vector3(), krC = new THREE.Color(), krQ = new THREE.Quaternion(), krE = new THREE.Euler(), krM = new THREE.Matrix4(), krUp = new THREE.Vector3(0, 1, 0);
@@ -72,21 +77,24 @@ function krBack() { return kr.back ? smoothstep(0, 1, kr.back) : 0; }
 
 // ---- routes ---------------------------------------------------------------------------------------------------------------
 function krFeet(x, z) { return terrainMeshY(x, z) + CITY.sidewalkLift; }
+function krRoad(x, z) { return terrainMeshY(x, z) + CITY.groundLift; }
 // a route: points [x, z] (y: a roof's, or the pavement's), there and back again; a leg marked in `hops` is jumped
 function krRoute(name) {
   const R = KR.routes[name];
   if (R.path) return R.path;
-  const P = R.pts.map(q => ({ x: q[0], z: q[1], y: q[2] === undefined ? krFeet(q[0], q[1]) : q[2] })), L = [];
+  const P = R.pts.map(q => ({ x: q[0], z: q[1], y: q[2] === undefined ? (R.tub ? krRoad : krFeet)(q[0], q[1]) : q[2] })), L = [];
   let len = 0;
   for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], d = Math.hypot(b.x - a.x, b.z - a.z); L.push({ a, b, d, s: len, hop: R.hops.includes(i), roof: a.y === R.pts[i][2] && a.y !== undefined }); len += d; }
-  return R.path = { L, len };
+  return R.path = { L, len, tub: !!R.tub };
 }
 function krOn(name, s, out) {
   const P = krRoute(name), T = 2 * P.len, u = ((s % T) + T) % T, back = u > P.len, w = back ? T - u : u;
   const l = P.L.find(q => w <= q.s + q.d) || P.L[P.L.length - 1], k = clamp((w - l.s) / l.d, 0, 1);
   out.x = lerp(l.a.x, l.b.x, k); out.z = lerp(l.a.z, l.b.z, k);
-  out.y = l.hop ? lerp(l.a.y, l.b.y, k) + 4 * k * (1 - k) * (KR.run.hop[0] + l.d * KR.run.hop[1]) : l.roof ? l.a.y : krFeet(out.x, out.z);
+  out.y = l.hop ? lerp(l.a.y, l.b.y, k) + 4 * k * (1 - k) * (KR.run.hop[0] + l.d * KR.run.hop[1]) : l.roof ? l.a.y : (P.tub ? krRoad : krFeet)(out.x, out.z);
   out.h = Math.atan2(-(l.b.x - l.a.x), -(l.b.z - l.a.z)) + (back ? Math.PI : 0); out.hop = l.hop; out.k = k;
+  // (the tub turns round in the air, over the lanes it would swing its ends across)
+  if (P.tub) { const D = KR.tub.turn, e = Math.min(w, P.len - w); if (e < D[0]) { out.y += D[1] * (1 - (e / D[0]) * (e / D[0])); out.hop = true; } }
   return out;
 }
 
@@ -142,6 +150,20 @@ function krLoot(kind) {   // what was taken, 0 at its foot, about 5 m tall
     p.push({ g: S, c, p: [0, 1.7, 0], s: [1.7, 1.8, 1.4] }, { g: S, c: l, p: [0, 1.6, -0.75], s: [1.1, 1.25, 0.8] }, { g: S, c, p: [0, 4.1, 0], s: [1.35, 1.25, 1.2] }, { g: S, c: l, p: [0, 3.8, -1], s: [0.62, 0.5, 0.5] }, { g: S, c: K.ink, p: [0, 4.0, -1.5], s: [0.24, 0.18, 0.16] });
     for (const s of [-1, 1]) p.push({ g: S, c, p: [s * 1.05, 5.1, 0], s: [0.5, 0.5, 0.3] }, { g: S, c: l, p: [s * 1.05, 5.1, -0.2], s: [0.28, 0.28, 0.16] }, { g: S, c: K.ink, p: [s * 0.5, 4.35, -1.1], s: [0.15, 0.18, 0.12] }, { g: S, c, p: [s * 1.7, 2.5, -0.3], r: [0, 0, s * 0.8], s: [0.5, 1.1, 0.5] }, { g: S, c, p: [s * 1, 0.55, -1.2], s: [0.6, 0.6, 1.0] }, { g: S, c: K.red, p: [s * 0.5, 3.0, -1.2], r: [0, 0, s * 0.4], s: [0.5, 0.3, 0.2] });
   }
+  return p;
+}
+// the bathtub, on the road at 0, its taps forward (-z), in metres: white enamel with a teal belly, gold taps and claw feet on
+// four fat wheels, a shower head for a horn and a rubber duck on the bow. One draw; the wheel that comes off is another
+function krWheel(x, y, z) { const { S, C, K } = krParts(); return [{ g: C, c: K.ink, p: [x, y, z], r: [0, 0, Math.PI / 2], s: [0.85, 0.6, 0.85] }, { g: C, c: K.warning, p: [x, y, z], r: [0, 0, Math.PI / 2], s: [0.45, 0.68, 0.45] }, { g: S, c: K.red, p: [x + Math.sign(x || 1) * 0.36, y, z], s: [0.16, 0.2, 0.2] }]; }
+function krTubParts() {
+  const { B, S, C, K } = krParts(), D = KR.tub, w = D.w / 2, l = D.l / 2, h = D.h, p = [], wall = new THREE.CylinderGeometry(1, 0.82, 1, 24, 1, true), rim = new THREE.TorusGeometry(1, 0.09, 8, 28);
+  p.push({ g: wall, c: K.white, p: [0, 1 + h * 0.62, 0], s: [w, h * 0.76, l] }, { g: wall, c: K.teal, p: [0, 1 + h * 0.2, 0], s: [w * 0.86, h * 0.3, l * 0.86] }, { g: wall, c: K.steel, p: [0, 1 + h * 0.6, 0], s: [-w * 0.93, h * 0.74, l * 0.95] }, { g: C, c: K.steel, p: [0, 1 + h * 0.12, 0], s: [w * 0.76, 0.2, l * 0.76] }, { g: rim, c: K.white, p: [0, 1 + h, 0], r: [Math.PI / 2, 0, 0], s: [w, l, 2.4] });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { p.push({ g: S, c: K.gold, p: [x * w * 0.6, 1.05, z * l * 0.55], s: [0.36, 0.5, 0.36] }); if (!(x > 0 && z < 0)) p.push(...krWheel(x * (w - 0.35), 0.85, z * l * 0.6)); }   // (the fourth is the one that comes off)
+  // taps, a spout, the shower head up on its pipe
+  for (const x of [-1, 1]) p.push({ g: C, c: K.gold, p: [x * 0.75, 1.35 + h, -l * 0.86], s: [0.13, 0.7, 0.13] }, { g: S, c: x < 0 ? K.red : K.blue, p: [x * 0.75, 1.8 + h, -l * 0.86], s: [0.36, 0.2, 0.36] });
+  p.push({ g: C, c: K.gold, p: [w * 0.62, 2.5 + h, -l * 0.7], s: [0.11, 3.2, 0.11] }, { g: C, c: K.gold, p: [w * 0.62, 4.05 + h, -l * 0.86], r: [Math.PI / 2, 0, 0], s: [0.11, 1.1, 0.11] }, { g: new THREE.CylinderGeometry(0.2, 0.62, 0.5, 14), c: K.gold, p: [w * 0.62, 3.85 + h, -l * 1.0] });
+  p.push({ g: S, c: K.warning, p: [0, 1.45 + h, -l * 1.0], s: [0.42, 0.34, 0.55] }, { g: S, c: K.warning, p: [0, 1.95 + h, -l * 1.08], s: [0.3, 0.3, 0.3] }, { g: B, c: K.fire, p: [0, 1.9 + h, -l * 1.17], s: [0.24, 0.12, 0.26] });   // the duck on the bow
+  p.push({ g: B, c: K.red, p: [0, 1.1 + h, l * 0.72], s: [w * 1.7, 0.14, 0.3] }, { g: B, c: K.red, p: [0, 1.1 + h, l * 0.5], s: [w * 1.86, 0.14, 0.3] });   // the straps the loot stands under
   return p;
 }
 function krStarGeo() { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, r = i % 2 ? 0.46 : 1; s[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } return new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: false }); }
@@ -210,6 +232,7 @@ function krBuild() {
     kr.rob.nick = krRobber(Object.assign({ col: K.green, col2: K.white, hat: K.green, skin: KR.col.skins[2], nose: K.red, patch: K.warning, bag: K.red }, N));
     kr.rob.paul = krRobber(Object.assign({ col: K.red, col2: K.white, hat: K.blue, skin: KR.col.skins[3], nose: K.fire, patch: K.white, bag: K.cyan }, P));
     st.star = put(new THREE.Mesh(krStarGeo(), new THREE.MeshBasicMaterial({ color: K.warning })));   // the gold star of the end
+    kr.tub = { g: put(rsqMesh(krTubParts())), wheel: put(rsqMesh(krWheel(0, 0, 0))), x: 0, y: 0, z: 0, h: 0, v: 0, s: 0, up: 0, off: false, t: 0, honk: 0, wt: 0 };
     // the line from his hand; the arrow; ducks and confetti (one draw each)
     kr.line = put(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), new THREE.MeshBasicMaterial({ color: K.warning }))); kr.line.frustumCulled = false;
     const A = (k) => { const s = new THREE.Shape(); [[1, 0], [0, 0.95], [0, 0.42], [-1, 0.42], [-1, -0.42], [0, -0.42], [0, -0.95]].forEach((q, i) => s[i ? "lineTo" : "moveTo"](q[0] * k, q[1] * k)); return new THREE.ShapeGeometry(s); };
@@ -247,7 +270,8 @@ function krHide() {
   kr.auto = kr.aimed = false; kr.slow = 1; kr.back = 0;
   if (!kr.built) return;
   for (const k in kr.rob) { const r = kr.rob[k]; r.g.visible = false; r.st = "away"; }
-  for (const o of [kr.line, kr.arrow, kr.ducks, kr.conf, kr.st.star, ...kr.st.loot, ...kr.st.crowd]) o.visible = false;
+  kr.tub.on = false;
+  for (const o of [kr.tub.g, kr.tub.wheel, kr.line, kr.arrow, kr.ducks, kr.conf, kr.st.star, ...kr.st.loot, ...kr.st.crowd]) o.visible = false;
   for (const q of [...kr.duckP, ...kr.bits]) q.life = 0;
   kr.barsU = 1;
 }
@@ -324,10 +348,11 @@ const krRings = { targets: (m) => [krRing(m)], cue: (m, ts) => mkCueTap(m, ts), 
 function krProg(m, near) { const d = krFar(krGoal(m)), ok = near || d < (m.s.best === undefined ? 1e9 : m.s.best) - 2; if (d < (m.s.best === undefined ? 1e9 : m.s.best)) m.s.best = d; return ok; }
 // a robber set off on his way
 function krOut(m, who, name) {
-  const r = kr.rob[who], P = krRoute(name); r.name = name; r.duck = false; r.flip = 0; r.st = "sneak"; r.t = 0; r.w = 0; r.spin = 0; r.puff = 0; r.v = KR.run.sneak; r.seen = false; r.g.visible = true;
+  const r = kr.rob[who], P = krRoute(name); r.name = name; r.in = !!KR.routes[name].tub; r.leapT = 0; r.duck = false; r.flip = 0; r.st = "sneak"; r.t = 0; r.w = 0; r.spin = 0; r.puff = 0; r.v = KR.run.sneak; r.seen = false; r.g.visible = true;
   // at the end of it that is nearer the middle of his picture: not right under him
   let best = 0, bd = Infinity; for (const s of [0, P.len * 0.33, P.len * 0.66, P.len]) { krOn(name, s, krT); const d = Math.abs(Math.hypot(krT.x - he.x, krT.z - he.z) - KR.start); if (d < bd) { bd = d; best = s; } }
   r.s = best; m.s.best = undefined;
+  if (r.in) Object.assign(kr.tub, { on: true, off: false, t: 0, v: 0, up: 0, honk: 1.5, s: best });
 }
 
 // ---- the nine steps ----------------------------------------------------------------------------------------------------------------
@@ -351,11 +376,11 @@ function krThree(who, n, hat, w) {   // the four steps of one robber
       frame(m, g, dt) { return krProg(m, krPoint(m, dt)); },
       done(m) {
         const r = krWho(m), p = krMid(r, krG), R = KR.reach, d = krFar(p), worn = r.st === "sit";
-        if (d > (worn ? R[3] : lerp(R[0], R[1], clamp(r.t / R[2], 0, 1))) || r.t < KR.least) return false;
+        if (d > (worn ? R[3] : lerp(R[0], R[1], clamp(r.t / R[2], 0, 1))) || r.t < KR.least || (r.in && r.hop)) return false;
         const t = rsqPx(p, 1); if (t.off2 > 1 && !worn) return false;      // (he sees it happen)
         return (kr.aimed || kr.auto || (worn && state.touching)) && (krSeen(p) || r.t > KR.run.tire * 1.6);
       },
-      onDone(m) { const r = krWho(m); r.st = "wound"; r.t = 0; r.w = 0; m.s.wx = 0; noiseBurst(0.11, 2600, 0.14, 0); synthBlip("triangle", 900, 1500, 0.1, 0.07, 0); krGrumble(r); voHeroWhoop(); } }, krRings),
+      onDone(m) { const r = krWho(m); r.out = r.in ? 1 : 0; if (r.in) r.leapT = 1e-3; r.in = false; r.st = "wound"; r.t = 0; r.w = 0; m.s.wx = 0; noiseBurst(0.11, 2600, 0.14, 0); synthBlip("triangle", 900, 1500, 0.1, 0.07, 0); krGrumble(r); voHeroWhoop(); } }, krRings),
     Object.assign({ key: "take" + n, icon: KR_ICON.take(), gesture: "hold", pay: 0, enter(m) { m.s.best = undefined; m.s.nearT = 0; },
       frame(m, g, dt) { const near = krPoint(m, dt); if (Math.hypot(kr.st.perch.x - he.x, kr.st.perch.z - he.z) < KR.land) m.s.nearT += dt; return krProg(m, near); },
       done: (m) => Math.hypot(kr.st.perch.x - he.x, kr.st.perch.z - he.z) < KR.land && he.y > kr.st.y + 8 && (!!krLeg() || m.s.nearT > KR.landT) }, krRings),
@@ -432,8 +457,10 @@ function krPose(r, dt, t) {
     else if (gait === "twirl") { h += f * 0.9; armX = -1.45; rz = 0.12 * Math.sin(f); }
     else if (gait === "roll") { rx = -f * 0.55; y += 0; }
     else if (gait === "march") { r.legs[0].rotation.x = Math.max(0, a) * 1.45; r.legs[1].rotation.x = Math.max(0, -a) * 1.45; armX = a * 1.1; }
+    else if (gait === "tub") { const T = kr.tub.g; r.legs[0].rotation.x = r.legs[1].rotation.x = 1.45; armX = -1.25 + 0.12 * Math.sin(t * 9); r.sack.visible = false; y = T.position.y + KR.tub.seat; rz = T.rotation.z * 1.4; rx = 0.05 * Math.sin(t * 5); }
     else if (gait === "skip") { const q = Math.abs(Math.sin(f * 0.9)); y += q * 1.7; rz = 0.2 * Math.sin(f * 0.9); armX = -2 + a; }
-  } else if (r.hop) { r.legs[0].rotation.x = 1.1; r.legs[1].rotation.x = -1.1; armX = -2.8 + 0.4 * Math.sin(t * 22); }
+  } else if (r.hop && r.in) { r.legs[0].rotation.x = r.legs[1].rotation.x = 1.45; armX = -2.9; r.sack.visible = false; y += KR.tub.seat; rx = kr.tub.g.rotation.x; }
+  else if (r.hop) { r.legs[0].rotation.x = 1.1; r.legs[1].rotation.x = -1.1; armX = -2.8 + 0.4 * Math.sin(t * 22); }
   else if (r.st === "sit") { r.legs[0].rotation.x = r.legs[1].rotation.x = 1.5; y -= o.leg * o.k * 0.82; armX = -0.4; const q = Math.sin(t * 7); G.userData.sy = 1 + 0.045 * q; }
   else if (r.st === "wound" || r.st === "hang" || r.st === "chute") { const q = Math.sin(t * 15); r.legs[0].rotation.x = q * 1.15; r.legs[1].rotation.x = -q * 1.15; r.legs[0].rotation.z = 0.15 * q; if (r.flip) { rx = Math.PI * r.flip; r.sack.visible = r.flip < 0.5; } }
   else if (r.st === "jail") { r.legs[0].rotation.x = r.legs[1].rotation.x = 1.45; armX = -0.75; rx = -0.26 + 0.05 * Math.sin(t * 1.3); r.sack.visible = false; if (Math.sin(t * 1.1 + o.voice) > 0.93) r.legs[0].rotation.x += 0.4 * Math.abs(Math.sin(t * 14)); }
@@ -454,22 +481,26 @@ function krFrame(m, dt) {
   if (!live || k.phase !== "do" || !/^(find|wrap|take)/.test(key)) kr.aimed = false;
   for (const r of [N, P]) {
     if (r.st === "away") continue;
-    r.t += dt; r.k = r.st === "jail" ? r.o.jail : r.o.k; r.hop = false;
+    r.t += dt; r.k = r.st === "jail" ? r.o.jail : r.in ? KR.tub.k : r.leapT && (r.st === "sit" || r.st === "wound") ? KR.tub.kOut : r.o.k; r.hop = false;
     if (r.st === "sneak" || r.st === "run") {
       const R = KR.run; let v = r.st === "sneak" ? R.sneak : lerp(R.v, R.puffed, clamp(r.t / R.tire, 0, 1));
       krOn(r.name, r.s, krT); if (krT.hop) v = Math.max(v, R.hopV);
-      r.s += v * dt; krOn(r.name, r.s, krT); r.x = krT.x; r.y = krT.y; r.z = krT.z; r.h += wrapPi(krT.h - r.h) * (1 - Math.exp(-9 * dt)); r.hop = krT.hop;
+      r.s += v * dt; krOn(r.name, r.s, krT); r.x = krT.x; r.y = krT.y; r.z = krT.z; r.h += wrapPi(krT.h - r.h) * (1 - Math.exp(-(r.in ? 6 : 9) * dt)); r.hop = krT.hop;
       if (krT.hop && !r.hopped) krEep(r); r.hopped = krT.hop;
-      if (r.st === "run" && r.t > R.tire && !krT.hop) { r.st = "sit"; krGrumble(r); }
-    } else if (r.st === "sit") { r.puff -= dt; if (r.puff <= 0) { r.puff = 0.9; noiseBurst(0.25, 700, 0.05, 0); } }
+      if (r.st === "run" && r.t > R.tire && !krT.hop) { if (r.in) krTubStop(r); else { r.st = "sit"; krGrumble(r); } }
+    } else if (r.st === "sit") {
+      if (r.t < r.leapT) { const u = 1 - (r.leapT - r.t) / KR.tub.leap; r.x = lerp(r.l0.x, r.l1.x, u); r.z = lerp(r.l0.z, r.l1.z, u); r.y = lerp(r.l0.y, r.l1.y, u) + 4 * u * (1 - u) * 3.2; }
+      r.puff -= dt; if (r.puff <= 0) { r.puff = 0.9; noiseBurst(0.25, 700, 0.05, 0); } }
     else if (r.st === "wound") {
       const W = KR.wind; r.spin += dt * 22 * (1 - clamp(r.t / W.t, 0, 1)); r.w = clamp((r.t - W.out) / (W.t - W.out), 0, 1);
       if (r.w >= 1 && !S["pop" + k.i]) { S["pop" + k.i] = true; synthBlip("sine", 300, 1500, 0.09, 0.2, 0); chime(); for (let i = 0; i < 14; i++) krThrow(kr.bits, r.x, r.y + 3, r.z, 9, 9, r.y, 1.2); }
+      if (r.out && r.t < W.t) r.y += dt * KR.tub.lift / W.t;   // (up out of his bath, which rolls on)
       if (r.t < W.t) { S.gx = r.x; S.gy = r.y; S.gz = r.z; } else { const u = clamp((r.t - W.t) / W.up, 0, 1), e = u * u * (3 - 2 * u); krHang(krU, r, dt); r.x = lerp(S.gx, krU.x, e); r.y = lerp(S.gy, krU.y, e) + 4 * e * (1 - e) * W.arc; r.z = lerp(S.gz, krU.z, e); r.k = lerp(r.o.k, r.o.hang, e); if (u >= 1) { r.st = "hang"; krGrumble(r); r.puff = 4; } }
     } else if (r.st === "hang") { krHang(krU, r, dt); r.x = krU.x; r.y = krU.y; r.z = krU.z; r.k = r.o.hang; r.h = he.psi + 0.5 * Math.sin(t * 1.7); r.puff -= dt; if (r.puff <= 0) { r.puff = 5; krGrumble(r); } }
     else if (r.st === "chute") krDown(m, r, dt);
     if (r.st !== "away") krPose(r, dt, t);
   }
+  krTubFrame(m, dt);
   // time and the camera for it
   kr.slow = live && k.phase === "pay" && /^wrap/.test(key) && k.payT < KR.wind.t ? KR.wind.slow : 1;
   const bk = live && (/^take/.test(key) || krChase() > 0.3) ? 1 : 0; kr.back = clamp(kr.back + (bk ? dt : -dt) / KR.backT, 0, 1);
@@ -478,7 +509,10 @@ function krFrame(m, dt) {
   krBarsPut();
   // the loot, the crowd, the confetti
   const last = key === "home" || !live, li = KR_PARTS.loot.indexOf(m.parts.loot);
-  st.loot.forEach((q, i) => { q.visible = last && i === li; if (q.visible) { const s = live && k.phase === "do" ? smoothstep(0, KR.lootT, S.ready) * (1 + 0.05 * Math.sin(t * 5)) : 1; q.position.copy(krLootAt(m, krU)); q.rotation.y = -Math.PI / 2 + (live && k.phase === "do" ? 0.25 * Math.sin(t * 1.5) : 0); q.scale.setScalar(Math.max(0.01, s * KR.loot.k)); } });
+  st.loot.forEach((q, i) => {
+    const T = kr.tub, tied = !last && live && P.in && (P.st === "sneak" || P.st === "run"); q.visible = (last || tied) && i === li;
+    if (q.visible && tied) { q.position.set(0, KR.tub.h + 1.15, KR.tub.l * 0.3).applyEuler(T.g.rotation).add(T.g.position); q.rotation.copy(T.g.rotation); q.scale.setScalar(KR.tub.loot); }
+    else if (q.visible) { const s = live && k.phase === "do" ? smoothstep(0, KR.lootT, S.ready) * (1 + 0.05 * Math.sin(t * 5)) : 1; q.position.copy(krLootAt(m, krU)); q.rotation.y = -Math.PI / 2 + (live && k.phase === "do" ? 0.25 * Math.sin(t * 1.5) : 0); q.rotation.x = q.rotation.z = 0; q.scale.setScalar(Math.max(0.01, s * KR.loot.k)); } });
   const joy = !live || (last && k.phase === "pay");
   st.crowd.forEach((q, i) => { q.visible = last; if (last) q.position.y = krFeet(q.position.x, q.position.z) + (joy ? Math.abs(Math.sin(t * 6 + i * 1.6)) * 1.3 : 0); });
   const won = !live ? 9 : last && k.phase === "pay" ? k.payT - KR.loot.fly : 0; st.star.visible = won > 0;
@@ -486,6 +520,34 @@ function krFrame(m, dt) {
   if (S.party > 0) { S.party -= dt; for (let i = 0; i < 3; i++) { const q = krThrow(kr.bits, st.x + KR.crowd.x + (krRnd() - 0.5) * 12, st.y + 17 + krRnd() * 6, st.z + (krRnd() - 0.4) * 34, 5, 4, st.y + 0.3, 5); q.vy -= 3; } }
   krBitsFrame(dt);
   if (!live) kr.arrow.visible = kr.line.visible = false;
+}
+// the tub stops, a wheel off it; he hops out in front of it, still between the lanes, and sits
+function krTubStop(r) {
+  const T = kr.tub, D = KR.tub, fx = -Math.sin(r.h), fz = -Math.cos(r.h); r.in = false; r.st = "sit"; r.puff = 0; r.leapT = r.t + D.leap; r.l0 = { x: r.x, y: r.y, z: r.z };
+  const x = r.x + fx * D.out, z = r.z + fz * D.out; r.l1 = { x, y: krRoad(x, z), z }; krTubWheel(); krGrumble(r); synthBlip("sine", 700, 180, 0.35, 0.12, 0); noiseBurst(0.4, 500, 0.09, 0);
+}
+function krTubWheel() { const T = kr.tub; if (T.off) return; T.off = true; T.wt = 0; synthBlip("triangle", 420, 900, 0.09, 0.16, 0); }
+function krTubFrame(m, dt) {
+  const T = kr.tub, D = KR.tub, r = kr.rob.paul, t = state.gameT; if (!T.on) return;
+  if (m !== rsq.m || /^(take2|drop2|home)/.test(krRow(m).key) && Math.hypot(T.x - he.x, T.z - he.z) > D.gone) { T.on = T.g.visible = T.wheel.visible = false; return; }
+  if (r.in) {
+    const was = T.air; T.x = r.x; T.z = r.z; T.y = r.y; T.h = r.h; T.s = r.s; T.air = r.hop; T.v = lerp(KR.run.v, KR.run.puffed, clamp(r.st === "run" ? r.t / KR.run.tire : 0, 0, 1));
+    if (T.air && !was) synthBlip("sine", 180, 620, 0.3, 0.14, 0);                          // boing
+    if (!T.air && was) { T.squash = 1; synthBlip("sine", 300, 120, 0.16, 0.14, 0); }
+    if ((T.honk -= dt) <= 0) { T.honk = D.honk; synthBlip("square", 330, 310, 0.13, 0.07, 0); synthBlip("square", 440, 415, 0.2, 0.07, 0.17); }
+    if ((T.t -= dt) <= 0) { T.t = D.bubble; const q = krThrow(kr.bits, T.x + Math.sin(T.h) * D.l * 0.5, T.y + D.h + 1, T.z + Math.cos(T.h) * D.l * 0.5, 1.5, 5, T.y, 1.6); q.c = 5; }   // suds
+  } else if (!T.off) {   // (he is lifted out of it: it rolls on a little, still on its way, and never stops in the air)
+    T.v = Math.max(T.air ? KR.run.hopV * 0.7 : 0, T.v - D.brake * dt); T.s += T.v * dt; krOn("tub", T.s, krT); T.x = krT.x; T.y = krT.y; T.z = krT.z; T.air = krT.hop; if (T.v < 0.1 && !T.air) krTubWheel();
+  }
+  T.squash = Math.max(0, (T.squash || 0) - dt * 3.5);
+  const run = r.in || !T.off, k = 1 - 0.22 * Math.sin(T.squash * Math.PI) * (T.squash > 0 ? 1 : 0), dip = T.off ? 0.13 : 0;
+  T.g.visible = T.wheel.visible = kr.on; T.g.rotation.order = "YXZ";
+  T.g.position.set(T.x, T.y + (run && !T.air ? 0.12 * Math.abs(Math.sin(t * 11)) : 0), T.z);
+  T.g.rotation.set(T.air ? 0.1 * Math.sin(t * 7) : 0, T.h + (run ? 0.02 * Math.sin(t * 5.3) : 0), (run ? 0.07 * Math.sin(t * 6.1) : 0) - dip); T.g.scale.set(1, k, 1);
+  // the wheel: on it, or hopping off ahead of it to lie down flat
+  const wx = D.w / 2 - 0.35, wz = -D.l * 0.3;
+  if (!T.off) { krV.set(wx, 0.85, wz).applyEuler(T.g.rotation).add(T.g.position); T.wheel.position.copy(krV); T.wheel.rotation.copy(T.g.rotation); }
+  else { T.wt = Math.min(1.4, T.wt + dt); const u = T.wt / 1.4; krV.set(wx, 0, wz - 3.2 * u).applyEuler(krE.set(0, T.h, 0)); T.wheel.position.set(T.x + krV.x, krRoad(T.x + krV.x, T.z + krV.z) + lerp(0.85, 0.32, u) + 1.5 * Math.abs(Math.cos(u * Math.PI * 2.5)) * (1 - u), T.z + krV.z); T.wheel.rotation.set(0, T.h, Math.PI / 2 * u * u); }
 }
 function krBarsPut() { const W = KR.station.win, s = kr.st; s.bars.position.set(s.x + KR.station.hw - 0.15, s.y + (W.y0 + W.y1) / 2 + (1 - kr.barsU) * (W.y1 - W.y0) * 0.97, s.z); s.bars.scale.y = Math.max(0.05, kr.barsU); s.bars.visible = kr.on && kr.barsU > 0.08; }
 // under him on the line, swinging a little behind the way he goes

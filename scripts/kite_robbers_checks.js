@@ -9,6 +9,8 @@
 //   KR6  the parts: never the same twice running, every one of them comes, every one has its lines and its route
 //   KR7  the routes clear of every solid and of the roofs' own boxes; robbers are no solid; the station is in no registry
 //   KR8  with no mission on nothing here touches his swinging
+//   KR11 (v285) the bathtub: over four minutes of traffic, no place of its way at any moment is in a car; chased by a finger it is
+//        seen, hops the crossings, loses a wheel by itself, he is wrapped out of it or beside it, and it is put away
 //   KR10 (v285) the robbers are seen running, the ring is not on Kite, the ways to the roof are clear, the whoops counted
 const { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js");
 const { fastSkip } = require("./harness_tiers.js");
@@ -100,6 +102,30 @@ module.exports = async function kiteRobbersChecks({ newPage, check, beat }) {
         if (down) H.up(); const u0 = S.gameT; while (rsq.m && S.gameT - u0 < 20) H.step(1); o.end = rsq.log.slice(-1)[0].what; o.turn = Math.round(RSQ.cam.t * 60); rsqReset(); return o;
       }));
       check("KR9 a finger all through the last scene, tapping or held: Kite stays in the picture among them; after that it is his again and the picture goes with him", r.every(q => q.got && q.n > 200 && !q.early && !q.swung && q.free && !q.lost && q.worst <= q.turn), r);   // (off it only while the camera turns back to him, standing still)
+    }
+    if (want(11)) {
+      const r = await ev("KR11", () => {
+        const H = __HR, S = __lp.state, P = krRoute("tub"), D = KR.tub, o = { cars: 0, near: 0, hits: [], min: 99, samples: 0 }, q = {}, hw = D.w / 2, hl = D.l / 2, rnd0 = kr.seed;
+        // the traffic lives round Kite: he hangs about by the avenue, no mission on
+        H.start(); rsq.off = true; const seen = new Set();
+        for (let i = 0; i < 60 * 240; i++) {
+          if (i % 60 === 0) { he.x = -292; he.z = 4100 + (i / 60 % 5) * 60; he.y = Math.max(he.y, 110); }
+          H.step(1); if (i % 6) continue;
+          const near = stTraffic.list.filter(v => v.alive && Math.abs(v.wx + 292) < 22 && v.wz > 4100 && v.wz < 4360); if (near.length) o.near++; near.forEach(v => seen.add(v.slot));
+          for (const v of near) { const T = ST_TYPES[v.type]; for (let s = 0; s <= P.len; s += 2) { krOn("tub", s, q); if (Math.abs(q.z - v.wz) > 14 || Math.abs(q.x - v.wx) > 14) continue; o.samples++;
+            const up = q.y - (krRoad(v.wx, v.wz) + 2 * T.y); if (up > 0) { o.min = Math.min(o.min, up); continue; }
+            if (stBoxesTouch(q.x, q.z, -Math.sin(q.h + 0.02), -Math.cos(q.h + 0.02), hw, hl, v.wx, v.wz, v.hx, v.hz, T.hw, T.hl)) o.hits.push([+(i / 60).toFixed(1), v.type, s, +q.y.toFixed(1), +(v.wx + 292).toFixed(1), +(v.wz - q.z).toFixed(1)]); } }
+        }
+        o.cars = seen.size; o.hitsN = o.hits.length; o.hits = o.hits.slice(0, 8); rsq.off = false;
+        // chased by a finger, then with nobody catching him: it stops by itself
+        const play = (hold) => { H.start(); H.call({ loot: "trumpet", nick: "hop", paul: "tub" }); H.toRow("wrap2"); const u = { n: 0, inn: 0, boing: 0, tied: 0, wheel: false, out: 0 }; let air = false;
+          H.onFrame = () => { const m = rsq.m; if (!m || H.row() !== "wrap2" || m.k.phase !== "do") return; const r = kr.rob.paul, v = krMid(r, new THREE.Vector3()).project(camera); u.n++; if (v.z < 1 && Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98) u.inn++; if (kr.tub.air && !air) u.boing++; air = kr.tub.air; if (r.in && kr.st.loot[1].visible) u.tied++; u.out = Math.max(u.out, Math.abs(kr.tub.x + 292)); };
+          if (hold) H.run(90, m => H.row() === "take2"); else { H.lift(); for (let i = 0; i < 60 * 22 && rsq.m; i++) { he.x = -292; he.z = kr.rob.paul.z + 60; he.y = 60; H.step(1); } }
+          H.onFrame = null; u.row = rsq.m ? H.row() : "none"; u.st = kr.rob.paul.st; u.wheel = kr.tub.off; u.tub = kr.tub.g.visible; u.bangs = H.bangs; u.rot = [+kr.tub.x.toFixed(1), +kr.tub.v.toFixed(1)]; if (hold) { H.run(200); u.end = rsq.log.slice(-1)[0].what; } rsqReset(); H.step(2); u.left = H.leaves().concat(kr.tub.g.visible || kr.tub.wheel.visible ? ["tub"] : []); return u; };
+        o.held = play(true); o.alone = play(false); return o;
+      });
+      check("KR11 the bathtub never meets the traffic: four minutes of it, every place of its way at every moment", r.cars >= 5 && r.samples > 300 && !r.hitsN, { cars: r.cars, near: r.near, samples: r.samples, over: r.min, hits: r.hits, n: r.hitsN });
+      check("KR11 he sees Paul in it, the loot tied on; it is caught by a held finger, stops with a wheel off by itself, no bang, and is put away", r.held.row === "take2" && r.held.end === "end:done" && r.held.inn / r.held.n > 0.55 && r.held.tied > 60 && !r.held.bangs && !r.held.left.length && r.alone.st === "sit" && r.alone.wheel && !r.alone.left.length, r);
     }
     check(`KR0 (${at}) no error on the page`, !errors.length, errors.slice(0, 5));
     await ctx.close();

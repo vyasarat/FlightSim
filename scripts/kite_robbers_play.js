@@ -25,7 +25,7 @@ function kiteRobbersInstall() {
     const out = [], vis = (n, o) => { if (o && o.visible) out.push(n); };
     if (rsq.m) out.push("m"); if (rsq.after) out.push("after");
     if (rsq.flare) vis("flare", rsq.flare.g); vis("arrow", rsqLd.arrow);
-    if (kr.built) { vis("nick", kr.rob.nick.g); vis("paul", kr.rob.paul.g); vis("line", kr.line); vis("star", kr.st.star); vis("yellow arrow", kr.arrow); vis("ducks", kr.ducks); vis("confetti", kr.conf); kr.st.loot.forEach((q, i) => vis("loot" + i, q)); kr.st.crowd.forEach(q => vis("crowd", q));
+    if (kr.built) { vis("nick", kr.rob.nick.g); vis("paul", kr.rob.paul.g); vis("line", kr.line); vis("star", kr.st.star); vis("yellow arrow", kr.arrow); vis("ducks", kr.ducks); if (kr.tub) { vis("tub", kr.tub.g); vis("tub wheel", kr.tub.wheel); } vis("confetti", kr.conf); kr.st.loot.forEach((q, i) => vis("loot" + i, q)); kr.st.crowd.forEach(q => vis("crowd", q));
       if (kr.auto || kr.aimed) out.push("steering him"); if (kr.slow !== 1) out.push("slow"); if (kr.back) out.push("camera");
       if (S.vehicleKey !== "hero" || menuOpen()) { vis("station", kr.st.body); vis("beam", kr.st.beam); vis("lamp", kr.st.lamp); vis("bars", kr.st.bars); kr.st.shops.forEach(q => vis("shop", q)); } }
     for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && getComputedStyle(e).display !== "none" && !e.classList.contains("mkHidden") && !/^mkCue/.test(id)) out.push(id); }
