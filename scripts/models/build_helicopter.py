@@ -60,10 +60,10 @@ _tune = open(os.path.join(ROOT, "cockpit", "js", "tune.js")).read()
 _pal = _tune[_tune.index("\n  palette: {"):]
 _pal = _pal[:_pal.index("}")]
 PAL = {k: tuple(int(v[i:i + 2], 16) / 255 for i in (0, 2, 4)) for k, v in re.findall(r"(\w+):\s*0x([0-9a-f]{6})", _pal)}
-SHINE = {"paint": 0.34, "metal": 0.5, "rubber": 0.04, "glass": 0.55, "matt": 0.10}
+SHINE = {"paint": 0.34, "metal": 0.5, "rubber": 0.04, "glass": 0.26, "matt": 0.10}
 #        name        palette (or two of them and how much of the second)     surface
 MATS = {
-    "body": (("teal", "cyan", 0.16), "paint"), "belly": ("white", "paint"), "mark": ("white", "matt"), "tail": ("fire", "paint"),
+    "body": (("teal", "cyan", 0.06), "paint"), "belly": ("white", "paint"), "mark": ("white", "matt"), "tail": ("fire", "paint"),
     "door": ("warning", "paint"), "tip": ("warning", "matt"), "nose": (("teal", "night", 0.80), "matt"), "glass": ("sea", "glass"),
     "trim": ("ink", "matt"), "frame": ("slate", "matt"), "tyre": ("ink", "rubber"), "metal": ("steel", "metal"),
     "pipe": (("slate", "steel", 0.25), "metal"), "dark": ("ink", "rubber"), "blade": ("slate", "matt"), "hub": ("grey", "metal"),
@@ -234,8 +234,8 @@ def ring(z, w, b, t, n=4.0, tum=0.0, seg=20, cx=0.0, crease=None):
         out.append([w * math.copysign(abs(c) ** (2 / n), c), my + h * math.copysign(abs(s) ** (2 / n), s)])
     if crease:
         yc, k = crease
-        for sx in (-1, 1):
-            p = min((p for p in out if p[0] * sx > 0), key=lambda p: abs(p[1] - yc))
+        for i, sx in ((seg - 1, 1), (seg // 2, -1)):        # the first point under the middle, the same one in every section
+            p = out[i]
             p[1] = yc
             p[0] = sx * w * max(0.0, 1 - abs((yc - my) / h) ** n) ** (1 / n)
         for p in out:
@@ -315,7 +315,7 @@ def build_body():
     P.decal([(2.62, -2), (6, -2), (6, 2), (2.62, 2)], "side", "tail")
     P.decal([(2.62, -2), (2.80, -2), (2.80, 2), (2.62, 2)], "side", "mark")
     # the nose top: a shallow dark crescent along the foot of the windscreen
-    arc = [(x, -2.50 - 0.40 * math.sqrt(max(0.0, 1 - (x / 0.86) ** 2))) for x in (-0.86, -0.72, -0.45, 0, 0.45, 0.72, 0.86)]
+    arc = [(x, -2.50 - 0.40 * math.sqrt(max(0.0, 1 - (x / 0.86) ** 2))) for x in (0.86 * math.sin(math.radians(q)) for q in (-90, -70, -50, -25, 0, 25, 50, 70, 90))]
     for (x0, z0), (x1, z1) in zip(arc, arc[1:]):
         P.decal([(x0, -2.46), (x1, -2.46), (x1, z1), (x0, z0)], "top", "nose", lambda c, n: n.y > 0.05 and c.z < -2.3)
     # the windscreen: two panes and the post between them; two roof windows over it
@@ -336,23 +336,24 @@ def build_body():
         P.decal(rounded(w, 0.17), "side", "glass", side)
     P.decal(rounded([(-2.98, -1.00), (-2.55, -1.04), (-2.42, -0.80), (-2.88, -0.78)], 0.10, 2), "side", "glass", side)
     # our mark, the rescue pad's own: a white heart, behind each door and (big) on the back of the engine deck
-    def heart(cu, cv, k, view, keep, up=1, n=10):
-        P.decal([(cu - k, cv), (cu, cv - up * k), (cu + k, cv), (cu, cv + up * k)], view, "mark", keep)
+    def heart(cu, cv, k, view, keep, up=1, n=10, tall=1.0):       # tall: drawn long, for a slope he sees from low behind
+        long = lambda pts: [(u, cv + (v - cv) * tall) for u, v in pts]
+        P.decal(long([(cu - k, cv), (cu, cv - up * k), (cu + k, cv), (cu, cv + up * k)]), view, "mark", keep)
         for s in (-1, 1):
             a, b, r = cu + s * k / 2, cv + up * k / 2, k / math.sqrt(2)
-            P.decal([(a + r * math.cos(t), b + r * math.sin(t)) for t in (2 * math.pi * (q + 0.5) / n for q in range(n))], view, "mark", keep)
+            P.decal(long([(a + r * math.cos(t), b + r * math.sin(t)) for t in (2 * math.pi * (q + 0.5) / n for q in range(n))]), view, "mark", keep)
     heart(1.60, 0.36, 0.23, "side", side)
 
     # ---- the engine deck: one skin from the windscreen's top to the tail, up over the gearbox and out over the engines
     deck = [(-1.50, 0.30, 0.93, 0.03, 0.00), (-1.15, 0.72, 0.95, 0.17, 0.04), (-0.75, 0.98, 0.94, 0.40, 0.14), (-0.45, 1.08, 0.93, 0.56, 0.34),
             (-0.10, 1.12, 0.93, 0.66, 0.44), (0.40, 1.12, 0.93, 0.66, 0.46), (1.00, 1.08, 0.92, 0.58, 0.44), (1.50, 1.00, 0.90, 0.47, 0.41),
-            (1.84, 0.86, 0.88, 0.36, 0.27), (2.35, 0.56, 0.85, 0.20, 0.02), (2.90, 0.28, 0.80, 0.09, 0.0)]
+            (1.84, 0.86, 0.88, 0.36, 0.27), (2.25, 0.58, 0.86, 0.20, 0.04), (2.61, 0.36, 0.84, 0.07, 0.0)]
     rs = [[P.bm.verts.new(q) for q in deck_ring(*d)] for d in deck]
     for a, b in zip(rs, rs[1:]):
         for i in range(len(a) - 1):
             P.face([b[i], b[i + 1], a[i + 1], a[i]], "body")[P.soft] = 1
     on_deck = lambda c, n: c.y > 0.97 and n.y > 0.2 and abs(c.x) < 1.1
-    heart(0.0, 1.30, 0.44, "top", on_deck, -1, 12)
+    heart(0.0, 1.42, 0.40, "top", on_deck, -1, 12, 1.45)
     for s in (-1, 1):
         P.decal(rounded([(s * 0.54, 1.10), (s * 0.90, 1.10), (s * 0.88, 1.27), (s * 0.56, 1.27)], 0.06, 2), "front", "trim", lambda c, n: n.z < -0.15 and -0.85 < c.z < -0.15 and c.y > 0.97)
         a, b = Vector((s * 0.68, 1.08, 1.45)), Vector((s * 0.90, 1.19, 2.00))
@@ -553,7 +554,7 @@ def to_object(P, name, at, ao):
                 k = 1.0
             else:
                 k = seen[key]
-            col.data[li].color = (c[0] * k, c[1] * k, c[2] * k, SHINE[surf])
+            col.data[li].color = (c[0] * k, c[1] * k, c[2] * k, SHINE[surf] if co.y < 0.9 or what != "glass" else 0.08)
     me.color_attributes.active_color = col
     ob = bpy.data.objects.new(name, me)
     ob.location = (at[0], -at[2], at[1])

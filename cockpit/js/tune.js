@@ -1172,7 +1172,7 @@ const TUNE = {
     // (v282) its modelled body (toyfinish.js): the file, the highlight's size and colour (each place's share of it is in the
     // file), how many of its farthest points it is stood on and dropped by, and its shaded side: how far the sky's and the
     // ground's light on it is evened out to white, and lifted
-    body: { file: "models/helicopter.glb", shininess: 45, specular: "grey", support: 64, fill: [0.75, 1.35] },
+    body: { file: "models/helicopter.glb", shininess: 45, specular: "grey", support: 64, fill: [0.75, 1.16] },
     cruise: 90, approach: 1.1,     // speed eases off with the distance left to run
     hoverAgl: 26,                   // initial takeoff height for a destination tap
     landingBrakeH: 24,              // slow horizontal travel on the last metres of a descent

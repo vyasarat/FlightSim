@@ -26,7 +26,7 @@ async function moments() {
   await shot("1-eject-rotor-folding");
   await page.evaluate(() => { for (let i = 0; i < 600 && eject.phase !== "launch"; i++) __HR.step(1); __HR.step(20); }); await shot("2-eject-seat-away");
   await page.evaluate(() => { for (let i = 0; i < 6000 && eject.active; i++) __HR.step(1); __HR.step(30); }); await shot("3-eject-back-again");
-  await page.evaluate(() => { __HR.start(0, true); triggerExplosion(0, 1, 0, 0.8); __HR.step(12); }); await shot("4-bang");
+  await page.evaluate(() => { __HR.start(0, true); shatterAround(state.x, state.y, state.z); triggerExplosion(state.x, state.y, state.z, 0.6); state.exploding = true; state.explodeTimer = TUNE.reassembleDelay; safePos.x = state.x; safePos.y = state.y + 40; safePos.z = state.z; __HR.step(12); }); await shot("4-bang");
   await page.evaluate(() => { for (let i = 0; i < 1200 && state.exploding; i++) __HR.step(1); __HR.step(8); }); await shot("5-back-together");
   await page.evaluate(() => __HR.step(60)); await shot("6-flying-again");
   await page.close();
