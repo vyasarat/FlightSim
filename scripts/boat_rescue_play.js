@@ -22,7 +22,7 @@ function boatRescueInstall() {
   H.leaves = () => {
     const out = [], vis = (n, o) => { if (o && o.visible) out.push(n); };
     if (rsq.m) out.push("m"); if (rsq.after) out.push("after"); if (bre.auto) out.push("auto"); if (bre.bridge || harbor.bridge.want) out.push("bridge");
-    vis("ship", bre.ship); vis("rope", bre.rope); vis("buoy", bre.buoy); bre.folk.forEach((g, i) => vis("folk" + i, g));
+    vis("ship", bre.ship); vis("rope", bre.rope); vis("buoy", bre.buoy); [...bre.folk, ...bre.band].forEach((g, i) => vis("folk" + i, g)); for (const n in rpHeld) vis(n, rpHeld[n]);
     vis("arrow", rsqLd.arrow); if (document.querySelector(".rsqDim")) out.push("dimmed button");
     if (rsq.flare) vis("flare", rsq.flare.g); if (rsq.hoops) rsq.hoops.list.forEach((q, i) => vis("hoop" + i, q));
     for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && getComputedStyle(e).display !== "none" && !e.classList.contains("mkHidden") && !/^mkCue/.test(id)) out.push(id); }

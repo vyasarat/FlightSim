@@ -131,18 +131,31 @@ const VO_ACTS = {
               slalom: ["zig_zag"], earth: ["look_glow"], stars: ["twinkle"], comet: ["whoosh"], swoop: ["home_again"], land: ["soft_landing"] } },
   // (v275) the helicopter's mountain rescue (helirescue.js; rsq.m, not sh.m): recorded 2026-12-22. A rescue whose lines have
   // no files yet carries `unrecorded: true` (none asked for, only its shared cheers); scripts/voice_install.js takes it out
-  climber: { dir: "climber", end: "land", celebrate: "celebrate", kind: "heli",
-    rows: { fly: "1", hover: "2", door: "3", lower: "4", hook: "5", clip: "6", up: "7", aboard: "8", home: "9", land: "10" },
+  // (v286) the rescues are built from parts too (their files' parts and where): `_all` ids are one line for every mission
+  climber: { dir: "climber", end: "land", kind: "heli",
+    open: { by: "who", climber: "open", painter: "open_painter", baker: "open_baker", tuba: "open_tuba" },
+    celebrate: { by: "end", family: "celebrate_family", dogs: "celebrate_dogs", party: "celebrate_party" },
+    rows: { fly: { by: "where", snow: "1", red: "1_red", green: "1_green" }, hover: { by: "wrong", balloon: "2_balloon", snowball: "2_snowball", ladder: "2_ladder" }, door: "3", lower: "4_all", hook: "5_all", clip: "6_all",
+            up: { by: "surprise", goat: "7_goat", gull: "7_gull", gust: "7_gust" }, aboard: "8_all", home: { by: "end", family: "9_family", dogs: "9_dogs", party: "9_party" }, land: "10" },
+    hints: { fly: "1", hover: "2", lower: "4", up: "7", aboard: "8", home: "9" },
     cheers: { fly: ["right_there"], hover: ["nice_and_close"], door: ["door_open"], lower: ["nice_and_gentle"], hook: ["hooked_on"], clip: ["clipped_on"],
               up: ["up_it_goes"], aboard: ["all_aboard"], home: ["home_again"] } },
   // (v279) the speedboat's ship rescue (boatrescue.js)
-  ship: { dir: "ship", end: "loose", celebrate: "celebrate", kind: "boat",
-    rows: { out: "1", along: "2", throw: "3", tie: "4", turn: "5", pull: "6", tow: "7", bridge: "8", in: "9", loose: "10" },
+  ship: { dir: "ship", end: "loose", kind: "boat",
+    open: { by: "who", sailors: "open_sailors", cake: "open_cake", duck: "open_duck" },
+    celebrate: { by: "end", family: "celebrate", band: "celebrate_band", dogs: "celebrate_dogs" },
+    rows: { out: { by: "where", rocks: "1", light: "1_light", palm: "1_palm" }, along: { by: "wrong", smoke: "2_smoke", octopus: "2_octopus", weed: "2_weed" }, throw: "3", tie: "4", turn: "5", pull: "6",
+            tow: { by: "surprise", dolphins: "7_dolphins", gull: "7_gull", seal: "7_seal" }, bridge: "8", in: { by: "end", family: "9_family", band: "9_band", dogs: "9_dogs" }, loose: "10" },
+    hints: { out: "1", along: "2", tow: "7", in: "9" },
     cheers: { out: ["right_there"], along: ["nice_and_close"], throw: ["hooked_on"], tie: ["nice_and_tight"], turn: ["nice_and_straight"], pull: ["off_we_go"],
               tow: ["through_the_hoops"], bridge: ["up_it_goes"], in: ["home_again"] } },
   // (v278) the monster truck's: the bus out of the mud (truckrescue.js)
-  bus: { dir: "bus", end: "honk", celebrate: "celebrate", kind: "monster",
-    rows: { go: "1", back: "2", line: "3", hook: "4", lock: "5", mats: "6", pull: "7", tow: "8", free: "9", honk: "10" },
+  bus: { dir: "bus", end: "honk", kind: "monster",
+    open: { by: "who", school: "open", band: "open_band", icecream: "open_icecream" },
+    celebrate: { by: "end", family: "celebrate", party: "celebrate_party", sheep: "celebrate_sheep" },
+    rows: { go: { by: "where", field: "1", farm: "1_farm", pond: "1_pond" }, back: { by: "wrong", cow: "2_cow", ducks: "2_ducks", tree: "2_tree" }, line: "3", hook: "4", lock: "5", mats: "6",
+            pull: { by: "surprise", pig: "7_pig", frog: "7_frog", goose: "7_goose" }, tow: "8", free: "9", honk: { by: "end", family: "10", party: "10_party", sheep: "10_sheep" } },
+    hints: { go: "1", back: "2", pull: "7", honk: "10_all" },
     cheers: { go: ["right_there"], back: ["perfect_parking"], line: ["nice_and_gentle"], hook: ["right_on_target"], lock: ["hooked_on"], mats: ["all_in"],
               pull: ["whoosh"], tow: ["through_the_hoops"], free: ["nice_and_safe"] } },
   // (v283) Captain Kite's robbers (kiterobbers.js): a mission of parts. { by: part, choice: id }: the line of the part it was
@@ -200,15 +213,16 @@ function voPick(v, m) {
   return v && typeof v === "object" && !Array.isArray(v) ? v[m && m.choice === "boost" ? "boost" : "home"] : v;
 }
 // every file of one act (its opening, a step line and a hint per row, its celebration(s), the satellite's count)
-function voActFiles(key) {
+// (v286) `parts`: only the lines a mission built with those says (a part not in it yet: every choice of it)
+function voActFiles(key, parts) {
   const A = VO_ACTS[key];
-  return !A ? [] : (A.unrecorded ? [] : voActLines(key)).concat(voActCheers(key).filter(id => !(A.unrecorded && id.includes("/"))).map(voCheerFile));
+  return !A ? [] : (A.unrecorded ? [] : voActLines(key, parts)).concat(voActCheers(key).filter(id => !(A.unrecorded && id.includes("/"))).map(voCheerFile));
 }
 // ... its own lines alone, recorded or not (v275)
-function voActLines(key) {
+function voActLines(key, parts) {
   const A = VO_ACTS[key];
   if (!A) return [];
-  const each = v => (v && typeof v === "object" ? Object.keys(v).filter(k => k !== "by").map(k => v[k]) : [v]);
+  const each = v => (v && v.by && parts && v[parts[v.by]] ? [v[parts[v.by]]] : v && typeof v === "object" ? Object.keys(v).filter(k => k !== "by").map(k => v[k]) : [v]);
   const out = each(A.open || "open").map(o => A.dir + "/" + o);
   for (const r of Object.values(A.rows)) for (const s of each(r)) out.push(A.dir + "/step" + s);
   for (const k in A.rows) for (const s of each((A.hints && A.hints[k]) || A.rows[k])) out.push(A.dir + "/hint" + s);
@@ -219,7 +233,7 @@ function voActLines(key) {
 const vo = {
   off: false,             // HARNESS-ONLY: the voice off (nothing under cockpit/ sets it)
   bufs: {},               // "dir/id" -> decoded line: the cheers, the names, and ONE act's lines (vo.actKey)
-  actKey: null, gen: 0, namesLoading: false, failed: 0,
+  actKey: null, actWant: null, actSig: "", gen: 0, namesLoading: false, failed: 0,
   t: 0,                   // the voice's clock: game time
   cur: null,              // the line speaking: { n, id, file, kind, step, t0, t1, cut, why, at, stop } + its nodes
   m: null,                // the act it is telling (sh.m, by identity)
@@ -267,8 +281,20 @@ function voLoadAct(key) {
   const gen = ++vo.gen;
   for (const f of voActFiles(key)) voFetch(f, () => vo.gen === gen);
 }
+// (v286) A RESCUE'S: only the lines of the missions that may come next (rsqVoiced), each with the parts it is built from. The ones no longer
+// wanted are let go, the new ones fetched; one on its way is not asked for twice
+function voLoadParts(list) {
+  let sig = ""; for (const q of list) { sig += q.key; for (const k in q.parts) sig += "/" + q.parts[k]; }
+  if (vo.actSig === sig) return;
+  if (!vo.actSig) voDropAct();
+  const was = vo.actWant || new Set(), want = new Set(); for (const q of list) for (const f of voActFiles(q.key, q.parts || undefined)) want.add(f);
+  vo.actKey = list[0].key; vo.actSig = sig; vo.actWant = want;
+  for (const f of was) if (!want.has(f)) delete vo.bufs[f];
+  for (const f of want) if (!was.has(f) && !vo.bufs[f]) voFetch(f, () => !!vo.actWant && vo.actWant.has(f));
+}
 function voDropAct() {
-  if (vo.actKey) for (const f of voActFiles(vo.actKey)) delete vo.bufs[f];
+  if (vo.actWant) for (const f of vo.actWant) delete vo.bufs[f]; else if (vo.actKey) for (const f of voActFiles(vo.actKey)) delete vo.bufs[f];
+  vo.actWant = null; vo.actSig = "";
   vo.actKey = null; vo.gen++;
 }
 // once a frame: in the shuttle, the names and his act's lines (its cheers among them) (the act he flies, else the one he chose);
@@ -276,8 +302,8 @@ function voDropAct() {
 function voLoadFrame() {
   const inShuttle = typeof vehKind === "function" && vehKind() === "shuttle";
   if (!inShuttle) {   // (v275) a rescue's vehicle: its act's lines, ready before it calls
-    const R = typeof vehKind === "function" ? Object.keys(VO_ACTS).find(k => VO_ACTS[k].kind && VO_ACTS[k].kind === vehKind()) : null;
-    if (!R) { if (vo.actKey) voDropAct(); } else if (voCanLoad()) voLoadAct(R);
+    const R = typeof rsqVoiced === "function" ? rsqVoiced().filter(q => VO_ACTS[q.key]) : [];
+    if (!R.length) { if (vo.actKey) voDropAct(); } else if (voCanLoad()) voLoadParts(R);
     return;
   }
   if (!voCanLoad()) return;
@@ -336,7 +362,7 @@ function voPickDecode() {
   }
 }
 // every file the act he is set for needs, decoded (its cheers among them; with the names)
-function voWanted() { return VO_NAME_FILES.concat(vo.actKey ? voActFiles(vo.actKey) : []); }
+function voWanted() { return VO_NAME_FILES.concat(vo.actWant ? [...vo.actWant] : vo.actKey ? voActFiles(vo.actKey) : []); }
 function voReady() { return !!vo.actKey && voWanted().every(f => !!vo.bufs[f]); }
 
 // ---- one line -----------------------------------------------------------------------------------------------

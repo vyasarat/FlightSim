@@ -22,9 +22,16 @@
 // back, as two quick taps do: he can always drive away.
 // A rescue left half way leaves the bus where it is, unhooked (`loose`); once he is `gone` m off it is back in the mud.
 // ---------------------------------------------------------------------------
+// (v286) THE PARTS (BZ_PARTS, dealt by deck.js; the place by site()): `who` is the bus itself (its colour and what is on its roof: bzLook), `wrong`
+// stands across from it, `surprise` turns up as he pulls, `end` waits at the stop. The places (BZ_WHERE) have their own ground. Same ten steps,
+// same shot. THE BUS HE CAN SEE NEVER CHANGES: nearer than `stay` m it keeps its place and its look (bzWorld, keep), and the call is about it.
+// The animals on the ground skip out of his way as the people do (bzAside).
+// ---------------------------------------------------------------------------
 const BZ = RSQ.truck;
+const BZ_PARTS = { who: ["school", "band", "icecream"], wrong: ["cow", "ducks", "tree"], surprise: ["pig", "frog", "goose"], end: ["family", "party", "sheep"] };
+const BZ_WHERE = ["field", "farm", "pond"];
 const bzr = {
-  built: false, on: false, sites: [], bus: null, solid: null, folk: [], kit: null, puffs: [], puffAt: 0, puffMesh: null, seed: 0x3b5d,
+  built: false, on: false, sites: [], look: "school", offs: {}, bus: null, solid: null, folk: [], kit: null, puffs: [], puffAt: 0, puffMesh: null, seed: 0x3b5d,
   auto: null, tow: 0, rev: 0, armed: true, tryT: 0, spitT: 0, squT: 0, beepT: 0,
 };
 const bzV = new THREE.Vector3(), bzW = new THREE.Vector3(), bzA = new THREE.Vector3(), bzB = new THREE.Vector3(), bzH = new THREE.Vector3(), bzQ = new THREE.Quaternion(), bzM = new THREE.Matrix4(), bzOne = new THREE.Vector3(1, 1, 1), bzE = new THREE.Euler(0, 0, 0, "YXZ"), bzC = new THREE.Color();
@@ -89,6 +96,10 @@ function bzGroundGeo(s) {
   const rows = [], N = 40, R = [0, 0.25, 0.5, 0.72, 0.9, 1];
   for (let i = 0; i < R.length; i++) { rows.push([]); for (let j = 0; j <= N; j++) { const t = j / N * Math.PI * 2, k = R[i] * (1 + (i > 3 ? 0.07 * Math.sin(t * 5 + 1) + 0.05 * Math.sin(t * 9) : 0)); rows[i].push([Math.cos(t) * M.a * k, Math.sin(t) * M.b * k]); } }
   bzDrape(s, O, rows, M.up, (i, j) => i === R.length - 2 ? C[2] : (i * 7 + j * 5) % 4 === 0 ? C[1] : C[0]);
+  if (s.where === "pond") {   // a pond beyond the bus
+    const Q = BZ.pond, r2 = []; for (const k of [0, 0.5, 0.86, 1]) { const r = []; for (let j = 0; j <= 30; j++) { const t = j / 30 * Math.PI * 2, w = k * (1 + 0.06 * Math.sin(t * 3)); r.push([Q[0] + Math.cos(t) * Q[2] * w, Q[1] + Math.sin(t) * Q[3] * w]); } r2.push(r); }
+    bzDrape(s, O, r2, M.up, (i, j) => i === 2 ? K.sand : (i + j) % 3 ? K.sea : 0x4a8fd0);
+  }
   // the marks the bus left, sliding in
   for (const b of [-1.7, 1.7]) { const q = []; for (let i = 0; i <= 8; i++) { const a = -M.a * 0.85 - i * 4, w = b - i * i * 0.35; q.push([[a, w - 0.6], [a, w + 0.6]]); } bzDrape(s, O, q, M.up * 0.8, C[2]); }
   // the lane: grey, white edges, a broken white line
@@ -100,14 +111,36 @@ function bzGroundGeo(s) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(O.pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(O.col, 3)); g.computeVertexNormals();
   return g;
 }
-// the school bus, its wheels' foot at 0, its nose at -z
-function bzBusParts() {
+// what stands about a place (one mesh): pumpkins and hay, or the pond's lilies and reeds
+function bzDecor(s) {
+  const o = [], P = (a, b) => { const q = bzAt(s, a, b); return [q.x - s.x, terrainEff(q.x, q.z) - s.y, q.z - s.z]; }, K = TUNE.palette;
+  if (s.where === "farm") {
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 4; j++) { const n = (i * 7 + j * 5) % 5; if (n === 4) continue; o.push(...rpPumpkin(...P(-46 + i * 9 + (j % 2) * 4, -17 - j * 6), 1.5 + n * 0.35)); }
+    for (const [a, b] of [[-28, 24], [-36, 28], [58, -16], [64, -22]]) { const p = P(a, b); o.push(rp("C", K.warning, [p[0], p[1] + 2, p[2]], [2.2, 4.4, 2.2], [0, s.h, Math.PI / 2]), rp("C", K.gold, [p[0], p[1] + 2, p[2]], [1.2, 4.5, 1.2], [0, s.h, Math.PI / 2])); }
+  }
+  if (s.where === "pond") {
+    const Q = BZ.pond; for (let i = 0; i < 13; i++) { const t = i * 2.4, r = 0.75 * Math.sqrt(i / 13), p = P(Q[0] + Math.cos(t) * Q[2] * r, Q[1] + Math.sin(t) * Q[3] * r); o.push(...rpLily(p[0], p[1] + 0.35, p[2], 1.5 + (i % 3) * 0.4, i % 2 === 0)); }
+    for (let i = 0; i < 22; i++) { const t = i * 0.286, p = P(Q[0] + Math.cos(t) * Q[2] * 1.02, Q[1] + Math.sin(t) * Q[3] * 1.02); if (Math.sin(t) < 0.5) o.push(...rpReed(p[0], p[1], p[2], 3.5 + (i * 5 % 4) * 0.7)); }
+  }
+  return o;
+}
+const BZ_LOOK = { school: () => [TUNE.palette.warning, TUNE.palette.white], band: () => [TUNE.palette.red, TUNE.palette.white], icecream: () => [RPC.pink, RPC.cream] };
+// what rides on its roof: the band's tuba and drum; an ice cream as big as a car
+function bzRoof(who) {
+  const K = TUNE.palette, y = 6.1;
+  if (who === "band") return rpAt(rpTuba(1.35), 0, y, -1.2, 1).concat(rpAt(RP.drum(), 0, y, 3.4, 1.5));
+  if (who === "icecream") return [rp("K", 0xc98a4a, [0, y + 1.9, 0.6], [1.6, 3.8, 1.6], [Math.PI, 0, 0]), rp("T", 0xc98a4a, [0, y + 3.7, 0.6], [1.6, 1.6, 1], [Math.PI / 2, 0, 0]), rp("S", RPC.cream, [0, y + 4.4, 0.6], 1.75), rp("S", 0x8a5a38, [0, y + 6.2, 0.6], 1.45), rp("S", K.white, [0, y + 7.6, 0.6], 1.1), rp("S", K.red, [0, y + 8.8, 0.6], 0.5)];
+  return [];
+}
+// the bus, its wheels' foot at 0, its nose at -z
+function bzBusParts(who) {
   const K = TUNE.palette, B = new THREE.BoxGeometry(1, 1, 1), C = new THREE.CylinderGeometry(1, 1, 1, 14), T = new THREE.TorusGeometry(1, 0.26, 8, 20), D = BZ.bus, W = D.w, L = D.len, p = [];
   const box = (c, x, y, z, sx, sy, sz) => p.push({ g: B, c, p: [x, y, z], s: [sx, sy, sz] });
-  box(K.warning, 0, 2.35, 1.2, W, 2.5, L - 2.4); box(K.warning, 0, 5.55, 1.2, W, 0.7, L - 2.4); box(K.white, 0, 6.0, 1.2, W - 0.5, 0.3, L - 3);   // the sides under and over the windows, the roof
-  box(K.warning, 0, 2.1, -L / 2 + 1.3, W - 0.7, 2.0, 2.6); box(K.ink, 0, 2.3, -L / 2 - 0.03, W - 1.8, 0.9, 0.1);                                   // the bonnet, its grille
+  const [c1, c2] = BZ_LOOK[who]();
+  box(c1, 0, 2.35, 1.2, W, 2.5, L - 2.4); box(c1, 0, 5.55, 1.2, W, 0.7, L - 2.4); box(c2, 0, 6.0, 1.2, W - 0.5, 0.3, L - 3);   // the sides under and over the windows, the roof
+  box(c1, 0, 2.1, -L / 2 + 1.3, W - 0.7, 2.0, 2.6); box(K.ink, 0, 2.3, -L / 2 - 0.03, W - 1.8, 0.9, 0.1);                                   // the bonnet, its grille
   box(K.night, 0, 4.4, 1.2, W - 0.5, 1.7, L - 2.7);                                                                                                 // the dark inside, behind the open windows
-  for (let i = 0; i <= D.win; i++) { const z = -L / 2 + 2.9 + (L - 3.4) * i / D.win; for (const s of [-1, 1]) box(K.warning, s * (W / 2 - 0.12), 4.4, z, 0.24, 1.7, 0.34); }
+  for (let i = 0; i <= D.win; i++) { const z = -L / 2 + 2.9 + (L - 3.4) * i / D.win; for (const s of [-1, 1]) box(c1, s * (W / 2 - 0.12), 4.4, z, 0.24, 1.7, 0.34); }
   box(K.cyan, 0, 4.4, -L / 2 + 2.33, W - 0.9, 1.5, 0.1);                                                                                             // the windscreen
   for (const s of [-1, 1]) {
     for (const y of [3.3, 2.0]) box(K.ink, s * (W / 2 + 0.02), y, 1.2, 0.08, 0.2, L - 2.5);
@@ -116,7 +149,7 @@ function bzBusParts() {
   }
   box(K.ink, 0, 1.15, -L / 2 - 0.15, W - 0.2, 0.55, 0.5); box(K.ink, 0, 1.15, L / 2 + 0.1, W - 0.2, 0.55, 0.4); box(K.ink, 0, 1.2, 0.5, W - 1, 0.7, L - 2);
   p.push({ g: T, c: K.red, p: [0, D.eye, -L / 2 - 1.0], r: [0, Math.PI / 2, 0], s: [0.75, 0.75, 0.9] });                                              // the tow eye: big and red
-  return p;
+  return p.concat(bzRoof(who));
 }
 function bzFaces() {   // the driver and the children, at the windows on both sides (their hands apart: they wave)
   const K = TUNE.palette, S = new THREE.SphereGeometry(1, 12, 9), D = BZ.bus, W = D.w, L = D.len, skin = [0xe0a878, 0x8d5a3a, 0xe8b48c, 0xc98a5e, 0x6f4630, 0xf0c39a], hat = [K.red, K.blue, K.ink, K.green, K.rust, K.fire], f = [], h = [[], []];
@@ -142,8 +175,9 @@ function bzBuild() {
     const put = (m) => { m.visible = false; scene.add(m); return m; }, quiet = (m) => { m.userData.noSolid = m.userData.noShatter = true; return m; };
     const flat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     for (const q of BZ.sites) {
-      const h = q.h * DEG, s = { x: q.x, z: q.z, h, y: terrainEff(q.x, q.z), f: new THREE.Vector3(-Math.sin(h), 0, -Math.cos(h)), r: new THREE.Vector3(Math.cos(h), 0, -Math.sin(h)) };
+      const h = q.h * DEG, s = { x: q.x, z: q.z, h, where: q.where, y: terrainEff(q.x, q.z), f: new THREE.Vector3(-Math.sin(h), 0, -Math.cos(h)), r: new THREE.Vector3(Math.cos(h), 0, -Math.sin(h)) };
       s.ground = put(quiet(new THREE.Mesh(bzGroundGeo(s), flat))); s.ground.position.set(s.x, s.y, s.z); s.ground.receiveShadow = true;
+      const dc = bzDecor(s); if (dc.length) { s.decor = put(rsqMesh(dc)); s.decor.position.set(s.x, s.y, s.z); }
       // the stop's shelter: a thing, solid (his truck is shoved off it), never crushed
       const e = bzAt(s, BZ.end[0] + BZ.shelter[0], BZ.shelter[1]), y = terrainEff(e.x, e.z);
       s.shelter = put(rsqMesh([{ g: B, c: K.blue, p: [0, 4.6, 0], s: [10, 0.4, 4.4] }, { g: B, c: K.steel, p: [0, 2.3, 1.9], s: [9.4, 4.4, 0.25] }, { g: B, c: K.steel, p: [-4.6, 2.3, 0], s: [0.3, 4.6, 0.3] }, { g: B, c: K.steel, p: [4.6, 2.3, 0], s: [0.3, 4.6, 0.3] }, { g: B, c: K.fire, p: [0, 0.9, 1.1], s: [7.4, 0.3, 1.1] }]));
@@ -152,12 +186,11 @@ function bzBuild() {
       bzr.sites.push(s);
     }
     // the bus
-    const g = new THREE.Group(), body = rsqMesh(bzBusParts()), F = bzFaces().map(p => rsqMesh(p));
-    body.castShadow = true;
+    const g = new THREE.Group(), bodies = BZ_PARTS.who.map(w => { const b = rsqMesh(bzBusParts(w)); b.castShadow = true; b.visible = w === "school"; return b; }), body = bodies[0], F = bzFaces().map(p => rsqMesh(p));
     const wheels = quiet(new THREE.InstancedMesh(rsqMerge([{ g: C, c: K.ink, r: [0, 0, Math.PI / 2], s: [D.wheel, 0.9, D.wheel] }, { g: C, c: K.white, r: [0, 0, Math.PI / 2], s: [D.wheel * 0.5, 0.96, D.wheel * 0.5] }, { g: B, c: K.red, s: [1.0, D.wheel * 0.9, 0.22] }, { g: B, c: K.red, s: [1.0, 0.22, D.wheel * 0.9] }]), body.material, 4));
     wheels.frustumCulled = false;
-    g.rotation.order = "YXZ"; g.add(body, wheels, ...F); g.userData.noShatter = true; put(g);
-    bzr.bus = { g, wheels, hands: [F[1], F[2]], site: bzr.sites[0], st: "mud", x: 0, y: 0, z: 0, h: 0, off: 0, sunk: 1, spin: 0, shake: 0, pitch: 0, yF: 0, yR: 0, hum: 0, wave: 1, rope: 0 };
+    g.rotation.order = "YXZ"; g.add(...bodies, wheels, ...F); g.userData.noShatter = true; put(g);
+    bzr.bus = { g, bodies, wheels, hands: [F[1], F[2]], site: bzr.sites[0], st: "mud", x: 0, y: 0, z: 0, h: 0, off: 0, sunk: 1, spin: 0, shake: 0, pitch: 0, yF: 0, yR: 0, hum: 0, wave: 1, rope: 0 };
     const sb = bzr.solid = solidBox3(0, -1e4, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1], D.w / 2, D.h / 2, D.len / 2, "parked"); sb.mesh = g; sb.noClimb = true;
     bzr.folk = [[K.red, K.ink, 0xe8b48c, K.blue], [K.blue, K.slate, 0x8d5a3a, K.white], [K.green, K.night, 0xc98a5e, K.red]].map(q => { const p = put(rsqPerson(...q)); p.userData.o = { x: 0, z: 0 }; return p; });
     // on his truck: the winch, its line and its big yellow hook; the lock; the mats; the box to back into
@@ -204,6 +237,7 @@ function bzHonk() { for (const w of [0, 0.32]) { synthBlip("sawtooth", 311, 311,
 
 // ---- the bus -------------------------------------------------------------------------------------------------------------------
 function bzMudBus(s) { const B = bzr.bus; B.site = s; B.st = "mud"; B.off = 0; B.sunk = 1; B.shake = 0; B.hum = 0; B.wave = 1; B.rope = 0; }
+function bzLook(who) { if (bzr.look !== who) document.documentElement.style.setProperty("--rsqBus", "#" + new THREE.Color(BZ_LOOK[who]()[0]).getHexString()); bzr.look = who; bzr.bus.bodies.forEach((b, i) => { b.visible = BZ_PARTS.who[i] === who; }); }
 // its drawn place, its wheels and its solid, from where it is
 function bzPose() {
   const B = bzr.bus, D = BZ.bus, G = B.g, t = state.gameT, x0 = B.x, z0 = B.z, ax = D.axle, own = B.st === "mud";
@@ -264,15 +298,21 @@ function bzWorld(on) {
   if (!bzr.built) return;
   const B = bzr.bus, dt = 1 / 60;
   if (!bzr.on) {   // out of the truck, or a rescue wiped away by the picker or the house: nothing of it anywhere
-    bzHide(); bzPuffsOff(); B.g.visible = false; for (const s of bzr.sites) s.ground.visible = s.shelter.visible = false;
+    bzHide(); bzPuffsOff(); B.g.visible = false; for (const s of bzr.sites) { s.ground.visible = s.shelter.visible = false; if (s.decor) s.decor.visible = false; }
     bzMudBus(bzr.sites[0]); bzr.tow = 0; bzr.armed = true;
     return;
   }
   if (!was && !bzr.bare) vkQuiet(0, () => updateScenery(state.x, state.z, true));   // (its ground bare: the trees and houses asked again, bzCovers -- only if they were last asked out of the truck, never for the cards alone)
   let near = null, nd = Infinity;
-  for (const s of bzr.sites) { const d = Math.hypot(s.x - state.x, s.z - state.z); s.ground.visible = s.shelter.visible = d < BZ.draw; if (d < nd) { nd = d; near = s; } }
+  for (const s of bzr.sites) { const d = Math.hypot(s.x - state.x, s.z - state.z); s.ground.visible = s.shelter.visible = d < BZ.draw; if (s.decor) s.decor.visible = d < BZ.draw; if (d < nd) { nd = d; near = s; } }
   if (!rsq.m && !rsq.after) {
-    if (B.st !== "mud" ? Math.hypot(B.x - state.x, B.z - state.z) > BZ.gone : B.site !== near) bzMudBus(near);
+    // (v286) far from him it stands where the next mission is, looking as that one's does; one he can see stays as it is
+    const far = Math.hypot(B.x - state.x, B.z - state.z);
+    if (B.st !== "mud" ? far > BZ.gone : far > BZ.stay || !was) {
+      const D = (s) => Math.hypot(s.x - state.x, s.z - state.z), w = deckPeek("bus.where", BZ_WHERE, q => bzr.sites.some(s => s.where === q && D(s) < BZ.call && (D(s) > BZ.stay || !was)));
+      const to = w ? bzr.sites.find(s => s.where === w) : near; if (B.st !== "mud" || B.site !== to) bzMudBus(to); bzLook(deckHand("bus").who);
+    }
+    nd = Math.hypot(B.site.x - state.x, B.site.z - state.z);
     if (B.st === "mud") { B.off *= 0.98; B.shake = 0; B.sunk = Math.min(1, B.sunk + dt); }   // (left half pulled: it settles back)
     B.hum = 0; bzPose();
     // he has come to the bus by himself: the radio calls now, not in a minute
@@ -291,6 +331,7 @@ function bzWorld(on) {
 // a rescue over: its own things away. The bus stays where it is (bzWorld puts it back in the mud once he is far)
 function bzHide() {
   if (!bzr.built) return;
+  rpHide();
   const G = bzr.kit, B = bzr.bus; for (const q of [G.winch, G.rope, G.hook, G.lock, G.box, ...G.mats, ...bzr.folk]) q.visible = false;
   if (B.st !== "mud") B.st = "loose";
   bzr.auto = null; bzr.rev = 0;
@@ -362,7 +403,7 @@ function bzHoops(P) {   // hoops along those bends, evenly
 
 // ---- the pictures of the ten steps --------------------------------------------------------------------------------------------------
 const BZ_I = (d) => `<svg viewBox="0 0 40 40"><g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">${d}</g></svg>`;
-const BZ_BUS = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-14 -7 H10 Q14 -7 14 -1 V7 H-14 Z" fill="#ffd23e" stroke="none"/><path d="M-10 -3 H-6 M-2 -3 H2 M6 -3 H9" stroke="#1f2328" stroke-width="4"/><circle cx="-8" cy="8" r="3.4" fill="#1f2328" stroke="#f2f4f7" stroke-width="1.6"/><circle cx="8" cy="8" r="3.4" fill="#1f2328" stroke="#f2f4f7" stroke-width="1.6"/></g>`;
+const BZ_BUS = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-14 -7 H10 Q14 -7 14 -1 V7 H-14 Z" fill="var(--rsqBus,#ffd23e)" stroke="none"/><path d="M-10 -3 H-6 M-2 -3 H2 M6 -3 H9" stroke="#1f2328" stroke-width="4"/><circle cx="-8" cy="8" r="3.4" fill="#1f2328" stroke="#f2f4f7" stroke-width="1.6"/><circle cx="8" cy="8" r="3.4" fill="#1f2328" stroke="#f2f4f7" stroke-width="1.6"/></g>`;
 const BZ_TRUCK = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-11 -4 H-3 L0 -10 H7 L8 -4 H11 V2 H-11 Z" fill="#3f6fe0" stroke="none"/><circle cx="-7" cy="6" r="6" fill="#1f2328" stroke="#ffd23e" stroke-width="2"/><circle cx="7" cy="6" r="6" fill="#1f2328" stroke="#ffd23e" stroke-width="2"/></g>`;
 const BZ_MUD = `<path d="M2 35 Q8 27 14 33 Q20 27 26 33 Q32 27 38 35 Z" fill="#8a5a38" stroke="none"/>`;
 const BZ_HK = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 -20 V-13" stroke="#f2f4f7" stroke-width="3.4"/><circle cx="0" cy="-8.5" r="4" stroke="#ffd23e" stroke-width="3.6"/><path d="M0 -4 V-1 C0 2 8 3 8 9.5 A8.5 8.5 0 0 1 -8.8 10.5 L-9.5 5" stroke="#ffd23e" stroke-width="5.4"/><path d="M-9 4.5 L-1.5 0.5" stroke="#e0483e" stroke-width="2.8"/></g>`;   // a crane's hook: on its line, a closed eye, thick, its red catch shut
@@ -519,11 +560,40 @@ function bzFrame(m, dt) {
     q.position.copy(bzMatAt(m, j)); q.rotation.y = s.h;
   });
   if (S.party > 0) { S.party -= dt; bzParty(); }
-  bzFolk(s, i >= 7, i >= 9 && (!live || k.phase === "pay"), dt);
+  bzScene(m, s, i, dt);
+  bzFolk(s, i >= 7 && m.parts.end !== "sheep", i >= 9 && (!live || k.phase === "pay"), dt);
 }
 function bzParty() {   // confetti out of the bus's windows
   const K = TUNE.palette, D = BZ.bus, M = bzr.bus.g.matrixWorld, cs = [K.red, K.warning, K.green, K.cyan, K.fire, K.white];
   for (let j = 0; j < 3; j++) { const w = bzRnd() < 0.5 ? -1 : 1, v = 4 + bzRnd() * 6; bzV.set(w * (D.w / 2 + 0.3), 4.6, (bzRnd() - 0.4) * (D.len - 5)).applyMatrix4(M); bzW.set(w, 0, 0).transformDirection(M); bzPuff(bzV.x, bzV.y, bzV.z, bzW.x * v, 8 + bzRnd() * 7, bzW.z * v, 0.4 + bzRnd() * 0.35, 3.2, cs[Math.floor(bzRnd() * 6)], 0.35); }
+}
+// his truck never reaches a living thing: (x, z) moved aside for it, and for the bus on the road; eased back after
+function bzAside(key, x, z, dt) {
+  const o = bzr.offs[key] || (bzr.offs[key] = { x: 0, z: 0 }), B = bzr.bus;
+  for (const [cx, cz, r] of B.st === "mud" ? [[state.x, state.z, BZ.keep]] : [[state.x, state.z, BZ.keep], [B.x, B.z, BZ.bus.len / 2 + 3]]) { const dx = x + o.x - cx, dz = z + o.z - cz, d = Math.hypot(dx, dz) || 1; if (d < r) { o.x += dx / d * (r - d); o.z += dz / d * (r - d); } }
+  if (Math.hypot(x - state.x, z - state.z) > BZ.keep * 1.5) { const k = Math.exp(-dt); o.x *= k; o.z *= k; }
+  return { x: x + o.x, z: z + o.z };
+}
+// (v286) the parts he sees: what went wrong, the surprise, who waits at the stop
+function bzScene(m, s, i, dt) {
+  const S = m.s, t = state.gameT, Q = BZ.parts, p = m.parts, B = bzr.bus, live = m === rsq.m, joy = i >= 9 && (!live || m.k.phase === "pay");
+  { const w = Q[p.wrong], a = bzAt(s, w[0], w[1]), q = p.wrong === "tree" ? a : bzAside("wrong", a.x, a.z, dt); rpPut(p.wrong === "tree" ? "log" : p.wrong, q.x, terrainEff(q.x, q.z) + (p.wrong === "ducks" ? 0.12 * Math.abs(Math.sin(t * 7)) : 0), q.z, s.h + w[3], w[2]); }
+  if (i >= 6) {   // it comes as the pull begins: the pig trots up behind, the frog and the goose land on the roof
+    S.guest = (S.guest || 0) + dt; const n = p.surprise, w = Q[n], u = clamp(S.guest / Q.comeT, 0, 1), arc = Math.sin(u * Math.PI) * 5;
+    if (n === "pig") {
+      const done = S.pop >= 0 || B.st !== "mud"; if (!done || !S.pig) S.pig = bzAt(s, w[0] + S.a - (1 - u) * 14 - (S.pullT > 0 ? 0 : 0.6), w[1]);
+      const q = done ? bzAside("pig", S.pig.x, S.pig.z, dt) : S.pig, g = rpPut("pig", q.x, terrainEff(q.x, q.z) + (done ? Math.abs(Math.sin(t * 6)) * 1.1 : u < 1 ? Math.abs(Math.sin(t * 12)) * 0.4 : 0), q.z, s.h, w[2]);
+      g.rotation.x = done || u < 1 ? 0 : S.pullT > 0 ? 0.16 + 0.05 * Math.sin(t * 22) : 0.08;
+    } else {
+      bzV.set(0, w[0] + arc, w[1]).applyMatrix4(B.g.matrixWorld);
+      const hop = u < 1 ? 0 : n === "frog" ? Math.max(0, Math.sin(t * 3.2)) * 1.1 : 0.12 * Math.abs(Math.sin(t * 5)), g = rpPut(n, bzV.x, bzV.y + hop, bzV.z, B.h - Math.PI / 2, w[2]); if (n === "goose") g.rotation.z = 0.1 * Math.sin(t * 6);
+      if (u >= 1 && !S.sang) { S.sang = true; for (const v of [0, 0.3]) n === "goose" ? synthBlip("sawtooth", 420, 300, 0.2, 0.09, v) : synthBlip("square", 130, 90, 0.16, 0.1, v); }
+    }
+  }
+  const E = BZ.end[0];
+  if (i >= 7 && p.end === "party") { const a = bzAt(s, E + Q.table[0], Q.table[1]); rpPut("table", a.x, terrainEff(a.x, a.z), a.z, s.h + Math.PI / 2, Q.table[2]); }
+  if (i >= 7 && p.end === "sheep") BZ.folk.forEach((F, j) => { const a = bzAt(s, E + F[0] + (j - 1) * 1.6, F[1]), q = bzAside("sheep" + j, a.x, a.z, dt); rpPut("sheep:" + j, q.x, terrainEff(q.x, q.z) + (joy ? Math.abs(Math.sin(t * 6 + j * 1.1)) * 1.6 : Math.abs(Math.sin(t * 3 + j)) * 0.2), q.z, Math.atan2(-(B.x - q.x), -(B.z - q.z)), Q.sheepK); });
+  if (joy && p.end === "sheep" && !S.baa) { S.baa = true; [2.4, 3.1, 3.9].forEach((w, j) => synthBlip("sawtooth", 330 + j * 50, 290 + j * 50, 0.45, 0.08, w)); }
 }
 // the families at the stop: waiting, then jumping for joy. His truck never reaches them: they skip out of its way
 function bzFolk(s, on, joy, dt) {
@@ -554,20 +624,26 @@ const BZ_DEF = rsqRegister({
     (mtruck.phase !== "armed" && Math.hypot(state.x - mtruck.x, state.z - mtruck.z) < TUNE.monsterTruck.monsterQuiet) || (typeof fbarge !== "undefined" && fbarge.phase === "show"),
   // not in the middle of a crush or a jump; and not while the last bus is still in front of him
   free: () => !!bzr.bus && bzr.bus.st === "mud" && !(mon.lastCrushT > 0) && !mon.air && !eject.active && !(typeof raceOn === "function" && raceOn()) && !(typeof trk !== "undefined" && trk.on),
-  site(force) {
+  parts: BZ_PARTS, where: BZ_WHERE, keep: () => bzr.bus && bzr.on && Math.hypot(bzr.bus.x - state.x, bzr.bus.z - state.z) < BZ.stay ? { who: bzr.look } : null,
+  // (v286) the place whose turn it is among those he can be sent to; the bus in front of him is the one it is about
+  site(force, where) {
     if (!force && state.gameT < bzr.tryT) return null;
-    let best = null, bd = Infinity;
+    const can = {}, B = bzr.bus, by = !where && Math.hypot(B.site.x - state.x, B.site.z - state.z) < BZ.stay;
     for (const s of bzr.sites) {
+      if (where ? where !== "near" && s.where !== where : by && s !== B.site) continue;
       const d = Math.hypot(s.x - state.x, s.z - state.z), off = Math.abs(wrapPi(Math.atan2(-(s.x - state.x), -(s.z - state.z)) - state.heading)) / DEG;
-      if (d >= bd || d > BZ.call) continue;
+      if (d > BZ.call || (!where && s !== B.site && d < BZ.stay)) continue;
       if (!force && ((d > BZ.armR && off > BZ.ahead && rsq.wait > -BZ.aheadT) || !bzClear(bzBends(s)))) continue;
-      best = s; bd = d;
+      can[s.where] = { s, d };
     }
+    let best = null;
+    if (where === "near") { for (const q in can) if (!best || can[q].d < can[best].d) best = q; } else best = deckPeek("bus.where", BZ_WHERE, q => !!can[q]);
+    if (best) best = can[best].s;
     if (!best) bzr.tryT = state.gameT + BZ.tryT;   // (looked for again in a moment, not every frame)
     return best;
   },
   begin(m) {
-    bzMudBus(m.site); bzr.auto = null;
+    bzMudBus(m.site); bzLook(m.parts.who); bzr.offs = {}; bzr.auto = null;
     m.s = { line: 0, ckT: 0, ha: BZ.out[0], hy: BZ.out[1], hk: false, snap: null, eyeOn: false, lock: false, mats: BZ.mat.from.map(q => ({ a: q[0], b: q[1], in: false, held: false, t: 0 })), n: 0, u: 0, rest: 0, spT: 0, pullT: 0, a: 0, a0: 0, pop: -1, off: false, reel: 0, wake: false, beat: -1, roll: null, party: 0, beep: false };
   },
   bang() { bzr.auto = null; bzr.rev = 0; },

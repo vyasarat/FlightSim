@@ -3053,6 +3053,7 @@ const TUNE = {
   // ---- (v275) RESCUES with his other vehicles (js/rescuekit.js), and the helicopter's (js/helirescue.js)
   rescue: {
     first: 5, again: 80, callT: 26,         // s of free flying before the first call; before the next one after any ending; a call nobody answers goes quiet
+    other: 8, readyT: 2, tellT: 25,          // (v286) s the mission whose turn it is may find nowhere to start before another comes; s its voice has to get ready; s the last one's lines are kept
     joinD: 160, away: 420, quiet: 110,       // m nearer the place: he has joined; m farther off than he had come: he has left; s of nothing at all: over
     lift: 0x303030, person: 2.6,                             // how tall a person is drawn (m): a little big, to be seen
     rectEvery: 20,                           // frames between readings of the screen's clear part
@@ -3072,7 +3073,10 @@ const TUNE = {
     pickT: 0.3,                              // s a still finger on a hoop counts as a tap, where the drag drives (rsqPick)
     // (v279) the speedboat's ship rescue (boatrescue.js), in California's harbour: surveyed clear of the channel, the cruise ship, the ramp and the ferry
     boat: {
-      site: { x: 1830, z: -7560, away: [-1, 0.25] },                 // the rocks' middle; the way out to open water
+      site: { x: 1830, z: -7560, away: [-1, 0.25], where: "rocks" },                 // the rocks' middle; the way out to open water
+      sites: [],
+      // (v286) the parts: the smoke [s between puffs, size, rise, life]; the octopus on the ship's side and the seal on its bow [x, y, z, size, turn]; the dolphins [turns a s, m ahead, m aside, m up, size]; the gull on the line [how far along, m over it, size]
+      parts: { smoke: [0.16, 3.2, 7, 1.9], octopus: [4.6, 3.2, -3, 1.25], seal: [0, 3.9, -8.6, 1.5, 0.6], dolphin: [0.55, 6, 7.5, 3.2, 1.5], gull: [0.45, 0.2, 1.9], dogs: [4, 1.25], comeT: 1.1 },
       rocks: { r: 27, list: [[0, 0, 13, 15], [14, 9, 9, 9], [-13, 8, 8, 8], [5, -15, 10, 11], [-11, -12, 7, 6], [19, -7, 6, 5]] },   // [x, z, r, h] m
       ship: { len: 34, beam: 9, turn: 55 },                          // m, and how far (deg) it lies off the way out
       drift: { m: 16, t: 22, gap: 11 },                              // it drifts `m` in, slower and slower (e-fold t s), and lies still `gap` m off the rocks
@@ -3096,7 +3100,13 @@ const TUNE = {
     },
     heli: {
       // a mountain and a pad by each city, clear of everything solid (surveyed 2026-12-22)
-      sites: [{ x: 880, z: 6290, pad: [560, 5730], flip: true }, { x: -640, z: -6170, pad: [-320, -6810] }, { x: -280, z: 13070, pad: [440, 12950] }],
+      sites: [{ x: 880, z: 6290, pad: [560, 5730], flip: true, where: "snow" }, { x: -640, z: -6170, pad: [-320, -6810], where: "snow" }, { x: -280, z: 13070, pad: [440, 12950], where: "snow" }],
+      // (v286) the other mountains: over `peak`'s numbers. The red rock stands like a tower; the green hill has waterfalls at these bearings (rad), so wide and so far off it (m)
+      peaks: { snow: {}, red: { r: 120, h: 104, pow: 0.62, ridge: 0.08 }, green: { r: 165, h: 92, pow: 1.05, ridge: 0.05, falls: [0.6, 2.7, 4.8], fallW: 3, fallUp: 0.9 } },
+      // the parts on the top: what went wrong [m to the right of the hover, m ahead, its size, m up, its turn]; the surprise's sizes, s the gull takes to come, the goat's place [m ahead, m up on the line], the umbrella's, the gust's swing (m)
+      wrong: { balloon: [-5.6, 1.5, 1.0, -0.4, 0.4], snowball: [-5.4, 2, 1.0, -0.4, 0], ladder: [-4.4, 1.5, 0.95, 0, 0] },
+      mate: { k: { goat: 1.15, gull: 1.35, gust: 1.0 }, inT: 1.4, goat: [1.9, -0.3], gust: [0.75, 1.5], sway: 0.7 },
+      balls: { k: 1, up: 1.6, top: 70 }, dogs: [8.5, 3.2, 1.05],   // the balloons' rise; the dogs: m out from the pad's middle, their ring, their size
       peak: { r: 170, h: 112, flat: 9, pow: 1.3, ridge: 0.16, skirt: 16, rings: 11, seg: 40, snow: 0.55 },
       draw: 2300, toys: 380, call: [300, 1500], ahead: 28, aheadT: 10,   // m it is drawn from; m a call may come from; degrees off his nose, for so many s
       over: 12.5, stop: 95, winch: [2.35, 0.75, -0.2], stow: 1.0, grab: 3.1, off: -3.6, snap: 0.55,   // m: the hover over the ledge; the last hoop short of it; the winch's end on the body; the hook
@@ -3109,7 +3119,11 @@ const TUNE = {
     },
     // (v278) the monster truck's (js/truckrescue.js): a bus out of the mud. A place is laid out in `a` m along the pull, `b` m to its right
     truck: {
-      sites: [{ x: 580, z: 580, h: 315 }, { x: -180, z: 580, h: 60 }],
+      sites: [{ x: 580, z: 580, h: 315, where: "field" }, { x: -180, z: 580, h: 60, where: "farm" }],
+      stay: 330,                              // (v286) m within which the bus he can see stays the one it is
+      // the parts, in a place's own (a, b): what went wrong [a, b, size, turn]; the pig [a, b, size], the guests on the roof [m up, m back, size]; s they take to come; the party's table [a from the stop, b, size]
+      parts: { cow: [14, -10, 1.45, -2.2], ducks: [9, -9, 1.5, -1.4], tree: [12, -13, 1.25, 1.35], pig: [-13, 2.6, 1.6], frog: [6.2, 5.2, 1.35], goose: [6.2, 5.4, 1.35], comeT: 0.9, table: [33, 43.5, 1.25], sheepK: 1.5 },
+      pond: [8, -26, 22, 11],
       kit: { hoop: { got: 15, touch: 72 }, glide: { far: 60 }, away: 300, joinD: 60, offR: 16, hold: 7 },   // the rescue kit's numbers, for a truck
       call: 720, armR: 130, ahead: 40, aheadT: 8, tryT: 1.5, arena: 45, draw: 1500, gone: 230, look: 14,   // m a call may come from; near the bus it comes at once; degrees off his nose, for so many s; m round the arena no call comes
       bare: [-60, 400, -40, 75],              // the ground kept clear of trees and houses: a from, to, b from, to

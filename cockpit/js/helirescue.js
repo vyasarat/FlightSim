@@ -13,12 +13,18 @@
 // climber on the line, the line comes up by itself and they are taken in; a bang on the way puts them back on the ledge.
 // Nothing here is a solid or shatters (rsqMesh). Zero text: the pad's mark is a heart.
 // ---------------------------------------------------------------------------
+// (v286) THE PARTS (HR_PARTS, dealt by deck.js; the place by site()): `who` is up there (hr.who: what they carry is part of them, so it comes
+// along), `wrong` stands beside them on the top, `surprise` waits there and rides up with them, `end` is who is on the pad. Same ten
+// steps, same shot, same time: only the pictures (rescueparts.js) and the words change. Every place has its own mountain (HRQ.peaks).
+// ---------------------------------------------------------------------------
 const HRQ = RSQ.heli;
-const hr = { built: false, on: false, mts: [], pads: [], cl: null, tent: null, bow: null, folk: [], kit: null, sites: [], goP: null, tgt: null, climb: null };
+const HR_PARTS = { who: ["climber", "painter", "baker", "tuba"], wrong: ["balloon", "snowball", "ladder"], surprise: ["goat", "gull", "gust"], end: ["family", "dogs", "party"] };
+const HR_WHERE = ["snow", "red", "green"];
+const hr = { built: false, on: false, mts: [], pads: [], cl: null, who: {}, bow: null, folk: [], kit: null, sites: [], goP: null, tgt: null, climb: null };
 
 // ---- the mountain as a floor -------------------------------------------------------------------------------------
-function hrShape(r, a) {   // its height over its foot at r m from the middle, bearing a
-  const M = HRQ.peak, t = clamp((r - M.flat) / (M.r - M.flat), 0, 1);
+function hrShape(r, a, M) {   // its height over its foot at r m from the middle, bearing a
+  const t = clamp((r - M.flat) / (M.r - M.flat), 0, 1);
   return M.h * Math.pow(1 - t, M.pow) * (1 + M.ridge * t * (1 - t) * 4 * (Math.sin(a * 5 + 1) + 0.5 * Math.sin(a * 11 + 2.4))) - M.skirt * t;
 }
 function hrGround(x, z) {
@@ -26,22 +32,30 @@ function hrGround(x, z) {
   let y = -Infinity;
   for (const s of hr.sites) {
     const dx = x - s.x, dz = z - s.z, r = Math.hypot(dx, dz);
-    if (r < HRQ.peak.r) y = Math.max(y, s.base + hrShape(r, Math.atan2(dz, dx)));
+    if (r < s.M.r) y = Math.max(y, s.base + hrShape(r, Math.atan2(dz, dx), s.M));
     const q = Math.hypot(x - s.pad.x, z - s.pad.z);
     if (q < HRQ.pad.r) y = Math.max(y, s.pad.y);
   }
   return y;
 }
-function hrMountain(base) {
-  const M = HRQ.peak, K = TUNE.palette, pos = [], col = [], c = new THREE.Color();
+function hrMountain(M) {
+  const K = TUNE.palette, pos = [], col = [], c = new THREE.Color();
   const rs = [0, M.flat]; for (let i = 1; i <= M.rings; i++) rs.push(M.flat + (M.r - M.flat) * i / M.rings);
-  const P = (i, j) => { const a = j / M.seg * Math.PI * 2, r = rs[i], A = Math.atan2(Math.sin(a), Math.cos(a)); return [Math.cos(a) * r, hrShape(r, A), Math.sin(a) * r]; };
+  const P = (i, j) => { const a = j / M.seg * Math.PI * 2, r = rs[i], A = Math.atan2(Math.sin(a), Math.cos(a)); return [Math.cos(a) * r, hrShape(r, A, M), Math.sin(a) * r]; };
   const tri = (a, b, d) => {
     const h = (a[1] + b[1] + d[1]) / 3 / M.h, n = Math.abs(Math.sin(a[0] * 12.9 + b[2] * 78.2 + d[0] * 3.1) * 437.5) % 1;
-    c.set(h > M.snow + n * 0.12 ? K.white : h > 0.2 + n * 0.12 ? (n > 0.5 ? K.grey : K.concrete) : K.grassMid);
+    if (M.look === "red") c.set(h > 0.93 ? K.flame : Math.floor(h * 7 + n * 0.5) % 2 ? K.rust : K.fire);           // red rock, in bands
+    else if (M.look === "green") c.set(h > 0.8 + n * 0.1 ? K.green : n > 0.5 ? K.grassMid : 0x5a9c56);
+    else c.set(h > M.snow + n * 0.12 ? K.white : h > 0.2 + n * 0.12 ? (n > 0.5 ? K.grey : K.concrete) : K.grassMid);
     for (const p of [a, b, d]) { pos.push(p[0], p[1], p[2]); col.push(c.r, c.g, c.b); }
   };
   for (let i = 0; i + 1 < rs.length; i++) for (let j = 0; j < M.seg; j++) { const a = P(i, j), b = P(i + 1, j), d = P(i + 1, j + 1), e = P(i, j + 1); tri(a, d, b); if (i) tri(a, e, d); }
+  // the green hill's waterfalls: blue and white down two sides, a pool at the foot
+  if (M.look === "green") for (const A of M.falls) for (let i = 0; i < 26; i++) for (let w = -2; w < 2; w++) {
+    const V = (u, v) => { const r = M.flat + (M.r * 0.9 - M.flat) * u / 26, b = A + v * (M.fallW + r * 0.03) / r; return [Math.cos(b) * r, hrShape(r, Math.atan2(Math.sin(b), Math.cos(b)), M) + M.fallUp, Math.sin(b) * r]; }, a = V(i, w), b = V(i + 1, w), d = V(i + 1, w + 1), e = V(i, w + 1);
+    c.set((i * 3 + w * 5 + 40) % 4 < 1 || w === -2 || w === 1 && i % 2 ? K.white : i % 3 ? K.cyan : K.sea);
+    for (const p of [a, d, b, a, e, d]) { pos.push(p[0], p[1], p[2]); col.push(c.r, c.g, c.b); }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
   return g;
@@ -59,25 +73,25 @@ function hrBuild() {
   hr.built = true;
   vkQuiet(0, () => {
     const K = TUNE.palette, B = new THREE.BoxGeometry(1, 1, 1), S = new THREE.SphereGeometry(1, 14, 10), C = new THREE.CylinderGeometry(1, 1, 1, 14), T = new THREE.TorusGeometry(1, 0.18, 8, 22);
-    const rock = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), geo = hrMountain(), pad = hrPadGeo(), flat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const rock = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), geo = {}, pad = hrPadGeo(), flat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const put = (g, mat) => { const m = new THREE.Mesh(g, mat); m.userData.noSolid = m.userData.noShatter = true; m.visible = false; scene.add(m); return m; };
     for (const q of HRQ.sites) {
-      const base = terrainEff(q.x, q.z), s = { x: q.x, z: q.z, base, top: base + HRQ.peak.h, pad: { x: q.pad[0], z: q.pad[1], y: -Infinity } };
+      const M = Object.assign({}, HRQ.peak, HRQ.peaks[q.where], { look: q.where }), base = terrainEff(q.x, q.z), s = { x: q.x, z: q.z, where: q.where, M, base, top: base + M.h, pad: { x: q.pad[0], z: q.pad[1], y: -Infinity } };
       for (let i = 0; i < 24; i++) for (const r of [0, 0.5, 1]) s.pad.y = Math.max(s.pad.y, terrainEff(s.pad.x + Math.cos(i * Math.PI / 12) * r * HRQ.pad.r, s.pad.z + Math.sin(i * Math.PI / 12) * r * HRQ.pad.r) + 0.3);
       s.h = Math.atan2(-(s.pad.x - s.x), -(s.pad.z - s.z));   // the way home from the peak: how he hovers and how he lands
       s.f = new THREE.Vector3(-Math.sin(s.h), 0, -Math.cos(s.h)); s.r = new THREE.Vector3(Math.cos(s.h), 0, -Math.sin(s.h));
       // (`flip`: how he hovers turned right round, so the shot looks out over the open side, not the city's: half the draws)
       s.sh = s.h + (q.flip ? Math.PI : 0); s.sf = s.f.clone().multiplyScalar(q.flip ? -1 : 1); s.sr = s.r.clone().multiplyScalar(q.flip ? -1 : 1);
       hr.sites.push(s);
-      const m = put(geo, rock); m.position.set(s.x, base, s.z); hr.mts.push(m);
+      const m = put(geo[q.where] || (geo[q.where] = hrMountain(M)), rock); m.position.set(s.x, base, s.z); hr.mts.push(m);
       const p = put(pad, flat); p.position.set(s.pad.x, s.pad.y, s.pad.z); p.rotation.y = s.h; hr.pads.push(p);
     }
-    hr.cl = rsqPerson(K.fire, K.blue, 0xe0a878, K.warning);
-    hr.cl.userData.belt = rsqMesh([{ g: T, c: K.green, p: [0, 1.15, 0], r: [Math.PI / 2, 0, 0], s: [0.52, 0.44, 0.7] }, { g: B, c: K.green, p: [0, 2.0, 0.42], s: [0.1, 1.6, 0.06] }]); hr.cl.add(hr.cl.userData.belt);
-    hr.tent = rsqMesh([{ g: new THREE.CylinderGeometry(1, 1, 1, 3), c: K.cyan, p: [0, 1.0, 0], r: [Math.PI / 2, Math.PI / 6 * 0, 0], s: [2.1, 4.4, 2.1] }, { g: B, c: K.ink, p: [0, 0.9, 2.22], s: [1.1, 1.8, 0.06] }]);
+    hr.who = { climber: rsqPerson(K.fire, K.blue, 0xe0a878, K.warning), painter: rsqPerson(K.sea, K.slate, 0xe8b48c, K.ink, rpDress.painter()), baker: rsqPerson(K.white, K.sea, 0x8d5a3a, K.white, rpDress.baker()), tuba: rsqPerson(K.red, K.ink, 0xc98a5e, K.ink, rpDress.tuba()) };
+    for (const n of HR_PARTS.who) { const p = hr.who[n]; p.userData.belt = rsqMesh([{ g: T, c: K.green, p: [0, 1.15, 0], r: [Math.PI / 2, 0, 0], s: [0.52, 0.44, 0.7] }, { g: B, c: K.green, p: [0, 2.0, 0.42], s: [0.1, 1.6, 0.06] }]); p.add(p.userData.belt); }
+    hr.cl = hr.who.climber;
     hr.folk = [[K.blue, K.slate, 0x8d5a3a, K.red], [K.red, K.ink, 0xe8b48c, K.blue], [K.warning, K.green, 0xc98a5e, K.white]].map(q => rsqPerson(...q));
     hr.folk[2].scale.multiplyScalar(0.7);
-    for (const g of [hr.cl, hr.tent, ...hr.folk]) { g.visible = false; scene.add(g); }
+    for (const g of [...Object.values(hr.who), ...hr.folk]) { g.visible = false; scene.add(g); }
     // the winch, the door with its round window, and who looks out of it: on the helicopter's right side
     const g = new THREE.Group(), z = HRQ.winch;
     g.add(rsqMesh([{ g: B, c: K.ink, p: [1.6, -0.05, 0.3], s: [0.2, 1.75, 1.6] }, { g: B, c: K.flame, p: [1.68, 0.1, 0.3], s: [0.1, 1.2, 1.2] }]));
@@ -98,7 +112,8 @@ function hrWorld(on) {
 }
 function hrHide() {
   if (!hr.built) return;
-  for (const g of [hr.cl, hr.tent, ...hr.folk, hr.bow, hr.kit.g, hr.kit.rope, hr.kit.hook]) g.visible = false;
+  rpHide();
+  for (const g of [...Object.values(hr.who), ...hr.folk, hr.bow, hr.kit.g, hr.kit.rope, hr.kit.hook]) g.visible = false;
   hr.goP = hr.tgt = hr.climb = null;
 }
 
@@ -226,7 +241,7 @@ function hrLand(m) {
 }
 function hrShow(m, what) {
   if (what === "fanfare") fanfare(); else if (what === "cheer") cheer(); else if (what === "confetti") confettiBurst();
-  else if (what === "rainbow") { m.s.bow = 0.001; [523, 587, 659, 698, 784, 880].forEach((f, i) => synthBlip("triangle", f, f, 0.35, 0.14, i * 0.2)); }
+  else if (what === "rainbow") { if (m.parts.end === "party") { m.s.balls = 0.001; whoosh(); return; } if (m.parts.end === "dogs") { [0, 0.22, 0.6, 0.82].forEach((w, i) => synthBlip("square", 340 + (i % 2) * 60, 190, 0.11, 0.13, w)); return; } m.s.bow = 0.001; [523, 587, 659, 698, 784, 880].forEach((f, i) => synthBlip("triangle", f, f, 0.35, 0.14, i * 0.2)); }
 }
 
 // ---- drawn every frame ----------------------------------------------------------------------------------------------------------
@@ -262,14 +277,16 @@ function hrFrame(m, dt) {
   else {
     c.visible = true; c.rotation.y = s.sh - Math.PI / 2 + 0.35;   // (facing the camera's side)
     const e = smoothstep(0, 1, S.in), sc = RSQ.person / 2.55 * (1 - 0.45 * e);
-    if (S.lift > 0) { const w = hrWinch(); c.position.set(h.x, h.y - HRQ.grab, h.z); hrDoor(); c.position.lerp(rsqW.set(hrA.x, hrA.y - 1.1, hrA.z), e); if (S.in <= 0) c.position.addScaledVector(s.sf, 0.12 * Math.sin(t * 2.2)); }
+    if (S.lift > 0) { const w = hrWinch(); c.position.set(h.x, h.y - HRQ.grab, h.z); hrDoor(); c.position.lerp(rsqW.set(hrA.x, hrA.y - 1.1, hrA.z), e); if (S.in <= 0) c.position.addScaledVector(s.sf, (m.parts.surprise === "gust" ? HRQ.mate.sway : 0.12) * Math.sin(t * 2.2) * Math.min(1, S.lift * 5)); }
     else c.position.set(s.x, s.top, s.z);
     c.scale.setScalar(sc);
     S.waveT = Math.max(0, S.waveT - dt);
     const wave = i < 3 || S.waveT > 0; if (S.waveT > 0 && S.lift <= 0) c.position.y += Math.abs(Math.sin(t * 8)) * 0.35;
     rsqArms(c, 1, wave ? 1 : 0.1, t);
   }
-  hr.tent.visible = true; hr.tent.position.copy(rsqV.set(s.x, s.top, s.z)).addScaledVector(s.sr, -4.6).addScaledVector(s.sf, 2.5); hr.tent.rotation.y = s.sh + 1.1;
+  // what went wrong, beside them on the top, on the far side of the shot
+  { const w = HRQ.wrong[m.parts.wrong]; rsqV.set(s.x, s.top + w[3], s.z).addScaledVector(s.sr, w[0]).addScaledVector(s.sf, w[1]); rpPut(m.parts.wrong, rsqV.x, rsqV.y, rsqV.z, s.sh - Math.PI / 2 + w[4], w[2]); }
+  hrMate(m, S, s, c, out, ot, h, t);
   if (S.bow > 0) {
     S.bow = Math.min(1, S.bow + dt / HRQ.bow.t); const B = hr.bow, n = Math.ceil(S.bow * HRQ.bow.seg) * 36; B.visible = true; B.geometry.setDrawRange(0, n);
     B.position.set(s.pad.x - s.f.x * HRQ.bow.back, s.pad.y - 1, s.pad.z - s.f.z * HRQ.bow.back); B.rotation.y = s.h + Math.PI;
@@ -277,11 +294,31 @@ function hrFrame(m, dt) {
   // the family on the pad: waiting, then jumping for joy
   const joy = out;
   hr.folk.forEach((g, j) => {
-    g.visible = i >= 7; if (!g.visible) return;
-    const u = (j - 1) * 1.9;
+    g.visible = i >= 7 && m.parts.end !== "dogs"; if (!g.visible) return;
+    const u = (j - 1) * (m.parts.end === "party" ? 2.6 : 1.9);
     g.position.set(s.pad.x + s.r.x * (HRQ.folk + (j === 2 ? -0.8 : 0)) + s.f.x * (u - 0.8), s.pad.y + (joy ? Math.abs(Math.sin(t * 6 + j * 1.1)) * 0.9 : 0), s.pad.z + s.r.z * (HRQ.folk + (j === 2 ? -0.8 : 0)) + s.f.z * (u - 0.8));
     g.rotation.y = s.h + Math.PI / 2 + 0.75 * Math.PI * 0.5; rsqArms(g, 1, 1, t + j);
+    // the party's balloons: in their hands, and away up into the sky once they are home
+    if (m.parts.end === "party") { const up = S.balls > 0 ? S.balls * S.balls * HRQ.balls.up : 0; if (up < HRQ.balls.top) rpPut("balls:" + j, g.position.x + s.f.x * 0.9 + Math.sin(t * 1.3 + j) * up * 0.05, (up ? s.pad.y : g.position.y) + 1.2 + up, g.position.z + s.f.z * 0.9, t * 0.3 + j, HRQ.balls.k); else rpGet("balls:" + j).visible = false; }
   });
+  if (S.balls > 0) S.balls += dt;
+  if (m.parts.end === "dogs") { if (i >= 7) rpAnimals("dog", 3, s.pad.x + s.r.x * HRQ.dogs[0], s.pad.y, s.pad.z + s.r.z * HRQ.dogs[0], s.h + Math.PI / 2 + 1.2, joy, HRQ.dogs[1], HRQ.dogs[2]); else for (let j = 0; j < 3; j++) if (rpHeld["dog:" + j]) rpHeld["dog:" + j].visible = false; }
+}
+// the surprise: on the top beside them, up the line with them, in at the door, and out on the pad
+function hrMate(m, S, s, c, out, ot, h, t) {
+  const n = m.parts.surprise, Q = HRQ.mate, name = n === "gust" ? "umbrella" : n, g = rpGet(name); g.visible = false;
+  if (state.exploding && S.in > 0) return;
+  if (out ? !c.visible : S.in >= 1) return;
+  const e = out ? 0 : smoothstep(0, 1, S.in), k = Q.k[n] * (1 - 0.45 * e);
+  if (n === "gull") {   // on the hook's top as soon as the line is down; at home, on their head
+    if (out) { rpPut(name, c.position.x, c.position.y + RSQ.person * 1.12, c.position.z, c.rotation.y, k); return; }
+    if (S.clip) { if (S.gullT === undefined) S.gullT = t; const u = clamp((t - S.gullT) / Q.inT, 0, 1), a = 1 - smoothstep(0, 1, u), y = (S.in > 0 ? c.position.y + HRQ.grab : h.y) + 0.35; rpPut(name, h.x + s.sf.x * a * 11, y + a * 7, h.z + s.sf.z * a * 11, s.sh - 0.9 + 0.4 * Math.sin(t * 1.7), k); }
+    return;
+  }
+  if (n === "gust") { if (!S.clip) return; const a = Q.gust; g.rotation.order = "YXZ"; rpPut(name, c.position.x + s.sf.x * a[0], c.position.y + a[1], c.position.z + s.sf.z * a[0], t * (S.lift > 0 && !out ? 2.2 : 0.3), k); g.rotation.z = 0.18 * Math.sin(t * 2.4); return; }
+  const hang = !out && S.lift > 0, w = Q.goat, hop = out ? Math.abs(Math.sin(t * 6.5)) * 0.9 : hang ? 0 : Math.abs(Math.sin(t * 5)) * 0.3;
+  if (out) rpPut(name, c.position.x + s.f.x * 2.2, s.pad.y + hop, c.position.z + s.f.z * 2.2, c.rotation.y, k);
+  else { rpPut(name, c.position.x + s.sf.x * w[0], c.position.y + (hang ? w[1] : hop), c.position.z + s.sf.z * w[0], s.sh - Math.PI / 2 + 0.5, k); if (hang) g.rotation.z = 0.12 * Math.sin(t * 7); }
 }
 function hrShot(m) {
   const s = m.site, k = state.vp.size || 1, pts = [], P = (x, y, z) => { const v = new THREE.Vector3(x, y, z); pts.push(v); return v; };
@@ -305,17 +342,21 @@ rsqRegister({
   // at a toy yard, or on his way to one: the blocks are his game, and a flare's ring over them would take his taps
   playing: () => toyWorld.yards.some(y => Math.hypot(state.x - y.x, state.z - y.z) < HRQ.toys || (heli.target && Math.hypot(heli.target.x - y.x, heli.target.z - y.z) < TUNE.toyWorld.playground.radius)),
   free: () => !((typeof bucket !== "undefined" && bucket.state !== "empty") || eject.active || (typeof titan !== "undefined" && titan.atk && titan.atk.on) || (typeof raceOn === "function" && raceOn())),
-  site(force) {
-    let best = null, bd = Infinity;
+  parts: HR_PARTS, where: HR_WHERE,
+  // (v286) the place whose turn it is (deck.js) among those he can reach and has in front of him
+  site(force, where) {
+    const can = {};
     for (const s of hr.sites) {
+      if (where && where !== "near" && s.where !== where) continue;
       const d = Math.hypot(s.x - state.x, s.z - state.z), off = Math.abs(wrapPi(Math.atan2(-(s.x - state.x), -(s.z - state.z)) - state.heading)) / DEG;
-      if (d >= bd || d < HRQ.call[0] || d > HRQ.call[1]) continue;
+      if (d < HRQ.call[0] || d > HRQ.call[1] || (can[s.where] && can[s.where].d <= d)) continue;
       if (!force && off > HRQ.ahead && rsq.wait > -HRQ.aheadT) continue;   // ahead of him first; after a while, wherever it is
-      best = s; bd = d;
+      can[s.where] = { s, d };
     }
-    return best;
+    if (where === "near") { let b = null; for (const q in can) if (!b || can[q].d < b.d) b = can[q]; return b && b.s; }
+    const w = deckPeek("climber.where", HR_WHERE, q => !!can[q]); return w ? can[w].s : null;
   },
-  begin(m) { m.s = { doorOn: false, door: 0, line: 0, off: HRQ.off, snap: false, clip: false, lift: 0, inOn: false, in: 0, vis: 0, waveT: 0, beat: -1, bow: 0 }; },
+  begin(m) { for (const g of Object.values(hr.who)) g.visible = false; hr.cl = hr.who[m.parts.who]; m.s = { balls: 0, gullT: undefined, doorOn: false, door: 0, line: 0, off: HRQ.off, snap: false, clip: false, lift: 0, inOn: false, in: 0, vis: 0, waveT: 0, beat: -1, bow: 0 }; },
   bang(m) { const S = m.s; if (S.lift >= 1 || S.inOn) { S.lift = 1; S.inOn = true; S.in = 1; } else S.lift = 0; hr.goP = hr.tgt = hr.climb = null; },
   flareAt: (m) => ({ x: m.site.x, y: m.site.top + 3, z: m.site.z }),
   go: hrGo, going: hrGoing, steered: hrSteered, still: hrStill, put: hrPut,
