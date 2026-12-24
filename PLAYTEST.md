@@ -32,6 +32,7 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 ## Open predictions (one line each, marked from a sitting only)
 
 - v288: he taps the radio button again as soon as a mission ends, to see who it is this time.
+- v286: he touches a roof, sees the ring, and Kite lands on it, the first time and without help; he plays "land there" for minutes. He laughs at the bathtub, and asks for it again when Paul comes on foot.
 - v284: he taps the car, hears "Tesla Model Y!", and taps all of them again to hear the names.
 - v283: the first time he sees the big yellow arrow as Captain Kite he swings to it, and he asks to catch the robbers again.
 - v281: he pulls the ship off without help, because he can see the rocks behind it.

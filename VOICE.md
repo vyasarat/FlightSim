@@ -617,6 +617,7 @@ Record: `python3 scripts/voice_record.py --acts robbers`, then `node scripts/voi
 - step5_roll: "Oh! Nick's sack was full of rubber ducks! Pudding Paul has the real one, and he's rolling down the street like a ball!"
 - step5_march: "Oh! Nick's sack was full of rubber ducks! Pudding Paul has the real one, and he's marching down the street!"
 - step5_skip: "Oh! Nick's sack was full of rubber ducks! Pudding Paul has the real one, and he's skipping down the street!"
+- step5_tub: "Oh! Nick's sack was full of rubber ducks! Pudding Paul has the real one, and he's driving away in a bathtub on wheels!"
 - step6: "He's puffing already! Point right at him, and wrap him up too."
 - step7: "Look at his little legs wiggle! Swing him to the big blue light."
 - step8: "One more for the police station. Tap the chute!"

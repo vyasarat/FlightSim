@@ -338,6 +338,7 @@ const ASSETS = [
   "./audio/voice/climber/celebrate_family.mp3",
   "./audio/voice/climber/celebrate_dogs.mp3",
   "./audio/voice/climber/celebrate_party.mp3",
+  "./audio/voice/robbers/step5_tub.mp3",
   "./audio/voice/robbers/open_cake.mp3",
   "./audio/voice/robbers/open_trumpet.mp3",
   "./audio/voice/robbers/open_teddy.mp3",
