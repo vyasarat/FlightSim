@@ -30,8 +30,10 @@ const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) ||
     await go(() => __HR.to("tow")); await shot("07a-tow");
     await go(() => { __HR.act({}); __HR.step(90); }); await shot("07b-towing");
     await go(() => __HR.to("bridge")); await shot("08a-bridge");
-    await go(() => { harbor.traffic.cars.forEach((c, i) => { c.x = HB_TOWER_X[0] + 40 + i * 26; }); __HR.act({}); __HR.step(50); }); await shot("08b-bridge-bells"); await go(() => __HR.step(200)); await shot("08c-bridge-lifting");
-    await go(() => __HR.to("in")); await shot("09a-in"); await go(() => __HR.play({}, m => m.s.tow && m.s.z > HB_ROAD_Z - 12)); await shot("09c-ship-under-the-bridge");
+    await go(() => { harbor.traffic.cars.forEach((c, i) => { c.x = i < 4 ? HB_TOWER_X[0] + 40 + i * 40 : c.dir > 0 ? HB_TOWER_X[0] - 60 - i * 9 : HB_TOWER_X[1] + 60 + i * 9; }); __HR.act({}); __HR.step(50); }); await shot("08b-bridge-bells"); await go(() => __HR.step(200)); await shot("08c-bridge-lifting");
+    await go(() => __HR.to("in")); await go(() => __HR.play({}, m => m.s.tow && m.s.z > HB_ROAD_Z - 6));
+    // (a camera of the picture's own, from the sea side: the ship between the lifted spans, the road's ends and who waits there)
+    await go(() => { camera.position.set(HB.cx - 40, 62, HB_ROAD_Z - (innerWidth > innerHeight ? 210 : 330)); camera.up.set(0, 1, 0); camera.lookAt(HB.cx, 14, HB_ROAD_Z); camera.updateMatrixWorld(); el.hud.style.visibility = "hidden"; }); await shot("09c-ship-under-the-bridge"); await go(() => { el.hud.style.visibility = ""; });
     await go(() => __HR.play({}, m => m.way && m.way.i >= m.way.pts.length - 1)); await shot("09b-the-quay");
     await go(() => __HR.to("loose")); await shot("10a-let-go"); await go(() => { __HR.act({}); __HR.step(45); }); await shot("10a2-after-let-go");
     await go(() => __HR.play({}, m => m.k.phase === "pay" && __HR.row() === "loose" && m.k.payT > 1.2)); await shot("10b-the-horn");

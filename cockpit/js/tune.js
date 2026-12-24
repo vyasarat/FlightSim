@@ -3064,7 +3064,7 @@ const TUNE = {
     lead: { toward: 0.6, graze: 2, pad: 10, hoop: 60, off: 45, arrow: 26, nudge: 5, rate: 5, at: 60, ease: 0.5, edge: 0xf2f4f7 },
     farK: 2.2, tapPx: 22, tapT: 0.6, farT: 3.5,   // two quick taps this far (ring radii) from the ring fly him off
     payHold: 6,                              // s of the last scene a stray touch does not fly him out of
-    cam: { t: 0.7, pad: 30 },                // the shot eased in and out (s); px kept round it
+    cam: { t: 0.7, swing: 1.1, pad: 30 },                // the shot eased in and out (s); px kept round it
     flare: { period: 5.5, rise: 1.3, height: 46, fall: 3, size: 0.24, ball: 0.055, min: 6, lookUp: 9, trail: 9, color: 0xe0483e, core: 0xe0483e, smoke: 0xff7a1a },
     pickT: 0.3,                              // s a still finger on a hoop counts as a tap, where the drag drives (rsqPick)
     // (v279) the speedboat's ship rescue (boatrescue.js), in California's harbour: surveyed clear of the channel, the cruise ship, the ramp and the ferry
@@ -3089,7 +3089,7 @@ const TUNE = {
       pay: { out: 0.2, along: 0.5, throw: 1.7, tie: 1.7, turn: 1.0, pull: 1.4, tow: 0.2, bridge: 2.6, in: 0.1, loose: 10 },
       crewTurn: [1.2, 1.7], horn: 92, arcs: 12,
       show: [[0.1, ["horn", "confetti"]], [1.6, ["fanfare", "arcs"]], [3.4, ["cheer"]], [5.6, ["confetti", "horn"]]],
-      cam: { help: { back: 0.8, side: -0.6, down: 0.5, rocks: 12, end: 8 }, berth: { x: [-20, 46], y: [0, 15], fwd: [0.1, -0.36, -1] }, pay: { x: [-20, 104], y: [0, 26], fwd: [0.55, -0.26, -1] } },
+      cam: { help: { back: 0.8, side: -0.6, down: 0.5, rocks: 12, end: 9 }, berth: { x: [-20, 46], y: [0, 15], fwd: [0.1, -0.36, -1] }, pay: { x: [-20, 104], y: [0, 26], fwd: [0.55, -0.26, -1] } },
     },
     heli: {
       // a mountain and a pad by each city, clear of everything solid (surveyed 2026-12-22)

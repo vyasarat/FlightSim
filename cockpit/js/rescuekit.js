@@ -446,6 +446,18 @@ function rsqShotFit(S) {
   if (S.deep) rsqFitDeep(S.fwd, S.pts, rc, rsq.sP, rsq.sL); else mkFit(S.fwd, rsqV.set(0, 1, 0), S.pts, rc, rsq.sP, rsq.sL);
   rsqM4.lookAt(rsq.sP, rsq.sL, rsqV.set(0, 1, 0)); rsq.sQ.setFromRotationMatrix(rsqM4);
 }
+// (v281) between the chase and a `deep` shot, which looks at him from ahead: a straight line runs past him and he leaves the
+// picture. The camera goes ROUND him instead, and he moves across the picture straight from his place in one to his place in the other.
+const rsqSW = { v: [new THREE.Vector3(), new THREE.Vector3()], k: [new THREE.Quaternion(), new THREE.Quaternion()], d: new THREE.Vector3(), f: new THREE.Vector3(0, 0, -1), up: new THREE.Vector3(0, 1, 0), at: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), o2: new THREE.Quaternion() };
+function rsqAimAt(pos, d, out) { rsqM4.lookAt(pos, rsqSW.at, rsqSW.up); return out.setFromRotationMatrix(rsqM4).multiply(rsqSW.q.setFromUnitVectors(rsqSW.f, d).invert()); }   // looking from `pos` so that he is seen along `d`
+function rsqSwing(e) {
+  const W = rsqSW, E = [[rsq.bP, rsq.bQ], [rsq.sP, rsq.sQ]]; W.at.set(state.x, state.y + 1, state.z);
+  E.forEach(([p, q], i) => { W.v[i].subVectors(W.at, p).normalize().applyQuaternion(W.o2.copy(q).invert()); W.k[i].copy(rsqAimAt(p, W.v[i], W.q2).invert()).multiply(q); });
+  const a = Math.atan2(rsq.bP.x - W.at.x, rsq.bP.z - W.at.z), r = Math.hypot(rsq.bP.x - W.at.x, rsq.bP.z - W.at.z), b = Math.atan2(rsq.sP.x - W.at.x, rsq.sP.z - W.at.z), R = Math.hypot(rsq.sP.x - W.at.x, rsq.sP.z - W.at.z);
+  const t = a + wrapPi(b - a) * e, l = r + (R - r) * e;
+  camera.position.set(W.at.x + Math.sin(t) * l, rsq.bP.y + (rsq.sP.y - rsq.bP.y) * e, W.at.z + Math.cos(t) * l);
+  rsqAimAt(camera.position, W.d.lerpVectors(W.v[0], W.v[1], e).normalize(), camera.quaternion).multiply(W.k[0].slerp(W.k[1], e));
+}
 // applyCamera's first line (vehicle.js): the station's shot eased over the camera he has. true: it has set the camera
 function rsqCamera(dt) {
   if (rsq.inCam) return false;
@@ -454,15 +466,15 @@ function rsqCamera(dt) {
   if (!want) rsqShotSettle();
   if (!want && rsq.camU <= 0) return false;
   const key = innerWidth + "x" + innerHeight + (m && m.payShot ? "p" : "");
-  if (want && (!rsq.shot || (rsq.shotKey !== key && !state.touching))) { const S = m.def.shot(m); if (S) { const cut = !!rsq.shot && rsq.camU >= 1; if (cut) { rsqShotSettle(); rsqOP.copy(rsq.sP); rsqOQ.copy(rsq.sQ); } rsqShotFit(S); rsq.shot = S; rsq.shotKey = key; rsq.ease = cut ? 0 : 1; } }
+  if (want && (!rsq.shot || (rsq.shotKey !== key && !state.touching))) { const S = m.def.shot(m); if (S) { const cut = !!rsq.shot && rsq.camU >= 1; if (cut) { rsqShotSettle(); rsqOP.copy(rsq.sP); rsqOQ.copy(rsq.sQ); } rsqShotFit(S); rsq.shot = S; rsq.deep = !!S.deep; rsq.shotKey = key; rsq.ease = cut ? 0 : 1; } }
   if (rsq.camU <= 0) { rsq.bP.copy(camera.position); rsq.bQ.copy(camera.quaternion); }
-  rsq.camU = clamp(rsq.camU + (want ? dt : -dt) / RSQ.cam.t, 0, 1);
+  rsq.camU = clamp(rsq.camU + (want ? dt : -dt) / (rsq.deep ? RSQ.cam.swing : RSQ.cam.t), 0, 1);
   // the vehicle's own camera goes on underneath, from where it was
   camera.position.copy(rsq.bP); camera.quaternion.copy(rsq.bQ);
   rsq.inCam = true; try { applyCamera(dt); } finally { rsq.inCam = false; }
   rsq.bP.copy(camera.position); rsq.bQ.copy(camera.quaternion);
   const e = smoothstep(0, 1, rsq.camU);
-  camera.position.lerpVectors(rsq.bP, rsq.sP, e); camera.quaternion.copy(rsq.bQ).slerp(rsq.sQ, e);
+  if (rsq.deep && rsq.camU < 1) rsqSwing(e); else { camera.position.lerpVectors(rsq.bP, rsq.sP, e); camera.quaternion.copy(rsq.bQ).slerp(rsq.sQ, e); }
   // (v278) from one shot to the next (the payoff's wider one): eased, never a cut
   if (rsq.ease < 1) { rsq.ease = Math.min(1, rsq.ease + dt / RSQ.cam.t); const u = smoothstep(0, 1, rsq.ease); camera.position.lerpVectors(rsqOP, rsq.sP, u); camera.quaternion.copy(rsqOQ).slerp(rsq.sQ, u); }
   camera.up.set(0, 1, 0);

@@ -84,7 +84,7 @@ function breHide() {
   if (!bre.built) return;
   for (const g of [bre.ship, bre.rope, bre.buoy, ...bre.folk]) g.visible = false;
   bre.auto = null; bre.trail.length = 0;
-  if (bre.bridge) { bre.bridge = false; const b = harbor.bridge; if (b) { b.want = 0; if (b.state === "warn") { b.state = b.open > 0.02 ? "lifting" : "shut"; b.hornT = 0; } } }   // (it comes down again by itself)
+  if (bre.bridge) breDown();
 }
 
 // ---- where things are --------------------------------------------------------------------------------------------------
@@ -236,6 +236,8 @@ function breLift(m) {
   if (b.want > 0) return;                                              // (up already)
   b.state = "warn"; b.t = BRQ.warn; b.hornT = BRQ.warn;               // the bells and the lamps first, as for the yacht (yacht.js yachtDrawbridge)
 }
+// the bridge let go: it comes down by itself, and a warning not yet over is called off (nothing else counts it down, and the cars would wait for ever)
+function breDown() { bre.bridge = false; const b = harbor.bridge; if (!b) return; b.want = 0; if (b.state === "warn") { b.state = b.open > 0.02 ? "lifting" : "shut"; b.hornT = 0; } }
 function breLifting(dt) { const b = harbor.bridge; if (!bre.bridge || !b || b.state !== "warn") return; b.t -= dt; if (b.t <= 0) { b.state = "lifting"; b.want = 1; hbBridgeHydraulics(); } }
 
 // ---- the ten steps ---------------------------------------------------------------------------------------------------------------------
@@ -331,7 +333,7 @@ function breFrame(m, dt) {
     if (live && !state.exploding) { breTow(m, dt); if (!S.lift && i >= 6 && Math.hypot(HB.cx - state.x, HB_ROAD_Z - state.z) < BRQ.liftR) breLift(m); }
   } else { if (!m.call) S.t += dt; breShipAt(m); }
   breLifting(dt);
-  if (bre.bridge && S.z > HB_ROAD_Z + BRQ.ship.len) { bre.bridge = false; harbor.bridge.want = 0; }   // through it: it comes down behind them
+  if (bre.bridge && S.z > HB_ROAD_Z + BRQ.ship.len) { breDown(); }   // through it: it comes down behind them
   const G = bre.ship; G.visible = true;
   G.position.set(S.x, W + Math.sin(t * 1.1) * 0.25, S.z); G.rotation.set(Math.sin(t * 0.9) * 0.02, S.h, Math.sin(t * 1.3) * (S.moor || S.pull > 0 ? 0.015 : 0.05));
   S.waveT = Math.max(0, S.waveT - dt);
@@ -355,8 +357,10 @@ function breShot(m) {
     return { fwd: new THREE.Vector3(...p.fwd).normalize(), pts };
   }
   // (v281) from off his bow, looking back: his boat near and big, the ship behind it, and the rocks it must not reach behind that
-  const s = breStation(m), a = bre.a, H = C.help, d1 = BRQ.pullM * (1 - m.s.pull) + H.end, q = BRQ.site;
-  for (const y of [0, 4]) { P(s.x, y, s.z); P(s.x + a.x * d1, y, s.z + a.z * d1); }
+  // (his boat where it is and where the pull ends, the ship straight behind it by then: its bow comes further out as it turns)
+  const s = breStation(m), a = bre.a, H = C.help, q = BRQ.site, B = BRQ.body;
+  const e = BRQ.rocks.r + BRQ.drift.gap + breDrift(m.s.t) + BRQ.pullM + BRQ.ship.len + BRQ.lead + H.end;
+  for (const y of [0, B[1]]) for (const k of [-B[0], B[0]]) { P(s.x + bre.r.x * k, y, s.z + bre.r.z * k); P(q.x + a.x * e + bre.r.x * k, y, q.z + a.z * e + bre.r.z * k); }
   P(m.s.x, 14, m.s.z);
   for (const k of [-1, 1]) P(q.x + bre.r.x * H.rocks * k, 10, q.z + bre.r.z * H.rocks * k);
   return { fwd: new THREE.Vector3().addScaledVector(a, -H.back).addScaledVector(bre.r, H.side).setY(-H.down).normalize(), pts, deep: true };

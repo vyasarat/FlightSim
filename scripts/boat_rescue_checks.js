@@ -13,6 +13,7 @@
 //   BR12 the ring and the hoop he must tap, as drawn: clear of every control whichever way he looks, chase and seat
 //   BR13 the drawbridge: bells before it moves, and no road car drawn in the air while it is up
 //   BR15 at the ship: his boat, the ship and the rocks all in the picture
+//   BR16 his whole boat in the safe part of the screen in every frame of the shots and on the way out of them
 //   BR14 put far away with the ship in tow: it ends quietly
 //   BR11 the drag is still his: a drag that starts on a hoop steers, joins nothing; a tap on it goes
 const { fakeTouchInstall } = require("./noisy_drive.js");
@@ -132,7 +133,7 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
       tick(); console.log(`BR12 ${at} ` + JSON.stringify(c));
       check(`BR12 (${at}) looking toward it, side on or away, in the chase and from the seat: at the call, the hoops of every leg and the bridge, the ring and the hoop as drawn are whole and clear of every control, and one moved from its place points the way`, c.every(q => q.seen > 20 && !q.bad.length), c.filter(q => !(q.seen > 20 && !q.bad.length)));
     }
-    if (want(12)) {
+    if (want(15)) {
       // the picture at the ship: the camera close by, and his boat, the ship and the rocks all in it, his boat a fair size
       const v = await page.evaluate(() => ["throw", "tie", "turn", "pull"].map(key => {
         const H = __HR, S = __lp.state, got = H.reach(key); H.step(70); if (key === "pull") { while (rsq.m.s.pull < 0.5) { rsq.m.s.pull += 1 / 156; H.step(1); } }
@@ -142,6 +143,24 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
       }));
       tick(); console.log(`BR15 ${at} ` + JSON.stringify(v));
       check(`BR15 (${at}) throw, tie, turn and pull: his boat, the ship and the rocks are all in the picture, seen from close by`, v.every(q => q.got && q.held && q.inn && q.up > 3 && q.far < 260) && v[3].px > 40, v);
+    }
+    if (want(16)) {
+      // his whole boat in the safe part of the screen (off the dash, clear of the buttons), in every frame of the shots: from
+      // the throw to the pull's end, on the way back to the chase as the tow's ring comes, and at the quay
+      const v = await page.evaluate(() => {
+        const H = __HR, S = __lp.state, V = new THREE.Vector3(), B = BRQ.body, out = {}; H.near(420); H.call(); H.to("throw");
+        const box = () => { const s = Math.sin(S.heading), c = Math.cos(S.heading), b = [1e9, -1e9, 1e9, -1e9]; let z = true; for (const f of [-B[2], B[2]]) for (const r of [-B[0], B[0]]) for (const y of [0, 2]) { V.set(S.x + s * f + c * r, S.y + y, S.z + c * f - s * r).project(camera); z = z && V.z < 1; const x = (V.x + 1) / 2 * innerWidth, q = (1 - V.y) / 2 * innerHeight; b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], q); b[3] = Math.max(b[3], q); } return z ? b : null; };
+        let px = null; H.onFrame = () => {
+          const m = rsq.m; const was = px; px = null; if (!m || S.exploding) return; const key = H.row(); if (!["throw", "tie", "turn", "pull", "tow", "loose"].includes(key) || (m.k.phase === "pay" && m.payShot)) return;
+          if (key === "loose" ? !(m.on && rsq.camU >= 1) : key === "tow" && m.way.go) return;
+          const R = rsqRect(), b = box(), o = out[key] || (out[key] = { n: 0, bad: 0, over: 0, at: null, jump: 0 }), over = b ? Math.max(R.x0 - b[0], b[1] - R.x1, R.y0 - b[2], b[3] - R.y1) : 999; o.n++;
+          if (over > 0) { o.bad++; if (over > o.over) { o.over = Math.round(over); o.at = [b && b.map(Math.round), [R.x0, R.x1, R.y0, R.y1].map(Math.round), +rsq.camU.toFixed(2), +m.s.pull.toFixed(2)]; } }
+          const c = b && [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2]; if (c && was && was.key === key) o.jump = Math.max(o.jump, Math.round(Math.hypot(c[0] - was.c[0], c[1] - was.c[1]))); px = c && { key, c };
+        };
+        H.to("tow"); H.step(120); H.to("loose"); H.step(60); H.onFrame = null; rsqEnd("left"); return out;
+      });
+      tick(); console.log(`BR16 ${at} ` + JSON.stringify(v));
+      check(`BR16 (${at}) his whole boat is in the safe part of the screen in every frame at the ship, as the tow's ring comes and at the quay, and never leaps across it`, ["throw", "tie", "turn", "pull", "tow", "loose"].every(k => v[k] && v[k].n > 20 && !v[k].bad && v[k].jump < 15), v);
     }
     if (land && want(13)) {
       // the drawbridge for the ship: bells and lamps first, and no road car ever drawn over a span that is not there
