@@ -3061,7 +3061,7 @@ const TUNE = {
 
   rescue: {
     first: 5, again: 80, callT: 26,         // s of free flying before the first call; before the next one after any ending; a call nobody answers goes quiet
-    radioT: 0.5,                             // (v286) s between askings whether the radio button has a mission to give
+    radioT: 1,                             // (v286) s between askings whether the radio button has a mission to give
     other: 8, readyT: 2, tellT: 25,          // (v286) s the mission whose turn it is may find nowhere to start before another comes; s its voice has to get ready; s the last one's lines are kept
     joinD: 160, away: 420, quiet: 110,       // m nearer the place: he has joined; m farther off than he had come: he has left; s of nothing at all: over
     lift: 0x303030, person: 2.6,                             // how tall a person is drawn (m): a little big, to be seen
