@@ -16,10 +16,12 @@ In his game: **the three rescues are never the same twice running, and a glowing
 On the mountain it is a climber, a painter with a big picture, a baker holding a wedding cake or somebody inside a tuba; on a snowy
 mountain, a tall red rock or a green hill with waterfalls; their balloon ran out of puff, a giant snowball rolled down, or the ladder
 broke; and a goat, a seagull or an umbrella comes up the rope too. The ship carries sailors, a giant cake or an enormous rubber duck,
-and has a smoky engine, an octopus hugging it or a coat of seaweed. The bus is a school bus, a band's or an ice cream bus, stuck because of a cow, some
-ducks or a fallen tree, and a pig, a frog or a goose turns up to help. Somebody different is waiting at the end each time. Every part
+and has a smoky engine, an octopus hugging it or a coat of seaweed, by the rocks, a lighthouse or
+a palm island; dolphins, a gull or a clapping seal come home with him. The bus is a school bus, a band's or an ice cream bus, stuck because of a cow, some
+ducks or a fallen tree, in the field, the pumpkin patch or by a lily pond, and a pig, a frog or a goose turns up to help. Somebody different is waiting at the end each time. Every part
 comes once before any comes back, also after the game is closed and opened. Captain Kite's robbers are dealt the same way. The steps,
-the controls and the time are as they were. The radio button is in the helicopter, the speedboat, the monster truck and with Captain
+the controls and the time are as they were. The car wash button stays away while
+a rescue is on. The radio button is in the helicopter (below the missile), the speedboat, the monster truck and with Captain
 Kite; the flares still come by themselves.
 
 ## v283 (2026-12-24): Captain Kite catches the robbers
