@@ -1169,6 +1169,9 @@ const TUNE = {
   },
 
   heli: {
+    // (v282) its modelled body (toyfinish.js): the file, the highlight's size and colour (each place's share of it is in the
+    // file), and how many of its farthest points it is stood on and dropped by
+    body: { file: "models/helicopter.glb", shininess: 70, specular: "grey", support: 64 },
     cruise: 90, approach: 1.1,     // speed eases off with the distance left to run
     hoverAgl: 26,                   // initial takeoff height for a destination tap
     landingBrakeH: 24,              // slow horizontal travel on the last metres of a descent

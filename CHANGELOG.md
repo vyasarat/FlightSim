@@ -10,6 +10,17 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v282 (2026-12-24): his helicopter looks like a real rescue helicopter
+
+In his game: **the helicopter is a proper rescue machine now: a glass nose with two windscreens, yellow sliding doors, two
+engines with exhausts, a winch over the right-hand door, wheels, a searchlight, five long blades and a tail with its own
+rotor.** It was a toy made of balls and boxes. The parent: "use Blender to give the helicopter a proper model." Its shape
+follows a real coastguard helicopter (an AW139), from photos and a measured list of parts; the colours are our own: his
+teal, white underneath, a bright yellow tail and doors, and a white heart, the same mark as the rescue pad. Nothing is
+written on it. It is the same size, flies the same, and the cameras, the winch and the door are where they were. It is
+made by a script (`scripts/models/build_helicopter.py`), like the cities, and it takes fewer draw calls than the old one.
+If its file is late or missing he gets the old toy until it lands.
+
 ## v279 (2026-12-23): he can tow a drifting ship off the rocks with the speedboat
 
 In his game: **driving the speedboat, a red flare goes up out at sea and the radio calls: a ship's engine has stopped and

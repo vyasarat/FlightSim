@@ -73,6 +73,63 @@ function toyHelicopter(g, colors) {
   blur.rotation.x=-Math.PI/2;rotor.add(blur);g.userData.rotorBlur=blur;g.userData.rotorSpeed=0;
 }
 
+// ---- (v282) THE HELICOPTER'S OWN BODY (models/helicopter.glb, made by scripts/models/build_helicopter.py) ----------------
+// toyHelicopter above is still built first, every time, and this only puts the modelled body in its place: so the page's
+// random stream moves exactly as it did, the file being late or missing costs the look and nothing else, and everything
+// that reaches for the helicopter's parts finds the same objects -- userData.rotor (eject.js folds it), rotorBlur,
+// tailRotor -- where they were. Three meshes, one material: colour is the vertices' (TUNE.palette's, with the shade of
+// its own corners), and the colour's alpha is how shiny that place is, so glass, paint and rubber share one draw.
+const heliBody={parts:null,mat:null,state:"loading"};
+function heliBodyMaterial(){
+  const B=TUNE.heli.body,m=new THREE.MeshPhongMaterial({color:0xffffff,vertexColors:true,shininess:B.shininess,specular:TUNE.palette[B.specular],flatShading:false});
+  m.onBeforeCompile=sh=>{
+    sh.fragmentShader=sh.fragmentShader.replace("#include <color_fragment>","diffuseColor.rgb *= vColor.rgb;")
+      .replace("#include <specularmap_fragment>","float specularStrength = vColor.a;");
+  };
+  return m;
+}
+// What it stands on and bumps with (ejectSupportPoints): its farthest points each way, not its box's empty corners.
+function heliBodySupport(geo){
+  const P=geo.attributes.position,out=new Map(),n=TUNE.heli.body.support;
+  for(let k=0;k<n;k++){
+    const y=1-2*k/(n-1),r=Math.sqrt(Math.max(0,1-y*y)),a=k*2.399963,dx=r*Math.cos(a),dz=r*Math.sin(a);let best=0,far=-Infinity;
+    for(let i=0;i<P.count;i++){const d=P.getX(i)*dx+P.getY(i)*y+P.getZ(i)*dz;if(d>far){far=d;best=i;}}
+    out.set(best,[P.getX(best),P.getY(best),P.getZ(best)]);
+  }
+  return [...out.values()];
+}
+function heliBodyDress(g){
+  const H=heliBody;if(!H.parts||!g||g.userData.heliBody)return;
+  const ud=g.userData,seed=vkSeed;
+  try{vkQuiet(0,()=>{
+    const geos=new Set(),mats=new Set(),blur=ud.rotorBlur;
+    const strip=parent=>{for(const m of parent.children.slice())if(m.isMesh&&m!==blur){geos.add(m.geometry);mats.add(m.material);parent.remove(m);}};
+    const put=(parent,name,cast)=>{const p=H.parts[name],m=new THREE.Mesh(p.geo,H.mat);m.name="heli_"+name;m.castShadow=cast;m.userData.toySupportPoints=p.support;parent.add(m);};
+    strip(g);strip(ud.rotor);strip(ud.tailRotor);geos.forEach(q=>q.dispose());mats.forEach(q=>q.dispose());
+    put(g,"body",true);put(ud.rotor,"rotor",true);put(ud.tailRotor,"tail",false);   // (the shell and the blades cast, as the toy's did)
+    ud.tailRotor.position.fromArray(H.parts.tail.at);
+    ud.heliBody=true;
+  });}finally{vkSeed=seed;}
+}
+// Fetched at load; parsed in one go on a stream of its own, as London's city is (city.js cityLoad).
+function heliBodyLoad(){
+  const H=heliBody,no=e=>{H.state="failed";console.warn("helicopter: could not load its body",e&&e.message);};
+  if(typeof THREE.GLTFLoader!=="function"){no();return;}
+  fetch(TUNE.heli.body.file).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.arrayBuffer();}).then(buf=>{
+    const R=Math.random;let s=0x4b1d2f37;Math.random=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};
+    const done=()=>{Math.random=R;};
+    try{new THREE.GLTFLoader().parse(buf,"",gltf=>{
+      try{
+        const parts={};for(const name of ["body","rotor","tail"]){const o=gltf.scene.getObjectByName(name);parts[name]={geo:o.geometry,at:o.position.toArray(),support:heliBodySupport(o.geometry)};}
+        H.mat=heliBodyMaterial();H.parts=parts;H.state="ready";
+        if(state.vehicleKey==="helicopter"&&vehicleModel)heliBodyDress(vehicleModel);   // he is in it already: swapped under him
+      }catch(e){no(e);}
+      done();
+    },e=>{done();no(e);});}catch(e){done();no(e);}
+  }).catch(no);
+}
+heliBodyLoad();
+
 function twFinishYard(yard) {
   const C=TUNE.palette, g=yard.g;
   // A single reusable stipple texture gives the mat a tactile surface at every angle.

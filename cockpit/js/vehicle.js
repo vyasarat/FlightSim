@@ -143,6 +143,7 @@ function buildVehicleModel(key) {
     g.traverse(m=>{if(m.isMesh)m.castShadow=!!m.userData.toyCaster;});
     toyMergeFittings(g);
     g.userData.groundOffset = -new THREE.Box3().setFromObject(g).min.y;
+    heliBodyDress(g);   // (v282) its modelled body in the toy's place, once it has landed (toyfinish.js)
   } else if (key === "rocket" || key === "heavy") {
     buildRocketStack(g, { mA, mB, glassM });
     if (key === "heavy") heavyAddSides(g);
