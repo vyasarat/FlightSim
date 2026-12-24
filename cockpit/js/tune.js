@@ -3149,7 +3149,7 @@ const TUNE = {
       // without him; how far out in front he hops, over s; how far the line lifts him out of it; its turn at each end, in the air: from so far, so high; put away further than `gone` m
       tub: { w: 3.4, l: 6.4, h: 1.9, k: 1.35, kOut: 1.55, seat: 0.55, loot: 0.52, honk: 2.6, bubble: 0.16, brake: 14, hopV: 17, hop: 10.5, out: 6.2, leap: 0.7, lift: 3.4, turn: [8, 5.2], gone: 110 },
       col: { pink: 0xe58ab0, bear: 0xb9793f, bearLight: 0xe6bd86, room: 0xf4d9a4, cream: 0xf0d8b0, skins: [0xe0a878, 0x8d5a3a, 0xe8b48c, 0xc98a5e, 0x6f4630, 0xf0c39a] },   // (the sweet things, the bear, people: not in the palette)
-      coilTop: 0.42, chuteK: 0.85, flareUp: 34,                      // the parcel stops so far (his own m) under his shoulders; his size in the chute; m over him the call's flare starts
+      coilTop: 0.42, chuteK: 1.45, chuteUp: 1.6, flareUp: 34,                      // the parcel stops so far (his own m) under his shoulders; his size in the chute, how far he sticks out of it (m); m over him the call's flare starts
       lift: { from: 75, px: 128, t: 0.45 },                          // (v285) a thing further than this (m), or behind a wall: its ring keeps so far (px) off Kite, eased over s
       chase: { near: 115, far: 180, look: 0.6 },                      // (v285) the camera looks this much of the way down to him, all of it nearer than `near` m
       legs: [[1, 0], [1.4, 0], [1.8, 0], [1.5, 24], [1.9, 38]],      // the ways on to the roof, tried in turn: slower by, and up at first (m/s)
@@ -3161,7 +3161,7 @@ const TUNE = {
       body: [1.2, 1.7, 1.2], gone: 330,
       pay: { find: 0.15, wrap: 2.3, drop: 6.2, home: 11 },
       down: [0.6, 1.95, 3.2, 2.4, 4.2],                             // s: over the chute, in it, the bars clang down, the ducks start, he sulks
-      nick: { h: 0, w: 0.62, leg: 1.5, body: 1.9, neck: 0.75, arm: 1.7, hatH: 0.75, sack: 1.05, k: 1.65, hang: 0.55, jail: 1.2, voice: 165 },
+      nick: { h: 0, w: 0.62, leg: 1.5, body: 1.9, neck: 0.75, arm: 1.7, hatH: 0.75, sack: 1.05, k: 1.65, hang: 0.55, jail: 1.05, voice: 165 },
       paul: { h: 0, w: 1.25, leg: 0.75, body: 1.75, neck: 0, arm: 1.05, hatH: 0.5, sack: 1.35, k: 1.7, hang: 0.66, jail: 1.5, voice: 92 },
       station: { x: -481, z: 4196, hw: 11, hd: 14, h: 22, win: { w: 17, y0: 7, y1: 15.5, deep: 6 }, chute: { x: 5, z: -5, r: 3.4, h: 4.2 }, perch: { x: 9, z: 5 },
         lamp: { x: -6, z: 0, r: 2.8, up: 240, wide: 2.6, color: 0x1f7bff, beam: 0.5 } },

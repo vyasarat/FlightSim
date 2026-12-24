@@ -557,9 +557,9 @@ function krHang(out, r, dt) { const H = KR.hang, sx = -Math.sin(he.psi), sz = -M
 function krDown(m, r, dt) {
   const s = kr.st, D = KR.station, Q = D.chute, S = m.s, T = KR.down, F = r.from, t = r.t, nick = r === kr.rob.nick, mx = s.x + Q.x, mz = s.z + Q.z, my = s.y + D.h + Q.h, bx = s.x + D.hw - D.win.deep + 2.4, bz = s.z + (nick ? -1 : 1) * D.win.w * 0.24, by = s.y + D.win.y0 + 0.2;
   S.barsUp = t < T[2];
-  const big = r.o.k * KR.chuteK, stuck = my + r.o.leg * big * 1.05;
+  const big = r.o.k * KR.chuteK, stuck = my + r.o.leg * big * 1.05 + KR.chuteUp;
   if (t < T[0]) { const u = t / T[0], e = u * u * (3 - 2 * u); r.x = lerp(F.x, mx, e); r.z = lerp(F.z, mz, e); r.y = lerp(F.y, stuck, e) + 4 * e * (1 - e) * 5; r.k = lerp(F.k, big, e); r.flip = e; r.h += wrapPi(-Math.PI / 2 - r.h) * e; }
-  else if (t < T[1]) { r.flip = 1; r.k = big; r.x = mx; r.z = mz; const u = clamp((t - T[1] + 0.35) / 0.35, 0, 1); r.y = stuck - 0.35 * Math.abs(Math.sin(t * 9)) - 9 * u * u; if (u > 0 && !S["slide" + m.k.i]) { S["slide" + m.k.i] = true; krSlide(); } if (u > 0.75) r.k = 0.001; }
+  else if (t < T[1]) { r.flip = 1; r.k = big; r.x = mx; r.z = mz; const u = clamp((t - T[1] + 0.35) / 0.35, 0, 1); r.y = stuck - 0.35 * Math.abs(Math.sin(t * 9)) - 14 * u * u; if (u > 0 && !S["slide" + m.k.i]) { S["slide" + m.k.i] = true; krSlide(); } if (u > 0.75) r.k = 0.001; }
   else {   // (he comes out of the ceiling of the room and bounces once)
     const u = clamp((t - T[1]) / (T[2] - T[1] - 0.15), 0, 1), b = Math.abs(Math.cos(u * Math.PI * 1.5)) * (1 - u);
     r.flip = 0; r.x = bx; r.z = bz; r.y = by + b * (D.win.y1 - D.win.y0 - 3); r.k = r.o.jail; r.h = -Math.PI / 2;
@@ -570,7 +570,7 @@ function krDown(m, r, dt) {
       while (S.duck < n && S.duck < KR.ducks.n) { S.duck++; const q = krThrow(kr.duckP, bx + 2, by + 3.4, bz + 1.6, 3, 5, krFeet(s.x + D.hw + 6, s.z) + 0.05, KR.ducks.life); q.vx = 7 + krRnd() * 7; q.vz = (krRnd() - 0.35) * 9; q.r = krRnd() * 6.28; }
       r.sackOut = S.duck < KR.ducks.n;
     }
-    if (t >= T[4]) { r.st = "jail"; r.duck = nick; if (nick) synthBlip("square", 1000, 1500, 0.07, 0.05, 0); r.y = by + 1.2 - r.o.leg * r.o.jail; r.w = 0; r.puff = 0; krGrumble(r); }
+    if (t >= T[4]) { r.st = "jail"; r.duck = nick; if (nick) synthBlip("square", 1000, 1500, 0.07, 0.05, 0); r.y = by + 0.7 - r.o.leg * r.o.jail; r.w = 0; r.puff = 0; krGrumble(r); }
   }
 }
 // (rescuekit.js rsqLate: the frame's own camera is set) the yellow line from his hand, and the big yellow arrow
