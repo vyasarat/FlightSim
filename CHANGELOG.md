@@ -10,6 +10,17 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v283 (2026-12-24): Captain Kite catches the robbers
+
+While he swings as Captain Kite, a flare goes up over a roof and the radio calls: two robbers have taken the baker's giant cake
+(or the golden trumpet, or the toy shop's teddy). A big yellow arrow shows the way. The tall thin one runs over the roofs, the
+short round one along the pavement. He points at one and Kite swings there by himself; the yellow line winds the robber up like
+a parcel, legs wiggling, a bow on top. They tire and sit down puffing, so he always gets them. He swings the parcel to the
+police station in the middle of New York (a blue lamp, a blue beam in the sky), touches once, and down the chute it goes: the
+door clangs, the robber sulks behind the bars, and rubber ducks tumble out of the first one's sack. With both inside, he sends
+the loot home and the city cheers. Nobody is hurt. Nothing starts unless he swings that way, and swinging off or the cards ends
+it. What they took and how they run is picked anew each time, never the same twice running. Runners only: the silly car is next.
+
 ## v281 (2026-12-23): the ship rescue, clearer where he pulls and at the bridge
 
 In his game: **when he pulls the ship away he now sees his boat, the ship and the rocks it must not reach in one picture,

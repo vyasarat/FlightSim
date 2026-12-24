@@ -241,13 +241,14 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
       for (let i = 0; i < 60 && L.audio.ctxState() !== "running"; i++) await new Promise(r => setTimeout(r, 50));
       H.start(); for (let i = 0; i < 100 && VO_HERO_FILES.some(f => !vo.bufs[f]); i++) { L.update(1 / 60); await new Promise(r => setTimeout(r, 50)); }
       out.ready = VO_HERO_FILES.filter(f => vo.bufs[f]).length; out.ctx = L.audio.ctxState();
+      rsq.off = true;   // (v283: no call from his robbers meanwhile: his whoops give way to the radio, and this counts the whoops)
       const n0 = vo.seq; H.run(150, t => (t % 11 < 9.5 ? [0.1, 0] : null));
       const said = vo.log.filter(e => e.n >= n0), w = said.filter(e => e.kind === "hero");
       out.n = w.length; out.ids = w.map(e => e.id); out.gaps = w.slice(1).map((e, i) => +(e.t0 - w[i].t0).toFixed(1));
       out.over = said.slice(1).some((e, i) => e.t0 < (said[i].cut === null ? said[i].t1 : said[i].cut) - 1e-6);
       for (let i = 0; i < 60 * 120 && !(vo.cur && vo.cur.kind === "hero"); i++) { L.api.setTouch(0, 0); L.update(1 / 60); }
       out.speaking = !!vo.cur; const e = vo.cur && vo.cur.e; H.menu(); L.update(1 / 60); out.cut = e && e.why;
-      L.api.clearStick(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0); L.api.skipScreens(); const n1 = vo.seq; for (let i = 0; i < 600; i++) L.update(1 / 60); out.after = vo.log.filter(x => x.n >= n1 && x.kind === "hero").length;
+      L.api.clearStick(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0); L.api.skipScreens(); const n1 = vo.seq; for (let i = 0; i < 600; i++) L.update(1 / 60); out.after = vo.log.filter(x => x.n >= n1 && x.kind === "hero").length; rsq.off = false;
       return out;
     });
     check("hero K12: his own boy's whoops -- now and then over two and a half minutes' swinging, never the same twice running, never two voices at once; the menu cuts one at once, and the plane hears none",

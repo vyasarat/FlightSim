@@ -6247,6 +6247,7 @@ const harnessMain = async () => {
     ["./sledride_checks", { newPage, check }],
     // v145: the wrecking-ball crane -- portrait, a whole go in each camera view, the drag that turns it
     ["./crane_checks", { newPage, check }],
+    ["./kite_robbers_checks", { newPage, check, beat }],   // v283: Captain Kite's robbers -- the call, the nine steps by a held finger, no skill, hands off, every way out, the parts (KR1-KR8)
     ["./hero_checks", { newPage, check, beat }],   // v276: Captain Kite, the swinging hero -- held, scribbled and let go; never a bang, never in a building, always seen (K1-K11)
     ["./cybertruck_checks", { newPage, check }],   // v146: the Cybertruck, a second body on the car
     ["./corvette_checks", { newPage, check }],     // v159: the Corvette, a third, and its rocket booster

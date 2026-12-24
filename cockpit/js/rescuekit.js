@@ -35,6 +35,8 @@
 // its own way on to a spot (a truck backs up); clear(m, p) -> may it glide there from here (else it is sent there first: go finds the way
 // round); body -> [half width, height, half length] of its vehicle: a ring moved from its thing keeps off that; ground: true, it never flies.
 // lost(m) (optional) -> he was put far from what is on his line: it ends.
+// pointing (optional, v283): his finger always steers him; the kit owns a touch only on the spot (hero.js reads krAim). late(m): drawn on the frame's own camera.
+// m.shotN: another number is another shot, eased to.
 // dim (optional): `el` names of its vehicle's own buttons that step back during a pull.
 // HARNESS DOORS (nothing under cockpit/ calls them): rsq.off (no calls), rsqForce(key).
 // No Math.random anywhere here or in a def's build: the page's stream is shared (vkQuiet for the meshes).
@@ -193,6 +195,7 @@ function rsqTargets(m) { const k = m.k, r = k.rows[k.i]; return k.phase === "do"
 function rsqTouchBegin(x, y) {   // input.js takeStick: a finger just landed
   rsq.own = false; rsq.hit = -1; rsq.touch = null;
   const m = rsq.m; if (!m || state.exploding || menuOpen() || m.k.fin) return;
+  if (m.def.pointing && !m.on) return;
   camera.updateMatrixWorld();
   rsq.hit = mkNearest(rsqTargets(m), x, y);
   rsq.own = rsq.hit >= 0 || m.on || (!!m.payShot && m.k.payT < RSQ.payHold);
@@ -465,7 +468,7 @@ function rsqCamera(dt) {
   if (state.exploding) rsq.camU = 0;
   if (!want) rsqShotSettle();
   if (!want && rsq.camU <= 0) return false;
-  const key = innerWidth + "x" + innerHeight + (m && m.payShot ? "p" : "");
+  const key = innerWidth + "x" + innerHeight + (m && m.payShot ? "p" : "") + (m && m.shotN || "");
   if (want && (!rsq.shot || (rsq.shotKey !== key && !state.touching))) { const S = m.def.shot(m); if (S) { const cut = !!rsq.shot && rsq.camU >= 1; if (cut) { rsqShotSettle(); rsqOP.copy(rsq.sP); rsqOQ.copy(rsq.sQ); } rsqShotFit(S); rsq.shot = S; rsq.deep = !!S.deep; rsq.shotKey = key; rsq.ease = cut ? 0 : 1; } }
   if (rsq.camU <= 0) { rsq.bP.copy(camera.position); rsq.bQ.copy(camera.quaternion); }
   rsq.camU = clamp(rsq.camU + (want ? dt : -dt) / (rsq.deep ? RSQ.cam.swing : RSQ.cam.t), 0, 1);
@@ -538,7 +541,7 @@ function rsqDim(ids) { const key = ids ? ids.join() : ""; if (key === rsq.dim) r
 // (flight.js framePicture's end: the frame's camera is set, and the birds are placed) the kit's overlay, and the seat's frame put away for the shot
 function rsqLate() {
   const m = rsq.m, on = !!m && !m.bang && !state.exploding && !menuOpen();
-  if (on) { m.kitWait = m.on && rsq.camU < 1; mkDraw(m, m.k, state.gameT); rsq.drawn = true; rsqLead(m); }
+  if (on) { m.kitWait = m.on && rsq.camU < 1; mkDraw(m, m.k, state.gameT); rsq.drawn = true; rsqLead(m); if (m.def.late) m.def.late(m); }
   else if (rsq.drawn) { mkHide(); rsq.drawn = false; rsqLeadHide(); }
   rsqDim(on && m.on && m.k.phase === "do" && m.k.rows[m.k.i].gesture === "drag" ? m.def.dim : null);
   if (rsqShotOn()) birdMesh.visible = false;   // (a bird close by the shot is a black shard over the picture)

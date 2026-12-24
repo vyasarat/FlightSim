@@ -132,6 +132,8 @@ const MODES = [
   { id: "sled",        kind: "sled",       card: "sled",        say: "the rocket sled mid-count" },
   { id: "crane",       kind: "crane",      card: "crane",       say: "the crane mid-count" },
   { id: "hero",        kind: "hero",       card: "hero",        say: "Captain Kite mid-swing over New York, his line out (v276)" },
+  { id: "heroRobbersRun",  kind: "hero",  card: "hero",      say: "Captain Kite after a robber over the roofs, the yellow arrow up (v283)" },
+  { id: "heroRobbersTake", kind: "hero",  card: "hero",      say: "Captain Kite swinging the parcel to the police station (v283)" },
   { id: "boat",        kind: "boat",       card: "speedboat",   say: "the speedboat under way (its hull up)" },
   { id: "boatSeat",    kind: "boat",       card: "speedboat",   say: "the speedboat under way, from the helm", exits: SEAT_EXITS },
   { id: "boatRescueCall", kind: "boat",    card: "speedboat",   say: "the speedboat, a ship's flare up off the rocks (v279)" },
@@ -186,7 +188,7 @@ const MODES = [
 const OWN_TONE = {
   plane: "tone:dive", planeDemo: "tone:demo", heli: "engine:heli", heliRescueCall: "engine:heli", heliRescueLine: "engine:heli", planeTitan: "engine:prop", heliTitan: "engine:heli", planeTitanAttack: "engine:prop", heliTitanAttack: "engine:heli", car: "tone:carTyre", carSeat: "tone:carTyre",
   cybertruck: "tone:carTyre", corvette: "tone:cvRoar", police: "tone:policeSiren", track: "tone:trkRattle", race: "tone:raceCrowd",
-  monster: "engine:car", truckRescueCall: "engine:car", truckRescuePull: "engine:car", truckRescueTow: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", hero: "reentry", boat: "tone:boatHull", boatSeat: "tone:boatHull", boatRescueCall: "engine:boat",
+  monster: "engine:car", truckRescueCall: "engine:car", truckRescuePull: "engine:car", truckRescueTow: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", hero: "reentry", heroRobbersRun: "reentry", heroRobbersTake: "reentry", boat: "tone:boatHull", boatSeat: "tone:boatHull", boatRescueCall: "engine:boat",
   yacht: "tone:yachtHull", yachtSeat: "tone:yachtHull", rocket: "rocket", rover: "tone:rover", drone: "tone:rover", astro: "tone:fans",
   dad: "engine:jet", shuttlePad: "rocket", shuttleClimb: "rocket",
   shuttleBurn: "rocket", shuttleReentry: "reentry", shuttleGlide: "reentry", shuttleRoll: "reentry",
@@ -343,7 +345,7 @@ const NA_PIN = {
     "astro/bang", "astro/eject", "astro/globe", "astro/own", "astro/race", "boat/globe", "boat/own", "boat/race", "boatRescueCall/globe", "boatRescueCall/own", "boatRescueCall/race", "boatRescueLine/own", "boatRescueLine/race", "boatRescueTow/own", "boatRescueTow/race",
     "car/globe", "car/own", "corvette/globe", "corvette/own", "crane/bang", "crane/eject", "crane/globe", "crane/own",
     "crane/race", "cybertruck/globe", "cybertruck/own", "dad/bang", "dad/eject", "dad/globe", "dad/picker", "dad/race",
-    "drone/bang", "drone/globe", "drone/own", "drone/race", "hero/bang", "hero/eject", "hero/globe", "hero/own", "hero/race", "heli/globe", "heli/own", "heli/race", "heliRescueCall/globe", "heliRescueCall/own", "heliRescueCall/race", "heliRescueLine/globe", "heliRescueLine/own", "heliRescueLine/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
+    "drone/bang", "drone/globe", "drone/own", "drone/race", "hero/bang", "hero/eject", "hero/globe", "hero/own", "hero/race", "heroRobbersRun/bang", "heroRobbersRun/eject", "heroRobbersRun/globe", "heroRobbersRun/own", "heroRobbersRun/race", "heroRobbersTake/bang", "heroRobbersTake/eject", "heroRobbersTake/globe", "heroRobbersTake/own", "heroRobbersTake/race", "heli/globe", "heli/own", "heli/race", "heliRescueCall/globe", "heliRescueCall/own", "heliRescueCall/race", "heliRescueLine/globe", "heliRescueLine/own", "heliRescueLine/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
     "monster/bang", "monster/globe", "monster/own", "truckRescueCall/bang", "truckRescueCall/globe", "truckRescueCall/own", "truckRescuePull/bang", "truckRescuePull/globe", "truckRescuePull/own", "truckRescueTow/bang", "truckRescueTow/globe", "truckRescueTow/own", "plane/globe", "plane/own", "plane/race", "planeDemo/globe", "planeDemo/own",
     "planeDemo/race", "planeParked/bang", "planeParked/own", "planeParked/race", "planeTitan/globe", "planeTitan/own", "planeTitan/race", "planeTitanAttack/globe", "planeTitanAttack/own", "planeTitanAttack/race", "police/own", "race/bang", "race/eject", "race/globe",
     "race/race", "rocket/globe", "rocket/own", "rocket/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
@@ -375,7 +377,7 @@ const NA_PIN = {
     "sled/bang", "sled/eject", "sled/globe", "sled/own", "sled/race", "track/globe", "track/own", "track/race",
     "yacht/globe", "yacht/own", "yacht/race"],
   landscape: [
-    "astro/eject", "crane/eject", "dad/eject", "dad/picker", "hero/eject", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
+    "astro/eject", "crane/eject", "dad/eject", "dad/picker", "hero/eject", "heroRobbersRun/eject", "heroRobbersTake/eject", "race/eject", "shuttleClimb/eject", "shuttleOrbit/eject", "shuttlePad/eject", "sled/eject",
     "shuttleBurn/eject", "shuttleGlide/eject", "shuttleReentry/eject", "shuttleRoll/eject", "shuttleSat01Doors/eject", "shuttleSat02Choose/eject", "shuttleSat03Reach/eject", "shuttleSat04Capture/eject", "shuttleSat05Lift/eject", "shuttleSat06Antennas/eject", "shuttleSat07Wings/eject", "shuttleSat08Release/eject", "shuttleSat09Back/eject", "shuttleSat10Count/eject", "shuttleSatLit/eject", "shuttleDockAim/eject", "shuttleDockJoin/eject", "shuttleDockLit/eject", "shuttleDockMod/eject", "shuttleTelWalk/eject", "shuttleTelPic/eject", "shuttleResPlug/eject", "shuttleResFire/eject", "shuttleJetTool/eject", "shuttleJetSun/eject"],
 };
 
@@ -683,6 +685,13 @@ async function install(cfg) {
         if (k !== "monster" && (bzr.bus.g.visible || bzr.puffMesh.visible || bzr.sites.some(q => q.ground.visible || q.shelter.visible))) b("rescue mud left", "the stuck bus or its mud drawn in the " + state.vehicleKey);
       }
     }
+    // (v283) Captain Kite's robbers: them, the loot, the line, the arrow with none on; his town's station out of the hero
+    if (typeof kr !== "undefined" && kr.built) {
+      const on = k === "hero" && !menuOpen() && !dadActive(), left = [["Nick", kr.rob.nick.g], ["Paul", kr.rob.paul.g], ["line", kr.line], ["star", kr.st.star], ["arrow", kr.arrow], ["ducks", kr.ducks], ["confetti", kr.conf]].concat(kr.st.loot.map((g, i) => ["loot " + i, g]), kr.st.crowd.map((g, i) => ["person " + i, g])).filter(q => q[1].visible).map(q => q[0]);
+      if (left.length && !(on && (rsq.m || rsq.after))) b("robbers left drawn", "the robbers' things drawn with none on: " + left.join(", "));
+      if ((kr.auto || kr.aimed || kr.slow !== 1) && !(on && rsq.m)) b("robbers left on", "Kite still steered or slowed for a mission that is over");
+      if (!on && (kr.st.body.visible || kr.st.beam.visible)) b("robbers' station left", "the police station drawn in the " + state.vehicleKey);
+    }
     // (v279) the ship's rescue, the same: the ship, line, float and people with none on, the bridge left up, the rocks out of the boat
     if (typeof bre !== "undefined" && bre.built) {
       const V = [["ship", bre.ship], ["line", bre.rope], ["float", bre.buoy]].concat(bre.folk.map((g, i) => ["person " + i, g])), left = V.filter(q => q[1].visible).map(q => q[0]), on = k === "boat" && !menuOpen() && !dadActive() && !eject.active;
@@ -872,6 +881,12 @@ async function install(cfg) {
       step(40);   // into the count: its rumble rises from zero (crane.js:271, x (1 - t/count))
     },
     hero() { L.api.setVehicle("hero"); L.api.spawnAt(0, 0); closeScreens(); step(10); finger(60 * 5); },
+    // (v283) his robbers: at the chase, and with the parcel on the line, a held finger straight on
+    heroRobbersAt(n) {
+      SETUP.hero(); rsqForce("robbers"); const m = rsq.m; if (!m) return;
+      rsqJoin(m); mkStageTo(m, m.k, n); if (n > 2) { const r = krWho(m); r.st = "wound"; r.t = 0; r.w = 0; m.s.wx = 0; } finger(60 * (n > 2 ? 4 : 2));
+    },
+    heroRobbersRun() { SETUP.heroRobbersAt(2); }, heroRobbersTake() { SETUP.heroRobbersAt(3); },
     boat() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
     // (v279) the ship's rescue: calling; at its sixth step, the line on and the ship half off; and in tow at the open bridge
     boatRescueCall() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); st.x = BRQ.site.x + bre.a.x * 420; st.z = BRQ.site.z + bre.a.z * 420; step(10); finger(60 * 4); rsqForce("ship"); finger(20); },
@@ -1030,6 +1045,8 @@ async function install(cfg) {
     truckRescueCall: () => !!rsq.m && rsq.m.key === "bus" && rsq.m.call && bzr.bus.g.visible,
     truckRescuePull: () => !!rsq.m && rsq.m.on && rsq.m.k.rows[rsq.m.k.i].key === "pull" && rsq.m.s.n === 1 && bzr.kit.rope.visible && rsqShotOn(),
     truckRescueTow: () => !!rsq.m && rsq.m.k.rows[rsq.m.k.i].key === "tow" && bzr.bus.st === "tow" && !!bzr.auto && st.speed > 1,
+    heroRobbersRun: () => !!rsq.m && rsq.m.key === "robbers" && rsq.m.k.rows[rsq.m.k.i].key === "wrap1" && kr.rob.nick.g.visible && st.speed > 5,
+    heroRobbersTake: () => !!rsq.m && rsq.m.key === "robbers" && rsq.m.k.rows[rsq.m.k.i].key === "take1" && kr.line.visible && st.speed > 5,
     hero: () => vehKind() === "hero" && he.mode !== "stand" && st.speed > 5,
     sled: () => sled.phase === "count" && numUp(), crane: () => cr.phase === "count" && numUp(),
     boatRescueCall: () => !!rsq.m && rsq.m.key === "ship" && rsq.m.call && bre.ship.visible,
