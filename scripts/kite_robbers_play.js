@@ -22,7 +22,7 @@ function kiteRobbersInstall() {
   H.whole = (r) => {
     camera.updateMatrixWorld(true); const h = 2 * r.mid * r.o.k * (r.st === "sit" ? 0.8 : 1), w = 0.28 * h, c = camera.position, e = camera.matrixWorld.elements, v = new THREE.Vector3(), y0 = r.st === "sit" ? r.y - r.o.leg * r.o.k * 0.4 : r.in ? kr.tub.g.position.y : r.y; let on = true, free = 0;
     for (const [a, b] of [[0, 0.06], [0, 0.5], [0, 0.97], [-1, 0.45], [1, 0.45]]) { const x = r.x + e[0] * a * w, y = Math.max(r.y + 0.1, y0) + h * b, z = r.z + e[2] * a * w; v.set(x, y, z).project(camera); if (!(v.z < 1 && Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98)) on = false; if (heClearTo(c.x, c.y, c.z, x, y, z, 0.05) > 0.985) free++; }
-    return on && free >= 4;
+    H.why = !on ? "off" : free < 4 ? "hidden" : ""; return !H.why;
   };
   H.lift = () => { if (H.held) H.up(); H.held = false; };
   H.run = (max, until) => { const t0 = S.gameT; while (rsq.m && S.gameT - t0 < (max || 240) && !(until && until(rsq.m))) H.point(); if (!rsq.m) H.lift(); return +(S.gameT - t0).toFixed(1); };

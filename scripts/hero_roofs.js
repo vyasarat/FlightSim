@@ -33,7 +33,7 @@ function heroRoofsInstall() {
       const s = i / 60, a = T.at(t), d = Math.hypot(t.x - he.x, t.z - he.z);
       let gx = a.x, gy = a.y; if (a.z >= 1) { gx = -gx; gy = -gy; } if (a.z >= 1 || Math.abs(gx) > 0.85 || Math.abs(gy) > 0.85) { const k = 0.85 / Math.max(Math.abs(gx), Math.abs(gy), 1e-3); gx *= k; gy *= k; }
       if (wait > 0) { wait -= 1 / 60; f = null; }
-      else if (!f && way === "tap" && r.touches && he.mode !== "stand") f = null;
+      else if (!f && way === "tap" && r.touches && he.mode !== "stand" && !(s - lastTouch > 1 && a.z < 1 && Math.abs(a.x) < 0.85 && Math.abs(a.y) < 0.85 && he.goal && !he.goal.done && !T.on(he.goal.x, he.goal.y, he.goal.z, t))) f = null;
       else if (!f) { f = { x: gx, y: gy }; dx = dy = 0; r.touches++; hold = 0; lastTouch = s; }
       if (f) { hold += 1 / 60;
         if (way === "follow") { const k = Math.min(1, 1 / 60 / 0.35); f.x += (gx - f.x) * k; f.y += (gy - f.y) * k; }
@@ -41,7 +41,7 @@ function heroRoofsInstall() {
         const wx = 11 * Math.sin(s * 10.7 + ph) + 5 * Math.sin(s * 19 + ph * 2) + dx, wy = 10 * Math.sin(s * 9.1 + ph * 3) + 5 * Math.sin(s * 22 + ph) + dy;
         if (f) state.touching = true; state.touchIsPoint = true; state.touchNX = Math.max(-0.99, Math.min(0.99, f.x + wx / W)); state.touchNY = Math.max(-0.99, Math.min(0.99, f.y + wy / H));
         if (way === "follow" && d < 42 && he.y > t.y - 6) { wait = 999; }
-        if (way === "tap" && hold > 0.18) wait = 999;
+        if (way === "tap" && hold > 0.18) { f = null; wait = 0.3; }
         // (new steering: he sees the ring on another roof than the one he means, lifts and touches again)
         if (way !== "tap" && hold > 0.7 && he.goal && !he.goal.done && typeof hePick === "function" && he.goal.p) { const g = T.at(he.goal), gx2 = g.x, gy2 = g.y, b = T.at(t); if (b.z < 1 && Math.abs(b.x) < 0.9 && Math.abs(b.y) < 0.9 && !T.on(he.goal.x, he.goal.y, he.goal.z, t) && Math.hypot((gx2 - b.x) * W, (gy2 - b.y) * H) > 40) { f = null; wait = 0.3; } }
       } else { state.touching = false; state.touchIsPoint = false; }

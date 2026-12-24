@@ -1020,16 +1020,17 @@ function hePoseModel(m, dt) {
   }
   heV[2].set(0, -0.39, 0).applyMatrix4(J.eR.matrixWorld);   // the palm of his hand
   heM4.copy(m.matrixWorld).invert();
-  for (const o of [B.line, B.edge, B.star, B.pad, B.scarf, B.streaks, B.ring]) { o.matrixAutoUpdate = false; o.matrix.copy(heM4); }
+  for (const o of [B.line, B.edge, B.star, B.pad, B.scarf, B.streaks]) { o.matrixAutoUpdate = false; o.matrix.copy(heM4); }
   heDrawLine(dt, B, heV[2]);
   heDrawScarf(dt, B, heV[3].set(0, 0.68, 0.17).applyMatrix4(u.g.matrixWorld));
   heDrawAir(dt, B);
+  heRingFrame(dt);
   m.updateMatrixWorld(true);
 }
 // THE RING (the parent: "a bright ring sits on the exact spot he's heading for, all the time the finger is down"; and on the roof he is
 // coming down on when it is not). On the roof itself; while that is over the top of the picture, on the wall under it, as high as
 // can be seen, so it is always where he touched and then goes up with him. Off the glass (behind a corner): at its edge.
-// Called once the frame's camera is set (heCamera), so it never lags behind the picture.
+// Called when he is posed (hePoseModel), after the frame's camera is set, so it never lags behind the picture.
 const heRg = new THREE.Vector3();
 function heRingAt(G) {   // -> heRg, in the world; true if he can see the place itself
   const N = HE.ring, y1 = G.y - HE.height / 2 + 0.4, see = (x, y, z) => { heV[6].set(x, y, z).project(camera); return heV[6].z < 1 && Math.abs(heV[6].x) < N.in && Math.abs(heV[6].y) < N.in; };
@@ -1050,7 +1051,7 @@ function heRingFrame(dt) {
   const r = N.px * near * (1 + N.beat * Math.sin(state.gameT * N.rate)) * (1 + 0.7 * Math.sin(u * Math.PI) * (1 - u)) * 2 * d * Math.tan(camera.fov * DEG / 2) / innerHeight;
   if (!B.m4) B.m4 = new THREE.Matrix4();
   B.ring.matrix.copy(vehicleModel.matrixWorld).invert().multiply(B.m4.compose(heRg, camera.quaternion, heV[7].setScalar(r)));
-  B.ring.matrixWorldNeedsUpdate = true;
+  B.ring.matrixAutoUpdate = false; B.ring.matrixWorldNeedsUpdate = true;
 }
 function heDrawLine(dt, B, h) {
   const N = HE.line, l = he.line;
@@ -1159,7 +1160,8 @@ function heCamera(dt) {
     if (he.camGoal !== T && !A) { he.camGoal = T; c.side = wrapPi(b - c.yaw) > 0 ? -1 : 1; }
     to = dT < lerp(C.near, KR.chase.min, ch) ? c.yaw : he.psi + clamp(wrapPi(b + (c.side || 1) * lerp(off, KR.chase.aside * DEG * Math.min(1, camera.aspect), ch) - he.psi), -lerp(C.aside, 180, ch) * DEG, lerp(C.aside, 180, ch) * DEG);
     tilt = clamp(e * C.tilt, -C.tiltMax * DEG, C.tiltMax * DEG) * smoothstep(C.near * 0.5, C.near * 2, dT);
-    if (ch > 0.01) { tilt *= 1 - ch; const q = krMid(krWho(rsq.m), heV[6]); down = Math.max(0, Math.atan2(he.y + 0.6 - q.y, Math.max(3, dT)) + KR.chase.over * DEG - Math.atan2(c.up + Cu, Cb)) * ch; }
+    if (ch > 0.01 && A) { tilt *= 1 - ch;   // (A: a mission is on, so there is a robber)
+       const q = krMid(krWho(rsq.m), heV[6]); down = Math.max(0, Math.atan2(he.y + 0.6 - q.y, Math.max(3, dT)) + KR.chase.over * DEG - Math.atan2(c.up + Cu, Cb)) * ch; }
   } else if (he.mode !== "stand") to = he.psi;
   c.down = (c.down || 0) + (Math.min(down, KR.chase.steep * DEG) - (c.down || 0)) * e1(KR.chase.rate);
   c.tilt = (c.tilt || 0) + (tilt - (c.tilt || 0)) * e1(C.tiltRate);
@@ -1212,5 +1214,4 @@ function heCamera(dt) {
   camera.lookAt(lookV);
   c.lean += (clamp(-he.turn / DEG * C.lean, -C.leanMax, C.leanMax) - c.lean) * e1(C.leanRate);
   camera.rotateZ(c.lean * DEG * -1);
-  heRingFrame(dt);
 }
