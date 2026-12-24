@@ -964,6 +964,7 @@ function heCamera(dt) {
   c.gx += (ax + rx * cut - c.gx) * e1(C.catchRate); c.gz += (az + rz * cut - c.gz) * e1(C.catchRate);
   c.gy += ((on ? Math.max(C.lookUp, (l.y - he.y) / dl * C.catch) : C.lookUp) - c.gy) * e1(C.catchRate);
   lookV.set(he.x + c.lx * C.lead + c.gx, he.y + c.gy + c.ly * C.leadUp, he.z + c.lz * C.lead + c.gz);
+  krLookAt(lookV, c, look !== null, dt);   // (v283: down a little to the robber while the line winds him up; nothing with no mission)
   // (looking ahead of him never takes him off the picture: no further than lookMax degrees off him, however near the camera is)
   const toHim = heV[1].set(he.x, he.y + 0.6, he.z).sub(camera.position).normalize(), ahead = heV[2].copy(lookV).sub(camera.position).normalize();
   const offHim = Math.acos(clamp(toHim.dot(ahead), -1, 1)), most = C.lookMax * DEG;

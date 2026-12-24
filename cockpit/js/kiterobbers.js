@@ -52,6 +52,13 @@ function krLook() {
   const r = krWho(rsq.m), y = Math.atan2(he.x - r.x, he.z - r.z), a = KR.wind.aside * Math.min(1, camera.aspect);
   return y + (wrapPi((he.cam ? he.cam.yaw : he.psi) - y) < 0 ? -a : a);
 }
+// and it looks part of the way to him meanwhile (real time: only Kite's own is slowed), and back again after
+function krLookAt(out, c, on, dt) {
+  const w = c.wd || 0; if (!on && w < 0.002) { c.wd = 0; return; }
+  c.wd = w + ((on ? KR.wind.look : 0) - w) * (1 - Math.exp(-KR.wind.yaw * dt / kr.slow));
+  if (on) { const r = krWho(rsq.m), q = krMid(r, krV); c.wx = q.x; c.wy = q.y; c.wz = q.z; }
+  out.x += (c.wx - out.x) * c.wd; out.y += (c.wy - out.y) * c.wd; out.z += (c.wz - out.z) * c.wd;
+}
 // the camera stands this much further back (m) and up with a parcel under him
 function krBack() { return kr.back ? smoothstep(0, 1, kr.back) : 0; }
 

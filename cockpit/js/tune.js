@@ -3147,7 +3147,7 @@ const TUNE = {
       over: 5, touch: 74, touchBig: 82, aimPx: 165, joinT: 0.35,     // m over his middle Kite makes for; the ring; a finger this near it (px) is on it; s on it joins
       anyT: 4, anyR: 260,                                            // sat this long (s) and Kite within so far (m): any finger goes to him
       land: 62, landT: 3.5, keepT: 1.1,                              // m from the station he goes on to its roof; s of a finger kept down that counts as a touch
-      wind: { out: 0.22, t: 1.25, slow: 0.22, up: 0.75, arc: 5, aside: 0.27, yaw: 3 },    // s: the line out, wound; how slow time goes for Kite meanwhile; the parcel up to him
+      wind: { out: 0.22, t: 1.25, slow: 0.22, up: 0.75, arc: 5, aside: 0.5, yaw: 3, look: 0.4 },    // s: the line out, wound; how slow time goes for Kite meanwhile; the parcel up to him
       hang: { fwd: 1.6, side: 1.0, down: 1.1 }, back: 5.5, backUp: 1.6, backT: 0.9,   // the parcel under him; the camera further back and up for it (m), eased over s
       body: [1.2, 1.7, 1.2], gone: 330,
       pay: { find: 0.15, wrap: 2.3, drop: 5.4, home: 10 },
