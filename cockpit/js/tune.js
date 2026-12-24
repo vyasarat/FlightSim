@@ -3076,8 +3076,8 @@ const TUNE = {
     boat: {
       site: { x: 1830, z: -7560, away: [-1, 0.25], where: "rocks" },                 // the rocks' middle; the way out to open water
       sites: [{ x: 1080, z: -7640, away: [0.7, 0.7], where: "light" }, { x: 600, z: -7340, away: [1, 0], where: "palm" }],   // (v286) the lighthouse and the palm island, surveyed clear of the cruise ship's lane
-      // (v286) the parts: the smoke [s between puffs, size, rise, life]; the octopus on the ship's side and the seal on its bow [x, y, z, size, turn]; the dolphins [turns a s, m ahead, m aside, m up, size]; the gull on the line [how far along, m over it, size]
-      parts: { smoke: [0.16, 3.2, 7, 1.9], octopus: [4.6, 3.2, -3, 1.25], seal: [0, 3.9, -8.6, 1.5, 0.6], dolphin: [0.55, 6, 7.5, 3.2, 1.5], gull: [0.45, 0.2, 1.9], dogs: [4, 1.25], comeT: 1.1 },
+      // (v286) the parts: the smoke [s between puffs, size, rise, life]; the octopus on the ship's side and the seal on its bow [x, y, z, size, turn]; the dolphins [turns a s, m ahead, m aside, m up, size]; while they tow it is on his own boat's bow [m ahead, m up, size, turn off facing him]; where they wait on the quay [m along it, m between them, size]; the gull on the line [how far along, m over it, size]
+      parts: { smoke: [0.16, 3.2, 7, 1.9], octopus: [4.6, 3.2, -3, 1.25], seal: [0, 3.9, -8.6, 1.5, 0.6], sealOn: [3.4, 1.3, 2.0, 0.35], quay: [-30, 5, 1.8], dolphin: [0.55, 6, 7.5, 3.2, 1.5], gull: [0.24, 0.2, 1.5], dogs: [5, 1.9], comeT: 1.1 },
       rocks: { r: 27, list: [[0, 0, 13, 15], [14, 9, 9, 9], [-13, 8, 8, 8], [5, -15, 10, 11], [-11, -12, 7, 6], [19, -7, 6, 5]] },   // [x, z, r, h] m
       ship: { len: 34, beam: 9, turn: 55 },                          // m, and how far (deg) it lies off the way out
       drift: { m: 16, t: 22, gap: 11 },                              // it drifts `m` in, slower and slower (e-fold t s), and lies still `gap` m off the rocks
@@ -3109,7 +3109,7 @@ const TUNE = {
       peaks: { snow: {}, red: { r: 120, h: 104, pow: 0.62, ridge: 0.08 }, green: { r: 165, h: 92, pow: 1.05, ridge: 0.05, falls: [0.6, 2.7, 4.8], fallW: 3, fallUp: 0.9 } },
       // the parts on the top: what went wrong [m to the right of the hover, m ahead, its size, m up, its turn]; the surprise's sizes, s the gull takes to come, the goat's place [m ahead, m up on the line; at home m to the right of them, m nearer], the umbrella's, the gust's swing (m)
       wrong: { balloon: [-5.6, 1.5, 1.0, -0.4, 0.4], snowball: [-5.4, 2, 1.0, -0.4, 0], ladder: [-4.4, 1.5, 0.95, 0, 0] },
-      mate: { k: { goat: 1.15, gull: 1.35, gust: 1.0 }, inT: 1.4, goat: [1.9, -0.3, -2.5, 0.6], gust: [0.75, 1.5], sway: 0.7 },
+      mate: { k: { goat: 1.15, gull: 1.35, gust: 1.0 }, line: 1.45, inT: 1.4, goat: [1.9, -0.3, -2.5, 0.6], gust: [0.75, 1.5], sway: 0.7 },
       balls: { k: 1, up: 1.6, top: 70 }, dogs: [8.5, 3.2, 1.05],   // the balloons' rise; the dogs: m out from the pad's middle, their ring, their size
       peak: { r: 170, h: 112, flat: 9, pow: 1.3, ridge: 0.16, skirt: 16, rings: 11, seg: 40, snow: 0.55 },
       draw: 2300, toys: 380, call: [300, 1500], ahead: 28, aheadT: 10,   // m it is drawn from; m a call may come from; degrees off his nose, for so many s

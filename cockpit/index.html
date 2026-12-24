@@ -290,6 +290,7 @@
   .roundBtn.rsqDim { opacity: .38; }
   /* (v286) the radio: one mission, now. In the wash button's place, which is up only at the car wash (buttons.js) */
   #radioBtn { left: calc(var(--edge) + env(safe-area-inset-left)); bottom: calc(var(--stack-bottom) + var(--btn) + 12px + env(safe-area-inset-bottom)); z-index: 10; border-color: #ffd23e; }
+  #radioBtn.lowSlot { bottom: calc(var(--stack-bottom) + env(safe-area-inset-bottom)); }
   #radioBtn.hidden { display: none; }
   #radioBtn::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; box-shadow: 0 0 22px 8px #ffd23ecc; pointer-events: none; animation: radioGlow 1.5s ease-in-out infinite; }
   @keyframes radioGlow { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }

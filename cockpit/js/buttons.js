@@ -72,7 +72,8 @@ const BUTTONS = {
   catBtn:     { slot: "highLeft", when: () => typeof carrierCanLaunch === "function" && carrierCanLaunch() },
   washBtn:    { slot: "highLeft", when: () => twWashCan() && twWashNear() && !btnWash() },
 
-  radioBtn:   { slot: "highLeft", when: () => typeof rsqRadioShows === "function" && rsqRadioShows() && !(twWashCan() && twWashNear()) && !btnWash() },   // (v286) a mission, now (rescuekit.js)
+  // (v286) a mission, now (rescuekit.js). In the helicopter the missile is always above it: there it is in the low slot, and the bucket and the magnet come first.
+  radioBtn:   { slot: () => state.vp.heli ? "lowLeft" : "highLeft", when: () => typeof rsqRadioShows === "function" && rsqRadioShows() && !(twWashCan() && twWashNear()) && !btnWash() && !(state.vp.heli && (btnBucketShows() || (typeof toyWorld !== "undefined" && !!toyWorld.held))) },
 
   stageBtn:   { slot: "highLeft", when: () => btnRocket() && rocketCanDrop() },
   satBtn:     { slot: "highLeft", when: () => btnRocket() && rocketCanDeploySat() },

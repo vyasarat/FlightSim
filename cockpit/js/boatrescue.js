@@ -363,11 +363,11 @@ function breFrame(m, dt) {
   breScene(m, i, live, happy, dt);
   bre.band.forEach((g, j) => {
     g.visible = i >= 7 && m.parts.end === "band"; if (!g.visible) return;
-    const Q = BRQ.quay; g.position.set(Q.x + (j - 1) * 7 + 2, W + Q.y + Math.abs(Math.sin(t * 5 + j * 1.6)) * (happy ? 0.9 : 0.35), Q.z + Q.w / 2 - 5); g.rotation.y = Math.PI + (j - 1) * 0.25; rsqArms(g, 0.35, happy ? 1 : 0.5, t + j);
+    const Q = BRQ.quay, w = BRQ.parts.quay; g.scale.setScalar(w[2]); g.position.set(Q.x + w[0] + (j - 1) * w[1], W + Q.y + Math.abs(Math.sin(t * 5 + j * 1.6)) * (happy ? 0.9 : 0.35), Q.z + Q.w / 2 - 5); g.rotation.y = Math.PI + (j - 1) * 0.25; rsqArms(g, 0.35, happy ? 1 : 0.5, t + j);
   });
   bre.folk.forEach((g, j) => {
     g.visible = i >= 7 && m.parts.end === "family"; if (!g.visible) return;
-    const Q = BRQ.quay; g.position.set(Q.x + (j - 1) * 6 + 2, W + Q.y + (happy ? Math.abs(Math.sin(t * 6 + j * 1.1)) * 0.9 : 0), Q.z + Q.w / 2 - 5); g.rotation.y = Math.PI + (j - 1) * 0.25; rsqArms(g, 1, 1, t + j);
+    const Q = BRQ.quay, w = BRQ.parts.quay; g.scale.setScalar(w[2]); g.position.set(Q.x + w[0] + (j - 1) * w[1], W + Q.y + (happy ? Math.abs(Math.sin(t * 6 + j * 1.1)) * 0.9 : 0), Q.z + Q.w / 2 - 5); g.rotation.y = Math.PI + (j - 1) * 0.25; rsqArms(g, 1, 1, t + j);
   });
 }
 // (v286) the parts he sees: what is wrong with the ship, who comes along, the dogs on the quay
@@ -393,14 +393,17 @@ function breScene(m, i, live, happy, dt) {
   if (p.surprise === "gull") {   // on the line, half way along
     if (!(i >= 6 && i <= 8 && S.fly >= 1) || !live || state.exploding) hid("gull"); else { S.gullT = Math.min(1, (S.gullT || 0) + dt / Q.comeT); const a = breStern(breV), b = breCleat(m, breU), u = Q.gull[0], e = 1 - smoothstep(0, 1, S.gullT); rpPut("gull", a.x + (b.x - a.x) * u + e * 14, a.y + (b.y - a.y) * u + Q.gull[1] + e * 9 + 0.15 * Math.sin(t * 3), a.z + (b.z - a.z) * u, S.h + Math.PI * 0.8, Q.gull[2]); }
   }
-  if (p.surprise === "seal") {   // hops up on the bow and claps
-    const w = Q.seal; if (i < 6) { hid("seal"); hid("sealArm:0"); hid("sealArm:1"); } else {
-      S.sealT = Math.min(1, (S.sealT || 0) + dt / Q.comeT); const e = 1 - S.sealT, k = w[3]; on(w[0] + e * 9, w[1] + Math.sin(S.sealT * Math.PI) * 5 - e * 5, w[2]); const h = S.h + w[4], x = breW.x, y = breW.y, z = breW.z, c = Math.cos(h), s = Math.sin(h), clap = 0.5 + 0.5 * Math.sin(t * 11);
+  if (p.surprise === "seal") {   // it hops up on his own bow and claps at him all the way home; at the quay, on the ship's
+    const w = Q.seal, o = Q.sealOn, his = i >= 6 && i <= 8 && live && !rsqShotOn(); if (i < 6 || state.exploding) { hid("seal"); hid("sealArm:0"); hid("sealArm:1"); S.sealT = 0; } else {
+      if (S.sealHis !== his) { S.sealHis = his; S.sealT = 0; }
+      S.sealT = Math.min(1, S.sealT + dt / Q.comeT); const e = 1 - S.sealT, up = Math.sin(S.sealT * Math.PI) * 5 - e * 5, k = his ? o[2] : w[3];
+      if (his) breW.set(state.x - Math.sin(state.heading) * o[0] + Math.cos(state.heading) * e * 9, state.y + o[1] + up, state.z - Math.cos(state.heading) * o[0] - Math.sin(state.heading) * e * 9); else on(w[0] + e * 9, w[1] + up, w[2]);
+      const h = his ? state.heading + Math.PI + o[3] : S.h + w[4], x = breW.x, y = breW.y, z = breW.z, c = Math.cos(h), s = Math.sin(h), clap = 0.5 + 0.5 * Math.sin(t * 11);
       rpPut("seal", x, y, z, h, k);
       for (const q of [-1, 1]) { const g = rpPut("sealArm:" + (q > 0 ? 1 : 0), x + (q * 0.55 * c - 0.75 * s) * k, y + 1.45 * k, z + (-q * 0.55 * s - 0.75 * c) * k, h, k); g.rotation.set(1.2, h, q * (0.75 - clap * 0.95)); }
     }
   }
-  if (p.end === "dogs") { if (i >= 7) rpAnimals("dog", 3, BRQ.quay.x + 2, W + BRQ.quay.y, BRQ.quay.z + BRQ.quay.w / 2 - 6.5, Math.PI, happy, Q.dogs[0], Q.dogs[1]); else for (let j = 0; j < 3; j++) hid("dog:" + j); }
+  if (p.end === "dogs") { if (i >= 7) rpAnimals("dog", 3, BRQ.quay.x + Q.quay[0], W + BRQ.quay.y, BRQ.quay.z + BRQ.quay.w / 2 - 6.5, Math.PI, happy, Q.dogs[0], Q.dogs[1]); else for (let j = 0; j < 3; j++) hid("dog:" + j); }
 }
 function breShot(m) {
   const pts = [], P = (x, y, z) => pts.push(new THREE.Vector3(x, TUNE.waterLevel + y, z)), C = BRQ.cam;

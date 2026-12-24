@@ -22,7 +22,7 @@ module.exports = async function rescuePartsChecks({ newPage, check, beat }) {
           const H = __HR, S = __lp.state, D = RSQ_DEFS.find(d => d.key === act), p = {}, o = { bad: [], seen: {} }; for (const k in D.parts) p[k] = D.parts[k][n % D.parts[k].length]; p.where = D.where[n % D.where.length];
           if (name === "heli") { rsqReset(); H.start(0); const s = hr.sites.find(q => q.where === p.where); S.x = s.x - s.f.x * 420; S.z = s.z - s.f.z * 420; S.y = s.top + 14; heliHover(); S.heading = Math.atan2(-(s.x - S.x), -(s.z - S.z)); H.step(5); H.bangs = 0; }
           if (name === "boat") { rsqReset(); H.start(); const q = bre.sites.find(q => q.where === p.where); S.x = q.x + q.a.x * 420; S.z = q.z + q.a.z * 420; S.heading = Math.atan2(q.a.x, q.a.z); S.speed = 0; H.step(5); H.bangs = 0; }
-          if (name === "truck") H.start(bzr.sites.findIndex(s => s.where === p.where));
+          if (name === "truck") { if (!bzr.sites.length) H.start(); H.start(bzr.sites.findIndex(s => s.where === p.where)); }
           if (!rsqForce(act, p)) return { p, bad: ["no call"] }; H.step(3); const m = rsq.m; for (const k in p) if (m.parts[k] !== p[k]) o.bad.push(["part", k, m.parts[k]]);
           // is `g` drawn, in the picture, `least` px high, and not wholly under a button?
           const look = (tag, g, least) => {
@@ -43,8 +43,8 @@ module.exports = async function rescuePartsChecks({ newPage, check, beat }) {
           }
           if (name === "boat") {
             H.to("throw"); H.step(20); const b = bre.bodies[BR_PARTS.who.indexOf(p.who)]; look("who " + p.who, b, 100); if (bre.bodies.filter(q => q.visible).length !== 1) o.bad.push("two cargoes"); if (p.wrong !== "smoke") look("wrong " + p.wrong, rpHeld[p.wrong], 40); else if (!wakePuffs.some(q => q.life > 0 && q.mesh.position.y > TUNE.waterLevel + 12)) o.bad.push("no smoke"); only(["octopus", "weed"], p.wrong);
-            H.to("tow"); H.act({ react: 0.1 }); let up = 0; const kind = { dolphins: "dolphin", gull: "gull", seal: "seal" }[p.surprise]; for (let i = 0; i < 300 && H.row() === "tow"; i++) { H.step(1); if (Object.keys(rpHeld).some(k => k.split(":")[0] === kind && rpHeld[k].visible)) up++; } o.up = up; if (up < 60) o.bad.push(["surprise " + kind, "seldom seen", up]); only(["dolphin", "gull", "seal"], kind);
-            H.to("loose"); H.step(30); if (p.end === "dogs") for (let j = 0; j < 3; j++) look("dog" + j, rpHeld["dog:" + j], 14); else (p.end === "band" ? bre.band : bre.folk).forEach((g, j) => look(p.end + j, g, 12));
+            H.to("tow"); H.act({ react: 0.1 }); let up = 0; const kind = { dolphins: "dolphin", gull: "gull", seal: "seal" }[p.surprise]; for (let i = 0; i < 300 && H.row() === "tow"; i++) { H.step(1); camera.updateMatrixWorld(); if (Object.keys(rpHeld).some(k => { const g = rpHeld[k]; if (k.split(":")[0] !== kind || !g.visible) return false; const v = g.position.clone().project(camera), y = (1 - v.y) / 2 * innerHeight; return v.z < 1 && Math.abs(v.x) < 0.95 && y > 10 && y < innerHeight * 0.8; })) up++; } o.up = up; if (up < 60) o.bad.push(["surprise " + kind, "seldom in the picture", up]); only(["dolphin", "gull", "seal"], kind);
+            H.to("loose"); H.step(30); if (p.end === "dogs") for (let j = 0; j < 3; j++) look("dog" + j, rpHeld["dog:" + j], 24); else (p.end === "band" ? bre.band : bre.folk).forEach((g, j) => look(p.end + j, g, 24));
           }
           if (name === "truck") {
             H.to("line"); H.step(20); const b = bzr.bus.bodies[BZ_PARTS.who.indexOf(p.who)]; look("who " + p.who, b, 100); if (bzr.bus.bodies.filter(q => q.visible).length !== 1) o.bad.push("two buses"); const w = p.wrong === "tree" ? "log" : p.wrong; look("wrong " + w, rpHeld[w], 40); only(["cow", "ducks", "log"], w);

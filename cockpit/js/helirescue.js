@@ -312,7 +312,7 @@ function hrMate(m, S, s, c, out, ot, h, t) {
   const e = out ? 0 : smoothstep(0, 1, S.in), k = Q.k[n] * (1 - 0.45 * e);
   if (n === "gull") {   // on the hook's top as soon as the line is down; at home, on their head
     if (out) { rpPut(name, c.position.x, c.position.y + RSQ.person * 1.12, c.position.z, c.rotation.y, k); return; }
-    if (S.clip) { if (S.gullT === undefined) S.gullT = t; const u = clamp((t - S.gullT) / Q.inT, 0, 1), a = 1 - smoothstep(0, 1, u), y = (S.in > 0 ? c.position.y + HRQ.grab : h.y) + 0.35; rpPut(name, h.x + s.sf.x * a * 11, y + a * 7, h.z + s.sf.z * a * 11, s.sh - 0.9 + 0.4 * Math.sin(t * 1.7), k); }
+    if (S.clip) { if (S.gullT === undefined) S.gullT = t; const u = clamp((t - S.gullT) / Q.inT, 0, 1), a = 1 - smoothstep(0, 1, u), y = (S.in > 0 ? c.position.y + HRQ.grab : h.y) + 0.35; rpPut(name, h.x + s.sf.x * a * 11, y + a * 7, h.z + s.sf.z * a * 11, s.sh - 0.9 + 0.4 * Math.sin(t * 1.7), k * Q.line); }
     return;
   }
   if (n === "gust") { if (!S.clip) return; const a = Q.gust; g.rotation.order = "YXZ"; rpPut(name, c.position.x + s.sf.x * a[0], c.position.y + a[1], c.position.z + s.sf.z * a[0], t * (S.lift > 0 && !out ? 2.2 : 0.3), k); g.rotation.z = 0.18 * Math.sin(t * 2.4); return; }
