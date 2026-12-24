@@ -140,7 +140,8 @@ night_case() {
   export FAKE_SRV="$N/srv"; mkdir -p "$FAKE_SRV"; : > "$FAKE_SRV/rolled"; : > "$FAKE_SRV/calls"; cp "$TMP/roll.sh" "$FAKE_SRV/roll.sh"
   for v in 245 246 247 248; do rev "$v"; echo; done > "$FAKE_SRV/history"; rev 248 > "$FAKE_SRV/deployed-rev"
   rm -rf "$O"; mkdir -p "$O"; rev "${PREVV:-247}" > "$O/deployed-at-last-run"; rev 246 > "$O/last-good"
-  [[ -n "${CAREFUL:-}" ]] && date +%Y-%m-%d > "$O/careful-night"
+  [[ -n "${CAREFUL:-}" ]] && printf '2001-01-01\n%s\n' "$(date +%Y-%m-%d)" > "$O/careful-night"   # (one date a line)
+  [[ -n "${CAREFUL_OLD:-}" ]] && echo 2001-01-01 > "$O/careful-night"
   [[ -f "$N/harness" ]] || printf 'PASS  a\n1/1 checks passed\n' > "$N/harness"; [[ -f "$N/harness.code" ]] || echo 0 > "$N/harness.code"
   [[ -f "$N/sweep" ]] || echo "PASS race" > "$N/sweep"; [[ -f "$N/sweep.code" ]] || echo 0 > "$N/sweep.code"
   [[ -f "$N/hidden" ]] || echo "INFO  behind a hidden switch (x): 1/2 held; red: [dusk_checks] DK1" > "$N/hidden"
@@ -212,6 +213,9 @@ night cd-careful-all-red harness <<<"$CN"; night cd-careful-all-red harness.code
 night_case cd-careful-all-red FAIL '*every release since the previous run has them*rolled back 2 deploy(s)*' 2 "new_checks new_checks"
 rm "$TMP/night/FlightSim-nightly/scripts/new_checks.js"
 unset CAREFUL PREVV NIGHTLY_BISECT_CO
+# (2026-12-24) the careful nights are over (only a past date stands in the file): a plain red rolls back as on any night
+CAREFUL_OLD=1; night ce-careful-over harness <<<$'FAIL  car: x\n0/1 checks passed'; night ce-careful-over harness.code <<<1
+night_case ce-careful-over FAIL '*rolled back 1 deploy(s)*FAIL  car: x*' 1 ""; unset CAREFUL_OLD
 # Dec 22: the fetch never works. The rev this Mac last knew is judged; a red on it rolls nothing back
 git -C "$TMP/night/FlightSim" remote set-url origin "$TMP/night/nowhere"
 night_case y-no-network PASS '*git fetch failed 4 times*' 0 ""

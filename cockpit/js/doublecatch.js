@@ -1,6 +1,6 @@
 "use strict";
 // ---------------------------------------------------------------------------
-// WORKING RULES -- THE DOUBLE CATCH (v284; the parent, 2026-12-24: "HE moves the tower's arms: drag them to line up with it,
+// WORKING RULES -- THE DOUBLE CATCH (v285; the parent, 2026-12-24: "HE moves the tower's arms: drag them to line up with it,
 // and they close by themselves. Clang."). The Starship's long mission: the tower catches the booster (this half), and in the
 // next release the ship too. Our own story, told after a real flight; no real name or logo anywhere.
 //

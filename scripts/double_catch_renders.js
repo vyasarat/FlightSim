@@ -1,10 +1,10 @@
 "use strict";
-// Pictures of the Starship's double catch (v284), every step, on the iPad both ways: played by the checks' own hand.
+// Pictures of the Starship's double catch (v285), every step, on the iPad both ways: played by the checks' own hand.
 //   node scripts/double_catch_renders.js [outDir] [--only=<substring>]
 const fs = require("fs"), path = require("path");
 const { launch, openGame, serve } = require("./art_rig.js"), { fakeTouchInstall } = require("./noisy_drive.js"), { doubleCatchInstall } = require("./double_catch_play.js");
 require("./testlock.js").acquire("double_catch_renders");
-const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v284")), ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
+const OUT = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v285")), ONLY = (process.argv.find(a => a.startsWith("--only=")) || "").slice(7);
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const port = 8199, srv = serve(path.join(__dirname, ".."), port), browser = await launch(process.env.HARNESS_GL || "swiftshader");

@@ -10,7 +10,7 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v284 (2026-12-24): he catches the booster with the tower's arms (the double catch, first half)
+## v285 (2026-12-24): he catches the booster with the tower's arms (the double catch, first half)
 
 In his game: **standing on the pad in the Starship, the radio calls: today the tower will catch the booster, right out of
 the sky. He launches as he always does, and he is in it.** The parent: "HE moves the tower's arms: drag them to line up
@@ -26,6 +26,11 @@ lights run up the tower with the horns. For every rocket: the ship shows up agai
 under the buttons instead of a white flash over them, and the tower's idle arms no longer cross in an X. The
 voice tells all of it. New: `cockpit/js/doublecatch.js`, `TUNE.doubleCatch`, 31 lines and 11 cheers; checks DC1 to DC8 and a
 row in the leaving matrix. Next: the second half, where the same arms catch the ship too.
+
+## v284 (2026-12-24): the real names
+
+The cards say what his cars and his rocket really are, in the same voice as the rest: "Tesla Model Y!", "Cybertruck!",
+"Corvette!" and "Starship!". Nothing else he hears used the old names. From now on real vehicles get their real names.
 
 ## v283 (2026-12-24): Captain Kite catches the robbers
 

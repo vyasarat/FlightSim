@@ -143,7 +143,7 @@ const MODES = [
   { id: "yachtSeat",   kind: "yacht",      card: "yacht",       say: "the yacht under way, from her bridge", exits: SEAT_EXITS },
   { id: "rocket",      kind: "rocket",     card: "rocket",      say: "the rocket climbing (its roar up)" },
   { id: "rover",       kind: "rover",      card: "rocket", dest: "moon",    say: "the rover driving on the Moon" },
-  { id: "rocketCatch", kind: "rocket",     card: "starship",    say: "the Starship's booster hovering over the tower, its arms not under it yet (v284)" },
+  { id: "rocketCatch", kind: "rocket",     card: "starship",    say: "the Starship's booster hovering over the tower, its arms not under it yet (v285)" },
   { id: "drone",       kind: "drone",      card: "starship", dest: "mars",  say: "the drone flying on Mars" },
   { id: "astro",       kind: "astro",      card: "rocket", dest: "station", say: "the astronaut in the station" },
   { id: "dad",         kind: "dad",        card: "prop",        say: "dad mode's Canyon Strike (the parent's)" },
@@ -700,7 +700,7 @@ async function install(cfg) {
       if ((bre.bridge || bre.auto) && !(on && rsq.m)) b("ship rescue left on", "the bridge or the boat still held for a rescue that is over");
       if (k !== "boat" && (bre.rocks.visible || bre.quay.visible)) b("rescue rocks left", "the speedboat's rocks or quay drawn in the " + state.vehicleKey);
     }
-    // (v284) the Starship's double catch: its booster, arms, beam, carrier or crew, or its shot, with none on or out of the rocket
+    // (v285) the Starship's double catch: its booster, arms, beam, carrier or crew, or its shot, with none on or out of the rocket
     if (typeof dc !== "undefined") {
       const on = !!dc.m && k === "rocket" && !menuOpen() && !dadActive() && !eject.active, left = dc.kit ? dcThings().filter(q => q[1].visible).map(q => q[0]) : [];
       if (scene.children.some(o => o.children && o.children.some(q => q.userData && q.userData.dcS))) left.push("the booster");
@@ -911,7 +911,7 @@ async function install(cfg) {
     yacht() { L.api.setVehicle("yacht"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
     yachtSeat() { SETUP.yacht(); L.api.setView(false); step(10, () => L.api.setStick(0, 0)); },
     rocket() { L.api.setVehicle("rocket"); L.api.placeOnRunway(); step(10); L.api.setThrottle(true); step(60 * 5); },
-    rocketCatch() {   // (v284) its call, joined, staged to the arms: the booster made on the way
+    rocketCatch() {   // (v285) its call, joined, staged to the arms: the booster made on the way
       dc.off = false; L.api.setVehicle("starship"); L.api.placeOnRunway(); dc.skip = 0; step(90); dc.off = true; const m = dc.m; if (!m) return;
       L.api.setThrottle(true); step(60 * 2); step(20); m.s.tip = 1; dcBoosterMake(m); mkStageTo(m, m.k, 10); step(60 * 6);
     },
@@ -2352,7 +2352,7 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
       const listed = MODES.filter(m => !OWN_TONE[m.id] === !NO_OWN_TONE[m.id]).map(m => m.id);   // exactly one of the two
       const withTone = sw.filter(c => b(c).tones.includes(OWN_TONE[c.mode])).map(c => c.mode);
       const withNum = sw.filter(c => b(c).numerals.some(n => n.startsWith("bigNum"))).map(c => c.mode);
-      const noModel = sw.filter(c => !b(c).model && c.mode !== "rocketCatch").map(c => c.mode);   // (v284: the double catch looks at the booster; his ship is not in the picture)
+      const noModel = sw.filter(c => !b(c).model && c.mode !== "rocketCatch").map(c => c.mode);   // (v285: the double catch looks at the booster; his ship is not in the picture)
       const noBtn = sw.filter(c => !b(c).buttons.length).map(c => c.mode);
       const wantNum = ["planeDemo", "police", "sled", "crane"];
       check("leave: the probes read something before he leaves -- every row's OWN voice up (OWN_TONE: the dive, the tyres, the booster, the siren, the rattle, the crowd, the hulls, the roar, the rover, the fans, the engines; NO_OWN_TONE says why where there is none), a numeral up in the four wind-ups, his model drawn and his buttons up in every mode",

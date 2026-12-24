@@ -116,7 +116,8 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
   globe's: New York, California, London); the rocket's destination cards say where it is going; the shuttle's mission
   cards say the mission's name (`### act names`, as since v247). A vehicle with one place starts at once and says only
   its own name.
-- **Plain words a four-year-old says**, no brand names; two cards that differ never say the same thing.
+- **Real vehicles get their real names** (the parent, 2026-12-24: "real vehicles get their real names from now on"), here and
+  in every mission; the rest are plain words a four-year-old says. Two cards that differ never say the same thing.
 - **Never in the way.** The start happens at the tap, the same frame as with no voice; the line plays over it, and keeps
   playing behind the next screen and into the game.
 - **Ready before his first touch** (v256; the parent, 2026-12-13: "Don't leave the silent-first-tap risk to chance.
@@ -138,9 +139,9 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
   loads (they are small) and are kept for the session.
 
 ### act picker
-- car: "Car!"
-- cybertruck: "Pickup truck!"
-- corvette: "Race car!"
+- car: "Tesla Model Y!"
+- cybertruck: "Cybertruck!"
+- corvette: "Corvette!"
 - monster: "Monster truck!"
 - sled: "Rocket sled!"
 - crane: "Big crane!"
@@ -149,7 +150,7 @@ several, the newest one cuts off the last so they never pile up. Use the same vo
 - yacht: "Big boat!"
 - prop: "Little plane!"
 - helicopter: "Helicopter!"
-- starship: "Silver rocket!"
+- starship: "Starship!"
 - rocket: "Rocket!"
 - heavy: "Big rocket!"
 - shuttle: "Space shuttle!"
@@ -568,14 +569,14 @@ Recorded and installed on 2026-12-22 (`python3 scripts/voice_record.py --acts cl
 - hint10: "Tap the yellow bus."
 - celebrate: "Hooray! Everybody is safe, and home in time for dinner. What a strong truck, and what a great driver!"
 
-## The double catch (v284; the parent, 2026-12-24: "The voice tells it all")
+## The double catch (v285; the parent, 2026-12-24: "The voice tells it all")
 
 Mission Control's voice (Brian) tells the Starship's long mission (`js/doublecatch.js`): the tower catches the booster, and
 later the ship too. It is our own story, told after a real flight of 21 December 2026. The rocket has its real name, Starship
-(the parent, 2026-12-24: real vehicles get their real names); no company or person is named, and there is no logo. Steps 1 to 12 are the first half (v284), with an ending of its own (`half`). Steps 13 to 24
+(the parent, 2026-12-24: real vehicles get their real names); no company or person is named, and there is no logo. Steps 1 to 12 are the first half (v285), with an ending of its own (`half`). Steps 13 to 24
 are the second half (the next release), ending with `celebrate`. Record them all together:
 `python3 scripts/voice_record.py --acts catch cheers` (separate words; it records every cheer again).
-v284 plays `open1`, steps and hints 1 to 12, `safe`, `hover`, the two engine lines, `half` and `half2`; the rest wait in
+v285 plays `open1`, steps and hints 1 to 12, `safe`, `hover`, the two engine lines, `half` and `half2`; the rest wait in
 `reference/voice-catch/`. `open` promises the ship's own catch: it takes `open1`'s place when the second half ships.
 
 - `safe` is said once, as the picture goes from the ship to the booster: why nobody is flying the ship.

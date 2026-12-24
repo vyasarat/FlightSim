@@ -1071,7 +1071,7 @@ const TUNE = {
     // strongback and the catch tower: within `near` m of the mount, held to holdH m above it, turned round to his
     // heading's back by clearH m (above the 62 m catch tower)
     padCam: { near: 60, holdH: 40, clearH: 160 },
-    starship: { thrust: [32, 22], fuel: [70], stageAlt: [450], lit: { of: [0xc9ced6, 0x1f2328], air: [0x1f2328, 0x000000], space: [0x7c838d, 0x3a4350] } },   // Super Heavy + Ship: one drop (lit: v284, the steel's and the tiles' own light, in the air and in space)
+    starship: { thrust: [32, 22], fuel: [70], stageAlt: [450], lit: { of: [0xc9ced6, 0x1f2328], air: [0x1f2328, 0x000000], space: [0x7c838d, 0x3a4350] } },   // Super Heavy + Ship: one drop (lit: v285, the steel's and the tiles' own light, in the air and in space)
     moon: { x: 1500, y: 7000, z: -2500, r: 520, g: 2.2 },
     mars: { x: -2600, y: 10800, z: 3200, r: 680, g: 3.0 },
   },
@@ -3500,7 +3500,7 @@ const TUNE = {
     cargoLegs: 1.2, dust: 28, dustLife: 2.8, dustRise: 7,
   },
 
-  // (v284) THE DOUBLE CATCH (js/doublecatch.js): the Starship's long mission
+  // (v285) THE DOUBLE CATCH (js/doublecatch.js): the Starship's long mission
   doubleCatch: {
     first: 0.8, again: 80, callT: 40,        // s on the pad before it calls; after one nobody answered; how long a call waits for him
     starts: [5.6, -6, 4.8, -5.2],              // m to the side the booster comes down, one after another

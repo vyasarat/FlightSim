@@ -155,7 +155,7 @@ function btnSkipShows() {
 // use it and the Mars drone does not; a fixed-wing has it only on the ground.
 function btnThrottleShows() {
   if (btnWash()) return false;
-  if (dcHolds()) return false;   // (v284) the double catch flies it
+  if (dcHolds()) return false;   // (v285) the double catch flies it
   const k = vehKind();
   if (k === "plane") return state.phase === "TAXI" || state.phase === "ROLL";
   if (k === "sled") return srCanGo();   // v144: only at home, where it starts the next run

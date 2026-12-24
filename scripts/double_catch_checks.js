@@ -1,5 +1,5 @@
 "use strict";
-// THE STARSHIP'S DOUBLE CATCH (v284, doublecatch.js), the first half, played by real touches on the iPad both ways.
+// THE STARSHIP'S DOUBLE CATCH (v285, doublecatch.js), the first half, played by real touches on the iPad both ways.
 //   DC1  on the pad the radio calls; nobody answering it goes quiet and leaves nothing; launched before the call, an ordinary flight
 //   DC2  the whole of it: the twelve steps in order, no bang, brisk, the voice's line at every step; then he flies the ship on
 //   DC3  everything he must touch on the screen and clear of every control; the tower, the arms and the booster in the picture at

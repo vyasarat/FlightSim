@@ -1,5 +1,5 @@
 "use strict";
-// The hand that plays the Starship's double catch (v284), in the page: real pointer events, one game frame at a time.
+// The hand that plays the Starship's double catch (v285), in the page: real pointer events, one game frame at a time.
 // Shared by double_catch_checks.js and double_catch_renders.js. page.evaluate(fakeTouchInstall) first, then this.
 function doubleCatchInstall() {
   const lp = window.__lp, S = lp.state, DT = 1 / 60;
