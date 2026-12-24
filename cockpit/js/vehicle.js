@@ -260,8 +260,8 @@ function updateVehicleModel(dt) {
   if (state.vp.hero) { vehicleModel.visible = true; hePoseModel(vehicleModel, dt); return; }
   // and the crane (v145): from the cab he looks along its boom; its cab is not drawn there
   if (state.vp.crane && !state.exploding) { vehicleModel.visible = true; crPoseModel(vehicleModel); return; }
-  vehicleModel.visible = chaseVisible;
-  if (!chaseVisible) return;
+  vehicleModel.visible = dcHolds() ? dcSeesShip() : chaseVisible;   // (v284: the double catch looks at the ship, then at the booster)
+  if (!vehicleModel.visible) return;
   if (state.vp.car && typeof trk !== "undefined" && trk.on) { trackPoseModel(vehicleModel); return; }
   if (state.vp.monster) { monPoseModel(vehicleModel); return; }
   const wheelDrop = state.vp.heli ? vehicleModel.userData.groundOffset * (state.vp.size || 1) : state.vp.hasGear ? 1.9 * (state.vp.size || 1) : 0.6;
@@ -291,7 +291,7 @@ function updateVehicleModel(dt) {
   if (vehicleModel.userData.propDisc) vehicleModel.userData.propDisc.rotation.z += dt * 40;
   if (vehicleModel.userData.flame) {
     vehicleModel.userData.flame.scale.y = 0.8 + Math.random() * 0.5;
-    vehicleModel.userData.flame.visible = state.vp.rocket ? (state.throttleHeld && rk.fuel[rocketTank()] > 0 && (state.phase === "AIRBORNE" || rk.igniteT > 0.6)) : state.speed > 2;
+    vehicleModel.userData.flame.visible = state.vp.rocket ? (dcHolds() || (state.throttleHeld && rk.fuel[rocketTank()] > 0 && (state.phase === "AIRBORNE" || rk.igniteT > 0.6))) : state.speed > 2;   // (v284: the double catch's ship is always burning)
   }
   if (vehicleModel.userData.engineGlow) {
     const f = vehicleModel.userData.flame, gl = vehicleModel.userData.engineGlow;
@@ -400,6 +400,7 @@ function shakeNow() {
 // the shuttle already snap on their own spawn.)
 let camSpawnSeen = -1, camSpawnCut = false;
 function applyCamera(dt) {
+  if (dcCamera()) return;   // (v284) the double catch's shots
   if (typeof rsqCamera === "function" && rsqCamera(dt)) return;   // (v275) a rescue's shot, eased over the camera below
   const cut = flags.repositioned !== camSpawnSeen;
   camSpawnSeen = flags.repositioned;

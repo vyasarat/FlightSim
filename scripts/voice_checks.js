@@ -1000,7 +1000,8 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   if (process.env.VOICE_ONLY === "tower") return voiceTowerChecks({ newPage, check });
   const T = readTable();
   const ACTS = ["satellite", "dock", "telescope", "rescue", "jetride"];
-  const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus"];   // (v275: the helicopter's rescue)
+  const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus", "catch"];   // (v275: the helicopter's rescue; v284: the Starship's double catch)
+  const LATER = { catch: /^(open|boom|s_wind|s_night|s_fog|celebrate2?|(step|hint)(1[3-9]|2\d))$/ }, LATER_CHEERS = ["off_you_pop", "round_the_world", "belly_first", "stacked_up"];   // (v284) its second half's, recorded, not in the game yet
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {
     const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8"), html = fs.readFileSync(path.join(ROOT, "cockpit/index.html"), "utf8");
@@ -1034,12 +1035,12 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
     if (!T) bad.push("no table");
     else {
       for (const k of NEW) {
-        const want = T.lines[k].filter(f => !f.startsWith(T.cdir || "cheers/")).map(f => f.split("/")[1]).sort(), got = (sec[k] || []).slice().sort();   // (v252: an act's cheers are the cheers section's)
+        const want = T.lines[k].filter(f => !f.startsWith(T.cdir || "cheers/")).map(f => f.split("/")[1]).sort(), got = (sec[k] || []).filter(x => !(LATER[k] && LATER[k].test(x))).sort();   // (v252: an act's cheers are the cheers section's)
         if (JSON.stringify(want) !== JSON.stringify(got)) bad.push(`${k}: the table ${want.filter(x => got.indexOf(x) < 0)} not in VOICE.md; VOICE.md ${got.filter(x => want.indexOf(x) < 0)} not in the table`);
       }
       const names = T.names.map(f => f.split("/")[1]).sort();
       if (JSON.stringify(names) !== JSON.stringify((sec.names || []).slice().sort())) bad.push(`names: ${names} vs ${sec.names}`);
-      const cheers = T.cheers.map(f => f.split("/")[1]).sort(), got = (sec.cheers || []).slice().sort();
+      const cheers = T.cheers.map(f => f.split("/")[1]).sort(), got = (sec.cheers || []).filter(x => cheers.includes(x) || !LATER_CHEERS.includes(x)).sort();
       if (JSON.stringify(cheers) !== JSON.stringify(got)) bad.push(`cheers: the table ${cheers.filter(x => got.indexOf(x) < 0)} not in VOICE.md; VOICE.md ${got.filter(x => cheers.indexOf(x) < 0)} not in the table`);
       // (v255) the picker's lines: `### act picker`
       const pk = T.pickFiles.map(f => f.split("/")[1]).sort(), gotP = (sec.picker || []).slice().sort();
@@ -1081,6 +1082,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
       const ROWS = { satellite: shmSatRows, dock: shmDockRows, telescope: shmTelRows, rescue: shmResRows, jetride: shmJetRows }, rows = {};
       for (const k of Object.keys(SHM_MISSIONS)) rows[k] = (ROWS[k] || []).map(r => r.key);
       for (const d of typeof RSQ_DEFS !== "undefined" ? RSQ_DEFS : []) rows[d.key] = d.rows.map(r => r.key);   // (v275) the rescues of his other vehicles
+      rows.catch = DC_ROWS.map(r => r.key);   // (v284)
       return { rows, registered: Object.keys(SHM_MISSIONS) };
     });
     const bad = r.none || !T ? ["no table"] : judgeTable(T.acts, r.rows);

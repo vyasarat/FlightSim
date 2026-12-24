@@ -111,7 +111,8 @@ const MODULES = {
   "voice.js": ["voice_checks", "leave_matrix_checks"],   // (v245) Mission Control's voice: its own module, and the leaving matrix's voice row (0g) and tone probe
   "boatrescue.js": ["boat_rescue_checks", "boat_checks", "sea_checks", "voice_checks", "leave_matrix_checks"],   // (v279)
   "rescuekit.js": ["boat_rescue_checks", "heli_rescue_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks"], "helirescue.js": ["heli_rescue_checks", "voice_checks", "leave_matrix_checks"], "truckrescue.js": ["truck_rescue_checks", "voice_checks", "leave_matrix_checks", "monster_checks"],   // (v275) the rescues of his other vehicles
-  "missionkit.js": ["heli_rescue_checks", "truck_rescue_checks", "touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
+  "doublecatch.js": ["double_catch_checks", "voice_checks", "leave_matrix_checks", "frame_budget_checks"],   // (v284)
+  "missionkit.js": ["double_catch_checks", "heli_rescue_checks", "truck_rescue_checks", "touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
   "shuttlemission.js": ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
   "eventpool.js": ["event_pool_checks", "shuttle_picker_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
   // (v261) crane_checks and sledride_checks: each picks its vehicle through the picker (the menu, its card, a place card)
@@ -219,6 +220,7 @@ const TUNE_MODULES = {
   carrier: { partial: "the carrier's set-piece is an inline T-SP section of headless_test.js" },
   marsBase: { add: ["vehicle_contract_checks"] },
   towerCatch: {},
+  doubleCatch: { add: ["double_catch_checks"] },   // (v284)
   eject: {},
   valley: { add: ["dadmode_checks"] },
   dad: { add: ["audit_dad_checks", "dadmissions_checks", "dadmode_checks"] },

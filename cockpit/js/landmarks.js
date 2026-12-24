@@ -1225,7 +1225,7 @@ function updateTargets(dt) {
     }
     if (t.wobble > 0) { t.wobble -= dt; t.mesh.rotation.z = Math.sin(t.t * 12) * 0.25 * t.wobble; }
     // flying into one is a mid-air, same as traffic
-    if ((state.phase === "AIRBORNE" || state.phase === "CLIMB_AWAY") && !state.exploding) {
+    if (!dcHolds() && (state.phase === "AIRBORNE" || state.phase === "CLIMB_AWAY") && !state.exploding) {
       const dx = t.x - state.x, dy = t.y - state.y, dz = t.z - state.z;
       if (dx * dx + dy * dy + dz * dz < (t.r + 3) * (t.r + 3)) {
         killTarget(t, (t.x + state.x) / 2, (t.y + state.y) / 2, (t.z + state.z) / 2, true);

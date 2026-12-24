@@ -3465,6 +3465,29 @@ const TUNE = {
     cargoLegs: 1.2, dust: 28, dustLife: 2.8, dustRise: 7,
   },
 
+  // (v284) THE DOUBLE CATCH (js/doublecatch.js): the Starship's long mission
+  doubleCatch: {
+    first: 0.8, again: 80, callT: 40,        // s on the pad before it calls; after one nobody answered; how long a call waits for him
+    starts: [7, -7.5, 5.5, -6],              // m to the side the booster comes down, one after another
+    drift: { amp: 0.9, rate: 0.9 }, tol: 2, hold: 0.45, hoverSay: 7,   // its drifting (m, rad/s); lined up within m, for s; s off the arms before the voice says it waits
+    foot: 9.9, nose: 8,                      // m (before its size) from the booster's top to its engines; to the ship's nose
+    touch: 62, touchBig: 84, btnRing: 12, track: 170, assist: 5,   // px; s the help takes over a drag
+    pay: { go: 2.2, tip: 1, light: 1.7, split: 2.6, turn: 1, burn: 2.6, fins: 1.9, slow: 2.7, open: 1.3, arms: 2.6, horn: 2.7, crew: 8.5 },
+    climb: { a: 16, v: 62, top: 1000, k: 0.22, least: 3, tip: 34 },   // m/s2, m/s; it slows toward `top` m; degrees tipped over
+    turnBy: 0.9, after: { y: 1700, v: 45 },  // how much of a half turn; where he flies on from (m up, m/s)
+    fall: { y0: 640, y1: 430, v: 58, slow: 20 },   // m up: where it is seen falling from, where it waits for his tap; m/s falling, slowed
+    arm: { reach: 14.5, idle: -0.08, open: 0.3, shut: -0.11, rate: 0.75, max: 0.62, help: 0.16, rest: 2.6 },   // m from the hinge to the booster; rad each way (under 0: closed in on it); the booster's top over them when it hangs
+    come: { from: 62, hover: 7, k: 0.9, down: 2.7, shutAt: 0.7 },   // m over the arms it comes into the picture, and hovers; s down through them; when they close
+    lit: 0x2c2f34, beam: 2.6, fire: { w: 1.9, len: 13, halo: 3.4, glow: 0xffb43a }, puff: { n: 14, life: 1.2 }, shake: { amp: 0.7, fade: 1.3 },
+    truck: { len: 13, from: 62, come: 2.4, letDown: 2.6, a: 2.2, v: 13, deck: 3, person: 1.7, folk: [[-13, 7, 2.4], [-17, 3, 2]] },   // the crew's carrier: m, s, m/s2, m/s; its bed's height; the crew [x, z, facing]
+    cam: { t: 1.1, pad: 14 },                // s easing to a shot; px kept round what it holds
+    shots: {
+      ship: { at: "ship", fwd: [0.12, -0.1, 1], box: [-12, 12, -18, 13, -3, 3] }, joint: { at: "ship", fwd: [0.1, -0.06, 1], box: [-9, 9, -13, 10, -2, 2] },
+      part: { at: "ship", fwd: [0.12, -0.1, 1], box: [-22, 10, -32, 10, -3, 3] }, boost: { at: "boost", fwd: [0.1, -0.18, 1], box: [-10, 10, -10, 10, -2, 2] },
+      fall: { at: "boost", fwd: [0.2, -0.5, 1], box: [-8, 8, -13, 8, -2, 2] },
+      tower: { at: "tower", fwd: [0, -0.6, -1], box: [-11, 11, 33, 65, -4, 6] }, crew: { at: "tower", fwd: [-0.75, -0.3, -0.66], box: [-9, 18, 1, 46, -5, 5] },
+    },
+  },
   towerCatch: {                     // the Starship booster, caught by the tower arms
     catchR: 14,                     // how far off centre the arms will still take it
     armIdle: 0.55, armWide: 0.98, armClosed: 0.08, armRate: 1.8,

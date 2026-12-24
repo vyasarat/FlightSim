@@ -114,7 +114,7 @@ function updateTraffic(dt, px, py, pz) {
     for (const t of traffic) {
       if (!t.alive) continue;
       const dx = t.x - state.x, dy = t.y - state.y, dz = t.z - state.z;
-      if (dx * dx + dy * dy + dz * dz < 13 * 13) {
+      if (dx * dx + dy * dy + dz * dz < 13 * 13 && !dcHolds()) {   // (v284: he is only looking on)
         // (v236, Q-41 m) in the shuttle no plane blows up at his nose: it is moved clear, still flying
         if (shT) {
           if (!t.dodge) {

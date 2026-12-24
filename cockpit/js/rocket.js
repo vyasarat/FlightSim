@@ -261,6 +261,7 @@ function rocketNextDropAlt() {
   return state.vp.starship ? RK.starship.stageAlt[rk.stage] : RK.stageAlt[rk.stage];
 }
 function rocketCanDrop() {
+  if (dcHolds()) return false;   // (v284) the mission has its own step for it
   if (state.vp && state.vp.heavy && !rk.sidesGone && rk.stage === 0) return false;   // the side boosters go first, by themselves
   return state.phase === "AIRBORNE" && !state.exploding && rk.stage < rocketFinalStage() && !rk.onBody && rocketAlt() >= rocketNextDropAlt();
 }
@@ -511,7 +512,7 @@ function updateRocket(dt) {
         state.liftoffTimer = 0;
         state.maxAglSinceLiftoff = 1e9;
         flags.liftoff++;
-        eventsArm();       // only a real liftoff arms this launch's event
+        if (!dcAct()) eventsArm();       // (v284: not a launch that joins the double catch) only a real liftoff arms this launch's event
         rk.igniteT = 0;
         if (!rk.onBody) apronVehiclesTo(state.originIdx, false);
         rk.launchedFromBody = !!rk.onBody;
@@ -541,6 +542,7 @@ function updateRocket(dt) {
   }
 
   // ---- in flight
+  if (dcHolds()) { dcFly(); return; }   // (v284) the double catch flies it: doublecatch.js
   if (heavyHold) { setRocketEngine(1, state.spaceF); setEngine(0); state.airVy = null; return; }
   const burning = state.throttleHeld && rk.fuel[rocketTank()] > 0;
   if (burning) rk.fuel[rocketTank()] -= dt;
@@ -680,6 +682,7 @@ function rocketSkipTarget() {
   return null;   // Earth: the pad he took off from (also after a planet visit -- the way home)
 }
 function rocketCanSkip() {
+  if (dcHolds()) return true;   // (v284) the way out of the double catch, always up
   if (typeof heavyWatching === "function" && heavyWatching()) return false;   // the camera is on the heavy's boosters
   if (state.phase !== "AIRBORNE" || state.exploding || rk.chute > 0) return false;   // under a chute the chute is the landing
   const body = rocketSkipTarget();
@@ -688,6 +691,7 @@ function rocketCanSkip() {
 }
 function rocketSkipToLanding() {
   if (!rocketCanSkip()) return false;
+  if (dcHolds()) dcReset("go");
   const body = rocketSkipTarget();
   if (body) {
     if (body.dock) rkTmp.set(0, 1, 0);   // the station: come down its ring line onto the port

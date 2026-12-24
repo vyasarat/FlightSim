@@ -84,7 +84,7 @@ require("./testlock.js").acquire("run_module " + process.argv.slice(2).join(" ")
     await page.goto(URL, { timeout: 120000 });
     await page.waitForFunction(() => !!window.__lp, null, { timeout: 60000 });
     await page.waitForFunction(() => !window.__lp.artReady || window.__lp.artReady(), null, { timeout: 60000 });
-    await page.evaluate(() => window.__lp.api.skipScreens());
+    await page.evaluate(() => { window.__lp.api.skipScreens(); if (typeof dc !== "undefined") dc.off = true; });   // (v284: as headless_test.js)
     // (v262) HARNESS_ENGINE=187 (polish_check.js serve()): a page that came up on another engine is no evidence of r187
     if (process.env.HARNESS_ENGINE) { const rev = await page.evaluate(() => THREE.REVISION); if (rev !== process.env.HARNESS_ENGINE) throw new Error(`HARNESS_ENGINE=${process.env.HARNESS_ENGINE}, and the page runs three.js r${rev}`); }
     return { ctx, page, errors };

@@ -10,6 +10,19 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v284 (2026-12-24): he catches the booster with the tower's arms (the double catch, first half)
+
+In his game: **standing on the pad in the Starship, the radio calls: today the tower will catch the booster, right out of
+the sky. He launches as he always does, and he is in it.** The parent: "HE moves the tower's arms: drag them to line up
+with it, and they close by themselves. Clang." Twelve steps, each one touch: lift off, tip it over, light the ship's
+engines, let the booster go, turn it round, fly it back, its little wings, slow it down, open the arms, **drag the arms
+under it until the light turns green**, sound the horns, and tap the truck that rolls it away. Then he is flying the ship
+on, high up. The first time, one engine will not light and the others save it, as really happened. Nothing in it can bang:
+not lined up, the booster hovers and waits as long as he likes, and after a minute the help brings the arms with him. The
+house button and the cards leave it at any moment, and a launch without waiting for the call is an ordinary flight. The
+voice tells all of it. New: `cockpit/js/doublecatch.js`, `TUNE.doubleCatch`, 31 lines and 11 cheers; checks DC1 to DC7 and a
+row in the leaving matrix. Next: the second half, where the same arms catch the ship too.
+
 ## v281 (2026-12-23): the ship rescue, clearer where he pulls and at the bridge
 
 In his game: **when he pulls the ship away he now sees his boat, the ship and the rocks it must not reach in one picture,

@@ -1145,6 +1145,7 @@ function updateSetpieces(dt) {
   if (typeof updateTitan === "function") updateTitan(dt);   // (v218) the giant robot off New York
   if (typeof updateMonsterTruck === "function") updateMonsterTruck(dt);
   if (state.vp && state.vp.rocket) updateTowerCatch(dt);
+  dcTick(dt);   // (v284) the Starship's double catch
   if (typeof rsqTick === "function") rsqTick(dt);   // (v275) the rescues of his other vehicles
 }
 // Runs at the END of the frame: the deck has to hold him after the flight model

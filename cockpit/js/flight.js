@@ -257,6 +257,7 @@ function updateCrashWarning(dt) {
   const muted = (typeof demoAlarmMuted === "function" && demoAlarmMuted()) ||
                 (typeof carrierAlarmMuted === "function" && carrierAlarmMuted()) ||
                 (typeof dadAlarmMuted === "function" && dadAlarmMuted()) ||   // v147: dad mode has its own warnings
+                dcHolds() ||   // (v284) the double catch: nothing there can hit anything
                 menuOpen();   // (v212) behind the picker nothing is about to happen: the world holds still there
   // The helicopter has no GROUND warning (v139): it lands anywhere solid and
   // hovers over water, so a descent is never a crash about to happen -- and the
@@ -566,6 +567,7 @@ function framePicture(dt, tail) {
     updateSky(dt);
     updateFx(dt);
   }
+  dcLate();   // (v284) the double catch's strip and rings
   if (typeof rsqLate === "function") rsqLate();   // (v275) a rescue's rings and hoops, on the camera this frame is drawn with
 }
 function frameControls(tail) {
