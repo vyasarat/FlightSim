@@ -3127,6 +3127,41 @@ const TUNE = {
       cam: { down: 0.34, downEnd: 0.26, turn: 0.12 }, towCam: { back: 26, up: 15, t: 1.6 },
       puffs: 150, gravity: 17,
     },
+    // (v283) Captain Kite's robbers (js/kiterobbers.js)
+    kite: {
+      kit: { away: 620, joinD: 90, offR: 9 },
+      // the ways they run: [x, z, roof y] (no y: the pavement); `hops`: the legs that are jumped. Surveyed clear of the roofs' own boxes (2026-12-24)
+      routes: {
+        tiptoe: { pts: [[-539.4, 4189, 75.3], [-555.4, 4189, 75.3], [-569.4, 4201, 75.2], [-585.4, 4201, 75.2], [-600.4, 4176, 67.2], [-563.4, 4176, 67.2]], hops: [1, 3] },
+        hop: { pts: [[-563.4, 4242, 68.1], [-600.4, 4242, 68.1], [-597.4, 4267, 75], [-581.4, 4267, 75], [-573.4, 4282, 66.8], [-536.4, 4282, 66.8]], hops: [1, 3] },
+        twirl: { pts: [[-384.4, 4414, 69.3], [-347.4, 4414, 69.3], [-339.4, 4399, 75], [-323.4, 4399, 75], [-320.4, 4374, 69.8], [-357.4, 4374, 69.8]], hops: [1, 3] },
+        roll: { pts: [[-281, 4240], [-281, 4284], [-281, 4306], [-281, 4350], [-281, 4372], [-281, 4412]], hops: [1, 3] },
+        march: { pts: [[-280.6, 4044], [-280.6, 4086], [-280.6, 4108], [-280.6, 4152], [-280.6, 4174], [-280.6, 4218]], hops: [1, 3] },
+        skip: { pts: [[-627.6, 4044], [-627.6, 4086], [-627.6, 4108], [-627.6, 4152], [-627.6, 4174], [-627.6, 4218]], hops: [1, 3] },
+      },
+      // `sneak` m/s till he is spotted, then `v` down to `puffed` over `tire` s, then he sits; a jump's height: m, and per m of it
+      run: { sneak: 3.5, v: 13, puffed: 4, tire: 16, hopV: 13, hop: [3, 0.16] },
+      start: 170, see: 95,                                           // m from Kite he sets out at, about; he is found nearer than this
+      reach: [20, 32, 14, 55], least: 5,                           // the line's reach (m): at first, once he has run this long (s), and sat down; never before he has run `least` s
+      dive: { after: 4, aside: 0.25, from: 135, off: 12, up: 6.5, v: 34, t: [1.2, 3.4], v1: 9, every: 5, round: [0, 0.5, -0.5, 1.1, -1.1] },   // a line in to him: from so far (m), to `off` m from him and `up` over his middle
+      over: 5, touch: 74, touchBig: 82, aimPx: 165, joinT: 0.35,     // m over his middle Kite makes for; the ring; a finger this near it (px) is on it; s on it joins
+      anyT: 4, anyR: 260,                                            // sat this long (s) and Kite within so far (m): any finger goes to him
+      land: 62, landT: 3.5, keepT: 1.1,                              // m from the station he goes on to its roof; s of a finger kept down that counts as a touch
+      wind: { out: 0.22, t: 1.25, slow: 0.22, up: 0.75, arc: 5, aside: 0.27, yaw: 3 },    // s: the line out, wound; how slow time goes for Kite meanwhile; the parcel up to him
+      hang: { fwd: 1.6, side: 1.0, down: 1.1 }, back: 5.5, backUp: 1.6, backT: 0.9,   // the parcel under him; the camera further back and up for it (m), eased over s
+      body: [1.2, 1.7, 1.2], gone: 330,
+      pay: { find: 0.15, wrap: 2.3, drop: 5.4, home: 10 },
+      down: [0.55, 0.95, 2.3, 1.5, 3.3],                             // s: over the chute, in it, the bars clang down, the ducks start, he sulks
+      nick: { h: 0, w: 0.62, leg: 1.5, body: 1.9, neck: 0.75, arm: 1.7, hatH: 0.75, sack: 1.05, k: 1.65, hang: 0.55, jail: 1.2, voice: 165 },
+      paul: { h: 0, w: 1.25, leg: 0.75, body: 1.75, neck: 0, arm: 1.05, hatH: 0.5, sack: 1.35, k: 1.7, hang: 0.66, jail: 1.5, voice: 92 },
+      station: { x: -481, z: 4196, hw: 11, hd: 14, h: 22, win: { w: 17, y0: 7, y1: 15.5, deep: 6 }, chute: { x: 5, z: -5, r: 3.4, h: 4.2 }, perch: { x: 9, z: 5 },
+        lamp: { x: -6, z: 0, r: 2.8, up: 240, wide: 2.6, color: 0x1f7bff, beam: 0.5 } },
+      shop: { x: 41, z: 15, d: 9, w: 12, h: 8 }, crowd: { x: 41, z: 1, n: 8, gap: 1.7 }, loot: { x: 42, z: -11, k: 1.25, fly: 1.3, arc: 9 }, starUp: 9.6, starR: 2.3, bow: { x: 47.5, z: -3.5, t: 1.5 }, lootT: 0.8,
+      ducks: { n: 16, every: 0.1, life: 7, g: 20, k: 0.9 }, confetti: 130, partyT: 6.5,
+      arrow: { px: 44, bob: 7, edge: 30 },
+      show: [[1.25, ["home", "party", "whoop"]], [1.5, ["cheer"]], [2.6, ["fanfare"]], [5.2, ["sulk"]], [6.4, ["cheer"]]],
+      cam: { fwd: [-1, -0.17, 0.05], w: 10.5, y: [4, 6.5], fwdEnd: [-1, -0.2, 0.1], end: [[46, 0, -15], [44, 0, 21], [44, 22, 17], [48, 0, -8]] },   // the shots: his station, its half width and how far down and up; the square
+    },
   },
 
   seaEvents: {

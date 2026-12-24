@@ -168,6 +168,7 @@ function judgeTable(acts, rows) {
     R.forEach((key, i) => {
       const v = A.rows[key], n = String(i + 1);
       if (v === undefined) bad.push(`${k}.${key} (row ${n}): no line`);
+      else if (v && v.by) { const ids = Object.keys(v).filter(q => q !== "by"); if (ids.length < 3 || !ids.every(q => v[q] === n + "_" + q)) bad.push(`${k}.${key} (row ${n}): its parts' lines ${JSON.stringify(v)}`); }   // (v283) a mission of parts: one line for each
       else if (typeof v === "object" ? !(v.home === n + "home" && v.boost === n + "boost") : v !== n) bad.push(`${k}.${key} (row ${n}): numbered ${JSON.stringify(v)}`);
     });
     for (const key of Object.keys(A.rows)) if (R.indexOf(key) < 0) bad.push(`${k}.${key}: in the table, no such row`);
@@ -1000,7 +1001,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   if (process.env.VOICE_ONLY === "tower") return voiceTowerChecks({ newPage, check });
   const T = readTable();
   const ACTS = ["satellite", "dock", "telescope", "rescue", "jetride"];
-  const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus"];   // (v275: the helicopter's rescue)
+  const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus", "robbers"];   // (v275: the helicopter's rescue)
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {
     const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8"), html = fs.readFileSync(path.join(ROOT, "cockpit/index.html"), "utf8");
