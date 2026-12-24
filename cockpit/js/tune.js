@@ -3474,7 +3474,7 @@ const TUNE = {
     touch: 62, touchBig: 84, btnRing: 12, track: 170, assist: 5,   // px; s the help takes over a drag
     pay: { go: 2.2, tip: 1, light: 1.7, split: 2.6, turn: 1, burn: 2.6, fins: 1.9, slow: 2.7, open: 1.3, arms: 2.6, horn: 2.7, crew: 8.5 },
     climb: { a: 16, v: 62, top: 1000, k: 0.22, least: 3, tip: 34 },   // m/s2, m/s; it slows toward `top` m; degrees tipped over
-    turnBy: 0.9, after: { y: 1700, v: 45 },  // how much of a half turn; where he flies on from (m up, m/s)
+    turnBy: 0.9, after: { y: 1700, v: 165 },  // how much of a half turn; where he flies on from (m up, m/s: an ordinary climb's there -- slower, the camera sits level and draws the whole city)
     fall: { y0: 640, y1: 430, v: 58, slow: 20 },   // m up: where it is seen falling from, where it waits for his tap; m/s falling, slowed
     arm: { reach: 14.5, idle: -0.08, open: 0.3, shut: -0.11, rate: 0.75, max: 0.62, help: 0.16, rest: 2.6 },   // m from the hinge to the booster; rad each way (under 0: closed in on it); the booster's top over them when it hangs
     come: { from: 62, hover: 7, k: 0.9, down: 2.7, shutAt: 0.7 },   // m over the arms it comes into the picture, and hovers; s down through them; when they close

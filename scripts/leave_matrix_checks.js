@@ -282,7 +282,7 @@ const KNOWN = {
   "london/bang:mid/button/ejectBtn": EJECT_FRAME,
   "boat/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueCall/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueLine/bang:mid/button/ejectBtn": EJECT_FRAME, "boatRescueTow/bang:mid/button/ejectBtn": EJECT_FRAME,   // (v281: put far off beside a wall, the ship is let go, and he bangs as any boat)
   "yacht/bang:mid/button/ejectBtn": EJECT_FRAME,
-  "rocket/bang:mid/button/ejectBtn": EJECT_FRAME, "rocketCatch/bang:mid/button/ejectBtn": EJECT_FRAME,
+  "rocket/bang:mid/button/ejectBtn": EJECT_FRAME,
   "plane/bang:mid/tone/engine:prop": HUD7,
   "plane/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "planeDemo/bang:mid/tone/engine:prop": HUD7,
@@ -304,7 +304,7 @@ const KNOWN = {
   "london/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "boat/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueCall/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueLine/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "boatRescueTow/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "yacht/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
-  "rocket/bang:mid/model/his model hidden": REASSEMBLY_FRAME, "rocketCatch/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
+  "rocket/bang:mid/model/his model hidden": REASSEMBLY_FRAME,
   "shuttleClimb/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
   "shuttleOrbit/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v235: the same one-frame blink every vehicle the bang branch serves has)
   "shuttleSat01Doors/bang:mid/model/his model hidden": REASSEMBLY_FRAME,   // (v239: the orbit's own blink, the mission on)
@@ -347,7 +347,7 @@ const NA_PIN = {
     "drone/bang", "drone/globe", "drone/own", "drone/race", "hero/bang", "hero/eject", "hero/globe", "hero/own", "hero/race", "heli/globe", "heli/own", "heli/race", "heliRescueCall/globe", "heliRescueCall/own", "heliRescueCall/race", "heliRescueLine/globe", "heliRescueLine/own", "heliRescueLine/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
     "monster/bang", "monster/globe", "monster/own", "truckRescueCall/bang", "truckRescueCall/globe", "truckRescueCall/own", "truckRescuePull/bang", "truckRescuePull/globe", "truckRescuePull/own", "truckRescueTow/bang", "truckRescueTow/globe", "truckRescueTow/own", "plane/globe", "plane/own", "plane/race", "planeDemo/globe", "planeDemo/own",
     "planeDemo/race", "planeParked/bang", "planeParked/own", "planeParked/race", "planeTitan/globe", "planeTitan/own", "planeTitan/race", "planeTitanAttack/globe", "planeTitanAttack/own", "planeTitanAttack/race", "police/own", "race/bang", "race/eject", "race/globe",
-    "race/race", "rocket/globe", "rocket/own", "rocket/race", "rocketCatch/globe", "rocketCatch/own", "rocketCatch/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
+    "race/race", "rocket/globe", "rocket/own", "rocket/race", "rocketCatch/bang", "rocketCatch/globe", "rocketCatch/own", "rocketCatch/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
     "shuttleClimb/eject", "shuttleClimb/globe", "shuttleClimb/own", "shuttleClimb/race", "shuttleOrbit/eject", "shuttleOrbit/globe",
     "shuttleOrbit/own", "shuttleOrbit/race", "shuttlePad/bang",
     "shuttleSat01Doors/eject", "shuttleSat01Doors/globe", "shuttleSat01Doors/own", "shuttleSat01Doors/race",
@@ -1100,7 +1100,7 @@ async function install(cfg) {
     eject: () => !el.ejectBtn.classList.contains("hidden") && !eject.active,   // eject.js owns its button (updateEjectControl)
     // the contract: can a wall bang him here -- and can he reach one: a plane on the ground is held to its runway's
     // centreline by the flight model (flight.js; solidity_checks' own note), so no wall is in reach of a parked plane
-    bang: () => vehSolid() && !menuOpen() && !(vehKind() === "plane" && !air()),
+    bang: () => vehSolid() && !dcHolds() && !menuOpen() && !(vehKind() === "plane" && !air()),
     race: () => B("raceBtn"),
     globe: () => B("globeBtn"),
     own: () => B("raceExitBtn") || B("dadExitBtn"),
@@ -2335,7 +2335,7 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
       const listed = MODES.filter(m => !OWN_TONE[m.id] === !NO_OWN_TONE[m.id]).map(m => m.id);   // exactly one of the two
       const withTone = sw.filter(c => b(c).tones.includes(OWN_TONE[c.mode])).map(c => c.mode);
       const withNum = sw.filter(c => b(c).numerals.some(n => n.startsWith("bigNum"))).map(c => c.mode);
-      const noModel = sw.filter(c => !b(c).model).map(c => c.mode);
+      const noModel = sw.filter(c => !b(c).model && c.mode !== "rocketCatch").map(c => c.mode);   // (v284: the double catch looks at the booster; his ship is not in the picture)
       const noBtn = sw.filter(c => !b(c).buttons.length).map(c => c.mode);
       const wantNum = ["planeDemo", "police", "sled", "crane"];
       check("leave: the probes read something before he leaves -- every row's OWN voice up (OWN_TONE: the dive, the tyres, the booster, the siren, the rattle, the crowd, the hulls, the roar, the rover, the fans, the engines; NO_OWN_TONE says why where there is none), a numeral up in the four wind-ups, his model drawn and his buttons up in every mode",

@@ -345,10 +345,10 @@ function dcEnd(why, pose) {
   if (dc.drawn) { mkHide(); dc.drawn = false; } dcHideKit(); dcArmsBack(); dcLightsOff(m.tw.a); if (m.b.g) scene.remove(m.b.g);
   if (dc.hud) { dc.hud = false; el.hud.classList.toggle("chase", state.viewChase); }
   if (!held || !pose) return;
-  const S = m.ship; if (why === "done") S.y = Math.max(S.y, m.tw.gy + DCQ.after.y);
-  state.x = S.x; state.y = S.y; state.z = S.z; const a = state.pitch * DEG, v = Math.max(S.v, DCQ.after.v);
+  const S = m.ship; if (why === "done") { S.y = Math.max(S.y, m.tw.gy + DCQ.after.y); state.pitch = 90; }   // (straight up and as fast as he climbs by himself: the camera looks up at the sky, 137 draws; not over the whole city, 1460)
+  state.x = S.x; state.y = S.y; state.z = S.z; const a = state.pitch * DEG, v = why === "done" ? DCQ.after.v : S.v;
   rk.vx = m.hx * Math.cos(a) * v; rk.vy = Math.sin(a) * v; rk.vz = m.hz * Math.cos(a) * v; state.speed = v; state.phase = "AIRBORNE"; dcSpace(m);
-  camera.position.set(S.x - m.hx * 34, S.y + 8, S.z - m.hz * 34);   // (the chase camera's own place: it eases from there, not across the sky)
+  camera.position.set(S.x - m.hx * 34, S.y + 8 - 35 * Math.sin(a), S.z - m.hz * 34);   // (the chase camera's own place: it eases from there, not across the sky)
 }
 // state.js LEAVE row `rescue`, eject.js, the go button: `at` says who asks
 function dcReset(at) { dcEnd("left", at === "go" || at === "eject"); dc.wait = DCQ.first; }
