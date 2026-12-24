@@ -181,7 +181,10 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
   marina can come up with the flare out of the picture (the arrow at the edge points to it).
 - (v281, the review) The ship rescue and the bridge:
   - The cars leave the spans at up to 110 m/s, as if fired off; slower, with longer bells or fewer cars let on.
-  - No bell or lamp to see at the bridge while it warns (08b); a pale shape stands in the sky there (08a).
+  - No bell or lamp to see at the bridge while it warns (08b); the pale shape in the sky there (08a) is the
+    lighthouse's beam.
+  - The road's tarmac (`hbBuildRoad`) is one strip and stays across the gap when the spans lift, for the yacht too: seen only
+    from above, as from a plane.
   - The rope is a hairline in the throw and the tie (03b, 04); his white boat lies on the sun's glare at the quay.
   - Upright, his boat is about 43 px long at the ship, and the bridge's white ring is faint on the pale sky.
   - Numbers outside TUNE in `harbor.js` (hbUpdateRoadTraffic) and `boatrescue.js`.
