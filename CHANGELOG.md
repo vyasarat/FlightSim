@@ -10,6 +10,17 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v285 (2026-12-24): a robber in a bathtub on wheels
+
+Sometimes Pudding Paul now gets away in a bathtub on wheels. It wobbles down the middle of the avenue honking its shower head,
+suds flying, the stolen cake (or trumpet, or teddy) tied on behind, and boings over every crossing on its springs, so it never
+meets the traffic. It tires like they all do: a wheel hops off, it stops, Paul climbs out puffing, and the yellow line has him.
+The rest of the robbers is easier to see and funnier: the camera looks down to them as they run; the line stops at the
+shoulders, so a cross face and kicking feet stick out of the parcel; they go down the chute head first with their legs waving
+out of the top; in jail they cross their arms, and a rubber duck sits on Nick's head. The big ring no longer sits on Kite
+himself when a robber is far off, and the arrow shows the way to the police station as soon as the parcel is up. At the end
+the ducks come back: a fountain of them out of the chute, over the cheering square.
+
 ## v283 (2026-12-24): Captain Kite catches the robbers
 
 While he swings as Captain Kite, a flare goes up over a roof and the radio calls: two robbers have taken the baker's giant cake
