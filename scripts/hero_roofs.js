@@ -33,7 +33,7 @@ function heroRoofsInstall() {
       const s = i / 60, a = T.at(t), d = Math.hypot(t.x - he.x, t.z - he.z);
       let gx = a.x, gy = a.y; if (a.z >= 1) { gx = -gx; gy = -gy; } if (a.z >= 1 || Math.abs(gx) > 0.85 || Math.abs(gy) > 0.85) { const k = 0.85 / Math.max(Math.abs(gx), Math.abs(gy), 1e-3); gx *= k; gy *= k; }
       if (wait > 0) { wait -= 1 / 60; f = null; }
-      else if (!f && way === "tap" && r.touches && he.mode !== "stand" && !(s - lastTouch > 1 && a.z < 1 && Math.abs(a.x) < 0.85 && Math.abs(a.y) < 0.85 && he.goal && !he.goal.done && !T.on(he.goal.x, he.goal.y, he.goal.z, t))) f = null;
+      else if (!f && way === "tap" && r.touches && (he.mode !== "stand" || T.on(he.x, he.y, he.z, t)) && !(s - lastTouch > 1 && a.z < 1 && Math.abs(a.x) < 0.85 && Math.abs(a.y) < 0.85 && he.goal && !he.goal.done && !T.on(he.goal.x, he.goal.y, he.goal.z, t))) f = null;
       else if (!f) { f = { x: gx, y: gy }; dx = dy = 0; r.touches++; hold = 0; lastTouch = s; }
       if (f) { hold += 1 / 60;
         if (way === "follow") { const k = Math.min(1, 1 / 60 / 0.35); f.x += (gx - f.x) * k; f.y += (gy - f.y) * k; }

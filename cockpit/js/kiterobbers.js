@@ -52,6 +52,8 @@ function krAuto() { return (kr.auto || (!!kr.latch && kr.aimed && !state.touchin
 // (or in the last scene: the picture is the square's and stands still, so he stands in it; payFrame gives him back, and
 // he goes as soon as the picture is behind him again)
 function krHold() { const m = krNow(); return !!m && (m.on || !!m.gl || !!m.payShot || (!!m.s.free && rsq.camU > 0)); }
+// a robber is just being wound up, or has just been found: something to see, nowhere new to go (no ring of his own meanwhile, and no new place out of a finger still down)
+function krShow() { const m = krNow(); return !!m && !m.call && m.k.phase !== "do"; }
 // time for him goes slowly while the line winds a robber up: he hangs in the air and watches
 function krDt(dt) { return kr.slow === 1 ? dt : dt * kr.slow; }
 // the way the camera turns (rad) while the line winds a robber up, or null: to him, a little to the side, so that Kite is not over him
@@ -435,7 +437,7 @@ const krD = { x: 0, y: 0, z: 0 }, krLp = [0, 0, 0, 0, 0, 0];
 function krDive() {
   const m = krNow(); if (!m || m.k.phase !== "do" || !/^wrap/.test(krRow(m).key) || !(kr.aimed || kr.auto)) return;
   const r = krWho(m), D = KR.dive, d = krFar(krMid(r, krG));
-  if (r.t < D.after || d > D.from || d < D.off * 1.6 || (kr.diveT = (kr.diveT || 0) - 1) > 0) return;
+  if (r.t < D.after || d > D.from || d < D.off * D.again || (kr.diveT = (kr.diveT || 0) - 1) > 0) return;
   kr.diveT = D.every; const w = krWayIn(r, d); if (!w) return;
   he.leg = w.l; heMode("leg"); he.leg = w.l; heShoot(w.l); whoosh();
 }

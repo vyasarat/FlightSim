@@ -2671,7 +2671,7 @@ const TUNE = {
     line: { r: 0.17, shoot: 0.16, back: 0.22, segs: 18, reach: 270, pad: 0.75, ups: [9, 3, -15, -40, -120],   // (`ups`: the spot is this far over him; with nothing that high, less)
             edge: 1.7, far: 110, farCost: 1.5, ahead: 22, star: 4.2, inset: 4.5, pop: 0.28 },   // its dark edge; a building further off than `far` costs; the arc's middle this much further on; the splat where it sticks: how big, how far in from the wall's edges, how long it pops
     lean: { line: 0.7, arc: 0.5, max: 62, side: 0.6, sideMax: 34 },   // his body along the line, and with the arc (Deg),
-    cam: { back: 6.6, up: 1.5, upLow: -0.5, upStand: 2.4, upRate: 2.2, minBack: 4.0, overT: 0.3, rate: 6.5, yRate: 5, yawRate: 2.6, yawMax: 100, yawLag: 9, aside: 60, near: 14, beside: 12, tilt: 0.6, tiltMax: 20, tiltRate: 2.4, lead: 0.12, leadUp: 0.03, lookUp: 1.7, lookMax: 24,
+    cam: { back: 6.6, up: 1.5, upLow: -0.5, upStand: 2.4, upRate: 2.2, minBack: 4.0, overT: 0.3, rate: 6.5, yRate: 5, yawRate: 2.6, yawMax: 100, yawLag: 9, aside: 60, near: 14, beside: 17, tilt: 0.6, tiltMax: 20, tiltRate: 2.4, lead: 0.12, leadUp: 0.03, lookUp: 1.7, lookMax: 24,
            catch: 2.2, catchSide: 0.5, catchRate: 2.6,   // while he comes down on a line the picture leans to where it is stuck
            lean: 0.06, leanMax: 5, leanRate: 3.2, elev: [0, 14, 28, 46, 68, 84], elevRate: 3.5, trail: 0.045, in: 14, out: 1.6, clear: 0.9 },
     wind: { from: 10, full: 36, gain: 0.55 },      // the rush of air, by his speed
@@ -3152,7 +3152,7 @@ const TUNE = {
       run: { sneak: 3.5, v: 13, puffed: 4, tire: 16, hopV: 13, hop: [3, 0.16] },
       start: 170, see: 95, seeMost: 4,                                          // m from Kite he sets out at, about; he is found nearer than this, with a clear line in to him; without one, once he has been in sight so long (s)
       reach: [20, 32, 14, 55], least: 5,                           // the line's reach (m): at first, once he has run this long (s), and sat down; never before he has run `least` s
-      dive: { after: 0.15, aside: 0.25, from: 135, off: 12, up: 6.5, v: 28, t: [1.2, 3.8], v1: 9, every: 5, round: [0, 0.5, -0.5, 1.1, -1.1, 1.8, -1.8, 2.6, -2.6] },   // a line in to him: from so far (m), to `off` m from him and `up` over his middle
+      dive: { after: 0.15, aside: 0.25, from: 135, again: 1.2, off: 12, up: 6.5, v: 28, t: [1.2, 3.8], v1: 9, every: 5, round: [0, 0.5, -0.5, 1.1, -1.1, 1.8, -1.8, 2.6, -2.6] },   // a line in to him: from so far (m), to `off` m from him and `up` over his middle; another as soon as he is `again` times that away
       // (v286) his bathtub: its size (m; between the lanes there are 2.05 m either side of the middle, the traffic's boxes off it); his size in it and beside it; where he sits; the loot's size on it; s between honks, suds; m/s^2 it stops at
       // without him; how far out in front he hops, over s; how far the line lifts him out of it; its turn at each end, in the air: from so far, so high; put away further than `gone` m
       tub: { w: 3.4, l: 6.4, h: 1.9, k: 1.35, kOut: 1.55, seat: 0.55, loot: 0.52, honk: 2.6, bubble: 0.16, brake: 14, hopV: 17, hop: 10.5, out: 6.2, leap: 0.7, lift: 3.4, turn: [8, 5.2], gone: 110 },

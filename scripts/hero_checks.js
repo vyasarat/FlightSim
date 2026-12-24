@@ -277,11 +277,11 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
       H.start(); for (let i = 0; i < 100 && VO_HERO_FILES.some(f => !vo.bufs[f]); i++) { L.update(1 / 60); await new Promise(r => setTimeout(r, 50)); }
       out.ready = VO_HERO_FILES.filter(f => vo.bufs[f]).length; out.ctx = L.audio.ctxState();
       rsq.off = true;   // (v283: no call from his robbers meanwhile: his whoops give way to the radio, and this counts the whoops)
-      const n0 = vo.seq; H.run(150, t => [0.5 * Math.sin(t / 9), 0.85]);   // (on and on towards the sky)
+      const n0 = vo.seq; const far = H.scribble(91, 5); H.run(150, far);   // (from one place to the next, all over the city)
       const said = vo.log.filter(e => e.n >= n0), w = said.filter(e => e.kind === "hero");
       out.n = w.length; out.ids = w.map(e => e.id); out.gaps = w.slice(1).map((e, i) => +(e.t0 - w[i].t0).toFixed(1));
       out.over = said.slice(1).some((e, i) => e.t0 < (said[i].cut === null ? said[i].t1 : said[i].cut) - 1e-6);
-      for (let i = 0; i < 60 * 120 && !(vo.cur && vo.cur.kind === "hero"); i++) { L.api.setTouch(0.5 * Math.sin(i / 540), 0.85); L.update(1 / 60); }
+      for (let i = 0; i < 60 * 120 && !(vo.cur && vo.cur.kind === "hero"); i++) { const w = far(150 + i / 60); if (w) L.api.setTouch(w[0], w[1]); else L.api.clearStick(); L.update(1 / 60); }
       out.speaking = !!vo.cur; const e = vo.cur && vo.cur.e; H.menu(); L.update(1 / 60); out.cut = e && e.why;
       L.api.clearStick(); L.api.setVehicle("prop"); L.api.spawnAt(0, 0); L.api.skipScreens(); const n1 = vo.seq; for (let i = 0; i < 600; i++) L.update(1 / 60); out.after = vo.log.filter(x => x.n >= n1 && x.kind === "hero").length; rsq.off = false;
       return out;

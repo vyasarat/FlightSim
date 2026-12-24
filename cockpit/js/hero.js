@@ -428,9 +428,9 @@ function heFinger(dt) {
       if (he.drag) {
         if (ring <= keep) he.drag = false;
         else if (ring > keep + he.sway && !after && he.pickT <= 0 && (he.fl <= 0 || Math.hypot(x - he.lx, y - he.ly) > F.step)) { he.pickT = F.every; he.lx = x; he.ly = y; hePick(he.nx, he.ny); if (he.fl <= 0) he.drag = false; }
-      } else if (!aim && (!he.goal || he.aimed) && he.pickT <= 0) { he.pickT = 20; hePick(he.nx, he.ny); }   // (what he was after is caught: on to where the finger is)
+      } else if (!aim && !krShow() && (!he.goal || he.aimed) && he.pickT <= 0) { he.pickT = 20; hePick(he.nx, he.ny); }   // (what he was after is caught: on to where the finger is)
     }
-    he.aimed = !!aim;
+    he.aimed = !!aim || (he.aimed && krShow());
   } else if (he.down) {
     he.down = false; he.aimed = false;
     if (!hold && !auto && he.mode !== "stand" && he.pressT > F.tap) { const g = heAhead(); if (g) heGo(g); }
@@ -1040,7 +1040,7 @@ function heRingAt(G) {   // -> heRg, in the world; true if he can see the place 
 }
 function heRingFrame(dt) {
   const B = he.built, G = he.goal, N = HE.ring; if (!B || !vehicleModel || !vehicleModel.userData.J) return;
-  const on = !!G && (he.held || !G.done) && !krAim() && !krHold() && !menuOpen(); B.ring.visible = on; if (!on) { he.ringK = 0; return; }
+  const on = !!G && (he.held || !G.done) && !krAim() && !krHold() && !krShow() && !menuOpen(); B.ring.visible = on; if (!on) { he.ringK = 0; return; }
   camera.updateMatrixWorld(true); const seen = heRingAt(G);
   if (!seen) {   // at the edge of the glass, on the side it is
     heV[6].copy(heRg).project(camera); let x = heV[6].x, y = heV[6].y; if (heV[6].z >= 1) { x = -x; y = -y; } const k = N.in / Math.max(Math.abs(x), Math.abs(y), 1e-3);
