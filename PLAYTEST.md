@@ -31,6 +31,7 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v281: he pulls the ship off without help, because he can see the rocks behind it.
 - v279: he goes for the ship the first time he sees its flare from the speedboat, and what he talks about after is the
   bridge going up; pointing the boat at the float is the step he needs help with first.
 - v278: he drives the monster truck straight at the stuck bus the first time he sees it, holds the big pull without being
