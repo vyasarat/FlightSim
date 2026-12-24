@@ -623,17 +623,18 @@ const BZ_DEF = rsqRegister({
   playing: () => mtCovers(state.x, state.z, BZ.arena) || spCounters.some(c => c.counting()) || el.bigNum.classList.contains("on") ||
     (mtruck.phase !== "armed" && Math.hypot(state.x - mtruck.x, state.z - mtruck.z) < TUNE.monsterTruck.monsterQuiet) || (typeof fbarge !== "undefined" && fbarge.phase === "show"),
   // not in the middle of a crush or a jump; and not while the last bus is still in front of him
-  free: () => !!bzr.bus && bzr.bus.st === "mud" && !(mon.lastCrushT > 0) && !mon.air && !eject.active && !(typeof raceOn === "function" && raceOn()) && !(typeof trk !== "undefined" && trk.on),
+  free: (force) => !!bzr.bus && (force || bzr.bus.st === "mud") && !(mon.lastCrushT > 0) && !mon.air && !eject.active && !(typeof raceOn === "function" && raceOn()) && !(typeof trk !== "undefined" && trk.on),
   parts: BZ_PARTS, where: BZ_WHERE, keep: () => bzr.bus && bzr.on && Math.hypot(bzr.bus.x - state.x, bzr.bus.z - state.z) < BZ.stay ? { who: bzr.look } : null,
   // (v286) the place whose turn it is among those he can be sent to; the bus in front of him is the one it is about
   site(force, where) {
     if (!force && state.gameT < bzr.tryT) return null;
-    const can = {}, B = bzr.bus, by = !where && Math.hypot(B.site.x - state.x, B.site.z - state.z) < BZ.stay;
+    const can = {}, B = bzr.bus, by = !where && B.st === "mud" && Math.hypot(B.site.x - state.x, B.site.z - state.z) < BZ.stay;
     for (const s of bzr.sites) {
       if (where ? where !== "near" && s.where !== where : by && s !== B.site) continue;
       const d = Math.hypot(s.x - state.x, s.z - state.z), off = Math.abs(wrapPi(Math.atan2(-(s.x - state.x), -(s.z - state.z)) - state.heading)) / DEG;
       if (d > BZ.call || (!where && s !== B.site && d < BZ.stay)) continue;
       if (!force && ((d > BZ.armR && off > BZ.ahead && rsq.wait > -BZ.aheadT) || !bzClear(bzBends(s)))) continue;
+      if (force && !where && !bzClear(bzBends(s))) continue;
       can[s.where] = { s, d };
     }
     let best = null;

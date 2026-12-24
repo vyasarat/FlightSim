@@ -49,6 +49,7 @@ const RSQ = TUNE.rescue;
 const RSQ_DEFS = [], RSQ_NONE = [];
 const rsq = {
   off: false, m: null, after: null, wait: RSQ.first,
+  radio: false, radioT: 0,
   own: false, hit: -1, touch: null, farN: 0, farT: 0,
   camU: 0, ease: 1, inCam: false, shot: null, shotKey: "", hud: false, drawn: false,
   bP: new THREE.Vector3(), bQ: new THREE.Quaternion(), sP: new THREE.Vector3(), sL: new THREE.Vector3(), sQ: new THREE.Quaternion(),
@@ -77,7 +78,26 @@ function rsqHand(d, take) {
   return h;
 }
 // where it could start now, or null
-function rsqCan(d, force) { return d.free() && !d.playing() ? d.site(!!force) : null; }
+function rsqCan(d, force) { return d.free(force) && (force || !d.playing()) ? d.site(!!force) : null; }
+// ... only asked (a def with no places of its own can start anywhere, and its site() deals: not asked)
+function rsqMay(d, force) { return d.free(force) && (force || !d.playing()) && (!d.where || !!d.site(!!force)); }
+// THE RADIO BUTTON (v286; the parent, 2026-12-24: "ONE MISSION BUTTON. A glowing radio button in every vehicle that has missions. He taps it and a
+// random one starts near him"): up while one can start here and none is on or calling. His tap starts the one whose turn it is, joined at once: he asked
+// for it. It asks every `radioT` s whether one can (rsq.radio), not every frame.
+function rsqRadioAsk(L, dt) {
+  if (rsq.m || state.exploding || eject.active || (L[0].kind === "heli" && state.phase !== "AIRBORNE")) { rsq.radio = false; rsq.radioT = 0; return; }
+  if ((rsq.radioT -= dt) > 0) return;
+  rsq.radioT = RSQ.radioT; rsq.radio = L.some(d => rsqMay(d, true));
+}
+function rsqRadioShows() { return rsq.radio && !rsq.m && !state.exploding && !menuOpen() && rsqDefsNow().length > 0 && !btnDad() && !(typeof raceOn === "function" && raceOn()); }
+function rsqRadioTap() {
+  if (!rsqRadioShows()) return false;
+  let d = rsqNext(); if (!rsqMay(d, true)) d = rsqNext(q => rsqMay(q, true));
+  const s = d && rsqCan(d, true); if (!s) { rsq.radio = false; return false; }
+  rsqCall(d, s); rsq.m.forced = true; rsqJoin(rsq.m); rsq.radio = false; return true;
+}
+el.radioBtn = document.getElementById("radioBtn");
+el.radioBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); unlockAudio(); pressFlash(el.radioBtn); rsqRadioTap(); });
 // what the voice gets ready (voice.js): the missions, each with its parts, whose lines may be wanted next
 function rsqVoiced() {
   if (rsq.m) return [rsq.m];
@@ -215,7 +235,7 @@ function rsqEnd(why) {
 function rsqAfterEnd() { if (rsq.after) { rsq.after.def.hide(); rsq.after = null; } }
 // every way out of the vehicle or the flight (state.js LEAVE row `rescue`, the house button): nothing left of any of it
 function rsqReset() {
-  rsqEnd("left"); rsqAfterEnd();
+  rsqEnd("left"); rsqAfterEnd(); rsq.radio = false; rsq.radioT = 0;
   rsq.wait = RSQ.first; rsq.camU = 0; rsq.ease = 1; rsq.shot = null;
   for (const d of RSQ_DEFS) d.world(false);
   if (rsq.hud) { rsq.hud = false; el.hud.classList.toggle("chase", state.viewChase); }
@@ -525,10 +545,11 @@ function rsqTick(dt) {
   if (rsq.m && !L.includes(rsq.m.def)) rsqEnd("left");
   if (rsq.after && !L.includes(rsq.after.def)) rsqAfterEnd();
   if (rsq.wd !== L) { for (const d of rsq.wd) if (!L.includes(d)) d.world(false); rsq.wd = L; }   // (v278) his truck in a race is not in its rescue's world: its mud and bus go too
-  if (!L.length) return;
+  if (!L.length) { rsq.radio = false; return; }
   if (menuOpen()) return;   // (nothing built or put out behind the cards)
   for (const d of L) { d.build(); d.world(true); }
   if (rsq.after) { const a = rsq.after; a.t += dt; a.def.frame(a, dt); if (a.def.far(a)) rsqAfterEnd(); }
+  rsqRadioAsk(L, dt);
   const m = rsq.m;
   if (!m) {
     if (rsq.off || state.phase !== "AIRBORNE" && L[0].kind === "heli" || state.exploding || !L.some(d => d.free() && !d.playing())) return;
@@ -536,7 +557,7 @@ function rsqTick(dt) {
     if (rsq.wait <= 0) {
       const d = rsqNext(), s = rsqCan(d); if (s) { rsqCall(d, s); return; }
       // the one whose turn it is has nowhere to start for `other` s: another that can has the turn (called `readyT` s later, its lines ready)
-      if (L.length > 1 && rsq.wait < -RSQ.other && rsqNext(q => q !== d && !!rsqCan(q))) rsq.wait = -RSQ.other + RSQ.readyT;
+      if (L.length > 1 && rsq.wait < -RSQ.other && rsqNext(q => q !== d && rsqMay(q))) rsq.wait = -RSQ.other + RSQ.readyT;
     }
     return;
   }

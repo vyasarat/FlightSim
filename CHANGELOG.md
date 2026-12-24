@@ -10,6 +10,18 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v286 (2026-12-24): missions that don't repeat, and a radio button that starts one
+
+In his game: **the three rescues are never the same twice running, and a glowing yellow radio button gives him one whenever he wants.**
+On the mountain it is a climber, a painter with a big picture, a baker holding a wedding cake or somebody inside a tuba; on a snowy
+mountain, a tall red rock or a green hill with waterfalls; their balloon ran out of puff, a giant snowball rolled down, or the ladder
+broke; and a goat, a seagull or an umbrella comes up the rope too. The ship carries sailors, a giant cake or an enormous rubber duck,
+and has a smoky engine, an octopus hugging it or a coat of seaweed. The bus is a school bus, a band's or an ice cream bus, stuck because of a cow, some
+ducks or a fallen tree, and a pig, a frog or a goose turns up to help. Somebody different is waiting at the end each time. Every part
+comes once before any comes back, also after the game is closed and opened. Captain Kite's robbers are dealt the same way. The steps,
+the controls and the time are as they were. The radio button is in the helicopter, the speedboat, the monster truck and with Captain
+Kite; the flares still come by themselves.
+
 ## v283 (2026-12-24): Captain Kite catches the robbers
 
 While he swings as Captain Kite, a flare goes up over a roof and the radio calls: two robbers have taken the baker's giant cake

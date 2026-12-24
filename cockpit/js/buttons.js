@@ -72,6 +72,8 @@ const BUTTONS = {
   catBtn:     { slot: "highLeft", when: () => typeof carrierCanLaunch === "function" && carrierCanLaunch() },
   washBtn:    { slot: "highLeft", when: () => twWashCan() && twWashNear() && !btnWash() },
 
+  radioBtn:   { slot: "highLeft", when: () => typeof rsqRadioShows === "function" && rsqRadioShows() && !(twWashCan() && twWashNear()) && !btnWash() },   // (v286) a mission, now (rescuekit.js)
+
   stageBtn:   { slot: "highLeft", when: () => btnRocket() && rocketCanDrop() },
   satBtn:     { slot: "highLeft", when: () => btnRocket() && rocketCanDeploySat() },
   chuteBtn:   { slot: "highLeft", when: () => btnRocket() && rocketCanChute() },

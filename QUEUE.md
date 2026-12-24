@@ -97,12 +97,12 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    2. **The double catch**, on the Starship, after the real Flight 16 (2026-12-21/22): he drags the tower's arms under the
       booster; satellites; round the Earth; belly-first, a double boom, the flip, the same arms; the whole rocket home and
       stacked again. A miss hovers. Surprises: an engine that won't light, wind, night, fog. No real logos or names.
-   3. **Missions that don't repeat**: built from parts shuffled each time (who, where, what went wrong, a surprise, the
+   3. **Missions that don't repeat** (built, v286: the robbers and the three rescues; a new mission is a new DEF, rescuekit.js): built from parts shuffled each time (who, where, what went wrong, a surprise, the
       ending), a voice line a part, never the same twice running, everything seen once before anything comes back. On the
       bad guys and the three rescues, then more: a cat on a roof, a runaway balloon, a robber gang (Kite); people off a
       boat, a lost hiker, a big fire (helicopter); a sailor on a raft, a getaway boat (speedboat); a car in a ditch, a
       blocked road, a stuck train (truck); deliveries and chases (cars and planes).
-   4. **One mission button**: a glowing radio button in every vehicle that has missions; a tap starts a random one near him.
+   4. **One mission button** (built, v286): a glowing radio button in every vehicle that has missions; a tap starts a random one near him.
       The flares still come by themselves.
    Then the Blender helicopter (branch `heli-model`, 70118f4, parked: a third pair of fresh judges, the tier, one review),
    and the rescue's door, doorway and winch in its style if the parent says yes.
