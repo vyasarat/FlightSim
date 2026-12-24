@@ -24,7 +24,8 @@ works lives in the **WORKING RULES** comment atop its file: read it before chang
 - **Zero text** in the UI: icons, silhouettes, numerals for counts only. The parent's exceptions:
   the altimeter's digits (v138); a spoken voice is allowed and wanted (2026-12-12, `VOICE.md`).
 - **Nothing living is shot, hit or destroyed.** Whatever explodes is a machine. Living things
-  appear only where nothing can happen to them (`noSolid`/`noShatter`).
+  appear only where nothing can happen to them (`noSolid`/`noShatter`). The parent's exception
+  (2026-12-24): cartoon robbers can be caught and jailed, never hurt.
 - **Nothing is taken away**: no score, timers, unlocks or failure. A crash bangs and reassembles
   free *where it happened*, and every reward re-arms. The parent's exceptions: a race has a real
   finishing order and he can come last (v164). A race has power-ups, one big item button, and

@@ -87,6 +87,24 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    - **The voice on the big flight**, once it ships (the acts' lines are reused).
    - **Patches**, one per act, and the wall. Then replays, surprises and the lamps, where the
      parent places them (ask then).
+3a. **MISSIONS** (the parent, 2026-12-24: "From my son, who loves the missions. This goes ahead of the Blender helicopter").
+   Each ships as it works, in this order. One touch per step, a voice saying what and why, never forced, never stuck, about
+   two minutes with a big ending (the double catch up to five).
+   1. **Captain Kite catches bad guys**: cartoon robbers with sacks of loot over New York's roofs and streets, or in a silly
+      car. He points, the yellow line wraps one up like a parcel; they tire, so he always catches them. To the police
+      station: down the chute, clang, the robber sulks, the loot goes home. (First release: runners. Then the silly car.)
+   2. **The double catch**, on the Starship, after the real Flight 16 (2026-12-21/22): he drags the tower's arms under the
+      booster; satellites; round the Earth; belly-first, a double boom, the flip, the same arms; the whole rocket home and
+      stacked again. A miss hovers. Surprises: an engine that won't light, wind, night, fog. No real logos or names.
+   3. **Missions that don't repeat**: built from parts shuffled each time (who, where, what went wrong, a surprise, the
+      ending), a voice line a part, never the same twice running, everything seen once before anything comes back. On the
+      bad guys and the three rescues, then more: a cat on a roof, a runaway balloon, a robber gang (Kite); people off a
+      boat, a lost hiker, a big fire (helicopter); a sailor on a raft, a getaway boat (speedboat); a car in a ditch, a
+      blocked road, a stuck train (truck); deliveries and chases (cars and planes).
+   4. **One mission button**: a glowing radio button in every vehicle that has missions; a tap starts a random one near him.
+      The flares still come by themselves.
+   Then the Blender helicopter (branch `heli-model`, 70118f4, parked: a third pair of fresh judges, the tier, one review),
+   and the rescue's door, doorway and winch in its style if the parent says yes.
 3b. **Things for the hero to do** (Captain Kite, v276; the parent, 2026-12-22): after the parent has watched him swing. Not
    before: v276 is only the swinging. (A new name or colours for him: VOICE.md's `### act picker` `hero` line, `TUNE.hero.suit`.)
    - From the law review of v276, for later: his map of the city is built once a page and never again (a box that has gone is an
