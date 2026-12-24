@@ -3183,7 +3183,7 @@ const TUNE = {
       chase: { near: 115, far: 180, look: 0.6, aside: 17, over: 10, steep: 62, min: 5, rate: 3, in: 0.8 },                      // (v286) the camera looks this much of the way down to him, all of it nearer than `near` m; (v286) and stands across Kite from him, so many degrees aside and over the line between them
       legs: [[1, 0], [1.4, 0], [1.8, 0], [1.5, 24], [1.9, 38]],      // the ways on to the roof, tried in turn: slower by, and up at first (m/s)
       over: 5, touch: 74, touchBig: 82, aimPx: 165, joinT: 0.35,     // m over his middle Kite makes for; the ring; a finger this near it (px) is on it; s on it joins
-      anyT: 4, anyR: 260,                                            // sat this long (s) and Kite within so far (m): any finger goes to him
+      anyT: 4, anyR: 260, restT: 3,                                  // sat this long (s) and Kite within so far (m), or at rest on a roof so long (s) with a finger left down: any finger goes to him
       land: 62, landT: 9, keepT: 1.1,                              // m from the station he goes on to its roof; s of a finger kept down that counts as a touch
       wind: { out: 0.22, t: 1.25, slow: 0.22, up: 0.75, arc: 5, aside: 0.5, yaw: 3, look: 0.4 },    // s: the line out, wound; how slow time goes for Kite meanwhile; the parcel up to him
       hang: { fwd: 1.6, side: 1.0, down: 1.1 }, back: 5.5, backUp: 1.6, backT: 0.9,   // the parcel under him; the camera further back and up for it (m), eased over s
