@@ -3177,7 +3177,7 @@ const TUNE = {
     // (v291) the monster truck's second mission (js/trucktrain.js): a stuck train. A place is laid out as the bus's are: `a` m along the line, `b` to its
     // right; the train's nose is at a 0. The truck's own numbers, and any not here, are `truck`'s
     train: {
-      sites: [{ x: -620, z: 900, h: 0, where: "mill" }, { x: 640, z: 1250, h: 90, where: "halt" }, { x: -700, z: 200, h: 0, where: "castle" }],
+      sites: [{ x: -310, z: 740, h: 90, where: "mill" }, { x: 640, z: 990, h: 270, where: "halt" }, { x: -10, z: 1240, h: 90, where: "castle" }],   // (surveyed 2026-12-24: open, level, 420 to 570 m from where he starts)
       bare: [-62, 136, -64, 40], clearOf: 14, call: 720, gone: 260,   // the ground kept clear, a then b; m outside it he must be; m a call may come from; m off and the track goes
       kit: {},
       len: [10, 8], gap: 1.2, wheel: 1.1, rail: 0.42, track: [-50, 124],   // the engine and a wagon; the coupling; the bed from, to
