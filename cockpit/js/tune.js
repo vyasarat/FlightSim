@@ -3187,7 +3187,8 @@ const TUNE = {
       tree: [0.25, 1.15], cowK: 1.2, cows: [[8, 1.5, -5.5, 6.5, 1.1], [13.5, 2.4, 0, 8, -1.9], [17, -1, 5.5, 6.5, 2.6]],   // [a, b on the line; a, b from the hay after; turn]
       from: [24, -52], beside: [24, -20], clearB: 18, round: [[29, -20], [38, 0]], at: 21, off: [[40, 0], [38, -17]], aside: [52, -17],   // the truck's spots, and the bends between them (ttStation)
       clearT: 2.3, wait: 0.35, moveT: 2.5, asideT: 1.9, pullT: 2.5, creep: 1.6, pullA: 8, popT: 1.7,   // s: the pull that clears it; before he drives round, driving; out of the way; the train's pull, m it gives, m it rolls free
-      v: 15, accel: 2.4, puff: [0.55, 0.95, 5, 1.5], flowers: 6,   // m/s, m/s^2 away; its puffs [s apart, size, rise, life]; s of flowers
+      v: 15, accel: 2.4, puff: [0.55, 0.95, 5, 1.5],   // m/s, m/s^2 away; its puffs [s apart, size, rise, life]
+      bloom: { n: 90, t: 6, every: 0.15, v: [3, 6], up: [8, 6], g: 13, k: [0.75, 0.5] },   // the flowers: how many, for so many s, s between, m/s out and up, m/s^2, size
       mole: [7.5, 9, 1.5], snail: [-7, 9.5, 1.3, 26, 108],              // [a, b, size]; the snail's top speed at the end (m/s), and where it goes
       pay: { tie: 1.0, clear: 3.6, hook: 1.1, pull: 2.4, free: 2.3, whistle: 11.5 },
       show: [[0.9, ["go"]], [1.5, ["fanfare", "confetti"]], [3.0, ["end", "cheer"]], [5.2, ["away"]], [7.2, ["toot"]]],

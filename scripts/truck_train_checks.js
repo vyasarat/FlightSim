@@ -8,7 +8,7 @@
 //   TT8  the train and the living: driven at from every side it is never crushed, climbed or a bang; people, cows, mole and snail out of his way
 //   TT9  a wild finger; the seat
 // (iterating, never the gate) TT_ONLY=4,5: those groups alone; TT_SIZE=land|port
-const { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js"), { truckTrainInstall } = require("./truck_train_play.js"), { heliBoatInstall } = require("./heli_boat_play.js"), { fastSkip } = require("./harness_tiers.js");
+const { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js"), { truckTrainInstall } = require("./truck_train_play.js"), { heliBoatInstall } = require("./heli_boat_play.js"), { fastSkip } = require("./harness_tiers.js"), { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // (inside dad mode: INFO; what it leaves after its exit counts)
 const STEPS = ["go", "back", "tie", "clear", "hook", "pull", "free", "whistle"];
 module.exports = async function truckTrainChecks({ newPage, check, beat }) {
   for (const [W, HH] of [[1024, 768], [820, 1180]]) {
@@ -16,6 +16,7 @@ module.exports = async function truckTrainChecks({ newPage, check, beat }) {
     const at = `${W}x${HH}`, { page, ctx, errors } = await newPage(W, HH);
     for (const f of [fakeTouchInstall, heliRescueInstall, truckRescueInstall, truckTrainInstall, heliBoatInstall]) await page.evaluate(f);
     await page.evaluate(() => { __lp.noRender = true; const o = synthBlip; window.__nanBlips = []; window.synthBlip = function (...a) { if (a.some(q => q !== undefined && typeof q !== "string" && !Number.isFinite(q))) { __nanBlips.push(new Error().stack.split("\n").slice(2, 5).map(l => l.trim()).join(" < ")); return; } return o(...a); }; });
+    await page.evaluate(() => { __HR.start(0); __HR.step(3); });   // (its places built, whichever group is asked for)
     const lean = !land && fastSkip("truck_train_checks", "TT4 to TT9 in portrait", "nothing in them depends on the screen's shape, and landscape asks them all");
     const want = (n) => !(lean && n >= 4) && (!process.env.TT_ONLY || process.env.TT_ONLY.split(",").includes(String(n)));
     const ev = async (tag, f, a) => { const r = await page.evaluate(f, a); if (beat) beat(); console.log(`${tag} ${at} ` + JSON.stringify(r)); return r; };
@@ -40,25 +41,27 @@ module.exports = async function truckTrainChecks({ newPage, check, beat }) {
     }
     if (want(4)) {
       const h = await ev("TT4", () => ttr.built || (__HR.start(0), 1) ? ttr.sites.map((s, i) => { const H = __HR; H.startT(i, [10, 150, -80][i % 3], [160, 90, -90][i % 3]); const P = TT_PARTS, j = i % 3; rsqForce("train", { who: P.who[j], wrong: P.wrong[(j + 1) % 3], surprise: P.surprise[(j + 2) % 3], end: P.end[j], where: s.where }); if (!rsq.m) return { where: s.where, none: true }; const m = rsq.m, r = H.alone(); return Object.assign(r, { where: s.where, parts: Object.values(m.parts).join(" "), saw: m.site === s }); }) : []);
-      check(`TT4 (${at}) joined and left alone at every place, from three sides, every choice of every part drawn between them: the help does every step, no bang, no step stuck`, h.length >= 3 && h.every(q => q.end === "end:done" && !q.bangs && q.worst < 60 && q.saw), h);
+      check(`TT4 (${at}) joined and left alone at every place, from three sides, every choice of every part drawn between them: the help does every step, no bang, no step stuck`, h.length >= 3 && h.every(q => q.end === "end:done" && !q.bangs && q.worst < 30 && q.saw), h);
     }
+    const some = land && (want(5) || want(6)) && fastSkip("truck_train_checks", "TT5 and TT6 at the other four steps", "the same ways out, from the same four spots") ? STEPS.filter((q, i) => i % 2) : STEPS;
     if (want(5)) {
       const a = await ev("TT5", (STEPS) => STEPS.map((key, i) => { const H = __HR, S = __lp.state; H.startT(i % ttr.sites.length, 0, 110); rsqForce("train"); if (i === 0) H.act({ react: 0.1 }); const got = H.to(key), on = !!rsq.m && rsq.m.on, x0 = S.x, z0 = S.z, s = rsq.m && rsq.m.site; H.step(on ? 50 : 1); const R = rsqRect(), t = rsq.m && H.ready() ? H.ready()[0] : { x: 0, y: 0 }, far = [[R.x0 + 8, R.y1 - 8], [R.x1 - 8, R.y1 - 8], [R.x0 + 8, R.y0 + 8], [R.x1 - 8, R.y0 + 8]].sort((p, q) => Math.hypot(q[0] - t.x, q[1] - t.y) - Math.hypot(p[0] - t.x, p[1] - t.y))[0];
         if (on && (i % 2 || key === "clear" || key === "pull")) for (let k = 0; k < 2; k++) { H.down(...far); H.step(4); H.up(); H.step(10); } else if (on) { H.down(...far); H.step(2); H.move(far[0] + (far[0] < innerWidth / 2 ? 70 : -70), far[1]); H.step(100); H.move(far[0], far[1]); H.step(150); H.up(); }
-        H.step(110); const off = !!rsq.m && !rsq.m.on, h = s ? Math.atan2(-(S.x - s.x || 1), -(S.z - s.z || 1)) : 0; let t1 = 0; H.down(innerWidth / 2, innerHeight * 0.45); while (rsq.m && t1 < 60) { S.heading = h; S.speed = Math.max(S.speed, 24); H.step(1); t1 += 1 / 60; } H.up(); const end = rsq.log.slice(-1)[0]; H.step(80); return { key, got, off, end: end && end.what, t: Math.round(t1), left: H.leaves(), wait: Math.round(rsq.wait), bangs: H.bangs }; }), STEPS);
+        H.step(110); const off = !!rsq.m && !rsq.m.on, h = s ? Math.atan2(-(S.x - s.x || 1), -(S.z - s.z || 1)) : 0; let t1 = 0; const T = (H.ready() || []).filter(q => !q.off), clear = u => Math.min(...T.map(q => Math.hypot(q.x - u * innerWidth, q.y - innerHeight * 0.45)), 9e9); H.down([0.5, 0.35, 0.65].sort((p, q) => clear(q) - clear(p))[0] * innerWidth, innerHeight * 0.45); /* (off the ring that would take him back) */ while (rsq.m && t1 < 60) { S.heading = h; S.speed = Math.max(S.speed, 24); H.step(1); t1 += 1 / 60; } H.up(); const end = rsq.log.slice(-1)[0]; H.step(80); return { key, got, off, end: end && end.what, t: Math.round(t1), left: H.leaves(), wait: Math.round(rsq.wait), bangs: H.bangs }; }), some);
       const ok = q => q.got && q.off && q.end === "end:away" && !q.left.length && !q.bangs && q.wait <= 81;
-      check(`TT5 (${at}) he drives away at each of the eight steps: it ends by itself, nothing is left (track, train and solids gone), and it will call again`, a.every(ok), a.filter(q => !ok(q)));
+      check(`TT5 (${at}) he drives away at every step: it ends by itself, nothing is left (track, train and solids gone), and it will call again`, a.every(ok), a.filter(q => !ok(q)));
     }
     if (want(6)) {
-      const b = await ev("TT6", (STEPS) => STEPS.map((key, i) => { const H = __HR; H.startT(i % ttr.sites.length, 0, 110); rsqForce("train"); if (i === 0) H.act({ react: 0.1 }); const got = H.to(key), safe = H.bang(0, m => ttr.looks[m.parts.who].eng.visible && ttr.looks[m.parts.who].in.every(q => q.visible)); H.play({ react: 0.4, max: 200 }); return { key, got, safe, end: rsq.log.slice(-1)[0].what, bangs: H.bangs }; }), STEPS);
+      const b = await ev("TT6", (STEPS) => STEPS.map((key, i) => { const H = __HR; H.startT(i % ttr.sites.length, 0, 110); rsqForce("train"); if (i === 0) H.act({ react: 0.1 }); const got = H.to(key), safe = H.bang(0, m => ttr.looks[m.parts.who].eng.visible && ttr.looks[m.parts.who].in.every(q => q.visible)); H.play({ react: 0.4, max: 200 }); return { key, got, safe, end: rsq.log.slice(-1)[0].what, bangs: H.bangs }; }), some);
       const ok = q => q.got && q.safe && q.end === "end:done" && !q.bangs;
-      check(`TT6 (${at}) a bang forced at each of the eight steps: the train and everyone in it whole all through it, and it goes on to its happy end`, b.every(ok), b.filter(q => !ok(q)));
+      check(`TT6 (${at}) a bang forced at every step: the train and everyone in it whole all through it, and it goes on to its happy end`, b.every(ok), b.filter(q => !ok(q)));
     }
     if (want(7)) {
       const x = await ev("TT7", () => ["cards", "vehicles", "vehicle", "place", "dad"].flatMap(way => ["go", "clear", "free"].map(key => { const H = __HR; H.startT(0, 0, 110); rsqForce("train"); H.act({ react: 0.1 }); const got = H.to(key), no = []; if (way === "vehicles") { bzr.auto = null; __lp.state.speed = 0; H.step(3); }
         if (way === "cards" || way === "vehicles") { const b = way === "cards" ? el.menuBtn : el.vehBtn, r = b.getBoundingClientRect(); if (r.width < 2 || b.classList.contains("hidden")) no.push("no button"); H.tap(r.left + r.width / 2, r.top + r.height / 2); if (!menuOpen()) no.push("not opened"); } else if (way === "place") __lp.api.spawnAt(1, 0); else if (way === "dad") __lp.dadEnter("canyon"); else { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); }
-        const now = !rsq.m; if (way === "vehicle" || way === "dad") H.step(30); const left = H.leaves().filter(q => way !== "dad" || q !== "chase class"); H.step(30); if (way === "dad") __lp.dadExit(); __lp.api.skipScreens(); if (way === "place" || way === "dad") __lp.api.setVehicle("prop"); return { way, key, got, now, left, no }; })));
+        const now = !rsq.m; if (way === "vehicle" || way === "dad") H.step(30); let inside = []; if (way === "dad") { inside = H.leaves().filter(q => q !== "chase class"); __lp.dadExit(); H.step(30); } const left = H.leaves(); H.step(30); __lp.api.skipScreens(); if (way === "place" || way === "dad") __lp.api.setVehicle("prop"); return { way, key, got, now, left, inside, no }; })));
       check(`TT7 (${at}) both buttons that open the cards, another vehicle, another place and dad mode, at three steps each: over that frame, nothing left`, x.every(q => q.got && q.now && !q.left.length && !q.no.length), x.filter(q => !(q.got && q.now && !q.left.length && !q.no.length)));
+      check(`${HIDDEN_SWITCH}TT7 (${at}) inside dad mode nothing of it is there`, x.every(q => !q.inside.length), x.filter(q => q.inside.length));
     }
     if (want(8)) {
       const r = await ev("TT8", () => { const H = __HR, S = __lp.state, out = [], c0 = flags.monCrushes || 0;

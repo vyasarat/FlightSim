@@ -18,7 +18,7 @@
 const TTQ = RSQ.train;
 const TT_PARTS = { who: ["zoo", "snowmen", "bakers"], wrong: ["snow", "tree", "cows"], surprise: ["hen", "mole", "snail"], end: ["balloons", "colours", "flowers"] };
 const TT_WHERE = ["mill", "halt", "castle"];
-const ttr = { built: false, on: false, sites: [], site: null, probe: null, looks: {}, wheels: null, eye: null, sol: null, tryT: 0 };
+const ttr = { built: false, on: false, sites: [], site: null, probe: null, looks: {}, wheels: null, eye: null, sol: null, tryT: 0, blooms: null, bl: [] };
 const ttA = new THREE.Vector3(), ttB = new THREE.Vector3(), ttC = new THREE.Vector3(), ttH = new THREE.Vector3(), ttV = new THREE.Vector3(), ttU = new THREE.Vector3(), ttQ1 = new THREE.Quaternion(), ttQ2 = new THREE.Quaternion(), ttM = new THREE.Matrix4(), ttE = new THREE.Euler(0, 0, 0, "YXZ");
 
 function ttNow() { return rsq.m && rsq.m.def === TT_DEF ? rsq.m : null; }
@@ -130,6 +130,10 @@ function ttBuild() {
     const K = TUNE.palette, r = TTQ.wheel, C = rpGeo().C, B = rpGeo().B;
     ttr.wheels = new THREE.InstancedMesh(rsqMerge([{ g: C, c: K.ink, r: [0, 0, Math.PI / 2], s: [r, 0.5, r] }, { g: C, c: K.white, r: [0, 0, Math.PI / 2], s: [r * 0.8, 0.56, r * 0.8] }, { g: B, c: K.red, s: [0.62, r * 1.5, 0.24] }, { g: B, c: K.red, s: [0.62, 0.24, r * 1.5] }]), rsqMesh([{ g: B, c: K.white }]).material, 14);
     ttr.wheels.userData.noSolid = ttr.wheels.userData.noShatter = true; ttr.wheels.frustumCulled = false; ttr.wheels.visible = false; scene.add(ttr.wheels);
+    // the flowers they throw at the end: one mesh, a daisy tinted as it is thrown
+    ttr.blooms = new THREE.InstancedMesh(rsqMerge([0, 1, 2, 3, 4].map(i => rp("S", K.white, [Math.cos(i * 1.257) * 0.62, 0, Math.sin(i * 1.257) * 0.62], [0.46, 0.13, 0.46])).concat(rp("S", K.warning, [0, 0.1, 0], [0.36, 0.2, 0.36]))), rsqMatV.clone(), TTQ.bloom.n);   // (its own material: the wheels', compiled first, knows no tint)
+    for (let i = 0; i < TTQ.bloom.n; i++) ttr.blooms.setColorAt(i, new THREE.Color([RPC.pink, K.white, K.warning, RPC.purple, K.cyan][i % 5]));
+    ttr.blooms.userData.noSolid = ttr.blooms.userData.noShatter = true; ttr.blooms.frustumCulled = false; ttr.blooms.visible = false; scene.add(ttr.blooms);
     ttr.eye = rsqMesh([rp("T", K.red, [0, 0, 0], [0.95, 0.95, 1.3]), rp("C", K.white, [0, -1.1, 0], [0.16, 0.8, 0.16])]); ttr.eye.visible = false; scene.add(ttr.eye);
     // four solids, under the world until a train stands: the train, both hills, what is by the line. His truck is shoved off them, nothing more
     ttr.sol = [0, 1, 2, 3].map(() => { const b = solidBox3(0, -1e4, 0, [1, 0, 0], [0, 1, 0], [0, 0, 1], 1, 1, 1, "wall"); b.noClimb = true; b.mesh = ttr.eye.clone(); b.mesh.visible = true; return b; });   // (`mesh`: noShatter, so it is never crushed; its own, never in the scene: it stands as long as it is up)
@@ -149,7 +153,7 @@ function ttSolid(i, s, c, up) {   // box c [a0, a1, b0, b1] of place s, `up` m h
 function ttWorld(on) { ttr.on = on && ttr.built; if (!ttr.on) ttHide(); }
 function ttHide() {
   if (!ttr.built) return;
-  bzHide(); ttr.site = null; ttr.sol.forEach((b, i) => ttSolid(i, null, null)); ttr.wheels.visible = ttr.eye.visible = false;
+  bzHide(); ttr.site = null; ttr.blooms.visible = false; ttr.bl.length = 0; ttr.sol.forEach((b, i) => ttSolid(i, null, null)); ttr.wheels.visible = ttr.eye.visible = false;
   for (const s of ttr.sites) if (s.track) s.track.visible = s.things.visible = false;
   for (const w in ttr.looks) { const L = ttr.looks[w]; for (const q of [L.eng, ...L.cars, ...L.in]) q.visible = false; }
 }
@@ -283,6 +287,15 @@ function ttTrain(m, s, S, dt, t) {
     if (S.puffT <= 0) { S.puffT = Q.puff[0]; S.pn = (S.pn || 0) + 1; const K = TUNE.palette, C = [K.red, K.fire, K.warning, K.green, K.sea, RPC.purple], col = m.parts.end === "colours" && S.end > 0; wakePuff(q.x, y, q.z, col ? C[S.pn % 6] : K.white, col ? Q.puff[1] * 1.45 : Q.puff[1] * (go ? 1 : 0.6), Q.puff[2], Q.puff[3] * (col ? 1.5 : 1)); if (go) noiseBurst(0.12, 380, 0.16, 0); }
   }
 }
+function ttFlowers(cars, S, s, dt) {   // up out of the wagons, down on both sides of the line, and there they lie
+  const Q = TTQ.bloom, F = ttr.bl; if (state.exploding) return;
+  if (S.end < Q.t && (S.fl = (S.fl || 0) - dt) <= 0) { S.fl = Q.every; for (const g of cars) if (g.visible) { const c = bzRnd() < 0.5 ? -1 : 1, v = Q.v[0] + bzRnd() * Q.v[1]; if (F.length < Q.n) F.push({ x: g.position.x + s.f.x * (bzRnd() - 0.5) * 7, y: g.position.y + 4.5, z: g.position.z + s.f.z * (bzRnd() - 0.5) * 7, vx: s.r.x * c * v, vz: s.r.z * c * v, vy: Q.up[0] + bzRnd() * Q.up[1], r: bzRnd() * 6, k: Q.k[0] + bzRnd() * Q.k[1], on: false }); } }
+  F.forEach((p, i) => {
+    if (!p.on) { p.vy -= Q.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += dt * 4; const y = terrainEff(p.x, p.z) + 0.25; if (p.y < y) { p.y = y; p.on = true; } }
+    ttr.blooms.setMatrixAt(i, ttM.compose(ttV.set(p.x, p.y, p.z), ttQ1.setFromEuler(ttE.set(p.on ? 0 : 0.9 * Math.sin(p.r), p.r, 0)), ttU.setScalar(p.k)));
+  });
+  ttr.blooms.count = F.length; ttr.blooms.visible = F.length > 0; ttr.blooms.instanceMatrix.needsUpdate = true;
+}
 function ttScene(m, s, S, i, dt, t, live) {
   const p = m.parts, Q = TTQ, at = (a, b) => { const q = bzAt(s, a, b); q.y = terrainEff(q.x, q.z); return q; }, w = ttWrong(S), e = at(w[0], w[1]);
   s.track.visible = s.things.visible = true;
@@ -309,7 +322,7 @@ function ttScene(m, s, S, i, dt, t, live) {
   if (S.end > 0) {
     S.end += dt; const L = ttr.looks[p.who];
     if (p.end === "balloons") L.cars.concat(L.eng).forEach((g, j) => { const up = Math.max(0, S.end - j * 0.5), b = rpGet("balls:" + j); if (!S.bz) S.bz = []; if (up <= 0) { b.visible = false; return; } if (!S.bz[j]) S.bz[j] = { x: g.position.x, y: g.position.y + 3, z: g.position.z }; const o = S.bz[j]; o.x += s.f.x * dt * 5; o.z += s.f.z * dt * 5; const y = o.y + up * up * 0.9; if (y - o.y > 70) { b.visible = false; return; } rpPut("balls:" + j, o.x + Math.sin(t * 1.3 + j) * up * 0.2, y, o.z, t * 0.3 + j, 1.7); });
-    if (p.end === "flowers" && S.end < Q.flowers && !state.exploding) for (const g of L.cars) if (g.visible) for (let j = 0; j < 2; j++) { const c = bzRnd() < 0.5 ? -1 : 1, v = 3 + bzRnd() * 6, K = TUNE.palette; bzPuff(g.position.x + s.r.x * c * 2 + s.f.x * (bzRnd() - 0.5) * 7, g.position.y + 4.5, g.position.z + s.r.z * c * 2 + s.f.z * (bzRnd() - 0.5) * 7, s.r.x * c * v, 8 + bzRnd() * 7, s.r.z * c * v, 0.5 + bzRnd() * 0.4, 3, [RPC.pink, K.warning, K.white, K.red, RPC.purple][Math.floor(bzRnd() * 5)], 0.35); }
+    if (p.end === "flowers") ttFlowers(L.cars, S, s, dt);
   }
 }
 function ttShot(m) {

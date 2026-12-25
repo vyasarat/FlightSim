@@ -44,6 +44,7 @@ const MIXED = {
   engine_sound_checks: { sw: "dad mode", hidden: [] },     // (split: PREFIX)
   shuttle_picker_checks: { sw: "dad mode", hidden: [] },   // (split: PREFIX)
   leave_matrix_checks: { sw: "dad mode", hidden: [] },     // (split: PREFIX)
+  heli_boat_checks: { sw: "dad mode", hidden: [] }, truck_train_checks: { sw: "dad mode", hidden: [] },   // (split: PREFIX)
   audit_hud_checks: { sw: "dad mode", hidden: [] },        // HUD-1: his own taps never open the pad -- his game, all of it
 };
 // a module that turns a switch on, read from its code with the comments out
