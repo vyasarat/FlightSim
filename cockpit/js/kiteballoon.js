@@ -9,7 +9,7 @@
 // THE STEPS: find it; the yellow line catches its string; the surprise (it goes pffft and zooms about, and he catches it again / a duck is asleep on
 // top / it lifts him up over the roofs); tow it home; tie it up; blow it up; the ending.
 // THE PARTS (KB_PARTS): `which` balloon, `whose` it is, `where` = how it drifts (TUNE.rescue.balloon.ways: avenues, the nearest to `start` m off is
-// used), `sur`, `end`. voice.js says each part's own line. TOWED it is small, over him and a little ahead: never between him and the camera.
+// used), `sur`, `end`. voice.js says each part's own line. TOWED it is small, at his right shoulder and a little ahead: under the picture strip, never between him and the camera.
 // HANGING ON IT (the duck, the lift) he is held by km.hang, a leg of hero.js that stands still: kbHangAt moves it, kbHangOff lets him go; kmHide does too.
 // ---------------------------------------------------------------------------
 const KB = RSQ.balloon;
@@ -120,7 +120,7 @@ const KB_ROWS = [
     at(m) { const h = m.st.home, e = m.parts.end, p = e === "bounce" ? kbSpot(h) : e === "parade" && m.parts.whose === "drum" ? kmAt(h, KM.ownerAt - 1.2, 0.5) : kbPump(h); p.y += e === "bounce" ? 4 : 2; return p; }, icon: KR_I(kbBal(10, 14, 0.55, "#36c46a") + kbBal(20, 11, 0.65, "#e0483e") + kbBal(30, 14, 0.55, "#4aa3ff") + `<path d="M10 22 L20 36 L30 22 M20 20 V36" stroke="#f2f4f7" stroke-width="1.500"/>`),
     onDone(m) { m.s.fin = true; m.s.endT = 0; m.s.n = 0; if (m.parts.end === "hundred") { boing(); noiseBurst(0.4, 900, 0.2, 0); } }, busy: (m) => m.parts.end === "bounce" && (he.mode !== "stand" || he.perch !== m.st.hp), show: KB.show, say(m, w) { if (w === "duck") kbQuack(m.parts.sur === "duck" ? 3 : 0); else if (w === "home" && m.parts.end === "bounce" && he.mode === "stand" && he.perch !== m.st.hp && !m.s.free) kmHop(m.st.hp, KM.hop[0], true); } }),
 ];
-function kbHangPos() { const q = kbBow(kb.d); return { x: q.x, y: q.y - kbHangY, z: q.z }; }
+function kbHangPos() { const q = kbBow(kb.d); return { x: q.x, y: q.y - kbHangY, z: q.z, nx: -Math.sin(he.psi), nz: -Math.cos(he.psi) }; }   // (nx, nz: the way he looks already; hero.js hePutOn asks every place for one)
 
 // ---- every frame -----------------------------------------------------------------------------------------------------------------------------------------------
 function kbDuckTo(st) { const d = kb.duck; d.st = st; d.t = 0; d.f = { x: d.x, y: d.y, z: d.z }; }
@@ -143,7 +143,7 @@ function kbFrame(m, dt) {
     const Z = KB.zoom, u = clamp(u0 / Z.t, 0, 1), q = kbOn(T, b.s + S.zf, b.t, kb.d), w = Math.sin(u * Math.PI), a = u * Z.turns * 6.283; b.x = lerp(b.f.x, q.x, kmEase(u)) + Math.sin(a) * Z.r[0] * w; b.z = lerp(b.f.z, q.z, kmEase(u)) + Math.sin(a * 0.5) * Z.r[1] * w; b.y = lerp(b.f.y, q.y, kmEase(u)) + (1 - Math.cos(a)) * Z.r[2] * w; b.sw = Math.sin(t * 20) * 0.5; turn = a; b.sq = 1 + 0.12 * Math.sin(t * 40) * w;
     kb.look = { x: lerp(b.f.x, q.x, kmEase(u)), y: b.y * 0.35 + 0.65 * lerp(b.f.y, q.y, kmEase(u)), z: lerp(b.f.z, q.z, kmEase(u)) };   // (the camera goes with it, not round and round with it)
     if (u >= 1) { b.s += S.zf; b.t = Math.max(b.t, KB.tire * 0.45); kbTo("drift"); }
-  } else if (b.st === "tow") {   // over him and a little ahead, after him as he swings
+  } else if (b.st === "tow") {   // at his shoulder and a little ahead, after him as he swings
     const O = KB.tow, l = kmEase(u0 / O.t), c = Math.cos(he.psi), s = Math.sin(he.psi), f = O.at[2] - state.speed * O.lag, x = he.x - s * f + c * O.at[0], z = he.z - c * f - s * O.at[0], y = he.y + O.at[1] + 0.45 * Math.sin(t * 2.6) - clamp(he.vy * 0.05, -1.2, 1.2);
     b.x = lerp(b.f.x, x, l); b.y = lerp(b.f.y, y, l); b.z = lerp(b.f.z, z, l); b.k = lerp(b.f.k, O.k, l); b.h += wrapPi(he.psi - b.h) * Math.min(1, 3 * dt); turn = 0.15 * Math.sin(t * 1.7);
   } else if (b.st === "tied" || b.st === "down") {

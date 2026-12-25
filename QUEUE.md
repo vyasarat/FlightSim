@@ -122,6 +122,11 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    helicopter's mission is about a minute and a half, half of it the way there.
 3a. **Captain Kite's cat and balloon, polish** (v293; none of it blocks): the view as he tows the balloon home over the long avenues is the dearest of
    his (535 draws, 5 of them the mission's own; the rest is the city, which plain swinging draws there too).
+   From its reviews (2026-12-25): the owners' faces are hidden at the hand-over; the hopping cat sits in the sky; the cats' faces are skewed in
+   mid-turn; the yellow washing reads as an "n"; the box's red flap and egg; where the strip stands on the ground; Kite is small in the ending of the
+   octopus's balloon; numbers and colours still written in `kitecat.js`, `kiteballoon.js` and `kitemission.js` belong in `TUNE`. And as the balloon is
+   caught and as it lifts him (not as he tows it) its top is over the glass: it is about 17 m from Kite's hand to there, so that needs a picture of
+   its own for those seconds, not a number.
 3a. **The double catch, polish** (v289's reviews, 2026-12-24; none of it blocks): step 21, the ship is small and dull beside the tower and the
    rainbow, worst in fog; step 23, two rings, and the white one is his handle; step 16, no click or flash as the picture is taken, and the game's camera
    button looks like the same idea; step 24, the ship turns dark grey; step 19's track is thin and dim on black; step 20 shows no boom, and its line does not

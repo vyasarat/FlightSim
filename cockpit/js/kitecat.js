@@ -9,6 +9,7 @@
 // and after her); up on to his head; down to whoever is waiting; into their arms; the big soft ending with all the cats of the street.
 // THE PARTS (KC_PARTS): `who` the cat and whose she is, `where` what she sits on (TUNE.rescue.cat.spots: roofs surveyed clear for her, for Kite
 // beside her and for the picture; the one about `start` m away is used), `sur` the surprise, `end`. voice.js says each part's own line.
+// THE CALL SHOWS HER FACE: a round white card with this very cat on it, at the ring (kcSign, TUNE.rescue.cat.sign), till he sets off; a finger on it is one on the ring.
 // Another cat: a row in KC_CATS, an owner in kitemission.js kmWho, its lines in VOICE.md. Another roof: a row in `spots` (scripts/kite_missions_survey.js finds them).
 // ---------------------------------------------------------------------------
 const KC = RSQ.cat;
@@ -18,7 +19,7 @@ const KC_CATS = {   // fur, its light part, the paws, the stripes, the collar; r
   socks: { c: 0x2b2f38, c2: 0x3d434f, paw: 0xf2f4f7, dark: null, collar: "red", eye: 0xffd23e, w: 0.82, head: 1.08, ear: 1.35, k: 1.35, ride: 0.62, voice: 1.45, own: "girl" },
   button: { c: 0x8fa3cc, c2: 0xf2f4f7, paw: 0xf2f4f7, dark: null, collar: "blue", eye: 0x5fb8ff, w: 1.1, head: 1.04, ear: 0.85, k: 1.5, ride: 0.58, voice: 0.85, own: "granny", fluff: true },
 };
-const kc = { cats: {}, props: {}, ends: {}, c: null, mob: null, birds: null, bs: [], g: { x: 0, y: 0, z: 0 }, r: { x: 0, y: 0, z: 0 } };
+const kc = { cats: {}, signs: {}, sign: { m: null, i: 0, u: 0, v: 0, t: 0 }, props: {}, ends: {}, c: null, mob: null, birds: null, bs: [], g: { x: 0, y: 0, z: 0 }, r: { x: 0, y: 0, z: 0 } };
 
 // ---- the cats --------------------------------------------------------------------------------------------------------------------------
 // sitting, feet at 0, facing -z, about 2.5 high: body, head (it turns), lids (asleep), tail (it swishes)
@@ -47,6 +48,11 @@ for (const n in KC_CATS) kmLater(() => {
   const o = KC_CATS[n], g = new THREE.Group(), body = rsqMesh(kcBody(o)), head = rsqMesh(kcHead(o)), lids = rsqMesh(kcLids(o)), tail = rsqMesh(kcTail(o));
   head.position.set(0, 1.42, -0.12); head.add(lids); tail.position.set(0, 0.1, 0.5 * o.w); head.rotation.order = "YXZ"; g.add(body, head, tail); kmPut(g); g.visible = false;
   kc.cats[n] = { g, body, head, lids, tail, o, st: "away", t: 0, x: 0, y: 0, z: 0, h: 0, k: o.k, look: 0, nod: 0, sq: 1, a: null, arc: null };
+});
+// her face on its card, its middle at 0: flat colours, as the strip's pictures are, and drawn over everything but the yellow arrow
+for (const n in KC_CATS) kmLater(() => {
+  const K = TUNE.palette, C = new THREE.CylinderGeometry(1, 1, 1, 40), F = KC.sign.face, card = (c, r, z) => ({ g: C, c, p: [0, 0, z], s: [r, 0.06, r], r: [Math.PI / 2, 0, 0] });
+  const g = kc.signs[n] = kmPut(new THREE.Mesh(rsqMerge([card(K.ink, F.edge, 0.95), card(K.white, F.card, 0.85), ...kcHead(KC_CATS[n]).map(q => Object.assign(q, { p: [q.p[0], q.p[1] - F.mid, q.p[2]] }))]), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true }))); g.renderOrder = 40;
 });
 
 // ---- what she sits on: its foot at 0 on the roof, her seat at KC.seat[name] ------------------------------------------------------------------
@@ -184,7 +190,7 @@ function kcMobFrame(m, t1) {
 }
 function kcFrame(m, dt) {
   const live = m === rsq.m, k = m.k, S = m.s, T = m.st, key = live ? krRow(m).key : "over", c = kc.c, h = T.home, t = state.gameT; if (!c) return;
-  c.t += dt;
+  c.t += dt; if (!live || !m.call) for (const n in kc.signs) kc.signs[n].visible = false;
   // her: on her way somewhere, or where she sits
   if (c.st === "leap") {
     const A = c.arc, u = clamp(c.t / A.T, 0, 1), e = kmEase(u), b = A.b === "head" ? { x: he.x, y: he.y + 1.7, z: he.z } : A.b; c.x = lerp(A.x, b.x, e); c.z = lerp(A.z, b.z, e); c.y = lerp(A.y, b.y, e) + 4 * u * (1 - u) * A.up; c.k = lerp(A.k0, A.k1, e); if (u < 0.9 && Math.hypot(b.x - A.x, b.z - A.z) > 0.5) c.h += wrapPi(Math.atan2(-(b.x - A.x), -(b.z - A.z)) - c.h) * Math.min(1, 9 * dt);
@@ -213,8 +219,20 @@ function kcFrame(m, dt) {
 }
 // (after he is posed) she rides on his head, holding on
 function kcLate(m) {
+  for (const n in kc.signs) kc.signs[n].visible = false; m.sign = null;
   const c = kc.c; if (c && c.st === "ride") { const G = vehicleModel.userData.g; if (G) { kmV.set(0, 1.0, 0.06).applyMatrix4(G.matrixWorld); c.x = kmV.x; c.y = kmV.y; c.z = kmV.z; c.h = he.psi; c.g.position.copy(kmV); c.g.quaternion.copy(G.getWorldQuaternion(kmQ)); } }
-  kmLate(m);
+  const t = kmLate(m); if (t && m.call) kcSign(m, t);
+}
+// at the ring `t`: over it if there is room, else beside it, else under it; never where the arrow is, nor over Kite, nor off the clear part of the glass
+function kcSign(m, t) {
+  const Q = KC.sign, s = kc.sign, R = rsqRect(), B = t.body, g = kc.signs[m.parts.who], off = KR.touch + Q.px - Q.lap, fresh = s.m !== m; if (!g) return; let bi = 0, bs = Infinity;
+  Q.at.forEach(([u, v], i) => {
+    const x = t.x + u * off, y = t.y + v * off, out = Math.max(0, R.x0 + Q.px - x, x + Q.px - R.x1) + Math.max(0, R.y0 + Q.px - y, y + Q.px - R.y1), on = Math.max(0, B.r + Q.px - kmOffBar(B, x, y));
+    const w = i * Q.next + (out + on) * Q.bad + (v && v === t.side ? Q.arrow : 0) - (!fresh && i === s.i ? Q.keep : 0); if (w < bs) { bs = w; bi = i; }
+  });
+  const e = fresh ? 1 : 1 - Math.exp(-Q.rate * Math.max(0, state.gameT - s.t)); s.m = m; s.i = bi; s.t = state.gameT; s.u += (Q.at[bi][0] - s.u) * e; s.v += (Q.at[bi][1] - s.v) * e;
+  const x = clamp(t.x + s.u * off, R.x0 + Q.px, R.x1 - Q.px), y = clamp(t.y + s.v * off, R.y0 + Q.px, R.y1 - Q.px); m.sign = { x, y };
+  g.visible = !state.exploding && !menuOpen(); rsqOut(x, y, Q.deep, g.position); const k = Q.px / Q.face.edge / rsqPxM(Q.deep); g.scale.set(k, k, k * Q.face.flat); g.quaternion.copy(camera.quaternion); g.rotateY(Math.PI); g.rotateZ(Q.sway * Math.sin(state.gameT * Q.swayV));
 }
 function kcShot(m) {
   const r = krRow(m), T = m.st, h = T.home;

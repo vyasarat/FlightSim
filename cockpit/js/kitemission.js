@@ -10,6 +10,9 @@
 //   kmTapRow     a step on the spot: one thing in the ring, and any touch is it.
 //   m.st         where the mission is: m.st.home, whoever is waiting and the end (kmHome: a place on the pavement with room, TUNE homes).
 //   kmView       a picture of some points that no wall stands in: the first way of looking, of those asked, that is clear.
+//   kmPlace      THE RING IS NEVER OVER KITE: on the glass he is a rounded bar from his feet to his head (kmBody), and a ring that would be over it goes
+//                out past him, only as far as it must (up, if what he looks for is right behind him); where that is off the picture, under a button or the
+//                strip, round him the short way to where it is not. A finger on the thing itself counts as well (kiterobbers.js krPoint).
 //
 // EVERY MISSION'S ROWS are all of them, in order, in def.rows (voice.js numbers its lines by that); `begin` keeps the ones its parts use
 // (kmRows: a row with `only: [part, choice]` belongs to that choice).
@@ -18,7 +21,7 @@
 // NOBODY IS EVER HURT, dropped or frightened; an animal is shy at most. No timers: whatever moves gets slower and lower, never away.
 // ---------------------------------------------------------------------------
 const KM = RSQ.kiteMore;
-const km = { q: [], built: false, all: [], home: null, lastHome: "", seed: 0x51d7, hearts: [], heartAt: 0, folk: {}, hang: null, party: 0, props: {} };
+const km = { q: [], built: false, all: [], home: null, lastHome: "", seed: 0x51d7, hearts: [], heartAt: 0, folk: {}, hang: null, party: 0, props: {}, turn: null, want: 0 };
 const kmV = new THREE.Vector3(), kmW = new THREE.Vector3(), kmS = new THREE.Vector3(), kmQ = new THREE.Quaternion(), kmE = new THREE.Euler(), kmM = new THREE.Matrix4(), kmC = new THREE.Color(), kmF = new THREE.Vector3(0, 0, 1);
 function kmRnd() { km.seed = (km.seed * 1664525 + 1013904223) >>> 0; return km.seed / 4294967296; }   // (its own stream)
 const kmEase = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
@@ -35,7 +38,8 @@ function kmHide() {
   if (km.hang) { if (he.leg === km.hang) { he.line.on = false; he.line.back = 0; heFree(); } km.hang = null; }
   for (const o of km.all) o.visible = false;
   for (const q of km.hearts) q.life = 0;
-  km.party = 0; krHide();
+  km.party = 0; km.turn = null; krHide();
+  if (kr.built) kr.st.beam.visible = kr.on;   // (kmFrame put the police station's light out: back for the robbers and for plain swinging)
 }
 kmLater(() => {   // hearts (one draw), the light over whoever is waiting, the crowd (the robbers' own shapes)
   const h = new THREE.Shape(); h.moveTo(0, -1); h.bezierCurveTo(-0.5, -0.45, -1.1, 0, -1, 0.5); h.bezierCurveTo(-0.9, 1, -0.2, 1, 0, 0.45); h.bezierCurveTo(0.2, 1, 0.9, 1, 1, 0.5); h.bezierCurveTo(1.1, 0, 0.5, -0.45, 0, -1);
@@ -118,6 +122,36 @@ function kmHomeShot(h, a, b, top, down) {
   return kmView(pts, KM.look.turn.flatMap(t => down.map(d => { const q = c(t); return [q[0], -d, q[1]]; })), see);
 }
 
+// ---- the ring and Kite ------------------------------------------------------------------------------------------------------------------
+// Kite on the glass (px): his middle, half of him from there to his head, how thick he is, and how near that bar the ring's middle may be
+const kmB = { x: 0, y: 0, hx: 0, hy: 0, r: 0, R: 0 }, kmBv = new THREE.Vector3(), kmBo = new THREE.Vector3(), kmBq = new THREE.Quaternion(), kmBe = new THREE.Euler(0, 0, 0, "YXZ");
+function kmBody() {
+  const C = KM.clear, B = kmB, W = innerWidth / 2, H = innerHeight / 2, p = (y) => kmBv.set(0, y, 0).applyQuaternion(kmBq).add(kmBo);
+  kmBq.setFromEuler(kmBe.set(he.bp || 0, he.psi, -he.roll || 0)); kmBo.set(he.x, he.y, he.z);
+  const deep = -p(0).applyMatrix4(camera.matrixWorldInverse).z; p(C.head).project(camera); const x = (kmBv.x + 1) * W, y = (1 - kmBv.y) * H; p(C.feet).project(camera); const u = (kmBv.x + 1) * W, v = (1 - kmBv.y) * H;
+  B.x = (x + u) / 2; B.y = (y + v) / 2; B.hx = (x - u) / 2; B.hy = (y - v) / 2; B.r = Math.min(C.most, C.r * rsqPxM(Math.max(1, deep))); B.R = B.r + KR.touch + C.pad; return B;
+}
+// from his middle along (ux, uy), how far out the ring is clear of him; and how far a place is from the bar's middle line
+function kmOut(B, ux, uy) { const H = Math.hypot(B.hx, B.hy), a = Math.abs(ux * B.hx + uy * B.hy), c = Math.abs(ux * B.hy - uy * B.hx); return B.R * a < H * c ? B.R * H / c : a + Math.sqrt(Math.max(0, B.R * B.R - c * c)); }
+function kmOffBar(B, x, y) { const n = B.hx * B.hx + B.hy * B.hy, u = n ? clamp(((x - B.x) * B.hx + (y - B.y) * B.hy) / n, -1, 1) : 0; return Math.hypot(x - B.x - u * B.hx, y - B.y - u * B.hy); }
+function kmPlace(m, t) {
+  const C = KM.clear, B = t.body = kmBody(), dx = t.x - B.x, dy = t.y - B.y, d = Math.hypot(dx, dy), D = d ? kmOut(B, dx / d, dy / d) : kmOut(B, 0, -1); km.want = 0; if (d >= D) return t;
+  const R = rsqRect(), q = KR.touch, a = Math.atan2(dy - D + d, dx), P = { x: 0, y: 0 }, at = (e) => { const c = Math.cos(e), s = Math.sin(e), k = kmOut(B, c, s); P.x = B.x + c * k; P.y = B.y + s * k; return P.x >= R.x0 + q && P.x <= R.x1 - q && P.y >= R.y0 + q && P.y <= R.y1 - q; };
+  if (!at(a)) {   // (round him, either way, to the first place that is inside; the side it is on already, unless the other is much nearer)
+    const go = (s) => { let u = C.step; while (u < Math.PI && !at(a + s * u)) u += C.step; if (u >= Math.PI) return 9; let lo = u - C.step; for (let i = 0; i < 5; i++) { const e = (lo + u) / 2; if (at(a + s * e)) u = e; else lo = e; } return u; };
+    const l = go(-1), r = go(1), was = km.turn || 0; if (Math.min(l, r) < 9) km.want = l + (was > 0 ? C.side : 0) < r + (was < 0 ? C.side : 0) ? -l : r;
+  }
+  at(a + (km.turn === null ? km.want : km.turn)); const x = clamp(P.x, R.x0 + q, R.x1 - q), y = clamp(P.y, R.y0 + q, R.y1 - q);
+  // (the arrow in it: on past him; the way to the thing itself once that is off the picture)
+  const w = smoothstep(0, RSQ.lead.off, t.off2), vx = t.x + t.ux * t.off2 - x, vy = t.y + t.uy * t.off2 - y, n = Math.hypot(vx, vy) || 1, ux = lerp(Math.cos(a), vx / n, w), uy = lerp(Math.sin(a), vy / n, w), l = Math.hypot(ux, uy) || 1;
+  t.push = Math.hypot(x - t.x, y - t.y); t.x = x; t.y = y; t.ux = ux / l; t.uy = uy / l; return t;
+}
+// the yellow arrow outside the ring, under it or over it: on the other side when it would be over Kite there and is not here (the robbers' has no `body`: as asked)
+function kmArrowSide(t, below) {
+  const B = t.body, R = rsqRect(), o = KR.arrow.px, y = (b) => t.y + (b ? 1 : -1) * (KR.touch + o), on = (b) => kmOffBar(B, t.x, y(b)) < B.r + o, fits = (b) => y(b) - o >= R.y0 && y(b) + o <= R.y1;
+  return B && on(below) && !on(!below) && fits(!below) ? !below : below;
+}
+
 // ---- the rows --------------------------------------------------------------------------------------------------------------------------
 const kmFlat = (p) => Math.hypot(p.x - he.x, p.z - he.z);
 // on to a place, clear of what stands there (m.st.miss: { x, z, r, y1 })
@@ -165,16 +199,18 @@ function kmFrame(m, dt) {
   const bk = live && !m.on && (r.back || krChase() > 0.3) ? 1 : 0; kr.back = clamp(kr.back + (bk ? dt : -dt) / KR.backT, 0, 1);
   if (km.party > 0) { km.party -= dt; for (let i = 0; i < 3; i++) { const p = kmAt(h, KM.wide[0] + kmRnd() * (KM.wide[1] - KM.wide[0]), -4 + kmRnd() * 7), q = krThrow(kr.bits, p.x, p.y + 14 + kmRnd() * 6, p.z, 4, 4, p.y + 0.1, 5); q.vy -= 3; } }
   krBitsFrame(dt); kmHeartsFrame(dt);
-  const lit = live && r.home && r.go && k.phase === "do"; if (kr.st.beam) kr.st.beam.visible = false;   // (one light in the sky: his; the police station's own is back after)
+  const lit = live && r.home && r.go && k.phase === "do"; if (kr.st.beam) kr.st.beam.visible = false;   // (one light in the sky: his; the police station's own is back after: kmHide)
   km.beam.visible = !!lit; if (lit) { const p = kmAt(h, KM.ownerAt, 0); km.beam.position.set(p.x, p.y + KM.beam.up / 2, p.z); }
   if (!live) kr.arrow.visible = kr.line.visible = false;
+  km.turn = !live || !r.go || k.phase !== "do" ? null : km.turn === null ? km.want : km.turn + (km.want - km.turn) * Math.min(1, KM.clear.rate * dt);   // (kmPlace: eased)
 }
 // (after the frame's camera is set) the big yellow arrow while he looks for something (`under`: from below, it is what hangs over the ring that he looks for)
-function kmLate(m, under) { const r = krRow(m); krArrow(r.go && m.k.phase === "do" ? krRing(m) : null, under); }
+function kmLate(m, under) { const r = krRow(m), t = r.go && m.k.phase === "do" ? krRing(m) : null; krArrow(t, under); return t; }
 const kmPop = () => { synthBlip("sine", 300, 1500, 0.09, 0.2, 0); chime(); };
 
 // ---- a DEF: what the two do alike ----------------------------------------------------------------------------------------------------------
 function kmDef(o) {
+  o.kite.place = kmPlace;
   return rsqRegister(Object.assign({
     kind: "hero", tune: KR.kit, pointing: true, body: KR.body, build: () => kmBuild(false), hide: kmHide, world(on) { if (!on && km.built) kmHide(); },
     busy: () => false, playing: () => false, free: () => kr.built && !dadActive(), bang() {}, clear: () => true,

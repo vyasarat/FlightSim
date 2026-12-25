@@ -3209,6 +3209,9 @@ const TUNE = {
       homeD: 170, above: 4, endT: 10.5, partyT: 6, hearts: 26, heartT: 1.8, jump: 1.1, hop: [11, 10.5],   // m from the find to home, about; m over it he lands from; s of the end; a jump's height; a hop: m/s up, and how that makes its time
       ownerAt: 2.9, kiteAt: 6.6, bigAt: -5, bigOut: -0.5, crowd: [-1.5, -6.5], near: [0, 9.5], wide: [-11, 9],
       beam: { r: 2.2, up: 150, op: 0.35 },                                 // the light over whoever is waiting
+      // the ring never over Kite: he is this thick (m; at most `most` px), from so far over his middle to so far under it; px between them; round him to where there is
+      // room looked for every `step` rad, the side it is on already kept unless the other is `side` rad nearer; how fast it goes round (1/s)
+      clear: { r: 0.6, most: 110, head: 1.2, feet: -0.9, pad: 10, step: 0.1, side: 0.5, rate: 8 },
       look: { turn: [0, 0.3, -0.3, 0.6, -0.6], near: [0.1, 0.22, 0.4], end: [0.16, 0.3, 0.45] },   // the ways a picture of a home is tried: turned (rad), and how steeply down
     },
     // (v293) the cat on the roof (js/kitecat.js)
@@ -3222,6 +3225,9 @@ const TUNE = {
       seat: { tower: [0, 6.1, 0], garden: [0, 1.06, 0], washing: [0, 1.3, -0.9], box: [0, 0.3, 0] }, room: { tower: 3, garden: 4, washing: 4.2, box: 2.2 }, wide: { tower: 2.9, garden: 2.4, washing: 2.2, box: 2.4 },   // where she sits on it; how wide it is (m)
       start: 170, hopT: 1.5, hopUp: 9, climbT: 0.9, arms: 2.0, armK: 0.62,        // m off it is, about; her leaps; how high she is held, and how big then
       birds: { n: 10, t: 3, k: 1.15, r: { tower: 2.3, garden: 2.7, washing: 3 }, low: { garden: 1.0, washing: 1.3 } },
+      // the card with her face on it at the call's ring: px (its edge), over the ring's edge by so much; tried in turn: over it, right, left, under it, and what counts against a place (px:
+      // each one further on; each px off the glass or over Kite; the arrow there; the one it has already, for it); how fast it goes to another (1/s), m from the eye, how it sways; the card and its edge (her head's m), her head's middle, and how flat it all is (a picture: seen from the side it would be a nose beside a face)
+      sign: { px: 54, lap: 8, at: [[0, -1], [1, 0], [-1, 0], [0, 1]], next: 12, bad: 3, arrow: 1000, keep: 20, rate: 9, deep: 3, sway: 0.09, swayV: 2.6, face: { edge: 1.16, card: 1.05, mid: 0.5, flat: 0.12 } },
       big: { milk: 4.4, wool: 2.7, nap: 4.3 }, bigRing: { milk: 1.6, wool: 2.7, nap: 1.6 }, roll: 1.1, rollR: 3.6,   // the end's big things (radius, m); the ring's height on them; the wool's way round
       mob: 8, mobK: 0.95, mobCol: [0xe8893a, 0x4a505c, 0xf2f4f7, 0xaab3c2, 0xc98a5e, 0xf6d9a8, 0x8a5a38, 0xffffff],
       ways: [1.35, -1.35, 1.75, -1.75, 0.9, -0.9, 2.2, -2.2], down: [0.16, 0.34, 0.6],          // the picture on the roof: from the side (rad off the way from Kite to her), and how steeply down
@@ -3235,7 +3241,7 @@ const TUNE = {
       start: 180, high: 50, low: 30, tire: 24, v: [7, 1.8], zig: [3.5, 0.09], bob: [6, 0.12], round: [3.2, 12, 9],   // m off it starts, about; m over the street at first and at last, over s; m/s then; its wobble: m, and per m of way; the crossing's: across, along, slower by
       rope: 5, k: 1.3, see: 100, seeT: 0.5, least: 1.2, reach: [24, 55], haul: 1.1,              // its string (m); found nearer than this, in sight so long (s); his line's reach (m) at first and once it is tired; s up to it
       duckK: 1.9, duckRide: 0.72, zoom: { at: 0.75, t: 2.6, far: 34, turns: 2.5, r: [4, 14, 5] }, lift: { h: 46, t: [2.6, 3.3], end: 0.35 },
-      tow: { at: [1.8, 4.3, 3.2], lag: 0.07, k: 0.4, t: 0.9 },                       // towed: m to his right, up, ahead; how it hangs back with his speed; its size
+      tow: { at: [1.8, 1.4, 2.4], lag: 0.07, k: 0.36, t: 0.9 },                      // towed: m to his right, up, ahead; how it hangs back with his speed; its size (low and small enough to stay under the strip: at 4.3 up its top was off the glass)
       tiedK: 0.42, bigK: 0.8, ropeHome: 0.5, puff: 0.75, pumpAt: [-0.6, 1.6], top: 11.5, wide: [-10, 8.8],
       many: 90, manyEvery: 0.07, manyUp: 45, bounceT: 8, bounceUp: 12, on: 0.93, pals: [[-10.5, -4.5, 2.2, 0.5], [0.8, -5.5, 3, 0.5]],
       look: [[0, -0.05, 1], [0, -0.05, -1], [0.35, -0.05, 1], [0.35, -0.05, -1], [0, -0.3, 1], [0, -0.3, -1]],

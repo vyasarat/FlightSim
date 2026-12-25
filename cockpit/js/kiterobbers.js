@@ -330,10 +330,11 @@ function krGoal(m) {   // where he should go, now
 }
 function krRingAt(m) { const k = krRow(m).key; if (/^(find|wrap)/.test(k)) return krMid(krWho(m), krT); return krChuteAt(); }
 function krChuteAt() { const s = kr.st, Q = KR.station.chute; krT.x = s.x + Q.x; krT.y = s.y + KR.station.h + 1; krT.z = s.z + Q.z; return krT; }
-// THE RING on what he is after. Where that is far off or behind a wall and Kite is in front of it on the glass, the ring stands
+// THE RING on what he is after (the robbers'; the cat's and the balloon's keeps off Kite by its own rule, kitemission.js kmPlace). Where that is far off or behind a wall and Kite is in front of it on the glass, the ring stands
 // off him, above him if in doubt, and the arrow in it points on past him: never at his own hero.
 function krRing(m) {
   const t = rsqPxOff(m, m.def.kite.ring(m), KR.touch), L = KR.lift, w = kr.lift * (1 - smoothstep(0, RSQ.lead.off, t.off2)); t.push = 0; t.rx = t.x; t.ry = t.y;
+  if (m.def.kite.place) return m.def.kite.place(m, t);   // (v293: his other missions' own: kitemission.js kmPlace)
   if (w <= 0.01) return t;
   const c = rsqPx(krV.set(he.x, he.y, he.z), 1), R = rsqRect(), dx = t.x - c.x, dy = t.y - c.y, d = Math.hypot(dx, dy); if (d >= L.px) return t;
   const vy = dy - L.px * (1 - d / L.px), n = Math.hypot(dx, vy) || 1, x = clamp(lerp(t.x, c.x + dx / n * L.px, w), R.x0 + KR.touch, R.x1 - KR.touch), y = clamp(lerp(t.y, c.y + vy / n * L.px, w), R.y0 + KR.touch, R.y1 - KR.touch);
@@ -351,7 +352,7 @@ const krWn = { x: 0, y: 0, z: 0 };
 function krWorn(m) { const r = krWho(m); return /^wrap/.test(krRow(m).key) && r.st === "sit" && r.t > KR.run.tire + KR.anyT ? krMid(r, krWn) : null; }
 function krPoint(m, dt, key = krRow(m).key.replace(/^(find|wrap)/, "rob"), worn = krWorn(m)) {
   // (his finger is read as it is, not through the kit's gesture: one already down when the call comes is swinging him, and counts)
-  krLiftFrame(m, dt); const t = krRing(m), x = (state.touchNX + 1) / 2 * innerWidth, y = (1 - state.touchNY) / 2 * innerHeight, d = krTouch() ? Math.min(Math.hypot(x - t.x, y - t.y), Math.hypot(x - t.rx, y - t.ry)) : 1e9, near = d < KR.aimPx;
+  krLiftFrame(m, dt); const t = krRing(m), x = (state.touchNX + 1) / 2 * innerWidth, y = (1 - state.touchNY) / 2 * innerHeight, d = krTouch() ? Math.min(Math.hypot(x - t.x, y - t.y), Math.hypot(x - t.rx, y - t.ry), m.call && m.sign ? Math.hypot(x - m.sign.x, y - m.sign.y) : 1e9) : 1e9, near = d < KR.aimPx;   // (`sign`: the picture at the ring that says what the call is about, kitecat.js: touching that is touching the ring)
   // a touch on him holds on to him: the finger need not keep up with him as he runs, and a quick tap is enough. Dragged off to another
   // place (hero.js counts the places he chooses: he.picks), or lifted after a longer hold, he is let go
   if (kr.latch !== key || (krTouch() ? !near && he.picks !== kr.latchN : he.pressT > HE.touch.tap)) kr.latch = null;
@@ -632,8 +633,8 @@ function krString(a, b, u, w) {
 function krArrow(t, under) {
   const A = kr.arrow, show = !!t && !state.exploding && !menuOpen(); A.visible = show; if (!show) return;
   const o = KR.arrow, bob = Math.sin(state.gameT * 6) * o.bob;
-  if (t.off2 > RSQ.lead.off || t.push > KR.touch * 0.4) { const c = o.edge + bob; rsqOut(clamp(t.x + t.ux * c * 0.3, o.px * 1.3, innerWidth - o.px * 1.3), clamp(t.y + t.uy * c * 0.3, o.px * 1.3, innerHeight - o.px * 1.3), RSQ.lead.at, A.position); A.quaternion.copy(camera.quaternion); A.rotateZ(Math.atan2(-t.uy, t.ux)); }
-  else { const y = t.y - KR.touch - o.px + bob, R = rsqRect(), below = under ? t.y + KR.touch + o.px * 2 < R.y1 : y - o.px < R.y0; rsqOut(t.x, below ? t.y + KR.touch + o.px - bob : y, RSQ.lead.at, A.position); A.quaternion.copy(camera.quaternion); A.rotateZ(below ? Math.PI / 2 : -Math.PI / 2); }
+  if (t.off2 > RSQ.lead.off || t.push > KR.touch * 0.4) { t.side = 0; const c = o.edge + bob; rsqOut(clamp(t.x + t.ux * c * 0.3, o.px * 1.3, innerWidth - o.px * 1.3), clamp(t.y + t.uy * c * 0.3, o.px * 1.3, innerHeight - o.px * 1.3), RSQ.lead.at, A.position); A.quaternion.copy(camera.quaternion); A.rotateZ(Math.atan2(-t.uy, t.ux)); }
+  else { const y = t.y - KR.touch - o.px + bob, R = rsqRect(), below = kmArrowSide(t, under ? t.y + KR.touch + o.px * 2 < R.y1 : y - o.px < R.y0); t.side = below ? 1 : -1; rsqOut(t.x, below ? t.y + KR.touch + o.px - bob : y, RSQ.lead.at, A.position); A.quaternion.copy(camera.quaternion); A.rotateZ(below ? Math.PI / 2 : -Math.PI / 2); }
   A.scale.setScalar(o.px / rsqPxM(RSQ.lead.at));
   if (rsqLd.arrow) rsqLd.arrow.visible = false;   // (one arrow: this one)
 }

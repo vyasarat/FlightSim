@@ -1,17 +1,20 @@
 "use strict";
 // CAPTAIN KITE'S CAT ON THE ROOF AND HIS RUNAWAY BALLOON (v293, kitemission.js + kitecat.js + kiteballoon.js), played by a real finger on the iPad both ways.
 //   KM2  each mission whole with the finger just held on the ring, in sets that use every part once: its steps in order, brisk, no bang, nothing solid,
+//        the ring never over Kite; the cat's face on its card at the ring all through her call;
 //        nothing left; the ring always on the glass and clear of the buttons, the yellow arrow while he looks for something, and on the spot the thing
 //        he must tap in the picture with no wall before it; Kite in it; no way to a place through a wall; zero text
 //   KM3  no skill: a finger held to one side, or a scribble: the balloon tires and is caught; the cat is reached by the help between touches
 //   KM4  hands off after joining: the help plays each to its end, and until it does no step is over by itself (the balloon is found by being seen: the one that is)
 //   KM5  every way out at every step and in every payoff (the cards, another vehicle, himself again, dad mode, another mission): nothing left of it, and he is not left hanging
-//   KM6  the parts: all come, never the same twice running, each with its spoken lines; all three missions come from his deck, each before any comes again
+//   KM6  the parts: all come, never the same twice running, each with its spoken lines; all three missions come from his deck, each before any comes again;
+//        so too from the deck v292 saved, when there were only the robbers
 //   KM7  every roof and every home: clear of the roofs' own things and of every wall, both pictures clear, a way on to it; nothing in the solids registry
 //   KM8  with no mission on nothing here touches his swinging
 //   KM9  a finger all through the last scene: Kite stays in the picture; after that it is his again, and he is never left standing on air
 //   KM10 the radio button in all three of his endings: not there before Kite is his again, there the next moment, on the glass; tapped at once, while the voice is still
-//        telling the last one: that is said to its end, then the next one's opening, neither cut; nothing left of the last one; and so again
+//        telling the last one: that is said to its end, then the next one's opening, neither cut; nothing left of the last one; and so again; the police station's
+//        light is lit in every robbers' mission, after a cat or a balloon too
 const { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js"), { kiteMissionsInstall } = require("./kite_missions_play.js");
 const { fastSkip } = require("./harness_tiers.js");
 const SUR = { cat: { sleep: ["wake"], birds: ["birds"], hop: ["hello", "after"] }, balloon: { zoom: ["again"], duck: ["duck"], lift: ["lift"] } };
@@ -27,13 +30,16 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
       const sets = await page.evaluate((key) => __HR.sets(key), key);
       for (const parts of lean && key === "balloon" ? [sets[0]] : sets) {
         const p = await ev("KM2 " + key, ([key, parts]) => {
-          const H = __HR, S = __lp.state; H.start(); const ok = H.mission(key, parts), m0 = rsq.m, o = { ok, parts, steps: [], at: {}, bad: [], text: [], arrow: 0, off: 0, cut: 0, hid: {}, solid: 0 }, forced0 = kr.forced || 0, t0 = S.gameT; let n = 0, call = true, last = "", since = 0;
+          const H = __HR, S = __lp.state; H.start(); const ok = H.mission(key, parts), m0 = rsq.m, o = { ok, parts, steps: [], at: {}, bad: [], text: [], arrow: 0, off: 0, cut: 0, hid: {}, solid: 0, rings: 0, onKite: 0, calls: 0, card: 0, tow: 0, towOff: 0 }, forced0 = kr.forced || 0, t0 = S.gameT; let n = 0, call = true, last = "", since = 0;
           const inB = (p) => { const v = new THREE.Vector3(p.x, p.y, p.z).project(camera); return v.z < 1 && Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98; };
           H.onFrame = () => {
             const m = rsq.m; if (!m) return; n++; const k = m.k, key = H.row(), r = k.rows[k.i], c = camera.position; if (o.at[key] === undefined) { o.at[key] = +(S.gameT - t0).toFixed(1); o.steps.push(key); }
             if (call && !m.call) { call = false; o.joined = +(S.gameT - t0).toFixed(1); }
             camera.updateMatrixWorld(); const ph = key + k.phase; if (ph !== last) { last = ph; since = 0; } since++;
             if (r.go && k.phase === "do" && since > 2) { const A = kr.arrow, v = A.getWorldPosition(new THREE.Vector3()).project(camera); if (!(A.visible && Math.abs(v.x) < 0.97 && Math.abs(v.y) < 0.97)) o.arrow++; }
+            if (r.go && k.phase === "do" && !m.gl && since > 2) { const t = krRing(m), B = t.body; o.rings++; if (!B || kmOffBar(B, t.x, t.y) < B.r + KR.touch - 3) o.onKite++; }
+            if (m.key === "cat" && m.call && since > 2) { const g = kc.signs[parts.who], v = g.position.clone().project(camera), x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight, q = KC.sign.px * 0.9; o.calls++; if (!(g.visible && x > q && y > q && x < innerWidth - q && y < innerHeight - q && !H.boxes().some(b => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1)) < q))) o.card++; }
+            if (key === "tow" && k.phase === "do" && kb.b.st0 > KB.tow.t) { const b = kb.b, v = new THREE.Vector3(b.x, b.y + KB_TOP[parts.which][1] * b.k, b.z).project(camera); o.tow++; if (!((1 - v.y) / 2 * innerHeight > rsqRect().y0 - RSQ.lead.pad)) o.towOff++; }
             if (k.phase === "do" && !m.kitWait && !m.gl && n % 5 === 0) {
               const R = r.targets(m)[0]; if (R) { const q = R.r * 0.9; if (R.x - q < 0 || R.y - q < 0 || R.x + q > innerWidth || R.y + q > innerHeight) o.bad.push([key, "off", R.x | 0, R.y | 0]); for (const b of H.boxes()) if (Math.hypot(Math.max(b.x0 - R.x, 0, R.x - b.x1), Math.max(b.y0 - R.y, 0, R.y - b.y1)) < q) o.bad.push([key, b.id, R.x | 0, R.y | 0]); }
               if (R && m.on && rsq.camU >= 1 && r.at) { const q = r.at(m); if (!inB(q) || heClearTo(c.x, c.y, c.z, q.x, q.y, q.z, 0.1) < 0.97 || !inB(he) || heClearTo(c.x, c.y, c.z, he.x, he.y + 0.5, he.z, 0.1) < 0.97) o.hid[key] = (o.hid[key] || 0) + 1; }
@@ -48,7 +54,7 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
         }, [key, parts]);
         const tag = `(${at}, ${Object.values(parts).join("/")})`;
         check(`KM2 ${key} ${tag} the finger held on the ring: its steps in order, to the end, no bang, nothing solid, nothing left, no way through a wall (${p.T} s)`, p.ok && JSON.stringify(p.steps) === JSON.stringify(STEPS[key](parts.sur)) && p.end === "end:done" && !p.bangs && !p.solid && !p.left.length && !p.forced && p.T > 35 && p.T < 150, p);
-        check(`KM2 ${key} ${tag} what he must point at always on the glass and clear of the buttons; the yellow arrow while he looks; what he must tap in the picture with nothing before it, all of the cat, and Kite too; zero text`, !p.bad.length && !p.text.length && !p.arrow && !p.off && !p.cut && !Object.keys(p.hid).length, { bad: p.bad, text: p.text, arrow: p.arrow, off: p.off, cut: p.cut, hid: p.hid });
+        check(`KM2 ${key} ${tag} what he must point at always on the glass and clear of the buttons; the yellow arrow while he looks; what he must tap in the picture with nothing before it, all of the cat, and Kite too; the ring not over Kite; her face at the call; zero text`, !p.bad.length && !p.text.length && !p.arrow && !p.off && !p.cut && !Object.keys(p.hid).length && p.rings > 60 && p.onKite <= p.rings * 0.02 && (key !== "cat" || (p.calls > 10 && !p.card)), { rings: p.rings, onKite: p.onKite, calls: p.calls, card: p.card, tow: [p.towOff, p.tow], bad: p.bad, text: p.text, arrow: p.arrow, off: p.off, cut: p.cut, hid: p.hid });
       }
     }
     if (want(3)) {
@@ -74,8 +80,12 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
       const r = await ev("KM6", () => { const o = { twice: 0, n: {}, lines: [], deck: [] }; for (const key of ["cat", "balloon"]) { const d = __HR.def(key), seen = {}; let was = {}; for (let i = 0; i < 40; i++) { const p = rsqHand(d, true); for (const k in p) { if (p[k] === was[k]) o.twice++; (seen[k] = seen[k] || {})[p[k]] = 1; } was = p; } for (const k in d.parts) o.n[key + "." + k] = [Object.keys(seen[k]).length, d.parts[k].length];
           const A = VO_ACTS[key], rows = d.rows.map(q => q.key); for (const k in d.parts) for (const q of d.parts[k]) { const T = [A.open, A.celebrate, ...Object.values(A.rows)].filter(v => v.by === k), own = d.rows.filter(w => w.only && w.only[0] === k && w.only[1] === q); if (!(T.length && T.every(v => v[q])) && !(own.length && own.every(w => A.rows[w.key]))) o.lines.push([key, k, q]); } o.rows = (o.rows || []).concat(rows.filter(q => !A.rows[q])); }
         // (a fresh deck, as on his first day: the checks before this one have dealt from it, and nine from the middle of a round are not three whole ones)
-        __HR.start(); localStorage.removeItem("lp.decks"); deckS.d = null; for (let i = 0; i < 9; i++) { rsq.wait = 0; let t = 0; while (!rsq.m && t < 1200) { __HR.step(1); t++; } o.deck.push(rsq.m ? rsq.m.key : "none"); if (rsq.m) rsqEnd("left"); } return o; });
+        const come = (n, L) => { for (let i = 0; i < n; i++) { rsq.wait = 0; let t = 0; while (!rsq.m && t < 1200) { __HR.step(1); t++; } L.push(rsq.m ? rsq.m.key : "none"); if (rsq.m) rsqEnd("left"); } };
+        __HR.start(); localStorage.removeItem("lp.decks"); deckS.d = null; come(9, o.deck);
+        // (his own iPad's: v292 knew one mission of Kite's, and saved it as dealt)
+        o.old = []; localStorage.setItem("lp.decks", JSON.stringify({ seed: 292, d: { "kind.hero": ["robbers"] }, n: { "kind.hero": 0 } })); deckS.d = null; come(3, o.old); return o; });
       check("KM6 the parts: at least three of each, all come, never the same twice running, each with its spoken lines; the three missions come by themselves, each once before any comes again", !r.twice && Object.values(r.n).every(q => q[0] >= 3 && q[0] === q[1]) && !r.lines.length && !r.rows.length && [0, 3, 6].every(i => new Set(r.deck.slice(i, i + 3)).size === 3) && r.deck.every((q, i) => !i || q !== r.deck[i - 1]), r);
+      check("KM6 with the deck v292 saved, which knew only the robbers: the cat and the balloon are both among the next three, and the robbers not first", r.old.length === 3 && r.old.includes("cat") && r.old.includes("balloon") && r.old[0] !== "robbers", r.old);
     }
     if (want(7)) {
       const r = await ev("KM7", () => {
@@ -107,17 +117,17 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
         const load = async () => { voLoadFrame(); for (let i = 0; i < 300 && [...(vo.actWant || ["-"])].some(f => !vo.bufs[f]); i++) { voLoadFrame(); await new Promise(r => setTimeout(r, 50)); } };
         H.start();
         for (const [key, parts] of [["robbers", {}], ["cat", {}], ["balloon", { end: "bounce" }], ["balloon", { end: "hundred" }], ["robbers", {}]]) {
-          rsqReset(); H.step(3); H.mission(key, parts); rsqJoin(rsq.m); H.step(2); await load(); const m = rsq.m, o = { key, early: 0 }; H.run(300, last); await load(); const n0 = vo.seq; H.run(60, q => last(q) && q.k.phase === "pay"); H.lift();
+          rsqReset(); H.step(3); H.mission(key, parts); rsqJoin(rsq.m); H.step(2); const lit = () => !rsq.m || kr.st.beam.visible === (rsq.m.key === "robbers"); await load(); const m = rsq.m, o = { key, early: 0, lit: lit() }; H.run(300, last); await load(); const n0 = vo.seq; H.run(60, q => last(q) && q.k.phase === "pay"); H.lift();
           const b = el.radioBtn, there = () => !b.classList.contains("hidden") && rsqRadioShows(); H.down(innerWidth * 0.3, innerHeight * 0.55); for (let i = 0; i < 1200 && rsq.m === m && !rsqOver(m); i++) { if (there()) o.early++; H.step(1); } H.up(); o.free = +m.k.payT.toFixed(2);
           for (o.wait = 0; o.wait < 60 && !there(); o.wait++) H.step(1); const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; o.top = q.width > 40 && b.contains(document.elementFromPoint(x, y)); o.live = rsq.m === m; o.says = vo.cur && vo.cur.kind; const d0 = flags.rsqDone || 0;
-          H.tap(x, y); H.step(1); const n = rsq.m; o.next = !!n && n !== m && !n.call && n.key; o.done = (flags.rsqDone || 0) - d0; o.left = H.leaves().filter(l => ({ robbers: /^(nick|paul|loot|crowd|star)/, cat: /^cat/, balloon: /^balloon/ })[key].test(l));
+          H.tap(x, y); H.step(1); const n = rsq.m; o.next = !!n && n !== m && !n.call && n.key; H.step(1); o.lit = o.lit && lit(); o.done = (flags.rsqDone || 0) - d0; o.left = H.leaves().filter(l => ({ robbers: /^(nick|paul|loot|crowd|star)/, cat: /^cat/, balloon: /^balloon/ })[key].test(l));
           for (let i = 0; i < 60 * 24 && !(vo.log.some(e => e.n >= n0 && e.kind === "open" && e.t1 <= vo.t)); i++) H.step(1);
           const L = vo.log.filter(e => e.n >= n0 && /proud|celebrate|open/.test(e.kind)); o.said = L.map(e => [e.id, e.kind, +e.t0.toFixed(2), +e.t1.toFixed(2), e.why || ""]);
           o.order = L.map(e => e.kind).join(); o.cut = L.filter(e => e.cut !== null).length; o.gap = L.length === 3 ? +(L[2].t0 - L[1].t1).toFixed(2) : null; o.over = L.some((e, i) => i && (e.t0 < L[i - 1].t1 - 0.02 || e.at < L[i - 1].stop - 0.02)); o.whose = !!n && L.length === 3 && L[2].file.startsWith(VO_ACTS[n.key].dir + "/"); out.push(o);
         }
         rsqReset(); return out;
       });
-      check("KM10 the radio button in his endings: there the moment Kite is his again, not before; tapped at once, what is being said of the last one is said to its end, then the next one's opening, neither cut; the last one put away", r.every(o => !o.early && o.live && o.wait <= 3 && o.top && o.next && o.done === 1 && !o.left.length && o.free < 8.5 && o.order === "proud,celebrate,open" && !o.cut && !o.over && o.gap >= 0 && o.gap < 2 && o.whose) && r.filter(o => o.says === "celebrate").length >= 3, r);
+      check("KM10 the radio button in his endings: there the moment Kite is his again, not before; tapped at once, what is being said of the last one is said to its end, then the next one's opening, neither cut; the last one put away; the police station's light lit with the robbers, and only then", r.every(o => o.lit && !o.early && o.live && o.wait <= 3 && o.top && o.next && o.done === 1 && !o.left.length && o.free < 8.5 && o.order === "proud,celebrate,open" && !o.cut && !o.over && o.gap >= 0 && o.gap < 2 && o.whose) && r.filter(o => o.says === "celebrate").length >= 3, r);
     }
     check(`KM0 (${at}) no error on the page`, !errors.length, errors.slice(0, 5));
     await ctx.close();
