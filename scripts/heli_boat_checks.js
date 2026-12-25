@@ -49,11 +49,11 @@ module.exports = async function heliBoatChecks({ newPage, check, beat }) {
     }
     const some = land && (want(5) || want(6)) && fastSkip("heli_boat_checks", "HB5 and HB6 at the other four steps", "the same ways out, from the same two spots") ? STEPS.filter((q, i) => i % 2 === 0) : STEPS;
     if (want(5)) {
-      const a = await ev("HB5", (STEPS) => STEPS.map((key, i) => { const H = __HR, S = __lp.state; H.startB(i % hsr.sites.length, key === "fly" ? 900 : 340); rsqForce("littleboat"); if (i === 0) H.act({ react: 0.1 }); const got = H.to(key), on = rsq.m && rsq.m.on, s = rsq.m.site; if (on && i % 2) { const R = rsqRect(); for (let k = 0; k < 2; k++) { H.down(R.x0 + 8, R.y1 - 8); H.step(4); H.up(); H.step(10); } H.step(80); } else if (on) { heli.vertical = 1; H.step(150); heli.vertical = 0; }
+      const a = await ev("HB5", (STEPS) => STEPS.map((key, i) => { const H = __HR, S = __lp.state; H.startB(i % hsr.sites.length, key === "fly" ? 900 : 340); rsqForce("littleboat"); if (i === 0) H.act({ react: 0.1 }); const got = H.to(key), on = rsq.m && rsq.m.on, s = rsq.m.site, dip = btnBucketShows(); if (on && i % 2) { const R = rsqRect(); for (let k = 0; k < 2; k++) { H.down(R.x0 + 8, R.y1 - 8); H.step(4); H.up(); H.step(10); } H.step(80); } else if (on) { heli.vertical = 1; H.step(150); heli.vertical = 0; }
         const off = !!rsq.m && !rsq.m.on; let t = 0; while (rsq.m && t < 60) { if (!heli.target) heli.target = { x: S.x - (s.pad.x - s.x) * 3, y: S.y + 60, z: S.z - (s.pad.z - s.z) * 3 }; heli.altitude = Math.max(heli.altitude, S.y); H.step(1); t += 1 / 60; }
-        const end = rsq.log.slice(-1)[0]; H.step(80); return { key, got, off, end: end && end.what, t: Math.round(t), left: H.leaves(), wait: Math.round(rsq.wait), bangs: H.bangs }; }), some);
-      const ok = q => q.got && q.off && q.end === "end:away" && !q.left.length && !q.bangs && q.wait > 0 && q.wait <= 81;
-      check(`HB5 (${at}) he flies away at every step: it ends by itself, nothing is left, and it will call again`, a.every(ok), a.filter(q => !ok(q)));
+        const end = rsq.log.slice(-1)[0]; H.step(80); return { key, got, off, dip, end: end && end.what, t: Math.round(t), left: H.leaves(), wait: Math.round(rsq.wait), bangs: H.bangs }; }), some);
+      const ok = q => q.got && q.off && !q.dip && q.end === "end:away" && !q.left.length && !q.bangs && q.wait > 0 && q.wait <= 81;
+      check(`HB5 (${at}) he flies away at every step: it ends by itself, nothing is left, and it will call again; the water bucket's button is away the whole while`, a.every(ok), a.filter(q => !ok(q)));
     }
     if (want(6)) {
       const b = await ev("HB6", (STEPS) => STEPS.map((key, i) => { const H = __HR; H.startB(i % hsr.sites.length, key === "fly" ? 900 : 340); rsqForce("littleboat", { who: ["band", "pirates"][i % 2] }); if (i === 0) H.act({ react: 0.1 }); const got = H.to(key); if (/^up/.test(key)) { rsq.m.s.lift = 0.5; H.step(2); }

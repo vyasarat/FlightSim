@@ -187,7 +187,9 @@ function btnBucketShows() {
   // The magnet owns this slot in the toy yards, and the two are the same
   // helicopter: whichever tool is on the hook is the one with a button.
   if (typeof twMagnetOn === "function" && twMagnetOn()) return false;
-  return (typeof bucketCanScoop === "function" && bucketCanScoop()) ||
+  // (v291) no scoop while he brings people off the little boat: it lit up by the winch, all the way through, over the water
+  const boat = typeof rsqOn === "function" && rsqOn() && rsq.m.key === "littleboat";
+  return (!boat && typeof bucketCanScoop === "function" && bucketCanScoop()) ||
          (typeof bucketCanDrop === "function" && bucketCanDrop());
 }
 
