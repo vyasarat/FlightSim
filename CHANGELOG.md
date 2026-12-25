@@ -10,6 +10,19 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v290 (2026-12-24): Captain Kite, a cat on a roof, and a runaway balloon
+
+In his game: **Captain Kite has two new missions: he fetches a shy cat down from a roof, and he catches a runaway balloon with his yellow
+line.** They come by themselves or with the radio button, in turn with the robbers. The cat is Pumpkin (the baker's), Socks (a kitten, Rosie's) or
+Button (a big fluffy one, Granny Pearl's), on a water tower, in a roof garden or in somebody's washing. She may be fast asleep, have pigeons all
+round her, or hop into a cardboard box on the next roof. One touch and she climbs on to Kite's head and rides there while he swings her
+home; then all the cats of the street come running, for a giant saucer of milk, a giant ball of wool or a giant cushion. The balloon is a
+giant snail, a giant octopus or a big bunch, and it belongs to Poppy, a drummer or the balloon seller. It drifts down an avenue, lower and
+slower the longer it takes, so pointing always catches it; it may go pffft and zoom off once more, have a duck asleep on top, or lift him up over all the roofs.
+He tows it home, ties it, pumps it up, and it ends with a hundred balloons, a parade or everybody bouncing on it. Six or seven steps, one
+touch each. Nobody is frightened and nothing can fall, pop or get away. No way out leaves anything behind.
+`js/kitemission.js` is what the two share (`js/kitecat.js`, `js/kiteballoon.js`); the pointing, the ring and the line are the robbers' own, asked by whichever mission is on.
+
 ## v289 (2026-12-24): he flies on round the world, and the same arms catch the ship (the double catch, second half)
 
 In his game: **after the booster is rolled away he is in space in the ship: he lets three satellites out, flies all the way
