@@ -318,7 +318,7 @@ function ttShot(m) {
 }
 
 const TT_DEF = rsqRegister(Object.assign({}, BZ_DEF, {   // (how the truck is sent, held, steered and driven off: the bus rescue's)
-  key: "train", rows: TT_ROWS, tune: Object.assign({}, BZ.kit, TTQ.kit), build: ttBuild, world: ttWorld, hide: ttHide, frame: ttFrame, station: ttStation, shot: ttShot, parts: TT_PARTS, where: TT_WHERE, keep: undefined,
+  key: "train", rows: TT_ROWS, tune: Object.assign({}, BZ.kit, TTQ.kit), build: ttBuild, world: ttWorld, hide: ttHide, frame: ttFrame, station: ttStation, shot: ttShot, parts: TT_PARTS, where: TT_WHERE, keep: undefined, here: undefined,
   // (no radio button in a countdown, nor while the train he has just helped is still in sight)
   mine: () => BZ_DEF.mine() || (!!rsq.after && rsq.after.def === TT_DEF && !!ttr.site && ttr.site === rsq.after.site && rsq.after.s.a < TTQ.hills[1][0]),
   free: (force) => ttr.built && (force || !bzr.bus || bzr.bus.st !== "mud" || Math.hypot(bzr.bus.x - state.x, bzr.bus.z - state.z) > BZ.stay) && BZ_DEF.free(true),   // (the stuck bus before him is what a call there is about)

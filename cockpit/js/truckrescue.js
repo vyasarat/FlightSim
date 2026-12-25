@@ -665,5 +665,6 @@ const BZ_DEF = rsqRegister({
   go: bzGo, going: bzGoing, steered: bzSteered, still: bzStill, put: bzPut,
   coast(p) { if (state.touching && rsq.own) bzGo(p); else bzSend(p, bzr.bus.st === "tow" ? BZ.towCoast : BZ.coastV, "coast", BZ.coastT); },
   fly(nx) { const h = state.heading - nx * 1.6; bzSend({ x: state.x - Math.sin(h) * 45, z: state.z - Math.cos(h) * 45 }, BZ.goV, "flee", 2.4); },
+  here: () => !!bzr.bus && bzr.on && bzr.bus.st === "mud" && Math.hypot(bzr.bus.site.x - state.x, bzr.bus.site.z - state.z) < BZ.armR,
   far: () => Math.hypot(bzr.bus.x - state.x, bzr.bus.z - state.z) > BZ.gone,
 });

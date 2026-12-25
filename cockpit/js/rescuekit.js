@@ -41,6 +41,7 @@
 // free() / playing() / site() say which can start here. A new mission is a new DEF. PARTS: parts -> { part: [ids] }, a hand of them dealt at each
 // call into m.parts; where -> [ids] of its places, and site(force, where) gives { x, z, where }: the place whose turn it is among those he can reach (where "near", a check's: the nearest).
 // The voice says a part's own line (voice.js `by`), and only the chosen parts' lines are decoded (rsqVoiced).
+// here (optional, v291) -> he has come to its thing by himself: the call is about that, whoever's turn it is.
 // dim (optional): `el` names of its vehicle's own buttons that step back during a pull.
 // HARNESS DOORS (nothing under cockpit/ calls them): rsq.off (no calls), rsqForce(key).
 // No Math.random anywhere here or in a def's build: the page's stream is shared (vkQuiet for the meshes).
@@ -556,7 +557,7 @@ function rsqTick(dt) {
     if (rsq.off || state.phase !== "AIRBORNE" && L[0].kind === "heli" || state.exploding || !L.some(d => d.free() && !d.playing())) return;
     rsq.wait -= dt;
     if (rsq.wait <= 0) {
-      const d = rsqNext(), s = rsqCan(d); if (s) { rsqCall(d, s); return; }
+      const d = L.find(q => q.here && q.here()) || rsqNext(), s = rsqCan(d); if (s) { rsqCall(d, s); return; }
       // the one whose turn it is has nowhere to start for `other` s: another that can has the turn (called `readyT` s later, its lines ready)
       if (L.length > 1 && rsq.wait < -RSQ.other && rsqNext(q => q !== d && rsqMay(q))) rsq.wait = -RSQ.other + RSQ.readyT;
     }
