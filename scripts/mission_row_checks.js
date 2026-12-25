@@ -5,9 +5,10 @@
 //   MR1  the Starship: the card, then the launch button at once (held; or tapped again and again, then held), and it IS the catch; three launches in a row are; he
 //        can leave it (go home, eject, the cards) and the next launch is the catch again
 //   MR2  helicopter, speedboat, monster truck, Captain Kite: the card, the place, the radio button at once, on the ground too; the mission to its end, the
-//        radio again the moment it is there: three in a row, no part the same as the time before, no bang, never more than `WAIT` s without the button
-const { fakeTouchInstall } = require("./noisy_drive.js"), { doubleCatchInstall } = require("./double_catch_play.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { boatRescueInstall } = require("./boat_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js");
-const VEH = [["helicopter", [heliRescueInstall]], ["speedboat", [heliRescueInstall, boatRescueInstall]], ["monster", [heliRescueInstall, truckRescueInstall]], ["hero", [heliRescueInstall, kiteRobbersInstall]]];
+//        radio again the moment it is there: three in a row, no part the same as the time before, no bang, never more than `WAIT` s without the button.
+//        (v293) Where he has several kinds of mission (Captain Kite: the robbers, the cat, the balloon) the first taps give each kind once, and the next is not the last again
+const { fakeTouchInstall } = require("./noisy_drive.js"), { doubleCatchInstall } = require("./double_catch_play.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { boatRescueInstall } = require("./boat_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js"), { kiteMissionsInstall } = require("./kite_missions_play.js");
+const VEH = [["helicopter", [heliRescueInstall]], ["speedboat", [heliRescueInstall, boatRescueInstall]], ["monster", [heliRescueInstall, truckRescueInstall]], ["hero", [heliRescueInstall, kiteRobbersInstall, kiteMissionsInstall]]];
 const WAIT = 1.2;   // s from a mission's end (or from his start) to the button
 // the finger on the cards and the buttons, as they are drawn
 function rowInstall() {
@@ -65,11 +66,11 @@ module.exports = async function missionRowChecks({ newPage, check, beat }) {
           if (v === "monster") { let out = !mtCovers(S.x, S.z, -10); r.arena = r.road = 0; R.onFrame = null; H.onFrame = () => { const a = mtCovers(S.x, S.z, -10); if (!a) out = true; else if (out) r.arena++; if (Math.abs(hwyNearest(S.x, S.z).lateral) < highway.halfW) r.road++; }; }
           const d0 = flags.rsqDone || 0; r.s = +(v === "hero" ? H.run(300) : H.play({ react: 0.3 })).toFixed(1); r.done = (flags.rsqDone || 0) - d0; r.end = rsq.log.slice(-1)[0].what; r.bangs = H.bangs + R.bangs; o.runs.push(r);
         }
-        const P = o.runs.filter(r => r.parts); o.same = []; for (let i = 1; i < P.length; i++) if (P[i].key === P[i - 1].key) for (const k in P[i].parts) if (P[i].parts[k] === P[i - 1].parts[k]) o.same.push([i, k, P[i].parts[k]]);
+        const P = o.runs.filter(r => r.parts); o.kinds = rsqDefsNow().length; o.first = new Set(P.slice(0, 3).map(r => r.key)).size; o.again = P.filter((r, i) => i && o.kinds > 1 && r.key === P[i - 1].key).length; o.same = []; for (let i = 1; i < P.length; i++) if (P[i].key === P[i - 1].key) for (const k in P[i].parts) if (P[i].parts[k] === P[i - 1].parts[k]) o.same.push([i, k, P[i].parts[k]]);
         return o;
       }, v);
       console.log(`MR2 ${at} ${v} ` + JSON.stringify(x)); if (beat) beat();
-      check(`MR2 ${at} ${v}: the card, then only the radio button: it is there within ${WAIT} s at the start and after every mission, on the ground too, and starts one, joined: three in a row to their end and a fourth begun, no part as the time before, no bang${v === "monster" ? ", never back over the arena or on the motorway" : ""}`, !x.bad && x.runs.length === 4 && x.runs.every((r, i) => r.on && r.wait <= WAIT && (i === 3 || (r.done === 1 && !r.bangs && !r.arena && !r.road))) && !x.same.length, x);
+      check(`MR2 ${at} ${v}: the card, then only the radio button: it is there within ${WAIT} s at the start and after every mission, on the ground too, and starts one, joined: three in a row to their end and a fourth begun, as many kinds as he has and never one twice running, no part as the time before, no bang${v === "monster" ? ", never back over the arena or on the motorway" : ""}`, !x.bad && x.runs.length === 4 && x.runs.every((r, i) => r.on && r.wait <= WAIT && (i === 3 || (r.done === 1 && r.end === "end:done" && !r.bangs && !r.arena && !r.road))) && x.first === Math.min(3, x.kinds) && x.kinds >= (v === "hero" ? 3 : 1) && !x.again && !x.same.length, x);
       check(`mission row ${at} ${v}: no page errors`, !errors.length, errors.slice(0, 3)); await ctx.close();
     }
   }

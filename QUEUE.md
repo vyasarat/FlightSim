@@ -117,6 +117,9 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    bus; the helicopter's landing pad is under the dials at 1024 wide; two of its three sets of people look alike; the speedboat is small
    alongside and in the pull; a person can stand behind the cake or the tuba; the race's flag is yellow like the radio; the palm island's sand and
    fallen tree can overlap the boat; the radio's glow runs over the missile button's edge.
+3a. **Captain Kite's cat and balloon, polish** (v293; none of it blocks): the view as he tows the balloon home over the long avenues is the dearest of
+   his (793 draws in the render rig, which had not merged the still things yet; `kite_missions_renders.js` now merges them first and says whose the most
+   are); a finger 6 s into an ending gives him Kite back, but the radio button comes when the ending is over (10.5 s, the robbers' 11).
 3a. **The double catch, polish** (v289's reviews, 2026-12-24; none of it blocks): step 21, the ship is small and dull beside the tower and the
    rainbow, worst in fog; step 23, two rings, and the white one is his handle; step 16, no click or flash as the picture is taken, and the game's camera
    button looks like the same idea; step 24, the ship turns dark grey; step 19's track is thin and dim on black; step 20 shows no boom, and its line does not

@@ -4,7 +4,7 @@
 //        nothing left; the ring always on the glass and clear of the buttons, the yellow arrow while he looks for something, and on the spot the thing
 //        he must tap in the picture with no wall before it; Kite in it; no way to a place through a wall; zero text
 //   KM3  no skill: a finger held to one side, or a scribble: the balloon tires and is caught; the cat is reached by the help between touches
-//   KM4  hands off after joining: the help plays each to its end
+//   KM4  hands off after joining: the help plays each to its end, and until it does no step is over by itself (the balloon is found by being seen: the one that is)
 //   KM5  every way out at every step and in every payoff (the cards, another vehicle, himself again, dad mode, another mission): nothing left of it, and he is not left hanging
 //   KM6  the parts: all come, never the same twice running, each with its spoken lines; all three missions come from his deck, each before any comes again
 //   KM7  every roof and every home: clear of the roofs' own things and of every wall, both pictures clear, a way on to it; nothing in the solids registry
@@ -56,8 +56,8 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
       check("KM3 no skill at all: a finger held to one side, or scribbling, and the balloon tires, comes low and is caught", r.every(q => q.ok && q.t < 110), r);
     }
     if (want(4)) for (const key of ["cat", "balloon"]) {
-      const r = await ev("KM4 " + key, (key) => { const H = __HR, S = __lp.state; H.start(); H.mission(key, H.sets(key)[key === "cat" ? 2 : 0]); rsqJoin(rsq.m); const t0 = S.gameT; let last = "", since = t0, worst = 0, where = ""; while (rsq.m && S.gameT - t0 < 900) { H.step(1); const k = rsq.m && H.row() + rsq.m.k.phase; if (k !== last) { last = k; since = S.gameT; } if (S.gameT - since > worst) { worst = S.gameT - since; where = k; } } return { T: +(S.gameT - t0).toFixed(0), worst: +worst.toFixed(0), where, end: rsq.log.slice(-1)[0].what, bangs: H.bangs }; }, key);
-      check(`KM4 ${key}: joined and then left alone, the help plays every step with him to its end`, r.end === "end:done" && !r.bangs && r.worst < 100, r);
+      const r = await ev("KM4 " + key, (key) => { const H = __HR, S = __lp.state; H.start(); H.mission(key, H.sets(key)[0]); rsqJoin(rsq.m); const M = rsq.m, t0 = S.gameT; let last = "", since = t0, worst = 0, where = ""; while (rsq.m && S.gameT - t0 < 900) { H.step(1); const k = rsq.m && H.row() + rsq.m.k.phase; if (k !== last) { last = k; since = S.gameT; } if (S.gameT - since > worst) { worst = S.gameT - since; where = k; } } return { T: +(S.gameT - t0).toFixed(0), worst: +worst.toFixed(0), where, end: rsq.log.slice(-1)[0].what, bangs: H.bangs, sur: M.parts.sur, self: M.k.rows.map((q, i) => [q.key, +(M.k.stepT[i] || 0).toFixed(1)]).filter(q => q[1] < MK.ladder.t4 * 0.9 && !(key === "balloon" && q[0] === "find")) }; }, key);
+      check(`KM4 ${key}: joined and then left alone, no step is over by itself, and the help plays every one with him to its end`, r.end === "end:done" && !r.bangs && r.worst < 100 && !r.self.length, r);
     }
     if (want(5)) for (const key of ["cat", "balloon"]) for (const sur of Object.keys(SUR[key])) {
       const r = await ev(`KM5 ${key} ${sur}`, ([key, sur, STEPS]) => STEPS.flatMap((row, i) => ["cards", "vehicle", "pay", ["other", "dad", "again"][i % 3]].map(way => {

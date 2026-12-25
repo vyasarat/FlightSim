@@ -5,7 +5,8 @@
 // yellow arrow, the line and the confetti, and all three use them. This file is the rest that both have:
 //
 //   kmDef        a DEF with everything the two do alike. Its `kite` hooks are what hero.js asks (kiterobbers.js, "THE OTHER MISSIONS").
-//   kmGoRow      a step he swings to: his finger near the ring steers Kite there (krPoint), and near it Kite lands by himself.
+//   kmGoRow      a step he swings to: his finger near the ring steers Kite there (krPoint), and near it Kite lands by himself. One that starts
+//                near its place already (she hops to the next roof) waits for that finger, or for the help: no step is over by itself.
 //   kmTapRow     a step on the spot: one thing in the ring, and any touch is it.
 //   m.st         where the mission is: m.st.home, whoever is waiting and the end (kmHome: a place on the pavement with room, TUNE homes).
 //   kmView       a picture of some points that no wall stands in: the first way of looking, of those asked, that is clear.
@@ -124,9 +125,12 @@ function kmLeg(m, p, any) { const M = m.st.miss; return krLeg(any, p, M ? (l) =>
 // SWING TO IT. o: { key, icon, perch(m), enter, onDone, back: the camera further off (he carries something) }
 function kmGoRow(o) {
   return Object.assign({ gesture: "hold", pay: 0 }, krRings, o, {
-    go: true, enter(m) { rsqStationOff(m); m.s.hold = false; m.s.pt = 0; m.s.best = undefined; m.s.nearT = 0; if (o.enter) o.enter(m); },
-    frame(m, g, dt) { const near = krPoint(m, dt, o.key, null); if (kmFlat(o.perch(m)) < KR.land) m.s.nearT += dt; return krProg(m, near); },
-    done(m) { const p = o.perch(m); return !m.call && kmFlat(p) < KR.land && he.y > p.y + KM.above && (!!kmLeg(m, p) || m.s.nearT > KR.landT); },
+    go: true, enter(m) { rsqStationOff(m); m.s.hold = false; m.s.pt = 0; m.s.best = undefined; m.s.nearT = 0; m.s.here = kmFlat(o.perch(m)) < KR.land; m.s.meant = 0; m.s.was = krTouch(); if (o.enter) o.enter(m); },
+    frame(m, g, dt) {
+      const near = krPoint(m, dt, o.key, null), S = m.s, t = krTouch(); if (kmFlat(o.perch(m)) < KR.land) S.nearT += dt; else S.here = false;
+      if (near) S.meant = t && !S.was ? KR.keepT : S.meant + dt; S.was = t; return krProg(m, near);   // (a new touch on it, or one kept down as long as on the spot)
+    },
+    done(m) { const p = o.perch(m), S = m.s; return !m.call && kmFlat(p) < KR.land && (!S.here || S.meant >= KR.keepT || kr.auto) && he.y > p.y + KM.above && (!!kmLeg(m, p) || S.nearT > KR.landT); },
   });
 }
 // ON THE SPOT, ONE THING TO DO. o: { key, icon, perch(m), at(m): what the ring is on, ready(m), enter, onDone, payFrame }. Any new touch is it, and so is a finger kept down

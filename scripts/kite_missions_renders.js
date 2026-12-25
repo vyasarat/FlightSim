@@ -1,12 +1,15 @@
 "use strict";
 // Captain Kite's cat on the roof and his runaway balloon (v293) as he sees them, at both iPad shapes, played by a real finger.
 //   node scripts/kite_missions_renders.js [outDir] [--key=cat|balloon] [--set=0|1|2] [--only=<substring of a shot's name>] [--vp=1024x768]
+// Each says what it costs: "draws 640 own 9" -- the whole picture with the still things merged as they are in his game (perf.js merges them only after 90 frames
+// drawn, and this draws a few a picture: counted without that, a view over the city is about 200 too many), and what is the mission's own. Over `MANY`: whose the most are.
 const path = require("path"), fs = require("fs");
 const { launch, openGame, serve } = require("./art_rig.js"), { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js"), { kiteMissionsInstall } = require("./kite_missions_play.js");
 require("./testlock.js").acquire("kite_missions_renders");
 const arg = (n, d) => (process.argv.find(a => a.startsWith(`--${n}=`)) || `--${n}=${d}`).slice(n.length + 3);
 const out = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : path.join(__dirname, "..", "evidence", "v293"), only = arg("only", ""), keys = arg("key", "cat,balloon").split(","), sets = arg("set", "0,1,2").split(",").map(Number), vps = arg("vp", "1024x768,820x1180").split(",").map(v => v.split("x").map(Number));
+const MANY = 450;
 // each: the row and phase it is taken in, and s after that began
 const SHOTS = {
   cat: [["01-call", "find", "call", 2.2], ["02-find", "find", "do", 2.5], ["03-find-near", "find", "near", 75], ["04-surprise", "wake|birds|hello", "on", 0.6], ["05-surprise-pay", "wake|birds|hello", "pay", 1.0], ["06-after", "after", "do", 0.8], ["07-climb", "climb", "on", 0.6], ["08-climb-pay", "climb", "pay", 1.3],
@@ -36,7 +39,9 @@ const SHOTS = {
           return false;
         }, [row, ph, at]);
         if (ok === null) continue; const nm = `${name0}-${name}`; if (!ok) { console.log("MISSED", nm, W); continue; } if (only && !nm.includes(only)) continue;
-        const q = await p.evaluate(() => { __lp.noRender = false; window.__paint(); const c = __lp.renderer.info.render.calls, on = km.all.filter(o => o.visible); for (const o of on) scene.remove(o); window.__paint(); const own = c - __lp.renderer.info.render.calls; for (const o of on) scene.add(o); window.__paint(); __lp.noRender = true; return c + " own " + own; }); await p.screenshot({ path: path.join(out, `${nm}-${W}x${H}.jpg`), type: "jpeg", quality: 84 }); console.log(nm, W + "x" + H, "draws", q);
+        const q = await p.evaluate((MANY) => { __lp.noRender = false; window.__paint(); PERF.flush(); window.__paint(); const c = __lp.renderer.info.render.calls, on = km.all.filter(o => o.visible); for (const o of on) scene.remove(o); window.__paint(); const own = c - __lp.renderer.info.render.calls; for (const o of on) scene.add(o); window.__paint(); __lp.noRender = true;
+          let why = ""; if (c > MANY) { const F = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), n = {}; scene.traverseVisible(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.layers.test(camera.layers) || PERF.hidden(o) || (o.isInstancedMesh && !o.count)) return; if (o.frustumCulled && !(o.isSprite ? F.intersectsSprite(o) : F.intersectsObject(o))) return; let t = o; while (t.parent && t.parent !== scene) t = t.parent; const k = t.name || t.userData.name || `${t.type}@${Math.round(t.position.x)},${Math.round(t.position.z)}`; n[k] = (n[k] || 0) + 1; }); why = " most: " + Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 9).map(q => q.join(" ")).join(", "); }
+          return c + " own " + own + why; }, MANY); await p.screenshot({ path: path.join(out, `${nm}-${W}x${H}.jpg`), type: "jpeg", quality: 84 }); console.log(nm, W + "x" + H, "draws", q);
       }
     }
     await p.close();
