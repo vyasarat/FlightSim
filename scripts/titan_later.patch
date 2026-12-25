@@ -1,0 +1,32 @@
+diff --git a/cockpit/js/titan.js b/cockpit/js/titan.js
+index e2d5789..288a901 100644
+--- a/cockpit/js/titan.js
++++ b/cockpit/js/titan.js
+@@ -56,8 +56,8 @@
+ //   * ONLY PROVOKED: his first hit on it this life, or him coming within provokeR of its middle from outside it.
+ //     Rebuilt, it has forgotten. AN ATTACK THAT HITS HIM SATISFIES IT: provoked again only by his next missile hit, or
+ //     by him going out beyond provokeR and coming back in -- left hands-off where it got him, nothing comes again.
+-//   * ONLY THE PLANE AND THE HELICOPTER, in the air, within startR, and never: behind the cards, in the rescue, in dad
+-//     mode, in pieces, landing (an engaged approach he is lined up on, within atk.landLat of the runway's line:
++//   * ONLY THE PLANE AND THE HELICOPTER, in the air, within startR, and never: behind the cards, in the rescue, in a mission
++//     (v292), in dad mode, in pieces, landing (an engaged approach he is lined up on, within atk.landLat of the runway's line:
+ //     tnAtkLanding), on the ground, within atk.calm (15 s) after ANY reassembly of his or a
+ //     stand-down, within atk.gap of the last one (which runs on behind the cards), within afterCards of the cards
+ //     shutting, while it staggers or keeps still, or held (the harness's freeze).
+@@ -1548,6 +1548,7 @@ function tnAtkWhyNot(d) {
+   if (typeof dadHere === "function" && dadHere()) return "dad";
+   if (!tnShooter()) return "not a plane or helicopter";
+   if (typeof eject !== "undefined" && eject.active) return "eject";
++  if (rsqOn()) return "rescue";   // (v292) a mission may be flying him past it, and then he cannot steer out of the way
+   if (typeof menuOpen === "function" && menuOpen()) return "picker";
+   if (state.exploding) return "in pieces";
+   if (!tnAloft()) return "on the ground";
+@@ -1666,7 +1667,7 @@ function tnAtkUpdate(dt, d) {
+   if (!A || !A.on) { tnAtkMaybe(d); tnAtkTail(dt); return; }
+   A.t += dt;
+   const K = TA[A.kind];
+-  const busy = (typeof menuOpen === "function" && menuOpen()) ? "picker" : state.exploding ? "bang" : !tnShooter() ? "vehicle" : !tnAloft() ? "ground" : tnAtkLanding() ? "landing" : "";
++  const busy = (typeof menuOpen === "function" && menuOpen()) ? "picker" : state.exploding ? "bang" : !tnShooter() ? "vehicle" : !tnAloft() ? "ground" : tnAtkLanding() ? "landing" : rsqOn() ? "rescue" : "";   // (v292, "rescue": he has just joined a mission: it stands down)
+   if (A.stage === "wind") {
+     const why = busy || (d > TA.giveUpR ? "far" : "") || (tnAtkTailUnseen(A) ? "unseen" : "");
+     if (why) tnAtkAbandon(why);
