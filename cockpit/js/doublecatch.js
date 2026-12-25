@@ -152,7 +152,7 @@ function dcFit(m, S, key) {
   const D = DCQ.shots[key], R = rsqRect(), W = innerWidth, H = innerHeight, p = DCQ.cam.pad, X = (H > W && D.tall) || D.box, own = D.at !== "tower", pts = [];
   const v = (a, b, c) => own ? new THREE.Vector3(m.hx * a - m.hz * c, b, m.hz * a + m.hx * c) : new THREE.Vector3(a, b, c);
   for (const a of [X[0], X[1]]) for (const b of [X[2], X[3]]) for (const c of [X[4], X[5]]) pts.push(v(a, b, c));
-  const f = D.fwd, fwd = own ? new THREE.Vector3(m.hz * f[2] + m.hx * f[0], f[1], -m.hx * f[2] + m.hz * f[0]).normalize() : new THREE.Vector3(...f).normalize();
+  const f = (H > W && D.tallFwd) || D.fwd, fwd = own ? new THREE.Vector3(m.hz * f[2] + m.hx * f[0], f[1], -m.hx * f[2] + m.hz * f[0]).normalize() : new THREE.Vector3(...f).normalize();
   const rc = { x0: (R.x0 + p) / W * 2 - 1, x1: (R.x1 - p) / W * 2 - 1, y0: 1 - (R.y1 - p) / H * 2, y1: 1 - (R.y0 + p) / H * 2 };
   mkFit(fwd, dcUp, pts, rc, S.p, dcW); dcM4.lookAt(S.p, dcW, dcUp); S.q.setFromRotationMatrix(dcM4);
 }
