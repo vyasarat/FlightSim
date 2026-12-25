@@ -86,7 +86,8 @@ for (const n in KC_END) kmLater(() => { kc.ends[n] = kmPut(rsqMesh(KC_END[n]()))
 kmLater(() => {
   const o = { c: 0xffffff, c2: 0xffffff, paw: 0xffffff, dark: 0xd2d2d2, collar: "red", eye: 0xffffff, w: 1, head: 1, ear: 1 }, at = (L, x, y, z) => L.map(q => Object.assign(q, { p: [q.p[0] + x, q.p[1] + y, q.p[2] + z] }));
   const im = (g, n) => { const m = kmPut(new THREE.InstancedMesh(rsqMerge(g), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: RSQ.lift }), n)); m.setColorAt(0, kmC.set(TUNE.palette.white)); m.count = 0; m.frustumCulled = false; return m; };
-  kc.mob = im([...kcBody(o), ...at(kcHead(o), 0, 1.42, -0.12), ...at(kcTail(o), 0, 0.1, 0.5)], KC.mob);
+  const S = new THREE.SphereGeometry(1, 9, 6), few = (L) => L.map(q => q.g === rpGeo().S ? Object.assign(q, { g: S }) : q);   // (eight of them: rounder than they need be, one of them alone)
+  kc.mob = im(few([...kcBody(o), ...at(kcHead(o), 0, 1.42, -0.12), ...at(kcTail(o), 0, 0.1, 0.5)]), KC.mob);
   const K = TUNE.palette, b = [rp("S", 0x8f9bb0, [0, 0.62, 0.05], [0.34, 0.34, 0.56]), rp("S", 0x5c8f86, [0, 0.95, -0.36], [0.22, 0.3, 0.22]), rp("S", 0x8f9bb0, [0, 1.2, -0.44], [0.22, 0.22, 0.24]), rp("K", K.flame, [0, 1.17, -0.72], [0.07, 0.2, 0.07], [-Math.PI / 2, 0, 0]), rp("S", K.fire, [-0.16, 1.25, -0.52], 0.06), rp("S", K.fire, [0.16, 1.25, -0.52], 0.06), rp("B", 0x6f7b90, [0, 0.62, 0.72], [0.34, 0.08, 0.5])];
   kc.sit = im(b.concat([-1, 1].flatMap(s => [rp("C", K.fire, [s * 0.12, 0.16, 0], [0.04, 0.32, 0.04]), rp("S", 0x7683a0, [s * 0.3, 0.68, 0.12], [0.1, 0.26, 0.48])])), KC.birds.n);
   kc.fly = im(b.concat([-1, 1].map(s => rp("S", K.steel, [s * 0.85, 0.75, 0.05], [0.72, 0.06, 0.36]))), KC.birds.n);
