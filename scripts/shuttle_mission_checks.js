@@ -188,7 +188,7 @@ module.exports = async function shuttleMissionChecks({ newPage, check, beat }) {
         return { vp: w + "x" + h, ref, refDoors, per, clash, blocked, keys: Object.keys(BUTTONS).length, done: r.fin };
       }, [w, h]));
     }
-    const V235_BUTTONS = 42;   // (BUTTONS' keys on HEAD 688e8e7, counted from git show before the first edit)
+    const V235_BUTTONS = 43;   // (BUTTONS' keys on HEAD 688e8e7, counted from git show before the first edit; v288: and radioBtn, the missions' own button)
     check("shuttle mission M8: nothing added, nothing taken -- the buttons drawn at every step of the mission (v239: the long satellite's ten, by real touches) are exactly an orbit's with no mission (the house, the view, the camera, the picker's menu), on four screens, no slot clash, nothing drawn over a control; BUTTONS has v235's keys",
       m8.every(r => r.done && r.refDoors >= 1 && ["doors", "choose", "reach", "capture", "lift", "antennas", "wings", "release", "back", "booster"].every(st => r.per[st]) && Object.values(r.per).every(v => v === r.ref) && r.clash === 0 && r.blocked === 0 && r.keys === V235_BUTTONS), JSON.stringify(m8));
     beat("M7 M8 M19");
