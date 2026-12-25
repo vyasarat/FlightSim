@@ -22,7 +22,8 @@ pulls the train free, and a tap on it blows the whistle: off it steams with a gi
 their cake, into its tunnel, with balloons, rainbow smoke or flowers. A hen on the chimney, a mole or a racing snail comes to watch.
 Nobody is ever in the water, and the cows only walk. The track and the train are there only while the mission is. By the radio button
 the two missions of a vehicle come by turns, each time somewhere else: the train has two places on each side of the motorway, and
-what he has just helped goes in a puff. `js/heliboat.js`, `js/trucktrain.js`.
+what he has just helped goes in a puff. `js/heliboat.js`, `js/trucktrain.js`. The giant robot off New York never goes for him while a
+mission is on: one may be flying him past it, and he could not steer clear.
 **The voice's lines for both are written (VOICE.md) and not recorded yet: until they are, both play with the cheers alone.**
 
 ## v292 (2026-12-25): every Starship launch is the catch, and the radio button is always there
