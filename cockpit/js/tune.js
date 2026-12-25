@@ -3120,7 +3120,7 @@ const TUNE = {
       mate: { k: { goat: 1.15, gull: 1.35, gust: 1.0 }, line: 1.45, inT: 1.4, goat: [1.9, -0.3, -2.5, 0.6], gust: [0.75, 1.5], sway: 0.7 },
       balls: { k: 1, up: 1.6, top: 70 }, dogs: [8.5, 3.2, 1.05],   // the balloons' rise; the dogs: m out from the pad's middle, their ring, their size
       peak: { r: 170, h: 112, flat: 9, pow: 1.3, ridge: 0.16, skirt: 16, rings: 11, seg: 40, snow: 0.55 },
-      draw: 2300, toys: 380, call: [300, 1500], ahead: 28, aheadT: 10,   // m it is drawn from; m a call may come from; degrees off his nose, for so many s
+      draw: 2300, toys: 380, call: [300, 1500], callFar: 4000, ahead: 28, aheadT: 10,   // m it is drawn from; m a call may come from; degrees off his nose, for so many s
       over: 12.5, stop: 95, winch: [2.35, 0.75, -0.2], stow: 1.0, grab: 3.1, off: -3.6, snap: 0.55,   // m: the hover over the ledge; the last hoop short of it; the winch's end on the body; the hook
       touch: 58, touchBig: 74, pull: 2.6, assist: 5, reel: 1.2, inT: 1.0, camDown: 0.16,
       pay: { fly: 0.3, hover: 0.9, door: 1.5, lower: 1.3, hook: 1.5, clip: 2.2, up: 1.3, aboard: 2.6, home: 0.3, land: 10 },
@@ -3129,7 +3129,7 @@ const TUNE = {
       show: [[0.1, ["fanfare", "confetti"]], [2.6, ["cheer", "rainbow"]], [5.2, ["confetti"]]],
       bow: { r: 27, w: 1.35, seg: 40, back: 34, t: 1.6, o: 0.8 }, payCam: [0.5, 0.2],
     },
-    // (v291) the helicopter's second mission (js/heliboat.js): people off a little boat. The winch, the hover, the pad's size and the times it shares are `heli`'s
+    // (v294) the helicopter's second mission (js/heliboat.js): people off a little boat. The winch, the hover, the pad's size and the times it shares are `heli`'s
     littleboat: {
       // water by each city and a pad on its land, clear of everything solid and of the ships' ways (surveyed 2026-12-24)
       sites: [{ x: -250, z: 7230, pad: [-250, 6700], flip: true, where: "sea" }, { x: -1050, z: 4640, pad: [-1020, 5080], where: "lake" }, { x: -500, z: -7330, pad: [-420, -6750], where: "sea" },
@@ -3137,6 +3137,7 @@ const TUNE = {
       deck: 1.0, boat: { len: 14, w: 5.4, side: 1.75 },              // m: their floor over the water; the hull
       queue: [[0.35, 2.3], [-0.35, 3.9], [0.35, 5.4]],               // where the three wait in it [m toward the shot, m astern]
       pull: 1.9, inT: 0.7, downT: 0.75, hopT: 0.5, keep: 16,         // s a pull; in at the door; the empty basket down; a hop into it; m round the boat the down button stops above it
+      flyOff: 40,                                                    // m two quick taps off the ring send him, at least (over the hold's `offR`)
       smoke: [0.26, 0.55, 3.4, 1.5], parrot: 0.95,                   // the engine's puffs [s apart, size, rise, life]
       sup: { t: 1.4, whale: [-19, 8.5, -0.6, 0.25, 0.95], fish: [-6, 8.5, 0, 1], cat: [0.4, 3.75, -3.5, 1.05], catHome: [3.2, 2.4] },   // s it takes to come; the whale and the fish [m toward the shot, m ahead, (m up), turn, size]; the cat on the wheelhouse, and at home
       pay: { door: 1.2, lower: 1.4, up: [2.0, 2.0, 2.2], land: 9 },
@@ -3148,13 +3149,14 @@ const TUNE = {
     },
     // (v278) the monster truck's (js/truckrescue.js): a bus out of the mud. A place is laid out in `a` m along the pull, `b` m to its right
     truck: {
-      sites: [{ x: 580, z: 580, h: 315, where: "field" }, { x: -180, z: 580, h: 60, where: "farm" }, { x: 0, z: 1000, h: 0, where: "pond" }],
-      party: 60,                              // (v288) m from the bus he has just helped: nearer than this the radio button waits
+      sites: [{ x: 580, z: 580, h: 315, where: "field" }, { x: -180, z: 580, h: 60, where: "farm" }, { x: 0, z: 1000, h: 0, where: "pond" },
+        { x: -450, z: 700, h: 240, where: "field" }, { x: 950, z: 600, h: 120, where: "farm" }],   // (v292) one more on each side of the motorway, surveyed the same way (2026-12-24): from the end of any of them there is another to go to
       stay: 330,                              // (v286) m within which the bus he can see stays the one it is
       // the parts, in a place's own (a, b): what went wrong [a, b, size, turn]; the pig [a, b, size], the guests on the roof [m up, m back, size]; s they take to come; the party's table [a from the stop, b, size]
       parts: { cow: [14, -10, 1.45, -2.2], ducks: [9, -9, 1.5, -1.4], tree: [12, -13, 1.25, 1.35], pig: [-13, 2.6, 1.6], frog: [6.2, 5.2, 1.35], goose: [6.2, 5.4, 1.35], comeT: 0.9, table: [33, 43.5, 1.25], sheepK: 1.5 },
       pond: [8, -26, 22, 11],
       kit: { hoop: { got: 15, touch: 72 }, glide: { far: 60 }, away: 300, joinD: 60, offR: 16, hold: 7 },   // the rescue kit's numbers, for a truck
+      callFar: 1250, stayTap: 110,            // (v292) the radio button's: from how far off, and no nearer than this but for the bus before him
       call: 720, armR: 130, ahead: 40, aheadT: 8, tryT: 1.5, arena: 45, draw: 1500, gone: 230, look: 14,   // m a call may come from; near the bus it comes at once; degrees off his nose, for so many s; m round the arena no call comes
       bare: [-60, 400, -40, 75],              // the ground kept clear of trees and houses: a from, to, b from, to
       goV: 29, coastV: 17, coastT: 3.5, towV: 18, towCoast: 12, slowV: 9, steer: 2.4, near: 5, stall: 3,   // m/s sent to a hoop, drifting on to the next, towing; its steering; stuck this many s it stops trying
@@ -3174,11 +3176,13 @@ const TUNE = {
       cam: { down: 0.34, downEnd: 0.26, turn: 0.12 }, towCam: { back: 26, up: 15, t: 1.6 },
       puffs: 150, gravity: 17,
     },
-    // (v291) the monster truck's second mission (js/trucktrain.js): a stuck train. A place is laid out as the bus's are: `a` m along the line, `b` to its
+    // (v294) the monster truck's second mission (js/trucktrain.js): a stuck train. A place is laid out as the bus's are: `a` m along the line, `b` to its
     // right; the train's nose is at a 0. The truck's own numbers, and any not here, are `truck`'s
     train: {
-      sites: [{ x: -310, z: 740, h: 90, where: "mill" }, { x: 640, z: 990, h: 270, where: "halt" }, { x: -10, z: 1240, h: 90, where: "castle" }],   // (surveyed 2026-12-24: open, level, 420 to 570 m from where he starts)
+      // (surveyed 2026-12-24: open, level, clear of the bus's five places) two on each side of the motorway, never of one kind
+      sites: [{ x: 40, z: 390, h: 90, where: "mill" }, { x: 640, z: 990, h: 270, where: "halt" }, { x: -10, z: 1240, h: 90, where: "castle" }, { x: 590, z: 340, h: 90, where: "castle" }],
       bare: [-62, 136, -64, 40], clearOf: 14, call: 720, gone: 260,   // the ground kept clear, a then b; m outside it he must be; m a call may come from; m off and the track goes
+      mayR: [20, 12], puffs: [22, 5, 1.7, 4, 3, 1.1],   // m he goes before the radio button asks again (one can, none can); it goes in puffs: how many, m across, up, m/s, size, s
       kit: {},
       len: [10, 8], gap: 1.2, wheel: 1.1, rail: 0.42, track: [-50, 124],   // the engine and a wagon; the coupling; the bed from, to
       hills: [[-60, -42, -13, 13], [114, 132, -13, 13]], box: [-29.6, 17, -7, 7],   // both tunnels, and the train with what is on its line: [a0, a1, b0, b1]
@@ -3579,7 +3583,7 @@ const TUNE = {
 
   // (v285) THE DOUBLE CATCH (js/doublecatch.js): the Starship's long mission
   doubleCatch: {
-    first: 0.8, again: 80, callT: 40,        // s on the pad before it calls; after one nobody answered; how long a call waits for him
+    first: 0.8, lights: 40,                   // s on the pad before the voice tells him (at once if he is already launching: v292); how long the tower's lights run
     starts: [5.6, -6, 4.8, -5.2],              // m to the side the booster comes down, one after another
     drift: { amp: 0.9, rate: 0.9 }, tol: 2.2, hold: 0.45, hoverSay: 7,   // its drifting (m, rad/s); lined up within m, for s; s off the arms before the voice says it waits
     big: 2, foot: 9.9, nose: 8,                      // how much bigger the booster is drawn from its fall on (beside the tower a real one is nearly half its height); m (before its size) from its top to its engines; to the ship's nose
@@ -3598,7 +3602,7 @@ const TUNE = {
       hang: 5.15, hp: 4.4, mid: 3.6, rest: 2,   // of its model, m: from where the arms take it to its engines; that place, and its middle, from its origin; how far over the arms it rests
       high: 14000, edge: [1130, 860], assist: 3,   // m up: in space; from the black into the blue as the glow ends; s the help takes over a drag
       lit: 0x5a626c, flame: 5.5, satR: 50, satS: 1.25, sats: [[-11, 6, 1], [-1, 8.5, 2], [11, 3.5, 0]], board: [8.5, 9.5, 0],   // [along, up, across] m
-      globe: { r: 900, gap: 62, spin: 0.02, small: 14, way: 20, ship: 0.34, lean: 0.62, rate: 0.42 },   // the Earth under him, and whole; the ship's way round it (m, rad, share of the way a second)
+      globe: { r: 900, gap: 62, spin: 0.02, small: 14, way: 20, ship: 0.42, lean: 1.02, rate: 0.42 },   // the Earth under him, and whole; the ship's way round it (m, rad, share of the way a second): leaning so far that he goes over the top of it, never behind it
       dive: -58, flat: 6, rock: 13,             // degrees: nose down as it comes, flat on its belly, how much it rocks
       point: { from: [30, 70], to: [21, 66], over: [9, 70], t: 1.5 }, flip: { y0: 380, y1: 230, v: 30, slow: 10, t: 1.7, over: 9 }, down: 1.8,
       mist: { color: 0xc6ced8, fog: [40, 460] },
@@ -3607,7 +3611,7 @@ const TUNE = {
     cam: { t: 1.1, pad: 14 },                // s easing to a shot; px kept round what it holds
     shots: {
       orbit: { at: "v", fwd: [0.12, -0.16, 1], box: [-15, 14, -7, 13, -3, 3] }, bay: { at: "v", fwd: [0.08, -0.3, 1], box: [-9, 9, -4, 9, -3, 3] }, selfie: { at: "v", fwd: [-1, -0.42, 0.55], box: [-12, 12, -6, 7, -6, 6] },
-      globe: { at: "globe", fwd: [0, -0.12, 1], box: [-21, 21, -19, 16, -6, 6] }, dive: { at: "v", fwd: [0.1, 0.12, 1], box: [-13, 13, -11, 9, -4, 4] }, entry: { at: "v", fwd: [0.1, 0.36, 1], box: [-13, 13, -10, 9, -4, 4] },
+      globe: { at: "globe", fwd: [0, -0.12, 1], box: [-23, 23, -21, 20, -6, 6] }, dive: { at: "v", fwd: [0.1, 0.12, 1], box: [-13, 13, -11, 9, -4, 4] }, entry: { at: "v", fwd: [0.1, 0.36, 1], box: [-13, 13, -10, 9, -4, 4] },
       home: { at: "tower", fwd: [-0.3, 0.46, -1], box: [-9, 41, 26, 82, -3, 3], tall: [-9, 38, 32, 82, -3, 3], tallFwd: [-0.36, 0.6, -1] }, tummy: { at: "v", fwd: [0.2, -0.5, 1], box: [-13, 13, -14, 13, -3, 3] },
       tower2: { at: "tower", fwd: [-0.36, 0.62, -1], box: [-8, 8, 28, 58, -3, 3], tall: [-7.6, 7.6, 28, 58, -3, 3] }, stack: { at: "tower", fwd: [1, -0.1, -0.42], box: [-20, 14, 0, 57, -5, 8] },
       ship: { at: "ship", fwd: [0.12, -0.1, 1], box: [-12, 12, -18, 13, -3, 3] }, joint: { at: "ship", fwd: [0.1, -0.06, 1], box: [-9, 9, -13, 10, -2, 2] },

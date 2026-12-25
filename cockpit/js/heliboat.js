@@ -1,6 +1,6 @@
 "use strict";
 // ---------------------------------------------------------------------------
-// WORKING RULES -- THE HELICOPTER'S SECOND MISSION: PEOPLE OFF A LITTLE BOAT (v291; the parent, 2026-12-24: "Helicopter: people off a boat"). A DEF
+// WORKING RULES -- THE HELICOPTER'S SECOND MISSION: PEOPLE OFF A LITTLE BOAT (v294; the parent, 2026-12-24: "Helicopter: people off a boat"). A DEF
 // of the rescue kit (rescuekit.js), act `littleboat`. The winch, the door, the hover and the landing are the mountain rescue's own, called as they are
 // (helirescue.js "SHARED": this file's `m.s` and `m.site` have its fields); this file owns the boat, the crews, the basket, Granny and the nine steps:
 // hoops out, hover, door, basket down, one up, two up, three up, hoops home, land.
@@ -270,6 +270,13 @@ function hsShot(m) {
 const HS_DEF = rsqRegister(Object.assign({}, HR_DEF, {   // (when it may call, how he is sent and held, how far he may go: the mountain rescue's)
   key: "littleboat", rows: HS_ROWS, build: hsBuild, world: hsWorld, hide: hsHide, frame: hsFrame, shot: hsShot, parts: HS_PARTS, where: HS_WHERE,
   site: (force, where) => hrSiteOf(hsr.sites, "littleboat.where", HS_WHERE, force, where),
+  // two quick taps off the ring let him go: but the sea they touch is right beside him, nearer than the hold's own reach, so he is sent `flyOff` m that way
+  fly(nx, ny) {
+    HR_DEF.fly(nx, ny); const T = heli.target; if (!T) return;
+    const dx = T.x - state.x, dz = T.z - state.z, d = Math.hypot(dx, dz), F = HSQ.flyOff; if (d >= F) return;
+    const x = d > 1 ? dx / d : -Math.sin(state.heading), z = d > 1 ? dz / d : -Math.cos(state.heading);
+    heli.target = { x: state.x + x * F, y: state.y, z: state.z + z * F }; heli.sky = true; heli.followPad = false;
+  },
   begin(m) {
     hsr.site = m.site;
     m.s = { doorOn: false, door: 0, line: 0, off: 0, snap: false, lift: 0, inOn: false, in: 0, vis: 0, beat: -1, got: 0, n: 0, hop: 0, inP: 0, sup: 0, big: 0, puffT: 0, spout: 0, spark: 0 };

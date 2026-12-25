@@ -17,7 +17,8 @@
 // THE MUD slows him (bzMudSlow, asked by monster.js) and spatters; it has no edge that holds: he always drives out of it.
 // THE TRUCK SENT PLACES: bzr.auto, read by monster.js in place of a finger (bzDrive). His own finger always wins. Its
 // drives are plain ones -- the same turn rates, the same ground -- and it never plans a way through water, a tower, the
-// motorway or the arena (bzClear, before the call).
+// motorway or the arena (bzClear, before the call). (v292) The radio button's may start in the arena, where he starts, or behind it: out by its
+// nearest side and round its corners (bzRoute). The motorway is never crossed: there are places on both sides of it.
 // AT THE SPOT every touch is the rescue's (the kit); one held and dragged well off the ring for `takeT` s takes the wheel
 // back, as two quick taps do: he can always drive away.
 // A rescue left half way leaves the bus where it is, unhooked (`loose`); once he is `gone` m off it is back in the mud.
@@ -26,15 +27,16 @@
 // stands across from it, `surprise` turns up as he pulls, `end` waits at the stop. The places (BZ_WHERE) have their own ground. Same ten steps,
 // same shot. THE BUS HE CAN SEE NEVER CHANGES: nearer than `stay` m it keeps its place and its look (bzWorld, keep), and the call is about it.
 // The animals on the ground skip out of his way as the people do (bzAside).
-// (v291) SHARED with the truck's second mission (trucktrain.js), which calls these as they are: the truck sent places and its way round (bzGo, bzWay,
-// bzGlide: its train counts as the bus does, ttBoxD), the finger on the spot (bzFinger), the winch's line (bzRopeTo), the hook carried (bzCarry), the clods.
+// (v294) SHARED with the truck's second mission (trucktrain.js), which calls these as they are: the truck sent places and its way round (bzGo, bzWay,
+// bzGlide: its train counts as the bus does, ttBoxD), his way round the arena (bzRoute, with its own last stretch), the finger on the spot (bzFinger),
+// the winch's line (bzRopeTo), the hook carried (bzCarry), the clods. Whichever of the two he has just helped goes in a puff at the next one's tap.
 // ---------------------------------------------------------------------------
 const BZ = RSQ.truck;
 const BZ_PARTS = { who: ["school", "band", "icecream"], wrong: ["cow", "ducks", "tree"], surprise: ["pig", "frog", "goose"], end: ["family", "party", "sheep"] };
 const BZ_WHERE = ["field", "farm", "pond"];
 const bzr = {
   built: false, on: false, sites: [], look: "school", offs: {}, bus: null, solid: null, folk: [], kit: null, puffs: [], puffAt: 0, puffMesh: null, seed: 0x3b5d,
-  auto: null, tow: 0, rev: 0, armed: true, tryT: 0, spitT: 0, squT: 0, beepT: 0,
+  legs: new Map(), auto: null, tow: 0, rev: 0, armed: true, tryT: 0, spitT: 0, squT: 0, beepT: 0,
 };
 const bzV = new THREE.Vector3(), bzW = new THREE.Vector3(), bzA = new THREE.Vector3(), bzB = new THREE.Vector3(), bzH = new THREE.Vector3(), bzQ = new THREE.Quaternion(), bzM = new THREE.Matrix4(), bzOne = new THREE.Vector3(1, 1, 1), bzE = new THREE.Euler(0, 0, 0, "YXZ"), bzC = new THREE.Color();
 const bzUp = new THREE.Vector3(0, 1, 0), bzJ = [1, 0, 0, 1];
@@ -52,7 +54,7 @@ function bzCovers(x, z, extra) {
     const h = q.h * DEG, dx = x - q.x, dz = z - q.z, a = -dx * Math.sin(h) - dz * Math.cos(h), b = dx * Math.cos(h) - dz * Math.sin(h), e = extra || 0;
     if (a > BZ.bare[0] - e && a < BZ.bare[1] + e && b > BZ.bare[2] - e && b < BZ.bare[3] + e) return true;
   }
-  return typeof ttCovers === "function" && ttCovers(x, z, extra || 0);   // (v291) and where the little train may stand
+  return typeof ttCovers === "function" && ttCovers(x, z, extra || 0);   // (v294) and where the little train may stand
 }
 function bzMud(x, z) {   // is this in a patch of mud?
   if (!bzr.on) return false;
@@ -234,6 +236,9 @@ function bzPuffFrame(dt) {
   pm.count = n; pm.visible = n > 0 && bzr.on; if (n) { pm.instanceMatrix.needsUpdate = true; pm.instanceColor.needsUpdate = true; }
 }
 function bzPuffsOff() { for (const p of bzr.puffs) p.life = 0; bzr.puffMesh.count = 0; bzr.puffMesh.visible = false; }
+function bzGone() {   // the bus he has just helped, away in a puff
+  const B = bzr.bus; for (let i = 0; i < 16; i++) { const t = i * 2.4, k = 0.35 + (i % 4) * 0.2; bzPuff(B.x + Math.cos(t) * 8 * k, B.y + 1 + (i % 5) * 1.3, B.z + Math.sin(t) * 8 * k, Math.cos(t) * 5, 3, Math.sin(t) * 5, 2.6, 1.1, TUNE.palette.white, 0); }
+}
 function bzSquelch(big) { noiseBurst(big ? 0.7 : 0.35, big ? 240 : 320, big ? 0.5 : 0.28, 0); synthBlip("sine", big ? 70 : 90, big ? 320 : 170, big ? 0.55 : 0.3, 0.3, 0); }
 function bzHonk() { for (const w of [0, 0.32]) { synthBlip("sawtooth", 311, 311, 0.24, 0.12, w); synthBlip("square", 392, 392, 0.24, 0.07, w); } }
 
@@ -312,7 +317,7 @@ function bzWorld(on) {
     const far = Math.hypot(B.x - state.x, B.z - state.z);
     if (B.st !== "mud" ? far > BZ.gone : far > BZ.stay || !was) {
       const D = (s) => Math.hypot(s.x - state.x, s.z - state.z), w = deckPeek("bus.where", BZ_WHERE, q => bzr.sites.some(s => s.where === q && D(s) < BZ.call && (D(s) > BZ.stay || !was)));
-      const to = w ? bzr.sites.find(s => s.where === w) : near; if (B.st !== "mud" || B.site !== to) bzMudBus(to); bzLook(deckHand("bus").who);
+      const to = w ? bzr.sites.filter(s => s.where === w && (D(s) > BZ.stay || !was)).sort((a, b) => D(a) - D(b))[0] : near; if (B.st !== "mud" || B.site !== to) bzMudBus(to); bzLook(deckHand("bus").who);
     }
     nd = Math.hypot(B.site.x - state.x, B.site.z - state.z);
     if (B.st === "mud") { B.off *= 0.98; B.shake = 0; B.sunk = Math.min(1, B.sunk + dt); }   // (left half pulled: it settles back)
@@ -322,7 +327,7 @@ function bzWorld(on) {
     if (nd < BZ.armR && bzr.armed && state.touching && rsq.wait > 1) { bzr.armed = false; rsq.wait = 1; }
     bzr.tow = Math.max(0, bzr.tow - dt / BZ.towCam.t); bzr.rev = 0;
   }
-  if ((rsq.m || rsq.after || { def: BZ_DEF }).def !== BZ_DEF) bzr.tow = Math.max(0, bzr.tow - dt / BZ.towCam.t);   // (v291: another mission begun with the bus on the line: the camera comes back)
+  if ((rsq.m || rsq.after || { def: BZ_DEF }).def !== BZ_DEF) bzr.tow = Math.max(0, bzr.tow - dt / BZ.towCam.t);   // (v294: another mission begun with the bus on the line: the camera comes back)
   B.g.visible = Math.hypot(B.x - state.x, B.z - state.z) < BZ.draw;
   // his wheels in the mud: clods
   if (!state.exploding && Math.abs(state.speed) > 2 && !mon.air && bzMud(state.x, state.z)) {
@@ -344,12 +349,17 @@ function bzHide() {
 function bzSend(p, v, kind, max) { bzr.auto = { p, v, kind, t: 0, max: max || 0, best: Infinity, stall: 0 }; }
 function bzGo(p) { bzSend(p, bzr.bus.st === "tow" ? BZ.towV : BZ.goV, "go"); bzr.auto.via = bzWay(p); }
 // HIS WAY ROUND THE BUS. One standing in his way (never the one behind him on the line) is gone round, by its corners: the shortest clear way
-function bzBusD(x, z) { const B = bzr.bus, D = BZ.bus, dx = x - B.x, dz = z - B.z, c = Math.cos(B.h), s = Math.sin(B.h); const d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - D.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - D.len / 2)); return typeof ttBoxD === "function" ? Math.min(d, ttBoxD(x, z)) : d; }
+function bzBusD(x, z) { const B = bzr.bus, D = BZ.bus, dx = x - B.x, dz = z - B.z, c = Math.cos(B.h), s = Math.sin(B.h); const d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - D.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - D.len / 2)); return typeof ttBoxD === "function" ? Math.min(ttr.noBus ? Infinity : d, ttBoxD(x, z)) : d; }
 function bzKeepOff(n, at) {   // is every one of n points on the way (at(0..1)) clear of it? (from beside it: never nearer than he is)
   if (bzr.bus.st === "tow") return true;
   const a = at(0), r = Math.min(MON.hullR + BZ.pass, bzBusD(a.x, a.z) - 0.2); for (let i = 1; i <= n; i++) { const q = at(i / n); if (bzBusD(q.x, q.z) < r) return false; } return true;
 }
-function bzSegOk(a, b) { return bzKeepOff(Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2)), u => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u })); }
+function bzSegOk(a, b) {   // the same along a straight line, every 2 m: but where it is `d` m clear, the next points nearer than that are clear too, and are not asked (v294)
+  if (bzr.bus.st === "tow") return true;
+  const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(2, Math.ceil(L / 2)), r = Math.min(MON.hullR + BZ.pass, bzBusD(a.x, a.z) - 0.2);
+  for (let i = 1; i <= n;) { const d = bzBusD(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n); if (d < r) return false; i += Math.max(1, Math.floor((d - r) * n / Math.max(1e-6, L))); }
+  return true;
+}
 function bzWay(p) {
   if (bzSegOk(state, p)) return [];
   const B = bzr.bus, m = MON.hullR + BZ.pass * 2, c = Math.cos(B.h), s = Math.sin(B.h), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const a = i * (BZ.bus.w / 2 + m), b = j * (BZ.bus.len / 2 + m); return { x: B.x + a * c + b * s, z: B.z - a * s + b * c }; }).concat(typeof ttCorners === "function" ? ttCorners(m) : []), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -380,26 +390,54 @@ function bzGlide(m, p) {
   return { T: clamp(d / BZ.back.v, BZ.back.t[0], BZ.back.t[1]), path(e) { const v = 1 - e; return { x: v * v * x0 + 2 * v * e * cx + e * e * p.x, y: p.y, z: v * v * z0 + 2 * v * e * cz + e * e * p.z, h: h0 + wrapPi(p.h - h0) * smoothstep(0, 0.6, e) }; } };
 }
 // can he be sent straight along these points: no water, no tower, no motorway, not over the arena
-function bzClear(P) {
+const bzNearBy = [];
+function bzSolidsBy(a, b) {   // the solids whose boxes are by this leg (asked once a leg: solidCol walks every one there is, for every point)
+  const r = MON.hullR + 3, x0 = Math.min(a.x, b.x) - r, x1 = Math.max(a.x, b.x) + r, z0 = Math.min(a.z, b.z) - r, z1 = Math.max(a.z, b.z) + r; bzNearBy.length = 0;
+  forEachSolid(q => { const p = r + (q.pad || 0); if (q.x + q.hw > x0 - p && q.x - q.hw < x1 + p && q.z + q.hd > z0 - p && q.z - q.hd < z1 + p) bzNearBy.push(q.x - q.hw - p, q.x + q.hw + p, q.z - q.hd - p, q.z + q.hd + p); });
+}
+function bzByOne(x, z) { for (let i = 0; i < bzNearBy.length; i += 4) if (x > bzNearBy[i] && x < bzNearBy[i + 1] && z > bzNearBy[i + 2] && z < bzNearBy[i + 3]) return true; return false; }
+function bzClear(P, out) {   // (`out`: the leg that takes him out of the arena)
   for (let i = 0; i + 1 < P.length; i++) {
-    const a = P[i], b = P[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / BZ.look));
+    const a = P[i], b = P[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / BZ.look)); bzSolidsBy(a, b);
     for (let j = i ? 1 : 0; j <= n; j++) {
       const x = a.x + (b.x - a.x) * j / n, z = a.z + (b.z - a.z) * j / n, y = terrainEff(x, z);
-      if (y < seaLevelAt(x, z) + 0.5 || mtCovers(x, z, -10)) return false;
+      if (y < seaLevelAt(x, z) + 0.5 || (!out && mtCovers(x, z, -10))) return false;
       if (highway.built && Math.abs(hwyNearest(x, z).lateral) < highway.halfW + 4) return false;
-      if (solidCol(x, z, y + MON.step, y + MON.hullH, MON.hullR + 2, SOLID.CAR, q => q === bzr.solid || monCanCrush(q))) return false;
+      if (bzByOne(x, z) && solidCol(x, z, y + MON.step, y + MON.hullH, MON.hullR + 2, SOLID.CAR, q => q === bzr.solid || monCanCrush(q) || (typeof ttr !== "undefined" && ttr.built && ttr.sol.includes(q)))) return false;   // (v294: the train goes at any call)
     }
   }
   return true;
 }
 // the bends of his way to the mud: straight to the spot ahead of the bus, round its side if the bus is between
-function bzBends(s) {
-  const q = bzLoc(s, state.x, state.z), P = [{ x: state.x, z: state.z }], A = BZ.from, k = q.b >= 0 ? 1 : -1;
+function bzBends(s, p) {
+  p = p || state; const q = bzLoc(s, p.x, p.z), P = [{ x: p.x, z: p.z }], A = BZ.from, k = q.b >= 0 ? 1 : -1;
   if (q.a < BZ.mud.a) { const u = clamp(-q.a / Math.max(1, A[0] - q.a), 0, 1), b = q.b + (A[1] - q.b) * u; if (Math.abs(b) < BZ.round) P.push(bzAt(s, 6, k * BZ.round)); }
   P.push(bzAt(s, A[0], A[1])); return P;
 }
+// the same, or round the arena (its corners, `round` m off it) if that is not clear; null: no way there. P.via: hoops at its bends too
+// `bends(s, from)`: the last stretch, from him or a corner to the place (the bus's; or the train's, ttRoute, which may find none)
+function bzSide(q) { return highway.built && hwyNearest(q.x, q.z).lateral < 0 ? -1 : 1; }
+function bzRoute(s, bends) {
+  bends = bends || bzBends;
+  if (bzSide(s) !== bzSide(state)) return null;   // (across the motorway: never)
+  const P = bends(s); if (P && bzClear(P)) return P;
+  if (!mtruck.path.length) return null;
+  const T = MTRUCK, R = 20 + BZ.round, X = [-T.loopR - R, mtruck.legLen + T.loopR + R], Y = [-R, 2 * T.loopR + R], at = (a, b) => ({ x: T.n[0] + mtruck.dirX * a + mtruck.west.x * b, z: T.n[1] + mtruck.dirZ * a + mtruck.west.z * b }), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const C = [at(X[0], Y[0]), at(X[1], Y[0]), at(X[1], Y[1]), at(X[0], Y[1])], me = { x: state.x, z: state.z }, rx = me.x - T.n[0], rz = me.z - T.n[1], a = rx * mtruck.dirX + rz * mtruck.dirZ, b = rx * mtruck.west.x + rz * mtruck.west.z;
+  const from = mtCovers(me.x, me.z, -10) ? [at(X[0], b), at(X[1], b), at(a, Y[0]), at(a, Y[1])].sort((p, q) => D(me, p) - D(me, q)).filter(p => bzClear([me, p], true)).slice(0, 1) : [me], ok = (p, q) => { const i = C.indexOf(p), j = C.indexOf(q), k = (i < 0 ? p.x + "," + p.z : i) + ">" + j, M = i < 0 ? mine : bzr.legs; if (!M.has(k)) M.set(k, bzClear([p, q])); return M.get(k); }, mine = new Map();
+  const last = (w) => { const i = C.indexOf(w.q[w.q.length - 1]), k = i + ">" + s.x + "," + s.z; if (i < 0) return bzClear(w.B); if (!bzr.legs.has(k)) bzr.legs.set(k, bzClear(w.B)); return bzr.legs.get(k); };   // (the legs between its corners and the places stay as they are: asked once)
+  const L = []; for (const e of from) { L.push([e]); for (let i = 0; i < 4; i++) for (const d of [1, 3]) for (let n = 1; n < 4; n++) L.push([e, ...Array.from({ length: n }, (_, j) => C[(i + d * j) % 4])]); }
+  const to = new Map(), end = (p) => { const i = C.indexOf(p), M = i < 0 ? to : bzr.legs, k = i < 0 ? p : "b" + i + ">" + s.x + "," + s.z; if (!M.has(k)) M.set(k, bends(s, p)); return M.get(k); };
+  const W = L.map(q => { const B = end(q[q.length - 1]); if (!B) return null; const all = q.concat(B.slice(1)); let l = 0; for (let i = 1; i < all.length; i++) l += D(all[i - 1], all[i]); return { q, B, all, l }; }).filter(Boolean).sort((p, q) => p.l - q.l);
+  for (const w of W) if (last(w) && w.q.every((p, i) => !i || ok(w.q[i - 1], p))) { const O = from[0] === me ? w.all : [me, ...w.all]; O.via = true; return O; }
+  return null;
+}
 function bzHoop(p, last) { return { x: p.x, z: p.z, y: terrainEff(p.x, p.z) + BZ.hoopY, last }; }
 function bzHoops(P) {   // hoops along those bends, evenly
+  if (P.via) {   // (one at every bend, so that his way from hoop to hoop is the clear one)
+    const len = P.slice(1).map((p, i) => Math.hypot(p.x - P[i].x, p.z - P[i].z)); let leg = BZ.leg, n; do { n = len.map(l => Math.max(1, Math.round(l / leg))); leg *= 1.1; } while (n.reduce((p, q) => p + q) > RSQ.hoop.max && leg < 5000);
+    const out = []; n.forEach((k, i) => { for (let j = 1; j <= k; j++) out.push({ x: P[i].x + (P[i + 1].x - P[i].x) * j / k, z: P[i].z + (P[i + 1].z - P[i].z) * j / k }); }); const H = out.map((p, i) => bzHoop(p, i === out.length - 1)); H.round = true; return H;
+  }
   const L = bzEven(P, 1).L, n = clamp(Math.round(L / BZ.leg), 1, RSQ.hoop.max);
   return bzEven(P, n).pts.slice(1).map((p, i) => bzHoop(p, i === n - 1));
 }
@@ -456,7 +494,7 @@ const bzTapRow = (key, at, r, set, more) => rsqStationRow(Object.assign({
   frame(m, g) { if (mkTap(m.k, g, this.targets(m)) < 0) return false; m.s[set] = true; return true; }, assist(m) { m.s[set] = true; }, done: (m) => m.s[set],
 }, more));
 const BZ_ROWS = [
-  rsqWayRow({ key: "go", icon: BZ_ICON.go, pay: BZ.pay.go, pts: (m) => bzHoops(bzBends(m.site)) }),
+  rsqWayRow({ key: "go", icon: BZ_ICON.go, pay: BZ.pay.go, pts: (m) => bzHoops((m.site.way && Math.hypot(m.site.way[0].x - state.x, m.site.way[0].z - state.z) < 2 && m.site.way) || bzBends(m.site)) }),
   rsqStationRow({ key: "back", icon: BZ_ICON.back, gesture: "tap", pay: BZ.pay.back, targets: () => RSQ_NONE, cue: () => null, ghost: () => null, frame: () => true, assist() {}, done: (m) => m.on && rsq.camU >= 1 }),
   rsqStationRow(Object.assign({ key: "line", icon: BZ_ICON.line, gesture: "drag", pay: BZ.pay.line, targets: (m) => [rsqPx(bzLineAt(m), BZ.touch)],
     frame(m, g, dt) { if (!mkAlongStick(g, bzAxis(bzHook(m, 0, bzH), bzLineTo(m)))) return false; m.s.line = Math.min(1, m.s.line + dt / BZ.lineT); bzClick(m, dt); return true; },
@@ -633,21 +671,28 @@ const BZ_DEF = rsqRegister({
   // his own games in it: the arena (its ramp, its junk cars, the giant truck's show), a count anywhere, the fireworks
   playing: () => mtCovers(state.x, state.z, BZ.arena) || spCounters.some(c => c.counting()) || el.bigNum.classList.contains("on") ||
     (mtruck.phase !== "armed" && Math.hypot(state.x - mtruck.x, state.z - mtruck.z) < TUNE.monsterTruck.monsterQuiet) || (typeof fbarge !== "undefined" && fbarge.phase === "show"),
-  // (no radio button in a countdown, nor while the bus he has just helped stands before him with its party on)
-  mine: () => spCounters.some(c => c.counting()) || (!!rsq.after && !!bzr.bus && Math.hypot(bzr.bus.x - state.x, bzr.bus.z - state.z) < BZ.party),
+  mine: () => spCounters.some(c => c.counting()),   // (no radio button in a countdown)
   // not in the middle of a crush or a jump; and not while the last bus is still in front of him
   free: (force) => !!bzr.bus && (force || bzr.bus.st === "mud") && !(mon.lastCrushT > 0) && !mon.air && !eject.active && !(typeof raceOn === "function" && raceOn()) && !(typeof trk !== "undefined" && trk.on),
-  parts: BZ_PARTS, where: BZ_WHERE, keep: () => bzr.bus && bzr.on && Math.hypot(bzr.bus.x - state.x, bzr.bus.z - state.z) < BZ.stay ? { who: bzr.look } : null,
+  parts: BZ_PARTS, where: BZ_WHERE, keep: () => bzr.bus && bzr.on && bzr.bus.st === "mud" && Math.hypot(bzr.bus.x - state.x, bzr.bus.z - state.z) < BZ.stay ? { who: bzr.look } : null,
   // (v286) the place whose turn it is among those he can be sent to; the bus in front of him is the one it is about
-  site(force, where) {
+  by: (where) => !where && bzr.bus.st === "mud" && Math.hypot(bzr.bus.site.x - state.x, bzr.bus.site.z - state.z) < BZ.stay,
+  // (the radio button's, v292: from further off, round the arena too; and not only the one before him, if there is no way to that)
+  forget() { bzr.may = null; },
+  may() { const M = bzr.may, B = bzr.bus; if (!M || M.site !== B.site || M.st !== B.st || Math.hypot(M.x - state.x, M.z - state.z)  > (M.ok ? 20 : 12)) {
+    const D = (s) => Math.hypot(s.x - state.x, s.z - state.z);   // (the nearest he can get to is enough to know)
+    bzr.may = { x: state.x, z: state.z, site: B.site, st: B.st, ok: bzr.sites.filter(s => D(s) < BZ.callFar && (s === B.site || D(s) > BZ.stayTap)).sort((a, b) => D(a) - D(b)).some(s => !!bzRoute(s)) };
+  } return bzr.may.ok; },
+  site(force, where) { return this.find(force, where) || (force && !where ? this.find(force, where, true) : null); },
+  find(force, where, any) {
     if (!force && state.gameT < bzr.tryT) return null;
-    const can = {}, B = bzr.bus, by = !where && B.st === "mud" && Math.hypot(B.site.x - state.x, B.site.z - state.z) < BZ.stay;
+    const can = {}, B = bzr.bus, by = !any && this.by(where), far = force ? BZ.callFar : BZ.call, stay = force ? BZ.stayTap : BZ.stay;
     for (const s of bzr.sites) {
       if (where ? where !== "near" && s.where !== where : by && s !== B.site) continue;
       const d = Math.hypot(s.x - state.x, s.z - state.z), off = Math.abs(wrapPi(Math.atan2(-(s.x - state.x), -(s.z - state.z)) - state.heading)) / DEG;
-      if (d > BZ.call || (!where && s !== B.site && d < BZ.stay)) continue;
+      if (d > far || (!where && s !== B.site && d < stay) || (can[s.where] && can[s.where].d <= d)) continue;
       if (!force && ((d > BZ.armR && off > BZ.ahead && rsq.wait > -BZ.aheadT) || !bzClear(bzBends(s)))) continue;
-      if (force && !where && !bzClear(bzBends(s))) continue;
+      if (force && !where && !(s.way = bzRoute(s))) continue;
       can[s.where] = { s, d };
     }
     let best = null;
@@ -657,6 +702,7 @@ const BZ_DEF = rsqRegister({
     return best;
   },
   begin(m) {
+    const B = bzr.bus, d = Math.hypot(B.x - state.x, B.z - state.z); if (B.site !== m.site && d < BZ.stay || B.st !== "mud") bzGone();   // (the one he has just helped goes in a puff)
     bzMudBus(m.site); bzLook(m.parts.who); bzr.offs = {}; bzr.auto = null;
     m.s = { line: 0, ckT: 0, ha: BZ.out[0], hy: BZ.out[1], hk: false, snap: null, eyeOn: false, lock: false, mats: BZ.mat.from.map(q => ({ a: q[0], b: q[1], in: false, held: false, t: 0 })), n: 0, u: 0, rest: 0, spT: 0, pullT: 0, a: 0, a0: 0, pop: -1, off: false, reel: 0, wake: false, beat: -1, roll: null, party: 0, beep: false };
   },

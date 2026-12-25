@@ -46,7 +46,7 @@
 //   - the satellite's booster: "Three", "two", "one" (three parts of count.mp3) each cut in under its own digit while
 //     his finger holds the count (he lets go: the count stands down and its voice is cut with it); it fires: the
 //     celebration's first half; the picture arrives: "so proud", then its second half
-// THE ORDER: the opening as the act starts (only within openLate of it), a breath, then step 1's line. Each step's line
+// THE ORDER: the opening as the act starts (only within openLate of it; its file still loading, it is waited for that long), a breath, then step 1's line. Each step's line
 // as its step starts (the kit's "do"), once, after the last line and a breath -- and DROPPED if he has already done the
 // step (stale). A step's HINT if he stalls: hintAt of no progress (the kit's own idle clock), hintGap since the voice
 // last spoke, and only if it ends hintClear before the kit's ghost hand (t3) -- so the hint always comes first.
@@ -158,7 +158,7 @@ const VO_ACTS = {
     hints: { go: "1", back: "2", pull: "7", honk: "10_all" },
     cheers: { go: ["right_there"], back: ["perfect_parking"], line: ["nice_and_gentle"], hook: ["right_on_target"], lock: ["hooked_on"], mats: ["all_in"],
               pull: ["whoosh"], tow: ["through_the_hoops"], free: ["nice_and_safe"] } },
-  // (v291) the helicopter's second mission, people off a little boat (heliboat.js), and the monster truck's, a stuck train (trucktrain.js)
+  // (v294) the helicopter's second mission, people off a little boat (heliboat.js), and the monster truck's, a stuck train (trucktrain.js)
   littleboat: { dir: "littleboat", end: "land", kind: "heli", unrecorded: true,
     open: { by: "who", band: "open_band", grandad: "open_grandad", pirates: "open_pirates" },
     celebrate: { by: "end", cake: "celebrate_cake", kites: "celebrate_kites", dance: "celebrate_dance" },
@@ -757,7 +757,9 @@ function voFrame(dt) {
       else if (voSay(c, "cheer", s, voCheerFile(c))) { vo.cheered.push(c); vo.lastCheer = c; }
     }
     else if (vo.t >= vo.breathUntil && !k.fin && !m.fin) {
-      if (!vo.openDone) {
+      if (!vo.openDone && k.i === 0 && vo.t - vo.tAct <= VO.openLate && voCanLoad() && !A.unrecorded && !vo.bufs[A.dir + "/" + (A.open ? voPick(A.open, m) : "open")]) {
+        // (v292) he tapped at once and its file is on its way still: the opening says what this is and why, so it is waited for
+      } else if (!vo.openDone) {
         vo.openDone = true;
         if (k.i === 0 && k.phase === "do" && vo.t - vo.tAct <= VO.openLate) { const o = A.open ? voPick(A.open, m) : "open"; voSay(typeof A.open === "string" ? o : "open", "open", -1, A.dir + "/" + o); }
         else voDrop("open", "late");

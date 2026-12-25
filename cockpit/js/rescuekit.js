@@ -41,7 +41,7 @@
 // free() / playing() / site() say which can start here. A new mission is a new DEF. PARTS: parts -> { part: [ids] }, a hand of them dealt at each
 // call into m.parts; where -> [ids] of its places, and site(force, where) gives { x, z, where }: the place whose turn it is among those he can reach (where "near", a check's: the nearest).
 // The voice says a part's own line (voice.js `by`), and only the chosen parts' lines are decoded (rsqVoiced).
-// here (optional, v291) -> he has come to its thing by himself: the call is about that, whoever's turn it is.
+// here (optional, v294) -> he has come to its thing by himself: the call is about that, whoever's turn it is.
 // dim (optional): `el` names of its vehicle's own buttons that step back during a pull.
 // HARNESS DOORS (nothing under cockpit/ calls them): rsq.off (no calls), rsqForce(key).
 // No Math.random anywhere here or in a def's build: the page's stream is shared (vkQuiet for the meshes).
@@ -81,28 +81,36 @@ function rsqHand(d, take) {
 // where it could start now, or null
 function rsqCan(d, force) { return d.free(force) && !(force ? d.mine && d.mine() : d.playing()) ? d.site(!!force) : null; }
 // ... only asked (a def with no places of its own can start anywhere, and its site() deals: not asked)
-function rsqMay(d, force) { return d.free(force) && !(force ? d.mine && d.mine() : d.playing()) && (!d.where || !!d.site(!!force)); }
+function rsqMay(d, force) { return d.free(force) && !(force ? d.mine && d.mine() : d.playing()) && (!d.where || (force && d.may ? d.may() : !!d.site(!!force))); }
 // THE RADIO BUTTON (v286; the parent, 2026-12-24: "ONE MISSION BUTTON. A glowing radio button in every vehicle that has missions. He taps it and a
 // random one starts near him"): up while one can start here and none is on or calling. His tap starts the one whose turn it is, joined at once: he asked
 // for it. It asks every `radioT` s whether one can (rsq.radio), not every frame. Down only while def.mine() (optional): he is in the middle of something it would break.
+// ALWAYS THERE AFTER A MISSION, ON THE GROUND TOO (v292; the parent, 2026-12-24, whose helicopter had landed: no button, no second mission): a landed
+// helicopter takes off by itself. What he has just helped is put away at the tap. def.may() (optional): site(true), asked cheaply.
 function rsqRadioAsk(L, dt) {
-  el.radioBtn.classList.toggle("lowSlot", L[0].kind === "heli");
-  if (rsq.m || state.exploding || eject.active || (L[0].kind === "heli" && state.phase !== "AIRBORNE")) { rsq.radio = false; rsq.radioT = 0; return; }
+  el.radioBtn.classList.toggle("lowSlot", rsqRadioLow());
+  if (rsq.m || state.exploding || eject.active) { rsq.radio = false; rsq.radioT = 0; return; }
   if ((rsq.radioT -= dt) > 0) return;
   rsq.radioT = RSQ.radioT; rsq.radio = L.some(d => rsqMay(d, true));
 }
 function rsqRadioShows() { return rsq.radio && !rsq.m && !state.exploding && !menuOpen() && rsqDefsNow().length > 0 && !btnDad() && !(typeof raceOn === "function" && raceOn()); }
+// in the low slot: the helicopter's missile, or the car wash's button, is in the high one (buttons.js)
+function rsqRadioLow() { return !!state.vp.heli || (!state.vp.boat && twWashCan() && twWashNear()); }
 function rsqRadioTap() {
   if (!rsqRadioShows()) return false;
   let d = rsqNext(); if (!rsqMay(d, true)) d = rsqNext(q => rsqMay(q, true));
-  const s = d && rsqCan(d, true); if (!s) { rsq.radio = false; return false; }
-  rsqCall(d, s); rsq.m.forced = true; rsqJoin(rsq.m); rsq.radio = false; return true;
+  const s = d && rsqCan(d, true); if (!s) { rsq.radio = false; if (d && d.forget) d.forget(); return false; }
+  rsqCall(d, s); rsq.m.forced = true; rsqJoin(rsq.m); rsq.radio = false;
+  if (d.kind === "heli" && state.phase !== "AIRBORNE") heliLiftOff(state.y);
+  return true;
 }
 el.radioBtn = document.getElementById("radioBtn");
 el.radioBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); unlockAudio(); pressFlash(el.radioBtn); rsqRadioTap(); });
 // what the voice gets ready (voice.js): the missions, each with its parts, whose lines may be wanted next
 function rsqVoiced() {
-  if (rsq.m) return [rsq.m];
+  if (rsq.m) {   // (v292) on its last step the next one's too: he taps the radio button the moment this one is over
+    const m = rsq.m, d = m.k.i >= m.k.rows.length - 1 && rsqNext(); return d ? [m, { key: d.key, parts: rsqHand(d) }] : [m];
+  }
   const d = rsqNext(), out = d ? [{ key: d.key, parts: rsqHand(d) }] : [];
   if (rsq.after && rsq.wait > RSQ.again - RSQ.tellT) out.push(rsq.after);   // (its last line may still be to come)
   return out;
@@ -338,7 +346,7 @@ function rsqWayRow(o) {
       const end = P[P.length - 1], dEnd = Math.hypot(end.x - state.x, end.z - state.z);
       // through this one (or a later one, or already nearer the end than it: his own way there is as good)
       for (let j = P.length - 1; j >= w.i; j--) {
-        const p = P[j], near = Math.hypot(p.x - state.x, p.z - state.z) < got, past = j < P.length - 1 && dEnd < Math.hypot(end.x - p.x, end.z - p.z) - got;
+        const p = P[j], near = Math.hypot(p.x - state.x, p.z - state.z) < got, past = j < P.length - 1 && (P.round ? j === w.i && Math.hypot(P[j + 1].x - state.x, P[j + 1].z - state.z) < Math.hypot(P[j + 1].x - p.x, P[j + 1].z - p.z) - got : dEnd < Math.hypot(end.x - p.x, end.z - p.z) - got);   // (v292, P.round: a way round something: nearer the end is not past it, nearer the next hoop is)
         if (!near && !past) continue;
         const flown = w.go && m.def.going(at(m)), help = w.help;
         for (let i = w.i; i <= j; i++) ringNote(i);

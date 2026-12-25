@@ -1,5 +1,5 @@
 "use strict";
-// THE HELICOPTER'S SECOND MISSION, PEOPLE OFF A LITTLE BOAT (v291, rescuekit.js + heliboat.js), by real touches on the iPad both ways.
+// THE HELICOPTER'S SECOND MISSION, PEOPLE OFF A LITTLE BOAT (v294, rescuekit.js + heliboat.js), by real touches on the iPad both ways.
 //   HB1  the places: the boat in water all round and clear of every solid, the pad dry and clear; a call can come at each city's
 //   HB2  a whole play: the nine steps in order, all three up and home, no bang, brisk, nothing left once he flies off
 //   HB3  everything he must touch on the screen and clear of the controls; the boat and his helicopter whole in the picture; zero text; draws

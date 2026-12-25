@@ -10,7 +10,7 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v291 (2026-12-24): people off a little boat, and a stuck train
+## v294 (2026-12-25): people off a little boat, and a stuck train
 
 In his game: **the helicopter and the monster truck have a second mission each, shuffled like the first, so the yellow radio button has
 twice as much to give him.** In the helicopter: a little boat can't go on (its engine smokes, it slid onto a sandbank, or its sail
@@ -20,8 +20,22 @@ the ship's cat turn up, and Granny waits at home with a cake as tall as she is, 
 bright train can't go, because snow, a tree or three cows lie on its track. He hooks on, pulls that away (the cows trot after their hay),
 pulls the train free, and a tap on it blows the whistle: off it steams with a giraffe, a lion and an elephant, a load of snowmen or the bakers and
 their cake, into its tunnel, with balloons, rainbow smoke or flowers. A hen on the chimney, a mole or a racing snail comes to watch.
-Nobody is ever in the water, and the cows only walk. The track and the train are there only while the mission is. `js/heliboat.js`, `js/trucktrain.js`.
+Nobody is ever in the water, and the cows only walk. The track and the train are there only while the mission is. By the radio button
+the two missions of a vehicle come by turns, each time somewhere else: the train has two places on each side of the motorway, and
+what he has just helped goes in a puff. `js/heliboat.js`, `js/trucktrain.js`.
 **The voice's lines for both are written (VOICE.md) and not recorded yet: until they are, both play with the cheers alone.**
+
+## v292 (2026-12-25): every Starship launch is the catch, and the radio button is always there
+
+In his game: **he taps the Starship, holds the fire button straight away, and it is the catch mission, every single time; and after
+any mission the radio button is there at once, so he can play one after another without ever flying off to look for one.** Both are
+what the parent found on the iPad the evening before: launching at once came before the radio's call and was an ordinary flight (so
+was every launch after a mission); and the helicopter's mission ends landed, where the button was put away. Now nothing is waited for
+on the pad, leaving is as before, and the ejector seat brings him back to a whole rocket. The voice says what a mission is even when he taps at once. Tapped on the ground, the helicopter takes off by itself. The monster truck had none where it
+starts, inside its arena, and none from most places a mission ends: it is now led round the arena, never over the motorway, and has two
+more places for the bus, one on each side of the road; the one it has just helped goes in a puff at the tap. By the car wash both
+buttons are there. (v290 and v291 are missions still being built.) `scripts/mission_row_checks.js` plays all five the way he does:
+the card, no waiting, three in a row by the radio button alone.
 
 ## v289 (2026-12-24): he flies on round the world, and the same arms catch the ship (the double catch, second half)
 

@@ -1,5 +1,5 @@
 "use strict";
-// The hand that plays the two missions of v291, in the page: heli_rescue_play.js's (window.__HR), with what they leave behind and one
+// The hand that plays the two missions of v294, in the page: heli_rescue_play.js's (window.__HR), with what they leave behind and one
 // whole play watched frame by frame (`whole`). fakeTouchInstall, heliRescueInstall, (the truck: truckRescueInstall, truckTrainInstall,) then this.
 function heliBoatInstall() {
   const lp = window.__lp, S = lp.state, H = window.__HR, left0 = H.leaves;

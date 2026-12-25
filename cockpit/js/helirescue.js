@@ -16,7 +16,7 @@
 // (v286) THE PARTS (HR_PARTS, dealt by deck.js; the place by site()): `who` is up there (hr.who: what they carry is part of them, so it comes
 // along), `wrong` stands beside them on the top, `surprise` waits there and rides up with them, `end` is who is on the pad. Same ten
 // steps, same shot, same time: only the pictures (rescueparts.js) and the words change. Every place has its own mountain (HRQ.peaks).
-// (v291) SHARED with the helicopter's second mission (heliboat.js), which has the same `m.s` and `m.site` fields and calls these as they are: the winch
+// (v294) SHARED with the helicopter's second mission (heliboat.js), which has the same `m.s` and `m.site` fields and calls these as they are: the winch
 // (hrKitFrame, hrHook, hrPull, hrTap, hrDoor), the hover and the landing (hrSiteSet, hrStation, hrLand, hrWay), the pad's heart, the places' turn (hrSiteOf), and HR_DEF's doors.
 // ---------------------------------------------------------------------------
 const HRQ = RSQ.heli;
@@ -38,7 +38,7 @@ function hrGround(x, z) {
     const q = Math.hypot(x - s.pad.x, z - s.pad.z);
     if (q < HRQ.pad.r) y = Math.max(y, s.pad.y);
   }
-  if (typeof hsGround === "function") y = Math.max(y, hsGround(x, z));   // (v291) the little boat's pad (heliboat.js)
+  if (typeof hsGround === "function") y = Math.max(y, hsGround(x, z));   // (v294) the little boat's pad (heliboat.js)
   return y;
 }
 function hrMountain(M) {
@@ -251,7 +251,7 @@ function hrShow(m, what) {
 }
 
 // ---- drawn every frame ----------------------------------------------------------------------------------------------------------
-// (v291) the helicopter's own side of it: a climb sent on, the door, the arm, the face at the door, the line and its hook. `look`: they may look out,
+// (v294) the helicopter's own side of it: a climb sent on, the door, the arm, the face at the door, the line and its hook. `look`: they may look out,
 // once they are in. The hook's place now
 function hrKitFrame(m, dt, look) {
   const S = m.s, t = state.gameT, G = hr.kit, live = m === rsq.m, vm = vehicleModel;
@@ -346,7 +346,8 @@ function hrShot(m) {
   return { fwd: new THREE.Vector3().addScaledVector(s.sr, -1).setY(-HRQ.camDown).normalize(), pts };
 }
 
-// the place whose turn it is among `sites`: those he can reach and has in front of him
+// the place whose turn it is among `sites`: those he can reach and has in front of him. (v292) The radio button's, with none of them in range: the nearest
+// within `callFar`; and (v294) not the place its last one was, while there is another as near as that (London, with two missions by turns)
 function hrSiteOf(sites, deck, wheres, force, where) {
   const can = {};
   for (const s of sites) {
@@ -357,7 +358,10 @@ function hrSiteOf(sites, deck, wheres, force, where) {
     can[s.where] = { s, d };
   }
   if (where === "near") { let b = null; for (const q in can) if (!b || can[q].d < b.d) b = can[q]; return b && b.s; }
-  const w = deckPeek(deck, wheres, q => !!can[q]); return w ? can[w].s : null;
+  const w = deckPeek(deck, wheres, q => !!can[q]), own = w ? can[w].s : null; if (!force || where) return own;
+  const been = deckWas(deck, wheres).out.pop(); if (own && w !== been) return own;
+  const far = (no) => { let b = null, bd = HRQ.callFar; for (const s of sites) { const d = Math.hypot(s.x - state.x, s.z - state.z); if (d >= HRQ.call[0] && d < bd && s.where !== no) { bd = d; b = s; } } return b; };
+  return far(been) || own || far();
 }
 const HR_DEF = rsqRegister({
   dim: ["heliUpBtn", "heliDownBtn"],

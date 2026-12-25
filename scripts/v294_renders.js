@@ -1,10 +1,10 @@
 "use strict";
-// Pictures of v291's two missions, every step, on the iPad both ways: played by the checks' own hand.
-//   node scripts/v291_renders.js boat|train [outDir] [--size=land|port] [--only=<substring>] [--parts=who:band,wrong:engine,...,where:sea]
+// Pictures of v294's two missions, every step, on the iPad both ways: played by the checks' own hand.
+//   node scripts/v294_renders.js boat|train [outDir] [--size=land|port] [--only=<substring>] [--parts=who:band,wrong:engine,...,where:sea]
 const fs = require("fs"), path = require("path"), args = process.argv.slice(2), what = args[0] === "train" ? "train" : "boat";
 const { launch, openGame, serve } = require("./art_rig.js"), { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js"), { truckTrainInstall } = require("./truck_train_play.js"), { heliBoatInstall } = require("./heli_boat_play.js");
-require("./testlock.js").acquire("v291_renders " + args.join(" "));
-const opt = (k) => (args.find(a => a.startsWith("--" + k + "=")) || "").slice(k.length + 3), OUT = path.resolve(args.slice(1).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v291")), ONLY = opt("only"), PARTS = Object.fromEntries(opt("parts").split(",").filter(Boolean).map(q => q.split(":")));
+require("./testlock.js").acquire("v294_renders " + args.join(" "));
+const opt = (k) => (args.find(a => a.startsWith("--" + k + "=")) || "").slice(k.length + 3), OUT = path.resolve(args.slice(1).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "evidence", "v294")), ONLY = opt("only"), PARTS = Object.fromEntries(opt("parts").split(",").filter(Boolean).map(q => q.split(":")));
 const SETS = { boat: { land: { who: "band", wrong: "engine", surprise: "whale", end: "cake", where: "sea" }, port: { who: "pirates", wrong: "sail", surprise: "cat", end: "kites", where: "lake" } },
   train: { land: { who: "zoo", wrong: "cows", surprise: "hen", end: "balloons", where: "mill" }, port: { who: "snowmen", wrong: "snow", surprise: "snail", end: "colours", where: "halt" } } };
 (async () => {

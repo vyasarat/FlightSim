@@ -1,6 +1,6 @@
 "use strict";
-// THE MONSTER TRUCK'S SECOND MISSION, A STUCK TRAIN (v291, rescuekit.js + trucktrain.js), by real touches on the iPad both ways.
-//   TT1  the places: dry, level, clear of every solid, the motorway, the streets, the arena and the bus's places; a call can come at each
+// THE MONSTER TRUCK'S SECOND MISSION, A STUCK TRAIN (v294, rescuekit.js + trucktrain.js), by real touches on the iPad both ways.
+//   TT1  the places: dry, level, clear of every solid, the motorway, the streets, the arena and the bus's places; a call can come at each; two of different kinds on each side of the motorway
 //   TT2  a whole play: the eight steps in order, the train away, no bang, brisk, nothing left once he drives off
 //   TT3  everything he must touch on the screen and clear of the controls; his truck and the train in the picture; zero text; draws
 //   TT4  hands off, at every place, with every choice of every part drawn between them: the help alone frees the train
@@ -21,10 +21,10 @@ module.exports = async function truckTrainChecks({ newPage, check, beat }) {
     const want = (n) => !(lean && n >= 4) && (!process.env.TT_ONLY || process.env.TT_ONLY.split(",").includes(String(n)));
     const ev = async (tag, f, a) => { const r = await page.evaluate(f, a); if (beat) beat(); console.log(`${tag} ${at} ` + JSON.stringify(r)); return r; };
     if (land && want(1)) {
-      const w = await ev("TT1", () => { __HR.start(0); return ttr.sites.map((s, i) => { __HR.startT(i, 10, 160); const o = { where: s.where, solids: [], wet: 0, road: 1e9, arena: 0, bus: 0, steep: 0, call: false, route: false }, T = TUNE.rescue.train.bare, B = TUNE.rescue.truck;
+      const w = await ev("TT1", () => { __HR.start(0); return ttr.sites.map((s, i) => { __HR.startT(i, 10, 160); const o = { where: s.where, side: bzSide(s), solids: [], wet: 0, road: 1e9, arena: 0, bus: 0, steep: 0, call: false, route: false }, T = TUNE.rescue.train.bare, B = TUNE.rescue.truck;
         for (let a = T[0]; a <= T[1]; a += 9) for (let b = T[2]; b <= T[3]; b += 8) { const p = bzAt(s, a, b), y = __lp.terrainEff(p.x, p.z), q = bzAt(s, a + 6, b); if (y < __lp.seaLevelAt(p.x, p.z) + 0.3) o.wet++; o.road = Math.min(o.road, Math.round(Math.abs(hwyNearest(p.x, p.z).lateral))); if (mtCovers(p.x, p.z, 0)) o.arena++; for (const u of bzr.sites) { const l = bzLoc(u, p.x, p.z); if (l.a > B.bare[0] && l.a < B.bare[1] && l.b > B.bare[2] && l.b < B.bare[3]) o.bus++; } if (Math.abs(b) < 26) o.steep = Math.max(o.steep, Math.abs(__lp.terrainEff(q.x, q.z) - y) / 6); const h = solidCol(p.x, p.z, y + 1, y + 30, 5, SOLID.ALL, k => k === bzr.solid || ttr.sol.includes(k)); if (h) o.solids.push([a, b, h.kind]); }
-        o.steep = +o.steep.toFixed(3); o.solids = o.solids.slice(0, 5); rsq.wait = -30; ttr.tryT = 0; o.call = !!TT_DEF.site(false, s.where); o.route = !!ttRoute(s); return o; }); });
-      check("TT1 each place is dry, gently level, clear of every solid, of the motorway, the arena and the bus's places, and a call can come there", w.length >= 3 && w.every(q => !q.solids.length && !q.wet && !q.arena && !q.bus && q.road > 25 && q.steep < 0.12 && q.call && q.route), w);
+        o.steep = +o.steep.toFixed(3); o.solids = o.solids.slice(0, 5); rsq.wait = -30; ttr.tryT = 0; o.call = TT_DEF.site(false, s.where) === s; o.route = !!ttRoute(s); return o; }); });
+      check("TT1 each place is dry, gently level, clear of every solid, of the motorway, the arena and the bus's places, and a call can come there; on each side of the motorway, which he is never sent across, there are two of different kinds", [-1, 1].every(k => new Set(w.filter(q => q.side === k).map(q => q.where)).size >= 2) && w.every(q => !q.solids.length && !q.wet && !q.arena && !q.bus && q.road > 25 && q.steep < 0.12 && q.call && q.route), w);
     }
     if (land && want(1)) {
       const q = await ev("TT1 parts", () => { __HR.start(0); __HR.step(3); return __HR.parts("train"); });

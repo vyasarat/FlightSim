@@ -23,12 +23,13 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
     if (land && want(1)) {
       const r = await ev("DC1", () => {
         const D = __DC, S = __lp.state, o = {}; D.start(0, true, false); let t = 0; while (!dc.m && t < 10) { D.step(1); t += 1 / 60; } o.first = +t.toFixed(1); o.strip = mk.stripOn; o.ring = !!D.ready();
-        t = 0; while (dc.m && t < 60) { D.step(1); t += 1 / 60; } o.quiet = +t.toFixed(0); o.left = D.leaves(); t = 0; while (!dc.m && t < 120) { D.step(1); t += 1 / 60; } o.again = +t.toFixed(0);
-        // launched at once: his own flight, the booster let go and caught by itself as ever
-        const j = flags.dcJoins || 0; D.start(0, true, false); D.step(6); D.press(true, el.throttleBtn.getBoundingClientRect()); D.step(130); o.early = { up: S.phase === "AIRBORNE", m: !!dc.m, joined: (flags.dcJoins || 0) - j };
-        for (let i = 0; i < 60 * 40 && !rocketCanDrop(); i++) { S.throttleHeld = true; D.step(1); } o.canDrop = rocketCanDrop(); o.dropped = dropStage(); D.step(30); o.falling = fallingStages.length; o.m = !!dc.m; D.press(false, el.throttleBtn.getBoundingClientRect()); S.throttleHeld = false; return o;
+        const m0 = dc.m, up = flags.liftoff; for (let i = 0; i < 60 * 150; i++) D.step(1); o.waits = dc.m === m0 && m0.call && flags.liftoff === up && S.phase === "TAXI"; o.still = !!D.ready();
+        // the fire button the moment he stands there, and a tap or two on it first
+        o.early = [0, 6].map(n => { const j = flags.dcJoins || 0, u = flags.liftoff, B = () => el.throttleBtn.getBoundingClientRect(); D.start(0, true, false); D.step(n); for (let i = 0; i < n / 3; i++) { D.press(true, B()); D.step(3); D.press(false, B()); D.step(3); } D.press(true, B()); D.step(130); const r = { up: flags.liftoff === u + 1, m: dcHolds(), joined: (flags.dcJoins || 0) - j }; D.press(false, B()); D.step(5); dcReset("start"); return r; });
+        // come down at home with his ship, the new rocket not out yet, the fire button held: it is out, and it is the mission
+        D.start(0, true, false); D.step(10); dcReset("start"); rk.stage = 1; rk.refitT = 3; S.throttleHeld = false; D.press(true, el.throttleBtn.getBoundingClientRect()); D.step(130); o.fresh = { stage: rk.stage, m: dcHolds(), up: S.phase }; D.press(false, el.throttleBtn.getBoundingClientRect()); D.step(5); dcReset("start"); return o;
       });
-      check("DC1 on the pad the radio calls within two seconds (a ring on the fire button, no strip); unanswered it goes quiet, leaves nothing and calls again; launched before it, an ordinary flight", r.first < 2 && !r.strip && r.ring && r.quiet < 45 && !r.left.length && r.again > 30 && r.early.up && !r.early.m && !r.early.joined && r.canDrop && r.dropped && r.falling > 0 && !r.m, r);
+      check("DC1 on the pad the voice tells him within two seconds (a ring on the fire button, no strip), and it waits for him as long as he stands there; launched the moment he is there, or after a tap or two, or before the new rocket is out: it is the mission", r.first < 2 && !r.strip && r.ring && r.waits && r.still && r.early.every(q => q.up && q.m && q.joined === 1) && r.fresh.stage === 0 && r.fresh.m && r.fresh.up === "AIRBORNE", r);
     }
     if (want(2)) {
       await page.evaluate(async () => { __DC.start(0, true, false); __lp.update(1 / 60); try { await __lp.audio.unlock(); } catch (e) {} for (let i = 0; i < 100 && !(vo.actKey === "catch" && voReady()); i++) { voLoadFrame(); await new Promise(r => setTimeout(r, 100)); } });
@@ -62,7 +63,7 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
       for (const [key, name, least] of [["arms", "booster", 0.5], ["arms2", "ship", land ? 0.4 : 0.35]]) { const c = p[key]; check(`DC3 (${at}) the ${name}'s catch is the picture: at least ${least} of its height (the glass above the dials) (${c && c.tall}), whole, no arm in front of it`, !!c && c.tall >= least && c.top > 0 && c.foot < HH && !c.hid.length, c); }
       check(`DC3 (${at}) the camera is over the ground at every step (a picture from under it hides everything)`, STEPS.every(q => p.low[q] > 1), p.low);
       const half = (two) => Math.max(...Object.entries(p.draws).filter(([q]) => (STEPS.indexOf(q.split(".")[0]) >= 12) === two).map(q => q[1])); p.worst = [half(false), half(true)];
-      check(`DC2 (${at}) the ship's half draws no more than the first half's worst (${p.worst.join(" / ")})`, p.worst[1] <= p.worst[0], p.draws);
+      check(`DC2 (${at}) the ship's half draws no more than the first half's worst, give or take what drives by (${p.worst.join(" / ")})`, p.worst[1] <= p.worst[0] + 10, p.draws);
       check(`DC2 (${at}) the voice tells it: the opening, a line for nearly every step, why the ship is safe, each half its own ending`, p.voice.includes("open") && p.voice.filter(q => /^step/.test(q)).length >= 18 && p.voice.includes("boom") && p.voice.includes("safe") && p.voice.filter(q => /^half/.test(q)).length === 1 && p.voice.some(q => /^celebrate/.test(q)), p.voice);
       check(`DC3 (${at}) every ring on the screen and clear of every control; the arms and the booster in the clear at the catch; the camera still under his finger; zero text`, !p.bad.length && !p.pic.length && p.cam < 0.02 && !p.text.length, { bad: p.bad, pic: p.pic, cam: p.cam, text: p.text });
     }
@@ -83,7 +84,7 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
         const D = __DC, S = __lp.state; D.start(0); const n = DC_ROWS.findIndex(q => q.key === key); if (n > 11) { D.launch(); dc.m.sup = DC_SURPRISES[n % 2 ? 2 : 3]; mkStageTo(dc.m, dc.m.k, n); }   // (the ship's half, each step reached through the one before it, at night or in the fog)
         const got = D.to(key), no = []; if (key === "arms" || key === "arms2") D.step(200); if (key === "sats") { const t = D.ready()[0]; D.tap(t.x, t.y); D.step(20); }
         const press = (b) => { const r = b.getBoundingClientRect(); if (r.width < 2 || b.classList.contains("hidden")) no.push("no button"); D.tap(r.left + r.width / 2, r.top + r.height / 2); };
-        if (way === "menu") { press(el.menuBtn); if (!menuOpen()) no.push("no cards"); } else if (way === "home") press(el.skipBtn); else if (way === "vehicle") __lp.api.setVehicle("prop"); else if (way === "start") __lp.api.placeOnRunway(); else if (!ejectStart()) no.push("no eject");
+        if (way === "menu") { press(el.menuBtn); if (!menuOpen()) no.push("no cards"); } else if (way === "home") press(el.skipBtn); else if (way === "vehicle") __lp.api.setVehicle("prop"); else if (way === "start") __lp.api.placeOnRunway(); else if (!ejectStart()) no.push("no eject"); else if (eject.body) no.push("rescued on " + eject.body.name);
         D.step(2); const left = way === "start" && dc.m ? ["called"] : D.leaves(); if (S.sky || dcSky(new THREE.Color(), new THREE.Color())) left.push("the sky"); D.step(30); const r = { way, key, got, no, left, bangs: D.bangs, bird: key !== "tip" }; if (menuOpen()) __lp.api.skipScreens(); for (let i = 0; i < 60 * 120 && eject.active; i++) D.step(1); if (S.sky) r.left.push("the sky, after it"); return r;
       })));
       const ok = q => q.got && !q.no.length && !q.left.length && !q.bangs;
@@ -91,7 +92,7 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
     }
     if (land && want(8)) {
       const x = await ev("DC8", () => {
-        const D = __DC, S = __lp.state, wait = (s) => { for (let i = 0; i < s * 60 && !dc.m; i++) D.step(1); return !!dc.m; };
+        const D = __DC, S = __lp.state;
         const pad = () => { __lp.api.placeOnRunway(); D.press(false, el.throttleBtn.getBoundingClientRect()); S.throttleHeld = false; };
         return ["done", "half", "go", "house", "eject", "bang"].map(way => {
           const r = { way }; D.start(0); D.to(way === "done" ? "crew" : way === "half" ? "off" : "slow"); const m = dc.m; ev.armed = false;
@@ -100,12 +101,12 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
           D.step(1); r.over = !dc.m; r.armed = ev.armed; if (way === "half") { r.ship = { phase: S.phase, stage: rk.stage, vis: vehicleModel.visible }; }
           if (way === "bang") { for (let i = 0; i < 180 && S.exploding; i++) D.step(1); D.step(2); r.y = Math.round(S.y - m.tw.gy); r.v = Math.round(rk.vy); D.step(120); r.y2 = Math.round(S.y - m.tw.gy); }
           for (let i = 0; i < 60 * 120 && eject.active; i++) D.step(1);
-          pad(); r.calls = wait(8); const j = flags.dcJoins || 0; ev.armed = false; const up = flags.liftoff; D.launch(); r.up = flags.liftoff === up + 1; D.step(30); r.joined = (flags.dcJoins || 0) - j; r.arms = ev.armed;   // his next launch: his own
-          D.step(60); pad(); r.next = wait(8); if (dc.m) dcReset("start"); dc.skip = 0; return r;
+          pad(); const j = flags.dcJoins || 0, up = flags.liftoff; D.step(1); D.launch(); r.up = flags.liftoff === up + 1; D.step(5); r.joined = (flags.dcJoins || 0) - j; r.on = dcHolds();   // his next launch, at once
+          if (dc.m) dcReset("start"); return r;
         });
       });
-      const ok = q => q.over && !q.calls && q.up && !q.joined && q.arms && q.next && (!["half", "go", "eject", "bang"].includes(q.way) || q.armed) && (q.way !== "bang" || (q.y > 1000 && q.v > 100 && q.y2 > q.y));
-      check("DC8 never forced: caught to the end, or left after the first half, by the go button, a fresh start, the ejector seat or a bang, the next launch is an ordinary one with its own event, and the radio calls again on the one after", x.every(ok), x);
+      const ok = q => q.over && q.up && q.joined === 1 && q.on && (!["half", "go", "eject", "bang"].includes(q.way) || q.armed) && (q.way !== "bang" || (q.y > 1000 && q.v > 100 && q.y2 > q.y));
+      check("DC8 every launch from the pad is the mission: caught to the end, or left after the first half, by the go button, a fresh start, the ejector seat or a bang (each over at once), the next launch is the mission again", x.every(ok), x);
     }
     if (want(9)) {
       const x = await ev("DC9", () => {
@@ -113,7 +114,8 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
         for (const [key, u] of [["earth", "round"], ["belly", "belly"], ["glow", "calm"], ["point", "point"]]) {
           const o = out[key] = { got: D.to(key), jump: 0 }, m = dc.m, row = m.k.rows[m.k.i], c = () => row.cue(m), t = c(), T = t.track, L = Math.hypot(T.x1 - T.x0, T.y1 - T.y0), wx = (T.x1 - T.x0) / L, wy = (T.y1 - T.y0) / L; o.track = Math.round(L);
           let q = m.v.q.clone(), p = v.set(m.v.c.x, m.v.c.y, m.v.c.z).clone(), was = 0; o.back = 0;
-          D.onFrame = () => { if (dc.m !== m || D.row() !== key) return; o.jump = Math.max(o.jump, m.v.q.angleTo(q)); o.move = Math.max(o.move || 0, Math.hypot(m.v.c.x - p.x, m.v.c.y - p.y, m.v.c.z - p.z)); q.copy(m.v.q); p.set(m.v.c.x, m.v.c.y, m.v.c.z); if (m.v.e < was - 1e-6) o.back++; was = m.v.e; o.most = Math.max(o.most || 0, m.v.e); };
+          D.onFrame = () => { if (dc.m !== m || D.row() !== key) return; if (key === "earth") { const g = dc.kit.two.globe.position, C = camera.position, s = new THREE.Vector3(m.v.c.x, m.v.c.y, m.v.c.z).sub(C), k = Math.max(0, Math.min(1, g.clone().sub(C).dot(s) / s.lengthSq())); if (C.clone().addScaledVector(s, k).distanceTo(g) < dc.kit.two.globe.scale.x + 1) o.behind = (o.behind || 0) + 1; }   // (his ship never goes behind the Earth)
+            o.jump = Math.max(o.jump, m.v.q.angleTo(q)); o.move = Math.max(o.move || 0, Math.hypot(m.v.c.x - p.x, m.v.c.y - p.y, m.v.c.z - p.z)); q.copy(m.v.q); p.set(m.v.c.x, m.v.c.y, m.v.c.z); if (m.v.e < was - 1e-6) o.back++; was = m.v.e; o.most = Math.max(o.most || 0, m.v.e); };
           let hx = t.handle.x, hy = t.handle.y; D.down(hx, hy); D.step(2); for (let i = 1; i <= 8; i++) { D.move(hx + wx * i * 10, hy + wy * i * 10); D.step(1); } o.half = +m.s[u].toFixed(2); const h = c().handle; o.handle = Math.round(Math.hypot(h.x - hx, h.y - hy));
           for (let i = 8; i >= -8; i--) { D.move(Math.max(4, hx + wx * i * 10), hy + wy * i * 10); D.step(1); } o.wrong = +m.s[u].toFixed(2); D.up(); D.step(90); o.gone = +m.s[u].toFixed(2); o.follow = +m.v.e.toFixed(2);
           D.act({ react: 0.1 }); o.done = m.s[u]; D.step(60); D.onFrame = null; o.jump = +(o.jump / DEG).toFixed(1); o.move = +(o.move || 0).toFixed(1);
@@ -122,7 +124,7 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
         dcReset("start"); return out;
       });
       const ok = q => q.got && q.track > 100 && q.half > 0.2 && q.half < 0.8 && q.wrong >= q.half && q.gone >= q.half && q.handle > 40 && q.follow > 0.1 && q.done >= 1 && q.jump < 6 && !q.back && q.most <= 1;
-      check(`DC9 (${at}) the ship's drags: the handle goes with his finger, the ship eases after it; the wrong way or let go undoes nothing; no jump; a drag at a tap's step turns nothing`, ["earth", "belly", "glow", "point"].every(q => ok(x[q])) && x.tap.got && x.tap.still && x.tap.turned < 8, x);
+      check(`DC9 (${at}) the ship's drags: the handle goes with his finger, the ship eases after it; the wrong way or let go undoes nothing; no jump; it never goes behind the Earth; a drag at a tap's step turns nothing`, ["earth", "belly", "glow", "point"].every(q => ok(x[q])) && !x.earth.behind && x.tap.got && x.tap.still && x.tap.turned < 8, x);
     }
     if (want(10)) {
       const x = await ev("DC10", () => {

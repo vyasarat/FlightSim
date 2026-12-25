@@ -1,6 +1,6 @@
 "use strict";
 // ---------------------------------------------------------------------------
-// WORKING RULES -- THE MONSTER TRUCK'S SECOND MISSION: A STUCK TRAIN (v291; the parent, 2026-12-24: "Monster truck: a stuck train"). A DEF of the
+// WORKING RULES -- THE MONSTER TRUCK'S SECOND MISSION: A STUCK TRAIN (v294; the parent, 2026-12-24: "Monster truck: a stuck train"). A DEF of the
 // rescue kit (rescuekit.js), act `train`. The truck, its winch, the finger on the spot and the clods are the bus rescue's own, called as they are
 // (truckrescue.js "SHARED"); this file owns the track, the train and who rides in it, what lies on the line, and the eight steps: hoops there, back up,
 // the hook on what is in the way, pull it off, the hook on the train, pull it free, unhook, the whistle.
@@ -9,6 +9,8 @@
 // nose is at a 0, the shots look across from +b, and he works on the far side, so nothing of his is ever between him and the train. Out of a tunnel
 // behind it and into one ahead. IT IS THERE ONLY WHILE THE MISSION IS: built at the call, away with it (ttHide), its solids sunk under the world
 // (ttSolids). Never called with him standing where it would be (ttIn). Surveyed clear of the motorway, the streets, the arena, the bus's places and water.
+// TWO PLACES ON EACH SIDE OF THE MOTORWAY, which he is never sent across: so by the radio button, bus and train by turns, no train stands where the last
+// one did. The radio's goes round the arena as the bus's does (bzRoute with ttRoute as its last stretch), and what he has just helped goes in a puff.
 // THE TRUCK DRIVES ITSELF between his spots with the shot still on: the station moves along a line (ttStation, S.leg) and the kit's hold takes him along.
 //   leg 0 beside the line, pulling what is on it away; 1 backing round to the train; 2 in front of it, pulling; 3 driving out of its way; 4 beside it.
 // NOBODY IS EVER HURT: people, cows, hen, mole and snail are rsqMesh (no solid) and stand or skip clear of his wheels (bzAside); the train is one solid
@@ -18,7 +20,7 @@
 const TTQ = RSQ.train;
 const TT_PARTS = { who: ["zoo", "snowmen", "bakers"], wrong: ["snow", "tree", "cows"], surprise: ["hen", "mole", "snail"], end: ["balloons", "colours", "flowers"] };
 const TT_WHERE = ["mill", "halt", "castle"];
-const ttr = { built: false, on: false, sites: [], site: null, probe: null, looks: {}, wheels: null, eye: null, sol: null, tryT: 0, blooms: null, bl: [] };
+const ttr = { built: false, on: false, sites: [], site: null, probe: null, noBus: false, may: null, looks: {}, wheels: null, eye: null, sol: null, tryT: 0, blooms: null, bl: [] };
 const ttA = new THREE.Vector3(), ttB = new THREE.Vector3(), ttC = new THREE.Vector3(), ttH = new THREE.Vector3(), ttV = new THREE.Vector3(), ttU = new THREE.Vector3(), ttQ1 = new THREE.Quaternion(), ttQ2 = new THREE.Quaternion(), ttM = new THREE.Matrix4(), ttE = new THREE.Euler(0, 0, 0, "YXZ");
 
 function ttNow() { return rsq.m && rsq.m.def === TT_DEF ? rsq.m : null; }
@@ -36,17 +38,19 @@ function ttBoxD(x, z) {
   return d;
 }
 function ttCorners(m) { const s = ttr.probe || ttr.site; return s ? ttBoxes(s).flatMap(([a0, a1, b0, b1]) => [[a0 - m, b0 - m], [a1 + m, b0 - m], [a1 + m, b1 + m], [a0 - m, b1 + m]].map(q => bzAt(s, q[0], q[1]))) : []; }
-// his way there: round the boxes by their corners, the shortest clear one; null if there is none
-function ttRoute(s) {
-  ttr.probe = s;
+// his way there: round the boxes by their corners, the shortest clear one; null if there is none. (`from`: from a corner of the arena, bzRoute, and the bus
+// not asked: it may be gone from there when he comes, and he goes round one that is not, bzWay)
+function ttRoute(s, from) {
+  ttr.probe = s; ttr.noBus = !!from; from = from || state;
   try {
-    const E = bzAt(s, TTQ.from[0], TTQ.from[1]), P = [{ x: state.x, z: state.z }, E, ...ttCorners(MON.hullR + BZ.pass * 2)], D = P.map((p, i) => i ? Infinity : 0), via = [], todo = new Set(P.keys());
+    const E = bzAt(s, TTQ.from[0], TTQ.from[1]), P = [{ x: from.x, z: from.z }, E, ...ttCorners(MON.hullR + BZ.pass * 2)]; if (bzSegOk(P[0], E)) return [P[0], E];
+    const D = P.map((p, i) => i ? Infinity : 0), via = [], todo = new Set(P.keys());
     while (todo.size) {
       let u = -1; for (const i of todo) if (u < 0 || D[i] < D[u]) u = i; if (!isFinite(D[u])) return null; todo.delete(u); if (u === 1) break;
       for (const i of todo) { const L = D[u] + Math.hypot(P[i].x - P[u].x, P[i].z - P[u].z); if (L < D[i] && bzSegOk(P[u], P[i])) { D[i] = L; via[i] = u; } }
     }
     const out = []; for (let i = 1; i !== undefined; i = via[i]) out.unshift(P[i]); return out;
-  } finally { ttr.probe = null; }
+  } finally { ttr.probe = null; ttr.noBus = false; }
 }
 function ttIn(s, x, z, e) { const q = bzLoc(s, x, z), R = TTQ.bare; return q.a > R[0] - e && q.a < R[1] + e && q.b > R[2] - e && q.b < R[3] + e; }
 
@@ -151,8 +155,13 @@ function ttSolid(i, s, c, up) {   // box c [a0, a1, b0, b1] of place s, `up` m h
   const q = bzAt(s, (c[0] + c[1]) / 2, (c[2] + c[3]) / 2); o.c[0] = q.x; o.c[1] = terrainEff(q.x, q.z) + up / 2; o.c[2] = q.z; o.u[0] = s.f.x; o.u[2] = s.f.z; o.w[0] = s.r.x; o.w[2] = s.r.z; o.e[0] = (c[1] - c[0]) / 2; o.e[1] = up / 2; o.e[2] = (c[3] - c[2]) / 2; solidBound3(b);
 }
 function ttWorld(on) { ttr.on = on && ttr.built; if (!ttr.on) ttHide(); }
+function ttGone() {   // the one he has just helped, put away while he is still by it: a row of puffs down its line
+  const s = ttr.site, G = TTQ.puffs; if (Math.hypot(s.x - state.x, s.z - state.z) > TTQ.gone) return;
+  for (let i = 0; i < G[0]; i++) { const a = TTQ.track[0] + (TTQ.track[1] - TTQ.track[0]) * (i + 0.5) / G[0], q = bzAt(s, a, (i % 3 - 1) * G[1]), t = i * 2.4; bzPuff(q.x, terrainEff(q.x, q.z) + 1 + (i % 4) * G[2], q.z, Math.cos(t) * G[3], G[3], Math.sin(t) * G[3], G[4], G[5], TUNE.palette.white, 0); }
+}
 function ttHide() {
   if (!ttr.built) return;
+  if (rsq.after && rsq.after.def === TT_DEF && ttr.site) ttGone();
   bzHide(); ttr.site = null; ttr.blooms.visible = false; ttr.bl.length = 0; ttr.sol.forEach((b, i) => ttSolid(i, null, null)); ttr.wheels.visible = ttr.eye.visible = false;
   for (const s of ttr.sites) if (s.track) s.track.visible = s.things.visible = false;
   for (const w in ttr.looks) { const L = ttr.looks[w]; for (const q of [L.eng, ...L.cars, ...L.in]) q.visible = false; }
@@ -214,7 +223,7 @@ const ttPullRow = (key, step, more) => rsqStationRow(Object.assign({ key, icon: 
   frame(m, g, dt) { const on = mkAlongStick(g, bzAxis(bzTruckMid(), ttGoal(m))) > 0 || (g.touch && g.pitch > BZ.burst); if (on) step(m, dt); return on; }, assist(m, dt) { step(m, dt * BZ.help); } }, bzPull(bzTruckMid, ttGoal, 2.3), more));
 const ttTap = (key, at, r, set, more) => Object.assign({}, bzTapRow("lock", at, r, set, more), { key, icon: TT_ICON[key], pay: TTQ.pay[key] });
 const TT_ROWS = [
-  rsqWayRow({ key: "go", icon: TT_ICON.go, pay: BZ.pay.go, pts: (m) => bzHoops(ttRoute(m.site) || [{ x: state.x, z: state.z }, bzAt(m.site, TTQ.from[0], TTQ.from[1])]) }),
+  rsqWayRow({ key: "go", icon: TT_ICON.go, pay: BZ.pay.go, pts: (m) => bzHoops((m.site.way && Math.hypot(m.site.way[0].x - state.x, m.site.way[0].z - state.z) < 2 && m.site.way) || ttRoute(m.site) || [{ x: state.x, z: state.z }, bzAt(m.site, TTQ.from[0], TTQ.from[1])]) }),
   rsqStationRow({ key: "back", icon: TT_ICON.back, gesture: "tap", pay: BZ.pay.back, targets: () => RSQ_NONE, cue: () => null, ghost: () => null, frame: () => true, assist() {}, done: (m) => m.on && rsq.camU >= 1 }),
   ttHookRow("tie"),
   ttPullRow("clear", (m, dt) => { const S = m.s; S.pullT = 0.12; S.p = Math.min(1, S.p + dt / TTQ.clearT); ttScrape(m, dt); }, { done: (m) => m.s.p >= 1, onDone(m) { ttLetGo(m, 1, -TTQ.wait); ttCleared(m); } }),
@@ -331,18 +340,21 @@ function ttShot(m) {
 }
 
 const TT_DEF = rsqRegister(Object.assign({}, BZ_DEF, {   // (how the truck is sent, held, steered and driven off: the bus rescue's)
-  key: "train", rows: TT_ROWS, tune: Object.assign({}, BZ.kit, TTQ.kit), build: ttBuild, world: ttWorld, hide: ttHide, frame: ttFrame, station: ttStation, shot: ttShot, parts: TT_PARTS, where: TT_WHERE, keep: undefined, here: undefined,
-  // (no radio button in a countdown, nor while the train he has just helped is still in sight)
-  mine: () => BZ_DEF.mine() || (!!rsq.after && rsq.after.def === TT_DEF && !!ttr.site && ttr.site === rsq.after.site && rsq.after.s.a < TTQ.hills[1][0]),
+  key: "train", rows: TT_ROWS, tune: Object.assign({}, BZ.kit, TTQ.kit), build: ttBuild, world: ttWorld, hide: ttHide, frame: ttFrame, station: ttStation, shot: ttShot, parts: TT_PARTS, where: TT_WHERE, keep: undefined, here: undefined, by: undefined, find: undefined,
   free: (force) => ttr.built && (force || !bzr.bus || bzr.bus.st !== "mud" || Math.hypot(bzr.bus.x - state.x, bzr.bus.z - state.z) > BZ.stay) && BZ_DEF.free(true),   // (the stuck bus before him is what a call there is about)
+  // the radio button's (v292's rule): from further off and round the arena too; asked again when he has gone a little way
+  forget() { ttr.may = null; },
+  may() { const M = ttr.may, D = (s) => Math.hypot(s.x - state.x, s.z - state.z); if (!M || Math.hypot(M.x - state.x, M.z - state.z) > TTQ.mayR[M.ok ? 0 : 1])
+    ttr.may = { x: state.x, z: state.z, ok: ttr.sites.filter(s => D(s) < BZ.callFar && !ttIn(s, state.x, state.z, TTQ.clearOf)).sort((a, b) => D(a) - D(b)).some(s => !!bzRoute(s, ttRoute)) };
+  return ttr.may.ok; },
   site(force, where) {
     if (!force && state.gameT < ttr.tryT) return null;
-    const can = {};
+    const can = {}, far = force ? BZ.callFar : TTQ.call;
     for (const s of ttr.sites) {
       if (where && where !== "near" && s.where !== where) continue;
       const d = Math.hypot(s.x - state.x, s.z - state.z), off = Math.abs(wrapPi(Math.atan2(-(s.x - state.x), -(s.z - state.z)) - state.heading)) / DEG;
-      if (d > TTQ.call || ttIn(s, state.x, state.z, TTQ.clearOf) || (!force && off > BZ.ahead && rsq.wait > -BZ.aheadT)) continue;
-      if (!where || where === "near") { const R = ttRoute(s); if (!R || !bzClear(R)) continue; }
+      if (d > far || ttIn(s, state.x, state.z, TTQ.clearOf) || (can[s.where] && can[s.where].d <= d) || (!force && off > BZ.ahead && rsq.wait > -BZ.aheadT)) continue;
+      if (force && !where) { if (!(s.way = bzRoute(s, ttRoute))) continue; } else if (!where || where === "near") { const R = ttRoute(s); if (!R || !bzClear(R)) continue; }
       can[s.where] = { s, d };
     }
     let best = null;
@@ -351,6 +363,7 @@ const TT_DEF = rsqRegister(Object.assign({}, BZ_DEF, {   // (how the truck is se
     return can[best].s;
   },
   begin(m) {
+    const B = bzr.bus, D = (s) => Math.hypot(s.x - state.x, s.z - state.z); if (B.st !== "mud") { if (D(B) < BZ.stay) bzGone(); bzMudBus([...bzr.sites].sort((a, b) => D(b) - D(a))[0]); }   // (the bus he has just helped: in the mud again, far from here)
     const s = ttr.site = m.site; bzr.offs = {}; bzr.auto = null; ttLook(m.parts.who); ttPlace(s);
     TTQ.hills.forEach((c, i) => ttSolid(1 + i, s, c, 13)); ttSolid(3, s, TTQ.decor[s.where], 9);
     m.shotN = 0; m.s = { leg: 0, mv: 0, p: 0, q: 0, a: 0, a0: 0, aw: 0, pop: -1, go: 0, v: 0, hu: 0, hw: 0, tied: false, reel: 0, off: false, wake: false, pullT: 0, spT: 0, puffT: 0, roll: 0, shake: 0, sup: 0, end: 0, burst: 0, beat: -1, beep: false };

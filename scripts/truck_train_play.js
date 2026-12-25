@@ -1,5 +1,5 @@
 "use strict";
-// The hand for the monster truck's stuck train (v291), in the page: truck_rescue_play.js's, started by one of the train's places.
+// The hand for the monster truck's stuck train (v294), in the page: truck_rescue_play.js's, started by one of the train's places.
 // fakeTouchInstall, heliRescueInstall, truckRescueInstall, then this, then heliBoatInstall (heli_boat_play.js: `whole`, `alone`, `bang`, `wild`).
 function truckTrainInstall() {
   const lp = window.__lp, S = lp.state, H = window.__HR, start0 = H.start;

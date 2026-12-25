@@ -611,7 +611,7 @@ mountain's, the grey rocks' and the muddy field's), are kept as they are. `_all`
 - celebrate_party: "Hooray! Just in time for the party, and there's cake for everybody! What a strong truck, and what a great driver!"
 - celebrate_sheep: "Hooray! Baa, baa, baa! The sheep are jumping for joy! What a strong truck, and what a great driver!"
 
-(v291) The helicopter's second mission and the monster truck's. **Not recorded yet**: until they are, both play with their cheers alone.
+(v294) The helicopter's second mission and the monster truck's. **Not recorded yet**: until they are, both play with their cheers alone.
 To record: `python3 scripts/voice_record.py --acts littleboat train`, then `node scripts/voice_install.js littleboat` and the same for `train`.
 
 ### act littleboat

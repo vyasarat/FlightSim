@@ -10,7 +10,7 @@ function doubleCatchInstall() {
     down(x, y) { __fakeTouch([{ type: "touchStart", x, y }]); }, move(x, y) { __fakeTouch([{ type: "touchMove", x, y }]); }, up() { __fakeTouch([{ type: "touchEnd" }]); },
     tap(x, y) { D.down(x, y); D.step(4); D.up(); D.step(1); },
     // a fresh Starship on its pad, the radio calling
-    start(ap, chase, call) { dc.off = false; lp.api.setVehicle("starship"); lp.api.spawnAt(ap || 0, 0); lp.api.placeOnRunway(); D.up(); S.throttleHeld = false; dcReset("start"); dc.skip = 0; lp.api.skipScreens(); lp.api.setView(chase !== false); D.bangs = 0; D.hold = 0; if (call !== false) for (let i = 0; i < 240 && !dc.m; i++) D.step(1); return !!dc.m; },
+    start(ap, chase, call) { dc.off = false; lp.api.setVehicle("starship"); lp.api.spawnAt(ap || 0, 0); lp.api.placeOnRunway(); D.up(); S.throttleHeld = false; dcReset("start"); lp.api.skipScreens(); lp.api.setView(chase !== false); D.bangs = 0; D.hold = 0; if (call !== false) for (let i = 0; i < 240 && !dc.m; i++) D.step(1); return !!dc.m; },
     launch() { const r = el.throttleBtn.getBoundingClientRect(); D.press(true, r); for (let i = 0; i < 200 && S.phase !== "AIRBORNE"; i++) D.step(1); D.press(false, r); D.step(1); },
     press(on, r) { el.throttleBtn.dispatchEvent(new PointerEvent(on ? "pointerdown" : "pointerup", { bubbles: true, cancelable: true, pointerId: 7, isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); },
     row: () => dc.m && dc.m.k.rows[dc.m.k.i].key,

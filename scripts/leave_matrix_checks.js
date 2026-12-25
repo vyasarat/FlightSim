@@ -687,12 +687,12 @@ async function install(cfg) {
         if (k !== "monster" && (bzr.bus.g.visible || bzr.puffMesh.visible || bzr.sites.some(q => q.ground.visible || q.shelter.visible))) b("rescue mud left", "the stuck bus or its mud drawn in the " + state.vehicleKey);
       }
     }
-    // (v291) the little boat with its crew and Granny, the stuck train with its track and its solids, with none on
+    // (v294) the little boat with its crew and Granny, the stuck train with its track and its solids, with none on
     if (typeof hsr !== "undefined" && !(rsq.m || rsq.after)) {
       const V = hsr.built ? [["boat", hsr.boat], ["sandbank", hsr.sand], ["basket", hsr.basket], ["boat pad", hsr.pad], ...hsr.folk.map(g => ["granny", g]), ...Object.values(hsr.crews).flat().map(g => ["crew", g])] : [];
       if (ttr.built) V.push(["wheels", ttr.wheels], ["red ring", ttr.eye], ...ttr.sites.filter(q => q.track).flatMap(q => [["track", q.track], ["tunnels", q.things]]), ...Object.values(ttr.looks).flatMap(L => [L.eng, ...L.cars, ...L.in]).map(g => ["train", g]));
       const left = V.filter(q => q[1].visible).map(q => q[0]); if (ttr.built && ttr.sol.some(q => q.o3.c[1] > -5e3)) left.push("the train's solids");
-      if (left.length) b("rescue left drawn", "v291's things drawn with none on: " + left.join(", "));
+      if (left.length) b("rescue left drawn", "v294's things drawn with none on: " + left.join(", "));
     }
     // (v283) Captain Kite's robbers: them, the loot, the line, the arrow with none on; his town's station out of the hero
     if (typeof kr !== "undefined" && kr.built) {
@@ -818,6 +818,8 @@ async function install(cfg) {
 
   // ---- the rows' setups, and each one's proof that he got there
   const finger = (n, x, y) => step(n, () => L.api.setStick(x || 0, y || 0));
+  // (v289) Captain Kite goes to where the finger is and lands there (v286): held for a time he is standing again, so his rows stop while he swings
+  const swing = (max) => { for (let i = 0; i < max; i++) { finger(1); if (i > 40 && he.mode !== "stand" && st.speed > 16) return; } };
   const numUp = () => el.bigNum.classList.contains("on");
   // (v239) the satellite at step `st`, in orbit, the house up; a node of its kit drawn
   const satOn = (st) => sh.phase === "orbit" && !!sh.m && sh.m.key === "satellite" && sh.m.step === st && (() => { try { return !!L.BUTTONS.skipBtn.when(); } catch (e) { return false; } })();
@@ -898,11 +900,11 @@ async function install(cfg) {
       for (let i = 0; i < 60 * 3 && !numUp(); i++) L.update(1 / 60);
       step(40);   // into the count: its rumble rises from zero (crane.js:271, x (1 - t/count))
     },
-    hero() { L.api.setVehicle("hero"); L.api.spawnAt(0, 0); closeScreens(); step(10); finger(60 * 5); },
+    hero() { L.api.setVehicle("hero"); L.api.spawnAt(0, 0); closeScreens(); step(10); swing(60 * 8); },
     // (v283) his robbers: at the chase, and with the parcel on the line, a held finger straight on
     heroRobbersAt(n) {
       SETUP.hero(); rsqForce("robbers"); const m = rsq.m; if (!m) return;
-      rsqJoin(m); mkStageTo(m, m.k, n); if (n > 2) { const r = krWho(m); r.st = "wound"; r.t = 0; r.w = 0; m.s.wx = 0; } finger(60 * (n > 2 ? 4 : 2));
+      rsqJoin(m); mkStageTo(m, m.k, n); if (n > 2) { const r = krWho(m); r.st = "wound"; r.t = 0; r.w = 0; m.s.wx = 0; } swing(60 * 8);
     },
     heroRobbersRun() { SETUP.heroRobbersAt(2); }, heroRobbersTake() { SETUP.heroRobbersAt(3); },
     boat() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
@@ -921,7 +923,7 @@ async function install(cfg) {
     yachtSeat() { SETUP.yacht(); L.api.setView(false); step(10, () => L.api.setStick(0, 0)); },
     rocket() { L.api.setVehicle("rocket"); L.api.placeOnRunway(); step(10); L.api.setThrottle(true); step(60 * 5); },
     rocketCatch() {   // (v285) its call, joined, staged to the arms: the booster made on the way
-      dc.off = false; L.api.setVehicle("starship"); L.api.placeOnRunway(); dc.skip = 0; step(90); dc.off = true; const m = dc.m; if (!m) return;
+      dc.off = false; L.api.setVehicle("starship"); L.api.placeOnRunway(); step(90); dc.off = true; const m = dc.m; if (!m) return;
       L.api.setThrottle(true); step(60 * 2); step(20); m.s.tip = 1; dcBoosterMake(m); mkStageTo(m, m.k, 10); step(60 * 6);
     },
     rocketHome() {   // (v289) the same, staged on to the ship's own catch, at night
