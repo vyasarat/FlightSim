@@ -57,7 +57,7 @@ const COST = {
   "slot_checks": 2.8, "heli_play_checks": 2.7, "london_drive_checks": 2.7, "london_checks": 2.6, "sea_checks": 2.5,
   "noisy_drive": 2.5, "audit_space_checks": 2.5, "monster_checks": 2.2, "heli_land_checks": 2.2, "yacht_checks": 2,
   "audit_race_checks": 1.8,
-  "drag_shape_checks": 1.8, "london_race_checks": 1.7, "audit_london_checks": 1.6, "crane_checks": 1.6, "hero_checks": 3, "kite_robbers_checks": 3,
+  "drag_shape_checks": 1.8, "london_race_checks": 1.7, "audit_london_checks": 1.6, "crane_checks": 1.6, "hero_checks": 3, "kite_robbers_checks": 3, "kite_missions_checks": 4,
   "audit_harness_checks": 1.4, "audit_cars_checks": 1.3, "visual_checks": 1.2,
   "boat_checks": 1.2, "audit_hud_checks": 1.2, "cybertruck_checks": 0.9, "workshop_offline_check": 0.7,
   "sledride_checks": 0.7, "vehicle_contract_checks": 0.6, "heavy_checks": 0.6, "car_feel_checks": 0.6,

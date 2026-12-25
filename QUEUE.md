@@ -100,7 +100,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
       **Built: the first half v287, the ship's half v289** (doublecatch.js, doublecatch2.js; the surprises are `DC_SURPRISES`, the endings `DC_ENDINGS`).
    3. **Missions that don't repeat** (built, v288: the robbers and the three rescues; a new mission is a new DEF, rescuekit.js): built from parts shuffled each time (who, where, what went wrong, a surprise, the
       ending), a voice line a part, never the same twice running, everything seen once before anything comes back. On the
-      bad guys and the three rescues, then more: a cat on a roof, a runaway balloon, a robber gang (Kite); people off a
+      bad guys and the three rescues, then more: a cat on a roof and a runaway balloon (Kite: built, v290; `kitemission.js` is
+      what a third needs), a robber gang (Kite); people off a
       boat, a lost hiker, a big fire (helicopter); a sailor on a raft, a getaway boat (speedboat); a car in a ditch, a
       blocked road, a stuck train (truck); deliveries and chases (cars and planes).
    4. **One mission button** (built, v288): a glowing radio button in every vehicle that has missions; a tap starts a random one near him.

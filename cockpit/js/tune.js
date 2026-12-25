@@ -3201,6 +3201,42 @@ const TUNE = {
       show: [[1.25, ["home", "party", "whoop"]], [1.5, ["cheer"]], [2.6, ["fanfare"]], [4.6, ["ducks"]], [6.4, ["sulk", "whoop"]], [7.4, ["cheer"]]],
       cam: { fwd: [-1, -0.17, 0.05], w: 10.5, y: [4, 6.5], fwdEnd: [-1, -0.2, 0.1], end: [[46, 0, -15], [44, 0, 21], [44, 22, 17], [48, 0, -8]] },   // the shots: his station, its half width and how far down and up; the square
     },
+    // (v290) what his other two missions share (js/kitemission.js). At home, in m from its middle as the picture has it (to the right, nearer): whoever is waiting,
+    // Kite, the big thing of the end, the crowd; the two pictures' half widths. homes: [x, z, its front's way], surveyed with room for all of it and for the camera (scripts/kite_missions_survey.js)
+    kiteMore: {
+      homes: { square: [-438, 4188, 1, 0] },
+      homeD: 170, above: 4, endT: 10.5, partyT: 6, hearts: 26, heartT: 1.8, jump: 1.1, hop: [11, 10.5],   // m from the find to home, about; m over it he lands from; s of the end; a jump's height; a hop: m/s up, and how that makes its time
+      ownerAt: 2.9, kiteAt: 6.6, bigAt: -5, bigOut: -0.5, crowd: [-1.5, -6.5], near: [0, 9.5], wide: [-11, 9],
+      beam: { r: 2.2, up: 150, op: 0.35 },                                 // the light over whoever is waiting
+      look: { turn: [0, 0.3, -0.3, 0.6, -0.6], near: [0.1, 0.22, 0.4], end: [0.16, 0.3, 0.45] },   // the ways a picture of a home is tried: turned (rad), and how steeply down
+    },
+    // (v290) the cat on the roof (js/kitecat.js)
+    cat: {
+      // [what she sits on: x, roof y, z; Kite beside it: x, z; the box on the next roof: x, y, z; Kite beside that: x, z], surveyed (scripts/kite_missions_survey.js)
+      spots: { tower: [[-555.4, 75.3, 4189, -549, 4189, -585.4, 75.2, 4201, -579, 4201]], garden: [[-555.4, 75.3, 4189, -549, 4189, -585.4, 75.2, 4201, -579, 4201]], washing: [[-555.4, 75.3, 4189, -549, 4189, -585.4, 75.2, 4201, -579, 4201]] },
+      seat: { tower: [0, 6.1, 0], garden: [0, 1.06, 0], washing: [0, 1.3, -0.9], box: [0, 0.3, 0] }, room: { tower: 3, garden: 4, washing: 4.2, box: 2.2 },   // where she sits on it; how wide it is (m)
+      start: 170, hopT: 1.5, hopUp: 9, climbT: 0.9, arms: 2.0, armK: 0.62,        // m off it is, about; her leaps; how high she is held, and how big then
+      birds: { n: 10, t: 3, k: 1.15, r: { tower: 2.3, garden: 2.7, washing: 3 }, low: { garden: 1.0, washing: 1.3 } },
+      big: { milk: 4.4, wool: 2.7, nap: 4.3 }, bigRing: { milk: 1.6, wool: 2.7, nap: 1.6 }, roll: 1.1, rollR: 3.6,   // the end's big things (radius, m); the ring's height on them; the wool's way round
+      mob: 8, mobK: 0.95, mobCol: [0xe8893a, 0x4a505c, 0xf2f4f7, 0xaab3c2, 0xc98a5e, 0xf6d9a8, 0x8a5a38, 0xffffff],
+      ways: [1.35, -1.35, 1.75, -1.75, 0.9, -0.9, 2.2, -2.2], down: [0.16, 0.34, 0.6],          // the picture on the roof: from the side (rad off the way from Kite to her), and how steeply down
+      pay: { wake: 2.0, birds: 2.6, hello: 2.3, climb: 1.9, give: 2.4 },
+      show: [[0.2, ["big", "whoop"]], [1.0, ["party", "cheer"]], [2.2, ["mew", "flip"]], [3.6, ["purr", "fanfare"]], [5.6, ["cheer", "mew"]], [7.4, ["purr"]], [8.8, ["purr"]]],
+    },
+    // (v290) the runaway balloon (js/kiteballoon.js)
+    balloon: {
+      // the middles of the avenues it drifts along: [x, z, x, z]; the crossings it goes round: [x, z]
+      ways: { zigzag: [[-292, 4060, -292, 4330], [-508, 4060, -508, 4330]], bob: [[-400, 4060, -400, 4330], [-616, 4060, -616, 4330]], round: [[-292, 4163], [-400, 4163], [-508, 4295]] },
+      start: 180, high: 50, low: 30, tire: 24, v: [7, 1.8], zig: [3.5, 0.09], bob: [6, 0.12], round: [3.2, 12, 9],   // m off it starts, about; m over the street at first and at last, over s; m/s then; its wobble: m, and per m of way; the crossing's: across, along, slower by
+      rope: 5, k: 1, see: 100, seeT: 0.5, least: 1.2, reach: [24, 55], haul: 1.1,              // its string (m); found nearer than this, in sight so long (s); his line's reach (m) at first and once it is tired; s up to it
+      duckK: 1.9, duckRide: 0.72, zoom: { at: 0.75, t: 2.6, far: 34, turns: 2.5, r: [4, 14, 5] }, lift: { h: 46, t: [2.6, 3.3], end: 0.35 },
+      tow: { at: [1.8, 4.3, 3.2], lag: 0.07, k: 0.4, t: 0.9 },                       // towed: m to his right, up, ahead; how it hangs back with his speed; its size
+      tiedK: 0.42, bigK: 0.8, ropeHome: 0.5, puff: 0.75, pumpAt: [-0.6, 1.6], top: 11.5, wide: [-10, 8.8],
+      many: 90, manyEvery: 0.07, manyUp: 45, bounceT: 8, bounceUp: 12, on: 0.93, pals: [[-10.5, -4.5, 2.2, 0.5], [0.8, -5.5, 3, 0.5]],
+      look: [[0, -0.05, 1], [0, -0.05, -1], [0.35, -0.05, 1], [0.35, -0.05, -1], [0, -0.3, 1], [0, -0.3, -1]],
+      pay: { catch: 1.7, slip: 3.5, again: 1, duck: 3.2, lift: 5, tie: 1.7, pump: 3.1 },
+      show: [[0.2, ["whoop"]], [1.0, ["party", "cheer"]], [2.4, ["fanfare", "duck"]], [5.2, ["cheer", "whoop"]], [7.4, ["duck"]], [8.6, ["cheer"]], [9.6, ["home"]]],
+    },
   },
 
   seaEvents: {

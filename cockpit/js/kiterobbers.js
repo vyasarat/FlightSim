@@ -29,6 +29,10 @@
 // THE ARROW: big, yellow, always on the glass while he looks for something: over its head, or at the edge pointing the way.
 // THE STATION is in the hero's world only: its box goes into HIS height map, never into the solids registry.
 // With no mission on, krAim, krHold, krDt and krBack answer nothing: his plain swinging is untouched.
+//
+// THE OTHER MISSIONS OF HIS (v290: kitecat.js, kiteballoon.js) point, chase and draw with this file's own pieces. What hero.js asks (the
+// functions below) goes to whichever mission is on: its DEF's `kite` { goal(m): where he is to go; ring(m): what the ring is on; who(m, out): what
+// the camera looks at; chase(m): how much, 0..1; dive(m): the thing a line takes him in to, or null }. m.s.hold: his finger is not his line's for now.
 // ---------------------------------------------------------------------------
 const KR = RSQ.kite;
 const KR_PARTS = deckParts("robbers", {
@@ -39,19 +43,20 @@ const KR_PARTS = deckParts("robbers", {
 const kr = { built: false, on: false, seed: 0x2c91, last: {}, st: null, auto: false, aimed: false, latch: null, latchN: 0, rob: {}, slow: 1, back: 0, hangT: 0, bits: [], bitAt: 0, sq: 0 };
 const krV = new THREE.Vector3(), krW = new THREE.Vector3(), krU = new THREE.Vector3(), krC = new THREE.Color(), krQ = new THREE.Quaternion(), krE = new THREE.Euler(), krM = new THREE.Matrix4(), krUp = new THREE.Vector3(0, 1, 0);
 function krRnd() { kr.seed = (kr.seed * 1664525 + 1013904223) >>> 0; return kr.seed / 4294967296; }   // (its own stream)
-function krNow() { return rsq.m && rsq.m.def === KR_DEF ? rsq.m : null; }
+function krNow() { return rsq.m && rsq.m.def.kite ? rsq.m : null; }   // (any mission of his)
+function krSubject(out) { return rsq.m.def.kite.who(rsq.m, out); }
 function krRow(m) { return m.k.rows[m.k.i]; }
 function krPick() { return deckHand("robbers", true); }   // (v286: js/deck.js)
 
 // ---- what hero.js asks ---------------------------------------------------------------------------------------------------
 // where he is to go, or null: { x, y, z } (his finger near the ring, or the help)
-function krAim() { return (kr.aimed || kr.auto) && krNow() ? krGoal(rsq.m) : null; }
+function krAim() { return (kr.aimed || kr.auto) && krNow() ? rsq.m.def.kite.goal(rsq.m) : null; }
 // (the help flies him, or he touched the robber and let go: he goes after him by himself)
 function krAuto() { return (kr.auto || (!!kr.latch && kr.aimed && !state.touching)) && !!krNow(); }
 // his finger is not his line's now: he is on his way on to the station's roof, or on it
 // (or in the last scene: the picture is the square's and stands still, so he stands in it; payFrame gives him back, and
 // he goes as soon as the picture is behind him again)
-function krHold() { const m = krNow(); return !!m && (m.on || !!m.gl || !!m.payShot || (!!m.s.free && rsq.camU > 0)); }
+function krHold() { const m = krNow(); return !!m && (m.on || !!m.gl || !!m.payShot || !!m.s.hold || (!!m.s.free && rsq.camU > 0)); }
 // a robber is just being wound up, or has just been found: something to see, nowhere new to go (no ring of his own meanwhile, and no new place out of a finger still down)
 function krPayoff() { const m = krNow(); return !!m && !m.call && m.k.phase !== "do"; }
 // time for him goes slowly while the line winds a robber up: he hangs in the air and watches
@@ -67,12 +72,12 @@ function krLook() {
   return y + a * kr.side;
 }
 // he is after a robber and not far: the camera looks part of the way down to him, so that he is seen running
-function krChase() { const m = krNow(); if (!m || m.k.phase !== "do" || !/^(find|wrap)/.test(krRow(m).key) || !(kr.aimed || kr.auto)) return 0; return 1 - smoothstep(KR.chase.near, KR.chase.far, krFar(krMid(krWho(m), krG))); }
+function krChase() { const m = krNow(); return m && m.k.phase === "do" && (kr.aimed || kr.auto) ? m.def.kite.chase(m) : 0; }
 // and it looks part of the way to him meanwhile (real time: only Kite's own is slowed), and back again after
 function krLookAt(out, c, on, dt) {
   const w = c.wd || 0, ch = on ? 0 : krChase(), to = on ? KR.wind.look : KR.chase.look * ch; if (!to && w < 0.002) { c.wd = 0; return; }
   c.wd = w + (to - w) * (1 - Math.exp(-KR.wind.yaw * dt / kr.slow));
-  if (to) { const r = krWho(rsq.m), q = krMid(r, krV); c.wx = q.x; c.wy = q.y; c.wz = q.z; }
+  if (to) { const q = krSubject(krV); c.wx = q.x; c.wy = q.y; c.wz = q.z; }
   out.x += (c.wx - out.x) * c.wd; out.y += (c.wy - out.y) * c.wd; out.z += (c.wz - out.z) * c.wd;
 }
 // the camera stands this much further back (m) and up with a parcel under him
@@ -325,38 +330,39 @@ function krChuteAt() { const s = kr.st, Q = KR.station.chute; krT.x = s.x + Q.x;
 // THE RING on what he is after. Where that is far off or behind a wall and Kite is in front of it on the glass, the ring stands
 // off him, above him if in doubt, and the arrow in it points on past him: never at his own hero.
 function krRing(m) {
-  const t = rsqPxOff(m, krRingAt(m), KR.touch), L = KR.lift, w = kr.lift * (1 - smoothstep(0, RSQ.lead.off, t.off2)); t.push = 0; t.rx = t.x; t.ry = t.y;
+  const t = rsqPxOff(m, m.def.kite.ring(m), KR.touch), L = KR.lift, w = kr.lift * (1 - smoothstep(0, RSQ.lead.off, t.off2)); t.push = 0; t.rx = t.x; t.ry = t.y;
   if (w <= 0.01) return t;
   const c = rsqPx(krV.set(he.x, he.y, he.z), 1), R = rsqRect(), dx = t.x - c.x, dy = t.y - c.y, d = Math.hypot(dx, dy); if (d >= L.px) return t;
   const vy = dy - L.px * (1 - d / L.px), n = Math.hypot(dx, vy) || 1, x = clamp(lerp(t.x, c.x + dx / n * L.px, w), R.x0 + KR.touch, R.x1 - KR.touch), y = clamp(lerp(t.y, c.y + vy / n * L.px, w), R.y0 + KR.touch, R.y1 - KR.touch);
   t.push = Math.hypot(x - t.x, y - t.y); t.x = x; t.y = y; t.ux = dx / n; t.uy = vy / n; return t;
 }
 function krLiftFrame(m, dt) {   // (eased: the ring never jumps)
-  const p = krRingAt(m), on = !krSeen(p) || krFar(p) > KR.lift.from; kr.lift = clamp((kr.lift || 0) + (on ? dt : -dt) / KR.lift.t, 0, 1);
+  const p = m.def.kite.ring(m), on = !krSeen(p) || krFar(p) > KR.lift.from; kr.lift = clamp((kr.lift || 0) + (on ? dt : -dt) / KR.lift.t, 0, 1);
 }
 function krFar(p) { return Math.hypot(p.x - he.x, p.y - he.y, p.z - he.z); }
 function krSeen(p) { return heClearTo(he.x, he.y + 0.6, he.z, p.x, p.y, p.z, 0.15) > 0.9; }
 // (every step of his swinging) the finger near the ring is on it: hero.js goes to the thing itself
 function krTouch() { return !!state.touching && !state.exploding && !menuOpen(); }
-function krPoint(m, dt) {
+// `key`: what it is he holds on to (a robber through both his steps); `worn`: where it is, once any finger will do (he has sat down puffing a while)
+const krWn = { x: 0, y: 0, z: 0 };
+function krWorn(m) { const r = krWho(m); return /^wrap/.test(krRow(m).key) && r.st === "sit" && r.t > KR.run.tire + KR.anyT ? krMid(r, krWn) : null; }
+function krPoint(m, dt, key = krRow(m).key.replace(/^(find|wrap)/, "rob"), worn = krWorn(m)) {
   // (his finger is read as it is, not through the kit's gesture: one already down when the call comes is swinging him, and counts)
   krLiftFrame(m, dt); const t = krRing(m), x = (state.touchNX + 1) / 2 * innerWidth, y = (1 - state.touchNY) / 2 * innerHeight, d = krTouch() ? Math.min(Math.hypot(x - t.x, y - t.y), Math.hypot(x - t.rx, y - t.ry)) : 1e9, near = d < KR.aimPx;
   // a touch on him holds on to him: the finger need not keep up with him as he runs, and a quick tap is enough. Dragged off to another
   // place (hero.js counts the places he chooses: he.picks), or lifted after a longer hold, he is let go
-  const key = krRow(m).key.replace(/^(find|wrap)/, "rob");
   if (kr.latch !== key || (krTouch() ? !near && he.picks !== kr.latchN : he.pressT > HE.touch.tap)) kr.latch = null;
   if (near && (!m.call || d < KR.touch)) { kr.latch = key; kr.latchN = he.picks; }
-  const r = krWho(m);
   // (he has sat down puffing, and Kite rests on a roof somewhere with the finger simply left down: off he goes to fetch him)
-  if (!kr.latch && /^wrap/.test(krRow(m).key) && r.st === "sit" && r.t > KR.run.tire + KR.anyT && krTouch() && he.mode === "stand" && he.modeT > KR.restT) { kr.latch = key; kr.latchN = he.picks; }
+  if (!kr.latch && worn && krTouch() && he.mode === "stand" && he.modeT > KR.restT) { kr.latch = key; kr.latchN = he.picks; }
   // (he has sat down puffing a while, and Kite is about with a finger down: any finger will do)
-  const any = /^wrap/.test(krRow(m).key) && r.st === "sit" && krTouch() && r.t > KR.run.tire + KR.anyT && krFar(krMid(r, krT)) < KR.anyR, on = near || !!kr.latch;
+  const any = !!worn && krTouch() && krFar(worn) < KR.anyR, on = near || !!kr.latch;
   kr.aimed = on || any;
   if (m.call && on && (m.s.pt = (m.s.pt || 0) + dt) > KR.joinT) rsqJoin(m);
   return on;
 }
 const krRings = { targets: (m) => [krRing(m)], cue: (m, ts) => mkCueTap(m, ts), ghost(m) { return rsqTapGhost(m, this.targets(m)); }, assist() { kr.auto = true; } };
-function krProg(m, near) { const d = krFar(krGoal(m)), ok = near || d < (m.s.best === undefined ? 1e9 : m.s.best) - 2; if (d < (m.s.best === undefined ? 1e9 : m.s.best)) m.s.best = d; return ok; }
+function krProg(m, near) { const d = krFar(m.def.kite.goal(m)), ok = near || d < (m.s.best === undefined ? 1e9 : m.s.best) - 2; if (d < (m.s.best === undefined ? 1e9 : m.s.best)) m.s.best = d; return ok; }
 // a robber set off on his way
 function krOut(m, who, name) {
   const r = kr.rob[who], P = krRoute(name); r.name = name; r.in = !!KR.routes[name].tub; r.leapT = 0; r.duck = false; r.flip = 0; r.st = "sneak"; r.t = 0; r.w = 0; r.spin = 0; r.puff = 0; r.v = KR.run.sneak; r.seen = false; r.g.visible = true;
@@ -426,11 +432,11 @@ function krLootAt(m, out) {   // where the loot is: waiting before the door, or 
 }
 
 // ---- on to the roof ------------------------------------------------------------------------------------------------------------------
-function krLeg(any) {
-  const p = kr.st.perch, d = Math.hypot(p.x - he.x, p.z - he.z) || 1, D = Math.hypot(d, p.y - he.y), P = HE.perch;
+function krLeg(any, p = kr.st.perch, ok = null) {   // (`ok`: what else a way on to it must keep clear of)
+  const d = Math.hypot(p.x - he.x, p.z - he.z) || 1, D = Math.hypot(d, p.y - he.y), P = HE.perch;
   for (const [k, up] of any ? [[1.3, 0]] : KR.legs) {   // (straight in, slower, then over the top of what is in the way)
     const l = { p0: [he.x, he.y, he.z], v0: [he.vx * (up ? 0.3 : 1), up || he.vy, he.vz * (up ? 0.3 : 1)], p1: [p.x, p.y, p.z], v1: [(p.x - he.x) / d * 4, -9, (p.z - he.z) / d * 4], T: clamp(D / P.speed, P.tMin, P.tMax) * k, t: 0, to: p };
-    if (any || heLegClear(l)) return l;
+    if (any || (heLegClear(l) && (!ok || ok(l)))) return l;
   }
   return null;
 }
@@ -438,8 +444,8 @@ function krLeg(any) {
 const krD = { x: 0, y: 0, z: 0 }, krLp = [0, 0, 0, 0, 0, 0];
 // near a robber he is on, and in the clear: a line takes him in to him, not past him (hero.js, before each step of his swinging)
 function krDive() {
-  const m = krNow(); if (!m || m.k.phase !== "do" || !/^wrap/.test(krRow(m).key) || !(kr.aimed || kr.auto)) return;
-  const r = krWho(m), D = KR.dive, d = krFar(krMid(r, krG));
+  const m = krNow(), r = m && m.k.phase === "do" && (kr.aimed || kr.auto) ? m.def.kite.dive(m) : null; if (!r) return;
+  const D = KR.dive, d = krFar(krMid(r, krG));
   if (r.t < D.after || d > D.from || d < D.off * D.again || (kr.diveT = (kr.diveT || 0) - 1) > 0) return;
   kr.diveT = D.every; const w = krWayIn(r, d); if (!w) return;
   he.leg = w.l; heMode("leg"); he.leg = w.l; heShoot(w.l); whoosh();
@@ -450,7 +456,7 @@ function krWayIn(r, d) {
   const D = KR.dive, dx = he.x - r.x, dz = he.z - r.z, h = Math.hypot(dx, dz), a0 = h > 4 ? Math.atan2(dz, dx) : he.psi;
   const w = D.aside * Math.min(1, camera.aspect) * (kr.sq = kr.sq > 0 ? -1 : 1);   // (looking a little past him: Kite's own back is not over him)
   const T = clamp(d / D.v, D.t[0], D.t[1]), v = r.st === "sit" ? 0 : lerp(KR.run.v, KR.run.puffed, clamp(((r.st === "run" ? r.t : 0) + T / 2) / KR.run.tire, 0, 1));
-  const on = (t) => { if (v) krOn(r.name, r.s + v * t, krD); else { krD.x = r.x; krD.y = r.y; krD.z = r.z; } krD.y += r.mid * r.o.k; return krD; };
+  const on = r.at ? (t) => r.at(t, krD) : (t) => { if (v) krOn(r.name, r.s + v * t, krD); else { krD.x = r.x; krD.y = r.y; krD.z = r.z; } krD.y += r.mid * r.o.k; return krD; };
   let best = null, bs = -1; const e = on(T), ex = e.x, ey = e.y, ez = e.z;
   for (const a of D.round) {
     const c = Math.cos(a0 + a), s = Math.sin(a0 + a), l = { p0: [he.x, he.y, he.z], v0: [he.vx, he.vy, he.vz], p1: [ex + c * D.off, ey + D.up, ez + s * D.off], v1: [-Math.cos(a0 + a + w) * D.v1, 2, -Math.sin(a0 + a + w) * D.v1], T, t: 0, to: null };
@@ -606,18 +612,23 @@ function krDown(m, r, dt) {
 }
 // (rescuekit.js rsqLate: the frame's own camera is set) the yellow line from his hand, and the big yellow arrow
 function krLate(m) {
-  const r = krWho(m), k = m.k, key = krRow(m).key, L = kr.line, on = (r.st === "wound" || r.st === "hang") && !m.call;
-  L.visible = on;
-  if (on) {
-    // from his palm to the bow on top of the parcel; on its way out while he is still running
-    const J = vehicleModel.userData.J; if (J) krV.set(0, -0.39, 0).applyMatrix4(J.eL.matrixWorld); else krV.set(he.x, he.y, he.z);
-    krW.set(r.x, r.y + (r.st === "wound" && r.t < KR.wind.t ? r.mid : r.o.leg + r.o.body) * r.k, r.z).sub(krV); const u = r.st === "wound" ? clamp(r.t / KR.wind.out, 0, 1) : 1, d = Math.max(0.05, krW.length() * u); krW.normalize();
-    const w = r.st === "hang" ? 0.09 : 0.2; L.position.copy(krV).addScaledVector(krW, d / 2); L.quaternion.setFromUnitVectors(krUp, krW); L.scale.set(w, d, w);
-  }
+  const r = krWho(m), k = m.k, key = krRow(m).key, on = (r.st === "wound" || r.st === "hang") && !m.call;
+  // from his palm to the bow on top of the parcel; on its way out while he is still running
+  if (on) krString(krPalm(), krW.set(r.x, r.y + (r.st === "wound" && r.t < KR.wind.t ? r.mid : r.o.leg + r.o.body) * r.k, r.z), r.st === "wound" ? clamp(r.t / KR.wind.out, 0, 1) : 1, r.st === "hang" ? 0.09 : 0.2); else kr.line.visible = false;
   // (the parcel is up: the arrow already shows the way to the station, before the next step's ring)
   const up = k.phase === "pay" && /^wrap/.test(key) && k.payT > KR.wind.t + KR.wind.up * 0.5;
-  const A = kr.arrow, show = (up || (k.phase === "do" && /^(find|wrap|take)/.test(key))) && !state.exploding && !menuOpen(); A.visible = show; if (!show) return;
-  const o = KR.arrow, t = up ? rsqPxOff(m, krChuteAt(), KR.touch) : krRing(m), bob = Math.sin(state.gameT * 6) * o.bob;
+  krArrow(up ? rsqPxOff(m, krChuteAt(), KR.touch) : k.phase === "do" && /^(find|wrap|take)/.test(key) ? krRing(m) : null);
+}
+function krPalm() { const J = vehicleModel.userData.J; return J ? krV.set(0, -0.39, 0).applyMatrix4(J.eL.matrixWorld) : krV.set(he.x, he.y, he.z); }   // his left hand
+// the line between two places (`b` is used up), so much of it out, so thick
+function krString(a, b, u, w) {
+  const L = kr.line; L.visible = true; b.sub(a); const d = Math.max(0.05, b.length() * u); b.normalize();
+  L.position.copy(a).addScaledVector(b, d / 2); L.quaternion.setFromUnitVectors(krUp, b); L.scale.set(w, d, w);
+}
+// the big yellow arrow at the ring `t`, or put away
+function krArrow(t) {
+  const A = kr.arrow, show = !!t && !state.exploding && !menuOpen(); A.visible = show; if (!show) return;
+  const o = KR.arrow, bob = Math.sin(state.gameT * 6) * o.bob;
   if (t.off2 > RSQ.lead.off || t.push > KR.touch * 0.4) { const c = o.edge + bob; rsqOut(clamp(t.x + t.ux * c * 0.3, o.px * 1.3, innerWidth - o.px * 1.3), clamp(t.y + t.uy * c * 0.3, o.px * 1.3, innerHeight - o.px * 1.3), RSQ.lead.at, A.position); A.quaternion.copy(camera.quaternion); A.rotateZ(Math.atan2(-t.uy, t.ux)); }
   else { const y = t.y - KR.touch - o.px + bob, R = rsqRect(), below = y - o.px < R.y0; rsqOut(t.x, below ? t.y + KR.touch + o.px - bob : y, RSQ.lead.at, A.position); A.quaternion.copy(camera.quaternion); A.rotateZ(below ? Math.PI / 2 : -Math.PI / 2); }
   A.scale.setScalar(o.px / rsqPxM(RSQ.lead.at));
@@ -630,7 +641,9 @@ function krShot(m) {
   const f = m.shotN ? C.fwdEnd : C.fwd; return { fwd: new THREE.Vector3(...f).normalize(), pts };
 }
 
-const KR_DEF = rsqRegister({
+rsqRegister({
+  kite: { goal: krGoal, ring: krRingAt, who: (m, out) => krMid(krWho(m), out), dive: (m) => /^wrap/.test(krRow(m).key) ? krWho(m) : null,
+    chase: (m) => /^(find|wrap)/.test(krRow(m).key) ? 1 - smoothstep(KR.chase.near, KR.chase.far, krFar(krMid(krWho(m), krG))) : 0 },
   key: "robbers", kind: "hero", rows: KR_ROWS, tune: KR.kit, pointing: true, body: KR.body, build: krBuild, world: krWorld, hide: krHide, frame: krFrame, late: krLate, shot: krShot,
   busy: () => false, playing: () => false, free: () => kr.built && !dadActive(),
   site() {

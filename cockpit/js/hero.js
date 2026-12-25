@@ -1167,8 +1167,8 @@ function heCamera(dt) {
     if (he.camGoal !== T && !A) { he.camGoal = T; c.side = wrapPi(b - c.yaw) > 0 ? -1 : 1; }
     to = dT < lerp(C.near, KR.chase.min, ch) ? c.yaw : he.psi + clamp(wrapPi(b + (c.side || 1) * lerp(off, KR.chase.aside * DEG * Math.min(1, camera.aspect), ch) - he.psi), -lerp(C.aside, 180, ch) * DEG, lerp(C.aside, 180, ch) * DEG);
     tilt = clamp(e * C.tilt, -C.tiltMax * DEG, C.tiltMax * DEG) * smoothstep(C.near * 0.5, C.near * 2, dT);
-    if (ch > 0.01 && A) { tilt *= 1 - ch;   // (A: a mission is on, so there is a robber)
-       const q = krMid(krWho(rsq.m), heV[6]); down = Math.max(0, Math.atan2(he.y + 0.6 - q.y, Math.max(3, dT)) + KR.chase.over * DEG - Math.atan2(c.up + Cu, Cb)) * ch; }
+    if (ch > 0.01 && A) { tilt *= 1 - ch;   // (A: a mission is on, so there is somebody he is after)
+       const q = krSubject(heV[6]); down = Math.max(0, Math.atan2(he.y + 0.6 - q.y, Math.max(3, dT)) + KR.chase.over * DEG - Math.atan2(c.up + Cu, Cb)) * ch; }
   } else if (he.mode !== "stand") to = he.psi;
   c.down = (c.down || 0) + (Math.min(down, KR.chase.steep * DEG) - (c.down || 0)) * e1(KR.chase.rate);
   c.tilt = (c.tilt || 0) + (tilt - (c.tilt || 0)) * e1(C.tiltRate);

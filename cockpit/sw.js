@@ -1,4 +1,4 @@
-const CACHE_NAME = "little-pilot-cockpit-v289";
+const CACHE_NAME = "little-pilot-cockpit-v290";
 const ASSETS = [
   "./",
   "./index.html",
@@ -604,6 +604,9 @@ const ASSETS = [
   "./js/doublecatch.js",
   "./js/doublecatch2.js",
   "./js/kiterobbers.js",
+  "./js/kitemission.js",
+  "./js/kitecat.js",
+  "./js/kiteballoon.js",
   "./js/sledride.js",
   "./js/crane.js",
   "./js/hero.js",

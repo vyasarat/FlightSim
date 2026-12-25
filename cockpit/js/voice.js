@@ -176,6 +176,23 @@ const VO_ACTS = {
             home: { by: "loot", cake: "9_cake", trumpet: "9_trumpet", teddy: "9_teddy" } },
     hints: { find1: "1", find2: "5", home: "9" },
     cheers: { find1: ["robbers/cheer1"], wrap1: ["robbers/cheer2"], take1: ["robbers/cheer3"], drop1: ["robbers/cheer4"], find2: ["robbers/cheer5"], wrap2: ["robbers/cheer6"], take2: ["robbers/cheer7"], drop2: ["robbers/cheer8"] } },
+  // (v290) Captain Kite and the cat on the roof (kitecat.js), and the runaway balloon (kiteballoon.js): the same, and each surprise is a row of its own
+  cat: { dir: "cat", end: "party", kind: "hero", unrecorded: true,
+    open: { by: "who", pumpkin: "open_pumpkin", socks: "open_socks", button: "open_button" },
+    celebrate: { by: "end", milk: "celebrate_milk", wool: "celebrate_wool", nap: "celebrate_nap" },
+    rows: { find: { by: "where", tower: "1_tower", garden: "1_garden", washing: "1_washing" }, wake: "2", birds: "3", hello: "4", after: "5", climb: "6",
+            carry: { by: "who", pumpkin: "7_pumpkin", socks: "7_socks", button: "7_button" }, give: { by: "who", pumpkin: "8_pumpkin", socks: "8_socks", button: "8_button" },
+            party: { by: "end", milk: "9_milk", wool: "9_wool", nap: "9_nap" } },
+    hints: { find: "1", carry: "7", give: "8" },
+    cheers: { find: ["cat/cheer1"], wake: ["cat/cheer2"], birds: ["cat/cheer3"], hello: ["cat/cheer4"], after: ["cat/cheer5"], climb: ["cat/cheer6"], carry: ["cat/cheer7"], give: ["cat/cheer8"] } },
+  balloon: { dir: "balloon", end: "party", kind: "hero", unrecorded: true,
+    open: { by: "which", snail: "open_snail", octopus: "open_octopus", bunch: "open_bunch" },
+    celebrate: { by: "end", hundred: "celebrate_hundred", parade: "celebrate_parade", bounce: "celebrate_bounce" },
+    rows: { find: { by: "where", zigzag: "1_zigzag", bob: "1_bob", round: "1_round" }, catch: "2", again: "3", duck: "4", lift: "5",
+            tow: { by: "whose", poppy: "6_poppy", drum: "6_drum", seller: "6_seller" }, tie: "7", pump: "8",
+            party: { by: "end", hundred: "9_hundred", parade: "9_parade", bounce: "9_bounce" } },
+    hints: { find: "1", tow: "6" },
+    cheers: { find: ["balloon/cheer1"], catch: ["balloon/cheer2"], again: ["balloon/cheer3"], duck: ["balloon/cheer4"], lift: ["balloon/cheer5"], tow: ["balloon/cheer6"], tie: ["balloon/cheer7"], pump: ["balloon/cheer8"] } },
 };
 // the general pool (every act), and the end's "so proud" (said once, right before the celebration)
 const VO_CHEER_ANY = ["great_job", "you_did_it", "perfect", "well_done", "brilliant", "thats_it", "nice_flying"];

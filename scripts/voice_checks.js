@@ -1001,7 +1001,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   if (process.env.VOICE_ONLY === "tower") return voiceTowerChecks({ newPage, check });
   const T = readTable();
   const ACTS = ["satellite", "dock", "telescope", "rescue", "jetride"];
-  const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus", "robbers", "catch"];   // (v275: the helicopter's rescue; v285: the Starship's double catch)
+  const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus", "robbers", "catch", "cat", "balloon"];   // (v275: the helicopter's rescue; v285: the Starship's double catch; v290: Captain Kite's cat and balloon)
   const LATER = {}, LATER_CHEERS = ["stacked_up"];   // (recorded and not in the game, by act: { act: /names/ }; the last step celebrates: no cheer)
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {
@@ -1036,7 +1036,8 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
     if (!T) bad.push("no table");
     else {
       for (const k of NEW) {
-        const want = [...new Set(T.lines[k].concat(T.files[k].filter(f => f.startsWith(T.acts[k].dir + "/cheer"))))].filter(f => !f.startsWith(T.cdir || "cheers/")).map(f => f.split("/")[1]).sort(), got = (sec[k] || []).filter(x => !(LATER[k] && LATER[k].test(x))).sort();   // (v252: an act's cheers are the cheers section's)
+        const own = [].concat(...Object.values(T.acts[k].cheers || {}).filter(Array.isArray)).filter(f => f.startsWith(T.acts[k].dir + "/cheer"));   // (v290: from the table itself: an act not recorded yet has none among its files)
+        const want = [...new Set(T.lines[k].concat(own))].filter(f => !f.startsWith(T.cdir || "cheers/")).map(f => f.split("/")[1]).sort(), got = (sec[k] || []).filter(x => !(LATER[k] && LATER[k].test(x))).sort();   // (v252: an act's cheers are the cheers section's)
         if (JSON.stringify(want) !== JSON.stringify(got)) bad.push(`${k}: the table ${want.filter(x => got.indexOf(x) < 0)} not in VOICE.md; VOICE.md ${got.filter(x => want.indexOf(x) < 0)} not in the table`);
       }
       const names = T.names.map(f => f.split("/")[1]).sort();
