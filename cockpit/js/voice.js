@@ -177,7 +177,7 @@ const VO_ACTS = {
     hints: { find1: "1", find2: "5", home: "9" },
     cheers: { find1: ["robbers/cheer1"], wrap1: ["robbers/cheer2"], take1: ["robbers/cheer3"], drop1: ["robbers/cheer4"], find2: ["robbers/cheer5"], wrap2: ["robbers/cheer6"], take2: ["robbers/cheer7"], drop2: ["robbers/cheer8"] } },
   // (v293) Captain Kite and the cat on the roof (kitecat.js), and the runaway balloon (kiteballoon.js): the same, and each surprise is a row of its own
-  cat: { dir: "cat", end: "party", kind: "hero", unrecorded: true,
+  cat: { dir: "cat", end: "party", kind: "hero",
     open: { by: "who", pumpkin: "open_pumpkin", socks: "open_socks", button: "open_button" },
     celebrate: { by: "end", milk: "celebrate_milk", wool: "celebrate_wool", nap: "celebrate_nap" },
     rows: { find: { by: "where", tower: "1_tower", garden: "1_garden", washing: "1_washing" }, wake: "2", birds: "3", hello: "4", after: "5", climb: "6",
@@ -185,7 +185,7 @@ const VO_ACTS = {
             party: { by: "end", milk: "9_milk", wool: "9_wool", nap: "9_nap" } },
     hints: { find: "1", carry: "7", give: "8" },
     cheers: { find: ["cat/cheer1"], wake: ["cat/cheer2"], birds: ["cat/cheer3"], hello: ["cat/cheer4"], after: ["cat/cheer5"], climb: ["cat/cheer6"], carry: ["cat/cheer7"], give: ["cat/cheer8"] } },
-  balloon: { dir: "balloon", end: "party", kind: "hero", unrecorded: true,
+  balloon: { dir: "balloon", end: "party", kind: "hero",
     open: { by: "which", snail: "open_snail", octopus: "open_octopus", bunch: "open_bunch" },
     celebrate: { by: "end", hundred: "celebrate_hundred", parade: "celebrate_parade", bounce: "celebrate_bounce" },
     rows: { find: { by: "where", zigzag: "1_zigzag", bob: "1_bob", round: "1_round" }, catch: "2", again: "3", duck: "4", lift: "5",
