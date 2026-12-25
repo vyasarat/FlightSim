@@ -37,7 +37,7 @@ const NIGHTLY_ONLY = {
 const FAST_SPLIT = {
   boat_rescue_checks: "the speedboat's ship rescue whole in landscape (BR1-BR11), and in portrait the whole play by real touches, its times, every ring on the screen and clear of the buttons, the drag his, the seat and the wild finger",
   truck_rescue_checks: "the monster truck's bus rescue whole in landscape (TR1-TR13), and in portrait the whole play by real touches, its times, every ring on the screen and clear of the buttons, the seat and the wild finger",
-  heli_boat_checks: "the helicopter's boat mission in landscape (HB1-HB8; flown away from, and a bang, at five of its nine steps), and in portrait a whole play by real touches (HB2, HB3)",
+  heli_boat_checks: "the helicopter's boat mission in landscape (HB1-HB9; flown away from, and a bang, at five of its nine steps), and in portrait a whole play by real touches (HB2, HB3)",
   truck_train_checks: "the monster truck's stuck train in landscape (TT1-TT9; driven away from, and a bang, at four of its eight steps), and in portrait a whole play by real touches (TT2, TT3)",
   heli_rescue_checks: "the helicopter's rescue whole in landscape (HR1-HR10), and in portrait the whole play by real touches, its times, every ring on the screen and clear of the buttons, the seat and the wild finger",
   bench_checks: "the game with no param (nothing of the bench), the quick run of every setting to the result screen, each really applied, the bars and their words -- without the second whole quick run under ?look=new (BN7, twelve minutes: the hook it uses is dusk_checks DK4's per change)",

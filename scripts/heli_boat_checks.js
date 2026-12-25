@@ -6,6 +6,8 @@
 //   HB4  hands off, at every place, with every choice of every part drawn between them: the help alone brings them home
 //   HB5  he flies away at every step; HB6 a bang at every step: nobody is ever off the boat, the line or the helicopter; HB7 the other ways out
 //   HB8  a wild finger; the seat; the down button held over them
+//   HB9  the radio button from as far as it reaches, from the three places it once flew him into something: twice a town built on the way after the tap, once
+//        the giant robot off New York, which hit him as the mission flew him by. No bang on the way there, and the robot never goes for him in a mission
 // (iterating, never the gate) HB_ONLY=4,5: those groups alone; HB_SIZE=land|port
 const { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { heliBoatInstall } = require("./heli_boat_play.js"), { fastSkip } = require("./harness_tiers.js"), { PREFIX: HIDDEN_SWITCH } = require("./harness_hidden.js");   // (inside dad mode: INFO; what it leaves after its exit counts)
 const STEPS = ["fly", "hover", "door", "lower", "up1", "up2", "up3", "home", "land"];
@@ -72,6 +74,13 @@ module.exports = async function heliBoatChecks({ newPage, check, beat }) {
         H.startB(1, 340); rsqForce("littleboat"); H.act({ react: 0.3 }); const wild = H.wild("littleboat", 110); return { seat, down, wild }; });
       check(`HB8 (${at}) from the seat: his helicopter shown at the spot, it plays to its end, the seat given back; the down button held stays well above them`, s.seat.end === "end:done" && !s.seat.hid && !s.seat.view && s.down.low > 6 && !s.down.bangs, s);
       check(`HB8 (${at}) a wild finger: nothing broken, and the mission never flies him into anything`, !s.wild.nan && s.wild.hits.length === s.wild.bangs && s.wild.hits.every(h => !h.helped && !h.led), s.wild);
+    }
+    if (land && want(9)) {
+      const r = await ev("HB9", () => [[450, 1018], [-700, -2718], [3670, 7230]].map(([x, z]) => { const H = __HR, S = __lp.state, K = rsqDefsNow().map(d => d.key), o = { at: [x, z], robot: 0, near: 9e9, why: {} };
+        H.start(0); S.x = x; S.z = z; S.y = heli.altitude = Math.max(S.y, terrainEff(x, z) + 120); heli.target = null; H.step(5); for (const k of K) if (k !== "littleboat") deckDealt("kind.heli", K, k); rsq.radioT = 0; H.step(30); H.bangs = 0;
+        rsqRadioTap(); const m = rsq.m; o.key = m && m.key; if (!m) return o; o.far = Math.round(Math.hypot(m.site.x - S.x, m.site.z - S.z));
+        H.onFrame = () => { if (titan.atk && titan.atk.on) o.robot++; if (rsq.m && titan.phase === "up") { titan.provoked = true; o.near = Math.min(o.near, Math.round(tnDist())); const w = tnAtkWhyNot() || "it may"; o.why[w] = (o.why[w] || 0) + 1; } }; H.play({ react: 0.3 }, () => H.row() !== "fly"); H.onFrame = null; o.row = H.row(); o.bangs = H.bangs; titan.provoked = false; return o; }));
+      check(`HB9 (${at}) the radio button from far off: flown all the way to the boat, never into a town built on the way, and the giant robot never goes for him`, r.every(o => o.key === "littleboat" && o.far > 3000 && o.row === "hover" && !o.bangs && !o.robot && !o.why["it may"]) && r.some(o => o.why.rescue), r);
     }
     const nan = await page.evaluate(() => [...new Set(__nanBlips)].slice(0, 4));
     check(`HB (${at}) no page error, no sound asked for with a broken number`, !(errors || []).length && !nan.length, { errors: (errors || []).slice(0, 4), nan });
