@@ -694,6 +694,12 @@ async function install(cfg) {
       if ((kr.auto || kr.aimed || kr.slow !== 1) && !(on && rsq.m)) b("robbers left on", "Kite still steered or slowed for a mission that is over");
       if (!on && (kr.st.body.visible || kr.st.beam.visible)) b("robbers' station left", "the police station drawn in the " + state.vehicleKey);
     }
+    // (v290) his cat and his balloon: everything of theirs is in km.all; nor is he left hanging in the air
+    if (typeof km !== "undefined") {
+      const on = k === "hero" && !menuOpen() && !dadActive() && (rsq.m || rsq.after), n = km.all.filter(q => q.visible).length;
+      if (n && !on) b("cat or balloon left drawn", n + " things of Captain Kite's cat or balloon drawn with none on");
+      if (km.hang && !on) b("left hanging", "Kite still held up by a balloon that is not there");
+    }
     // (v279) the ship's rescue, the same: the ship, line, float and people with none on, the bridge left up, the rocks out of the boat
     if (typeof bre !== "undefined" && bre.built) {
       const V = [["ship", bre.ship], ["line", bre.rope], ["float", bre.buoy]].concat(bre.folk.map((g, i) => ["person " + i, g])), left = V.filter(q => q[1].visible).map(q => q[0]), on = k === "boat" && !menuOpen() && !dadActive() && !eject.active;

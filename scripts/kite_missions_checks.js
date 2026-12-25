@@ -5,7 +5,7 @@
 //        he must tap in the picture with no wall before it; Kite in it; no way to a place through a wall; zero text
 //   KM3  no skill: a finger held to one side, or a scribble: the balloon tires and is caught; the cat is reached by the help between touches
 //   KM4  hands off after joining: the help plays each to its end
-//   KM5  every way out at every step and in every payoff (the cards, another vehicle, another mission): nothing left of it, and he is not left hanging
+//   KM5  every way out at every step and in every payoff (the cards, another vehicle, himself again, dad mode, another mission): nothing left of it, and he is not left hanging
 //   KM6  the parts: all come, never the same twice running, each with its spoken lines; all three missions come from his deck, each before any comes again
 //   KM7  every roof and every home: clear of the roofs' own things and of every wall, both pictures clear, a way on to it; nothing in the solids registry
 //   KM8  with no mission on nothing here touches his swinging
@@ -59,12 +59,12 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
       check(`KM4 ${key}: joined and then left alone, the help plays every step with him to its end`, r.end === "end:done" && !r.bangs && r.worst < 100, r);
     }
     if (want(5)) for (const key of ["cat", "balloon"]) for (const sur of Object.keys(SUR[key])) {
-      const r = await ev(`KM5 ${key} ${sur}`, ([key, sur, STEPS]) => STEPS.flatMap((row, i) => ["cards", "vehicle", "pay", "other"].filter(w => w !== "other" || i % 2).map(way => {
+      const r = await ev(`KM5 ${key} ${sur}`, ([key, sur, STEPS]) => STEPS.flatMap((row, i) => ["cards", "vehicle", "pay", ["other", "dad", "again"][i % 3]].map(way => {
         const H = __HR; H.start(); H.mission(key, { sur }); const got = H.toRow(row); if (way === "pay") H.run(60, m => m.k.phase === "pay" && m.k.i >= i); H.step(way === "pay" ? 20 : 5); H.lift(); let open = true;
-        if (way === "vehicle") { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); } else if (way === "other") { rsqForce(key === "cat" ? "balloon" : "robbers"); rsqEnd("left"); H.step(60); } else { const b = !el.menuBtn.classList.contains("hidden") ? el.menuBtn : el.vehBtn, q = b.getBoundingClientRect(); H.tap(q.left + q.width / 2, q.top + q.height / 2); open = menuOpen(); }
+        if (way === "vehicle") { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); } else if (way === "other") { rsqForce(key === "cat" ? "balloon" : "robbers"); rsqEnd("left"); H.step(60); } else if (way === "dad") { dadEnter(); H.step(3); const L = H.leaves(); open = !L.length; dadExit(); H.step(1); } else if (way === "again") { __lp.api.setVehicle("hero"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); } else { const b = !el.menuBtn.classList.contains("hidden") ? el.menuBtn : el.vehBtn, q = b.getBoundingClientRect(); H.tap(q.left + q.width / 2, q.top + q.height / 2); open = menuOpen(); }
         H.step(3); const left = H.leaves(); if (way === "other" && he.mode === "leg" && he.leg && he.leg.T > 1e6) left.push("hanging in the air"); __lp.api.skipScreens(); return { row, way, got, open, left };
       })), [key, sur, STEPS[key](sur)]);
-      const bad = r.filter(q => !(q.got && q.open && !q.left.length)); check(`KM5 ${key} (${sur}) the cards, another vehicle and another mission, at every step and in every payoff: over that frame, nothing of it left`, !bad.length, bad);
+      if (sur === "sleep") { const n = await page.evaluate(() => { const H = __HR; H.start(); return H.leaves(); }); if (n.length) r.push({ row: "start", left: n }); } const bad = r.filter(q => !(q.got && q.open && !q.left.length)); check(`KM5 ${key} (${sur}) the cards, another vehicle, himself again, dad mode and another mission, at every step and in every payoff: over that frame, nothing of it left`, !bad.length, bad);
     }
     if (want(6)) {
       const r = await ev("KM6", () => { const o = { twice: 0, n: {}, lines: [], deck: [] }; for (const key of ["cat", "balloon"]) { const d = __HR.def(key), seen = {}; let was = {}; for (let i = 0; i < 40; i++) { const p = rsqHand(d, true); for (const k in p) { if (p[k] === was[k]) o.twice++; (seen[k] = seen[k] || {})[p[k]] = 1; } was = p; } for (const k in d.parts) o.n[key + "." + k] = [Object.keys(seen[k]).length, d.parts[k].length];
