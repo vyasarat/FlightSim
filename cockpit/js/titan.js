@@ -56,8 +56,8 @@
 //   * ONLY PROVOKED: his first hit on it this life, or him coming within provokeR of its middle from outside it.
 //     Rebuilt, it has forgotten. AN ATTACK THAT HITS HIM SATISFIES IT: provoked again only by his next missile hit, or
 //     by him going out beyond provokeR and coming back in -- left hands-off where it got him, nothing comes again.
-//   * ONLY THE PLANE AND THE HELICOPTER, in the air, within startR, and never: behind the cards, in the rescue, in dad
-//     mode, in pieces, landing (an engaged approach he is lined up on, within atk.landLat of the runway's line:
+//   * ONLY THE PLANE AND THE HELICOPTER, in the air, within startR, and never: behind the cards, in the rescue, in a
+//     mission (v294: it may be flying him past, and he could not steer clear), in dad mode, in pieces, landing (an engaged approach he is lined up on, within atk.landLat of the runway's line:
 //     tnAtkLanding), on the ground, within atk.calm (15 s) after ANY reassembly of his or a
 //     stand-down, within atk.gap of the last one (which runs on behind the cards), within afterCards of the cards
 //     shutting, while it staggers or keeps still, or held (the harness's freeze).
@@ -1548,6 +1548,7 @@ function tnAtkWhyNot(d) {
   if (typeof dadHere === "function" && dadHere()) return "dad";
   if (!tnShooter()) return "not a plane or helicopter";
   if (typeof eject !== "undefined" && eject.active) return "eject";
+  if (typeof rsqOn === "function" && rsqOn()) return "rescue";   // (v294) a mission may be flying him past it, and then he cannot steer out of the way
   if (typeof menuOpen === "function" && menuOpen()) return "picker";
   if (state.exploding) return "in pieces";
   if (!tnAloft()) return "on the ground";
