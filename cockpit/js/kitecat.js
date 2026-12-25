@@ -105,7 +105,7 @@ function kcLull() { [659, 523, 587, 392, 440, 523, 392].forEach((f, i) => { synt
 // ---- where she is --------------------------------------------------------------------------------------------------------------------------------------
 // a row of `spots`: the thing on its roof, Kite beside it; the box on the next roof, and Kite beside that
 function kcSpot(where) {
-  let best = null, bd = 1e9; KC.spots[where].forEach((q, i) => { const d = Math.abs(Math.hypot(q[0] - he.x, q[2] - he.z) - KC.start); if (d < bd) { bd = d; best = i; } });
+  let best = null, bd = 1e9; KC.spots[where].forEach((q, i) => { const d = kmFar(Math.hypot(q[0] - he.x, q[2] - he.z), KC.start); if (d < bd) { bd = d; best = i; } });
   const [x, y, z, kx, kz, bx, by, bz, jx, jz] = KC.spots[where][best], s = KC.seat[where], a = Math.atan2(-(kx - x), -(kz - z)), c = Math.cos(a), n = Math.sin(a), on = (o, X, Y, Z, C, N) => ({ x: X + o[0] * C + o[2] * N, y: Y + o[1], z: Z - o[0] * N + o[2] * C });
   const b = Math.atan2(-(jx - bx), -(jz - bz));
   return { where, i: best, x, y, z, h: a, seat: on(s, x, y, z, c, n), perch: kmPerch(kx, y, kz, x, z), box: { x: bx, y: by, z: bz, h: b, seat: on(KC.seat.box, bx, by, bz, Math.cos(b), Math.sin(b)), perch: kmPerch(jx, by, jz, bx, bz) } };

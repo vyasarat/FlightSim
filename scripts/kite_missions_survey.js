@@ -43,10 +43,10 @@ const what = process.argv[2] || "roofs";
       if (heBlocked(x, y + r + 0.4, z, r * 0.8) || heRoofClear({ x, y: y + HE.height / 2, z }, kx, y + 1, kz) !== true || Math.abs(heTop(x, z) - HE.grid.over - y) > 0.6) return false;
       const pts = [[kx, y, kz], [kx, y + 4, kz], [x, y, z], [x, y + top, z], [kx + 0.3 * (kx - x), y, kz + 0.3 * (kz - z)]].map(q => new THREE.Vector3(...q)), A = Math.atan2(x - kx, z - kz), ways = KC.ways.flatMap(w => KC.down.map(d => [Math.sin(A + w), -d, Math.cos(A + w)])); return kmView(pts, ways, [{ x: kx, y: y + 2, z: kz }, { x, y: y + 2, z }, { x, y: y + top - 1, z }], y).shut === 0;
     })), R.out); console.log("both ways", L.length);
-    const from = [[-150, 4130], [-150, 4130], [-150, 4130], [-150, 4130]]; for (let x = -880; x <= -140; x += 90) for (let z = 3810; z <= 4430; z += 90) from.push([x, z]);
-    const used = [], miss = (S) => from.reduce((t, f) => t + Math.pow(Math.min(400, ...S.map(q => Math.abs(Math.hypot(q[0] - f[0], q[2] - f[1]) - 170))), 1.5), 0), spots = { tower: [], garden: [], washing: [] };
+    const S0 = [-226, 4196], from = Array(12).fill(S0); for (let x = -880; x <= -140; x += 90) for (let z = 3810; z <= 4430; z += 90) from.push([x, z]);
+    const kmFar = (d, s) => d < s ? (s - d) * 2 : d - s, used = [], miss = (S) => from.reduce((t, f) => t + Math.pow(Math.min(400, ...S.map(q => kmFar(Math.hypot(q[0] - f[0], q[2] - f[1]), 170))), 1.5), 0), spots = { tower: [], garden: [], washing: [] };
     for (let i = 0; i < 5; i++) for (const w in spots) { const C = L.filter(q => !used.some(u => Math.hypot(u[0] - q[0], u[2] - q[2]) < 40)); if (!C.length) break; const q = C.reduce((a, b) => miss([...spots[w], b]) < miss([...spots[w], a]) ? b : a); spots[w].push(q); used.push(q); }
-    for (const w in spots) console.log(w + ": " + JSON.stringify(spots[w].map(q => q.slice(0, 10))) + ",   from the start " + spots[w].map(q => Math.hypot(q[0] + 150, q[2] - 4130) | 0));
+    for (const w in spots) console.log(w + ": " + JSON.stringify(spots[w].map(q => q.slice(0, 10))) + ",   from the start " + spots[w].map(q => Math.hypot(q[0] - S0[0], q[2] - S0[1]) | 0));
   } else {
     const at = async () => p.evaluate((cand) => {
       const out = [], L = cand || []; if (!cand) for (let x = -900; x <= -140; x += 4) for (let z = 3800; z <= 4435; z += 4) for (const f of [[1, 0], [-1, 0], [0, 1], [0, -1]]) L.push([x, z, ...f]);

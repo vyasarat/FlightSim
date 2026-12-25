@@ -34,7 +34,7 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
             if (r.go && k.phase === "do" && since > 2) { const A = kr.arrow, v = A.getWorldPosition(new THREE.Vector3()).project(camera); if (!(A.visible && Math.abs(v.x) < 0.97 && Math.abs(v.y) < 0.97)) o.arrow++; }
             if (k.phase === "do" && !m.kitWait && !m.gl && n % 5 === 0) {
               const R = r.targets(m)[0]; if (R) { const q = R.r * 0.9; if (R.x - q < 0 || R.y - q < 0 || R.x + q > innerWidth || R.y + q > innerHeight) o.bad.push([key, "off", R.x | 0, R.y | 0]); for (const b of H.boxes()) if (Math.hypot(Math.max(b.x0 - R.x, 0, R.x - b.x1), Math.max(b.y0 - R.y, 0, R.y - b.y1)) < q) o.bad.push([key, b.id, R.x | 0, R.y | 0]); }
-              if (m.on && rsq.camU >= 1 && r.at) { const q = r.at(m); if (!inB(q) || heClearTo(c.x, c.y, c.z, q.x, q.y, q.z, 0.1) < 0.97 || !inB(he) || heClearTo(c.x, c.y, c.z, he.x, he.y + 0.5, he.z, 0.1) < 0.97) o.hid[key] = (o.hid[key] || 0) + 1; }
+              if (R && m.on && rsq.camU >= 1 && r.at) { const q = r.at(m); if (!inB(q) || heClearTo(c.x, c.y, c.z, q.x, q.y, q.z, 0.1) < 0.97 || !inB(he) || heClearTo(c.x, c.y, c.z, he.x, he.y + 0.5, he.z, 0.1) < 0.97) o.hid[key] = (o.hid[key] || 0) + 1; }
             }
             if (n % 6 === 0 && !m.on && !m.payShot && rsq.camU <= 0 && !inB(he)) o.off++;
             if (n % 30 === 0) { const s = [...document.querySelectorAll("#mkStrip, #mkLayer, #mkGhost")].map(e => e.textContent.trim()).join(""); if (s) o.text.push(s.slice(0, 30)); }

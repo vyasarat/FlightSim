@@ -61,9 +61,11 @@ function kmHeartsFrame(dt) {
 function kmHomeOf(name) { const H = KM.homes[name], l = Math.hypot(H[2], H[3]); return { name, x: H[0], z: H[1], y: krFeet(H[0], H[1]), fx: H[2] / l, fz: H[3] / l }; }
 function kmAt(h, side, out, up = 0) { const x = h.x + h.fz * side + h.fx * out, z = h.z - h.fx * side + h.fz * out; return { x, y: krFeet(x, z) + up, z }; }
 const kmFront = (h) => Math.atan2(-h.fx, -h.fz);   // (the heading of someone who looks out of the picture)
+// how wrong a place `d` m off is where `s` was wanted: too near is worse (no swing in it)
+const kmFar = (d, s) => d < s ? (s - d) * 2 : d - s;
 // the one about `homeD` m from (x, z), and not the last one
 function kmHomePick(x, z) {
-  let best = null, bd = 1e9; for (const n in KM.homes) { const H = KM.homes[n], d = Math.abs(Math.hypot(H[0] - x, H[1] - z) - KM.homeD) + (n === km.lastHome ? KM.homeD : 0); if (d < bd) { bd = d; best = n; } }
+  let best = null, bd = 1e9; for (const n in KM.homes) { const H = KM.homes[n], d = kmFar(Math.hypot(H[0] - x, H[1] - z), KM.homeD) + (n === km.lastHome ? KM.homeD : 0); if (d < bd) { bd = d; best = n; } }
   km.lastHome = best; return kmHomeOf(best);
 }
 // a place for Kite to stand, his feet at y, looking at (tx, tz): his own, not one of the city's

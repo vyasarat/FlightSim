@@ -63,7 +63,7 @@ function kbBoing(i) { synthBlip("triangle", 220 + (i % 3) * 60, 90, 0.3, 0.16, 0
 function kbDrum(i) { synthBlip("sine", 130, 55, 0.22, 0.3, 0); if (i % 2) noiseBurst(0.07, 2400, 0.12, 0.17); if (i % 4 === 3) noiseBurst(0.3, 5200, 0.1, 0.02); }
 
 // ---- its way: down the middle of an avenue -----------------------------------------------------------------------------------------------------------
-function kbSite(where) { let best = null, bd = 1e9; KB.ways[where].forEach((q, i) => { const x = q[2] === undefined ? q[0] : (q[0] + q[2]) / 2, z = q[2] === undefined ? q[1] : (q[1] + q[3]) / 2, d = Math.abs(Math.hypot(x - he.x, z - he.z) - KB.start); if (d < bd) { bd = d; best = { where, q, x, z, i }; } }); return best; }
+function kbSite(where) { let best = null, bd = 1e9; KB.ways[where].forEach((q, i) => { const x = q[2] === undefined ? q[0] : (q[0] + q[2]) / 2, z = q[2] === undefined ? q[1] : (q[1] + q[3]) / 2, d = kmFar(Math.hypot(x - he.x, z - he.z), KB.start); if (d < bd) { bd = d; best = { where, q, x, z, i }; } }); return best; }
 // the knot, `s` m along, `t` s after it was found
 function kbOn(T, s, t, out) {
   const q = T.q, a = 1 - Math.exp(-t / KB.tire * 1.6); let x, z, y = lerp(KB.high, KB.low, a);
