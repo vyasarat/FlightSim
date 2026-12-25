@@ -36,7 +36,7 @@ const SHOTS = {
           return false;
         }, [row, ph, at]);
         if (ok === null) continue; const nm = `${name0}-${name}`; if (!ok) { console.log("MISSED", nm, W); continue; } if (only && !nm.includes(only)) continue;
-        const q = await p.evaluate(() => { __lp.noRender = false; window.__paint(); const c = __lp.renderer.info.render.calls; __lp.noRender = true; return c; }); await p.screenshot({ path: path.join(out, `${nm}-${W}x${H}.jpg`), type: "jpeg", quality: 84 }); console.log(nm, W + "x" + H, "draws", q);
+        const q = await p.evaluate(() => { __lp.noRender = false; window.__paint(); const c = __lp.renderer.info.render.calls, on = km.all.filter(o => o.visible); for (const o of on) o.visible = false; window.__paint(); const own = c - __lp.renderer.info.render.calls; for (const o of on) o.visible = true; window.__paint(); __lp.noRender = true; return c + " own " + own; }); await p.screenshot({ path: path.join(out, `${nm}-${W}x${H}.jpg`), type: "jpeg", quality: 84 }); console.log(nm, W + "x" + H, "draws", q);
       }
     }
     await p.close();

@@ -16,7 +16,7 @@ const KC_PARTS = { who: ["pumpkin", "socks", "button"], where: ["tower", "garden
 const KC_CATS = {   // fur, its light part, the paws, the stripes, the collar; round / small / fluffy
   pumpkin: { c: 0xe8893a, c2: 0xf6d9a8, paw: 0xf6d9a8, dark: 0xb85a1c, collar: "teal", eye: 0x7fd66a, w: 1.28, head: 1.0, ear: 0.9, k: 1.5, ride: 0.6, voice: 1, own: "baker" },
   socks: { c: 0x2b2f38, c2: 0x3d434f, paw: 0xf2f4f7, dark: null, collar: "red", eye: 0xffd23e, w: 0.82, head: 1.08, ear: 1.35, k: 1.35, ride: 0.62, voice: 1.45, own: "girl" },
-  button: { c: 0xaab3c2, c2: 0xf2f4f7, paw: 0xf2f4f7, dark: null, collar: "blue", eye: 0x5fb8ff, w: 1.1, head: 1.04, ear: 0.85, k: 1.5, ride: 0.58, voice: 0.85, own: "granny", fluff: true },
+  button: { c: 0x8fa3cc, c2: 0xf2f4f7, paw: 0xf2f4f7, dark: null, collar: "blue", eye: 0x5fb8ff, w: 1.1, head: 1.04, ear: 0.85, k: 1.5, ride: 0.58, voice: 0.85, own: "granny", fluff: true },
 };
 const kc = { cats: {}, props: {}, ends: {}, c: null, mob: null, birds: null, bs: [], g: { x: 0, y: 0, z: 0 }, r: { x: 0, y: 0, z: 0 } };
 
@@ -190,7 +190,7 @@ function kcFrame(m, dt) {
     const A = c.arc, u = clamp(c.t / A.T, 0, 1), e = kmEase(u), b = A.b === "head" ? { x: he.x, y: he.y + 1.7, z: he.z } : A.b; c.x = lerp(A.x, b.x, e); c.z = lerp(A.z, b.z, e); c.y = lerp(A.y, b.y, e) + 4 * u * (1 - u) * A.up; c.k = lerp(A.k0, A.k1, e); if (u < 0.9 && Math.hypot(b.x - A.x, b.z - A.z) > 0.5) c.h += wrapPi(Math.atan2(-(b.x - A.x), -(b.z - A.z)) - c.h) * Math.min(1, 9 * dt);
     if (u >= 1) kcTo(c, A.then);
   } else if (c.st === "arms") { const p = kmAt(h, KM.ownerAt, 0.75, KC.arms); c.x = p.x; c.y = p.y + 0.12 * Math.sin(t * 2); c.z = p.z; c.h += wrapPi(kmFront(h) - c.h) * Math.min(1, 5 * dt); }
-  else if (c.st !== "ride" && c.st !== "party" && he.mode === "stand" && T.view) { const p = T.hopped ? T.box : T, a = Math.atan2(c.x - he.x, c.z - he.z), v = Math.atan2(T.view[0], T.view[2]); c.h += wrapPi(a + clamp(wrapPi(v - a), -0.9, 0.9) - c.h) * Math.min(1, 4 * dt); }   // (half to Kite, half to the picture)
+  else if (c.st !== "ride" && c.st !== "party" && he.mode === "stand" && T.view) { const p = T.hopped ? T.box : T, a = Math.atan2(c.x - he.x, c.z - he.z), v = Math.atan2(T.view[0], T.view[1]); c.h += wrapPi(a + clamp(wrapPi(v - a), -0.9, 0.9) - c.h) * Math.min(1, 4 * dt); }   // (half to Kite, half to the picture)
   else if (c.st === "party") {   // the last scene, in the middle of it
     const p = kcBig(h), e = m.parts.end; if (e === "wool") { const a = -(S.mobT || 0) * KC.roll + 0.55, q = kmAt(h, KM.bigAt + Math.cos(a) * KC.rollR, KM.bigOut + Math.sin(a) * KC.rollR); c.x = q.x; c.z = q.z; c.y = p.y + Math.abs(Math.sin(t * 11)) * 0.9; c.h = Math.atan2(-h.fz * Math.sin(a) + h.fx * Math.cos(a), h.fx * Math.sin(a) + h.fz * Math.cos(a)); }
     else { c.x = p.x; c.z = p.z; c.y = p.y + (e === "nap" ? 2.0 : 1.55); c.h = kmFront(h); }
@@ -222,7 +222,7 @@ function kcShot(m) {
   if (r.home) return kmHomeShot(h, KM.near[0], KM.near[1], 5.6, KM.look.near);
   const P = r.perch(m), her = T.hopped ? T.box.seat : T.seat, foot = P.y - HE.height / 2, top = her.y + 2.9 * kc.c.o.k, pts = [[P.x, foot, P.z], [P.x, foot + 4, P.z], [her.x, foot, her.z], [her.x, top, her.z], [P.x * 2 - her.x * 1 - (P.x - her.x) * 0.7, foot, P.z * 2 - her.z - (P.z - her.z) * 0.7]].map(q => new THREE.Vector3(...q));
   const a = Math.atan2(her.x - P.x, her.z - P.z), ways = KC.ways.flatMap(w => KC.down.map(d => [Math.sin(a + w), -d, Math.cos(a + w)]));
-  const S = kmView(pts, ways, [{ x: P.x, y: P.y + 0.4, z: P.z }, { x: her.x, y: her.y + 1.4 * kc.c.o.k, z: her.z }], foot); T.view = [-S.fwd.x, 0, -S.fwd.z]; return S;
+  const S = kmView(pts, ways, [{ x: P.x, y: P.y + 0.4, z: P.z }, { x: her.x, y: her.y + 1.4 * kc.c.o.k, z: her.z }], foot); T.view = [S.fwd.x, S.fwd.z]; return S;
 }
 const KC_DEF = kmDef({
   key: "cat", rows: KC_ROWS, parts: KC_PARTS, frame: kcFrame, late: kcLate, shot: kcShot,

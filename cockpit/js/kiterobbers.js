@@ -626,11 +626,11 @@ function krString(a, b, u, w) {
   L.position.copy(a).addScaledVector(b, d / 2); L.quaternion.setFromUnitVectors(krUp, b); L.scale.set(w, d, w);
 }
 // the big yellow arrow at the ring `t`, or put away
-function krArrow(t) {
+function krArrow(t, under) {
   const A = kr.arrow, show = !!t && !state.exploding && !menuOpen(); A.visible = show; if (!show) return;
   const o = KR.arrow, bob = Math.sin(state.gameT * 6) * o.bob;
   if (t.off2 > RSQ.lead.off || t.push > KR.touch * 0.4) { const c = o.edge + bob; rsqOut(clamp(t.x + t.ux * c * 0.3, o.px * 1.3, innerWidth - o.px * 1.3), clamp(t.y + t.uy * c * 0.3, o.px * 1.3, innerHeight - o.px * 1.3), RSQ.lead.at, A.position); A.quaternion.copy(camera.quaternion); A.rotateZ(Math.atan2(-t.uy, t.ux)); }
-  else { const y = t.y - KR.touch - o.px + bob, R = rsqRect(), below = y - o.px < R.y0; rsqOut(t.x, below ? t.y + KR.touch + o.px - bob : y, RSQ.lead.at, A.position); A.quaternion.copy(camera.quaternion); A.rotateZ(below ? Math.PI / 2 : -Math.PI / 2); }
+  else { const y = t.y - KR.touch - o.px + bob, R = rsqRect(), below = under ? t.y + KR.touch + o.px * 2 < R.y1 : y - o.px < R.y0; rsqOut(t.x, below ? t.y + KR.touch + o.px - bob : y, RSQ.lead.at, A.position); A.quaternion.copy(camera.quaternion); A.rotateZ(below ? Math.PI / 2 : -Math.PI / 2); }
   A.scale.setScalar(o.px / rsqPxM(RSQ.lead.at));
   if (rsqLd.arrow) rsqLd.arrow.visible = false;   // (one arrow: this one)
 }

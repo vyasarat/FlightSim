@@ -3232,7 +3232,7 @@ const TUNE = {
       // the middles of the avenues it drifts along: [x, z, x, z]; the crossings it goes round: [x, z]
       ways: { zigzag: [[-292, 4060, -292, 4330], [-508, 4060, -508, 4330]], bob: [[-400, 4060, -400, 4330], [-616, 4060, -616, 4330]], round: [[-292, 4163], [-400, 4163], [-508, 4295]] },
       start: 180, high: 50, low: 30, tire: 24, v: [7, 1.8], zig: [3.5, 0.09], bob: [6, 0.12], round: [3.2, 12, 9],   // m off it starts, about; m over the street at first and at last, over s; m/s then; its wobble: m, and per m of way; the crossing's: across, along, slower by
-      rope: 5, k: 1, see: 100, seeT: 0.5, least: 1.2, reach: [24, 55], haul: 1.1,              // its string (m); found nearer than this, in sight so long (s); his line's reach (m) at first and once it is tired; s up to it
+      rope: 5, k: 1.3, see: 100, seeT: 0.5, least: 1.2, reach: [24, 55], haul: 1.1,              // its string (m); found nearer than this, in sight so long (s); his line's reach (m) at first and once it is tired; s up to it
       duckK: 1.9, duckRide: 0.72, zoom: { at: 0.75, t: 2.6, far: 34, turns: 2.5, r: [4, 14, 5] }, lift: { h: 46, t: [2.6, 3.3], end: 0.35 },
       tow: { at: [1.8, 4.3, 3.2], lag: 0.07, k: 0.4, t: 0.9 },                       // towed: m to his right, up, ahead; how it hangs back with his speed; its size
       tiedK: 0.42, bigK: 0.8, ropeHome: 0.5, puff: 0.75, pumpAt: [-0.6, 1.6], top: 11.5, wide: [-10, 8.8],

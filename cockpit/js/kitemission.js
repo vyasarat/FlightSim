@@ -82,14 +82,15 @@ const kmDress = {
   seller: () => { const K = TUNE.palette; return [rp("C", K.red, [0, 2.5, 0], [0.72, 0.08, 0.72]), rp("C", K.white, [0, 2.72, 0], [0.46, 0.5, 0.46]), rp("C", K.red, [0, 2.6, 0], [0.48, 0.14, 0.48]), rp("S", K.ink, [-0.13, 1.93, -0.42], [0.16, 0.07, 0.06], [0, 0, 0.25]), rp("S", K.ink, [0.13, 1.93, -0.42], [0.16, 0.07, 0.06], [0, 0, -0.25]), rp("B", K.red, [0, 1.0, -0.36], [0.62, 0.8, 0.1])]; },   // a straw hat, a fine moustache, a red apron
   baker: () => { const K = TUNE.palette; return [rp("C", K.white, [0, 2.65, 0], [0.4, 0.5, 0.4]), ...[0, 1, 2, 3, 4].map(i => rp("S", K.white, [Math.cos(i * 1.26) * 0.3, 2.98, Math.sin(i * 1.26) * 0.3], 0.31)), rp("B", K.white, [0, 0.95, -0.38], [0.7, 1.0, 0.08]), rp("S", RPC.brown, [-0.12, 1.92, -0.42], [0.15, 0.07, 0.06]), rp("S", RPC.brown, [0.12, 1.92, -0.42], [0.15, 0.07, 0.06])]; },   // a tall white hat and an apron
 };
-const kmWho = { baker: ["white", "steel", 0, "white", 1.6], girl: ["warning", "white", 1, null, 1.25], granny: [null, null, 2, "steel", 1.45], poppy: ["red", "white", 4, null, 1.3], drum: ["red", "white", 3, "red", 1.65], seller: ["cyan", "blue", 5, "ink", 1.6] };
+// top, bottom, skin, hair, size; turned (from the front: his drum is not before his face)
+const kmWho = { baker: ["white", "steel", 0, "white", 1.6], girl: ["warning", "white", 1, null, 1.25], granny: [null, null, 2, "steel", 1.45], poppy: ["red", "white", 4, null, 1.3], drum: ["red", "white", 3, "red", 1.65, -1.05], seller: ["cyan", "blue", 5, "ink", 1.6] };
 for (const k in kmWho) kmLater(() => {
   const [a, b, s, h, z] = kmWho[k], K = TUNE.palette, c = (n) => n ? K[n] : RPC.purple, g = rsqPerson(c(a), c(b), KR.col.skins[s], h ? K[h] : RPC.brown, kmDress[k]()); g.userData.k = g.scale.x * z; km.folk[k] = kmPut(g);
 });
 // shown this frame: `up` 0..1 its arms, `glad` it jumps
 function kmStand(who, h, side, out, turn, up, glad) {
   const g = km.folk[who], p = kmAt(h, side, out), t = state.gameT, j = glad ? Math.abs(Math.sin(t * 5.5)) * KM.jump : 0;
-  g.visible = true; g.position.set(p.x, p.y + j, p.z); g.rotation.set(0, kmFront(h) + turn, 0); g.scale.setScalar(g.userData.k); rsqArms(g, up, up > 0.5 ? 1 : 0, t); return g;
+  g.visible = true; g.position.set(p.x, p.y + j, p.z); g.rotation.set(0, kmFront(h) + (kmWho[who][5] || turn), 0); g.scale.setScalar(g.userData.k); rsqArms(g, up, up > 0.5 ? 1 : 0, t); return g;
 }
 // the people of the street behind, jumping by turns
 function kmCrowdAt(h, joy) {
@@ -139,12 +140,12 @@ function kmTapRow(o) {
     onDone(m) { m.s.go = false; m.s.beat = 0; o.onDone(m); },
   }));
 }
-// THE BIG ENDING: the picture stays till a finger after payHold s; o.show: [[s, [what, ...]], ...], o.say(m, what)
+// THE BIG ENDING: the picture stays till a finger after payHold s (o.busy(m): not while Kite is up on something that goes away); then Kite is his again; o.show: [[s, [what, ...]], ...], o.say(m, what)
 function kmEndRow(o) {
   return kmTapRow(Object.assign({ pay: KM.endT }, o, { enter(m) { m.shotN = 1; if (o.enter) o.enter(m); }, onDone(m) { m.payShot = true; o.onDone(m); },
-    payFrame(m) { const t = m.k.payT, S = m.s; if (t >= RSQ.payHold && state.touching && !m.on) { m.payShot = false; S.free = true; } kmBeats(m, o.show, o.say); } }));
+    payFrame(m) { const t = m.k.payT, S = m.s; if (!S.free && t >= RSQ.payHold && state.touching && (!o.busy || !o.busy(m))) { rsqStationOff(m); m.payShot = false; S.free = true; } kmBeats(m, o.show, o.say); } }));
 }
-function kmBeats(m, list, say) { const t = m.k.payT, S = m.s; for (const b of list) if (S.beat < b[0] && t >= b[0]) { S.beat = b[0]; for (const w of b[1]) { if (w === "cheer") cheer(); else if (w === "fanfare") fanfare(); else if (w === "whoop") voHeroWhoop(); else if (w === "party") km.party = KM.partyT; else if (w === "flip") kmHop(he.perch, KM.hop[0], true); else say(m, w); } } }
+function kmBeats(m, list, say) { const t = m.k.payT, S = m.s; for (const b of list) if (S.beat < b[0] && t >= b[0]) { S.beat = b[0]; for (const w of b[1]) { if (w === "cheer") cheer(); else if (w === "fanfare") fanfare(); else if (w === "whoop") voHeroWhoop(); else if (w === "party") km.party = KM.partyT; else if (w === "flip") !S.free && kmHop(he.perch, KM.hop[0], true); else say(m, w); } } }
 function kmRows(rows, parts) { return rows.filter(r => !r.only || parts[r.only[0]] === r.only[1]); }
 // Kite hops, on the spot or on to another: `up` m/s, and over backwards if he likes
 function kmHop(p, up, flip) {
@@ -160,11 +161,12 @@ function kmFrame(m, dt) {
   const bk = live && !m.on && (r.back || krChase() > 0.3) ? 1 : 0; kr.back = clamp(kr.back + (bk ? dt : -dt) / KR.backT, 0, 1);
   if (km.party > 0) { km.party -= dt; for (let i = 0; i < 3; i++) { const p = kmAt(h, KM.wide[0] + kmRnd() * (KM.wide[1] - KM.wide[0]), -4 + kmRnd() * 7), q = krThrow(kr.bits, p.x, p.y + 14 + kmRnd() * 6, p.z, 4, 4, p.y + 0.1, 5); q.vy -= 3; } }
   krBitsFrame(dt); kmHeartsFrame(dt);
-  const lit = live && r.home && k.phase === "do"; km.beam.visible = !!lit; if (lit) { const p = kmAt(h, KM.ownerAt, 0); km.beam.position.set(p.x, p.y + KM.beam.up / 2, p.z); }
+  const lit = live && r.home && r.go && k.phase === "do"; if (kr.st.beam) kr.st.beam.visible = false;   // (one light in the sky: his; the police station's own is back after)
+  km.beam.visible = !!lit; if (lit) { const p = kmAt(h, KM.ownerAt, 0); km.beam.position.set(p.x, p.y + KM.beam.up / 2, p.z); }
   if (!live) kr.arrow.visible = kr.line.visible = false;
 }
-// (after the frame's camera is set) the big yellow arrow while he looks for something
-function kmLate(m) { const r = krRow(m); krArrow(r.go && m.k.phase === "do" ? krRing(m) : null); }
+// (after the frame's camera is set) the big yellow arrow while he looks for something (`under`: from below, it is what hangs over the ring that he looks for)
+function kmLate(m, under) { const r = krRow(m); krArrow(r.go && m.k.phase === "do" ? krRing(m) : null, under); }
 const kmPop = () => { synthBlip("sine", 300, 1500, 0.09, 0.2, 0); chime(); };
 
 // ---- a DEF: what the two do alike ----------------------------------------------------------------------------------------------------------
