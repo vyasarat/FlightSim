@@ -10,7 +10,7 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
-## v290 (2026-12-24): Captain Kite, a cat on a roof, and a runaway balloon
+## v293 (2026-12-25): Captain Kite, a cat on a roof, and a runaway balloon
 
 In his game: **Captain Kite has two new missions: he fetches a shy cat down from a roof, and he catches a runaway balloon with his yellow
 line.** They come by themselves or with the radio button, in turn with the robbers. The cat is Pumpkin (the baker's), Socks (a kitten, Rosie's) or
@@ -22,6 +22,18 @@ slower the longer it takes, so pointing always catches it; it may go pffft and z
 He tows it home, ties it, pumps it up, and it ends with a hundred balloons, a parade or everybody bouncing on it. Six or seven steps, one
 touch each. Nobody is frightened and nothing can fall, pop or get away. No way out leaves anything behind.
 `js/kitemission.js` is what the two share (`js/kitecat.js`, `js/kiteballoon.js`); the pointing, the ring and the line are the robbers' own, asked by whichever mission is on.
+
+## v292 (2026-12-25): every Starship launch is the catch, and the radio button is always there
+
+In his game: **he taps the Starship, holds the fire button straight away, and it is the catch mission, every single time; and after
+any mission the radio button is there at once, so he can play one after another without ever flying off to look for one.** Both are
+what the parent found on the iPad the evening before: launching at once came before the radio's call and was an ordinary flight (so
+was every launch after a mission); and the helicopter's mission ends landed, where the button was put away. Now nothing is waited for
+on the pad, leaving is as before, and the ejector seat brings him back to a whole rocket. The voice says what a mission is even when he taps at once. Tapped on the ground, the helicopter takes off by itself. The monster truck had none where it
+starts, inside its arena, and none from most places a mission ends: it is now led round the arena, never over the motorway, and has two
+more places for the bus, one on each side of the road; the one it has just helped goes in a puff at the tap. By the car wash both
+buttons are there. (v290 and v291 are missions still being built.) `scripts/mission_row_checks.js` plays all five the way he does:
+the card, no waiting, three in a row by the radio button alone.
 
 ## v289 (2026-12-24): he flies on round the world, and the same arms catch the ship (the double catch, second half)
 

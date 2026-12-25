@@ -1,5 +1,5 @@
 "use strict";
-// CAPTAIN KITE'S CAT ON THE ROOF AND HIS RUNAWAY BALLOON (v290, kitemission.js + kitecat.js + kiteballoon.js), played by a real finger on the iPad both ways.
+// CAPTAIN KITE'S CAT ON THE ROOF AND HIS RUNAWAY BALLOON (v293, kitemission.js + kitecat.js + kiteballoon.js), played by a real finger on the iPad both ways.
 //   KM2  each mission whole with the finger just held on the ring, in sets that use every part once: its steps in order, brisk, no bang, nothing solid,
 //        nothing left; the ring always on the glass and clear of the buttons, the yellow arrow while he looks for something, and on the spot the thing
 //        he must tap in the picture with no wall before it; Kite in it; no way to a place through a wall; zero text

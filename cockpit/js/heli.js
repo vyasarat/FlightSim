@@ -139,6 +139,17 @@ function heliMoveGesture(nx, ny) {
   heliGesture.nx = nx; heliGesture.ny = ny; heliAim(nx, ny);
 }
 function heliEndGesture() { heliGesture.active = false; }
+// off the ground, to its hover: his finger's (above), or the radio button's, tapped where it stands (rescuekit.js, v292)
+function heliLiftOff(rest) {
+  const H = TUNE.heli;
+  state.phase = "AIRBORNE";
+  heli.altitude = Math.max(heli.altitude, rest + H.hoverAgl);
+  heli.vy = Math.max(heli.vy, H.liftKick);
+  state.liftoffTimer = 0;
+  state.maxAglSinceLiftoff = 1e9;
+  flags.liftoff++;
+  flags.heliLiftoffs = (flags.heliLiftoffs || 0) + 1;
+}
 function heliHover() {
   heli.target = null; heli.sky = false; heli.facing = null; heli.followPad = false;
   heli.altitude = state.y; heli.vy = 0;
@@ -356,15 +367,8 @@ function updateHelicopter(dt) {
     heli.speed = 0; heli.vx = heli.vz = 0; state.speed = 0;
     heli.turn *= 1 - Math.min(1, 4 * dt);
     setRolling(0);
-    if ((heli.target || heli.vertical > 0) && !menuOpen()) {
-      state.phase = "AIRBORNE";
-      heli.altitude = Math.max(heli.altitude, rest + H.hoverAgl);
-      heli.vy = Math.max(heli.vy, H.liftKick);
-      state.liftoffTimer = 0;
-      state.maxAglSinceLiftoff = 1e9;
-      flags.liftoff++;
-      flags.heliLiftoffs = (flags.heliLiftoffs || 0) + 1;
-    } else if (heli.vy < 0) {
+    if ((heli.target || heli.vertical > 0) && !menuOpen()) heliLiftOff(rest);
+    else if (heli.vy < 0) {
       heli.vy = 0;
     }
   } else {

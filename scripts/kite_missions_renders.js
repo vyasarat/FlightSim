@@ -1,12 +1,12 @@
 "use strict";
-// Captain Kite's cat on the roof and his runaway balloon (v290) as he sees them, at both iPad shapes, played by a real finger.
+// Captain Kite's cat on the roof and his runaway balloon (v293) as he sees them, at both iPad shapes, played by a real finger.
 //   node scripts/kite_missions_renders.js [outDir] [--key=cat|balloon] [--set=0|1|2] [--only=<substring of a shot's name>] [--vp=1024x768]
 const path = require("path"), fs = require("fs");
 const { launch, openGame, serve } = require("./art_rig.js"), { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js"), { kiteMissionsInstall } = require("./kite_missions_play.js");
 require("./testlock.js").acquire("kite_missions_renders");
 const arg = (n, d) => (process.argv.find(a => a.startsWith(`--${n}=`)) || `--${n}=${d}`).slice(n.length + 3);
-const out = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : path.join(__dirname, "..", "evidence", "v290"), only = arg("only", ""), keys = arg("key", "cat,balloon").split(","), sets = arg("set", "0,1,2").split(",").map(Number), vps = arg("vp", "1024x768,820x1180").split(",").map(v => v.split("x").map(Number));
+const out = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : path.join(__dirname, "..", "evidence", "v293"), only = arg("only", ""), keys = arg("key", "cat,balloon").split(","), sets = arg("set", "0,1,2").split(",").map(Number), vps = arg("vp", "1024x768,820x1180").split(",").map(v => v.split("x").map(Number));
 // each: the row and phase it is taken in, and s after that began
 const SHOTS = {
   cat: [["01-call", "find", "call", 2.2], ["02-find", "find", "do", 2.5], ["03-find-near", "find", "near", 75], ["04-surprise", "wake|birds|hello", "on", 0.6], ["05-surprise-pay", "wake|birds|hello", "pay", 1.0], ["06-after", "after", "do", 0.8], ["07-climb", "climb", "on", 0.6], ["08-climb-pay", "climb", "pay", 1.3],

@@ -1,6 +1,6 @@
 "use strict";
 // ---------------------------------------------------------------------------
-// WORKING RULES -- CAPTAIN KITE AND THE RUNAWAY BALLOON (v290; the parent, 2026-12-24: "a runaway balloon"). A DEF of the rescue kit made with
+// WORKING RULES -- CAPTAIN KITE AND THE RUNAWAY BALLOON (v293; the parent, 2026-12-24: "a runaway balloon"). A DEF of the rescue kit made with
 // kitemission.js (read its rules first: the rows, the places, every way out). This file owns the balloons -- a giant snail, a giant octopus, a
 // bunch of a child's balloons; all of them ours --, the sleepy duck, the pump and the three endings.
 //

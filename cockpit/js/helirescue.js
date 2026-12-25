@@ -354,7 +354,8 @@ rsqRegister({
       can[s.where] = { s, d };
     }
     if (where === "near") { let b = null; for (const q in can) if (!b || can[q].d < b.d) b = can[q]; return b && b.s; }
-    const w = deckPeek("climber.where", HR_WHERE, q => !!can[q]); return w ? can[w].s : null;
+    const w = deckPeek("climber.where", HR_WHERE, q => !!can[q]); if (w || !force || where) return w ? can[w].s : null;
+    let b = null, bd = HRQ.callFar; for (const s of hr.sites) { const d = Math.hypot(s.x - state.x, s.z - state.z); if (d >= HRQ.call[0] && d < bd) { bd = d; b = s; } } return b;   // (v292) the radio button, far from all of them: the nearest
   },
   begin(m) { for (const g of Object.values(hr.who)) g.visible = false; hr.cl = hr.who[m.parts.who]; m.s = { balls: 0, gullT: undefined, doorOn: false, door: 0, line: 0, off: HRQ.off, snap: false, clip: false, lift: 0, inOn: false, in: 0, vis: 0, waveT: 0, beat: -1, bow: 0 }; },
   bang(m) { const S = m.s; if (S.lift >= 1 || S.inOn) { S.lift = 1; S.inOn = true; S.in = 1; } else S.lift = 0; hr.goP = hr.tgt = hr.climb = null; },

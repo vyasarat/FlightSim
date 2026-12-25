@@ -1,6 +1,6 @@
 "use strict";
 // ---------------------------------------------------------------------------
-// WORKING RULES -- CAPTAIN KITE AND THE CAT ON THE ROOF (v290; the parent, 2026-12-24: "Captain Kite: a cat on a roof"). A DEF of the rescue
+// WORKING RULES -- CAPTAIN KITE AND THE CAT ON THE ROOF (v293; the parent, 2026-12-24: "Captain Kite: a cat on a roof"). A DEF of the rescue
 // kit made with kitemission.js (read its rules first: the rows, the places, every way out). This file owns the three cats, what they sit
 // on, the pigeons, the cardboard box and the three endings.
 //

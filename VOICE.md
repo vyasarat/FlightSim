@@ -739,7 +739,7 @@ Record: `python3 scripts/voice_record.py --acts robbers`, then `node scripts/voi
 - celebrate_trumpet: "Hooray for Captain Kite! The golden trumpet is home, and the whole city wants to dance!"
 - celebrate_teddy: "Hooray for Captain Kite! The teddy bear is home, and it's hugs for everybody!"
 
-## Captain Kite's cat on the roof, and the runaway balloon (v290; the parent, 2026-12-24)
+## Captain Kite's cat on the roof, and the runaway balloon (v293; the parent, 2026-12-24)
 
 Brian again, two missions of parts like the robbers: a line with a second part to its name goes with that part, and each surprise has a step of
 its own, so one mission says about eight of these. The cats are PUMPKIN (round and ginger, the baker's), SOCKS (a little black kitten with

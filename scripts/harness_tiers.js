@@ -69,7 +69,7 @@ const FAST_SPLIT = {
 // start first; a module not here is costed by harness_shards.js COST (its FULL-tier minutes), then its DEFAULT. (v242's
 // run took 25.3 min because the rescue and the telescope, not in COST, were costed 1.0 and started last.)
 const FAST_COST = {
-  double_catch_checks: 5, heli_rescue_checks: 5.5, truck_rescue_checks: 6, boat_rescue_checks: 6,
+  double_catch_checks: 5, mission_row_checks: 2.5, heli_rescue_checks: 5.5, truck_rescue_checks: 6, boat_rescue_checks: 6,
   dusk_checks: 12.0, perf_game_checks: 6.0, bench_checks: 6.6, lookcity_checks: 4.9, look_checks: 4.3, lookmat_checks: 4.2, picker_checks: 4.0,   // (v265: dusk 11.9 and the three look modules measured alone; under the six workers each took 2.3 times that -- the tier was 41.7 min wall for 46 modules, see QUEUE.md)
   shuttle_rescue_checks: 9.4, shuttle_ride_checks: 8.0, shuttle_mission_checks: 7.0, titan_checks: 8.6, shuttle_home_checks: 6.3, event_pool_checks: 5.0,
   frame_budget_checks: 5.5, race_track_checks: 5.5, shuttle_dock_checks: 5.0, race_checks: 4.7, shuttle_tele_checks: 4.5, shuttle_round2_checks: 4.2,

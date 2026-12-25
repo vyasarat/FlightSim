@@ -3120,7 +3120,7 @@ const TUNE = {
       mate: { k: { goat: 1.15, gull: 1.35, gust: 1.0 }, line: 1.45, inT: 1.4, goat: [1.9, -0.3, -2.5, 0.6], gust: [0.75, 1.5], sway: 0.7 },
       balls: { k: 1, up: 1.6, top: 70 }, dogs: [8.5, 3.2, 1.05],   // the balloons' rise; the dogs: m out from the pad's middle, their ring, their size
       peak: { r: 170, h: 112, flat: 9, pow: 1.3, ridge: 0.16, skirt: 16, rings: 11, seg: 40, snow: 0.55 },
-      draw: 2300, toys: 380, call: [300, 1500], ahead: 28, aheadT: 10,   // m it is drawn from; m a call may come from; degrees off his nose, for so many s
+      draw: 2300, toys: 380, call: [300, 1500], callFar: 4000, ahead: 28, aheadT: 10,   // m it is drawn from; m a call may come from; degrees off his nose, for so many s
       over: 12.5, stop: 95, winch: [2.35, 0.75, -0.2], stow: 1.0, grab: 3.1, off: -3.6, snap: 0.55,   // m: the hover over the ledge; the last hoop short of it; the winch's end on the body; the hook
       touch: 58, touchBig: 74, pull: 2.6, assist: 5, reel: 1.2, inT: 1.0, camDown: 0.16,
       pay: { fly: 0.3, hover: 0.9, door: 1.5, lower: 1.3, hook: 1.5, clip: 2.2, up: 1.3, aboard: 2.6, home: 0.3, land: 10 },
@@ -3131,13 +3131,14 @@ const TUNE = {
     },
     // (v278) the monster truck's (js/truckrescue.js): a bus out of the mud. A place is laid out in `a` m along the pull, `b` m to its right
     truck: {
-      sites: [{ x: 580, z: 580, h: 315, where: "field" }, { x: -180, z: 580, h: 60, where: "farm" }, { x: 0, z: 1000, h: 0, where: "pond" }],
-      party: 60,                              // (v288) m from the bus he has just helped: nearer than this the radio button waits
+      sites: [{ x: 580, z: 580, h: 315, where: "field" }, { x: -180, z: 580, h: 60, where: "farm" }, { x: 0, z: 1000, h: 0, where: "pond" },
+        { x: -450, z: 700, h: 240, where: "field" }, { x: 950, z: 600, h: 120, where: "farm" }],   // (v292) one more on each side of the motorway, surveyed the same way (2026-12-24): from the end of any of them there is another to go to
       stay: 330,                              // (v286) m within which the bus he can see stays the one it is
       // the parts, in a place's own (a, b): what went wrong [a, b, size, turn]; the pig [a, b, size], the guests on the roof [m up, m back, size]; s they take to come; the party's table [a from the stop, b, size]
       parts: { cow: [14, -10, 1.45, -2.2], ducks: [9, -9, 1.5, -1.4], tree: [12, -13, 1.25, 1.35], pig: [-13, 2.6, 1.6], frog: [6.2, 5.2, 1.35], goose: [6.2, 5.4, 1.35], comeT: 0.9, table: [33, 43.5, 1.25], sheepK: 1.5 },
       pond: [8, -26, 22, 11],
       kit: { hoop: { got: 15, touch: 72 }, glide: { far: 60 }, away: 300, joinD: 60, offR: 16, hold: 7 },   // the rescue kit's numbers, for a truck
+      callFar: 1250, stayTap: 110,            // (v292) the radio button's: from how far off, and no nearer than this but for the bus before him
       call: 720, armR: 130, ahead: 40, aheadT: 8, tryT: 1.5, arena: 45, draw: 1500, gone: 230, look: 14,   // m a call may come from; near the bus it comes at once; degrees off his nose, for so many s; m round the arena no call comes
       bare: [-60, 400, -40, 75],              // the ground kept clear of trees and houses: a from, to, b from, to
       goV: 29, coastV: 17, coastT: 3.5, towV: 18, towCoast: 12, slowV: 9, steer: 2.4, near: 5, stall: 3,   // m/s sent to a hoop, drifting on to the next, towing; its steering; stuck this many s it stops trying
@@ -3201,7 +3202,7 @@ const TUNE = {
       show: [[1.25, ["home", "party", "whoop"]], [1.5, ["cheer"]], [2.6, ["fanfare"]], [4.6, ["ducks"]], [6.4, ["sulk", "whoop"]], [7.4, ["cheer"]]],
       cam: { fwd: [-1, -0.17, 0.05], w: 10.5, y: [4, 6.5], fwdEnd: [-1, -0.2, 0.1], end: [[46, 0, -15], [44, 0, 21], [44, 22, 17], [48, 0, -8]] },   // the shots: his station, its half width and how far down and up; the square
     },
-    // (v290) what his other two missions share (js/kitemission.js). At home, in m from its middle as the picture has it (to the right, nearer): whoever is waiting,
+    // (v293) what his other two missions share (js/kitemission.js). At home, in m from its middle as the picture has it (to the right, nearer): whoever is waiting,
     // Kite, the big thing of the end, the crowd; the two pictures' half widths. homes: [x, z, its front's way], surveyed with room for all of it and for the camera (scripts/kite_missions_survey.js)
     kiteMore: {
       homes: { elm: [-272, 4052, 1, 0], lawn: [-384, 4052, 1, 0], corner: [-416, 4116, -1, 0], park: [-532, 4052, -1, 0], clock: [-384, 4116, 1, 0], maple: [-312, 4208, -1, 0], river: [-204, 3924, -1, 0], east: [-168, 4048, 1, 0], mill: [-384, 3984, 1, 0], south: [-312, 4248, -1, 0], lane: [-276, 3984, 1, 0], dock: [-384, 4312, 1, 0], top: [-524, 3816, -1, 0], west: [-528, 3944, 1, 0] },   // [x, z, and the way its front looks, across the island: up it, the whole city is drawn]: pavement all round, and before the picture (scripts/kite_missions_survey.js homes)
@@ -3210,7 +3211,7 @@ const TUNE = {
       beam: { r: 2.2, up: 150, op: 0.35 },                                 // the light over whoever is waiting
       look: { turn: [0, 0.3, -0.3, 0.6, -0.6], near: [0.1, 0.22, 0.4], end: [0.16, 0.3, 0.45] },   // the ways a picture of a home is tried: turned (rad), and how steeply down
     },
-    // (v290) the cat on the roof (js/kitecat.js)
+    // (v293) the cat on the roof (js/kitecat.js)
     cat: {
       // [what she sits on: x, roof y, z; Kite beside it: x, z; the box on the next roof: x, y, z; Kite beside that: x, z], surveyed (scripts/kite_missions_survey.js)
       spots: {
@@ -3227,7 +3228,7 @@ const TUNE = {
       pay: { wake: 2.0, birds: 2.6, hello: 2.3, climb: 1.9, give: 2.4 },
       show: [[0.2, ["big", "whoop"]], [1.0, ["party", "cheer"]], [2.2, ["mew", "flip"]], [3.6, ["purr", "fanfare"]], [5.6, ["cheer", "mew"]], [7.4, ["purr"]], [8.8, ["purr"]]],
     },
-    // (v290) the runaway balloon (js/kiteballoon.js)
+    // (v293) the runaway balloon (js/kiteballoon.js)
     balloon: {
       // the middles of the avenues it drifts along: [x, z, x, z]; the crossings it goes round: [x, z]
       ways: { zigzag: [[-292, 4060, -292, 4330], [-508, 4060, -508, 4330]], bob: [[-400, 4060, -400, 4330], [-616, 4060, -616, 4330]], round: [[-292, 4163], [-400, 4163], [-508, 4295]] },
@@ -3581,7 +3582,7 @@ const TUNE = {
 
   // (v285) THE DOUBLE CATCH (js/doublecatch.js): the Starship's long mission
   doubleCatch: {
-    first: 0.8, again: 80, callT: 40,        // s on the pad before it calls; after one nobody answered; how long a call waits for him
+    first: 0.8, lights: 40,                   // s on the pad before the voice tells him (at once if he is already launching: v292); how long the tower's lights run
     starts: [5.6, -6, 4.8, -5.2],              // m to the side the booster comes down, one after another
     drift: { amp: 0.9, rate: 0.9 }, tol: 2.2, hold: 0.45, hoverSay: 7,   // its drifting (m, rad/s); lined up within m, for s; s off the arms before the voice says it waits
     big: 2, foot: 9.9, nose: 8,                      // how much bigger the booster is drawn from its fall on (beside the tower a real one is nearly half its height); m (before its size) from its top to its engines; to the ship's nose
@@ -3600,7 +3601,7 @@ const TUNE = {
       hang: 5.15, hp: 4.4, mid: 3.6, rest: 2,   // of its model, m: from where the arms take it to its engines; that place, and its middle, from its origin; how far over the arms it rests
       high: 14000, edge: [1130, 860], assist: 3,   // m up: in space; from the black into the blue as the glow ends; s the help takes over a drag
       lit: 0x5a626c, flame: 5.5, satR: 50, satS: 1.25, sats: [[-11, 6, 1], [-1, 8.5, 2], [11, 3.5, 0]], board: [8.5, 9.5, 0],   // [along, up, across] m
-      globe: { r: 900, gap: 62, spin: 0.02, small: 14, way: 20, ship: 0.34, lean: 0.62, rate: 0.42 },   // the Earth under him, and whole; the ship's way round it (m, rad, share of the way a second)
+      globe: { r: 900, gap: 62, spin: 0.02, small: 14, way: 20, ship: 0.42, lean: 1.02, rate: 0.42 },   // the Earth under him, and whole; the ship's way round it (m, rad, share of the way a second): leaning so far that he goes over the top of it, never behind it
       dive: -58, flat: 6, rock: 13,             // degrees: nose down as it comes, flat on its belly, how much it rocks
       point: { from: [30, 70], to: [21, 66], over: [9, 70], t: 1.5 }, flip: { y0: 380, y1: 230, v: 30, slow: 10, t: 1.7, over: 9 }, down: 1.8,
       mist: { color: 0xc6ced8, fog: [40, 460] },
@@ -3609,7 +3610,7 @@ const TUNE = {
     cam: { t: 1.1, pad: 14 },                // s easing to a shot; px kept round what it holds
     shots: {
       orbit: { at: "v", fwd: [0.12, -0.16, 1], box: [-15, 14, -7, 13, -3, 3] }, bay: { at: "v", fwd: [0.08, -0.3, 1], box: [-9, 9, -4, 9, -3, 3] }, selfie: { at: "v", fwd: [-1, -0.42, 0.55], box: [-12, 12, -6, 7, -6, 6] },
-      globe: { at: "globe", fwd: [0, -0.12, 1], box: [-21, 21, -19, 16, -6, 6] }, dive: { at: "v", fwd: [0.1, 0.12, 1], box: [-13, 13, -11, 9, -4, 4] }, entry: { at: "v", fwd: [0.1, 0.36, 1], box: [-13, 13, -10, 9, -4, 4] },
+      globe: { at: "globe", fwd: [0, -0.12, 1], box: [-23, 23, -21, 20, -6, 6] }, dive: { at: "v", fwd: [0.1, 0.12, 1], box: [-13, 13, -11, 9, -4, 4] }, entry: { at: "v", fwd: [0.1, 0.36, 1], box: [-13, 13, -10, 9, -4, 4] },
       home: { at: "tower", fwd: [-0.3, 0.46, -1], box: [-9, 41, 26, 82, -3, 3], tall: [-9, 38, 32, 82, -3, 3], tallFwd: [-0.36, 0.6, -1] }, tummy: { at: "v", fwd: [0.2, -0.5, 1], box: [-13, 13, -14, 13, -3, 3] },
       tower2: { at: "tower", fwd: [-0.36, 0.62, -1], box: [-8, 8, 28, 58, -3, 3], tall: [-7.6, 7.6, 28, 58, -3, 3] }, stack: { at: "tower", fwd: [1, -0.1, -0.42], box: [-20, 14, 0, 57, -5, 8] },
       ship: { at: "ship", fwd: [0.12, -0.1, 1], box: [-12, 12, -18, 13, -3, 3] }, joint: { at: "ship", fwd: [0.1, -0.06, 1], box: [-9, 9, -13, 10, -2, 2] },

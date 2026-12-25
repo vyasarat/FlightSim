@@ -110,6 +110,7 @@ function ejectContact() {
 function ejectStart() {
   if (eject.active || menuOpen() || state.exploding || (typeof dadActive === "function" && dadActive())) return false;
   const family=ejectFamily(),cfg=TUNE.eject.families[family];if(!cfg||astroActive())return false;
+  dcReset('eject');   // (v285) the double catch: before anything is read of him (v289: its height is not his, its night not given back to him)
   const snapshot={...state},speed=state.speed;
   const surfaceMode=family==='rover'||family==='drone';
   const model=family==='drone'?mars.drone.g:family==='rover'?rover.mesh:vehicleModel;
@@ -119,8 +120,6 @@ function ejectStart() {
     if(near.d<state.y)body=near.b;
   }
   if(typeof tnStandDown==='function')tnStandDown('eject');   // (v218) the giant robot forgets him while he is rescued
-  dcReset('eject');   // (v285) the double catch
-  snapshot.sky=state.sky;snapshot.nightF=state.nightF;   // (v289) its night is not given back to him afterwards
   if(typeof rsqReset==='function')rsqReset();   // (v275) a rescue under way ends quietly: no flare, ring or climber under his canopy
   releaseAllInputs();twRelease();
   toyWorld.contacts.visible=false;

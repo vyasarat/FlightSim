@@ -1,5 +1,5 @@
 "use strict";
-// The hand that plays Captain Kite's cat and his balloon (v290): the robbers' (kite_robbers_play.js: his start, a finger held on the ring) with
+// The hand that plays Captain Kite's cat and his balloon (v293): the robbers' (kite_robbers_play.js: his start, a finger held on the ring) with
 // their own call and what they may leave behind. Shared by kite_missions_checks.js, _renders.js and _survey.js:
 // page.evaluate(fakeTouchInstall), (heliRescueInstall), (kiteRobbersInstall), then (kiteMissionsInstall).
 function kiteMissionsInstall() {

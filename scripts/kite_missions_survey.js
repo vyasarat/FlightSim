@@ -1,5 +1,5 @@
 "use strict";
-// Finds the places of Captain Kite's cat and balloon (v290) in the city as it is drawn: TUNE.rescue.cat.spots and TUNE.rescue.kiteMore.homes.
+// Finds the places of Captain Kite's cat and balloon (v293) in the city as it is drawn: TUNE.rescue.cat.spots and TUNE.rescue.kiteMore.homes.
 //   node scripts/kite_missions_survey.js [roofs|homes]
 // A roof: room for what she sits on and for Kite beside it, nothing of the roof's own there, a clear picture, ways on to it from the air, and the next
 // roof for her box the same. A home: room on the pavement for the whole ending, both its pictures clear at both iPad shapes, ways down to it.

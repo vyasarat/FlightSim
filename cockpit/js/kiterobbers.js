@@ -30,7 +30,7 @@
 // THE STATION is in the hero's world only: its box goes into HIS height map, never into the solids registry.
 // With no mission on, krAim, krHold, krDt and krBack answer nothing: his plain swinging is untouched.
 //
-// THE OTHER MISSIONS OF HIS (v290: kitecat.js, kiteballoon.js) point, chase and draw with this file's own pieces. What hero.js asks (the
+// THE OTHER MISSIONS OF HIS (v293: kitecat.js, kiteballoon.js) point, chase and draw with this file's own pieces. What hero.js asks (the
 // functions below) goes to whichever mission is on: its DEF's `kite` { goal(m): where he is to go; ring(m): what the ring is on; who(m, out): what
 // the camera looks at; chase(m): how much, 0..1; dive(m): the thing a line takes him in to, or null }. m.s.hold: his finger is not his line's for now.
 // ---------------------------------------------------------------------------

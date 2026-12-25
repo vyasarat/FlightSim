@@ -46,7 +46,7 @@
 //   - the satellite's booster: "Three", "two", "one" (three parts of count.mp3) each cut in under its own digit while
 //     his finger holds the count (he lets go: the count stands down and its voice is cut with it); it fires: the
 //     celebration's first half; the picture arrives: "so proud", then its second half
-// THE ORDER: the opening as the act starts (only within openLate of it), a breath, then step 1's line. Each step's line
+// THE ORDER: the opening as the act starts (only within openLate of it; its file still loading, it is waited for that long), a breath, then step 1's line. Each step's line
 // as its step starts (the kit's "do"), once, after the last line and a breath -- and DROPPED if he has already done the
 // step (stale). A step's HINT if he stalls: hintAt of no progress (the kit's own idle clock), hintGap since the voice
 // last spoke, and only if it ends hintClear before the kit's ghost hand (t3) -- so the hint always comes first.
@@ -176,7 +176,7 @@ const VO_ACTS = {
             home: { by: "loot", cake: "9_cake", trumpet: "9_trumpet", teddy: "9_teddy" } },
     hints: { find1: "1", find2: "5", home: "9" },
     cheers: { find1: ["robbers/cheer1"], wrap1: ["robbers/cheer2"], take1: ["robbers/cheer3"], drop1: ["robbers/cheer4"], find2: ["robbers/cheer5"], wrap2: ["robbers/cheer6"], take2: ["robbers/cheer7"], drop2: ["robbers/cheer8"] } },
-  // (v290) Captain Kite and the cat on the roof (kitecat.js), and the runaway balloon (kiteballoon.js): the same, and each surprise is a row of its own
+  // (v293) Captain Kite and the cat on the roof (kitecat.js), and the runaway balloon (kiteballoon.js): the same, and each surprise is a row of its own
   cat: { dir: "cat", end: "party", kind: "hero", unrecorded: true,
     open: { by: "who", pumpkin: "open_pumpkin", socks: "open_socks", button: "open_button" },
     celebrate: { by: "end", milk: "celebrate_milk", wool: "celebrate_wool", nap: "celebrate_nap" },
@@ -758,7 +758,9 @@ function voFrame(dt) {
       else if (voSay(c, "cheer", s, voCheerFile(c))) { vo.cheered.push(c); vo.lastCheer = c; }
     }
     else if (vo.t >= vo.breathUntil && !k.fin && !m.fin) {
-      if (!vo.openDone) {
+      if (!vo.openDone && k.i === 0 && vo.t - vo.tAct <= VO.openLate && voCanLoad() && !A.unrecorded && !vo.bufs[A.dir + "/" + (A.open ? voPick(A.open, m) : "open")]) {
+        // (v292) he tapped at once and its file is on its way still: the opening says what this is and why, so it is waited for
+      } else if (!vo.openDone) {
         vo.openDone = true;
         if (k.i === 0 && k.phase === "do" && vo.t - vo.tAct <= VO.openLate) { const o = A.open ? voPick(A.open, m) : "open"; voSay(typeof A.open === "string" ? o : "open", "open", -1, A.dir + "/" + o); }
         else voDrop("open", "late");

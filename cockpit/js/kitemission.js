@@ -1,6 +1,6 @@
 "use strict";
 // ---------------------------------------------------------------------------
-// WORKING RULES -- CAPTAIN KITE'S OTHER MISSIONS: WHAT THEY SHARE (v290; the parent, 2026-12-24: "Captain Kite: a cat on a roof, a runaway
+// WORKING RULES -- CAPTAIN KITE'S OTHER MISSIONS: WHAT THEY SHARE (v293; the parent, 2026-12-24: "Captain Kite: a cat on a roof, a runaway
 // balloon"). kitecat.js and kiteballoon.js are two DEFs of the rescue kit (rescuekit.js); kiterobbers.js holds the pointing, the ring, the
 // yellow arrow, the line and the confetti, and all three use them. This file is the rest that both have:
 //

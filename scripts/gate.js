@@ -91,7 +91,7 @@ const MODULES = {
   "boat.js": ["boat_rescue_checks", "boat_checks", "sea_checks", "london_thames_checks"], "harbor.js": ["boat_checks", "lock_checks", "sea_checks", "audit_hud_checks"],
   "hero.js": ["hero_checks", "kite_robbers_checks", "kite_missions_checks", "leave_matrix_checks", "vehicle_contract_checks", "slot_checks"],   // (v276) Captain Kite
   "lock.js": ["lock_checks"], "yacht.js": ["yacht_checks"], "seaevents.js": ["sea_checks"],
-  "heli.js": ["heli_rescue_checks", "heli_control_checks", "heli_play_checks", "heli_land_checks"],
+  "heli.js": ["mission_row_checks", "heli_rescue_checks", "heli_control_checks", "heli_play_checks", "heli_land_checks"],
   "buttons.js": ["slot_checks", "leave_matrix_checks", "touch_reach_checks"], "speed.js": ["speed_horn_checks"],
   "engines.js": ["engine_sound_checks", "leave_matrix_checks", "voice_checks"], "audio.js": ["engine_sound_checks", "hardening_checks", "audit_hud_checks", "audit_race_checks", "audit_dad_checks", "leave_matrix_checks", "voice_checks"],
   // (v261) visual_checks: the picture comparison (eight fixed scenes of his game against scripts/visual_baseline.json),
@@ -111,10 +111,10 @@ const MODULES = {
   "voice.js": ["voice_checks", "leave_matrix_checks"],   // (v245) Mission Control's voice: its own module, and the leaving matrix's voice row (0g) and tone probe
   "boatrescue.js": ["rescue_parts_checks", "boat_rescue_checks", "boat_checks", "sea_checks", "voice_checks", "leave_matrix_checks"],   // (v279)
   "kiterobbers.js": ["kite_robbers_checks", "kite_missions_checks", "hero_checks", "voice_checks", "leave_matrix_checks"],   // (v283)
-  ...Object.fromEntries(["kitemission.js", "kitecat.js", "kiteballoon.js"].map(n => [n, ["kite_missions_checks", "kite_robbers_checks", "voice_checks", "leave_matrix_checks"]])),   // (v290) his cat on a roof, his runaway balloon
-  "deck.js": ["deck_checks", "kite_robbers_checks", "kite_missions_checks"], "rescueparts.js": ["rescue_parts_checks"], "rescuekit.js": ["deck_checks", "rescue_parts_checks", "slot_checks", "kite_robbers_checks", "kite_missions_checks", "boat_rescue_checks", "heli_rescue_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks"], "helirescue.js": ["rescue_parts_checks", "heli_rescue_checks", "voice_checks", "leave_matrix_checks"], "truckrescue.js": ["rescue_parts_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks", "monster_checks"],   // (v275) the rescues of his other vehicles
+  ...Object.fromEntries(["kitemission.js", "kitecat.js", "kiteballoon.js"].map(n => [n, ["kite_missions_checks", "kite_robbers_checks", "voice_checks", "leave_matrix_checks"]])),   // (v293) his cat on a roof, his runaway balloon
+  "deck.js": ["deck_checks", "kite_robbers_checks", "kite_missions_checks"], "rescueparts.js": ["rescue_parts_checks"], "rescuekit.js": ["mission_row_checks", "deck_checks", "rescue_parts_checks", "slot_checks", "kite_robbers_checks", "kite_missions_checks", "boat_rescue_checks", "heli_rescue_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks"], "helirescue.js": ["rescue_parts_checks", "heli_rescue_checks", "voice_checks", "leave_matrix_checks"], "truckrescue.js": ["rescue_parts_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks", "monster_checks"],   // (v275) the rescues of his other vehicles
   "doublecatch2.js": ["double_catch_checks", "voice_checks", "leave_matrix_checks", "frame_budget_checks"],   // (v289)
-  "doublecatch.js": ["double_catch_checks", "voice_checks", "leave_matrix_checks", "frame_budget_checks"],   // (v285)
+  "doublecatch.js": ["mission_row_checks", "double_catch_checks", "voice_checks", "leave_matrix_checks", "frame_budget_checks"],   // (v285)
   "missionkit.js": ["double_catch_checks", "heli_rescue_checks", "truck_rescue_checks", "touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
   "shuttlemission.js": ["touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_picker_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "shuttle_checks", "slot_checks", "event_pool_checks", "frame_budget_checks", "leave_matrix_checks", "vehicle_contract_checks", "state_semantics_checks"],   // (v236) the shuttle's missions: the light set
   "eventpool.js": ["event_pool_checks", "shuttle_picker_checks"], "events.js": ["event_pool_checks", "events_perf_checks"],
@@ -217,14 +217,14 @@ const TUNE_MODULES = {
   boat: { add: ["vehicle_contract_checks"] },
   yacht: { add: ["vehicle_contract_checks"] },
   deck: { add: ["deck_checks", "rescue_parts_checks", "kite_robbers_checks", "kite_missions_checks"] },   // (v286)
-  rescue: { add: ["deck_checks", "rescue_parts_checks", "kite_robbers_checks", "kite_missions_checks", "heli_rescue_checks", "boat_rescue_checks", "truck_rescue_checks"] },   // (v275)
+  rescue: { add: ["mission_row_checks", "deck_checks", "rescue_parts_checks", "kite_robbers_checks", "kite_missions_checks", "heli_rescue_checks", "boat_rescue_checks", "truck_rescue_checks"] },   // (v275)
   seaEvents: {},
   harbor: {},
   firefight: { add: ["heli_control_checks"], partial: "the fire rig's set-piece is an inline T-SP section of headless_test.js" },
   carrier: { partial: "the carrier's set-piece is an inline T-SP section of headless_test.js" },
   marsBase: { add: ["vehicle_contract_checks"] },
   towerCatch: {},
-  doubleCatch: { add: ["double_catch_checks"] },   // (v285)
+  doubleCatch: { add: ["mission_row_checks", "double_catch_checks"] },   // (v285)
   eject: {},
   valley: { add: ["dadmode_checks"] },
   dad: { add: ["audit_dad_checks", "dadmissions_checks", "dadmode_checks"] },
