@@ -10,7 +10,7 @@ function heliBoatInstall() {
     return out;
   };
   // what the rescue is about, in the picture: the boat's two ends, or the train's
-  const subj = (m) => m.key === "littleboat" ? [-8, 8].map(a => new THREE.Vector3(m.site.x + m.site.sf.x * a, m.site.water + 1, m.site.z + m.site.sf.z * a)) : m.key === "train" ? [0, -20].map(a => { const q = bzAt(m.site, m.s.a + a, 0); return new THREE.Vector3(q.x, terrainEff(q.x, q.z) + 3, q.z); }) : [];
+  const subj = (m) => m.key === "littleboat" ? [-8, 8].map(a => new THREE.Vector3(m.site.x + m.site.sf.x * a, m.site.water + 1, m.site.z + m.site.sf.z * a)) : m.key === "train" ? [0, -28].map(a => { const q = bzAt(m.site, m.s.a + a, 0); return new THREE.Vector3(q.x, terrainEff(q.x, q.z) + 3, q.z); }) : [];
   // a whole play of rescue `key`, watched: the steps and their seconds, the longest wait and hold, what is off the screen or under a button, any text
   H.whole = (key, parts, o0) => {
     H.hold = 0; const o = { steps: [], secs: {}, wait: 0, waitAt: "", bad: [], text: [], hid: [], cut: [], t0: S.gameT }; if (!rsqForce(key, parts)) return Object.assign(o, { none: true });

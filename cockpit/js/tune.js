@@ -3138,7 +3138,7 @@ const TUNE = {
       queue: [[0.35, 2.3], [-0.35, 3.9], [0.35, 5.4]],               // where the three wait in it [m toward the shot, m astern]
       pull: 1.9, inT: 0.7, downT: 0.75, hopT: 0.5, keep: 16,         // s a pull; in at the door; the empty basket down; a hop into it; m round the boat the down button stops above it
       smoke: [0.26, 0.55, 3.4, 1.5], parrot: 0.95,                   // the engine's puffs [s apart, size, rise, life]
-      sup: { t: 1.4, whale: [-12.5, 2.5, -0.6, 0.25, 0.95], fish: [-6, 9.5, 0, 1], cat: [0.4, 3.75, -3.5, 1.05], catHome: [3.2, 2.4] },   // s it takes to come; the whale and the fish [m toward the shot, m ahead, (m up), turn, size]; the cat on the wheelhouse, and at home
+      sup: { t: 1.4, whale: [-19, 8.5, -0.6, 0.25, 0.95], fish: [-6, 8.5, 0, 1], cat: [0.4, 3.75, -3.5, 1.05], catHome: [3.2, 2.4] },   // s it takes to come; the whale and the fish [m toward the shot, m ahead, (m up), turn, size]; the cat on the wheelhouse, and at home
       pay: { door: 1.2, lower: 1.4, up: [2.0, 2.0, 2.2], land: 9 },
       pad: { over: 24, stop: 78 },
       outGap: 0.45, home: [[4.4, 1.5], [6.0, 1.7], [7.6, 1.5], [9.3, 0.8], [12.3, 0.3]], cake: [10.8, 1.6, 1], ring: [7.8, 0.6, 3.1],   // [m left of the helicopter in the last picture, m nearer]: the crew, Granny, the boy; the dance's ring
@@ -3188,11 +3188,11 @@ const TUNE = {
       from: [24, -52], beside: [24, -20], clearB: 18, round: [[29, -20], [38, 0]], at: 21, off: [[40, 0], [38, -17]], aside: [52, -17],   // the truck's spots, and the bends between them (ttStation)
       clearT: 2.3, wait: 0.35, moveT: 2.5, asideT: 1.9, pullT: 2.5, creep: 1.6, pullA: 8, popT: 1.7,   // s: the pull that clears it; before he drives round, driving; out of the way; the train's pull, m it gives, m it rolls free
       v: 15, accel: 2.4, puff: [0.55, 0.95, 5, 1.5], flowers: 6,   // m/s, m/s^2 away; its puffs [s apart, size, rise, life]; s of flowers
-      mole: [4, 9, 1.5], snail: [-7, 9.5, 1.3, 26, 108],              // [a, b, size]; the snail's top speed at the end (m/s), and where it goes
+      mole: [7.5, 9, 1.5], snail: [-7, 9.5, 1.3, 26, 108],              // [a, b, size]; the snail's top speed at the end (m/s), and where it goes
       pay: { tie: 1.0, clear: 3.6, hook: 1.1, pull: 2.4, free: 2.3, whistle: 11.5 },
       show: [[0.9, ["go"]], [1.5, ["fanfare", "confetti"]], [3.0, ["end", "cheer"]], [5.2, ["away"]], [7.2, ["toot"]]],
-      cam: { clear: { pts: [[-30, 3, 0], [-30, -2, 8], [31, -14, 0], [31, -44, 0], [31, -42, 9], [4, 7, 0]], turn: 0.1, turnP: 0, down: 0.36 }, train: { pts: [[-20, 3, 0], [-20, -2, 8], [36, -5, 0], [36, -5, 9.5], [36, 6, 0]], turn: 0.12, turnP: 0.12, down: 0.3 },
-        leave: { pts: [[-22, 3, 0], [-22, -2, 9], [60, -22, 0], [60, -22, 9.5], [30, 6, 0]], turn: 0.12, turnP: 0.12, down: 0.28 }, away: { pts: [[34, 3, 0], [118, 0, 0], [118, 0, 17], [58, -24, 0], [44, -22, 9.5]], turn: -0.75, turnP: -0.95, down: 0.22 } },
+      cam: { clear: { pts: [[-30, 3, 0], [-30, -2, 8], [31, -14, 0], [31, -44, 0], [31, -42, 9], [4, 7, 0]], turn: 0.1, turnP: 0, down: 0.36 }, train: { pts: [[-28, 3, 0], [-28, -2, 8], [36, -5, 0], [36, -5, 9.5], [36, 6, 0]], turn: 0.12, turnP: 0.12, down: 0.3 },
+        leave: { pts: [[-28, 3, 0], [-28, -2, 9], [60, -22, 0], [60, -22, 9.5], [30, 6, 0]], turn: 0.12, turnP: 0.12, down: 0.28 }, away: { pts: [[34, 3, 0], [118, 0, 0], [118, 0, 17], [58, -24, 0], [44, -22, 9.5]], turn: -0.75, turnP: -0.95, down: 0.22 } },
     },
     // (v283) Captain Kite's robbers (js/kiterobbers.js)
     kite: {

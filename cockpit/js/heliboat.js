@@ -32,11 +32,11 @@ function hsPerson(jacket, trousers, skin, hat, more, k) {
 function hsStand(g, x, y, z, h, k, t) { g.visible = true; g.position.set(x, y, z); g.rotation.y = h; g.scale.setScalar(RSQ.person / 2.55 * g.userData.k * k); g.userData.up.rotation.z = 0.24 * Math.sin(t * 8); }
 const hsBand = () => { const K = TUNE.palette; return [rp("C", K.white, [0, 2.6, 0], [0.42, 0.5, 0.42]), rp("C", K.red, [0, 2.4, 0], [0.45, 0.12, 0.45]), rp("S", K.warning, [0, 3.02, -0.1], [0.14, 0.32, 0.14])]; };
 const hsPirate = (more) => { const K = TUNE.palette; return [rp("S", K.ink, [0, 2.5, 0], [0.86, 0.34, 0.4]), rp("S", K.ink, [0, 2.72, 0], [0.4, 0.34, 0.36]), rp("S", K.white, [0, 2.58, -0.36], [0.17, 0.17, 0.08]), rp("S", K.ink, [0.16, 2.05, -0.39], [0.13, 0.12, 0.06]), rp("T", K.white, [0, 1.05, 0], [0.4, 0.33, 0.5], [Math.PI / 2, 0, 0]), rp("T", K.white, [0, 1.35, 0], [0.4, 0.33, 0.5], [Math.PI / 2, 0, 0])].concat(more); };
-const HS_CREW = {   // [jacket, trousers, skin, hat, what they wear and carry, size]; the funniest goes up last
+const HS_CREW = {   // [jacket, trousers, skin, hat, what they wear and carry, size]; the funniest goes up last. What they carry never hides a face
   band: () => { const K = TUNE.palette; return [
     [K.red, K.ink, 0x8d5a3a, K.ink, hsBand().concat([rp("K", K.warning, [0, 1.86, -1.35], [0.42, 0.6, 0.42], [Math.PI / 2, 0, 0]), rp("C", K.gold, [0, 1.86, -0.8], [0.09, 0.9, 0.09], [Math.PI / 2, 0, 0])])],
-    [K.red, K.ink, 0xe8b48c, K.ink, hsBand().concat(rpAt(RP.drum(), 0, 0.15, -0.95, 0.95))],
-    [K.red, K.ink, 0xc98a5e, K.ink, hsBand().concat(rpAt(rpTuba(0.95), 0.05, 0.25, -0.4, 1)), 1.08]]; },
+    [K.red, K.ink, 0xe8b48c, K.ink, hsBand().concat(rpAt(RP.drum(), 0, 0.2, -0.7, 0.64))],
+    [K.red, K.ink, 0xc98a5e, K.ink, hsBand().concat(rpAt(rpTuba(0.72), 0.12, 0.3, -0.42, 1)), 1.08]]; },
   grandad: () => { const K = TUNE.palette; return [
     [K.warning, K.sea, 0xe8b48c, K.rust, [rp("S", K.rust, [-0.52, 1.95, 0.05], [0.18, 0.36, 0.2]), rp("S", K.rust, [0.52, 1.95, 0.05], [0.18, 0.36, 0.2]), rp("C", RPC.brown, [0.75, 1.9, -0.25], [0.06, 2.6, 0.06]), rp("T", K.green, [0.75, 3.55, -0.25], [0.46, 0.46, 0.5]), rp("S", K.white, [0.75, 3.4, -0.05], [0.36, 0.4, 0.34])], 0.76],
     [K.night, K.slate, 0xe8b48c, K.slate, [rp("S", K.white, [0, 1.76, -0.26], [0.4, 0.36, 0.26]), rp("S", K.white, [0, 2.16, -0.36], [0.24, 0.05, 0.06]), rp("C", K.slate, [0, 2.3, -0.32], [0.4, 0.07, 0.34]), rp("T", K.white, [0, 1.0, 0], [0.42, 0.34, 0.5], [Math.PI / 2, 0, 0]), rp("C", RPC.brown, [-0.7, 2.2, 0.2], [0.05, 3.4, 0.05], [0.12, 0, 0.1]), rp("S", K.steel, [-0.95, 3.2, 0.2], [0.14, 0.5, 0.3]), rp("K", K.steel, [-0.95, 2.65, 0.2], [0.1, 0.35, 0.26])], 1.05]]; },
@@ -56,7 +56,7 @@ RP.shipfish = () => {   // five fish on a wheel: turned round it, they leap out 
   return o; };
 RP.shipcake = () => { const K = TUNE.palette, o = rpCake(1.15), c = [K.sea, K.green, K.fire, K.warning, K.red]; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, x = Math.cos(a) * 0.46, z = Math.sin(a) * 0.46; o.push(rp("C", c[i], [x, 3.55, z], [0.08, 0.6, 0.08]), rp("S", K.flame, [x, 3.98, z], [0.11, 0.19, 0.11])); } return o; };
 RP.shipkite = () => { const K = TUNE.palette, o = [], q = [[K.red, -1, 1], [K.warning, 1, 1], [K.sea, -1, -1], [K.green, 1, -1]];   // a big square on its corner, four colours, bows down its tail
-  for (const [c, x, y] of q) { const g = new THREE.BufferGeometry(), P = [0, 0, 0, x * 1.6, 0, 0, 0, y > 0 ? 1.7 : -2.5, 0], F = P.slice(0, 3).concat(P.slice(6, 9), P.slice(3, 6)); g.setAttribute("position", new THREE.Float32BufferAttribute(P.concat(F), 3)); g.computeVertexNormals(); o.push({ g, c, p: [0, 0, 0], s: [1, 1, 1] }); }
+  for (const [c, x, y] of q) { const g = new THREE.BufferGeometry(), P = [0, 0, 0, x * 1.6, 0, 0, 0, y > 0 ? 1.7 : -2.5, 0], F = P.slice(0, 3).concat(P.slice(6, 9), P.slice(3, 6)); g.setAttribute("position", new THREE.Float32BufferAttribute(P.concat(F), 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); o.push({ g, c, p: [0, 0, 0], s: [1, 1, 1] }); }   // (lit as if from above: as bright from either side)
   for (let i = 0; i < 5; i++) { const y = -3 - i * 0.85, x = Math.sin(i * 1.3) * 0.45; o.push(rp("C", K.white, [x * 0.8, y + 0.3, 0], [0.04, 0.95, 0.04]), rp("S", q[i % 4][0], [x - 0.28, y, 0], [0.3, 0.17, 0.08], [0, 0, 0.4]), rp("S", q[i % 4][0], [x + 0.28, y, 0], [0.3, 0.17, 0.08], [0, 0, -0.4])); } return o; };
 
 // ---- the boat ------------------------------------------------------------------------------------------------------------------

@@ -22,11 +22,12 @@ module.exports = async function heliBoatChecks({ newPage, check, beat }) {
     const ev = async (tag, f, a) => { const r = await page.evaluate(f, a); if (beat) beat(); console.log(`${tag} ${at} ` + JSON.stringify(r)); return r; };
     if (land && want(1)) {
       const w = await ev("HB1", () => { const H = __HR; H.start(0); H.step(3); return hsr.sites.map((s, i) => {
-        H.startB(i); const L = __lp, wet = (x, z) => L.terrainEff(x, z) < L.seaLevelAt(x, z), o = { where: s.where, dry: 0, wetPad: 0, solids: [], call: false, apart: Math.round(Math.hypot(s.x - s.pad.x, s.z - s.pad.z)) };
+        H.startB(i); const L = __lp, wet = (x, z) => L.terrainEff(x, z) < L.seaLevelAt(x, z), o = { where: s.where, dry: 0, dryFar: 0, wetPad: 0, solids: [], call: false, apart: Math.round(Math.hypot(s.x - s.pad.x, s.z - s.pad.z)) };
         for (let r = 0; r <= 14; r += 7) for (let a = 0; a < 6.3; a += 0.52) { if (!wet(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r)) o.dry++; if (wet(s.pad.x + Math.cos(a) * r, s.pad.z + Math.sin(a) * r)) o.wetPad++; }
+        for (const q of [TUNE.rescue.littleboat.sup.whale, TUNE.rescue.littleboat.sup.fish]) for (let a = 0; a < 6.3; a += 0.52) if (!wet(s.x + s.sr.x * q[0] + s.sf.x * q[1] + Math.cos(a) * 5, s.z + s.sr.z * q[0] + s.sf.z * q[1] + Math.sin(a) * 5)) o.dryFar++;
         for (const [n, x, z, R] of [["boat", s.x, s.z, 26], ["pad", s.pad.x, s.pad.z, 24]]) forEachSolid(b => { if (!isSolidHidden(b) && Math.hypot(Math.max(0, Math.abs(b.x - x) - b.hw), Math.max(0, Math.abs(b.z - z) - b.hd)) < R) o.solids.push([n, b.kind, Math.round(b.x - x), Math.round(b.z - z)]); }, x, z, R + 80);
         rsq.wait = -30; o.call = !!HS_DEF.site(false, s.where); return o; }); });
-      check("HB1 every place: the boat in water all round, the pad on dry land, both clear of every solid, and a call can come there", w.length >= 3 && w.every(q => !q.dry && !q.wetPad && !q.solids.length && q.call), w);
+      check("HB1 every place: the boat (and the whale and the fish by it) in water all round, the pad on dry land, both clear of every solid, and a call can come there", w.length >= 3 && w.every(q => !q.dry && !q.dryFar && !q.wetPad && !q.solids.length && q.call), w);
     }
     if (land && want(1)) {
       const q = await ev("HB1 parts", () => { __HR.start(0); __HR.step(3); return __HR.parts("littleboat"); });
