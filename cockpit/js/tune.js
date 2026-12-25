@@ -3560,7 +3560,7 @@ const TUNE = {
       hang: 5.15, hp: 4.4, mid: 3.6, rest: 2,   // of its model, m: from where the arms take it to its engines; that place, and its middle, from its origin; how far over the arms it rests
       high: 14000, edge: [1130, 860], assist: 3,   // m up: in space; from the black into the blue as the glow ends; s the help takes over a drag
       lit: 0x5a626c, flame: 5.5, satR: 50, satS: 1.25, sats: [[-11, 6, 1], [-1, 8.5, 2], [11, 3.5, 0]], board: [8.5, 9.5, 0],   // [along, up, across] m
-      globe: { r: 900, gap: 62, spin: 0.02, small: 14, way: 20, ship: 0.34, lean: 0.62, rate: 0.42 },   // the Earth under him, and whole; the ship's way round it (m, rad, share of the way a second)
+      globe: { r: 900, gap: 62, spin: 0.02, small: 14, way: 20, ship: 0.42, lean: 1.02, rate: 0.42 },   // the Earth under him, and whole; the ship's way round it (m, rad, share of the way a second): leaning so far that he goes over the top of it, never behind it
       dive: -58, flat: 6, rock: 13,             // degrees: nose down as it comes, flat on its belly, how much it rocks
       point: { from: [30, 70], to: [21, 66], over: [9, 70], t: 1.5 }, flip: { y0: 380, y1: 230, v: 30, slow: 10, t: 1.7, over: 9 }, down: 1.8,
       mist: { color: 0xc6ced8, fog: [40, 460] },
@@ -3569,7 +3569,7 @@ const TUNE = {
     cam: { t: 1.1, pad: 14 },                // s easing to a shot; px kept round what it holds
     shots: {
       orbit: { at: "v", fwd: [0.12, -0.16, 1], box: [-15, 14, -7, 13, -3, 3] }, bay: { at: "v", fwd: [0.08, -0.3, 1], box: [-9, 9, -4, 9, -3, 3] }, selfie: { at: "v", fwd: [-1, -0.42, 0.55], box: [-12, 12, -6, 7, -6, 6] },
-      globe: { at: "globe", fwd: [0, -0.12, 1], box: [-21, 21, -19, 16, -6, 6] }, dive: { at: "v", fwd: [0.1, 0.12, 1], box: [-13, 13, -11, 9, -4, 4] }, entry: { at: "v", fwd: [0.1, 0.36, 1], box: [-13, 13, -10, 9, -4, 4] },
+      globe: { at: "globe", fwd: [0, -0.12, 1], box: [-23, 23, -21, 20, -6, 6] }, dive: { at: "v", fwd: [0.1, 0.12, 1], box: [-13, 13, -11, 9, -4, 4] }, entry: { at: "v", fwd: [0.1, 0.36, 1], box: [-13, 13, -10, 9, -4, 4] },
       home: { at: "tower", fwd: [-0.3, 0.46, -1], box: [-9, 41, 26, 82, -3, 3], tall: [-9, 38, 32, 82, -3, 3], tallFwd: [-0.36, 0.6, -1] }, tummy: { at: "v", fwd: [0.2, -0.5, 1], box: [-13, 13, -14, 13, -3, 3] },
       tower2: { at: "tower", fwd: [-0.36, 0.62, -1], box: [-8, 8, 28, 58, -3, 3], tall: [-7.6, 7.6, 28, 58, -3, 3] }, stack: { at: "tower", fwd: [1, -0.1, -0.42], box: [-20, 14, 0, 57, -5, 8] },
       ship: { at: "ship", fwd: [0.12, -0.1, 1], box: [-12, 12, -18, 13, -3, 3] }, joint: { at: "ship", fwd: [0.1, -0.06, 1], box: [-9, 9, -13, 10, -2, 2] },

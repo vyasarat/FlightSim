@@ -811,6 +811,8 @@ async function install(cfg) {
 
   // ---- the rows' setups, and each one's proof that he got there
   const finger = (n, x, y) => step(n, () => L.api.setStick(x || 0, y || 0));
+  // (v289) Captain Kite goes to where the finger is and lands there (v286): held for a time he is standing again, so his rows stop while he swings
+  const swing = (max) => { for (let i = 0; i < max; i++) { finger(1); if (i > 40 && he.mode !== "stand" && st.speed > 16) return; } };
   const numUp = () => el.bigNum.classList.contains("on");
   // (v239) the satellite at step `st`, in orbit, the house up; a node of its kit drawn
   const satOn = (st) => sh.phase === "orbit" && !!sh.m && sh.m.key === "satellite" && sh.m.step === st && (() => { try { return !!L.BUTTONS.skipBtn.when(); } catch (e) { return false; } })();
@@ -891,11 +893,11 @@ async function install(cfg) {
       for (let i = 0; i < 60 * 3 && !numUp(); i++) L.update(1 / 60);
       step(40);   // into the count: its rumble rises from zero (crane.js:271, x (1 - t/count))
     },
-    hero() { L.api.setVehicle("hero"); L.api.spawnAt(0, 0); closeScreens(); step(10); finger(60 * 5); },
+    hero() { L.api.setVehicle("hero"); L.api.spawnAt(0, 0); closeScreens(); step(10); swing(60 * 8); },
     // (v283) his robbers: at the chase, and with the parcel on the line, a held finger straight on
     heroRobbersAt(n) {
       SETUP.hero(); rsqForce("robbers"); const m = rsq.m; if (!m) return;
-      rsqJoin(m); mkStageTo(m, m.k, n); if (n > 2) { const r = krWho(m); r.st = "wound"; r.t = 0; r.w = 0; m.s.wx = 0; } finger(60 * (n > 2 ? 4 : 2));
+      rsqJoin(m); mkStageTo(m, m.k, n); if (n > 2) { const r = krWho(m); r.st = "wound"; r.t = 0; r.w = 0; m.s.wx = 0; } swing(60 * 8);
     },
     heroRobbersRun() { SETUP.heroRobbersAt(2); }, heroRobbersTake() { SETUP.heroRobbersAt(3); },
     boat() { L.api.setVehicle("speedboat"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },

@@ -113,7 +113,8 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
         for (const [key, u] of [["earth", "round"], ["belly", "belly"], ["glow", "calm"], ["point", "point"]]) {
           const o = out[key] = { got: D.to(key), jump: 0 }, m = dc.m, row = m.k.rows[m.k.i], c = () => row.cue(m), t = c(), T = t.track, L = Math.hypot(T.x1 - T.x0, T.y1 - T.y0), wx = (T.x1 - T.x0) / L, wy = (T.y1 - T.y0) / L; o.track = Math.round(L);
           let q = m.v.q.clone(), p = v.set(m.v.c.x, m.v.c.y, m.v.c.z).clone(), was = 0; o.back = 0;
-          D.onFrame = () => { if (dc.m !== m || D.row() !== key) return; o.jump = Math.max(o.jump, m.v.q.angleTo(q)); o.move = Math.max(o.move || 0, Math.hypot(m.v.c.x - p.x, m.v.c.y - p.y, m.v.c.z - p.z)); q.copy(m.v.q); p.set(m.v.c.x, m.v.c.y, m.v.c.z); if (m.v.e < was - 1e-6) o.back++; was = m.v.e; o.most = Math.max(o.most || 0, m.v.e); };
+          D.onFrame = () => { if (dc.m !== m || D.row() !== key) return; if (key === "earth") { const g = dc.kit.two.globe.position, C = camera.position, s = new THREE.Vector3(m.v.c.x, m.v.c.y, m.v.c.z).sub(C), k = Math.max(0, Math.min(1, g.clone().sub(C).dot(s) / s.lengthSq())); if (C.clone().addScaledVector(s, k).distanceTo(g) < dc.kit.two.globe.scale.x + 1) o.behind = (o.behind || 0) + 1; }   // (his ship never goes behind the Earth)
+            o.jump = Math.max(o.jump, m.v.q.angleTo(q)); o.move = Math.max(o.move || 0, Math.hypot(m.v.c.x - p.x, m.v.c.y - p.y, m.v.c.z - p.z)); q.copy(m.v.q); p.set(m.v.c.x, m.v.c.y, m.v.c.z); if (m.v.e < was - 1e-6) o.back++; was = m.v.e; o.most = Math.max(o.most || 0, m.v.e); };
           let hx = t.handle.x, hy = t.handle.y; D.down(hx, hy); D.step(2); for (let i = 1; i <= 8; i++) { D.move(hx + wx * i * 10, hy + wy * i * 10); D.step(1); } o.half = +m.s[u].toFixed(2); const h = c().handle; o.handle = Math.round(Math.hypot(h.x - hx, h.y - hy));
           for (let i = 8; i >= -8; i--) { D.move(Math.max(4, hx + wx * i * 10), hy + wy * i * 10); D.step(1); } o.wrong = +m.s[u].toFixed(2); D.up(); D.step(90); o.gone = +m.s[u].toFixed(2); o.follow = +m.v.e.toFixed(2);
           D.act({ react: 0.1 }); o.done = m.s[u]; D.step(60); D.onFrame = null; o.jump = +(o.jump / DEG).toFixed(1); o.move = +(o.move || 0).toFixed(1);
@@ -122,7 +123,7 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
         dcReset("start"); return out;
       });
       const ok = q => q.got && q.track > 100 && q.half > 0.2 && q.half < 0.8 && q.wrong >= q.half && q.gone >= q.half && q.handle > 40 && q.follow > 0.1 && q.done >= 1 && q.jump < 6 && !q.back && q.most <= 1;
-      check(`DC9 (${at}) the ship's drags: the handle goes with his finger, the ship eases after it; the wrong way or let go undoes nothing; no jump; a drag at a tap's step turns nothing`, ["earth", "belly", "glow", "point"].every(q => ok(x[q])) && x.tap.got && x.tap.still && x.tap.turned < 8, x);
+      check(`DC9 (${at}) the ship's drags: the handle goes with his finger, the ship eases after it; the wrong way or let go undoes nothing; no jump; it never goes behind the Earth; a drag at a tap's step turns nothing`, ["earth", "belly", "glow", "point"].every(q => ok(x[q])) && !x.earth.behind && x.tap.got && x.tap.still && x.tap.turned < 8, x);
     }
     if (want(10)) {
       const x = await ev("DC10", () => {
