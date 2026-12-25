@@ -258,8 +258,8 @@ module.exports = async function heroChecks({ newPage, check, beat }) {
       H.start(); const read = () => { out.words.push(...H.words()); out.btn.push(H.buttons().sort().join(" ")); if (L.btnSlotClashes) out.slots.push(...L.btnSlotClashes()); };
       read(); H.run(4, () => [0, 0]); read(); H.run(2, () => [0.6, 0.3]); read(); H.run(20, () => null); read(); return out;
     });
-    const allow = new Set(["menuBtn", "vehBtn", ""]);
-    check("hero K9: no words on the screen, and the only buttons are the picker's and the menu's: nothing in the middle of the picture for a pointing finger to press -- standing, swinging and landed", !r.words.length && !r.slots.length && r.btn.every(b => b.split(" ").every(x => allow.has(x))), J(r));
+    const allow = new Set(["menuBtn", "vehBtn", "radioBtn", ""]);
+    check("hero K9: no words on the screen, and the only buttons are the picker's, the menu's and (v288) the radio at the left edge: nothing in the middle of the picture for a pointing finger to press -- standing, swinging and landed", !r.words.length && !r.slots.length && r.btn.every(b => b.split(" ").every(x => allow.has(x))), J(r));
   }
   {
     const r = await page.evaluate(() => {

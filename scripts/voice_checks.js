@@ -168,8 +168,8 @@ function judgeTable(acts, rows) {
     R.forEach((key, i) => {
       const v = A.rows[key], n = String(i + 1);
       if (v === undefined) bad.push(`${k}.${key} (row ${n}): no line`);
-      else if (v && v.by) { const ids = Object.keys(v).filter(q => q !== "by"); if (ids.length < 3 || !ids.every(q => v[q] === n + "_" + q)) bad.push(`${k}.${key} (row ${n}): its parts' lines ${JSON.stringify(v)}`); }   // (v283) a mission of parts: one line for each
-      else if (typeof v === "object" ? !(v.home === n + "home" && v.boost === n + "boost") : v !== n) bad.push(`${k}.${key} (row ${n}): numbered ${JSON.stringify(v)}`);
+      else if (v && v.by) { const ids = Object.keys(v).filter(q => q !== "by"); if (ids.length < 3 || ids.filter(q => v[q] === n).length > 1 || !ids.every(q => v[q] === n || v[q] === n + "_" + q)) bad.push(`${k}.${key} (row ${n}): its parts' lines ${JSON.stringify(v)}`); }   // (v283) a mission of parts: one line for each (v288: the one it had before it was one of several keeps its plain number)
+      else if (typeof v === "object" ? !(v.home === n + "home" && v.boost === n + "boost") : v !== n && v !== n + "_all") bad.push(`${k}.${key} (row ${n}): numbered ${JSON.stringify(v)}`);   // (v288: "_all": said the same whoever it is about)
     });
     for (const key of Object.keys(A.rows)) if (R.indexOf(key) < 0) bad.push(`${k}.${key}: in the table, no such row`);
     if (A.end !== R[R.length - 1]) bad.push(`${k}: celebrates at ${A.end}, its last row is ${R[R.length - 1]}`);

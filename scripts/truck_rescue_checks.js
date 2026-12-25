@@ -124,19 +124,26 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
         // dropped on to it
         H.start(0, 0, 60); rsq.off = true; S.x = bzr.bus.x + 2; S.z = bzr.bus.z; S.y += 25; mon.air = true; mon.vy = -5; let rest = 0; for (let i = 0; i < 300; i++) { H.step(1); } rest = S.y - __lp.terrainEff(S.x, S.z); const drop = { rest: +rest.toFixed(1), bus: bzr.bus.g.visible, off: +Math.hypot(S.x - bzr.bus.x, S.z - bzr.bus.z).toFixed(1) };
         // the people at the stop, run at
-        rsq.off = false; H.start(0); rsqForce("bus"); H.play({ react: 0.3 }); const s = bzr.bus.site; let near = 99; H.down(innerWidth / 2, innerHeight * 0.5); for (let i = 0; i < 900 && rsq.after; i++) { const g = bzr.folk[i < 450 ? 0 : 1]; S.heading = Math.atan2(-(g.position.x - S.x), -(g.position.z - S.z)); H.step(1); for (const p of bzr.folk) near = Math.min(near, Math.hypot(p.position.x - S.x, p.position.z - S.z)); } H.up();
-        const res = { out, drop, near: +near.toFixed(1), crushes: (flags.monCrushes || 0) - c0, can: monCanCrush(bzr.solid), bangs: H.bangs }; rsqReset(); return res; });
+        // (v288: whoever waits there this time -- the families, or the sheep -- everyone he can see)
+        let near = 99; const nears = {}; rsq.off = false;
+        for (const end of ["family", "sheep"]) {
+          rsqReset(); H.start(0); rsqForce("bus"); rsq.m.parts.end = end; H.play({ react: 0.3 }); let most = 99, seen = 0; H.down(innerWidth / 2, innerHeight * 0.5);
+          const who = () => bzr.folk.concat(Object.keys(rpHeld).filter(k => /^(sheep|dog):/.test(k)).map(k => rpHeld[k])).filter(g => g.visible);
+          for (let i = 0; i < 900 && rsq.after; i++) { const W = who(), g = W[i < 450 ? 0 : 1]; if (g) S.heading = Math.atan2(-(g.position.x - S.x), -(g.position.z - S.z)); H.step(1); for (const p of who()) { seen++; most = Math.min(most, Math.hypot(p.position.x - S.x, p.position.z - S.z)); } } H.up();
+          nears[end] = [+most.toFixed(1), seen]; near = seen > 300 ? Math.min(near, most) : 0;
+        }
+        const res = { out, drop, near: +near.toFixed(1), nears, crushes: (flags.monCrushes || 0) - c0, can: monCanCrush(bzr.solid), bangs: H.bangs }; rsqReset(); return res; });
       check("TR9 the bus driven at from eight sides at full speed, and dropped on: never crushed, never climbed, never a bang, his wheels never into it", r.out.every(q => q.top < 2.5 && q.deep > 3 && q.bus) && !r.can && !r.crushes && r.drop.bus && r.drop.rest < 2 && !r.bangs, r);
-      check("TR9 the people at the stop, chased by his truck: they skip away, never nearer his wheels than 9 m", r.near > 9, r.near);
+      check("TR9 the people at the stop, chased by his truck: they skip away, never nearer his wheels than 9 m (the families, and the sheep)", r.near > 9, r.nears);
     }
     if (land && want(10)) {
       const r = await ev("TR10", () => { const H = __HR, S = __lp.state, out = []; for (let i = 0; i < bzr.sites.length; i++) for (let j = 0; j < 12; j++) { H.start(i, -200, 0); rsq.off = true; const s = bzr.sites[i], a = j * Math.PI / 6, p = bzAt(s, Math.cos(a) * 11, Math.sin(a) * 10.5); S.x = p.x; S.z = p.z; S.heading = s.h + j * 1.7; S.speed = 0; S.speedStep = 0; let t = 0; H.down(innerWidth / 2, innerHeight * 0.5); H.step(3); if (j % 3 === 2) H.move(innerWidth / 2, innerHeight * 0.95); while (bzMud(S.x, S.z) && t < 30) { H.step(1); t += 1 / 60; if (t > 6 && Math.abs(S.speed) < 1 && j % 3 !== 2) { H.move(innerWidth * 0.9, innerHeight * 0.95); } } H.up(); out.push(+t.toFixed(1)); } rsq.off = false; return { worst: Math.max(...out), out, bangs: H.bangs }; });
       check(`TR10 the mud never holds him: from twelve spots in it, at the slowest step, he is always out (worst ${r.worst} s)`, r.worst < 20 && !r.bangs, r);
     }
     if (land && want(11)) {
-      const r = await ev("TR11", () => { const H = __HR, S = __lp.state, o = {}; H.start(0); rsqReset(); __lp.api.setVehicle("monster"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); H.step(5); rsq.wait = 0; let t = 0; while (t < 60 && !rsq.m) { H.step(1); t += 1 / 60; } o.arena = !rsq.m;
-        H.start(0); rsq.wait = 0; mon.lastCrushT = 3; H.step(100); o.crush = !rsq.m; H.start(0); rsq.wait = 0; el.bigNum.classList.add("on"); H.step(100); o.count = !rsq.m; el.bigNum.classList.remove("on");
-        H.start(0); rsq.wait = -20; let u = 0; while (u < 20 && !rsq.m) { H.step(1); u += 1 / 60; } o.call = !!rsq.m; const L = mtLanding(); S.x = L.x; S.z = L.z + 5; S.y = monGround(S.x, S.z, __lp.terrainEff(S.x, S.z)).y; H.step(3); o.quiet = !rsq.m && rsq.log.slice(-1)[0].what === "end:ignored"; o.left = H.leaves(); return o; });
+      const r = await ev("TR11", () => { const H = __HR, S = __lp.state, o = {}, at0 = () => { H.start(0); const s = bzr.sites[0]; if (bzr.bus.site !== s) { bzMudBus(s); bzPose(); } }; H.start(0); rsqReset(); __lp.api.setVehicle("monster"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); H.step(5); rsq.wait = 0; let t = 0; while (t < 60 && !rsq.m) { H.step(1); t += 1 / 60; } o.arena = !rsq.m;
+        at0(); rsq.wait = 0; mon.lastCrushT = 3; H.step(100); o.crush = !rsq.m; at0(); rsq.wait = 0; el.bigNum.classList.add("on"); H.step(100); o.count = !rsq.m; el.bigNum.classList.remove("on");
+        at0(); rsq.wait = -20; let u = 0; while (u < 20 && !rsq.m) { H.step(1); u += 1 / 60; } o.call = !!rsq.m; const L = mtLanding(); S.x = L.x; S.z = L.z + 5; S.y = monGround(S.x, S.z, __lp.terrainEff(S.x, S.z)).y; H.step(3); o.quiet = !rsq.m && rsq.log.slice(-1)[0].what === "end:ignored"; o.left = H.leaves(); return o; });
       check("TR11 in the arena, just after a crush and while anything counts down nothing calls him away; a call that is up goes quiet when he is back in the arena", r.arena && r.crush && r.count && r.call && r.quiet && !r.left.length, r);
     }
     if (want(12)) {
