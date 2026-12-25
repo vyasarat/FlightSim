@@ -8,6 +8,8 @@
 //        radio again the moment it is there: three in a row, no part the same as the time before, no bang, never more than `WAIT` s without the button
 const { fakeTouchInstall } = require("./noisy_drive.js"), { doubleCatchInstall } = require("./double_catch_play.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { boatRescueInstall } = require("./boat_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js");
 const VEH = [["helicopter", [heliRescueInstall]], ["speedboat", [heliRescueInstall, boatRescueInstall]], ["monster", [heliRescueInstall, truckRescueInstall]], ["hero", [heliRescueInstall, kiteRobbersInstall]]];
+//   MR3  the helicopter as far from every rescue as the radio reaches (its way there is the longest there is), and on the ground at each city: the button, and
+//        the mission to its end, every hoop of the way drawn
 const WAIT = 1.2;   // s from a mission's end (or from his start) to the button
 // the finger on the cards and the buttons, as they are drawn
 function rowInstall() {
@@ -71,6 +73,20 @@ module.exports = async function missionRowChecks({ newPage, check, beat }) {
       console.log(`MR2 ${at} ${v} ` + JSON.stringify(x)); if (beat) beat();
       check(`MR2 ${at} ${v}: the card, then only the radio button: it is there within ${WAIT} s at the start and after every mission, on the ground too, and starts one, joined: three in a row to their end and a fourth begun, no part as the time before, no bang${v === "monster" ? ", never back over the arena or on the motorway" : ""}`, !x.bad && x.runs.length === 4 && x.runs.every((r, i) => r.on && r.wait <= WAIT && (i === 3 || (r.done === 1 && !r.bangs && !r.arena && !r.road))) && !x.same.length, x);
       check(`mission row ${at} ${v}: no page errors`, !errors.length, errors.slice(0, 3)); await ctx.close();
+    }
+    if (want("helicopter") || want("far")) {
+      const { page, ctx, errors } = await newPage(W, HH); await page.evaluate(fakeTouchInstall); await page.evaluate(heliRescueInstall); await page.evaluate(rowInstall); await page.evaluate(() => { __lp.noRender = true; });
+      const x = await page.evaluate(() => {
+        const R = __ROW, H = __HR, S = __lp.state, T = TUNE.rescue.heli, near = (x, z) => Math.min(...hr.sites.map(s => Math.hypot(s.x - x, s.z - z))), out = [], P = [];
+        H.start(0); for (const s of hr.sites) for (let a = 0; a < 16; a++) { const q = { x: s.x + Math.cos(a * Math.PI / 8) * (T.callFar - 80), z: s.z + Math.sin(a * Math.PI / 8) * (T.callFar - 80) }; if (near(q.x, q.z) > T.callFar - 200) P.push(q); }
+        const go = (o) => { for (o.wait = 0; o.wait < 72 && !R.at(el.radioBtn); o.wait++) R.step(1); o.tap = R.tap(el.radioBtn); R.step(2); const m = rsq.m; o.on = !!m && !m.call; if (o.on) { let n = 0, bad = 0; H.onFrame = () => { const m = rsq.m; if (!m || !m.way || !rsq.hoops) return; n = Math.max(n, m.way.pts.length); if (m.way.pts.length > rsq.hoops.list.length) bad++; }; o.d = Math.round(Math.hypot(m.site.x - S.x, m.site.z - S.z)); o.s = +H.play({ react: 0.3 }).toFixed(1); H.onFrame = null; o.hoops = n; o.short = bad; o.end = rsq.log.slice(-1)[0].what; } o.bangs = H.bangs + R.bangs; out.push(o); };
+        for (const q of [P[0], P[P.length >> 1]]) { H.start(0); R.bangs = 0; S.x = q.x; S.z = q.z; S.y = heli.altitude = Math.max(S.y, terrainEff(q.x, q.z) + 120); heli.target = null; H.step(5); go({ from: "far", at: [q.x, q.z].map(Math.round) }); }
+        for (const ap of [1, 2]) { __lp.api.setVehicle("helicopter"); __lp.api.spawnAt(ap, 0); __lp.api.skipScreens(); H.bangs = R.bangs = 0; H.step(20); go({ from: "ground " + ap }); }
+        return { n: P.length, out };
+      });
+      console.log(`MR3 ${at} ` + JSON.stringify(x)); if (beat) beat();
+      check(`MR3 ${at} the helicopter, far from every rescue and on the ground at the other cities: the button, the whole way drawn, the mission to its end`, x.out.length === 4 && x.out.every(o => o.on && o.wait < 72 && !o.short && o.end === "end:done" && !o.bangs) && x.out.some(o => o.d > 3000), x);
+      check(`mission row ${at} helicopter, far: no page errors`, !errors.length, errors.slice(0, 3)); await ctx.close();
     }
   }
 };
