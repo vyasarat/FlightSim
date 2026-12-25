@@ -18,14 +18,14 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
   for (const [W, HH] of [[1024, 768], [820, 1180]]) {
     const at = `${W}x${HH}`, land = W > HH, { page, ctx, errors } = await newPage(W, HH);
     for (const f of [fakeTouchInstall, heliRescueInstall, kiteRobbersInstall, kiteMissionsInstall]) await page.evaluate(f); await page.evaluate(() => { __lp.noRender = true; });
-    const lean = !land && fastSkip("kite_missions_checks", "KM3 to KM9 in portrait, and one set of parts for each mission's KM2 there", "nothing in them depends on the screen's shape, and landscape asks them all");
+    const lean = !land && fastSkip("kite_missions_checks", "KM3 to KM9 in portrait, and one set of parts for the balloon's KM2 there", "nothing in them depends on the screen's shape, and landscape asks them all");
     const want = (n) => !(lean && n >= 3) && (!process.env.KM_ONLY || process.env.KM_ONLY.split(",").includes(String(n)));
     const ev = async (tag, f, a) => { const r = await page.evaluate(f, a); if (beat) beat(); console.log(`${tag} ${at} ` + JSON.stringify(r)); return r; };
     if (want(2)) for (const key of ["cat", "balloon"]) {
       const sets = await page.evaluate((key) => __HR.sets(key), key);
-      for (const parts of lean ? [sets[key === "cat" ? 2 : 0]] : sets) {
+      for (const parts of lean && key === "balloon" ? [sets[0]] : sets) {
         const p = await ev("KM2 " + key, ([key, parts]) => {
-          const H = __HR, S = __lp.state; H.start(); const ok = H.mission(key, parts), m0 = rsq.m, o = { ok, parts, steps: [], at: {}, bad: [], text: [], arrow: 0, off: 0, hid: {}, solid: 0 }, forced0 = kr.forced || 0, t0 = S.gameT; let n = 0, call = true, last = "", since = 0;
+          const H = __HR, S = __lp.state; H.start(); const ok = H.mission(key, parts), m0 = rsq.m, o = { ok, parts, steps: [], at: {}, bad: [], text: [], arrow: 0, off: 0, cut: 0, hid: {}, solid: 0 }, forced0 = kr.forced || 0, t0 = S.gameT; let n = 0, call = true, last = "", since = 0;
           const inB = (p) => { const v = new THREE.Vector3(p.x, p.y, p.z).project(camera); return v.z < 1 && Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98; };
           H.onFrame = () => {
             const m = rsq.m; if (!m) return; n++; const k = m.k, key = H.row(), r = k.rows[k.i], c = camera.position; if (o.at[key] === undefined) { o.at[key] = +(S.gameT - t0).toFixed(1); o.steps.push(key); }
@@ -36,6 +36,7 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
               const R = r.targets(m)[0]; if (R) { const q = R.r * 0.9; if (R.x - q < 0 || R.y - q < 0 || R.x + q > innerWidth || R.y + q > innerHeight) o.bad.push([key, "off", R.x | 0, R.y | 0]); for (const b of H.boxes()) if (Math.hypot(Math.max(b.x0 - R.x, 0, R.x - b.x1), Math.max(b.y0 - R.y, 0, R.y - b.y1)) < q) o.bad.push([key, b.id, R.x | 0, R.y | 0]); }
               if (R && m.on && rsq.camU >= 1 && r.at) { const q = r.at(m); if (!inB(q) || heClearTo(c.x, c.y, c.z, q.x, q.y, q.z, 0.1) < 0.97 || !inB(he) || heClearTo(c.x, c.y, c.z, he.x, he.y + 0.5, he.z, 0.1) < 0.97) o.hid[key] = (o.hid[key] || 0) + 1; }
             }
+            if (m.key === "cat" && !r.home && !r.go && k.phase === "do" && m.on && rsq.camU >= 1 && n % 5 === 0) { const c = kc.c, e = camera.matrixWorld.elements; for (const s of [-1, 1]) if (!inB({ x: c.x + e[0] * s * c.k, y: c.y + 1.5 * c.k, z: c.z + e[2] * s * c.k })) o.cut++; }
             if (n % 6 === 0 && !m.on && !m.payShot && rsq.camU <= 0 && !inB(he)) o.off++;
             if (n % 30 === 0) { const s = [...document.querySelectorAll("#mkStrip, #mkLayer, #mkGhost")].map(e => e.textContent.trim()).join(""); if (s) o.text.push(s.slice(0, 30)); }
           };
@@ -45,7 +46,7 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
         }, [key, parts]);
         const tag = `(${at}, ${Object.values(parts).join("/")})`;
         check(`KM2 ${key} ${tag} the finger held on the ring: its steps in order, to the end, no bang, nothing solid, nothing left, no way through a wall (${p.T} s)`, p.ok && JSON.stringify(p.steps) === JSON.stringify(STEPS[key](parts.sur)) && p.end === "end:done" && !p.bangs && !p.solid && !p.left.length && !p.forced && p.T > 35 && p.T < 150, p);
-        check(`KM2 ${key} ${tag} what he must point at always on the glass and clear of the buttons; the yellow arrow while he looks; what he must tap in the picture with nothing before it, and Kite too; zero text`, !p.bad.length && !p.text.length && !p.arrow && !p.off && !Object.keys(p.hid).length, { bad: p.bad, text: p.text, arrow: p.arrow, off: p.off, hid: p.hid });
+        check(`KM2 ${key} ${tag} what he must point at always on the glass and clear of the buttons; the yellow arrow while he looks; what he must tap in the picture with nothing before it, all of the cat, and Kite too; zero text`, !p.bad.length && !p.text.length && !p.arrow && !p.off && !p.cut && !Object.keys(p.hid).length, { bad: p.bad, text: p.text, arrow: p.arrow, off: p.off, cut: p.cut, hid: p.hid });
       }
     }
     if (want(3)) {

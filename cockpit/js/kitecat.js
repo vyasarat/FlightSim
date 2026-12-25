@@ -220,7 +220,8 @@ function kcShot(m) {
   const r = krRow(m), T = m.st, h = T.home;
   if (m.shotN || r.key === "party") return kmHomeShot(h, KM.wide[0], KM.wide[1], 7.5, KM.look.end);
   if (r.home) return kmHomeShot(h, KM.near[0], KM.near[1], 5.6, KM.look.near);
-  const P = r.perch(m), her = T.hopped ? T.box.seat : T.seat, foot = P.y - HE.height / 2, top = her.y + 2.9 * kc.c.o.k, pts = [[P.x, foot, P.z], [P.x, foot + 4, P.z], [her.x, foot, her.z], [her.x, top, her.z], [P.x * 2 - her.x * 1 - (P.x - her.x) * 0.7, foot, P.z * 2 - her.z - (P.z - her.z) * 0.7]].map(q => new THREE.Vector3(...q));
+  const P = r.perch(m), her = T.hopped ? T.box.seat : T.seat, foot = P.y - HE.height / 2, top = her.y + 2.9 * kc.c.o.k, pts = [[P.x, foot, P.z], [P.x, foot + 4, P.z], [her.x, foot, her.z], [her.x, top, her.z], [P.x * 2 - her.x * 1 - (P.x - her.x) * 0.7, foot, P.z * 2 - her.z - (P.z - her.z) * 0.7]].map(q => new THREE.Vector3(...q)), W = KC.wide[T.hopped ? "box" : T.where];
+  for (const [x, z] of [[W, 0], [-W, 0], [0, W], [0, -W]]) pts.push(new THREE.Vector3(her.x + x, her.y + 1, her.z + z));   // (all of her, upright too: not only her middle)
   const a = Math.atan2(her.x - P.x, her.z - P.z), ways = KC.ways.flatMap(w => KC.down.map(d => [Math.sin(a + w), -d, Math.cos(a + w)]));
   const S = kmView(pts, ways, [{ x: P.x, y: P.y + 0.4, z: P.z }, { x: her.x, y: her.y + 1.4 * kc.c.o.k, z: her.z }], foot); T.view = [S.fwd.x, S.fwd.z]; return S;
 }
