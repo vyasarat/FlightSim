@@ -257,6 +257,7 @@ function updateCrashWarning(dt) {
   const muted = (typeof demoAlarmMuted === "function" && demoAlarmMuted()) ||
                 (typeof carrierAlarmMuted === "function" && carrierAlarmMuted()) ||
                 (typeof dadAlarmMuted === "function" && dadAlarmMuted()) ||   // v147: dad mode has its own warnings
+                dcHolds() ||   // (v285) the double catch: nothing there can hit anything
                 menuOpen();   // (v212) behind the picker nothing is about to happen: the world holds still there
   // The helicopter has no GROUND warning (v139): it lands anywhere solid and
   // hovers over water, so a descent is never a crash about to happen -- and the
@@ -332,6 +333,7 @@ function updateSky(dt) {
   // (v235) the space shuttle's Earth is a sphere of its own that fades in over the ground: the ground fades into
   // the haze first, so nothing of it (its roads) shows through (shuttle.js shFogVeil; no other vehicle has one)
   if (state.vp.shuttle && typeof shFogVeil === "function") { const v = shFogVeil(sf); if (v > 0) { fogNear = lerp(fogNear, TUNE.shuttle.earthVeil[0], v); fogFar = lerp(fogFar, TUNE.shuttle.earthVeil[1], v); } }
+  { const F = dcSky(top, hor); if (F) { fogNear = F[0]; fogFar = F[1]; } }   // (v289) the double catch in the fog
   const dEnv = typeof dadEnv === "function" ? dadEnv() : null;   // v158: a dad mission's own sky (null in his game)
   if (dEnv) { fogNear = dEnv.fogNear; fogFar = dEnv.fogFar; }
   scene.fog.color.copy(hor);
@@ -566,6 +568,7 @@ function framePicture(dt, tail) {
     updateSky(dt);
     updateFx(dt);
   }
+  dcLate();   // (v285) the double catch's strip and rings
   if (typeof rsqLate === "function") rsqLate();   // (v275) a rescue's rings and hoops, on the camera this frame is drawn with
 }
 function frameControls(tail) {

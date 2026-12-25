@@ -83,7 +83,7 @@
   "eyeDx": 0,
   "eyeDy": 0,
   "eyeDz": 0,
-  "buttons": "camBtn,ejectBtn,globeBtn,heliDownBtn,heliUpBtn,menuBtn,speedBtn,vehBtn,viewBtn,washBtn",
+  "buttons": "camBtn,ejectBtn,globeBtn,heliDownBtn,heliUpBtn,menuBtn,radioBtn,speedBtn,vehBtn,viewBtn,washBtn",
   "crash": {
    "exploded": false,
    "crashable": false
@@ -150,7 +150,7 @@
   "eyeDx": -0.5,
   "eyeDy": 1.4,
   "eyeDz": -0.1,
-  "buttons": "camBtn,ejectBtn,fastBtn,globeBtn,menuBtn,slowBtn,vehBtn,viewBtn",
+  "buttons": "camBtn,ejectBtn,fastBtn,globeBtn,menuBtn,radioBtn,slowBtn,vehBtn,viewBtn",
   "crash": {
    "exploded": true,
    "backDx": 0,

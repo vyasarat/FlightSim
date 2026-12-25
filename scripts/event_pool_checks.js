@@ -113,7 +113,7 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
     const bad = await page.evaluate(async (FLY) => {
       const L = window.__lp, st = L.state;
       L.noRender = true; L.api.skipScreens();
-      const out = [];
+      const out = [], radio = window.__radioDown = [];
       let coastSeen = null;
 
       const snapshot = () => {
@@ -136,6 +136,8 @@ module.exports = async function eventPoolChecks({ newPage, check }) {
         }
         for (const id of a.buttons) {
           if (id === own) continue;
+          // (v288) the radio button offers a mission: down while one is on or calling, or where none can start; up anywhere else
+          if (id === "radioBtn" && (rsq.m || !rsqDefsNow().some(d => rsqMay(d, true)))) { radio.push(`${who}: ${rsq.m ? (rsq.m.call ? "calling" : "on") : "none can start"}`); continue; }
           if (!b.buttons.includes(id)) out.push(`${who}: TAKES AWAY -- control ${id} went`);
         }
         if (b.cards < a.cards) out.push(`${who}: TAKES AWAY -- picker ${a.cards} -> ${b.cards} cards`);

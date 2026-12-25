@@ -12,6 +12,7 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Sittings (newest first)
 
+- 2026-12-24, v289's trial (the parent, on the iPad): the monster truck was fine; the Starship launched straight away "just went to space", no catch; the helicopter never offered a second mission. Both fixed in v292.
 - 2026-12-13, v250: played all five voiced missions; loved the voice. 'Mission Control is so proud' repeats too often; the drag-into-its-shape steps are janky (can't see where it goes, or the shape doesn't match). Wants voice on other vehicles, planes first.
 - 2026-12-12, v245: played the voiced satellite act; "the voice works: he and his dad both like it."
   Keep Brian, the same tone and amount of talking, on the other acts. The three satellite-looking
@@ -31,6 +32,10 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v292: he plays three missions in a row in the helicopter without help, only by the radio button; in the Starship he never asks where the catch is.
+- v289: he goes on after the booster without being shown, says "round the world" as he drags it, and asks for the boom again; the ship's catch needs no help, because he has done the arms once.
+- v288: he taps the radio button again as soon as a mission ends, to see who it is this time.
+- v287: he hears the radio on the pad and launches; at the tower he drags the arms under the booster without the ghost hand, shouts at the clang, and goes back to the pad to do it again.
 - v286: he touches a roof, sees the ring, and Kite lands on it, the first time and without help; he plays "land there" for minutes. He laughs at the bathtub, and asks for it again when Paul comes on foot.
 - v284: he taps the car, hears "Tesla Model Y!", and taps all of them again to hear the names.
 - v283: the first time he sees the big yellow arrow as Captain Kite he swings to it, and he asks to catch the robbers again.

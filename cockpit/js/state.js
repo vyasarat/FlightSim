@@ -203,7 +203,7 @@ const LEAVE = {
   crane:         () => { if (typeof crLeave === "function") crLeave(); },   // the crane's towers stand back up and go away (v145): its lot is drawn only while he is in it
   heavy:         (at, key) => { if (typeof heavyReset === "function" && !(TUNE.vehicles[key] && TUNE.vehicles[key].heavy)) heavyReset(); },   // the heavy's side boosters do not outlive it
   heli:          () => { if (typeof heliReset === "function") heliReset(); },
-  rescue:        () => { if (typeof rsqReset === "function") rsqReset(); },   // (v275) a rescue under way ends quietly: nothing of it is left
+  rescue:        (at) => { if (typeof rsqReset === "function") rsqReset(); if (typeof dcReset === "function") dcReset(at); },   // (v275) a rescue under way ends quietly: nothing of it is left
   // (v214) ... and off the giant toy track: it stayed on, and the next frame put him back on the
   // rail -- the globe took him nowhere, but saved London as his start
   track:         () => { if (typeof trackReset === "function") trackReset(); },
