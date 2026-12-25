@@ -40,7 +40,7 @@ const KR_PARTS = deckParts("robbers", {
   nick: ["tiptoe", "hop", "twirl"],            // over the roofs: TUNE.rescue.kite.routes
   paul: ["roll", "march", "skip", "tub"],      // down on the street; "tub": in his bathtub on wheels
 });
-const kr = { built: false, on: false, seed: 0x2c91, last: {}, st: null, auto: false, aimed: false, latch: null, latchN: 0, rob: {}, slow: 1, back: 0, hangT: 0, bits: [], bitAt: 0, sq: 0 };
+const kr = { built: false, on: false, seed: 0x2c91, last: {}, st: null, auto: false, aimed: false, latch: null, latchN: 0, rob: {}, slow: 1, back: 0, hangT: 0, bits: [], bitAt: 0, sq: 0, lift: 0 };
 const krV = new THREE.Vector3(), krW = new THREE.Vector3(), krU = new THREE.Vector3(), krC = new THREE.Color(), krQ = new THREE.Quaternion(), krE = new THREE.Euler(), krM = new THREE.Matrix4(), krUp = new THREE.Vector3(0, 1, 0);
 function krRnd() { kr.seed = (kr.seed * 1664525 + 1013904223) >>> 0; return kr.seed / 4294967296; }   // (its own stream)
 function krNow() { return rsq.m && rsq.m.def.kite ? rsq.m : null; }   // (any mission of his)

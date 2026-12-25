@@ -3204,7 +3204,7 @@ const TUNE = {
     // (v290) what his other two missions share (js/kitemission.js). At home, in m from its middle as the picture has it (to the right, nearer): whoever is waiting,
     // Kite, the big thing of the end, the crowd; the two pictures' half widths. homes: [x, z, its front's way], surveyed with room for all of it and for the camera (scripts/kite_missions_survey.js)
     kiteMore: {
-      homes: { square: [-438, 4188, 1, 0] },
+      homes: { elm: [-272, 4052, 1, 0], lawn: [-384, 4052, 1, 0], corner: [-416, 4116, -1, 0], park: [-532, 4052, -1, 0], clock: [-384, 4116, 1, 0], maple: [-312, 4208, -1, 0], river: [-204, 3924, -1, 0], east: [-168, 4048, 1, 0], mill: [-384, 3984, 1, 0], south: [-312, 4248, -1, 0], lane: [-276, 3984, 1, 0], dock: [-384, 4312, 1, 0], top: [-524, 3816, -1, 0], west: [-528, 3944, 1, 0] },   // [x, z, and the way its front looks, across the island: up it, the whole city is drawn]: pavement all round, and before the picture (scripts/kite_missions_survey.js homes)
       homeD: 170, above: 4, endT: 10.5, partyT: 6, hearts: 26, heartT: 1.8, jump: 1.1, hop: [11, 10.5],   // m from the find to home, about; m over it he lands from; s of the end; a jump's height; a hop: m/s up, and how that makes its time
       ownerAt: 2.9, kiteAt: 6.6, bigAt: -5, bigOut: -0.5, crowd: [-1.5, -6.5], near: [0, 9.5], wide: [-11, 9],
       beam: { r: 2.2, up: 150, op: 0.35 },                                 // the light over whoever is waiting
@@ -3213,7 +3213,11 @@ const TUNE = {
     // (v290) the cat on the roof (js/kitecat.js)
     cat: {
       // [what she sits on: x, roof y, z; Kite beside it: x, z; the box on the next roof: x, y, z; Kite beside that: x, z], surveyed (scripts/kite_missions_survey.js)
-      spots: { tower: [[-555.4, 75.3, 4189, -549, 4189, -585.4, 75.2, 4201, -579, 4201]], garden: [[-555.4, 75.3, 4189, -549, 4189, -585.4, 75.2, 4201, -579, 4201]], washing: [[-555.4, 75.3, 4189, -549, 4189, -585.4, 75.2, 4201, -579, 4201]] },
+       spots: {
+        tower: [[-562.3,59.7,4120.7,-557.6,4125.4,-558.3,75.41,4074.7,-558.3,4079.5], [-256.3,51.88,4114.7,-251.6,4119.4,-267.3,59.34,4140.7,-267.3,4145.5], [-676.3,84.44,4004.7,-669.7,4004.7,-705.3,85.3,3939.7,-700.5,3939.7], [-685.3,80.11,4183.7,-678.7,4183.7,-648.3,60.95,4203.7,-643.5,4203.7], [-244.3,60.84,3878.7,-239.6,3883.4,-267.3,52.49,3848.7,-262.5,3848.7]],
+        garden: [[-556.3,63.35,4007.7,-556.3,4014.3,-558.3,75.41,4071.7,-558.3,4076.5], [-136.3,50.73,4312.7,-131.6,4317.4,-165.3,52.75,4338.7,-160.5,4338.7], [-700.3,59.93,4139.7,-700.3,4146.3,-687.3,52.31,4112.7,-682.5,4112.7], [-379.3,76.72,3875.7,-372.7,3875.7,-432.3,70.92,3860.7,-427.5,3860.7], [-703.3,85.3,3941.7,-696.7,3941.7,-678.3,84.44,4002.7,-673.5,4002.7]],
+        washing: [[-568.3,83.79,3941.7,-561.7,3941.7,-597.3,84.35,4002.7,-592.5,4002.7], [-430.3,61.25,4315.7,-425.6,4320.4,-444.3,53.69,4376.7,-439.5,4376.7], [-700.3,61,4073.7,-700.3,4080.3,-675.3,68.64,4058.7,-678.7,4055.3], [-163.3,53.63,3881.7,-156.7,3881.7,-150.3,53.91,3848.7,-145.5,3848.7], [-643.3,53.29,4246.7,-638.6,4251.4,-675.3,51.71,4247.7,-670.5,4247.7]],
+      },
       seat: { tower: [0, 6.1, 0], garden: [0, 1.06, 0], washing: [0, 1.3, -0.9], box: [0, 0.3, 0] }, room: { tower: 3, garden: 4, washing: 4.2, box: 2.2 },   // where she sits on it; how wide it is (m)
       start: 170, hopT: 1.5, hopUp: 9, climbT: 0.9, arms: 2.0, armK: 0.62,        // m off it is, about; her leaps; how high she is held, and how big then
       birds: { n: 10, t: 3, k: 1.15, r: { tower: 2.3, garden: 2.7, washing: 3 }, low: { garden: 1.0, washing: 1.3 } },
