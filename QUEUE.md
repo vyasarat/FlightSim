@@ -117,6 +117,10 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    bus; the helicopter's landing pad is under the dials at 1024 wide; two of its three sets of people look alike; the speedboat is small
    alongside and in the pull; a person can stand behind the cake or the tuba; the race's flag is yellow like the radio; the palm island's sand and
    fallen tree can overlap the boat; the radio's glow runs over the missile button's edge.
+   From v292's (2026-12-25): the truck's own start from the seat is a flat blue slab, the radio on it upright; its first hoop is over the ramp dead ahead and
+   out-pulls the arrow to the right, and is drawn through the strip; for a second after a mission the helicopter is under the dials and the truck off to the
+   side (the view swinging back); the Starship is dark against its dark tower; a tree between camera and truck at the new farm; from far off (4 km) the
+   helicopter's mission is about a minute and a half, half of it the way there.
 3a. **Captain Kite's cat and balloon, polish** (v293; none of it blocks): the view as he tows the balloon home over the long avenues is the dearest of
    his (793 draws in the render rig, which had not merged the still things yet; `kite_missions_renders.js` now merges them first and says whose the most
    are); a finger 6 s into an ending gives him Kite back, but the radio button comes when the ending is over (10.5 s, the robbers' 11).

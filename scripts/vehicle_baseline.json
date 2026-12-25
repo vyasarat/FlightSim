@@ -83,7 +83,7 @@
   "eyeDx": 0,
   "eyeDy": 0,
   "eyeDz": 0,
-  "buttons": "camBtn,ejectBtn,globeBtn,heliDownBtn,heliUpBtn,menuBtn,speedBtn,vehBtn,viewBtn,washBtn",
+  "buttons": "camBtn,ejectBtn,globeBtn,heliDownBtn,heliUpBtn,menuBtn,radioBtn,speedBtn,vehBtn,viewBtn,washBtn",
   "crash": {
    "exploded": false,
    "crashable": false

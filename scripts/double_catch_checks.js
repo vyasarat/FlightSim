@@ -1,13 +1,13 @@
 "use strict";
 // THE STARSHIP'S DOUBLE CATCH (v285, doublecatch.js; the ship's half v289, doublecatch2.js), played by real touches on the iPad both ways.
-//   DC1  on the pad the radio calls; nobody answering it goes quiet and leaves nothing; launched before the call, an ordinary flight
+//   DC1  on the pad the voice tells him, and it waits as long as he stands there; launched at once, or before it has spoken, it is the mission (v292)
 //   DC2  the whole of it: the twenty-four steps in order, no bang, brisk, the voice's line at every step; then the whole rocket on its pad; no more draws than the first half's worst
 //   DC3  everything he must touch on the screen and clear of every control; the tower, the arms and the booster in the picture at
 //        the catch; the camera still under his finger; zero text
 //   DC4  hands off after the launch: the help does every step with him
 //   DC5  the arms held away from the light: the booster hovers, never comes down, never bangs; brought back, they catch it
 //   DC6  every way out at five of the steps: over at once, nothing left, the arms back at their place
-//   DC8  never forced: after any ending his next launch is an ordinary one, and the radio calls again on the one after; a launch left
+//   DC8  every launch from the pad is the mission (v292): after any ending, or left by any way out, his next launch is the mission again; a launch left
 //        early still has its flight's event waiting; the bang exit (none is possible) puts him high up and flying
 //   DC9  the ship's half: his drag moves the handle and the ship eases after it: the wrong way or let go undoes nothing, never a jump, never past the end; a drag at a tap's step turns nothing
 //   DC10 the surprises: each dealt once before any comes back; night, fog and wind each played home, and the sky given back
