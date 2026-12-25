@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 const D2Q = DCQ.two;
 const dc2Q1 = new THREE.Quaternion(), dc2Q2 = new THREE.Quaternion(), dc2N = new THREE.Vector3(), dc2D = new THREE.Vector3(), dc2X = new THREE.Vector3(), dc2Z = new THREE.Vector3(), dc2P = new THREE.Vector3(), dc2M = new THREE.Matrix4();
+const dc2Lit = new THREE.Color(D2Q.lit);
 const dc2Scale = (m) => dcSize() * DCQ.big * m.v.k;
 
 // ---- its things ------------------------------------------------------------------------------------------------------
@@ -30,7 +31,7 @@ function dc2Ship() {
 function dc2Build() {
   const Q = dcBuild(); if (Q.two) return Q.two;
   return vkQuiet(0, () => {
-    const K = TUNE.palette, B = new THREE.BoxGeometry(1, 1, 1), g = new THREE.Group(), ship = dc2Ship();
+    const K = TUNE.palette, B = new THREE.BoxGeometry(1, 1, 1), g = new THREE.Group(), ship = dc2Ship(); ship.material = ship.material.clone();   // (its own light: more at night)
     const door = rsqMesh([{ g: B, c: K.white, p: [0, 0, 0], s: [1.5, 0.14, 4.1] }, { g: B, c: K.fire, p: [0, 0.08, -1.7], s: [1.5, 0.06, 0.35] }, { g: B, c: K.fire, p: [0, 0.08, 1.7], s: [1.5, 0.06, 0.35] }]);
     g.add(ship, door);
     // the three flames, a wide orange one and a white-hot one in it each
@@ -61,7 +62,7 @@ function dc2Build() {
     const rim = new THREE.Mesh(new THREE.SphereGeometry(1.03, 48, 32), new THREE.MeshBasicMaterial({ color: 0x7fc4ff, transparent: true, opacity: 0.5, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     const globe = new THREE.Group(), tilt = new THREE.Group(); tilt.add(ball); globe.add(tilt, rim);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(E.way, 0.22, 6, 72), new THREE.MeshBasicMaterial({ color: 0x5ff1ff, transparent: true, opacity: 0.7, fog: false }));
-    return Q.two = { g: dcPut(g), door, flames, heat, sats, board: dcPut(board), globe: dcPut(globe), tilt, ball, ring: dcPut(ring) };
+    return Q.two = { g: dcPut(g), ship, day: ship.material.emissive.clone(), door, flames, heat, sats, board: dcPut(board), globe: dcPut(globe), tilt, ball, ring: dcPut(ring) };
   });
 }
 function dc2Things() { const G = dc.kit && dc.kit.two; return G ? [["ship of the second half", G.g], ["Earth", G.globe], ["way round", G.ring], ["picture", G.board], ...G.sats.map((g, i) => ["satellite " + i, g])] : []; }
@@ -81,6 +82,7 @@ function dc2Draw(m) {
   if (v.hang) { dc2At(m, -D2Q.mid, 0, dc2P); v.c.x = dc2P.x; v.c.y = dc2P.y; v.c.z = dc2P.z; }
   G.g.visible = !v.h.hide; G.g.position.copy(v.o); G.g.quaternion.copy(v.q); G.g.scale.setScalar(s);
   G.door.position.set(0, 1.21, -2.5 - 3.4 * v.door); G.door.scale.z = 1 - 0.55 * v.door;
+  G.ship.material.emissive.copy(G.day).lerp(dc2Lit, state.nightF * (1 - state.spaceF));
   G.flames.visible = v.fire > 0.02; if (G.flames.visible) G.flames.scale.set(1, 1, D2Q.flame * v.fire * (1 + 0.1 * Math.sin(m.t * 47) + 0.07 * Math.sin(m.t * 31)));
   G.heat.visible = v.heat > 0.01; if (G.heat.visible) G.heat.children.forEach((q, i) => { q.material.opacity = q.userData.o * v.heat * (0.86 + 0.14 * Math.sin(m.t * (23 + i * 9))); if (q.isSprite) q.material.rotation = v.a; });
 }
@@ -136,7 +138,7 @@ DC_ROWS.push(
     frame(m, g) { const ts = this.targets(m), i = mkTap(m.k, g, ts); if (i < 0) return false; dc2Out(m, ts[i].i); return true; },
     assist(m) { const i = m.v.out.findIndex(q => !q); if (i >= 0 && m.t - (m.s.satT || 0) > 0.8) dc2Out(m, i); }, done: (m) => !!m.v && m.v.out.every(q => q), end(m) { if (m.v) m.v.out = m.v.out.map(q => q || m.t); } },
   dcTapRow({ key: "photo", icon: DC2_ICON.photo, pay: DC_P2.photo, shot: "orbit", r: DCQ.touchBig, at: (m, o) => dc2Off3(m, D2Q.board, o), begin(m) { dc2Set(m, { door: 1 }); dc2Orbit(m); m.v.out = m.v.out.map(q => q || m.t - 9); }, onDone(m) { m.payShot = "selfie"; shutter(); } }),
-  dc2DragRow({ key: "earth", icon: DC2_ICON.earth, pay: DC_P2.earth, shot: "globe", cut: true, u: "round", px: 230, way: [1, 0], at: (m, o) => dc2Off3(m, [-9, 1, 0], o), begin(m) { dc2Set(m, { k: D2Q.globe.ship, door: 0 }); dc2Orbit(m); } }),
+  dc2DragRow({ key: "earth", icon: DC2_ICON.earth, pay: DC_P2.earth, shot: "globe", cut: true, u: "round", px: 230, way: [1, 0], at: (m, o) => o.set(m.tw.x - m.hx * 9, m.tw.gy + D2Q.high, m.tw.z - m.hz * 9), begin(m) { dc2Set(m, { k: D2Q.globe.ship, door: 0 }); dc2Orbit(m); } }),
   dcTapRow({ key: "brake", icon: DC2_ICON.brake, pay: DC_P2.brake, shot: "orbit", cut: true, at: (m, o) => dc2At(m, 0.9, 0, o), begin(m) { dc2Set(m, { door: 0 }); dc2Orbit(m); }, onDone(m) { m.s.brake = m.t; m.shake = 0.5; liftoffRoar(); } }),
   dc2DragRow({ key: "belly", icon: DC2_ICON.belly, pay: DC_P2.belly, shot: "dive", cut: true, u: "belly", px: 190, way: [0.2, -1], at: (m, o) => dc2Off3(m, [7, -7, 0], o), begin(m) { dc2Set(m, { door: 0 }); dc2Orbit(m); dc2Sky(m); } }),
   dc2DragRow({ key: "glow", icon: DC2_ICON.glow, pay: DC_P2.glow, shot: "entry", u: "calm", px: 200, way: [1, 0], at: (m, o) => dc2Off3(m, [-6, 0, 0], o), begin(m) { dc2Set(m, { door: 0, low: 0 }); dc2Orbit(m); dc2Sky(m); noiseBurst(1.6, 220, 0.35, 0); }, onDone(m) { m.s.boom = m.t; m.s.boomed = false; sonicBoom(); m.shake = 1; m.say.push("boom"); } }),

@@ -10,6 +10,17 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v289 (2026-12-24): he flies on round the world, and the same arms catch the ship (the double catch, second half)
+
+In his game: **after the booster is rolled away he is in space in the ship: he lets three satellites out, flies all the way
+round the Earth, comes home belly-first in a glow of orange with a double boom, and catches the ship with the same arms.** Then it goes
+back on top of its booster, with lights, horns and confetti, and the whole rocket stands on its pad ready to fly. Twelve more steps
+(13 to 24), one touch each; the voice tells every one. He can leave after the booster, as before: that half still has its own ending.
+His drag moves only the glowing handle and the tower's arms: the ship eases round after the handle by itself, and letting go or pulling
+the wrong way undoes nothing. Not under it, the ship hovers and waits; no bang is possible. Four surprises, one a flight, all seen
+before any comes back: an engine that won't light, a windy catch, a night landing and a foggy one, with the tower lit up.
+`js/doublecatch2.js`; the arms and the catch are one piece of code for both halves. The game's own satellite button stays away while the mission flies.
+
 ## v288 (2026-12-24): missions that don't repeat, and a radio button that starts one
 
 In his game: **the three rescues are never the same twice running, and a glowing yellow radio button gives him one whenever he wants.**

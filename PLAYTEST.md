@@ -31,6 +31,7 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v289: he goes on after the booster without being shown, says "round the world" as he drags it, and asks for the boom again; the ship's catch needs no help, because he has done the arms once.
 - v288: he taps the radio button again as soon as a mission ends, to see who it is this time.
 - v287: he hears the radio on the pad and launches; at the tower he drags the arms under the booster without the ghost hand, shouts at the clang, and goes back to the pad to do it again.
 - v286: he touches a roof, sees the ring, and Kite lands on it, the first time and without help; he plays "land there" for minutes. He laughs at the bathtub, and asks for it again when Paul comes on foot.
