@@ -9,7 +9,7 @@
 //        (v293) Where he has several kinds of mission (Captain Kite: the robbers, the cat, the balloon) the first taps give each kind once, and the next is not the last again;
 //        and in his endings the button is there the moment a finger has given him Kite back, long before the scene is over: tapped then, that one is done and the next is on
 //   MR3  the helicopter as far from every rescue as the radio reaches (its way there is the longest there is), and on the ground at each city: the button, and
-//        the mission to its end, every hoop of the way drawn
+//        the mission to its end, every hoop of the way drawn (from -280, 1630 a town is built across the way after the tap: it flew him into it once)
 const { fakeTouchInstall } = require("./noisy_drive.js"), { doubleCatchInstall } = require("./double_catch_play.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { boatRescueInstall } = require("./boat_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js"), { kiteMissionsInstall } = require("./kite_missions_play.js");
 const VEH = [["helicopter", [heliRescueInstall]], ["speedboat", [heliRescueInstall, boatRescueInstall]], ["monster", [heliRescueInstall, truckRescueInstall]], ["hero", [heliRescueInstall, kiteRobbersInstall, kiteMissionsInstall]]];
 const WAIT = 1.2;   // s from a mission's end (or from his start) to the button
@@ -85,13 +85,13 @@ module.exports = async function missionRowChecks({ newPage, check, beat }) {
       const x = await page.evaluate(() => {
         const R = __ROW, H = __HR, S = __lp.state, T = TUNE.rescue.heli, near = (x, z) => Math.min(...hr.sites.map(s => Math.hypot(s.x - x, s.z - z))), out = [], P = [];
         H.start(0); for (const s of hr.sites) for (let a = 0; a < 16; a++) { const q = { x: s.x + Math.cos(a * Math.PI / 8) * (T.callFar - 80), z: s.z + Math.sin(a * Math.PI / 8) * (T.callFar - 80) }; if (near(q.x, q.z) > T.callFar - 200) P.push(q); }
-        const go = (o) => { for (o.wait = 0; o.wait < 72 && !R.at(el.radioBtn); o.wait++) R.step(1); o.tap = R.tap(el.radioBtn); R.step(2); const m = rsq.m; o.on = !!m && !m.call; if (o.on) { let n = 0, bad = 0; H.onFrame = () => { const m = rsq.m; if (!m || !m.way || !rsq.hoops) return; n = Math.max(n, m.way.pts.length); if (m.way.pts.length > rsq.hoops.list.length) bad++; }; o.d = Math.round(Math.hypot(m.site.x - S.x, m.site.z - S.z)); o.s = +H.play({ react: 0.3 }).toFixed(1); H.onFrame = null; o.hoops = n; o.short = bad; o.end = rsq.log.slice(-1)[0].what; } o.bangs = H.bangs + R.bangs; out.push(o); };
-        for (const q of [P[0], P[P.length >> 1]]) { H.start(0); R.bangs = 0; S.x = q.x; S.z = q.z; S.y = heli.altitude = Math.max(S.y, terrainEff(q.x, q.z) + 120); heli.target = null; H.step(5); go({ from: "far", at: [q.x, q.z].map(Math.round) }); }
+        const go = (o) => { for (o.wait = 0; o.wait < 72 && !R.at(el.radioBtn); o.wait++) R.step(1); o.tap = R.tap(el.radioBtn); R.step(2); const m = rsq.m; o.on = !!m && !m.call; if (o.on) { let n = 0, bad = 0; o.built = 0; let ys = null; const gen = buildingGen; H.onFrame = () => { const m = rsq.m; if (m && m.way && m.way.key === "fly") { const y = m.way.pts.map(p => p.y); if (ys && gen !== buildingGen && y.some((v, i) => v > ys[i] + 1)) o.built++; ys = y; } if (!m || !m.way || !rsq.hoops) return; n = Math.max(n, m.way.pts.length); if (m.way.pts.length > rsq.hoops.list.length) bad++; }; o.d = Math.round(Math.hypot(m.site.x - S.x, m.site.z - S.z)); o.s = +H.play({ react: 0.3 }).toFixed(1); H.onFrame = null; o.hoops = n; o.short = bad; o.end = rsq.log.slice(-1)[0].what; } o.bangs = H.bangs + R.bangs; out.push(o); };
+        for (const q of [P[0], P[P.length >> 1], { x: -280, z: 1630 }]) { H.start(0); R.bangs = 0; S.x = q.x; S.z = q.z; S.y = heli.altitude = Math.max(S.y, terrainEff(q.x, q.z) + 120); heli.target = null; H.step(5); go({ from: "far", at: [q.x, q.z].map(Math.round) }); }
         for (const ap of [1, 2]) { __lp.api.setVehicle("helicopter"); __lp.api.spawnAt(ap, 0); __lp.api.skipScreens(); H.bangs = R.bangs = 0; H.step(20); go({ from: "ground " + ap }); }
         return { n: P.length, out };
       });
       console.log(`MR3 ${at} ` + JSON.stringify(x)); if (beat) beat();
-      check(`MR3 ${at} the helicopter, far from every rescue and on the ground at the other cities: the button, the whole way drawn, the mission to its end`, x.out.length === 4 && x.out.every(o => o.on && o.wait < 72 && !o.short && o.end === "end:done" && !o.bangs) && x.out.some(o => o.d > 3000), x);
+      check(`MR3 ${at} the helicopter, far from every rescue and on the ground at the other cities: the button, the whole way drawn, the mission to its end, never flown into a town built on the way`, x.out.length === 5 && x.out.every(o => o.on && o.wait < 72 && !o.short && o.end === "end:done" && !o.bangs) && x.out.filter(o => o.d > 3000).length >= 3 && x.out[2].built > 0, x);
       check(`mission row ${at} helicopter, far: no page errors`, !errors.length, errors.slice(0, 3)); await ctx.close();
     }
   }

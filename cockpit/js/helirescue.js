@@ -20,7 +20,7 @@
 const HRQ = RSQ.heli;
 const HR_PARTS = { who: ["climber", "painter", "baker", "tuba"], wrong: ["balloon", "snowball", "ladder"], surprise: ["goat", "gull", "gust"], end: ["family", "dogs", "party"] };
 const HR_WHERE = ["snow", "red", "green"];
-const hr = { built: false, on: false, mts: [], pads: [], cl: null, who: {}, bow: null, folk: [], kit: null, sites: [], goP: null, tgt: null, climb: null };
+const hr = { built: false, on: false, mts: [], pads: [], cl: null, who: {}, bow: null, folk: [], kit: null, sites: [], goP: null, tgt: null, climb: null, gen: 0 };
 
 // ---- the mountain as a floor -------------------------------------------------------------------------------------
 function hrShape(r, a, M) {   // its height over its foot at r m from the middle, bearing a
@@ -138,12 +138,25 @@ function hrAxis(m, a0, a1) {   // the pull's line on the screen
 
 // ---- the helicopter, sent places (the kit's def doors) ---------------------------------------------------------------------
 function hrSend() { const p = hr.goP; heli.target = hr.tgt = { x: p.x, y: p.y, z: p.z }; heli.sky = false; heli.followPad = false; heli.stallBest = undefined; heli.stallT = 0; }
+// anything solid from `a` to `b` at the height he has now?
+function hrLow(a, b) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / RSQ.hoop.look);
+  for (let i = 1; i <= n; i++) if (solidQuery(a.x + (b.x - a.x) * i / n, state.y, a.z + (b.z - a.z) * i / n, vehSolidR() + 2, vehSolidClass(), state.y - TUNE.gearHeight)) return true;
+  return false;
+}
+// THE LEG ASKED AGAIN (v292): the hoops are laid at the tap, but a town is only built once he is near (scenery.js: `sceneryRadius` m round him, and again as he
+// goes), so a far leg was laid over nothing. Sent along it, or drifting on to it, its hoop goes up over whatever stands there now, and over the first of the
+// leg after it (he drifts that far on: `coast`). Gives the end of that drift.
+function hrOver(p) {
+  hr.gen = buildingGen; const w = rsq.m && rsq.m.way; if (!w || w.pts[w.i] !== p) return p;
+  const q = w.pts[w.i + 1], k = q ? Math.min(1, RSQ.hoop.coast / Math.max(1, Math.hypot(q.x - p.x, q.z - p.z))) : 0, e = q ? { x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k } : p;
+  p.y = rsqClearY(state, p, p.y, heliGround); if (q) p.y = rsqClearY(p, e, p.y, heliGround);
+  return e;
+}
 function hrGo(p) {
-  hr.goP = p; hr.climb = null; heli.altitude = p.y;
+  const e = hrOver(p); hr.goP = p; hr.climb = null; heli.altitude = p.y;
   // something solid on the way at his height now: up first, then across
-  const L = Math.hypot(p.x - state.x, p.z - state.z), n = Math.ceil(L / RSQ.hoop.look); let low = false;
-  if (state.y < p.y - 3) for (let i = 1; i <= n && !low; i++) low = !!solidQuery(state.x + (p.x - state.x) * i / n, state.y, state.z + (p.z - state.z) * i / n, vehSolidR() + 2, vehSolidClass(), state.y - TUNE.gearHeight);
-  if (low) { hr.climb = p; heli.target = hr.tgt = null; if (state.phase !== "AIRBORNE") { state.phase = "AIRBORNE"; heli.vy = H.liftKick; } } else hrSend();
+  if (state.y < p.y - 3 && (hrLow(state, p) || hrLow(p, e))) { hr.climb = p; heli.target = hr.tgt = null; if (state.phase !== "AIRBORNE") { state.phase = "AIRBORNE"; heli.vy = H.liftKick; } } else hrSend();
 }
 function hrGoing(p) { return hr.goP === p && (hr.climb ? !heli.target && !heli.vertical : !!heli.target && heli.target === hr.tgt); }
 function hrSteered() { return !!heli.vertical || !!heli.target; }
@@ -248,6 +261,7 @@ function hrShow(m, what) {
 function hrFrame(m, dt) {
   const k = m.k, S = m.s, s = m.site, t = state.gameT, G = hr.kit, live = m === rsq.m, i = live ? k.i : k.rows.length, vm = vehicleModel;
   if (hr.climb && live) { if (heli.target || heli.vertical) hr.climb = null; else if (state.y > hr.climb.y - 4) { hr.climb = null; hrSend(); } }
+  else if (live && hr.goP && (hr.gen !== buildingGen || state.alarmOn) && hrGoing(hr.goP)) { const y = heli.altitude; hrGo(hr.goP); if (!hr.climb && y > heli.altitude) heli.altitude = y; }   // (the towns built again since, or something ahead: the leg asked again; a height of his own above it stays)
   const shown = live && !m.call && !state.exploding && !!vm && (state.viewChase || rsqShotOn());
   S.door += ((S.doorOn && !(S.in >= 1) ? 1 : 0) - S.door) * (1 - Math.exp(-6 * dt));
   if (S.inOn) S.in = Math.min(1, S.in + dt / HRQ.inT);
@@ -361,7 +375,11 @@ rsqRegister({
   bang(m) { const S = m.s; if (S.lift >= 1 || S.inOn) { S.lift = 1; S.inOn = true; S.in = 1; } else S.lift = 0; hr.goP = hr.tgt = hr.climb = null; },
   flareAt: (m) => ({ x: m.site.x, y: m.site.top + 3, z: m.site.z }),
   go: hrGo, going: hrGoing, steered: hrSteered, still: hrStill, put: hrPut,
-  coast(p) { const d = Math.hypot(p.x - state.x, p.z - state.z), k = Math.min(1, RSQ.hoop.coast / Math.max(1, d)); hr.goP = null; hr.climb = null; heli.altitude = p.y; heli.target = { x: state.x + (p.x - state.x) * k, y: p.y, z: state.z + (p.z - state.z) * k }; heli.sky = false; heli.stallBest = undefined; },
+  coast(p) {
+    hrOver(p); const d = Math.hypot(p.x - state.x, p.z - state.z), k = Math.min(1, RSQ.hoop.coast / Math.max(1, d)), t = { x: state.x + (p.x - state.x) * k, y: p.y, z: state.z + (p.z - state.z) * k };
+    hr.goP = null; hr.climb = null; heli.altitude = p.y; heli.target = state.y < p.y - 3 && hrLow(state, t) ? null : t;   // (something in the way at his height: he rises where he is)
+    heli.sky = false; heli.stallBest = undefined;
+  },
   fly(nx, ny) { heliBeginGesture(nx, ny); heliEndGesture(); },
   far: (m) => Math.hypot(m.site.pad.x - state.x, m.site.pad.z - state.z) > HRQ.gone,
 });

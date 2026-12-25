@@ -39,7 +39,8 @@ on the pad, leaving is as before, and the ejector seat brings him back to a whol
 starts, inside its arena, and none from most places a mission ends: it is now led round the arena, never over the motorway, and has two
 more places for the bus, one on each side of the road; the one it has just helped goes in a puff at the tap. By the car wash both
 buttons are there. From far away the helicopter's way there is
-still eight hoops, further apart. `scripts/mission_row_checks.js` plays all five the way he does:
+still eight hoops, further apart, and as he flies it each hoop goes up over any town that has appeared on the way: laid at the tap, a
+far one could take him straight into a building. `scripts/mission_row_checks.js` plays all five the way he does:
 the card, no waiting, three in a row by the radio button alone.
 
 ## v289 (2026-12-24): he flies on round the world, and the same arms catch the ship (the double catch, second half)
