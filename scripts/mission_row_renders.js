@@ -13,6 +13,7 @@ const SETS = {
     ["1-landed-at-the-start", `__lp.api.setVehicle("helicopter"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); __HR.step(40)`],
     ["2-tapped-off-by-itself", `${tapRadio}; __HR.step(75)`],
     ["3-over-landed-the-button-again", `(() => { const m = rsq.m; __HR.play({ react: 0.2 }); __HR.step(8); })()`],
+    ["3b-two-seconds-later", `__HR.step(120)`],
     ["4-the-next-one", `${tapRadio}; __HR.step(75)`]]],
   truck: [[heliRescueInstall, truckRescueInstall], [
     ["1-in-the-arena-at-the-start", `__lp.api.setVehicle("monster"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); __HR.step(40)`],
@@ -20,6 +21,7 @@ const SETS = {
     ["3-round-the-corner", `(() => { for (let i = 0; i < 900 && rsq.m && rsq.m.way && rsq.m.way.i < 2; i++) __HR.act({ react: 0.1 }); __HR.step(20); })()`],
     ["4-over-the-button-again", `(() => { __HR.play({ react: 0.2 }); __HR.step(8); })()`],
     ["5-tapped-the-old-bus-in-a-puff", `${tapRadio}; __HR.step(12)`],
+    ["5b-two-seconds-later", `__HR.step(110)`],
     ["6-the-new-field", `(() => { rsqReset(); const i = bzr.sites.findIndex(s => s.x === -450); __HR.start(i, 95, 95); bzMudBus(bzr.sites[i]); __HR.step(60); })()`],
     ["7-the-new-field-the-pull", `(() => { const s = bzr.sites.find(q => q.x === -450); rsqCall(BZ_DEF, Object.assign(s), { who: "band", wrong: "tree", surprise: "frog", end: "party", where: "field" }); rsqJoin(rsq.m); __HR.to("pull"); __HR.step(30); })()`],
     ["8-the-new-field-the-stop", `(() => { __HR.to("honk"); __HR.step(20); })()`],
