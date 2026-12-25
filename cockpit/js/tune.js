@@ -3209,9 +3209,9 @@ const TUNE = {
       homeD: 170, above: 4, endT: 10.5, partyT: 6, hearts: 26, heartT: 1.8, jump: 1.1, hop: [11, 10.5],   // m from the find to home, about; m over it he lands from; s of the end; a jump's height; a hop: m/s up, and how that makes its time
       ownerAt: 2.9, kiteAt: 6.6, bigAt: -5, bigOut: -0.5, crowd: [-1.5, -6.5], near: [0, 9.5], wide: [-11, 9],
       beam: { r: 2.2, up: 150, op: 0.35 },                                 // the light over whoever is waiting
-      // the ring never over Kite: he is this thick (m; at most `most` px), from so far over his middle to so far under it; px between them; round him to where there is
+      // the ring never over Kite: he is this thick (m; at most `most` px), from so far over his middle (`hat`: more, with the cat or the duck on his head) to so far under it; px between them; round him to where there is
       // room looked for every `step` rad, the side it is on already kept unless the other is `side` rad nearer; how fast it goes round (1/s)
-      clear: { r: 0.6, most: 110, head: 1.2, feet: -0.9, pad: 10, step: 0.1, side: 0.5, rate: 8 },
+      clear: { r: 0.6, most: 110, head: 1.2, hat: 1.2, feet: -0.9, pad: 10, step: 0.1, side: 0.5, rate: 8 },
       look: { turn: [0, 0.3, -0.3, 0.6, -0.6], near: [0.1, 0.22, 0.4], end: [0.16, 0.3, 0.45] },   // the ways a picture of a home is tried: turned (rad), and how steeply down
     },
     // (v293) the cat on the roof (js/kitecat.js)

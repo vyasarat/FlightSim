@@ -245,7 +245,7 @@ function kcShot(m) {
 }
 const KC_DEF = kmDef({
   key: "cat", rows: KC_ROWS, parts: KC_PARTS, frame: kcFrame, late: kcLate, shot: kcShot,
-  kite: { ring: kcRing, who: (m, out) => { const q = kcRing(m); out.x = q.x; out.y = q.y; out.z = q.z; return out; }, dive: () => null,
+  kite: { ring: kcRing, rider: () => kc.c.st === "ride", who: (m, out) => { const q = kcRing(m); out.x = q.x; out.y = q.y; out.z = q.z; return out; }, dive: () => null,
     goal(m) { const p = krRow(m).perch(m); kc.g.x = p.x; kc.g.y = p.y + KR.over; kc.g.z = p.z; return kc.g; },
     chase(m) { const r = krRow(m); return r.go && !r.home ? 1 - smoothstep(KR.chase.near, KR.chase.far, krFar(kcHer(m))) : 0; } },
   site() { kmBuild(true); const s = kcSpot(rsqHand(KC_DEF).where); return { x: s.x, z: s.z }; },

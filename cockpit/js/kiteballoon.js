@@ -198,7 +198,7 @@ function kbShot(m) {
 }
 const KB_DEF = kmDef({
   key: "balloon", rows: KB_ROWS, parts: KB_PARTS, frame: kbFrame, late: kbLate, shot: kbShot,
-  kite: { ring: (m) => krRow(m).home ? kbOwner(m) : kbRing(m), who: (m, out) => { const q = krRow(m).home ? kbOwner(m) : kb.look || kbBow(kb.d); out.x = q.x; out.y = q.y; out.z = q.z; return out; },
+  kite: { ring: (m) => krRow(m).home ? kbOwner(m) : kbRing(m), rider: () => kb.duck.st === "head", who: (m, out) => { const q = krRow(m).home ? kbOwner(m) : kb.look || kbBow(kb.d); out.x = q.x; out.y = q.y; out.z = q.z; return out; },
     goal(m) { const g = kb.g; if (krRow(m).home) { const p = m.st.hp; g.x = p.x; g.y = p.y + KR.over; g.z = p.z; } else { kbBow(g); g.y += 2; } return g; },
     chase(m) { return krRow(m).home || !krRow(m).go ? 0 : 1 - smoothstep(KR.chase.near, KR.chase.far, krFar(kbBow(kb.d))); }, dive: (m) => /^(catch|again)/.test(krRow(m).key) && kb.b.st === "drift" ? kbTarget() : null },
   site() { kmBuild(true); const s = kbSite(rsqHand(KB_DEF).where); return { x: s.x, z: s.z }; },

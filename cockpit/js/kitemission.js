@@ -125,17 +125,17 @@ function kmHomeShot(h, a, b, top, down) {
 // ---- the ring and Kite ------------------------------------------------------------------------------------------------------------------
 // Kite on the glass (px): his middle, half of him from there to his head, how thick he is, and how near that bar the ring's middle may be
 const kmB = { x: 0, y: 0, hx: 0, hy: 0, r: 0, R: 0 }, kmBv = new THREE.Vector3(), kmBo = new THREE.Vector3(), kmBq = new THREE.Quaternion(), kmBe = new THREE.Euler(0, 0, 0, "YXZ");
-function kmBody() {
-  const C = KM.clear, B = kmB, W = innerWidth / 2, H = innerHeight / 2, p = (y) => kmBv.set(0, y, 0).applyQuaternion(kmBq).add(kmBo);
+function kmBody(m) {   // (with whoever rides on his head: the cat, the duck)
+  const C = KM.clear, hat = m.def.kite.rider(m) ? C.hat : 0, B = kmB, W = innerWidth / 2, H = innerHeight / 2, p = (y) => kmBv.set(0, y, 0).applyQuaternion(kmBq).add(kmBo);
   kmBq.setFromEuler(kmBe.set(he.bp || 0, he.psi, -he.roll || 0)); kmBo.set(he.x, he.y, he.z);
-  const deep = -p(0).applyMatrix4(camera.matrixWorldInverse).z; p(C.head).project(camera); const x = (kmBv.x + 1) * W, y = (1 - kmBv.y) * H; p(C.feet).project(camera); const u = (kmBv.x + 1) * W, v = (1 - kmBv.y) * H;
+  const deep = -p(0).applyMatrix4(camera.matrixWorldInverse).z; p(C.head + hat).project(camera); const x = (kmBv.x + 1) * W, y = (1 - kmBv.y) * H; p(C.feet).project(camera); const u = (kmBv.x + 1) * W, v = (1 - kmBv.y) * H;
   B.x = (x + u) / 2; B.y = (y + v) / 2; B.hx = (x - u) / 2; B.hy = (y - v) / 2; B.r = Math.min(C.most, C.r * rsqPxM(Math.max(1, deep))); B.R = B.r + KR.touch + C.pad; return B;
 }
 // from his middle along (ux, uy), how far out the ring is clear of him; and how far a place is from the bar's middle line
 function kmOut(B, ux, uy) { const H = Math.hypot(B.hx, B.hy), a = Math.abs(ux * B.hx + uy * B.hy), c = Math.abs(ux * B.hy - uy * B.hx); return B.R * a < H * c ? B.R * H / c : a + Math.sqrt(Math.max(0, B.R * B.R - c * c)); }
 function kmOffBar(B, x, y) { const n = B.hx * B.hx + B.hy * B.hy, u = n ? clamp(((x - B.x) * B.hx + (y - B.y) * B.hy) / n, -1, 1) : 0; return Math.hypot(x - B.x - u * B.hx, y - B.y - u * B.hy); }
 function kmPlace(m, t) {
-  const C = KM.clear, B = t.body = kmBody(), dx = t.x - B.x, dy = t.y - B.y, d = Math.hypot(dx, dy), D = d ? kmOut(B, dx / d, dy / d) : kmOut(B, 0, -1); km.want = 0; if (d >= D) return t;
+  const C = KM.clear, B = t.body = kmBody(m), dx = t.x - B.x, dy = t.y - B.y, d = Math.hypot(dx, dy), D = d ? kmOut(B, dx / d, dy / d) : kmOut(B, 0, -1); km.want = 0; if (d >= D) return t;
   const R = rsqRect(), q = KR.touch, a = Math.atan2(dy - D + d, dx), P = { x: 0, y: 0 }, at = (e) => { const c = Math.cos(e), s = Math.sin(e), k = kmOut(B, c, s); P.x = B.x + c * k; P.y = B.y + s * k; return P.x >= R.x0 + q && P.x <= R.x1 - q && P.y >= R.y0 + q && P.y <= R.y1 - q; };
   if (!at(a)) {   // (round him, either way, to the first place that is inside; the side it is on already, unless the other is much nearer)
     const go = (s) => { let u = C.step; while (u < Math.PI && !at(a + s * u)) u += C.step; if (u >= Math.PI) return 9; let lo = u - C.step; for (let i = 0; i < 5; i++) { const e = (lo + u) / 2; if (at(a + s * e)) u = e; else lo = e; } return u; };
