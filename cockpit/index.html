@@ -37,7 +37,7 @@
      the picker can still be scrolled with one finger -- pan-y already rules out
      pinch and double-tap zoom, which is all we are after. `.card` keeps
      manipulation for the same reason: `none` there would kill their taps. */
-  #hud, #photo, #photo img, #flash, #bigNum, #reentryGlow, #rotateArrow,
+  #hud, #photo, #photo img, #flash, #liftGlow, #bigNum, #reentryGlow, #rotateArrow,
   #aimMarker, #glideGuide, #progressStrip, #homeArrow, #heliTarget, #titanArrow {
     touch-action: none;
     -webkit-touch-callout: none;
@@ -476,6 +476,9 @@
   /* photo moment: white flash, then the shot in a polaroid frame for a few seconds */
   #flash { position: fixed; inset: 0; z-index: 40; background: #fff; opacity: 0; pointer-events: none; transition: opacity .35s ease-out; }
   #flash.on { opacity: .9; transition: none; }
+  /* a rocket's lift-off (rocket.js liftoffShockwave): warm, from the pad up, under every button */
+  #liftGlow { position: fixed; inset: 0; z-index: 1; opacity: 0; pointer-events: none; transition: opacity .3s ease-out; background: radial-gradient(ellipse 90% 80% at 50% 78%, #ffe2a8 0%, #ffb43a 38%, rgba(255,122,26,.35) 72%, rgba(255,122,26,0) 100%); }
+  #liftGlow.on { opacity: .6; transition: none; }
   #photo { position: fixed; inset: 0; z-index: 39; display: none; align-items: center; justify-content: center; pointer-events: none; }
   #photo.on { display: flex; }
   #photo .frame {
@@ -1288,6 +1291,7 @@
 </button>
 <div id="photo" aria-hidden="true"><div class="frame"><img id="photoImg" alt=""></div></div>
 <div id="flash" aria-hidden="true"></div>
+<div id="liftGlow" aria-hidden="true"></div>
 <div id="bigNum" aria-hidden="true"></div>
 <!-- v239: the mission kit's displays (missionkit.js; shown only in a mission that uses the kit) -->
 <div id="mkStrip" class="mkHidden" aria-hidden="true"></div>
@@ -2118,6 +2122,7 @@
 <script src="js/helirescue.js"></script>
 <script src="js/boatrescue.js"></script>
 <script src="js/truckrescue.js"></script>
+<script src="js/doublecatch.js"></script>
 <script src="js/sledride.js"></script>
 <script src="js/crane.js"></script>
 <script src="js/hero.js"></script>

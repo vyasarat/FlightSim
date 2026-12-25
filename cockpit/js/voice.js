@@ -158,6 +158,11 @@ const VO_ACTS = {
     hints: { go: "1", back: "2", pull: "7", honk: "10_all" },
     cheers: { go: ["right_there"], back: ["perfect_parking"], line: ["nice_and_gentle"], hook: ["right_on_target"], lock: ["hooked_on"], mats: ["all_in"],
               pull: ["whoosh"], tow: ["through_the_hoops"], free: ["nice_and_safe"] } },
+  // (v285) the Starship's double catch (doublecatch.js, dc.m). `extra`: lines it asks for itself; VOICE.md's others (`open`, steps 13 to 24) are the second half's, not in the game yet
+  catch: { dir: "catch", open: "open1", end: "crew", celebrate: { home: "half", boost: "half2" }, kind: "rocket", veh: "starship", extra: ["safe", "hover", "s_engine", "s_engine_ok"],
+    rows: { go: "1", tip: "2", light: "3", split: "4", turn: "5", burn: "6", fins: "7", slow: "8", open: "9", arms: "10", horn: "11", crew: "12" },
+    cheers: { go: ["lift_off"], tip: ["over_we_go"], light: ["ship_is_lit"], split: ["bye_booster"], turn: ["turned_round"], burn: ["flying_home"],
+              fins: ["steady_now"], slow: ["slowing_down"], open: ["arms_wide"], arms: ["caught_it"], horn: ["honk_honk"] } },
   // (v283) Captain Kite's robbers (kiterobbers.js): a mission of parts. { by: part, choice: id }: the line of the part it was
   // built with (m.parts); a cheer with a folder in its name is the act's own file
   robbers: { dir: "robbers", end: "home", kind: "hero",
@@ -227,6 +232,7 @@ function voActLines(key, parts) {
   for (const r of Object.values(A.rows)) for (const s of each(r)) out.push(A.dir + "/step" + s);
   for (const k in A.rows) for (const s of each((A.hints && A.hints[k]) || A.rows[k])) out.push(A.dir + "/hint" + s);
   for (const c of each(A.celebrate)) out.push(A.dir + "/" + c);
+  for (const x of A.extra || []) out.push(A.dir + "/" + x);   // (v285) lines the act asks for itself (m.say)
   if (A.count) out.push(A.dir + "/count");
   return out;
 }
@@ -303,7 +309,9 @@ function voLoadFrame() {
   const inShuttle = typeof vehKind === "function" && vehKind() === "shuttle";
   if (!inShuttle) {   // (v275) a rescue's vehicle: its act's lines, ready before it calls
     const R = typeof rsqVoiced === "function" ? rsqVoiced().filter(q => VO_ACTS[q.key]) : [];
-    if (!R.length) { if (vo.actKey) voDropAct(); } else if (voCanLoad()) voLoadParts(R);
+    // (v287) one vehicle's own act, no rescue: the Starship's double catch, all of its lines
+    const A = R.length || typeof vehKind !== "function" ? null : Object.keys(VO_ACTS).find(k => VO_ACTS[k].veh && VO_ACTS[k].veh === state.vehicleKey && VO_ACTS[k].kind === vehKind());
+    if (!R.length && !A) { if (vo.actKey) voDropAct(); } else if (voCanLoad()) { if (A) voLoadAct(A); else voLoadParts(R); }
     return;
   }
   if (!voCanLoad()) return;
@@ -608,7 +616,7 @@ function voHeroFrame() {
 // ---- the act ------------------------------------------------------------------------------------------------
 function voAct() {
   if (typeof sh !== "undefined" && sh.m && VO_ACTS[sh.m.key] && sh.m.k) return sh.m;
-  const r = typeof rsqAct === "function" ? rsqAct() : null;   // (v275) a rescue, from its radio call to its end (rescuekit.js)
+  const r = dcAct() || (typeof rsqAct === "function" ? rsqAct() : null);   // (v285: the double catch)   // (v275) a rescue, from its radio call to its end (rescuekit.js)
   return r && VO_ACTS[r.key] && r.k ? r : null;
 }
 // a row's line (`kind` step or hint): its id, the file's name in the act's folder
@@ -698,6 +706,7 @@ function voFrame(dt) {
   }
   if (!k.fin && k.phase === "do" && vo.doAt[k.i] === undefined) vo.doAt[k.i] = vo.t;
   if (k.idle < VO.hintAt) vo.hintArmed = true;
+  if (vo.pend.cheer && m.say && m.say.length) { voDrop("cheer", "newer", vo.pend.cheer.step); vo.pend.cheer = null; }   // (v285: the act's own line stands in for it)
   // what comes next, if nothing speaks
   if (!vo.cur) {
     const P = vo.pend;
@@ -731,8 +740,10 @@ function voFrame(dt) {
     else if (vo.t >= vo.breathUntil && !k.fin && !m.fin) {
       if (!vo.openDone) {
         vo.openDone = true;
-        if (k.i === 0 && k.phase === "do" && vo.t - vo.tAct <= VO.openLate) voSay("open", "open", -1, A.dir + "/" + (A.open ? voPick(A.open, m) : "open"));
+        if (k.i === 0 && k.phase === "do" && vo.t - vo.tAct <= VO.openLate) { const o = A.open ? voPick(A.open, m) : "open"; voSay(typeof A.open === "string" ? o : "open", "open", -1, A.dir + "/" + o); }
         else voDrop("open", "late");
+      } else if (m.say && m.say.length) {   // (v285) a line of the act's own, asked for once
+        const x = m.say.shift(); voSay(x, "extra", k.i, A.dir + "/" + x);
       } else if (k.phase === "do" && !vo.said[k.i]) {
         vo.said[k.i] = true;
         const id = voLineId(m, k.i, "step");

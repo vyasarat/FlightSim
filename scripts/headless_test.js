@@ -326,6 +326,7 @@ const harnessMain = async () => {
       const L = window.__lp, up = L.update;
       L.update = function (...a) { __lpAlive(); return up.apply(this, a); };
       L.api.skipScreens();
+      if (typeof dc !== "undefined") dc.off = true;   // (v285) the Starship's mission calls in double_catch_checks (and where a module asks) alone
     });
     // (v261) a call into the page that CAME BACK is a sign of life for the stall watchdog: a sweep that is slow but
     // working (hundreds of slabs, each a page call) is not a hang. A page that never answers still is.
@@ -6229,6 +6230,7 @@ const harnessMain = async () => {
     ["./deck_checks", { newPage, check }],   // v286: the decks the missions and their parts are dealt from (DK1-DK6)
     ["./heli_rescue_checks", { newPage, check, beat }],  // v275: the helicopter's mountain rescue -- the call, the ten steps by touch, hands off, away and a bang at each step (HR1-HR9)
     ["./boat_rescue_checks", { newPage, check, beat }],  // v279: the speedboat's ship rescue -- the call, the ten steps by touch, hands off, away and a bang at each step, his drag (BR1-BR11)
+    ["./double_catch_checks", { newPage, check, beat }],  // v285: the Starship's double catch, first half -- the call, the twelve steps by touch, hands off, the arms held away, every way out (DC1-DC7)
     ["./truck_rescue_checks", { newPage, check, beat }],  // v278: the monster truck's bus rescue -- the call, the ten steps by touch, hands off, away and a bang at each step, the bus never hit, the mud never a trap (TR1-TR13)
     ["./shuttle_ride_checks", { newPage, check }],  // v243: its fifth mission, the free jetpack ride (JR1-JR19)
     ["./touch_reach_checks", { newPage, check, beat }],  // v244: everything he must touch on the screen and clear, every step of every act (TR1-TR3)

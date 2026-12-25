@@ -23,6 +23,23 @@ the controls and the time are as they were. The car wash button stays away while
 a rescue is on. The radio button is in the helicopter (below the missile), the speedboat, the monster truck and with Captain
 Kite; the flares still come by themselves.
 
+## v287 (2026-12-24): he catches the booster with the tower's arms (the double catch, first half)
+
+In his game: **standing on the pad in the Starship, the radio calls: today the tower will catch the booster, right out of
+the sky. He launches as he always does, and he is in it.** The parent: "HE moves the tower's arms: drag them to line up
+with it, and they close by themselves. Clang." Twelve steps, each one touch: lift off, tip it over, light the ship's
+engines, let the booster go, turn it round, fly it back, its little wings, slow it down, open the arms, **drag the arms
+under it until they turn green**, sound the horns, and tap the truck that rolls it away. Then he is flying the ship
+on, high up. The first time, one engine will not light and the others save it, as really happened. Nothing in it can bang:
+not lined up, the booster hovers and waits as long as he likes, and after a minute the help brings the arms with him. The
+house button and the cards leave it at any moment, and a launch without waiting for the call is an ordinary flight; so is the
+next launch after one of these, and the radio calls again on the one after that. The catch is seen from low down near the pad,
+looking up: the booster comes down huge between the arms on a long flame that lights the tower, they dip under its weight, and
+lights run up the tower with the horns. For every rocket: the ship shows up against black space, the lift-off is a warm glow
+under the buttons instead of a white flash over them, and the tower's idle arms no longer cross in an X. The
+voice tells all of it. New: `cockpit/js/doublecatch.js`, `TUNE.doubleCatch`, 31 lines and 11 cheers; checks DC1 to DC8 and a
+row in the leaving matrix. Next: the second half, where the same arms catch the ship too.
+
 ## v286 (2026-12-24): touch a place and Captain Kite goes there; a robber in a bathtub on wheels
 
 **He touches a roof, a wall, a street or a robber, and Kite swings to THAT and lands on it.** The parent: "Captain Kite is very

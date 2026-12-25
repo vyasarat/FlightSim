@@ -486,7 +486,7 @@ const rsqOP = new THREE.Vector3(), rsqOQ = new THREE.Quaternion(), rsqM4Q = new 
 // (v278) a shot still easing is, from here on, the picture he has now: the next ease, or the way back to his camera, starts there
 function rsqShotSettle() { if (rsq.ease < 1) { const u = smoothstep(0, 1, rsq.ease); rsq.sP.lerpVectors(rsqOP, rsqV.copy(rsq.sP), u); rsq.sQ.copy(rsqM4Q.copy(rsqOQ).slerp(rsq.sQ, u)); rsq.ease = 1; } }
 // the sky's gold gates (landmarks.js) are not for a rescue's pictures: away in every shot, and all through one on the ground
-function rsqNoGates() { return rsqShotOn() || (rsqOn() && !!rsq.m.def.ground); }
+function rsqNoGates() { return dcShotOn() || rsqShotOn() || (rsqOn() && !!rsq.m.def.ground); }
 function rsqShotOn() { return rsq.camU > 0.02 || (!!rsq.m && rsq.m.on && !state.exploding); }
 // (v281) the same, worked out at once, for a shot whose points lie far apart ALONG the view (`deep`: near his boat, far to the
 // rocks): mkFit steps toward the answer and runs away there. Each edge of the picture is a plane through the camera, so the

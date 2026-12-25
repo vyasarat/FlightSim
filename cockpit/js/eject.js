@@ -119,6 +119,7 @@ function ejectStart() {
     if(near.d<state.y)body=near.b;
   }
   if(typeof tnStandDown==='function')tnStandDown('eject');   // (v218) the giant robot forgets him while he is rescued
+  dcReset('eject');   // (v285) the double catch
   if(typeof rsqReset==='function')rsqReset();   // (v275) a rescue under way ends quietly: no flare, ring or climber under his canopy
   releaseAllInputs();twRelease();
   toyWorld.contacts.visible=false;

@@ -143,6 +143,7 @@ const MODES = [
   { id: "yachtSeat",   kind: "yacht",      card: "yacht",       say: "the yacht under way, from her bridge", exits: SEAT_EXITS },
   { id: "rocket",      kind: "rocket",     card: "rocket",      say: "the rocket climbing (its roar up)" },
   { id: "rover",       kind: "rover",      card: "rocket", dest: "moon",    say: "the rover driving on the Moon" },
+  { id: "rocketCatch", kind: "rocket",     card: "starship",    say: "the Starship's booster hovering over the tower, its arms not under it yet (v285)" },
   { id: "drone",       kind: "drone",      card: "starship", dest: "mars",  say: "the drone flying on Mars" },
   { id: "astro",       kind: "astro",      card: "rocket", dest: "station", say: "the astronaut in the station" },
   { id: "dad",         kind: "dad",        card: "prop",        say: "dad mode's Canyon Strike (the parent's)" },
@@ -189,7 +190,7 @@ const OWN_TONE = {
   plane: "tone:dive", planeDemo: "tone:demo", heli: "engine:heli", heliRescueCall: "engine:heli", heliRescueLine: "engine:heli", planeTitan: "engine:prop", heliTitan: "engine:heli", planeTitanAttack: "engine:prop", heliTitanAttack: "engine:heli", car: "tone:carTyre", carSeat: "tone:carTyre",
   cybertruck: "tone:carTyre", corvette: "tone:cvRoar", police: "tone:policeSiren", track: "tone:trkRattle", race: "tone:raceCrowd",
   monster: "engine:car", truckRescueCall: "engine:car", truckRescuePull: "engine:car", truckRescueTow: "engine:car", sled: "tone:sledRoar", crane: "tone:crRumble", hero: "reentry", heroRobbersRun: "reentry", heroRobbersTake: "reentry", boat: "tone:boatHull", boatSeat: "tone:boatHull", boatRescueCall: "engine:boat",
-  yacht: "tone:yachtHull", yachtSeat: "tone:yachtHull", rocket: "rocket", rover: "tone:rover", drone: "tone:rover", astro: "tone:fans",
+  yacht: "tone:yachtHull", yachtSeat: "tone:yachtHull", rocket: "rocket", rocketCatch: "rocket", rover: "tone:rover", drone: "tone:rover", astro: "tone:fans",
   dad: "engine:jet", shuttlePad: "rocket", shuttleClimb: "rocket",
   shuttleBurn: "rocket", shuttleReentry: "reentry", shuttleGlide: "reentry", shuttleRoll: "reentry",
 };
@@ -348,7 +349,7 @@ const NA_PIN = {
     "drone/bang", "drone/globe", "drone/own", "drone/race", "hero/bang", "hero/eject", "hero/globe", "hero/own", "hero/race", "heroRobbersRun/bang", "heroRobbersRun/eject", "heroRobbersRun/globe", "heroRobbersRun/own", "heroRobbersRun/race", "heroRobbersTake/bang", "heroRobbersTake/eject", "heroRobbersTake/globe", "heroRobbersTake/own", "heroRobbersTake/race", "heli/globe", "heli/own", "heli/race", "heliRescueCall/globe", "heliRescueCall/own", "heliRescueCall/race", "heliRescueLine/globe", "heliRescueLine/own", "heliRescueLine/race", "heliTitan/globe", "heliTitan/own", "heliTitan/race", "heliTitanAttack/globe", "heliTitanAttack/own", "heliTitanAttack/race", "london/own",
     "monster/bang", "monster/globe", "monster/own", "truckRescueCall/bang", "truckRescueCall/globe", "truckRescueCall/own", "truckRescuePull/bang", "truckRescuePull/globe", "truckRescuePull/own", "truckRescueTow/bang", "truckRescueTow/globe", "truckRescueTow/own", "plane/globe", "plane/own", "plane/race", "planeDemo/globe", "planeDemo/own",
     "planeDemo/race", "planeParked/bang", "planeParked/own", "planeParked/race", "planeTitan/globe", "planeTitan/own", "planeTitan/race", "planeTitanAttack/globe", "planeTitanAttack/own", "planeTitanAttack/race", "police/own", "race/bang", "race/eject", "race/globe",
-    "race/race", "rocket/globe", "rocket/own", "rocket/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
+    "race/race", "rocket/globe", "rocket/own", "rocket/race", "rocketCatch/bang", "rocketCatch/globe", "rocketCatch/own", "rocketCatch/race", "rover/bang", "rover/globe", "rover/own", "rover/race",
     "shuttleClimb/eject", "shuttleClimb/globe", "shuttleClimb/own", "shuttleClimb/race", "shuttleOrbit/eject", "shuttleOrbit/globe",
     "shuttleOrbit/own", "shuttleOrbit/race", "shuttlePad/bang",
     "shuttleSat01Doors/eject", "shuttleSat01Doors/globe", "shuttleSat01Doors/own", "shuttleSat01Doors/race",
@@ -699,6 +700,14 @@ async function install(cfg) {
       if ((bre.bridge || bre.auto) && !(on && rsq.m)) b("ship rescue left on", "the bridge or the boat still held for a rescue that is over");
       if (k !== "boat" && (bre.rocks.visible || bre.quay.visible)) b("rescue rocks left", "the speedboat's rocks or quay drawn in the " + state.vehicleKey);
     }
+    // (v285) the Starship's double catch: its booster, arms, beam, carrier or crew, or its shot, with none on or out of the rocket
+    if (typeof dc !== "undefined") {
+      const on = !!dc.m && k === "rocket" && !menuOpen() && !dadActive() && !eject.active, left = dc.kit ? dcThings().filter(q => q[1].visible).map(q => q[0]) : [];
+      if (scene.children.some(o => o.children && o.children.some(q => q.userData && q.userData.dcS))) left.push("the booster");
+      if (dc.armA || airports.some(a => a.catchArms && a.catchArms.some(h => h.children.some(q => q.userData.dcM)))) left.push("the tower's arms");
+      if (dc.m && !on) b("double catch left on", "the double catch still on in the " + state.vehicleKey);
+      if (left.length && !on) b("double catch left drawn", "the double catch's things with none on: " + left.join(", "));
+    }
     // (v218) the giant robot: its edge arrow up where nothing wants it (behind the cards, in the rescue, in dad mode,
     // in something that cannot shoot, or with the robot not up), and any of its solids live where it is not drawn
     if (typeof titan !== "undefined" && titan.built) {
@@ -902,6 +911,10 @@ async function install(cfg) {
     yacht() { L.api.setVehicle("yacht"); L.api.spawnAt(1, 1); step(10); finger(60 * 4); },
     yachtSeat() { SETUP.yacht(); L.api.setView(false); step(10, () => L.api.setStick(0, 0)); },
     rocket() { L.api.setVehicle("rocket"); L.api.placeOnRunway(); step(10); L.api.setThrottle(true); step(60 * 5); },
+    rocketCatch() {   // (v285) its call, joined, staged to the arms: the booster made on the way
+      dc.off = false; L.api.setVehicle("starship"); L.api.placeOnRunway(); dc.skip = 0; step(90); dc.off = true; const m = dc.m; if (!m) return;
+      L.api.setThrottle(true); step(60 * 2); step(20); m.s.tip = 1; dcBoosterMake(m); mkStageTo(m, m.k, 10); step(60 * 6);
+    },
     rover() {
       L.api.setVehicle("rocket"); L.api.placeOnRunway();
       const b = L.BODIES.find(q => q.name === "moon");
@@ -1055,6 +1068,7 @@ async function install(cfg) {
     boat: () => st.speed > 2, boatSeat: () => st.speed > 2 && !state.viewChase && !!boat.helm && shownObj(boat.helm),
     yacht: () => st.speed > 1, yachtSeat: () => st.speed > 1 && !state.viewChase && !!yacht.bridgeG && shownObj(yacht.bridgeG),
     rocket: () => air() && st.y - rk.groundHere > 20,
+    rocketCatch: () => dcHolds() && dc.m.k.rows[dc.m.k.i].key === "arms" && !!dc.m.b.g && dc.m.b.g.visible && !dc.m.s.lock && dcShotOn(),
     rover: () => roverActive() && Math.abs(rover.speed) > 0.3,
     drone: () => marsDroneActive(),
     astro: () => astroActive() && !!rk.onBody && !!rk.onBody.dock,
@@ -1103,7 +1117,7 @@ async function install(cfg) {
     eject: () => !el.ejectBtn.classList.contains("hidden") && !eject.active,   // eject.js owns its button (updateEjectControl)
     // the contract: can a wall bang him here -- and can he reach one: a plane on the ground is held to its runway's
     // centreline by the flight model (flight.js; solidity_checks' own note), so no wall is in reach of a parked plane
-    bang: () => vehSolid() && !menuOpen() && !(vehKind() === "plane" && !air()),
+    bang: () => vehSolid() && !dcHolds() && !menuOpen() && !(vehKind() === "plane" && !air()),
     race: () => B("raceBtn"),
     globe: () => B("globeBtn"),
     own: () => B("raceExitBtn") || B("dadExitBtn"),
@@ -2338,7 +2352,7 @@ module.exports = async function leaveMatrixChecks({ newPage, check }) {
       const listed = MODES.filter(m => !OWN_TONE[m.id] === !NO_OWN_TONE[m.id]).map(m => m.id);   // exactly one of the two
       const withTone = sw.filter(c => b(c).tones.includes(OWN_TONE[c.mode])).map(c => c.mode);
       const withNum = sw.filter(c => b(c).numerals.some(n => n.startsWith("bigNum"))).map(c => c.mode);
-      const noModel = sw.filter(c => !b(c).model).map(c => c.mode);
+      const noModel = sw.filter(c => !b(c).model && c.mode !== "rocketCatch").map(c => c.mode);   // (v285: the double catch looks at the booster; his ship is not in the picture)
       const noBtn = sw.filter(c => !b(c).buttons.length).map(c => c.mode);
       const wantNum = ["planeDemo", "police", "sled", "crane"];
       check("leave: the probes read something before he leaves -- every row's OWN voice up (OWN_TONE: the dive, the tyres, the booster, the siren, the rattle, the crowd, the hulls, the roar, the rover, the fans, the engines; NO_OWN_TONE says why where there is none), a numeral up in the four wind-ups, his model drawn and his buttons up in every mode",

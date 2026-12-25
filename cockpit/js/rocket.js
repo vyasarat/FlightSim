@@ -261,6 +261,7 @@ function rocketNextDropAlt() {
   return state.vp.starship ? RK.starship.stageAlt[rk.stage] : RK.stageAlt[rk.stage];
 }
 function rocketCanDrop() {
+  if (dcHolds()) return false;   // (v285) the mission has its own step for it
   if (state.vp && state.vp.heavy && !rk.sidesGone && rk.stage === 0) return false;   // the side boosters go first, by themselves
   return state.phase === "AIRBORNE" && !state.exploding && rk.stage < rocketFinalStage() && !rk.onBody && rocketAlt() >= rocketNextDropAlt();
 }
@@ -511,7 +512,7 @@ function updateRocket(dt) {
         state.liftoffTimer = 0;
         state.maxAglSinceLiftoff = 1e9;
         flags.liftoff++;
-        eventsArm();       // only a real liftoff arms this launch's event
+        if (!dcAct()) eventsArm();       // (v285: not a launch that joins the double catch) only a real liftoff arms this launch's event
         rk.igniteT = 0;
         if (!rk.onBody) apronVehiclesTo(state.originIdx, false);
         rk.launchedFromBody = !!rk.onBody;
@@ -541,6 +542,7 @@ function updateRocket(dt) {
   }
 
   // ---- in flight
+  if (dcHolds()) { dcFly(); return; }   // (v285) the double catch flies it: doublecatch.js
   if (heavyHold) { setRocketEngine(1, state.spaceF); setEngine(0); state.airVy = null; return; }
   const burning = state.throttleHeld && rk.fuel[rocketTank()] > 0;
   if (burning) rk.fuel[rocketTank()] -= dt;
@@ -680,6 +682,7 @@ function rocketSkipTarget() {
   return null;   // Earth: the pad he took off from (also after a planet visit -- the way home)
 }
 function rocketCanSkip() {
+  if (dcHolds()) return true;   // (v285) the way out of the double catch, always up
   if (typeof heavyWatching === "function" && heavyWatching()) return false;   // the camera is on the heavy's boosters
   if (state.phase !== "AIRBORNE" || state.exploding || rk.chute > 0) return false;   // under a chute the chute is the landing
   const body = rocketSkipTarget();
@@ -688,6 +691,7 @@ function rocketCanSkip() {
 }
 function rocketSkipToLanding() {
   if (!rocketCanSkip()) return false;
+  if (dcHolds()) dcReset("go");
   const body = rocketSkipTarget();
   if (body) {
     if (body.dock) rkTmp.set(0, 1, 0);   // the station: come down its ring line onto the port
@@ -945,7 +949,7 @@ function updatePad(dt, grounded) {
     const TC = TUNE.towerCatch;
     // open wide the moment one is on its way down: that is the wind-up
     const wantA = a.catchClosed ? TC.armClosed : (towerCatchInbound() ? TC.armWide : TC.armIdle);
-    for (const [i, arm] of a.catchArms.entries()) { const sgn = i === 0 ? 1 : -1; arm.rotation.y += (sgn * wantA - arm.rotation.y) * Math.min(1, TC.armRate * dt); }
+    for (const [i, arm] of a.catchArms.entries()) { const sgn = i === 0 ? -1 : 1; arm.rotation.y += (sgn * wantA - arm.rotation.y) * Math.min(1, TC.armRate * dt); }
   }
   const steaming = (onPad && rk.igniteT > 0.4) || (rk.delugeT || 0) > 0;
   if (rk.delugeT > 0) rk.delugeT -= dt;
@@ -955,7 +959,7 @@ function updatePad(dt, grounded) {
   }
 }
 
-// ---- T-0: a white flash and a ring racing out across the pad
+// ---- T-0: a warm glow and a ring racing out across the pad
 let shockwave = null;
 function shockRing(x, z) {
   if (!shockwave) {
@@ -969,8 +973,9 @@ function shockRing(x, z) {
 }
 function liftoffShockwave() {
   shockRing(state.x, state.z);
-  el.flash.classList.add("on");
-  setTimeout(() => el.flash.classList.remove("on"), 110);
+  // (v285) a warm glow over the scene, under his buttons (it was the photo's white flash over the whole glass: it looked as if the iPad had gone off)
+  const glow = document.getElementById("liftGlow"); glow.classList.add("on");
+  setTimeout(() => glow.classList.remove("on"), 110);
   deepPop();
   flags.shockwaves = (flags.shockwaves || 0) + 1;
 }
