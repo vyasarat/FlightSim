@@ -72,8 +72,8 @@ const BUTTONS = {
   catBtn:     { slot: "highLeft", when: () => typeof carrierCanLaunch === "function" && carrierCanLaunch() },
   washBtn:    { slot: "highLeft", when: () => twWashCan() && twWashNear() && !btnWash() && !(typeof rsqOn === "function" && rsqOn()) },   // (v286: not over a rescue: it came up over the dogs on the pad)
 
-  // (v286) a mission, now (rescuekit.js). In the helicopter the missile is always above it: there it is in the low slot, and the bucket and the magnet come first.
-  radioBtn:   { slot: () => state.vp.heli ? "lowLeft" : "highLeft", when: () => typeof rsqRadioShows === "function" && rsqRadioShows() && !(twWashCan() && twWashNear()) && !btnWash() && !(state.vp.heli && (btnBucketShows() || (typeof toyWorld !== "undefined" && !!toyWorld.held))) },
+  // (v286) a mission, now (rescuekit.js). In the helicopter the missile is always above it: there it is in the low slot, and the bucket and the magnet come first. (v292) by the car wash too: beside its button, never instead of it
+  radioBtn:   { slot: () => rsqRadioLow() ? "lowLeft" : "highLeft", when: () => typeof rsqRadioShows === "function" && rsqRadioShows() && !(state.vp.boat && twWashCan() && twWashNear()) && !btnWash() && !(state.vp.heli && (btnBucketShows() || (typeof toyWorld !== "undefined" && !!toyWorld.held))) },
 
   stageBtn:   { slot: "highLeft", when: () => btnRocket() && rocketCanDrop() },
   satBtn:     { slot: "highLeft", when: () => btnRocket() && rocketCanDeploySat() },

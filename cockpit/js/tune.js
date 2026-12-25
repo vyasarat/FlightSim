@@ -3120,7 +3120,7 @@ const TUNE = {
       mate: { k: { goat: 1.15, gull: 1.35, gust: 1.0 }, line: 1.45, inT: 1.4, goat: [1.9, -0.3, -2.5, 0.6], gust: [0.75, 1.5], sway: 0.7 },
       balls: { k: 1, up: 1.6, top: 70 }, dogs: [8.5, 3.2, 1.05],   // the balloons' rise; the dogs: m out from the pad's middle, their ring, their size
       peak: { r: 170, h: 112, flat: 9, pow: 1.3, ridge: 0.16, skirt: 16, rings: 11, seg: 40, snow: 0.55 },
-      draw: 2300, toys: 380, call: [300, 1500], ahead: 28, aheadT: 10,   // m it is drawn from; m a call may come from; degrees off his nose, for so many s
+      draw: 2300, toys: 380, call: [300, 1500], callFar: 4000, ahead: 28, aheadT: 10,   // m it is drawn from; m a call may come from; degrees off his nose, for so many s
       over: 12.5, stop: 95, winch: [2.35, 0.75, -0.2], stow: 1.0, grab: 3.1, off: -3.6, snap: 0.55,   // m: the hover over the ledge; the last hoop short of it; the winch's end on the body; the hook
       touch: 58, touchBig: 74, pull: 2.6, assist: 5, reel: 1.2, inT: 1.0, camDown: 0.16,
       pay: { fly: 0.3, hover: 0.9, door: 1.5, lower: 1.3, hook: 1.5, clip: 2.2, up: 1.3, aboard: 2.6, home: 0.3, land: 10 },
@@ -3131,13 +3131,14 @@ const TUNE = {
     },
     // (v278) the monster truck's (js/truckrescue.js): a bus out of the mud. A place is laid out in `a` m along the pull, `b` m to its right
     truck: {
-      sites: [{ x: 580, z: 580, h: 315, where: "field" }, { x: -180, z: 580, h: 60, where: "farm" }, { x: 0, z: 1000, h: 0, where: "pond" }],
-      party: 60,                              // (v288) m from the bus he has just helped: nearer than this the radio button waits
+      sites: [{ x: 580, z: 580, h: 315, where: "field" }, { x: -180, z: 580, h: 60, where: "farm" }, { x: 0, z: 1000, h: 0, where: "pond" },
+        { x: -450, z: 700, h: 240, where: "field" }, { x: 950, z: 600, h: 120, where: "farm" }],   // (v292) one more on each side of the motorway, surveyed the same way (2026-12-24): from the end of any of them there is another to go to
       stay: 330,                              // (v286) m within which the bus he can see stays the one it is
       // the parts, in a place's own (a, b): what went wrong [a, b, size, turn]; the pig [a, b, size], the guests on the roof [m up, m back, size]; s they take to come; the party's table [a from the stop, b, size]
       parts: { cow: [14, -10, 1.45, -2.2], ducks: [9, -9, 1.5, -1.4], tree: [12, -13, 1.25, 1.35], pig: [-13, 2.6, 1.6], frog: [6.2, 5.2, 1.35], goose: [6.2, 5.4, 1.35], comeT: 0.9, table: [33, 43.5, 1.25], sheepK: 1.5 },
       pond: [8, -26, 22, 11],
       kit: { hoop: { got: 15, touch: 72 }, glide: { far: 60 }, away: 300, joinD: 60, offR: 16, hold: 7 },   // the rescue kit's numbers, for a truck
+      callFar: 1250, stayTap: 110,            // (v292) the radio button's: from how far off, and no nearer than this but for the bus before him
       call: 720, armR: 130, ahead: 40, aheadT: 8, tryT: 1.5, arena: 45, draw: 1500, gone: 230, look: 14,   // m a call may come from; near the bus it comes at once; degrees off his nose, for so many s; m round the arena no call comes
       bare: [-60, 400, -40, 75],              // the ground kept clear of trees and houses: a from, to, b from, to
       goV: 29, coastV: 17, coastT: 3.5, towV: 18, towCoast: 12, slowV: 9, steer: 2.4, near: 5, stall: 3,   // m/s sent to a hoop, drifting on to the next, towing; its steering; stuck this many s it stops trying
@@ -3541,7 +3542,7 @@ const TUNE = {
 
   // (v285) THE DOUBLE CATCH (js/doublecatch.js): the Starship's long mission
   doubleCatch: {
-    first: 0.8, again: 80, callT: 40,        // s on the pad before it calls; after one nobody answered; how long a call waits for him
+    first: 0.8, lights: 40,                   // s on the pad before the voice tells him (at once if he is already launching: v292); how long the tower's lights run
     starts: [5.6, -6, 4.8, -5.2],              // m to the side the booster comes down, one after another
     drift: { amp: 0.9, rate: 0.9 }, tol: 2.2, hold: 0.45, hoverSay: 7,   // its drifting (m, rad/s); lined up within m, for s; s off the arms before the voice says it waits
     big: 2, foot: 9.9, nose: 8,                      // how much bigger the booster is drawn from its fall on (beside the tower a real one is nearly half its height); m (before its size) from its top to its engines; to the ship's nose

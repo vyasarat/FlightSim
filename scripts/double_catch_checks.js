@@ -23,12 +23,13 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
     if (land && want(1)) {
       const r = await ev("DC1", () => {
         const D = __DC, S = __lp.state, o = {}; D.start(0, true, false); let t = 0; while (!dc.m && t < 10) { D.step(1); t += 1 / 60; } o.first = +t.toFixed(1); o.strip = mk.stripOn; o.ring = !!D.ready();
-        t = 0; while (dc.m && t < 60) { D.step(1); t += 1 / 60; } o.quiet = +t.toFixed(0); o.left = D.leaves(); t = 0; while (!dc.m && t < 120) { D.step(1); t += 1 / 60; } o.again = +t.toFixed(0);
-        // launched at once: his own flight, the booster let go and caught by itself as ever
-        const j = flags.dcJoins || 0; D.start(0, true, false); D.step(6); D.press(true, el.throttleBtn.getBoundingClientRect()); D.step(130); o.early = { up: S.phase === "AIRBORNE", m: !!dc.m, joined: (flags.dcJoins || 0) - j };
-        for (let i = 0; i < 60 * 40 && !rocketCanDrop(); i++) { S.throttleHeld = true; D.step(1); } o.canDrop = rocketCanDrop(); o.dropped = dropStage(); D.step(30); o.falling = fallingStages.length; o.m = !!dc.m; D.press(false, el.throttleBtn.getBoundingClientRect()); S.throttleHeld = false; return o;
+        const m0 = dc.m, up = flags.liftoff; for (let i = 0; i < 60 * 150; i++) D.step(1); o.waits = dc.m === m0 && m0.call && flags.liftoff === up && S.phase === "TAXI"; o.still = !!D.ready();
+        // the fire button the moment he stands there, and a tap or two on it first
+        o.early = [0, 6].map(n => { const j = flags.dcJoins || 0, u = flags.liftoff, B = () => el.throttleBtn.getBoundingClientRect(); D.start(0, true, false); D.step(n); for (let i = 0; i < n / 3; i++) { D.press(true, B()); D.step(3); D.press(false, B()); D.step(3); } D.press(true, B()); D.step(130); const r = { up: flags.liftoff === u + 1, m: dcHolds(), joined: (flags.dcJoins || 0) - j }; D.press(false, B()); D.step(5); dcReset("start"); return r; });
+        // come down at home with his ship, the new rocket not out yet, the fire button held: it is out, and it is the mission
+        D.start(0, true, false); D.step(10); dcReset("start"); rk.stage = 1; rk.refitT = 3; S.throttleHeld = false; D.press(true, el.throttleBtn.getBoundingClientRect()); D.step(130); o.fresh = { stage: rk.stage, m: dcHolds(), up: S.phase }; D.press(false, el.throttleBtn.getBoundingClientRect()); D.step(5); dcReset("start"); return o;
       });
-      check("DC1 on the pad the radio calls within two seconds (a ring on the fire button, no strip); unanswered it goes quiet, leaves nothing and calls again; launched before it, an ordinary flight", r.first < 2 && !r.strip && r.ring && r.quiet < 45 && !r.left.length && r.again > 30 && r.early.up && !r.early.m && !r.early.joined && r.canDrop && r.dropped && r.falling > 0 && !r.m, r);
+      check("DC1 on the pad the voice tells him within two seconds (a ring on the fire button, no strip), and it waits for him as long as he stands there; launched the moment he is there, or after a tap or two, or before the new rocket is out: it is the mission", r.first < 2 && !r.strip && r.ring && r.waits && r.still && r.early.every(q => q.up && q.m && q.joined === 1) && r.fresh.stage === 0 && r.fresh.m && r.fresh.up === "AIRBORNE", r);
     }
     if (want(2)) {
       await page.evaluate(async () => { __DC.start(0, true, false); __lp.update(1 / 60); try { await __lp.audio.unlock(); } catch (e) {} for (let i = 0; i < 100 && !(vo.actKey === "catch" && voReady()); i++) { voLoadFrame(); await new Promise(r => setTimeout(r, 100)); } });
@@ -91,7 +92,7 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
     }
     if (land && want(8)) {
       const x = await ev("DC8", () => {
-        const D = __DC, S = __lp.state, wait = (s) => { for (let i = 0; i < s * 60 && !dc.m; i++) D.step(1); return !!dc.m; };
+        const D = __DC, S = __lp.state;
         const pad = () => { __lp.api.placeOnRunway(); D.press(false, el.throttleBtn.getBoundingClientRect()); S.throttleHeld = false; };
         return ["done", "half", "go", "house", "eject", "bang"].map(way => {
           const r = { way }; D.start(0); D.to(way === "done" ? "crew" : way === "half" ? "off" : "slow"); const m = dc.m; ev.armed = false;
@@ -100,12 +101,12 @@ module.exports = async function doubleCatchChecks({ newPage, check, beat }) {
           D.step(1); r.over = !dc.m; r.armed = ev.armed; if (way === "half") { r.ship = { phase: S.phase, stage: rk.stage, vis: vehicleModel.visible }; }
           if (way === "bang") { for (let i = 0; i < 180 && S.exploding; i++) D.step(1); D.step(2); r.y = Math.round(S.y - m.tw.gy); r.v = Math.round(rk.vy); D.step(120); r.y2 = Math.round(S.y - m.tw.gy); }
           for (let i = 0; i < 60 * 120 && eject.active; i++) D.step(1);
-          pad(); r.calls = wait(8); const j = flags.dcJoins || 0; ev.armed = false; const up = flags.liftoff; D.launch(); r.up = flags.liftoff === up + 1; D.step(30); r.joined = (flags.dcJoins || 0) - j; r.arms = ev.armed;   // his next launch: his own
-          D.step(60); pad(); r.next = wait(8); if (dc.m) dcReset("start"); dc.skip = 0; return r;
+          pad(); const j = flags.dcJoins || 0, up = flags.liftoff; D.step(1); D.launch(); r.up = flags.liftoff === up + 1; D.step(5); r.joined = (flags.dcJoins || 0) - j; r.on = dcHolds();   // his next launch, at once
+          if (dc.m) dcReset("start"); return r;
         });
       });
-      const ok = q => q.over && !q.calls && q.up && !q.joined && q.arms && q.next && (!["half", "go", "eject", "bang"].includes(q.way) || q.armed) && (q.way !== "bang" || (q.y > 1000 && q.v > 100 && q.y2 > q.y));
-      check("DC8 never forced: caught to the end, or left after the first half, by the go button, a fresh start, the ejector seat or a bang, the next launch is an ordinary one with its own event, and the radio calls again on the one after", x.every(ok), x);
+      const ok = q => q.over && q.up && q.joined === 1 && q.on && (!["half", "go", "eject", "bang"].includes(q.way) || q.armed) && (q.way !== "bang" || (q.y > 1000 && q.v > 100 && q.y2 > q.y));
+      check("DC8 every launch from the pad is the mission: caught to the end, or left after the first half, by the go button, a fresh start, the ejector seat or a bang (each over at once), the next launch is the mission again", x.every(ok), x);
     }
     if (want(9)) {
       const x = await ev("DC9", () => {

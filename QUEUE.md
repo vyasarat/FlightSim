@@ -103,7 +103,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
       bad guys and the three rescues, then more: a cat on a roof, a runaway balloon, a robber gang (Kite); people off a
       boat, a lost hiker, a big fire (helicopter); a sailor on a raft, a getaway boat (speedboat); a car in a ditch, a
       blocked road, a stuck train (truck); deliveries and chases (cars and planes).
-   4. **One mission button** (built, v288): a glowing radio button in every vehicle that has missions; a tap starts a random one near him.
+   4. **One mission button** (built, v288; always there after a mission, on the ground too, v292): a glowing radio button in every vehicle that has missions; a tap starts a random one near him.
+      Still without one: the speedboat in London (its ships are all in California's sea); the truck in the strip between its arena and the motorway.
       The flares still come by themselves.
    Then the Blender helicopter (branch `heli-model`, 70118f4, parked: a third pair of fresh judges, the tier, one review),
    and the rescue's door, doorway and winch in its style if the parent says yes.

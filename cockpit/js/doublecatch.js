@@ -8,9 +8,12 @@
 // says yes, does not fly: the ship climbs, the booster falls and hovers on paths of their own, so there is nothing to hit
 // and NO BANG IS POSSIBLE. Not joined, no line of this file touches the rocket.
 //
-// THE LIFE OF ONE: he stands on the pad -> `first` s later the radio CALLS (the tower's lights run, a ring on the fire button)
-// -> he launches, as he always does: he has JOINED. He waits `callT` s, or launched before it called: an ordinary flight.
-// NEVER FORCED (dc.skip): after one, however it ended, his next launch is an ordinary one; it calls again on the one after.
+// EVERY LAUNCH FROM THE PAD IS THIS (v292; the parent, 2026-12-24, who launched straight away and never saw it: "EVERY Starship launch from
+// the pad is the catch mission. No radio call to wait for, no ordinary flight in between. He can still leave it at any time."). He stands on
+// the pad -> it is there, `first` s later or the moment his finger is on the fire button, whichever comes first (the voice, a ring on the
+// button; the tower's lights run for `lights` s) -> he launches, as he always does: he has JOINED. It waits for him as long as he stands
+// there. Come down at home and the fire button held before the new rocket is out: it is out at once (dcFresh). After leaving one he
+// flies an ordinary ship from where he is, until he is on the pad again.
 // The way out is always up: the go button (rocketSkipToLanding) and the house. Every way out is dcEnd: nothing left drawn,
 // the arms given back to rocket.js updatePad, the ship his to fly from where it is.
 //
@@ -25,10 +28,10 @@
 // (`tol` m) for `hold` s: they close by themselves. Not over it: the booster hovers, for ever. The help swings them (assist).
 // DATA: DC_ROWS (the second half adds rows), DC_ENDINGS, DC_SURPRISES, TUNE.doubleCatch.starts -- each picked by dcPick, never the
 // same twice running, from the mission's own count: no Math.random here. Meshes are built in vkQuiet, at the first call.
-// HARNESS DOORS (nothing under cockpit/ calls them): dc.off (no calls), dcForce().
+// HARNESS DOORS (nothing under cockpit/ calls them): dc.off (no mission: an ordinary flight), dcForce().
 // ---------------------------------------------------------------------------
 const DCQ = TUNE.doubleCatch;
-const dc = { off: false, m: null, wait: DCQ.first, skip: 0, put: null, lamp: null, n: 0, last: {}, log: [], kit: null, shot: null, hud: false, drawn: false, armY: null, armA: null };
+const dc = { off: false, m: null, wait: DCQ.first, put: null, lamp: null, n: 0, last: {}, log: [], kit: null, shot: null, hud: false, drawn: false, armY: null, armA: null };
 const dcV = new THREE.Vector3(), dcW = new THREE.Vector3(), dcN = new THREE.Vector3(), dcM4 = new THREE.Matrix4(), dcUp = new THREE.Vector3(0, 1, 0), dcNose = new THREE.Vector3(0, 0, -1), dcZ = new THREE.Vector3(0, 0, 1);
 const DC_FREE = [];
 
@@ -397,8 +400,8 @@ function dcJoin(m) {
 // over, whatever the reason. `pose`: he goes on flying the ship from where it is (not where something else is placing him)
 function dcEnd(why, pose) {
   const m = dc.m; if (!m) return; dcLog("end:" + why); flags.dcEnds = (flags.dcEnds || 0) + 1; if (why === "done") flags.dcDone = (flags.dcDone || 0) + 1;
-  const held = !m.call; dcLampBack(); dc.m = null; dc.shot = null; if (held) dc.skip = 1;   // (never forced: his next launch is an ordinary one)
-  m.gone = true; dc.wait = why === "ignored" ? DCQ.again : DCQ.first;
+  const held = !m.call; dcLampBack(); dc.m = null; dc.shot = null;
+  m.gone = true; dc.wait = DCQ.first;
   if (dc.drawn) { mkHide(); dc.drawn = false; } dcHideKit(); dcArmsBack(); dcLightsOff(m.tw.a); if (m.b.g) scene.remove(m.b.g); if (m.two) dc2Off(m);
   if (dc.hud) { dc.hud = false; el.hud.classList.toggle("chase", state.viewChase); }
   if (!held || !pose) return;
@@ -411,22 +414,29 @@ function dcEnd(why, pose) {
 // state.js LEAVE row `rescue`, eject.js, the go button: `at` says who asks
 function dcReset(at) { dcEnd("left", at === "go" || at === "eject"); dc.wait = DCQ.first; }
 
+// come down at home with what is left of his ship, the new rocket not out yet, and his finger on the fire button: out it comes, under his finger
+function dcFresh() {
+  if (!state.vp || !state.vp.starship || vehKind() !== "rocket" || !dcTower() || state.phase !== "TAXI" || rk.onBody || state.exploding || recoveryActive() || !(rk.refitT > 0)) return;
+  spawnForTakeoff(state.originIdx, state.dirIdx); chime(); state.throttleHeld = true; el.throttleBtn.classList.add("pressed"); flags.refits = (flags.refits || 0) + 1;
+}
 // setpieces.js updateSetpieces: before the rocket moves
 function dcTick(dt) {
   if (menuOpen()) return;
   const m = dc.m;
   if (dc.put && !state.exploding) { if (vehKind() === "rocket" && state.phase === "AIRBORNE") [rk.vx, rk.vy, rk.vz] = dc.put; dc.put = null; }
-  if (dc.skip && state.vp.starship) {   // the launch after one: 1, not back on the pad yet; 2, on it; up and away, and the next one is called again
-    if (dc.skip === 1 && dcOnPad() && !eject.active) dc.skip = 2; else if (dc.skip === 2 && state.phase === "AIRBORNE") dc.skip = 0;
+  if (!m) {
+    if (dc.off || eject.active || dadActive()) return;
+    if (state.throttleHeld) dcFresh();
+    if (!dcOnPad()) return;
+    dc.wait -= dt; if (dc.wait <= 0 || state.throttleHeld) dcBegin();   // (his finger is on the fire button already: now, well before it lifts off)
+    return;
   }
-  if (dc.skip) return;
-  if (!m) { if (dc.off || !dcOnPad() || state.throttleHeld || dadActive()) return; dc.wait -= dt; if (dc.wait <= 0) dcBegin(); return; }
   if (state.exploding) { dcEnd("bang", true); safePos.x = state.x; safePos.y = state.y; safePos.z = state.z; dc.put = [rk.vx, rk.vy, rk.vz]; return; }   // (none is possible; if one ever is, he comes back high up and flying)
   m.t += dt; const k = m.k;
   if (m.call) {
     if (state.phase === "AIRBORNE") dcJoin(m);
-    else if (!dcOnPad() || (m.t > DCQ.callT && !state.throttleHeld)) { dcEnd("ignored"); return; }
-    else { if (tcatch.sweep < 0.5) tcatch.sweep = TC.sweepTime; mkFrame(m, k, dt); return; }
+    else if (!dcOnPad()) { dcEnd("ignored"); return; }
+    else { if (tcatch.sweep < 0.5 && m.t < DCQ.lights) tcatch.sweep = TC.sweepTime; mkFrame(m, k, dt); return; }
   }
   m.kitWait = dcShotTick(m, dt);
   if (!m.kitWait || k.phase === "pay") {

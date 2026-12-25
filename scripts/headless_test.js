@@ -6227,6 +6227,7 @@ const harnessMain = async () => {
     ["./shuttle_tele_checks", { newPage, check }],    // v241: its third mission, the telescope on a spacewalk (TE1-TE14)
     ["./shuttle_rescue_checks", { newPage, check }],  // v242: its fourth mission, rescue the tumbling satellite (RS1-RS17)
     ["./rescue_parts_checks", { newPage, check, beat }],   // v286: every value of every part of the three rescues seen, its line, the radio button (RP1-RP5)
+    ["./mission_row_checks", { newPage, check, beat }],   // v292: as he plays: the card, straight away, three missions in a row by the radio button alone; every Starship launch the catch (MR1, MR2)
     ["./deck_checks", { newPage, check }],   // v286: the decks the missions and their parts are dealt from (DK1-DK6)
     ["./heli_rescue_checks", { newPage, check, beat }],  // v275: the helicopter's mountain rescue -- the call, the ten steps by touch, hands off, away and a bang at each step (HR1-HR9)
     ["./boat_rescue_checks", { newPage, check, beat }],  // v279: the speedboat's ship rescue -- the call, the ten steps by touch, hands off, away and a bang at each step, his drag (BR1-BR11)
