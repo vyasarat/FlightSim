@@ -86,19 +86,23 @@ function rsqMay(d, force) { return d.free(force) && !(force ? d.mine && d.mine()
 // for it. It asks every `radioT` s whether one can (rsq.radio), not every frame. Down only while def.mine() (optional): he is in the middle of something it would break.
 // ALWAYS THERE AFTER A MISSION, ON THE GROUND TOO (v292; the parent, 2026-12-24, whose helicopter had landed: no button, no second mission): a landed
 // helicopter takes off by itself. What he has just helped is put away at the tap. def.may() (optional): site(true), asked cheaply.
+// (v293) AND IN AN ENDING, FROM THE MOMENT HE HAS HIS VEHICLE BACK (m.s.free: a finger after payHold s, the ending's own payFrame): he taps straight away. His
+// tap ends that one as done and starts the next; its celebration is said to its end first, then the next one's opening (voice.js voTail).
+const rsqOver = (m) => !!m && !!m.s.free && m.k.phase === "pay" && m.k.i === m.k.rows.length - 1;
 function rsqRadioAsk(L, dt) {
   el.radioBtn.classList.toggle("lowSlot", rsqRadioLow());
-  if (rsq.m || state.exploding || eject.active) { rsq.radio = false; rsq.radioT = 0; return; }
+  if ((rsq.m && !rsqOver(rsq.m)) || state.exploding || eject.active) { rsq.radio = false; rsq.radioT = 0; return; }
   if ((rsq.radioT -= dt) > 0) return;
   rsq.radioT = RSQ.radioT; rsq.radio = L.some(d => rsqMay(d, true));
 }
-function rsqRadioShows() { return rsq.radio && !rsq.m && !state.exploding && !menuOpen() && rsqDefsNow().length > 0 && !btnDad() && !(typeof raceOn === "function" && raceOn()); }
+function rsqRadioShows() { return rsq.radio && (!rsq.m || rsqOver(rsq.m)) && !state.exploding && !menuOpen() && rsqDefsNow().length > 0 && !btnDad() && !(typeof raceOn === "function" && raceOn()); }
 // in the low slot: the helicopter's missile, or the car wash's button, is in the high one (buttons.js)
 function rsqRadioLow() { return !!state.vp.heli || (!state.vp.boat && twWashCan() && twWashNear()); }
 function rsqRadioTap() {
   if (!rsqRadioShows()) return false;
   let d = rsqNext(); if (!rsqMay(d, true)) d = rsqNext(q => rsqMay(q, true));
   const s = d && rsqCan(d, true); if (!s) { rsq.radio = false; if (d && d.forget) d.forget(); return false; }
+  if (rsq.m) rsqEnd("done");
   rsqCall(d, s); rsq.m.forced = true; rsqJoin(rsq.m); rsq.radio = false;
   if (d.kind === "heli" && state.phase !== "AIRBORNE") heliLiftOff(state.y);
   return true;
@@ -234,7 +238,7 @@ function rsqJoin(m) { if (!m.call) return; m.call = false; m.noStrip = false; rs
 function rsqEnd(why) {
   const m = rsq.m; if (!m) return;
   rsqLog("end:" + why); flags.rsqEnds = (flags.rsqEnds || 0) + 1;
-  if (why === "done") { flags.rsqDone = (flags.rsqDone || 0) + 1; rsq.after = m; }
+  if (why === "done") { flags.rsqDone = (flags.rsqDone || 0) + 1; rsq.after = m; m.won = true; }
   m.on = false; m.gl = null; m.gone = true;
   rsq.m = null; rsq.own = false; rsq.hit = -1; rsq.touch = null; rsq.farN = 0; rsq.shot = null; rsq.wait = RSQ.again;
   if (rsq.drawn) { mkHide(); rsq.drawn = false; }
@@ -244,7 +248,7 @@ function rsqEnd(why) {
 function rsqAfterEnd() { if (rsq.after) { rsq.after.def.hide(); rsq.after = null; } }
 // every way out of the vehicle or the flight (state.js LEAVE row `rescue`, the house button): nothing left of any of it
 function rsqReset() {
-  rsqEnd("left"); rsqAfterEnd(); rsq.radio = false; rsq.radioT = 0;
+  rsqEnd("left"); rsqAfterEnd(); voTailEnd(); rsq.radio = false; rsq.radioT = 0;
   rsq.wait = RSQ.first; rsq.camU = 0; rsq.ease = 1; rsq.shot = null;
   for (const d of RSQ_DEFS) d.world(false);
   if (rsq.hud) { rsq.hud = false; el.hud.classList.toggle("chase", state.viewChase); }
@@ -608,7 +612,7 @@ function rsqDim(ids) { const key = ids ? ids.join() : ""; if (key === rsq.dim) r
 // (flight.js framePicture's end: the frame's camera is set, and the birds are placed) the kit's overlay, and the seat's frame put away for the shot
 function rsqLate() {
   const m = rsq.m, on = !!m && !m.bang && !state.exploding && !menuOpen();
-  if (on) { m.kitWait = m.on && rsq.camU < 1; mkDraw(m, m.k, state.gameT); rsq.drawn = true; rsqLead(m); if (m.def.late) m.def.late(m); }
+  if (on) { if (rsqOver(m)) { m.noStrip = true; if (mk.stripOn) mkHide(); } m.kitWait = m.on && rsq.camU < 1; mkDraw(m, m.k, state.gameT); rsq.drawn = true; rsqLead(m); if (m.def.late) m.def.late(m); }
   else if (rsq.drawn) { mkHide(); rsq.drawn = false; rsqLeadHide(); }
   rsqDim(on && m.on && m.k.phase === "do" && m.k.rows[m.k.i].gesture === "drag" ? m.def.dim : null);
   if (rsqShotOn()) birdMesh.visible = false;   // (a bird close by the shot is a black shard over the picture)

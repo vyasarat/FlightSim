@@ -144,7 +144,7 @@ function kmTapRow(o) {
     onDone(m) { m.s.go = false; m.s.beat = 0; o.onDone(m); },
   }));
 }
-// THE BIG ENDING: the picture stays till a finger after payHold s (o.busy(m): not while Kite is up on something that goes away); then Kite is his again; o.show: [[s, [what, ...]], ...], o.say(m, what)
+// THE BIG ENDING: the picture stays till a finger after payHold s (o.busy(m): not while Kite is up on something that goes away); then Kite is his again, and the radio button is there (rescuekit.js rsqOver); o.show: [[s, [what, ...]], ...], o.say(m, what)
 function kmEndRow(o) {
   return kmTapRow(Object.assign({ pay: KM.endT }, o, { enter(m) { m.shotN = 1; if (o.enter) o.enter(m); }, onDone(m) { m.payShot = true; o.onDone(m); },
     payFrame(m) { const t = m.k.payT, S = m.s; if (!S.free && t >= RSQ.payHold && state.touching && (!o.busy || !o.busy(m))) { rsqStationOff(m); m.payShot = false; S.free = true; } kmBeats(m, o.show, o.say); } }));

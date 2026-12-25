@@ -54,6 +54,9 @@
 // it starts at the tap that closes the mission screen, cutting nothing he needs (nothing speaks behind the cards). The
 // launch never waits for it; the act's opening queues after it and never cuts it.
 //
+// THE NEXT ONE ALREADY ON (v293, voTail): he may tap the radio button while a rescue's "so proud" or its celebration is still being said. That one is said
+// to its end, a breath, and then the next one's opening, however far he has got in it by then; neither is cut. Any way out ends both.
+//
 // SILENCE: nothing plays behind the picker (menuOpen), in pieces (a bang), with the page hidden, or once he has left
 // the act (the house, a vehicle switch, another mission, anything that ends sh.m) -- the name the same, out of the
 // shuttle: the line speaking is cut that frame and nothing is queued. The picker put away, the act's voice goes on (a
@@ -263,6 +266,7 @@ const vo = {
   t: 0,                   // the voice's clock: game time
   cur: null,              // the line speaking: { n, id, file, kind, step, t0, t1, cut, why, at, stop } + its nodes
   m: null,                // the act it is telling (sh.m, by identity)
+  tail: false, follow: false, tailOff: null,   // (v293) voTail: the next one is on already; this one began so
   said: [], doneSeen: [], openDone: true, tAct: 0,
   pend: { cheer: null, celeb1: null, celeb2: null },   // (v252 r2: ONE cheer waits at most -- the newest step's)
   doAt: [], lineFree: 0,   // (v252 r2) when each step's "do" began; when the last line not a cheer let the next one start
@@ -329,6 +333,7 @@ function voLoadFrame() {
   const inShuttle = typeof vehKind === "function" && vehKind() === "shuttle";
   if (!inShuttle) {   // (v275) a rescue's vehicle: its act's lines, ready before it calls
     const R = typeof rsqVoiced === "function" ? rsqVoiced().filter(q => VO_ACTS[q.key]) : [];
+    if (voTail() && !R.includes(vo.m)) R.push(vo.m);   // (v293: its celebration is still to be said)
     // (v287) one vehicle's own act, no rescue: the Starship's double catch, all of its lines
     const A = R.length || typeof vehKind !== "function" ? null : Object.keys(VO_ACTS).find(k => VO_ACTS[k].veh && VO_ACTS[k].veh === state.vehicleKey && VO_ACTS[k].kind === vehKind());
     if (!R.length && !A) { if (vo.actKey) voDropAct(); } else if (voCanLoad()) { if (A) voLoadAct(A); else voLoadParts(R); }
@@ -639,12 +644,16 @@ function voAct() {
   const r = dcAct() || (typeof rsqAct === "function" ? rsqAct() : null);   // (v285: the double catch)   // (v275) a rescue, from its radio call to its end (rescuekit.js)
   return r && VO_ACTS[r.key] && r.k ? r : null;
 }
+// (v293) the mission he has just done: its "so proud" and its celebration, still to be said or being said. They are said to their end, whatever he taps meanwhile
+// (the radio button is there before they are over); only then the next one's opening. Every way out ends that too (rsqReset).
+function voTail() { const m = vo.m, c = vo.cur; return !!m && !!m.won && m !== vo.tailOff && (!!vo.pend.celeb1 || (!!c && (c.kind === "proud" || c.kind === "celebrate"))); }
+function voTailEnd() { vo.tailOff = vo.m; }
 // a row's line (`kind` step or hint): its id, the file's name in the act's folder
 function voLineId(m, i, kind) { const A = VO_ACTS[m.key], key = m.k.rows[i].key, s = voPick((kind === "hint" && A.hints && A.hints[key]) || A.rows[key], m); return s ? kind + s : null; }
 // why it may not speak now: "" if it may
 function voQuiet(m) {
   if (vo.off) return "off";
-  if (m.skipped || m.step === "home" || m.gone) return "left";
+  if (m.skipped || m.step === "home" || (m.gone && !voTail())) return "left";
   const kind = VO_ACTS[m.key].kind || "shuttle";
   if (typeof vehKind === "function" && vehKind() !== kind) return "left";
   if (kind === "shuttle" && typeof shActive === "function" && !shActive()) return "left";
@@ -654,12 +663,12 @@ function voQuiet(m) {
   return "";
 }
 function voBegin(m) {
-  vo.m = m;
+  vo.m = m; vo.follow = vo.tail; vo.tail = false;   // (`follow`: begun while the last one's celebration was being said)
   if (!m) return;
   vo.said = m.k.rows.map(() => false); vo.doneSeen = m.k.done.slice();
   vo.openDone = false; vo.tAct = vo.t; vo.digit = 0; vo.picSeen = m.pic > 0; vo.hintArmed = true;
   vo.pend.cheer = null; vo.pend.celeb1 = vo.pend.celeb2 = null;
-  vo.breathUntil = vo.t;
+  vo.breathUntil = vo.follow ? Math.max(vo.t, vo.lastEnd + VO.breath) : vo.t;
   vo.cheered = []; vo.proudSaid = false;
   vo.doAt = []; vo.lineFree = vo.t;
 }
@@ -695,7 +704,8 @@ function voFrame(dt) {
   voLoadFrame();
   voPickDecode();   // (v256) the picker's lines: a try left over, or the game's context just made (another rate: once more)
   voPickFrame();
-  const m = voAct();
+  let m = voAct();
+  if (m !== vo.m && voTail()) { m = vo.m; vo.tail = true; }
   if (m !== vo.m) { voStop("left", false, true); voBegin(m); }
   if (!m) { voTowerFrame(); voHeroFrame(); voLoose(); return; }
   const why = voQuiet(m);
@@ -762,7 +772,7 @@ function voFrame(dt) {
         // (v292) he tapped at once and its file is on its way still: the opening says what this is and why, so it is waited for
       } else if (!vo.openDone) {
         vo.openDone = true;
-        if (k.i === 0 && k.phase === "do" && vo.t - vo.tAct <= VO.openLate) { const o = A.open ? voPick(A.open, m) : "open"; voSay(typeof A.open === "string" ? o : "open", "open", -1, A.dir + "/" + o); }
+        if (((k.i === 0 && k.phase === "do") || vo.follow) && vo.t - vo.tAct <= VO.openLate) { const o = A.open ? voPick(A.open, m) : "open"; voSay(typeof A.open === "string" ? o : "open", "open", -1, A.dir + "/" + o); }
         else voDrop("open", "late");
       } else if (m.say && m.say.length) {   // (v285) a line of the act's own, asked for once
         const x = m.say.shift(); voSay(x, "extra", k.i, A.dir + "/" + x);

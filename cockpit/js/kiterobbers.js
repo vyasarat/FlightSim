@@ -26,6 +26,9 @@
 // down, and then any finger will do. Hands off, the kit's ladder: a hint, a hand, then the help flies him (the same aim).
 // On the station's roof (the kit's spot) every touch is the step's, and there is one thing to do.
 //
+// HE SEES HIM RUN (KR10): a robber is found (krFound), and a line in is chosen (krWayIn), where he stays in sight all the way in, from Kite AND from the
+// picture behind Kite (v293: from Kite alone, Nick was behind a tower for the first second and a half).
+//
 // THE ARROW: big, yellow, always on the glass while he looks for something: over its head, or at the edge pointing the way.
 // THE STATION is in the hero's world only: its box goes into HIS height map, never into the solids registry.
 // With no mission on, krAim, krHold, krDt and krBack answer nothing: his plain swinging is untouched.
@@ -54,7 +57,7 @@ function krAim() { return (kr.aimed || kr.auto) && krNow() ? rsq.m.def.kite.goal
 // (the help flies him, or he touched the robber and let go: he goes after him by himself)
 function krAuto() { return (kr.auto || (!!kr.latch && kr.aimed && !state.touching)) && !!krNow(); }
 // his finger is not his line's now: he is on his way on to the station's roof, or on it
-// (or in the last scene: the picture is the square's and stands still, so he stands in it; payFrame gives him back, and
+// (or in the last scene: the picture is the square's and stands still, so he stands in it; payFrame gives him back (and with him the radio button: rescuekit.js rsqOver), and
 // he goes as soon as the picture is behind him again)
 function krHold() { const m = krNow(); return !!m && (m.on || !!m.gl || !!m.payShot || !!m.s.hold || (!!m.s.free && rsq.camU > 0)); }
 // a robber is just being wound up, or has just been found: something to see, nowhere new to go (no ring of his own meanwhile, and no new place out of a finger still down)
@@ -457,11 +460,11 @@ function krWayIn(r, d) {
   const w = D.aside * Math.min(1, camera.aspect) * (kr.sq = kr.sq > 0 ? -1 : 1);   // (looking a little past him: Kite's own back is not over him)
   const T = clamp(d / D.v, D.t[0], D.t[1]), v = r.st === "sit" ? 0 : lerp(KR.run.v, KR.run.puffed, clamp(((r.st === "run" ? r.t : 0) + T / 2) / KR.run.tire, 0, 1));
   const on = r.at ? (t) => r.at(t, krD) : (t) => { if (v) krOn(r.name, r.s + v * t, krD); else { krD.x = r.x; krD.y = r.y; krD.z = r.z; } krD.y += r.mid * r.o.k; return krD; };
-  let best = null, bs = -1; const e = on(T), ex = e.x, ey = e.y, ez = e.z;
+  let best = null, bs = -1; const e = on(T), ex = e.x, ey = e.y, ez = e.z, ox = camera.position.x - he.x, oy = camera.position.y - he.y, oz = camera.position.z - he.z;   // (v293: and the picture's, which comes behind him)
   for (const a of D.round) {
     const c = Math.cos(a0 + a), s = Math.sin(a0 + a), l = { p0: [he.x, he.y, he.z], v0: [he.vx, he.vy, he.vz], p1: [ex + c * D.off, ey + D.up, ez + s * D.off], v1: [-Math.cos(a0 + a + w) * D.v1, 2, -Math.sin(a0 + a + w) * D.v1], T, t: 0, to: null };
     if (!heLegClear(l)) continue;
-    let n = 0; for (const u of [0.1, 0.3, 0.5, 0.75, 1]) { heLegAt(l, u, krLp); const q = on(T * u); if (heClearTo(krLp[0], krLp[1] + 1.5, krLp[2], q.x, q.y, q.z, 0.3) > 0.97) n++; }
+    let n = 0; for (const u of [0.1, 0.3, 0.5, 0.75, 1]) { heLegAt(l, u, krLp); const q = on(T * u); if (heClearTo(krLp[0], krLp[1] + 1.5, krLp[2], q.x, q.y, q.z, 0.3) > 0.97 && heClearTo(krLp[0] + ox, krLp[1] + oy, krLp[2] + oz, q.x, q.y, q.z, 0.1) > 0.985) n++; }
     if (n > bs) { bs = n; best = l; } if (n === 5) break;
   }
   return best && { l: best, n: bs };

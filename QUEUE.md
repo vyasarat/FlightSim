@@ -109,8 +109,7 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
       The flares still come by themselves.
    Then the Blender helicopter (branch `heli-model`, 70118f4, parked: a third pair of fresh judges, the tier, one review),
    and the rescue's door, doorway and winch in its style if the parent says yes.
-3a. **Kite's steering, polish** (v286's reviews, 2026-12-24; none of it blocks): the twirling Nick is behind a building for the first second
-   and a half of his chase (KR10 red on it: 209 of 301 frames, 211 asked; Paul 301 of 301); upright, a grey post stands before Kite when he lands on
+3a. **Kite's steering, polish** (v286's reviews, 2026-12-24; none of it blocks): upright, a grey post stands before Kite when he lands on
    the pavement; the ring is half behind Kite when the place is right behind him, and close to the bottom edge when he lets go; a touched
    roof may be a box that stands crooked or a deck with cars on it (`heRoofSpot`); the starburst outshouts the ring on a wall.
 3a. **The missions and the radio button, polish** (v288's reviews, 2026-12-24; none of it blocks): upright, the truck's start cuts off the stuck
@@ -123,7 +122,7 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    helicopter's mission is about a minute and a half, half of it the way there.
 3a. **Captain Kite's cat and balloon, polish** (v293; none of it blocks): the view as he tows the balloon home over the long avenues is the dearest of
    his (793 draws in the render rig, which had not merged the still things yet; `kite_missions_renders.js` now merges them first and says whose the most
-   are); a finger 6 s into an ending gives him Kite back, but the radio button comes when the ending is over (10.5 s, the robbers' 11).
+   are).
 3a. **The double catch, polish** (v289's reviews, 2026-12-24; none of it blocks): step 21, the ship is small and dull beside the tower and the
    rainbow, worst in fog; step 23, two rings, and the white one is his handle; step 16, no click or flash as the picture is taken, and the game's camera
    button looks like the same idea; step 24, the ship turns dark grey; step 19's track is thin and dim on black; step 20 shows no boom, and its line does not

@@ -6,7 +6,8 @@
 //        can leave it (go home, eject, the cards) and the next launch is the catch again
 //   MR2  helicopter, speedboat, monster truck, Captain Kite: the card, the place, the radio button at once, on the ground too; the mission to its end, the
 //        radio again the moment it is there: three in a row, no part the same as the time before, no bang, never more than `WAIT` s without the button.
-//        (v293) Where he has several kinds of mission (Captain Kite: the robbers, the cat, the balloon) the first taps give each kind once, and the next is not the last again
+//        (v293) Where he has several kinds of mission (Captain Kite: the robbers, the cat, the balloon) the first taps give each kind once, and the next is not the last again;
+//        and in his endings the button is there the moment a finger has given him Kite back, long before the scene is over: tapped then, that one is done and the next is on
 //   MR3  the helicopter as far from every rescue as the radio reaches (its way there is the longest there is), and on the ground at each city: the button, and
 //        the mission to its end, every hoop of the way drawn
 const { fakeTouchInstall } = require("./noisy_drive.js"), { doubleCatchInstall } = require("./double_catch_play.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { boatRescueInstall } = require("./boat_rescue_play.js"), { truckRescueInstall } = require("./truck_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js"), { kiteMissionsInstall } = require("./kite_missions_play.js");
@@ -64,15 +65,19 @@ module.exports = async function missionRowChecks({ newPage, check, beat }) {
         for (let n = 0; n < 4; n++) {   // (the fourth: only that it starts)
           const r = { n, wait: 0 }; for (; r.wait < 60 * 12 && !R.at(el.radioBtn); r.wait++) R.step(1); r.wait = +(r.wait / 60).toFixed(2); r.phase = S.phase; r.at = [S.x, S.y, S.z].map(Math.round);
           if (!R.at(el.radioBtn)) { r.why = { radio: rsq.radio, m: !!rsq.m, wash: !!(twWashCan() && twWashNear()), bucket: state.vp.heli && btnBucketShows(), toy: !!toyWorld.held, defs: rsqDefsNow().map(d => [d.key, !!d.free(true), !!(d.mine && d.mine()), !!d.site(true)]) }; o.runs.push(r); break; }
-          r.tap = R.tap(el.radioBtn); R.step(2); const m = rsq.m; r.on = !!m && !m.call; if (!r.on) { o.runs.push(r); break; } r.key = m.key; r.parts = Object.assign({}, m.parts); r.site = [m.site.x, m.site.z].map(Math.round); if (n === 3) { o.runs.push(r); break; }
+          r.tap = R.tap(el.radioBtn); R.step(2); const m = rsq.m; r.on = !!m && !m.call; const b = o.runs[n - 1]; if (b) { b.done = (flags.rsqDone || 0) - b.d0; b.end = rsq.log.filter(q => /^end/.test(q.what)).slice(-1)[0].what; } if (!r.on) { o.runs.push(r); break; } r.key = m.key; r.parts = Object.assign({}, m.parts); r.site = [m.site.x, m.site.z].map(Math.round); if (n === 3) { o.runs.push(r); break; }
           if (v === "monster") { let out = !mtCovers(S.x, S.z, -10); r.arena = r.road = 0; R.onFrame = null; H.onFrame = () => { const a = mtCovers(S.x, S.z, -10); if (!a) out = true; else if (out) r.arena++; if (Math.abs(hwyNearest(S.x, S.z).lateral) < highway.halfW) r.road++; }; }
-          const d0 = flags.rsqDone || 0; r.s = +(v === "hero" ? H.run(300) : H.play({ react: 0.3 })).toFixed(1); r.done = (flags.rsqDone || 0) - d0; r.end = rsq.log.slice(-1)[0].what; r.bangs = H.bangs + R.bangs; o.runs.push(r);
+          r.d0 = flags.rsqDone || 0;
+          if (v === "hero") {   // (as he does: a finger on the glass all through the ending; the button, the moment Kite is his again)
+            r.s = +H.run(300, m => m.k.phase === "pay" && m.k.i === m.k.rows.length - 1).toFixed(1); H.lift(); let t = 0; if (n !== 1) { H.down(innerWidth * 0.3, innerHeight * 0.55); while (rsq.m === m && !rsqOver(m) && t < 60 * 20) { if (R.at(el.radioBtn)) r.soon = true; H.step(1); t++; } H.up(); r.free = +(m.k.payT).toFixed(1); r.live = rsq.m === m; } else while (rsq.m === m && t < 60 * 20) { H.step(1); t++; }
+          } else r.s = +H.play({ react: 0.3 }).toFixed(1);
+          r.bangs = H.bangs + R.bangs; o.runs.push(r);
         }
         const P = o.runs.filter(r => r.parts); o.kinds = rsqDefsNow().length; o.first = new Set(P.slice(0, 3).map(r => r.key)).size; o.again = P.filter((r, i) => i && o.kinds > 1 && r.key === P[i - 1].key).length; o.same = []; for (let i = 1; i < P.length; i++) if (P[i].key === P[i - 1].key) for (const k in P[i].parts) if (P[i].parts[k] === P[i - 1].parts[k]) o.same.push([i, k, P[i].parts[k]]);
         return o;
       }, v);
       console.log(`MR2 ${at} ${v} ` + JSON.stringify(x)); if (beat) beat();
-      check(`MR2 ${at} ${v}: the card, then only the radio button: it is there within ${WAIT} s at the start and after every mission, on the ground too, and starts one, joined: three in a row to their end and a fourth begun, as many kinds as he has and never one twice running, no part as the time before, no bang${v === "monster" ? ", never back over the arena or on the motorway" : ""}`, !x.bad && x.runs.length === 4 && x.runs.every((r, i) => r.on && r.wait <= WAIT && (i === 3 || (r.done === 1 && r.end === "end:done" && !r.bangs && !r.arena && !r.road))) && x.first === Math.min(3, x.kinds) && x.kinds >= (v === "hero" ? 3 : 1) && !x.again && !x.same.length, x);
+      check(`MR2 ${at} ${v}: the card, then only the radio button: it is there within ${WAIT} s at the start and after every mission, on the ground too, and starts one, joined: three in a row to their end and a fourth begun, as many kinds as he has and never one twice running, no part as the time before, no bang${v === "hero" ? "; in an ending, from the moment Kite is his again" : ""}${v === "monster" ? ", never back over the arena or on the motorway" : ""}`, !x.bad && x.runs.length === 4 && x.runs.every((r, i) => r.on && r.wait <= WAIT && (i === 3 || (r.done === 1 && r.end === "end:done" && !r.bangs && !r.arena && !r.road))) && (v !== "hero" || (x.runs[0].live && x.runs[2].live && x.runs.every(r => !r.soon && (r.free === undefined || r.free < 8.5)))) && x.first === Math.min(3, x.kinds) && x.kinds >= (v === "hero" ? 3 : 1) && !x.again && !x.same.length, x);
       check(`mission row ${at} ${v}: no page errors`, !errors.length, errors.slice(0, 3)); await ctx.close();
     }
     if (want("helicopter") || want("far")) {

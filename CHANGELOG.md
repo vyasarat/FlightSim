@@ -21,6 +21,9 @@ giant snail, a giant octopus or a big bunch, and it belongs to Poppy, a drummer 
 slower the longer it takes, so pointing always catches it; it may go pffft and zoom off once more, have a duck asleep on top, or lift him up over all the roofs.
 He tows it home, ties it, pumps it up, and it ends with a hundred balloons, a parade or everybody bouncing on it. Six or seven steps, one
 touch each. Nobody is frightened and nothing can fall, pop or get away. No way out leaves anything behind.
+In all three of his endings the radio button is there the moment a finger has given him Kite back, about six seconds in, not when the scene is over: he
+taps, and the next mission is on; what the voice is saying about the last one it says to its end first. And Nick no longer runs off behind a tower: he
+is found only when Kite's line in, and the picture behind him, keep him in sight (KR10).
 `js/kitemission.js` is what the two share (`js/kitecat.js`, `js/kiteballoon.js`); the pointing, the ring and the line are the robbers' own, asked by whichever mission is on. `scripts/kite_missions_checks.js` plays both, and
 `scripts/mission_row_checks.js` the three in a row.
 
