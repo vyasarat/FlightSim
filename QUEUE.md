@@ -111,6 +111,15 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    and a half of his chase (KR10 red on it: 209 of 301 frames, 211 asked; Paul 301 of 301); upright, a grey post stands before Kite when he lands on
    the pavement; the ring is half behind Kite when the place is right behind him, and close to the bottom edge when he lets go; a touched
    roof may be a box that stands crooked or a deck with cars on it (`heRoofSpot`); the starburst outshouts the ring on a wall.
+3a. **The missions and the radio button, polish** (v288's reviews, 2026-12-24; none of it blocks): upright, the truck's start cuts off the stuck
+   bus; the helicopter's landing pad is under the dials at 1024 wide; two of its three sets of people look alike; the speedboat is small
+   alongside and in the pull; a person can stand behind the cake or the tuba; the race's flag is yellow like the radio; the palm island's sand and
+   fallen tree can overlap the boat; the radio's glow runs over the missile button's edge.
+3a. **The double catch, polish** (v289's reviews, 2026-12-24; none of it blocks): step 21, the ship is small and dull beside the tower and the
+   rainbow, worst in fog; step 23, two rings, and the white one is his handle; step 16, no click or flash as the picture is taken, and the game's camera
+   button looks like the same idea; step 24, the ship turns dark grey; step 19's track is thin and dim on black; step 20 shows no boom, and its line does not
+   say one is coming; the Moon button glows brighter than the rings in 13 to 19; the arrow of the HUD on the ship's nose (portrait 24); a satellite cut by the
+   edge (portrait 15); the flame lights the tower, not the ship, at 13 and 18; some lengths and times in doublecatch2.js belong in `TUNE`.
 3b. **Things for the hero to do** (Captain Kite, v276; the parent, 2026-12-22): after the parent has watched him swing. Not
    before: v276 is only the swinging. (A new name or colours for him: VOICE.md's `### act picker` `hero` line, `TUNE.hero.suit`.)
    - From the law review of v276, for later: his map of the city is built once a page and never again (a box that has gone is an
