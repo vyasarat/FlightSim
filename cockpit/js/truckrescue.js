@@ -421,7 +421,7 @@ function bzHoop(p, last) { return { x: p.x, z: p.z, y: terrainEff(p.x, p.z) + BZ
 function bzHoops(P) {   // hoops along those bends, evenly
   if (P.via) {   // (one at every bend, so that his way from hoop to hoop is the clear one)
     const len = P.slice(1).map((p, i) => Math.hypot(p.x - P[i].x, p.z - P[i].z)); let leg = BZ.leg, n; do { n = len.map(l => Math.max(1, Math.round(l / leg))); leg *= 1.1; } while (n.reduce((p, q) => p + q) > RSQ.hoop.max && leg < 5000);
-    const out = []; n.forEach((k, i) => { for (let j = 1; j <= k; j++) out.push({ x: P[i].x + (P[i + 1].x - P[i].x) * j / k, z: P[i].z + (P[i + 1].z - P[i].z) * j / k }); }); return out.map((p, i) => bzHoop(p, i === out.length - 1));
+    const out = []; n.forEach((k, i) => { for (let j = 1; j <= k; j++) out.push({ x: P[i].x + (P[i + 1].x - P[i].x) * j / k, z: P[i].z + (P[i + 1].z - P[i].z) * j / k }); }); const H = out.map((p, i) => bzHoop(p, i === out.length - 1)); H.round = true; return H;
   }
   const L = bzEven(P, 1).L, n = clamp(Math.round(L / BZ.leg), 1, RSQ.hoop.max);
   return bzEven(P, n).pts.slice(1).map((p, i) => bzHoop(p, i === n - 1));
@@ -655,7 +655,8 @@ const BZ_DEF = rsqRegister({
   // (v286) the place whose turn it is among those he can be sent to; the bus in front of him is the one it is about
   by: (where) => !where && bzr.bus.st === "mud" && Math.hypot(bzr.bus.site.x - state.x, bzr.bus.site.z - state.z) < BZ.stay,
   // (the radio button's, v292: from further off, round the arena too; and not only the one before him, if there is no way to that)
-  may() { const M = bzr.may, B = bzr.bus; if (!M || M.site !== B.site || M.st !== B.st || Math.hypot(M.x - state.x, M.z - state.z)  > (M.ok ? 40 : 12)) {
+  forget() { bzr.may = null; },
+  may() { const M = bzr.may, B = bzr.bus; if (!M || M.site !== B.site || M.st !== B.st || Math.hypot(M.x - state.x, M.z - state.z)  > (M.ok ? 20 : 12)) {
     const D = (s) => Math.hypot(s.x - state.x, s.z - state.z);   // (the nearest he can get to is enough to know)
     bzr.may = { x: state.x, z: state.z, site: B.site, st: B.st, ok: bzr.sites.filter(s => D(s) < BZ.callFar && (s === B.site || D(s) > BZ.stayTap)).sort((a, b) => D(a) - D(b)).some(s => !!bzRoute(s)) };
   } return bzr.may.ok; },
@@ -678,7 +679,7 @@ const BZ_DEF = rsqRegister({
     return best;
   },
   begin(m) {
-    const B = bzr.bus, d = Math.hypot(B.x - state.x, B.z - state.z); if (B.site !== m.site && d < BZ.stay || B.st !== "mud") for (let i = 0; i < 16; i++) { const t = i * 2.4, k = 0.35 + (i % 4) * 0.2; bzPuff(B.x + Math.cos(t) * 8 * k, B.y + 1 + (i % 5) * 1.3, B.z + Math.sin(t) * 8 * k, Math.cos(t) * 5, 3, Math.sin(t) * 5, 3.4, 1.1, TUNE.palette.white, 0); }   // (the one he has just helped goes in a puff)
+    const B = bzr.bus, d = Math.hypot(B.x - state.x, B.z - state.z); if (B.site !== m.site && d < BZ.stay || B.st !== "mud") for (let i = 0; i < 16; i++) { const t = i * 2.4, k = 0.35 + (i % 4) * 0.2; bzPuff(B.x + Math.cos(t) * 8 * k, B.y + 1 + (i % 5) * 1.3, B.z + Math.sin(t) * 8 * k, Math.cos(t) * 5, 3, Math.sin(t) * 5, 2.6, 1.1, TUNE.palette.white, 0); }   // (the one he has just helped goes in a puff)
     bzMudBus(m.site); bzLook(m.parts.who); bzr.offs = {}; bzr.auto = null;
     m.s = { line: 0, ckT: 0, ha: BZ.out[0], hy: BZ.out[1], hk: false, snap: null, eyeOn: false, lock: false, mats: BZ.mat.from.map(q => ({ a: q[0], b: q[1], in: false, held: false, t: 0 })), n: 0, u: 0, rest: 0, spT: 0, pullT: 0, a: 0, a0: 0, pop: -1, off: false, reel: 0, wake: false, beat: -1, roll: null, party: 0, beep: false };
   },

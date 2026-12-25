@@ -45,12 +45,12 @@ module.exports = async function missionRowChecks({ newPage, check, beat }) {
         };
         for (const how of ["hold", "taps"]) { const bad = R.pick("starship"), o = go(how); o.bad = bad; if (o.on) { D.play({ react: 0.3 }); o.done = flags.dcDone || 0; R.step(1); o.pad = S.phase; const n = go("hold"); o.next = n.on; o.nextWait = n.wait; } out.push(o); }
         // left half way, each way out; the next launch is the catch again
-        for (const way of ["home", "eject", "cards"]) { const o = { how: "left: " + way, bad: R.pick("starship") }; go("hold"); if (!dcHolds()) { o.on = false; out.push(o); continue; } D.to("light"); if (way === "home") o.got = R.tap(el.skipBtn); else if (way === "eject") o.got = R.tap(el.ejectBtn); else o.got = R.tap(el.menuBtn); R.step(3); o.left = !dcHolds();
-          for (let i = 0; i < 60 * 90 && eject.active; i++) R.step(1); if (way === "cards") R.pick("starship"); for (let i = 0; i < 60 * 60 && !(S.phase === "TAXI" && dcOnPad()); i++) R.step(1); o.home = dcOnPad(); if (!o.home) { R.pick("starship"); } const n = go("hold"); o.on = n.on; out.push(o); }
+        for (const [way, step] of [["home", "light"], ["eject", "light"], ["eject", "slow"], ["eject", "photo"], ["cards", "slow"]]) { const o = { how: "left: " + way + " at " + step, bad: R.pick("starship") }; go("hold"); if (!dcHolds()) { o.on = false; out.push(o); continue; } D.to(step); if (way === "home") o.got = R.tap(el.skipBtn); else if (way === "eject") o.got = R.tap(el.ejectBtn); else o.got = R.tap(el.menuBtn); R.step(3); o.left = !dcHolds();
+          for (let i = 0; i < 60 * 90 && eject.active; i++) R.step(1); if (way === "cards") R.pick("starship"); for (let i = 0; i < 60 * 60 && !(S.phase === "TAXI" && dcOnPad()); i++) R.step(1); o.home = dcOnPad(); const n = go("hold"); o.on = n.on; out.push(o); }
         return { out, bangs: R.bangs };
       });
       console.log(`MR1 ${at} ` + JSON.stringify(x)); if (beat) beat();
-      check(`MR1 ${at} the Starship: the card, the launch button at once, however he touches it, and it is the catch; to its end, and the next launch is again; left half way, and the next one is again`, x.out.length === 5 && x.out.every(o => !o.bad && o.on && (o.done === undefined || o.next) && o.left !== false) && !x.bangs, x);
+      check(`MR1 ${at} the Starship: the card, the launch button at once, however he touches it, and it is the catch; to its end, and the next launch is again; left half way, and the next one is again`, x.out.length === 7 && x.out.every(o => !o.bad && o.on && o.home !== false && (o.done === undefined || o.next) && o.left !== false) && !x.bangs, x);
       check(`mission row ${at} starship: no page errors`, !errors.length, errors.slice(0, 3)); await ctx.close();
     }
     for (const [v, inst] of VEH) {
@@ -62,13 +62,14 @@ module.exports = async function missionRowChecks({ newPage, check, beat }) {
           const r = { n, wait: 0 }; for (; r.wait < 60 * 12 && !R.at(el.radioBtn); r.wait++) R.step(1); r.wait = +(r.wait / 60).toFixed(2); r.phase = S.phase; r.at = [S.x, S.y, S.z].map(Math.round);
           if (!R.at(el.radioBtn)) { r.why = { radio: rsq.radio, m: !!rsq.m, wash: !!(twWashCan() && twWashNear()), bucket: state.vp.heli && btnBucketShows(), toy: !!toyWorld.held, defs: rsqDefsNow().map(d => [d.key, !!d.free(true), !!(d.mine && d.mine()), !!d.site(true)]) }; o.runs.push(r); break; }
           r.tap = R.tap(el.radioBtn); R.step(2); const m = rsq.m; r.on = !!m && !m.call; if (!r.on) { o.runs.push(r); break; } r.key = m.key; r.parts = Object.assign({}, m.parts); r.site = [m.site.x, m.site.z].map(Math.round); if (n === 3) { o.runs.push(r); break; }
+          if (v === "monster") { let out = !mtCovers(S.x, S.z, -10); r.arena = r.road = 0; R.onFrame = null; H.onFrame = () => { const a = mtCovers(S.x, S.z, -10); if (!a) out = true; else if (out) r.arena++; if (Math.abs(hwyNearest(S.x, S.z).lateral) < highway.halfW) r.road++; }; }
           const d0 = flags.rsqDone || 0; r.s = +(v === "hero" ? H.run(300) : H.play({ react: 0.3 })).toFixed(1); r.done = (flags.rsqDone || 0) - d0; r.end = rsq.log.slice(-1)[0].what; r.bangs = H.bangs + R.bangs; o.runs.push(r);
         }
         const P = o.runs.filter(r => r.parts); o.same = []; for (let i = 1; i < P.length; i++) if (P[i].key === P[i - 1].key) for (const k in P[i].parts) if (P[i].parts[k] === P[i - 1].parts[k]) o.same.push([i, k, P[i].parts[k]]);
         return o;
       }, v);
       console.log(`MR2 ${at} ${v} ` + JSON.stringify(x)); if (beat) beat();
-      check(`MR2 ${at} ${v}: the card, then only the radio button: it is there within ${WAIT} s at the start and after every mission, on the ground too, and starts one, joined: three in a row to their end and a fourth begun, no part as the time before, no bang`, !x.bad && x.runs.length === 4 && x.runs.every((r, i) => r.on && r.wait <= WAIT && (i === 3 || (r.done === 1 && !r.bangs))) && !x.same.length, x);
+      check(`MR2 ${at} ${v}: the card, then only the radio button: it is there within ${WAIT} s at the start and after every mission, on the ground too, and starts one, joined: three in a row to their end and a fourth begun, no part as the time before, no bang${v === "monster" ? ", never back over the arena or on the motorway" : ""}`, !x.bad && x.runs.length === 4 && x.runs.every((r, i) => r.on && r.wait <= WAIT && (i === 3 || (r.done === 1 && !r.bangs && !r.arena && !r.road))) && !x.same.length, x);
       check(`mission row ${at} ${v}: no page errors`, !errors.length, errors.slice(0, 3)); await ctx.close();
     }
   }

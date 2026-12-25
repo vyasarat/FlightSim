@@ -98,7 +98,7 @@ function rsqRadioLow() { return !!state.vp.heli || (!state.vp.boat && twWashCan(
 function rsqRadioTap() {
   if (!rsqRadioShows()) return false;
   let d = rsqNext(); if (!rsqMay(d, true)) d = rsqNext(q => rsqMay(q, true));
-  const s = d && rsqCan(d, true); if (!s) { rsq.radio = false; return false; }
+  const s = d && rsqCan(d, true); if (!s) { rsq.radio = false; if (d && d.forget) d.forget(); return false; }
   rsqCall(d, s); rsq.m.forced = true; rsqJoin(rsq.m); rsq.radio = false;
   if (d.kind === "heli" && state.phase !== "AIRBORNE") heliLiftOff(state.y);
   return true;
@@ -345,7 +345,7 @@ function rsqWayRow(o) {
       const end = P[P.length - 1], dEnd = Math.hypot(end.x - state.x, end.z - state.z);
       // through this one (or a later one, or already nearer the end than it: his own way there is as good)
       for (let j = P.length - 1; j >= w.i; j--) {
-        const p = P[j], near = Math.hypot(p.x - state.x, p.z - state.z) < got, past = j < P.length - 1 && dEnd < Math.hypot(end.x - p.x, end.z - p.z) - got;
+        const p = P[j], near = Math.hypot(p.x - state.x, p.z - state.z) < got, past = j < P.length - 1 && (P.round ? j === w.i && Math.hypot(P[j + 1].x - state.x, P[j + 1].z - state.z) < Math.hypot(P[j + 1].x - p.x, P[j + 1].z - p.z) - got : dEnd < Math.hypot(end.x - p.x, end.z - p.z) - got);   // (v292, P.round: a way round something: nearer the end is not past it, nearer the next hoop is)
         if (!near && !past) continue;
         const flown = w.go && m.def.going(at(m)), help = w.help;
         for (let i = w.i; i <= j; i++) ringNote(i);

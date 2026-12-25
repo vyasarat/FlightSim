@@ -414,10 +414,14 @@ function dcEnd(why, pose) {
 // state.js LEAVE row `rescue`, eject.js, the go button: `at` says who asks
 function dcReset(at) { dcEnd("left", at === "go" || at === "eject"); dc.wait = DCQ.first; }
 
-// come down at home with what is left of his ship, the new rocket not out yet, and his finger on the fire button: out it comes, under his finger
+// his ship without its booster, on the ground at home. On the pad with no new rocket on its way (the ejector seat puts him back so): the whole
+// one is there at once. Come down anywhere but the drone ship's deck and the new one not out yet: it is out as his finger is on the fire button, under it
 function dcFresh() {
-  if (!state.vp || !state.vp.starship || vehKind() !== "rocket" || !dcTower() || state.phase !== "TAXI" || rk.onBody || state.exploding || recoveryActive() || !(rk.refitT > 0)) return;
-  spawnForTakeoff(state.originIdx, state.dirIdx); chime(); state.throttleHeld = true; el.throttleBtn.classList.add("pressed"); flags.refits = (flags.refits || 0) + 1;
+  if (!state.vp || !state.vp.starship || vehKind() !== "rocket" || state.phase !== "TAXI" || rk.onBody || state.exploding || recoveryActive()) return;
+  const a = dcTower(), held = state.throttleHeld, z = rocketLandingZone(); if (!a) return;
+  if (rk.refitT > 0 ? !held || z === "deck" : rk.stage === 0 || !/^(pad|catch)$/.test(z || "")) return;
+  spawnForTakeoff(state.originIdx, state.dirIdx); chime(); flags.refits = (flags.refits || 0) + 1;
+  if (held) { state.throttleHeld = true; el.throttleBtn.classList.add("pressed"); }
 }
 // setpieces.js updateSetpieces: before the rocket moves
 function dcTick(dt) {
@@ -426,7 +430,7 @@ function dcTick(dt) {
   if (dc.put && !state.exploding) { if (vehKind() === "rocket" && state.phase === "AIRBORNE") [rk.vx, rk.vy, rk.vz] = dc.put; dc.put = null; }
   if (!m) {
     if (dc.off || eject.active || dadActive()) return;
-    if (state.throttleHeld) dcFresh();
+    dcFresh();
     if (!dcOnPad()) return;
     dc.wait -= dt; if (dc.wait <= 0 || state.throttleHeld) dcBegin();   // (his finger is on the fire button already: now, well before it lifts off)
     return;

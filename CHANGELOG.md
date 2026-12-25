@@ -16,7 +16,7 @@ In his game: **he taps the Starship, holds the fire button straight away, and it
 any mission the radio button is there at once, so he can play one after another without ever flying off to look for one.** Both are
 what the parent found on the iPad the evening before: launching at once came before the radio's call and was an ordinary flight (so
 was every launch after a mission); and the helicopter's mission ends landed, where the button was put away. Now nothing is waited for
-on the pad, and leaving is as before. Tapped on the ground, the helicopter takes off by itself. The monster truck had none where it
+on the pad, leaving is as before, and the ejector seat brings him back to a whole rocket. The voice says what a mission is even when he taps at once. Tapped on the ground, the helicopter takes off by itself. The monster truck had none where it
 starts, inside its arena, and none from most places a mission ends: it is now led round the arena, never over the motorway, and has two
 more places for the bus, one on each side of the road; the one it has just helped goes in a puff at the tap. By the car wash both
 buttons are there. (v290 and v291 are missions still being built.) `scripts/mission_row_checks.js` plays all five the way he does:
