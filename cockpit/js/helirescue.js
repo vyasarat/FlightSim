@@ -182,9 +182,9 @@ const HR_ICON = {
   home: HR_I(`<circle cx="13" cy="20" r="10" stroke="#ffd23e"/><path d="M23 20 H36 M31 15 L36 20 L31 25" stroke="#5ff1ff"/>`),
   land: HR_I(`<ellipse cx="20" cy="28" rx="17" ry="9" fill="#36c46a" stroke="#f2f4f7" stroke-width="2.5"/><path d="M20 34 C9 26 14 21 20 26 C26 21 31 26 20 34 Z" fill="#f2f4f7" stroke="none"/><path d="M20 4 V16 M15 11 L20 17 L25 11" stroke="#ffd23e"/>`),
 };
-// the way from `a` to `b`: a hoop every `leg` m or so, stopping `short` m from it, its height eased and kept clear
+// the way from `a` to `b`: a hoop every `leg` m or so (never more than there are: from far off they stand further apart), stopping `short` m from it, its height eased and kept clear
 function hrWay(a, b, short) {
-  const L = Math.hypot(b.x - a.x, b.z - a.z), run = Math.max(RSQ.hoop.leg * 0.5, L - short), n = Math.max(1, Math.round(run / RSQ.hoop.leg)), out = [];
+  const L = Math.hypot(b.x - a.x, b.z - a.z), run = Math.max(RSQ.hoop.leg * 0.5, L - short), n = clamp(Math.round(run / RSQ.hoop.leg), 1, RSQ.hoop.max), out = [];
   let p = a;
   for (let i = 1; i <= n; i++) { const u = run * i / n / L, q = { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, y: 0 }; q.y = rsqClearY(p, q, a.y + (b.y - a.y) * (i / n), heliGround); out.push(q); p = q; }
   return out;

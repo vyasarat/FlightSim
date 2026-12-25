@@ -471,7 +471,7 @@ function rsqLead(m) {
     if (rsqLd.u > 0) { rsqOut(t.x, t.y, L.at, rsqLd.p); rsqLd.q.copy(camera.quaternion); rsqLd.s = L.hoop / ((O.r + O.tube) * rsqPxM(L.at)); }
     if (rsqLd.u > 0) { const e = smoothstep(0, 1, rsqLd.u); h.position.lerp(rsqLd.p, e); h.quaternion.slerp(rsqLd.q, e); h.scale.setScalar(h.scale.x + (rsqLd.s - h.scale.x) * e); }
     // the hoops after it: only where the first is in its own place, and each only where it is in the clear itself
-    for (let i = w.i + 1; i < w.pts.length; i++) { const q = rsq.hoops.list[i], z = rsqV.copy(q.position).project(camera), a = (z.x + 1) / 2 * innerWidth, b = (1 - z.y) / 2 * innerHeight; if (lead || !(z.z < 1) || a < R.x0 || a > R.x1 || b < R.y0 || b > R.y1) q.visible = false; }
+    for (let i = w.i + 1; i < Math.min(w.pts.length, rsq.hoops.list.length); i++) { const q = rsq.hoops.list[i], z = rsqV.copy(q.position).project(camera), a = (z.x + 1) / 2 * innerWidth, b = (1 - z.y) / 2 * innerHeight; if (lead || !(z.z < 1) || a < R.x0 || a > R.x1 || b < R.y0 || b > R.y1) q.visible = false; }
   } else { rsqLd.u = 0; rsqLd.w = null; }
   rsqLd.on = lead; if (rsq.hoops) { const M = rsq.hoops.mats[0]; M.depthTest = !lead; M.transparent = lead; if (h) h.renderOrder = lead ? 40 : 0; }
   // the arrow

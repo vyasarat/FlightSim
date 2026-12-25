@@ -36,12 +36,13 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
     const ev = async (tag, f, a) => { const r = await page.evaluate(f, a); tick(); console.log(`${tag} ${at} ` + JSON.stringify(r)); return r; };
     if (land && want(1)) {
       const r = await ev("TR1", () => bzr.built || (__HR.start(0), 1) ? bzr.sites.map((s, i) => {
-        const H = __HR, S = __lp.state; H.start(i); let t = 0; H.down(innerWidth / 2, innerHeight * 0.5);
+        const H = __HR, S = __lp.state; H.start(i); if (bzr.bus.site !== s) { bzMudBus(s); bzPose(); } let t = 0; H.down(innerWidth / 2, innerHeight * 0.5);   // (v292: five places; the bus stands at this one: another never comes up within `stay` m of him)
         while (t < 60 && !rsq.m) { H.step(1); t += 1 / 60; }
         H.up(); const first = rsq.m ? +t.toFixed(1) : null; H.step(5); const strip = !document.getElementById("mkStrip").classList.contains("mkHidden"), d = rsq.m ? Math.round(rsq.m.d0) : 0, flare = !!rsq.flare && rsq.flare.g.visible;
         S.speed = 0; let q = 0; while (rsq.m && q < 40) { H.step(1); q += 1 / 60; }
         const left = H.leaves(), ends = rsq.log.slice(-1)[0], bus = bzr.bus.g.visible && bzr.bus.st === "mud"; let a = 0; while (!rsq.m && a < 130) { H.step(1); a += 1 / 60; }
-        const again = rsq.m ? +a.toFixed(1) : null; rsqReset(); H.start(i, 20, 200); if (bzr.bus.site !== s) { bzMudBus(s); bzPose(); } rsq.wait = 60;   // (v286: the bus stands at one of the three)
+        const again = rsq.m ? +a.toFixed(1) : null; rsqReset(); for (let w = 0; w < 60 * 120 && mtruck.phase !== "armed"; w++) H.step(1);   // (the giant truck's show, if his drive set it off: nothing calls him away from it)
+        rsqReset(); H.start(i, 20, 200); if (bzr.bus.site !== s) { bzMudBus(s); bzPose(); } rsq.wait = 60;   // (v286: the bus stands at one of the three)
         const p = bzAt(s, 40, 45); let n = 0; H.down(innerWidth / 2, innerHeight * 0.5); while (!rsq.m && n < 20) { S.heading = Math.atan2(-(p.x - S.x), -(p.z - S.z)); H.step(1); n += 1 / 60; } H.up();
         return { i, first, d, strip, flare, q: +q.toFixed(1), left, ends, bus, again, near: rsq.m ? +n.toFixed(1) : null, bangs: H.bangs };
       }) : []);
@@ -91,7 +92,8 @@ module.exports = async function truckRescueChecks({ newPage, check, beat }) {
         else if (on) { H.down(...far); H.step(2); H.move(far[0] + (far[0] < innerWidth / 2 ? 70 : -70), far[1]); H.step(100); H.move(far[0], far[1]); H.step(150); H.up(); }
         H.step(110); const off = !!rsq.m && !rsq.m.on, moved = Math.round(Math.hypot(S.x - x0, S.z - z0)), s = rsq.m && rsq.m.site; let t1 = 0;
         // he drives on, away from it all
-        const h = s ? Math.atan2(-(S.x - s.x || 1), -(S.z - s.z || 1)) : 0; H.down(innerWidth / 2, innerHeight * 0.45); while (rsq.m && t1 < 60) { S.heading = h; S.speed = Math.max(S.speed, 24); H.step(1); t1 += 1 / 60; } H.up();
+        const h = (s ? Math.atan2(-(S.x - s.x || 1), -(S.z - s.z || 1)) : 0) + (key === "tow" ? Math.PI / 2 : 0);   // (off to the side of the tow: straight on is the way to the stop)
+        H.down(innerWidth / 2, innerHeight * 0.45); while (rsq.m && t1 < 60) { S.heading = h; S.speed = Math.max(S.speed, 24); H.step(1); t1 += 1 / 60; } H.up();
         const end = rsq.log.slice(-1)[0], bus = bzr.bus.g.visible || Math.hypot(bzr.bus.x - S.x, bzr.bus.z - S.z) > 200; H.step(80); return { key, got, on, off, moved, end: end && end.what, t: Math.round(t1), left: H.leaves(), bus, wait: Math.round(rsq.wait), bangs: H.bangs };
       }), STEPS);
       const ok = q => q.got && q.off && q.end === "end:away" && !q.left.length && q.bus && !q.bangs && q.wait <= 81;
