@@ -31,6 +31,7 @@ here: date, build, what he went to, what he said, what broke or bored him. The f
 
 ## Open predictions (one line each, marked from a sitting only)
 
+- v291: he laughs at the cows trotting after their hay, taps the train again after it has whistled, and names the three he pulled off the boat; the radio button gets pressed until the pirates come.
 - v289: he goes on after the booster without being shown, says "round the world" as he drags it, and asks for the boom again; the ship's catch needs no help, because he has done the arms once.
 - v288: he taps the radio button again as soon as a mission ends, to see who it is this time.
 - v287: he hears the radio on the pad and launches; at the tower he drags the arms under the booster without the ghost hand, shouts at the clang, and goes back to the pad to do it again.

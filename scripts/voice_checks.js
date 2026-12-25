@@ -1001,7 +1001,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   if (process.env.VOICE_ONLY === "tower") return voiceTowerChecks({ newPage, check });
   const T = readTable();
   const ACTS = ["satellite", "dock", "telescope", "rescue", "jetride"];
-  const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus", "robbers", "catch"];   // (v275: the helicopter's rescue; v285: the Starship's double catch)
+  const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus", "littleboat", "train", "robbers", "catch"];   // (v275: the helicopter's rescue; v285: the Starship's double catch)
   const LATER = {}, LATER_CHEERS = ["stacked_up"];   // (recorded and not in the game, by act: { act: /names/ }; the last step celebrates: no cheer)
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {

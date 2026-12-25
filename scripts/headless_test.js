@@ -6228,6 +6228,8 @@ const harnessMain = async () => {
     ["./shuttle_rescue_checks", { newPage, check }],  // v242: its fourth mission, rescue the tumbling satellite (RS1-RS17)
     ["./rescue_parts_checks", { newPage, check, beat }],   // v286: every value of every part of the three rescues seen, its line, the radio button (RP1-RP5)
     ["./deck_checks", { newPage, check }],   // v286: the decks the missions and their parts are dealt from (DK1-DK6)
+    ["./heli_boat_checks", { newPage, check, beat }],  // v291: the helicopter's second mission, people off a little boat (HB1-HB8)
+    ["./truck_train_checks", { newPage, check, beat }],  // v291: the monster truck's second mission, a stuck train (TT1-TT9)
     ["./heli_rescue_checks", { newPage, check, beat }],  // v275: the helicopter's mountain rescue -- the call, the ten steps by touch, hands off, away and a bang at each step (HR1-HR9)
     ["./boat_rescue_checks", { newPage, check, beat }],  // v279: the speedboat's ship rescue -- the call, the ten steps by touch, hands off, away and a bang at each step, his drag (BR1-BR11)
     ["./double_catch_checks", { newPage, check, beat }],  // v285: the Starship's double catch, first half -- the call, the twelve steps by touch, hands off, the arms held away, every way out (DC1-DC7)

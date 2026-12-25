@@ -16,6 +16,8 @@
 // (v286) THE PARTS (HR_PARTS, dealt by deck.js; the place by site()): `who` is up there (hr.who: what they carry is part of them, so it comes
 // along), `wrong` stands beside them on the top, `surprise` waits there and rides up with them, `end` is who is on the pad. Same ten
 // steps, same shot, same time: only the pictures (rescueparts.js) and the words change. Every place has its own mountain (HRQ.peaks).
+// (v291) SHARED with the helicopter's second mission (heliboat.js), which has the same `m.s` and `m.site` fields and calls these as they are: the winch
+// (hrKitFrame, hrHook, hrPull, hrTap, hrDoor), the hover and the landing (hrSiteSet, hrStation, hrLand, hrWay), the pad's heart, the places' turn (hrSiteOf), and HR_DEF's doors.
 // ---------------------------------------------------------------------------
 const HRQ = RSQ.heli;
 const HR_PARTS = { who: ["climber", "painter", "baker", "tuba"], wrong: ["balloon", "snowball", "ladder"], surprise: ["goat", "gull", "gust"], end: ["family", "dogs", "party"] };
@@ -36,6 +38,7 @@ function hrGround(x, z) {
     const q = Math.hypot(x - s.pad.x, z - s.pad.z);
     if (q < HRQ.pad.r) y = Math.max(y, s.pad.y);
   }
+  if (typeof hsGround === "function") y = Math.max(y, hsGround(x, z));   // (v291) the little boat's pad (heliboat.js)
   return y;
 }
 function hrMountain(M) {
@@ -68,6 +71,14 @@ function hrPadGeo() {   // a green disc with a white rim and a big white heart: 
     { g: C, c: K.green, p: [0, -0.04, 0], s: [R * 0.88, 0.12, R * 0.88] }, { g: new THREE.ShapeGeometry(h, 14), c: K.white, p: [0, 0.05, 0], r: [-Math.PI / 2, 0, 0], s: [R * 0.45, R * 0.45, 1] },
   ]);
 }
+// a place's pad over the ground under it, and its ways: home from the spot (how he lands), and how he hovers
+function hrSiteSet(s, flip) {
+  for (let i = 0; i < 24; i++) for (const r of [0, 0.5, 1]) s.pad.y = Math.max(s.pad.y, terrainEff(s.pad.x + Math.cos(i * Math.PI / 12) * r * HRQ.pad.r, s.pad.z + Math.sin(i * Math.PI / 12) * r * HRQ.pad.r) + 0.3);
+  s.h = Math.atan2(-(s.pad.x - s.x), -(s.pad.z - s.z));   // the way home from the peak: how he hovers and how he lands
+  s.f = new THREE.Vector3(-Math.sin(s.h), 0, -Math.cos(s.h)); s.r = new THREE.Vector3(Math.cos(s.h), 0, -Math.sin(s.h));
+  // (`flip`: how he hovers turned right round, so the shot looks out over the open side, not the city's: half the draws)
+  s.sh = s.h + (flip ? Math.PI : 0); s.sf = s.f.clone().multiplyScalar(flip ? -1 : 1); s.sr = s.r.clone().multiplyScalar(flip ? -1 : 1);
+}
 function hrBuild() {
   if (hr.built) return;
   hr.built = true;
@@ -77,12 +88,7 @@ function hrBuild() {
     const put = (g, mat) => { const m = new THREE.Mesh(g, mat); m.userData.noSolid = m.userData.noShatter = true; m.visible = false; scene.add(m); return m; };
     for (const q of HRQ.sites) {
       const M = Object.assign({}, HRQ.peak, HRQ.peaks[q.where], { look: q.where }), base = terrainEff(q.x, q.z), s = { x: q.x, z: q.z, where: q.where, M, base, top: base + M.h, pad: { x: q.pad[0], z: q.pad[1], y: -Infinity } };
-      for (let i = 0; i < 24; i++) for (const r of [0, 0.5, 1]) s.pad.y = Math.max(s.pad.y, terrainEff(s.pad.x + Math.cos(i * Math.PI / 12) * r * HRQ.pad.r, s.pad.z + Math.sin(i * Math.PI / 12) * r * HRQ.pad.r) + 0.3);
-      s.h = Math.atan2(-(s.pad.x - s.x), -(s.pad.z - s.z));   // the way home from the peak: how he hovers and how he lands
-      s.f = new THREE.Vector3(-Math.sin(s.h), 0, -Math.cos(s.h)); s.r = new THREE.Vector3(Math.cos(s.h), 0, -Math.sin(s.h));
-      // (`flip`: how he hovers turned right round, so the shot looks out over the open side, not the city's: half the draws)
-      s.sh = s.h + (q.flip ? Math.PI : 0); s.sf = s.f.clone().multiplyScalar(q.flip ? -1 : 1); s.sr = s.r.clone().multiplyScalar(q.flip ? -1 : 1);
-      hr.sites.push(s);
+      hrSiteSet(s, q.flip); hr.sites.push(s);
       const m = put(geo[q.where] || (geo[q.where] = hrMountain(M)), rock); m.position.set(s.x, base, s.z); hr.mts.push(m);
       const p = put(pad, flat); p.position.set(s.pad.x, s.pad.y, s.pad.z); p.rotation.y = s.h; hr.pads.push(p);
     }
@@ -245,8 +251,10 @@ function hrShow(m, what) {
 }
 
 // ---- drawn every frame ----------------------------------------------------------------------------------------------------------
-function hrFrame(m, dt) {
-  const k = m.k, S = m.s, s = m.site, t = state.gameT, G = hr.kit, live = m === rsq.m, i = live ? k.i : k.rows.length, vm = vehicleModel;
+// (v291) the helicopter's own side of it: a climb sent on, the door, the arm, the face at the door, the line and its hook. `look`: they may look out,
+// once they are in. The hook's place now
+function hrKitFrame(m, dt, look) {
+  const S = m.s, t = state.gameT, G = hr.kit, live = m === rsq.m, vm = vehicleModel;
   if (hr.climb && live) { if (heli.target || heli.vertical) hr.climb = null; else if (state.y > hr.climb.y - 4) { hr.climb = null; hrSend(); } }
   const shown = live && !m.call && !state.exploding && !!vm && (state.viewChase || rsqShotOn());
   S.door += ((S.doorOn && !(S.in >= 1) ? 1 : 0) - S.door) * (1 - Math.exp(-6 * dt));
@@ -256,7 +264,7 @@ function hrFrame(m, dt) {
   G.g.visible = shown;
   G.g.position.set(state.x, state.y - hrOff(), state.z); G.g.rotation.set(state.pitch * DEG, state.heading, -state.bank * DEG); G.g.scale.setScalar(state.vp.size || 1);
   G.door.position.set(1.78, 0, 0.3 + 1.75 * S.door); G.arm.visible = S.door > 0.05; G.arm.scale.x = Math.max(0.05, S.door);
-  const inside = S.in >= 1 && live && !(k.phase === "pay" && i === k.rows.length - 1 && k.payT > HRQ.out[0]);
+  const inside = S.in >= 1 && look;
   G.face.visible = G.thumb.visible = inside; G.face.position.set(1.95, 0.16, 0.36); G.thumb.position.set(2.0, 0.02 + 0.06 * Math.sin(t * 7), -0.16);
   // the line and its hook
   const line = shown && S.door > 0.5 && !(S.in > 0);
@@ -264,6 +272,11 @@ function hrFrame(m, dt) {
   const h = hrHook(m, S.line * (S.lift > 0 ? 1 : S.vis), S.lift, hrH);
   if (S.snap && S.lift <= 0) S.off *= Math.exp(-8 * dt);
   if (line) { const w = hrWinch(); hrA.subVectors(w, h); G.rope.position.copy(h); G.rope.scale.set(1, hrA.length(), 1); G.rope.quaternion.setFromUnitVectors(rsqV.set(0, 1, 0), hrA.normalize()); G.hook.position.copy(h); G.hook.position.y -= 0.35; }
+  return h;
+}
+function hrFrame(m, dt) {
+  const k = m.k, S = m.s, s = m.site, t = state.gameT, live = m === rsq.m, i = live ? k.i : k.rows.length;
+  const h = hrKitFrame(m, dt, live && !(k.phase === "pay" && i === k.rows.length - 1 && k.payT > HRQ.out[0]));
   // the climber: on the ledge, on the line, in, or out on the pad
   const c = hr.cl, out = i >= k.rows.length - 1 && (k.phase === "pay" || !live) && S.in >= 1, ot = live ? k.payT : m.k.payT + 9;
   c.userData.belt.visible = S.clip && !out;
@@ -333,7 +346,20 @@ function hrShot(m) {
   return { fwd: new THREE.Vector3().addScaledVector(s.sr, -1).setY(-HRQ.camDown).normalize(), pts };
 }
 
-rsqRegister({
+// the place whose turn it is among `sites`: those he can reach and has in front of him
+function hrSiteOf(sites, deck, wheres, force, where) {
+  const can = {};
+  for (const s of sites) {
+    if (where && where !== "near" && s.where !== where) continue;
+    const d = Math.hypot(s.x - state.x, s.z - state.z), off = Math.abs(wrapPi(Math.atan2(-(s.x - state.x), -(s.z - state.z)) - state.heading)) / DEG;
+    if (d < HRQ.call[0] || d > HRQ.call[1] || (can[s.where] && can[s.where].d <= d)) continue;
+    if (!force && off > HRQ.ahead && rsq.wait > -HRQ.aheadT) continue;   // ahead of him first; after a while, wherever it is
+    can[s.where] = { s, d };
+  }
+  if (where === "near") { let b = null; for (const q in can) if (!b || can[q].d < b.d) b = can[q]; return b && b.s; }
+  const w = deckPeek(deck, wheres, q => !!can[q]); return w ? can[w].s : null;
+}
+const HR_DEF = rsqRegister({
   dim: ["heliUpBtn", "heliDownBtn"],
   key: "climber", kind: "heli", rows: HR_ROWS, build: hrBuild, world: hrWorld, hide: hrHide, frame: hrFrame, station: hrStation, shot: hrShot,
   // a call only when he is free: no water in the bucket, no robot going for him, no rescue seat, no race. (A toy on his
@@ -344,18 +370,7 @@ rsqRegister({
   free: () => !((typeof bucket !== "undefined" && bucket.state !== "empty") || eject.active || (typeof titan !== "undefined" && titan.atk && titan.atk.on) || (typeof raceOn === "function" && raceOn())),
   parts: HR_PARTS, where: HR_WHERE,
   // (v286) the place whose turn it is (deck.js) among those he can reach and has in front of him
-  site(force, where) {
-    const can = {};
-    for (const s of hr.sites) {
-      if (where && where !== "near" && s.where !== where) continue;
-      const d = Math.hypot(s.x - state.x, s.z - state.z), off = Math.abs(wrapPi(Math.atan2(-(s.x - state.x), -(s.z - state.z)) - state.heading)) / DEG;
-      if (d < HRQ.call[0] || d > HRQ.call[1] || (can[s.where] && can[s.where].d <= d)) continue;
-      if (!force && off > HRQ.ahead && rsq.wait > -HRQ.aheadT) continue;   // ahead of him first; after a while, wherever it is
-      can[s.where] = { s, d };
-    }
-    if (where === "near") { let b = null; for (const q in can) if (!b || can[q].d < b.d) b = can[q]; return b && b.s; }
-    const w = deckPeek("climber.where", HR_WHERE, q => !!can[q]); return w ? can[w].s : null;
-  },
+  site: (force, where) => hrSiteOf(hr.sites, "climber.where", HR_WHERE, force, where),
   begin(m) { for (const g of Object.values(hr.who)) g.visible = false; hr.cl = hr.who[m.parts.who]; m.s = { balls: 0, gullT: undefined, doorOn: false, door: 0, line: 0, off: HRQ.off, snap: false, clip: false, lift: 0, inOn: false, in: 0, vis: 0, waveT: 0, beat: -1, bow: 0 }; },
   bang(m) { const S = m.s; if (S.lift >= 1 || S.inOn) { S.lift = 1; S.inOn = true; S.in = 1; } else S.lift = 0; hr.goP = hr.tgt = hr.climb = null; },
   flareAt: (m) => ({ x: m.site.x, y: m.site.top + 3, z: m.site.z }),

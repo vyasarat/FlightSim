@@ -110,8 +110,9 @@ const MODULES = {
   ...Object.fromEntries(["CopyShader", "LuminosityHighPassShader", "EffectComposer", "RenderPass", "ShaderPass", "UnrealBloomPass"].map(n => [`vendor/three-r128/${n}.js`, ["bench_checks"]])),
   "voice.js": ["voice_checks", "leave_matrix_checks"],   // (v245) Mission Control's voice: its own module, and the leaving matrix's voice row (0g) and tone probe
   "boatrescue.js": ["rescue_parts_checks", "boat_rescue_checks", "boat_checks", "sea_checks", "voice_checks", "leave_matrix_checks"],   // (v279)
+  "heliboat.js": ["heli_boat_checks", "heli_rescue_checks", "rescue_parts_checks", "voice_checks", "leave_matrix_checks"], "trucktrain.js": ["truck_train_checks", "truck_rescue_checks", "rescue_parts_checks", "voice_checks", "leave_matrix_checks"],   // (v291)
   "kiterobbers.js": ["kite_robbers_checks", "hero_checks", "voice_checks", "leave_matrix_checks"],   // (v283)
-  "deck.js": ["deck_checks", "kite_robbers_checks"], "rescueparts.js": ["rescue_parts_checks"], "rescuekit.js": ["deck_checks", "rescue_parts_checks", "slot_checks", "kite_robbers_checks", "boat_rescue_checks", "heli_rescue_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks"], "helirescue.js": ["rescue_parts_checks", "heli_rescue_checks", "voice_checks", "leave_matrix_checks"], "truckrescue.js": ["rescue_parts_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks", "monster_checks"],   // (v275) the rescues of his other vehicles
+  "deck.js": ["deck_checks", "kite_robbers_checks"], "rescueparts.js": ["rescue_parts_checks"], "rescuekit.js": ["deck_checks", "heli_boat_checks", "truck_train_checks", "rescue_parts_checks", "slot_checks", "kite_robbers_checks", "boat_rescue_checks", "heli_rescue_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks"], "helirescue.js": ["heli_boat_checks", "rescue_parts_checks", "heli_rescue_checks", "voice_checks", "leave_matrix_checks"], "truckrescue.js": ["truck_train_checks", "rescue_parts_checks", "truck_rescue_checks", "voice_checks", "leave_matrix_checks", "monster_checks"],   // (v275) the rescues of his other vehicles
   "doublecatch2.js": ["double_catch_checks", "voice_checks", "leave_matrix_checks", "frame_budget_checks"],   // (v289)
   "doublecatch.js": ["double_catch_checks", "voice_checks", "leave_matrix_checks", "frame_budget_checks"],   // (v285)
   "missionkit.js": ["double_catch_checks", "heli_rescue_checks", "truck_rescue_checks", "touch_reach_checks", "drag_shape_checks", "shuttle_sat_checks", "shuttle_mission_checks", "shuttle_dock_checks", "shuttle_tele_checks", "shuttle_rescue_checks", "shuttle_ride_checks", "leave_matrix_checks", "slot_checks", "frame_budget_checks"],   // (v239) the shared mission kit
@@ -216,7 +217,7 @@ const TUNE_MODULES = {
   boat: { add: ["vehicle_contract_checks"] },
   yacht: { add: ["vehicle_contract_checks"] },
   deck: { add: ["deck_checks", "rescue_parts_checks", "kite_robbers_checks"] },   // (v286)
-  rescue: { add: ["deck_checks", "rescue_parts_checks", "kite_robbers_checks", "heli_rescue_checks", "boat_rescue_checks", "truck_rescue_checks"] },   // (v275)
+  rescue: { add: ["deck_checks", "rescue_parts_checks", "kite_robbers_checks", "heli_rescue_checks", "heli_boat_checks", "boat_rescue_checks", "truck_rescue_checks", "truck_train_checks"] },   // (v275; v291)
   seaEvents: {},
   harbor: {},
   firefight: { add: ["heli_control_checks"], partial: "the fire rig's set-piece is an inline T-SP section of headless_test.js" },

@@ -101,8 +101,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    3. **Missions that don't repeat** (built, v288: the robbers and the three rescues; a new mission is a new DEF, rescuekit.js): built from parts shuffled each time (who, where, what went wrong, a surprise, the
       ending), a voice line a part, never the same twice running, everything seen once before anything comes back. On the
       bad guys and the three rescues, then more: a cat on a roof, a runaway balloon, a robber gang (Kite); people off a
-      boat, a lost hiker, a big fire (helicopter); a sailor on a raft, a getaway boat (speedboat); a car in a ditch, a
-      blocked road, a stuck train (truck); deliveries and chases (cars and planes).
+      boat (built, v291), a lost hiker, a big fire (helicopter); a sailor on a raft, a getaway boat (speedboat); a car in a ditch, a
+      blocked road, a stuck train (built, v291) (truck); deliveries and chases (cars and planes).
    4. **One mission button** (built, v288): a glowing radio button in every vehicle that has missions; a tap starts a random one near him.
       The flares still come by themselves.
    Then the Blender helicopter (branch `heli-model`, 70118f4, parked: a third pair of fresh judges, the tier, one review),
@@ -141,6 +141,8 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
        world covers it; switching seat and chase while on the spot is not checked; a landmark already standing at a place when he
        gets into the truck is not checked.
      - The parked-vehicle button (`openPicker`, input.js) ends any rescue now, a landed helicopter's too: meant, the same as the grid button.
+   - v291's two (`heliboat.js`, `trucktrain.js`): **the spoken lines are not recorded** (VOICE.md, `### act littleboat` and `### act train`,
+     with the commands); until then both play with their cheers.
    - Later: the rocket fetches a stranded astronaut from the Moon.
 
 4b. **Open and tap straight away** (the parent, 2026-12-23; nightly PT1 on v274: a first tap waited 12 s): the race

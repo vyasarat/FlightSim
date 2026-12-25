@@ -3129,6 +3129,23 @@ const TUNE = {
       show: [[0.1, ["fanfare", "confetti"]], [2.6, ["cheer", "rainbow"]], [5.2, ["confetti"]]],
       bow: { r: 27, w: 1.35, seg: 40, back: 34, t: 1.6, o: 0.8 }, payCam: [0.5, 0.2],
     },
+    // (v291) the helicopter's second mission (js/heliboat.js): people off a little boat. The winch, the hover, the pad's size and the times it shares are `heli`'s
+    littleboat: {
+      // water by each city and a pad on its land, clear of everything solid and of the ships' ways (surveyed 2026-12-24)
+      sites: [{ x: -250, z: 7230, pad: [-250, 6700], flip: true, where: "sea" }, { x: -1050, z: 4640, pad: [-1020, 5080], where: "lake" }, { x: -500, z: -7330, pad: [-420, -6750], where: "sea" },
+        { x: 800, z: -6340, pad: [420, -6250], where: "harbour" }, { x: -905, z: 12600, pad: [-640, 12620], where: "river" }, { x: 300, z: 11260, pad: [330, 11640], where: "sea" }],
+      deck: 1.0, boat: { len: 14, w: 5.4, side: 1.75 },              // m: their floor over the water; the hull
+      queue: [[0.35, 2.3], [-0.35, 3.9], [0.35, 5.4]],               // where the three wait in it [m toward the shot, m astern]
+      pull: 1.9, inT: 0.7, downT: 0.75, hopT: 0.5, keep: 16,         // s a pull; in at the door; the empty basket down; a hop into it; m round the boat the down button stops above it
+      smoke: [0.26, 0.55, 3.4, 1.5], parrot: 0.95,                   // the engine's puffs [s apart, size, rise, life]
+      sup: { t: 1.4, whale: [-12.5, 2.5, -0.6, 0.25, 0.95], fish: [-6, 9.5, 0, 1], cat: [0.4, 3.75, -3.5, 1.05], catHome: [3.2, 2.4] },   // s it takes to come; the whale and the fish [m toward the shot, m ahead, (m up), turn, size]; the cat on the wheelhouse, and at home
+      pay: { door: 1.2, lower: 1.4, up: [2.0, 2.0, 2.2], land: 9 },
+      pad: { over: 24, stop: 78 },
+      outGap: 0.45, home: [[4.4, 1.5], [6.0, 1.7], [7.6, 1.5], [9.3, 0.8], [12.3, 0.3]], cake: [10.8, 1.6, 1], ring: [7.8, 0.6, 3.1],   // [m left of the helicopter in the last picture, m nearer]: the crew, Granny, the boy; the dance's ring
+      kites: [[6.2, -6, 8.5, 1], [9.8, -7, 10, 1.25], [13, -6, 8, 0.9]], kiteUp: 4.5,
+      show: [[0.1, ["fanfare", "confetti"]], [2.4, ["cheer", "big"]], [4.8, ["confetti"]]],
+      cam: { down: 0.16, boat: [-8, 8.5], home: [-4, 13.6, 6.5], kites: 15 },
+    },
     // (v278) the monster truck's (js/truckrescue.js): a bus out of the mud. A place is laid out in `a` m along the pull, `b` m to its right
     truck: {
       sites: [{ x: 580, z: 580, h: 315, where: "field" }, { x: -180, z: 580, h: 60, where: "farm" }, { x: 0, z: 1000, h: 0, where: "pond" }],
@@ -3156,6 +3173,26 @@ const TUNE = {
       show: [[1.5, ["honk", "roll"]], [2.2, ["party", "fanfare"]], [7, ["cheer"]], [9.5, ["honk"]]], partyT: 7,
       cam: { down: 0.34, downEnd: 0.26, turn: 0.12 }, towCam: { back: 26, up: 15, t: 1.6 },
       puffs: 150, gravity: 17,
+    },
+    // (v291) the monster truck's second mission (js/trucktrain.js): a stuck train. A place is laid out as the bus's are: `a` m along the line, `b` to its
+    // right; the train's nose is at a 0. The truck's own numbers, and any not here, are `truck`'s
+    train: {
+      sites: [{ x: -620, z: 900, h: 0, where: "mill" }, { x: 640, z: 1250, h: 90, where: "halt" }, { x: -700, z: 200, h: 0, where: "castle" }],
+      bare: [-62, 136, -64, 40], clearOf: 14, call: 720, gone: 260,   // the ground kept clear, a then b; m outside it he must be; m a call may come from; m off and the track goes
+      kit: {},
+      len: [10, 8], gap: 1.2, wheel: 1.1, rail: 0.42, track: [-50, 124],   // the engine and a wagon; the coupling; the bed from, to
+      hills: [[-60, -42, -13, 13], [114, 132, -13, 13]], box: [-29.6, 17, -7, 7],   // both tunnels, and the train with what is on its line: [a0, a1, b0, b1]
+      decor: { mill: [-18, -8, -36, -25], halt: [-28, -2, -12, -5.6], castle: [-30, 0, -36, -21] },
+      block: 11, drag: [3, 18], eye: { snow: [0.5, -0.5, 5.2], tree: [0, -0.4, 3.3], cows: [0, 0, 6.1] },   // where it lies on the line; how far it is pulled; the red ring on it [a, b, up]
+      tree: [0.25, 1.15], cowK: 1.2, cows: [[8, 1.5, -5.5, 6.5, 1.1], [13.5, 2.4, 0, 8, -1.9], [17, -1, 5.5, 6.5, 2.6]],   // [a, b on the line; a, b from the hay after; turn]
+      from: [24, -52], beside: [24, -20], clearB: 18, round: [[29, -20], [38, 0]], at: 21, off: [[40, 0], [38, -17]], aside: [52, -17],   // the truck's spots, and the bends between them (ttStation)
+      clearT: 2.3, wait: 0.35, moveT: 2.5, asideT: 1.9, pullT: 2.5, creep: 1.6, pullA: 8, popT: 1.7,   // s: the pull that clears it; before he drives round, driving; out of the way; the train's pull, m it gives, m it rolls free
+      v: 15, accel: 2.4, puff: [0.55, 0.95, 5, 1.5], flowers: 6,   // m/s, m/s^2 away; its puffs [s apart, size, rise, life]; s of flowers
+      mole: [4, 9, 1.5], snail: [-7, 9.5, 1.3, 26, 108],              // [a, b, size]; the snail's top speed at the end (m/s), and where it goes
+      pay: { tie: 1.0, clear: 3.6, hook: 1.1, pull: 2.4, free: 2.3, whistle: 11.5 },
+      show: [[0.9, ["go"]], [1.5, ["fanfare", "confetti"]], [3.0, ["end", "cheer"]], [5.2, ["away"]], [7.2, ["toot"]]],
+      cam: { clear: { pts: [[-30, 3, 0], [-30, -2, 8], [31, -14, 0], [31, -44, 0], [31, -42, 9], [4, 7, 0]], turn: 0.1, turnP: 0, down: 0.36 }, train: { pts: [[-20, 3, 0], [-20, -2, 8], [36, -5, 0], [36, -5, 9.5], [36, 6, 0]], turn: 0.12, turnP: 0.12, down: 0.3 },
+        leave: { pts: [[-22, 3, 0], [-22, -2, 9], [60, -22, 0], [60, -22, 9.5], [30, 6, 0]], turn: 0.12, turnP: 0.12, down: 0.28 }, away: { pts: [[34, 3, 0], [118, 0, 0], [118, 0, 17], [58, -24, 0], [44, -22, 9.5]], turn: -0.75, turnP: -0.95, down: 0.22 } },
     },
     // (v283) Captain Kite's robbers (js/kiterobbers.js)
     kite: {

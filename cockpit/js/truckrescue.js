@@ -26,6 +26,8 @@
 // stands across from it, `surprise` turns up as he pulls, `end` waits at the stop. The places (BZ_WHERE) have their own ground. Same ten steps,
 // same shot. THE BUS HE CAN SEE NEVER CHANGES: nearer than `stay` m it keeps its place and its look (bzWorld, keep), and the call is about it.
 // The animals on the ground skip out of his way as the people do (bzAside).
+// (v291) SHARED with the truck's second mission (trucktrain.js), which calls these as they are: the truck sent places and its way round (bzGo, bzWay,
+// bzGlide: its train counts as the bus does, ttBoxD), the finger on the spot (bzFinger), the winch's line (bzRopeTo), the hook carried (bzCarry), the clods.
 // ---------------------------------------------------------------------------
 const BZ = RSQ.truck;
 const BZ_PARTS = { who: ["school", "band", "icecream"], wrong: ["cow", "ducks", "tree"], surprise: ["pig", "frog", "goose"], end: ["family", "party", "sheep"] };
@@ -50,7 +52,7 @@ function bzCovers(x, z, extra) {
     const h = q.h * DEG, dx = x - q.x, dz = z - q.z, a = -dx * Math.sin(h) - dz * Math.cos(h), b = dx * Math.cos(h) - dz * Math.sin(h), e = extra || 0;
     if (a > BZ.bare[0] - e && a < BZ.bare[1] + e && b > BZ.bare[2] - e && b < BZ.bare[3] + e) return true;
   }
-  return false;
+  return typeof ttCovers === "function" && ttCovers(x, z, extra || 0);   // (v291) and where the little train may stand
 }
 function bzMud(x, z) {   // is this in a patch of mud?
   if (!bzr.on) return false;
@@ -59,7 +61,7 @@ function bzMud(x, z) {   // is this in a patch of mud?
 function bzMudSlow() { return bzMud(state.x, state.z) ? BZ.mud.slow : 1; }
 function bzRev() { return bzr.rev; }                      // the engine, pulling
 function bzTowCam() { return bzr.tow; }                   // the chase stands back and up behind the bus he tows
-function bzQuiet() { return !!bzNow(); }                  // no set-piece's count while a rescue is on
+function bzQuiet() { return !!bzNow() || (typeof ttNow === "function" && !!ttNow()); }                  // no set-piece's count while a rescue is on
 // the truck driving itself: null, or { v m/s, bank -1..1 }
 function bzDrive(dt) {
   const A = bzr.auto; if (!A) return null;
@@ -320,6 +322,7 @@ function bzWorld(on) {
     if (nd < BZ.armR && bzr.armed && state.touching && rsq.wait > 1) { bzr.armed = false; rsq.wait = 1; }
     bzr.tow = Math.max(0, bzr.tow - dt / BZ.towCam.t); bzr.rev = 0;
   }
+  if ((rsq.m || rsq.after || { def: BZ_DEF }).def !== BZ_DEF) bzr.tow = Math.max(0, bzr.tow - dt / BZ.towCam.t);   // (v291: another mission begun with the bus on the line: the camera comes back)
   B.g.visible = Math.hypot(B.x - state.x, B.z - state.z) < BZ.draw;
   // his wheels in the mud: clods
   if (!state.exploding && Math.abs(state.speed) > 2 && !mon.air && bzMud(state.x, state.z)) {
@@ -341,7 +344,7 @@ function bzHide() {
 function bzSend(p, v, kind, max) { bzr.auto = { p, v, kind, t: 0, max: max || 0, best: Infinity, stall: 0 }; }
 function bzGo(p) { bzSend(p, bzr.bus.st === "tow" ? BZ.towV : BZ.goV, "go"); bzr.auto.via = bzWay(p); }
 // HIS WAY ROUND THE BUS. One standing in his way (never the one behind him on the line) is gone round, by its corners: the shortest clear way
-function bzBusD(x, z) { const B = bzr.bus, D = BZ.bus, dx = x - B.x, dz = z - B.z, c = Math.cos(B.h), s = Math.sin(B.h); return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - D.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - D.len / 2)); }
+function bzBusD(x, z) { const B = bzr.bus, D = BZ.bus, dx = x - B.x, dz = z - B.z, c = Math.cos(B.h), s = Math.sin(B.h); const d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - D.w / 2), Math.max(0, Math.abs(dx * s + dz * c) - D.len / 2)); return typeof ttBoxD === "function" ? Math.min(d, ttBoxD(x, z)) : d; }
 function bzKeepOff(n, at) {   // is every one of n points on the way (at(0..1)) clear of it? (from beside it: never nearer than he is)
   if (bzr.bus.st === "tow") return true;
   const a = at(0), r = Math.min(MON.hullR + BZ.pass, bzBusD(a.x, a.z) - 0.2); for (let i = 1; i <= n; i++) { const q = at(i / n); if (bzBusD(q.x, q.z) < r) return false; } return true;
@@ -349,7 +352,7 @@ function bzKeepOff(n, at) {   // is every one of n points on the way (at(0..1)) 
 function bzSegOk(a, b) { return bzKeepOff(Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2)), u => ({ x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u })); }
 function bzWay(p) {
   if (bzSegOk(state, p)) return [];
-  const B = bzr.bus, m = MON.hullR + BZ.pass * 2, c = Math.cos(B.h), s = Math.sin(B.h), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const a = i * (BZ.bus.w / 2 + m), b = j * (BZ.bus.len / 2 + m); return { x: B.x + a * c + b * s, z: B.z - a * s + b * c }; }), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const B = bzr.bus, m = MON.hullR + BZ.pass * 2, c = Math.cos(B.h), s = Math.sin(B.h), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const a = i * (BZ.bus.w / 2 + m), b = j * (BZ.bus.len / 2 + m); return { x: B.x + a * c + b * s, z: B.z - a * s + b * c }; }).concat(typeof ttCorners === "function" ? ttCorners(m) : []), D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   let best = [], bl = Infinity;
   for (const q of C) if (bzSegOk(state, q)) for (const w of [null, ...C]) {
     if (w === q || (w && !bzSegOk(q, w)) || !bzSegOk(w || q, p)) continue;
@@ -372,7 +375,7 @@ function bzStation(m) {
 }
 // on to the spot as a truck does it: a curve that ends straight, its nose round first -- backing in when it comes from ahead
 function bzGlide(m, p) {
-  const s = m.site, x0 = state.x, z0 = state.z, h0 = state.heading, d = Math.hypot(p.x - x0, p.z - z0), ahead = (x0 - p.x) * s.f.x + (z0 - p.z) * s.f.z > 0 ? 1 : -1, w = ahead * Math.min(d * 0.6, 16), cx = p.x + s.f.x * w, cz = p.z + s.f.z * w;
+  const fx = -Math.sin(p.h), fz = -Math.cos(p.h), x0 = state.x, z0 = state.z, h0 = state.heading, d = Math.hypot(p.x - x0, p.z - z0), ahead = (x0 - p.x) * fx + (z0 - p.z) * fz > 0 ? 1 : -1, w = ahead * Math.min(d * 0.6, 16), cx = p.x + fx * w, cz = p.z + fz * w;
   m.s.beep = ahead > 0 && d > 8;
   return { T: clamp(d / BZ.back.v, BZ.back.t[0], BZ.back.t[1]), path(e) { const v = 1 - e; return { x: v * v * x0 + 2 * v * e * cx + e * e * p.x, y: p.y, z: v * v * z0 + 2 * v * e * cz + e * e * p.z, h: h0 + wrapPi(p.h - h0) * smoothstep(0, 0.6, e) }; } };
 }
@@ -515,12 +518,22 @@ function bzShow(m, w) {
 }
 
 // ---- drawn every frame of a rescue ------------------------------------------------------------------------------------------------------
-function bzFrame(m, dt) {
-  const S = m.s, s = m.site, k = m.k, G = bzr.kit, B = bzr.bus, live = m === rsq.m, i = live ? k.i : k.rows.length, key = live ? k.rows[k.i].key : "", doing = live && k.phase === "do", T = rsq.touch;
+function bzFinger(m) {
+  const k = m.k, live = m === rsq.m, key = live ? k.rows[k.i].key : "", doing = live && k.phase === "do", T = rsq.touch;
   // the finger that wants the wheel back: held, dragged well off the ring, and nothing coming of it
   if (doing && m.on && rsq.own && state.touching && T && T.far && T.moved > BZ.takePx && k.idle > BZ.takeT && m.t - T.t > BZ.takeT) { rsq.own = false; rsq.touch = null; rsqLog("takes the wheel"); }
   // a finger kept down on a hoop goes on to the next (finger down = drive)
   if (doing && m.way && m.way.key === key && m.way.i < m.way.pts.length && rsq.own && state.touching && !bzr.auto) bzGo(m.way.pts[m.way.i]);
+}
+// the winch on his truck, and its line out to the hook at H
+function bzRopeTo(H, dt) {
+  const G = bzr.kit; bzHitch(bzA, dt); G.winch.position.set(bzA.x, bzA.y - 0.6, bzA.z); G.winch.rotation.y = state.heading;
+  G.hook.position.copy(H); G.hook.rotation.y = state.heading + Math.PI / 2;
+  bzV.subVectors(bzA, H); const L = Math.max(0.05, bzV.length()); G.rope.position.copy(H); G.rope.scale.set(1, L, 1); G.rope.quaternion.setFromUnitVectors(bzUp, bzV.multiplyScalar(1 / L));
+}
+function bzFrame(m, dt) {
+  const S = m.s, s = m.site, k = m.k, G = bzr.kit, B = bzr.bus, live = m === rsq.m, i = live ? k.i : k.rows.length;
+  bzFinger(m);
   // the pull: the truck and the bus, together
   S.pullT = Math.max(0, S.pullT - dt); const pulling = S.pullT > 0;
   if (B.st === "mud") {
@@ -545,11 +558,9 @@ function bzFrame(m, dt) {
   if (S.off) S.reel = Math.min(1, S.reel + dt / BZ.reelT);
   G.winch.visible = G.rope.visible = G.hook.visible = shown;
   if (shown) {
-    bzHitch(bzA, dt); G.winch.position.set(bzA.x, bzA.y - 0.6, bzA.z); G.winch.rotation.y = state.heading;
     const H = S.line > 0 ? bzHook(m, S.line, bzH) : hang(bzH);
     if (S.off) H.lerp(hang(bzW), S.reel);
-    bzHitch(bzA, dt); G.hook.position.copy(H); G.hook.rotation.y = state.heading + Math.PI / 2;
-    bzV.subVectors(bzA, H); const L = Math.max(0.05, bzV.length()); G.rope.position.copy(H); G.rope.scale.set(1, L, 1); G.rope.quaternion.setFromUnitVectors(bzUp, bzV.multiplyScalar(1 / L));
+    bzRopeTo(H, dt);
   }
   G.lock.visible = shown && S.lock && !S.off; if (G.lock.visible) { bzEye(G.lock.position); G.lock.position.y += 0.75; G.lock.rotation.y = B.h + Math.PI / 2; }
   // the box to back into, the mats

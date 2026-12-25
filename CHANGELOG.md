@@ -10,6 +10,19 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v291 (2026-12-24): people off a little boat, and a stuck train
+
+In his game: **the helicopter and the monster truck have a second mission each, shuffled like the first, so the yellow radio button has
+twice as much to give him.** In the helicopter: a little boat can't go on (its engine smokes, it slid onto a sandbank, or its sail
+ripped), out on the sea, a lake, the harbour or the big river. He flies the hoops there, lets a basket down and pulls three people up, one
+pull each: a band with its tuba, a grandad, a little girl and their parrot, or three small pirates and their treasure. A whale, leaping fish or
+the ship's cat turn up, and Granny waits at home with a cake as tall as she is, three giant kites, or a dance. In the monster truck: a small
+bright train can't go, because snow, a tree or three cows lie on its track. He hooks on, pulls that away (the cows trot after their hay),
+pulls the train free, and a tap on it blows the whistle: off it steams with a giraffe, a lion and an elephant, a load of snowmen or the bakers and
+their cake, into its tunnel, with balloons, rainbow smoke or flowers. A hen on the chimney, a mole or a racing snail comes to watch.
+Nobody is ever in the water, and the cows only walk. The track and the train are there only while the mission is. `js/heliboat.js`, `js/trucktrain.js`.
+**The voice's lines for both are written (VOICE.md) and not recorded yet: until they are, both play with the cheers alone.**
+
 ## v289 (2026-12-24): he flies on round the world, and the same arms catch the ship (the double catch, second half)
 
 In his game: **after the booster is rolled away he is in space in the ship: he lets three satellites out, flies all the way
