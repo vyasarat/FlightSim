@@ -116,6 +116,10 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    bus; the helicopter's landing pad is under the dials at 1024 wide; two of its three sets of people look alike; the speedboat is small
    alongside and in the pull; a person can stand behind the cake or the tuba; the race's flag is yellow like the radio; the palm island's sand and
    fallen tree can overlap the boat; the radio's glow runs over the missile button's edge.
+   From v292's (2026-12-25): the truck's own start from the seat is a flat blue slab, the radio on it upright; its first hoop is over the ramp dead ahead and
+   out-pulls the arrow to the right, and is drawn through the strip; for a second after a mission the helicopter is under the dials and the truck off to the
+   side (the view swinging back); the Starship is dark against its dark tower; a tree between camera and truck at the new farm; from far off (4 km) the
+   helicopter's mission is about a minute and a half, half of it the way there.
 3a. **The double catch, polish** (v289's reviews, 2026-12-24; none of it blocks): step 21, the ship is small and dull beside the tower and the
    rainbow, worst in fog; step 23, two rings, and the white one is his handle; step 16, no click or flash as the picture is taken, and the game's camera
    button looks like the same idea; step 24, the ship turns dark grey; step 19's track is thin and dim on black; step 20 shows no boom, and its line does not
