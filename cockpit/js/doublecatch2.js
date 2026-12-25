@@ -82,7 +82,7 @@ function dc2Draw(m) {
   if (v.hang) { dc2At(m, -D2Q.mid, 0, dc2P); v.c.x = dc2P.x; v.c.y = dc2P.y; v.c.z = dc2P.z; }
   G.g.visible = !v.h.hide; G.g.position.copy(v.o); G.g.quaternion.copy(v.q); G.g.scale.setScalar(s);
   G.door.position.set(0, 1.21, -2.5 - 3.4 * v.door); G.door.scale.z = 1 - 0.55 * v.door;
-  G.ship.material.emissive.copy(G.day).lerp(dc2Lit, state.nightF * (1 - state.spaceF));
+  G.ship.material.emissive.copy(G.day).lerp(dc2Lit, Math.max(state.nightF * (1 - state.spaceF), v.key === "point" ? 1 : 0));
   G.flames.visible = v.fire > 0.02; if (G.flames.visible) G.flames.scale.set(1, 1, D2Q.flame * v.fire * (1 + 0.1 * Math.sin(m.t * 47) + 0.07 * Math.sin(m.t * 31)));
   G.heat.visible = v.heat > 0.01; if (G.heat.visible) G.heat.children.forEach((q, i) => { q.material.opacity = q.userData.o * v.heat * (0.86 + 0.14 * Math.sin(m.t * (23 + i * 9))); if (q.isSprite) q.material.rotation = v.a; });
 }
@@ -178,7 +178,7 @@ function dc2World(m, dt, key) {
     const e = ease(s.point || 0, 1.2), P = D2Q.point, u = pay ? smoothstep(0, P.t, k.payT) : 0; v.c.x = T.x + lerp(lerp(P.from[0], P.to[0], e), P.over[0], u); v.c.y = T.gy + lerp(lerp(P.from[1], P.to[1], e), P.over[1], u); v.c.z = T.z;
     dc2D.set(0, 0.55, 0.85); dc2Face(dc2N.set(0.75, 0.1, 0.6), dc2D, dc2Q1); dc2Face(dc2N.set(-1, -0.1, 0.12), dc2D, dc2Q2);   // (leaning, its bright back to him)
     v.q.copy(dc2Q1).slerp(dc2Q2, e);
-    if (dcEvery(m, 5, dt)) { const i = Math.floor(m.t * 5) % 4 * 1.9; dcPuff(v.c.x + Math.cos(i) * 9, v.c.y - 5, v.c.z + Math.sin(i) * 4, 3, 0, 22, 0, 0xf2f4f7, 0.9); }
+    if (dcEvery(m, 2, dt)) { const i = Math.floor(m.t * 2) % 4 * 1.9; dcPuff(v.c.x + Math.cos(i) * 9, v.c.y - 5, v.c.z + Math.sin(i) * 4, 3, 0, 22, 0, 0xf2f4f7, 0.9); }
   } else if (key === "flip") {
     const F = D2Q.flip, u = s.flip ? clamp((m.t - s.flip) / F.t, 0, 1) : 0, e = u * u * (3 - 2 * u); v.c.y = Math.max(T.gy + F.y1, v.c.y - lerp(F.v, F.slow, e) * dt); v.fire = s.flip ? smoothstep(0, 0.35, m.t - s.flip) : 0;
     dc2Pitch(m, (e * 90 + F.over * Math.sin(u * Math.PI) * e + (1 - e) * 3 * Math.sin(m.t * 2)) * DEG);

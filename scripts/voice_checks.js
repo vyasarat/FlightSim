@@ -1002,7 +1002,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   const T = readTable();
   const ACTS = ["satellite", "dock", "telescope", "rescue", "jetride"];
   const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus", "robbers", "catch"];   // (v275: the helicopter's rescue; v285: the Starship's double catch)
-  const LATER = {}, LATER_CHEERS = [];   // (lines recorded and not in the game yet, by act: { act: /names/ }; none now)
+  const LATER = {}, LATER_CHEERS = ["stacked_up"];   // (recorded and not in the game, by act: { act: /names/ }; the last step celebrates: no cheer)
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {
     const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8"), html = fs.readFileSync(path.join(ROOT, "cockpit/index.html"), "utf8");

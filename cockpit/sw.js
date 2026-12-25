@@ -143,7 +143,6 @@ const ASSETS = [
   "./audio/voice/cheers/off_you_pop.mp3",
   "./audio/voice/cheers/round_the_world.mp3",
   "./audio/voice/cheers/belly_first.mp3",
-  "./audio/voice/cheers/stacked_up.mp3",
   "./audio/voice/sat/hint1.mp3",
   "./audio/voice/sat/hint2.mp3",
   "./audio/voice/sat/hint3.mp3",

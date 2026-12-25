@@ -164,7 +164,8 @@ const VO_ACTS = {
             off: "13", door: "14", sats: "15", photo: "16", earth: "17", brake: "18", belly: "19", glow: "20", point: "21", flip: "22", arms2: "23", stack: "24" },
     cheers: { go: ["lift_off"], tip: ["over_we_go"], light: ["ship_is_lit"], split: ["bye_booster"], turn: ["turned_round"], burn: ["flying_home"],
               fins: ["steady_now"], slow: ["slowing_down"], open: ["arms_wide"], arms: ["caught_it"], horn: ["honk_honk"],
-              sats: ["off_you_pop"], earth: ["round_the_world"], belly: ["belly_first"], arms2: ["caught_it"], stack: ["stacked_up"] } },
+              crew: ["off_we_go"], off: ["all_quiet"], door: ["doors_open"], sats: ["off_you_pop"], photo: ["great_picture"], earth: ["round_the_world"], brake: ["whoosh"], belly: ["belly_first"], glow: ["nice_and_safe"],
+              point: ["right_on_target"], flip: ["up_it_goes"], arms2: ["perfect_catch"] } },
   // (v283) Captain Kite's robbers (kiterobbers.js): a mission of parts. { by: part, choice: id }: the line of the part it was
   // built with (m.parts); a cheer with a folder in its name is the act's own file
   robbers: { dir: "robbers", end: "home", kind: "hero",
