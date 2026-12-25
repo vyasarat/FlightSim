@@ -3,6 +3,19 @@
 Top to bottom is the order. When an item ships, delete it here; the CHANGELOG records it. Everything
 before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of `CHANGELOG.md`.
 
+## Paused 2026-12-25 09:35 (the parent: nothing new until "pick it back up")
+
+v292 is live and stays; "go back" means v286 (`deploy.sh --rollback`, tag `v286-live`). Nothing below is live.
+- **v293, Kite's cat and balloon** (`missions-kite`, v292 merged in): built, reviewed (no blockers), voice recorded. On its last code
+  kite_missions 72, kite_robbers 33, mission_row 24, hero 32, deck 7 all pass. Not run on it: rescue_parts, voice, leave_matrix, slot,
+  frame_budget, heli/boat/truck_rescue, double_catch, the stream compare, the retaken pictures.
+- **v294, people off a boat and the stuck train** (`missions-rescue`): built, not finished. The rule that the giant robot never attacks in a
+  mission has not run in a browser; its stand-down is a draft (`scripts/titan_later.patch`); the 69 spoken lines (37 boat, 32 train) are not
+  recorded; full tests, pictures and review still to do.
+- **First, next time**: read `evidence/nightly/LATEST`; run v293's missing tests, then the fast tier; play its cat, its balloon and the radio
+  button once in real time as he would (`scripts/play_real_time.js` on `missions-kite`, no Kite part in it yet); ship it, check the server,
+  tell the parent. Then merge it into v294 and finish that.
+
 ## His requests
 
 1. **The art sprint** (the whole brief is in `ART.md`).
