@@ -70,7 +70,10 @@ const BUTTONS = {
 
   missileBtn: { slot: "highLeft", when: () => btnMissileShows() },
   catBtn:     { slot: "highLeft", when: () => typeof carrierCanLaunch === "function" && carrierCanLaunch() },
-  washBtn:    { slot: "highLeft", when: () => twWashCan() && twWashNear() && !btnWash() },
+  washBtn:    { slot: "highLeft", when: () => twWashCan() && twWashNear() && !btnWash() && !(typeof rsqOn === "function" && rsqOn()) },   // (v286: not over a rescue: it came up over the dogs on the pad)
+
+  // (v286) a mission, now (rescuekit.js). In the helicopter the missile is always above it: there it is in the low slot, and the bucket and the magnet come first. (v292) by the car wash too: beside its button, never instead of it
+  radioBtn:   { slot: () => rsqRadioLow() ? "lowLeft" : "highLeft", when: () => typeof rsqRadioShows === "function" && rsqRadioShows() && !(state.vp.boat && twWashCan() && twWashNear()) && !btnWash() && !(state.vp.heli && (btnBucketShows() || (typeof toyWorld !== "undefined" && !!toyWorld.held))) },
 
   stageBtn:   { slot: "highLeft", when: () => btnRocket() && rocketCanDrop() },
   satBtn:     { slot: "highLeft", when: () => btnRocket() && rocketCanDeploySat() },
@@ -155,6 +158,7 @@ function btnSkipShows() {
 // use it and the Mars drone does not; a fixed-wing has it only on the ground.
 function btnThrottleShows() {
   if (btnWash()) return false;
+  if (dcHolds()) return false;   // (v285) the double catch flies it
   const k = vehKind();
   if (k === "plane") return state.phase === "TAXI" || state.phase === "ROLL";
   if (k === "sled") return srCanGo();   // v144: only at home, where it starts the next run

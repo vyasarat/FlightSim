@@ -21,7 +21,7 @@ function heliRescueInstall() {
     leaves() {   // what a rescue would leave behind
       const out = [], vis = (n, o) => { if (o && o.visible) out.push(n); };
       if (rsq.m) out.push("m"); if (rsq.after) out.push("after");
-      vis("climber", hr.cl); vis("tent", hr.tent); vis("rainbow", hr.bow); hr.folk.forEach((g, i) => vis("folk" + i, g)); if (hr.kit) { vis("winch", hr.kit.g); vis("rope", hr.kit.rope); vis("hook", hr.kit.hook); }
+      for (const n in hr.who) vis(n, hr.who[n]); for (const n in rpHeld) vis(n, rpHeld[n]); vis("rainbow", hr.bow); hr.folk.forEach((g, i) => vis("folk" + i, g)); if (hr.kit) { vis("winch", hr.kit.g); vis("rope", hr.kit.rope); vis("hook", hr.kit.hook); }
       vis("arrow", rsqLd.arrow); if (document.querySelector(".rsqDim")) out.push("dimmed button"); if (rsq.flare) vis("flare", rsq.flare.g); if (rsq.hoops) rsq.hoops.list.forEach((q, i) => vis("hoop" + i, q));
       for (const id of MK_NODE_IDS) { const e = document.getElementById(id); if (e && getComputedStyle(e).display !== "none" && !e.classList.contains("mkHidden") && !/^mkCue/.test(id)) out.push(id); }
       if (el.hud.classList.contains("chase") !== !!S.viewChase) out.push("chase class");

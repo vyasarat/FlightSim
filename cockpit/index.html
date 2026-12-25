@@ -37,7 +37,7 @@
      the picker can still be scrolled with one finger -- pan-y already rules out
      pinch and double-tap zoom, which is all we are after. `.card` keeps
      manipulation for the same reason: `none` there would kill their taps. */
-  #hud, #photo, #photo img, #flash, #bigNum, #reentryGlow, #rotateArrow,
+  #hud, #photo, #photo img, #flash, #liftGlow, #bigNum, #reentryGlow, #rotateArrow,
   #aimMarker, #glideGuide, #progressStrip, #homeArrow, #heliTarget, #titanArrow {
     touch-action: none;
     -webkit-touch-callout: none;
@@ -288,6 +288,12 @@
   #heliUpBtn { bottom: calc(var(--stack-bottom) + var(--thr) + 12px + env(safe-area-inset-bottom)); }
   #heliUpBtn.pressed, #heliDownBtn.pressed { background: #247b83; box-shadow: 0 0 18px #5ff1ff88; }
   .roundBtn.rsqDim { opacity: .38; }
+  /* (v286) the radio: one mission, now. In the wash button's place, which is up only at the car wash (buttons.js) */
+  #radioBtn { left: calc(var(--edge) + env(safe-area-inset-left)); bottom: calc(var(--stack-bottom) + var(--btn) + 12px + env(safe-area-inset-bottom)); z-index: 10; border-color: #ffd23e; }
+  #radioBtn.lowSlot { bottom: calc(var(--stack-bottom) + env(safe-area-inset-bottom)); }
+  #radioBtn.hidden { display: none; }
+  #radioBtn::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; box-shadow: 0 0 22px 8px #ffd23ecc; pointer-events: none; animation: radioGlow 1.5s ease-in-out infinite; }
+  @keyframes radioGlow { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
   #heliDownBtn.reach { border-color: #ffd23e; }
   #heliTarget { position: fixed; width: 38px; height: 38px; transform: translate(-50%, -50%); pointer-events: none; z-index: 7; color: #5ff1ff; filter: drop-shadow(0 2px 3px #10202b); }
   #heliTarget .bearing { display: none; transform-origin: 24px 24px; transform: rotate(var(--bearing)); }
@@ -470,6 +476,9 @@
   /* photo moment: white flash, then the shot in a polaroid frame for a few seconds */
   #flash { position: fixed; inset: 0; z-index: 40; background: #fff; opacity: 0; pointer-events: none; transition: opacity .35s ease-out; }
   #flash.on { opacity: .9; transition: none; }
+  /* a rocket's lift-off (rocket.js liftoffShockwave): warm, from the pad up, under every button */
+  #liftGlow { position: fixed; inset: 0; z-index: 1; opacity: 0; pointer-events: none; transition: opacity .3s ease-out; background: radial-gradient(ellipse 90% 80% at 50% 78%, #ffe2a8 0%, #ffb43a 38%, rgba(255,122,26,.35) 72%, rgba(255,122,26,0) 100%); }
+  #liftGlow.on { opacity: .6; transition: none; }
   #photo { position: fixed; inset: 0; z-index: 39; display: none; align-items: center; justify-content: center; pointer-events: none; }
   #photo.on { display: flex; }
   #photo .frame {
@@ -1282,6 +1291,7 @@
 </button>
 <div id="photo" aria-hidden="true"><div class="frame"><img id="photoImg" alt=""></div></div>
 <div id="flash" aria-hidden="true"></div>
+<div id="liftGlow" aria-hidden="true"></div>
 <div id="bigNum" aria-hidden="true"></div>
 <!-- v239: the mission kit's displays (missionkit.js; shown only in a mission that uses the kit) -->
 <div id="mkStrip" class="mkHidden" aria-hidden="true"></div>
@@ -1340,6 +1350,7 @@
   </svg>
 </button>
 <button id="magnetBtn" class="roundBtn hidden" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M25 12v24q25 30 50 0V12" fill="none" stroke="#e0483e" stroke-width="15"/><path d="M25 12v10M75 12v10" stroke="#f2f4f7" stroke-width="15"/><path d="M50 53v24m-10-10 10 10 10-10" fill="none" stroke="#ffd23e" stroke-width="6"/><rect x="30" y="82" width="40" height="13" rx="3" fill="#5ff1ff"/></svg></button>
+<button id="radioBtn" class="roundBtn hidden" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M34 40 L24 12" stroke="#f2f4f7" stroke-width="6" stroke-linecap="round"/><circle cx="24" cy="11" r="6" fill="#e0483e"/><rect x="18" y="38" width="64" height="48" rx="11" fill="#ffd23e" stroke="#1f2328" stroke-width="4"/><circle cx="41" cy="62" r="15" fill="#1f2328"/><circle cx="41" cy="62" r="7" fill="#ff7a1a"/><circle cx="68" cy="53" r="6" fill="#e0483e" stroke="#1f2328" stroke-width="3"/><circle cx="68" cy="72" r="6" fill="#36c46a" stroke="#1f2328" stroke-width="3"/><path d="M50 26 A16 16 0 0 1 64 12 M62 30 A20 20 0 0 1 80 14" fill="none" stroke="#5ff1ff" stroke-width="6" stroke-linecap="round" transform="rotate(38 62 22)"/></svg></button>
 <button id="washBtn" class="roundBtn hidden" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M16 80V32h68v48" fill="none" stroke="#5ff1ff" stroke-width="10"/><path d="M50 38v38M28 59h44M40 76h20" fill="none" stroke="#f2f4f7" stroke-width="8" stroke-linecap="round"/><circle cx="26" cy="17" r="7" fill="#f2f4f7"/><circle cx="48" cy="12" r="9" fill="#5ff1ff"/><circle cx="72" cy="17" r="6" fill="#f2f4f7"/></svg></button>
 <button id="garageBtn" class="roundBtn hidden" aria-hidden="true" data-mode="in">
   <svg class="in" viewBox="0 0 100 100">
@@ -2105,10 +2116,14 @@
 <script src="js/shuttle.js"></script>
 <script src="js/missionkit.js"></script>
 <script src="js/shuttlemission.js"></script>
+<script src="js/deck.js"></script>
 <script src="js/rescuekit.js"></script>
+<script src="js/rescueparts.js"></script>
 <script src="js/helirescue.js"></script>
 <script src="js/boatrescue.js"></script>
 <script src="js/truckrescue.js"></script>
+<script src="js/doublecatch.js"></script>
+<script src="js/doublecatch2.js"></script>
 <script src="js/sledride.js"></script>
 <script src="js/crane.js"></script>
 <script src="js/hero.js"></script>

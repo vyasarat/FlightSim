@@ -32,17 +32,17 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
     const lean = !land && fastSkip("boat_rescue_checks", "BR4 to BR7 in portrait", "nothing in them depends on the screen's shape, and landscape asks them all");
     const want = (n) => !(lean && n >= 4 && n <= 7) && (!process.env.BR_ONLY || process.env.BR_ONLY.split(",").includes(String(n)));
     if (land && want(8)) {
-      const w = await page.evaluate(() => {
-        const H = __HR, S = __lp.state; H.start(); const Q = BRQ.site, dry = [], near = [];
+      const W3 = await page.evaluate(() => bre.sites.map(Q => {
+        const H = __HR, S = __lp.state; H.start(); breSet(Q); const dry = [], near = [];
         const clear = (n, x, z, r) => { for (let i = 0; i < 16; i++) for (const k of [0, 0.5, 1]) { const px = x + Math.cos(i * Math.PI / 8) * r * k, pz = z + Math.sin(i * Math.PI / 8) * r * k; if (!boatWaterAt(px, pz)) { dry.push(n); return; } if (solidCol(px, pz, TUNE.waterLevel - 0.5, TUNE.waterLevel + 14, 2, SOLID.BOAT)) { near.push(n); return; } } };
         clear("rocks", Q.x, Q.z, BRQ.rocks.r + 90); clear("berth", BRQ.berth[0], BRQ.berth[1] + 6, 20); clear("lift", BRQ.lift[0], BRQ.lift[1], 40);
         // the boat's way to the ship and home, from the marina
         const m = { x: S.x, z: S.z }, e = { x: Q.x + bre.a.x * 120, z: Q.z + bre.a.z * 120 }, lift = { x: BRQ.lift[0], z: BRQ.lift[1] }, inn = { x: BRQ.berthIn[0], z: BRQ.berthIn[1] };
         const legs = [[m, e], [e, lift], [lift, inn]].map(([a, b]) => { const r = breRoute(a, b); let p = a, ok = true, L = 0; for (const q of r) { ok = ok && breOpen(p, q); L += Math.hypot(q.x - p.x, q.z - p.z); p = q; } return { ok, L: Math.round(L), n: r.length }; });
-        return { dry, near, legs };
-      });
+        return { where: Q.where, dry, near, legs };
+      })), w = { dry: W3.flatMap(q => q.dry.map(n => q.where +  + n)), near: W3.flatMap(q => q.near.map(n => q.where +  + n)), legs: W3.flatMap(q => q.legs.map(l => ({ where: q.where, ...l }))) };
       const f = await page.evaluate(() => { const H = __HR, S = __lp.state; rsq.off = true; const out = [];
-        for (let a = 0; a < 8; a++) { H.start(); const c = Math.cos(a * 0.785), q = Math.sin(a * 0.785); S.x = BRQ.site.x + c * 170; S.z = BRQ.site.z + q * 170; S.heading = Math.atan2(c, q); S.speed = 60; H.bangs = 0; H.down(innerWidth / 2, innerHeight * 0.75); let inn = 9, jump = 0, px = S.x, pz = S.z; for (let i = 0; i < 480; i++) { if (i === 300) H.move(innerWidth * 0.8, innerHeight * 0.75); H.step(1); for (const [x, z, r] of BRQ.rocks.list) inn = Math.min(inn, Math.hypot(S.x - BRQ.site.x - x, S.z - BRQ.site.z - z) - r); jump = Math.max(jump, Math.hypot(S.x - px, S.z - pz)); px = S.x; pz = S.z; } H.up(); const d0 = [S.x, S.z]; H.down(innerWidth / 2, innerHeight * 0.75); H.step(1); H.move(innerWidth * 0.8, innerHeight * 0.75); H.step(360); H.up(); out.push({ a, bang: H.bangs, inn: +inn.toFixed(1), jump: +jump.toFixed(1), goes: Math.hypot(S.x - d0[0], S.z - d0[1]) > 8 }); }
+        for (const Q of bre.sites) for (let a = 0; a < 8; a++) { H.start(); const c = Math.cos(a * 0.785), q = Math.sin(a * 0.785); S.x = Q.x + c * 170; S.z = Q.z + q * 170; S.heading = Math.atan2(c, q); S.speed = 60; H.bangs = 0; H.down(innerWidth / 2, innerHeight * 0.75); let inn = 9, jump = 0, px = S.x, pz = S.z; for (let i = 0; i < 480; i++) { if (i === 300) H.move(innerWidth * 0.8, innerHeight * 0.75); H.step(1); for (const [x, z, r] of BRQ.rocks.list) inn = Math.min(inn, Math.hypot(S.x - Q.x - x, S.z - Q.z - z) - r); jump = Math.max(jump, Math.hypot(S.x - px, S.z - pz)); px = S.x; pz = S.z; } H.up(); const d0 = [S.x, S.z]; H.down(innerWidth / 2, innerHeight * 0.75); H.step(1); H.move(innerWidth * 0.8, innerHeight * 0.75); H.step(360); H.up(); out.push({ where: Q.where, a, bang: H.bangs, inn: +inn.toFixed(1), jump: +jump.toFixed(1), goes: Math.hypot(S.x - d0[0], S.z - d0[1]) > 8 }); }
         rsq.off = false; return out; });
       tick(); console.log("BR8 " + JSON.stringify({ w, f }));
       check("BR8 the rocks, the quay's berth and the bridge's waiting place are on open water, clear of every solid, and every leg of the way is open", !w.dry.length && !w.near.length && w.legs.every(q => q.ok), w);
@@ -138,7 +138,7 @@ module.exports = async function boatRescueChecks({ newPage, check, beat }) {
       const v = await page.evaluate(() => ["throw", "tie", "turn", "pull"].map(key => {
         const H = __HR, S = __lp.state, got = H.reach(key); H.step(70); if (key === "pull") { while (rsq.m.s.pull < 0.5) { rsq.m.s.pull += 1 / 156; H.step(1); } }
         const P = (x, y, z) => { const p = new THREE.Vector3(x, y, z).project(camera); return { x: Math.round((p.x + 1) / 2 * innerWidth), y: Math.round((1 - p.y) / 2 * innerHeight), z: p.z }; }, m = rsq.m, w = TUNE.waterLevel, h = S.heading;
-        const ps = { boat: P(S.x, w + 1, S.z), ship: P(m.s.x, w + 5, m.s.z), rocks: P(BRQ.site.x, w + 8, BRQ.site.z) }, a = P(S.x - Math.sin(h) * 6, w, S.z - Math.cos(h) * 6), b = P(S.x + Math.sin(h) * 6, w, S.z + Math.cos(h) * 6);
+        const ps = { boat: P(S.x, w + 1, S.z), ship: P(m.s.x, w + 5, m.s.z), rocks: P(m.site.x, w + 8, m.site.z) }, a = P(S.x - Math.sin(h) * 6, w, S.z - Math.cos(h) * 6), b = P(S.x + Math.sin(h) * 6, w, S.z + Math.cos(h) * 6);
         const r = { key, got, held: m.on, far: Math.round(camera.position.distanceTo(new THREE.Vector3(S.x, S.y, S.z))), up: Math.round(camera.position.y - w), px: Math.round(Math.hypot(a.x - b.x, a.y - b.y)), ps, inn: Object.values(ps).every(q => q.z < 1 && q.x > 0 && q.x < innerWidth && q.y > 0 && q.y < innerHeight * 0.85) }; rsqEnd("left"); return r;
       }));
       tick(); console.log(`BR15 ${at} ` + JSON.stringify(v));

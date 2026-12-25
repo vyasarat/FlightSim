@@ -56,7 +56,7 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
         for (const s of hr.sites) for (let a = 0; a < 6; a++) { __lp.heliReset(); S.phase = "AIRBORNE"; S.exploding = false; const c = Math.cos(a * 1.05), q = Math.sin(a * 1.05); S.x = s.x + c * 330; S.z = s.z + q * 330; S.y = heliGround(S.x, S.z) + 26; heli.altitude = S.y; heli.target = { x: s.x - c * 330, y: 0, z: s.z - q * 330 }; const b = H.bangs; let low = 9, jump = 0, py = S.y; for (let i = 0; i < 1300; i++) { H.step(1); low = Math.min(low, S.y - TUNE.gearHeight - heliGround(S.x, S.z)); jump = Math.max(jump, S.y - py); py = S.y; } out.push({ s: s.x, a, bang: H.bangs - b, low: +low.toFixed(2), jump: +jump.toFixed(2), over: Math.hypot(S.x - s.x, S.z - s.z) > 200 }); }
         rsq.off = false; return out; });
       tick(); console.log("HR8 " + JSON.stringify({ w, worst: { low: Math.min(...f.map(q => q.low)), jump: Math.max(...f.map(q => q.jump)) } }));
-      check("HR8 each mountain and pad stands clear of every solid and on dry land", w.length === 3 && w.every(q => !q.peak && !q.pad && !q.wetPeak && !q.wetPad), w);
+      check("HR8 each mountain and pad stands clear of every solid and on dry land", w.length === 9 && w.every(q => !q.peak && !q.pad && !q.wetPeak && !q.wetPad), w);
       check("HR8 flown straight at from six sides at each city, the mountain is climbed over: never a bang, never inside it, no leap", f.every(q => !q.bang && q.low > -0.8 && q.jump < 0.8 && q.over), f.filter(q => q.bang || q.low <= -0.8 || q.jump >= 0.8 || !q.over));
     }
     // ---- HR2, HR3: a whole competent rescue
@@ -76,7 +76,7 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
       };
       H.play({ react: 1.3 }); H.onFrame = null;
       o.total = +(S.gameT - o.t0).toFixed(1); o.hold = +H.hold.toFixed(2); o.wait = +o.wait.toFixed(2); o.bangs = H.bangs; o.done = flags.rsqDone || 0; o.end = rsq.log.slice(-1)[0]; o.bad = o.bad.slice(0, 12);
-      o.solid = 0; for (const g of [hr.cl, hr.tent, ...hr.folk]) g.traverse(q => { if (q.isMesh && !(q.userData.noSolid && q.userData.noShatter)) o.solid++; });
+      o.solid = 0; for (const g of [hr.cl, ...Object.values(rpHeld), ...hr.folk]) g.traverse(q => { if (q.isMesh && !(q.userData.noSolid && q.userData.noShatter)) o.solid++; });
       // he flies off: the happy scene goes too
       let q = 0; heli.target = { x: S.x + 700, y: S.y, z: S.z + 500 }; while (rsq.after && q < 60) { H.step(1); q += 1 / 60; } heliHover(); o.left = H.leaves(); o.voice = vo.log.map(e => e.id).slice(-14); return o;
     }, land ? 0 : 1);
@@ -89,7 +89,7 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
     if (land && want(12)) {
     const h = await page.evaluate(() => [0, 1, 2].map(ap => { const H = __HR, S = __lp.state; H.start(ap); const s = hr.sites[ap]; let d = 0;   // joined from as far as a call comes
       for (const a of [0, 1.57, 3.14, 4.71]) { S.x = s.x + Math.cos(a) * (TUNE.rescue.heli.call[1] - 30); S.z = s.z + Math.sin(a) * (TUNE.rescue.heli.call[1] - 30); if (!solidQuery(S.x, heliGround(S.x, S.z) + 60, S.z, 30, vehSolidClass(), heliGround(S.x, S.z))) break; }
-      S.y = heliGround(S.x, S.z) + 60; S.phase = "AIRBORNE"; heliHover(); H.step(10); rsqForce("climber"); if (!rsq.m) return { ap, none: true }; d = Math.round(rsq.m.d0); rsqJoin(rsq.m); const t0 = S.gameT; while (rsq.m && S.gameT - t0 < 1500) H.step(1); return { ap, d, end: rsq.log.slice(-1)[0].what, t: Math.round(S.gameT - t0), bangs: H.bangs }; }));
+      S.y = heliGround(S.x, S.z) + 60; S.phase = "AIRBORNE"; heliHover(); H.step(10); rsqForce("climber", { who: "climber", wrong: "balloon", surprise: "goat", end: "family", where: "snow" }); if (!rsq.m) return { ap, none: true }; d = Math.round(rsq.m.d0); rsqJoin(rsq.m); const t0 = S.gameT; while (rsq.m && S.gameT - t0 < 1500) H.step(1); return { ap, d, end: rsq.log.slice(-1)[0].what, t: Math.round(S.gameT - t0), bangs: H.bangs }; }));
     tick(); console.log("HR12 " + JSON.stringify(h));
     check("HR12 joined from the farthest a call comes and left alone: the help flies him all the way, it never ends quietly under it", h.every(q => q.d > 1300 && q.end === "end:done" && !q.bangs), h);
     const f = await page.evaluate(() => ["door", "clip", "up"].map(key => { const H = __HR, S = __lp.state; H.start(1); rsqForce("climber"); H.act({ react: 0.1 }); const got = H.to(key), s = rsq.m.site; const r = el.heliDownBtn.getBoundingClientRect(), bt = H.bangs; let low = 99;
@@ -170,7 +170,7 @@ module.exports = async function heliRescueChecks({ newPage, check, beat }) {
     check(`HR9 (${at}) from the seat: his helicopter shown in every winch step, the whole rescue flown, the seat given back`, s.seat.end === "end:done" && !s.seat.hid && !s.seat.view && !s.seat.chase && s.seat.camOff < 3, s.seat);
     check(`HR9 (${at}) a wild finger for two minutes: the rescue never flies him into anything nor hands him back with something solid newly ahead, never keeps the alarm quiet, nothing broken, and the next rescue flies to its end (his own finger into a wall is the helicopter's one bang, v139, the same with no rescue)`, !s.wild.nan && s.wild.hits.length === s.wild.bangs && s.wild.hits.every(h => h.kind && !h.helped && !h.led) && !s.wild.mute && s.wild.fin === "end:done", s.wild);
     // (the same picture with and without the rescue's own things: what it costs, wherever he is)
-    const d = await page.evaluate(() => { const H = __HR; H.start(0); rsqForce("climber"); const out = {}, own = () => [hr.cl, hr.tent, hr.bow, ...hr.folk, hr.kit.g, hr.kit.rope, hr.kit.hook, ...hr.mts, ...hr.pads, rsq.flare && rsq.flare.g, ...(rsq.hoops ? rsq.hoops.list : [])].filter(q => q && q.visible);
+    const d = await page.evaluate(() => { const H = __HR; H.start(0); rsqForce("climber"); const out = {}, own = () => [hr.cl, ...Object.values(rpHeld), hr.bow, ...hr.folk, hr.kit.g, hr.kit.rope, hr.kit.hook, ...hr.mts, ...hr.pads, rsq.flare && rsq.flare.g, ...(rsq.hoops ? rsq.hoops.list : [])].filter(q => q && q.visible);
       const see = (n) => { const draw = () => { renderer.render(scene, camera); return renderer.info.render.calls; }, a = draw(), V = own(); V.forEach(q => { q.visible = false; }); const b = draw(); V.forEach(q => { q.visible = true; }); out[n] = { all: a, ours: a - b }; };
       H.step(120); see("call"); H.act({}); H.to("lower"); see("station"); H.to("land"); see("land"); H.act({}); H.play({}, m => m.k.phase === "pay" && m.k.payT > 5); see("home"); return out; });
     console.log(`HR3 ${at} draws ` + JSON.stringify(d));

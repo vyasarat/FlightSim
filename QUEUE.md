@@ -97,15 +97,34 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    2. **The double catch**, on the Starship, after the real Flight 16 (2026-12-21/22): he drags the tower's arms under the
       booster; satellites; round the Earth; belly-first, a double boom, the flip, the same arms; the whole rocket home and
       stacked again. A miss hovers. Surprises: an engine that won't light, wind, night, fog. No real logos or names.
-   3. **Missions that don't repeat**: built from parts shuffled each time (who, where, what went wrong, a surprise, the
+      **Built: the first half v287, the ship's half v289** (doublecatch.js, doublecatch2.js; the surprises are `DC_SURPRISES`, the endings `DC_ENDINGS`).
+   3. **Missions that don't repeat** (built, v288: the robbers and the three rescues; a new mission is a new DEF, rescuekit.js): built from parts shuffled each time (who, where, what went wrong, a surprise, the
       ending), a voice line a part, never the same twice running, everything seen once before anything comes back. On the
       bad guys and the three rescues, then more: a cat on a roof, a runaway balloon, a robber gang (Kite); people off a
       boat, a lost hiker, a big fire (helicopter); a sailor on a raft, a getaway boat (speedboat); a car in a ditch, a
       blocked road, a stuck train (truck); deliveries and chases (cars and planes).
-   4. **One mission button**: a glowing radio button in every vehicle that has missions; a tap starts a random one near him.
+   4. **One mission button** (built, v288; always there after a mission, on the ground too, v292): a glowing radio button in every vehicle that has missions; a tap starts a random one near him.
+      Still without one: the speedboat in London (its ships are all in California's sea); the truck in the strip between its arena and the motorway.
       The flares still come by themselves.
    Then the Blender helicopter (branch `heli-model`, 70118f4, parked: a third pair of fresh judges, the tier, one review),
    and the rescue's door, doorway and winch in its style if the parent says yes.
+3a. **Kite's steering, polish** (v286's reviews, 2026-12-24; none of it blocks): the twirling Nick is behind a building for the first second
+   and a half of his chase (KR10 red on it: 209 of 301 frames, 211 asked; Paul 301 of 301); upright, a grey post stands before Kite when he lands on
+   the pavement; the ring is half behind Kite when the place is right behind him, and close to the bottom edge when he lets go; a touched
+   roof may be a box that stands crooked or a deck with cars on it (`heRoofSpot`); the starburst outshouts the ring on a wall.
+3a. **The missions and the radio button, polish** (v288's reviews, 2026-12-24; none of it blocks): upright, the truck's start cuts off the stuck
+   bus; the helicopter's landing pad is under the dials at 1024 wide; two of its three sets of people look alike; the speedboat is small
+   alongside and in the pull; a person can stand behind the cake or the tuba; the race's flag is yellow like the radio; the palm island's sand and
+   fallen tree can overlap the boat; the radio's glow runs over the missile button's edge.
+   From v292's (2026-12-25): the truck's own start from the seat is a flat blue slab, the radio on it upright; its first hoop is over the ramp dead ahead and
+   out-pulls the arrow to the right, and is drawn through the strip; for a second after a mission the helicopter is under the dials and the truck off to the
+   side (the view swinging back); the Starship is dark against its dark tower; a tree between camera and truck at the new farm; from far off (4 km) the
+   helicopter's mission is about a minute and a half, half of it the way there.
+3a. **The double catch, polish** (v289's reviews, 2026-12-24; none of it blocks): step 21, the ship is small and dull beside the tower and the
+   rainbow, worst in fog; step 23, two rings, and the white one is his handle; step 16, no click or flash as the picture is taken, and the game's camera
+   button looks like the same idea; step 24, the ship turns dark grey; step 19's track is thin and dim on black; step 20 shows no boom, and its line does not
+   say one is coming; the Moon button glows brighter than the rings in 13 to 19; the arrow of the HUD on the ship's nose (portrait 24); a satellite cut by the
+   edge (portrait 15); the flame lights the tower, not the ship, at 13 and 18; some lengths and times in doublecatch2.js belong in `TUNE`.
 3b. **Things for the hero to do** (Captain Kite, v276; the parent, 2026-12-22): after the parent has watched him swing. Not
    before: v276 is only the swinging. (A new name or colours for him: VOICE.md's `### act picker` `hero` line, `TUNE.hero.suit`.)
    - From the law review of v276, for later: his map of the city is built once a page and never again (a box that has gone is an

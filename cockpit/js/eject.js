@@ -110,6 +110,7 @@ function ejectContact() {
 function ejectStart() {
   if (eject.active || menuOpen() || state.exploding || (typeof dadActive === "function" && dadActive())) return false;
   const family=ejectFamily(),cfg=TUNE.eject.families[family];if(!cfg||astroActive())return false;
+  dcReset('eject');   // (v285) the double catch: before anything is read of him (v289: its height is not his, its night not given back to him)
   const snapshot={...state},speed=state.speed;
   const surfaceMode=family==='rover'||family==='drone';
   const model=family==='drone'?mars.drone.g:family==='rover'?rover.mesh:vehicleModel;

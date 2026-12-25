@@ -10,6 +10,61 @@ gitignored `evidence/` folder; committing them is what took `.git` past 100 MB.
 
 ---
 
+## v292 (2026-12-25): every Starship launch is the catch, and the radio button is always there
+
+In his game: **he taps the Starship, holds the fire button straight away, and it is the catch mission, every single time; and after
+any mission the radio button is there at once, so he can play one after another without ever flying off to look for one.** Both are
+what the parent found on the iPad the evening before: launching at once came before the radio's call and was an ordinary flight (so
+was every launch after a mission); and the helicopter's mission ends landed, where the button was put away. Now nothing is waited for
+on the pad, leaving is as before, and the ejector seat brings him back to a whole rocket. The voice says what a mission is even when he taps at once. Tapped on the ground, the helicopter takes off by itself. The monster truck had none where it
+starts, inside its arena, and none from most places a mission ends: it is now led round the arena, never over the motorway, and has two
+more places for the bus, one on each side of the road; the one it has just helped goes in a puff at the tap. By the car wash both
+buttons are there. From far away the helicopter's way there is
+still eight hoops, further apart, and as he flies it each hoop goes up over any town that has appeared on the way: laid at the tap, a
+far one could take him straight into a building. `scripts/mission_row_checks.js` plays all five the way he does:
+the card, no waiting, three in a row by the radio button alone.
+
+## v289 (2026-12-24): he flies on round the world, and the same arms catch the ship (the double catch, second half)
+
+In his game: **after the booster is rolled away he is in space in the ship: he lets three satellites out, flies all the way
+round the Earth, comes home belly-first in a glow of orange with a double boom, and catches the ship with the same arms.** Then it goes
+back on top of its booster, with lights, horns and confetti, and the whole rocket stands on its pad ready to fly. Twelve more steps
+(13 to 24), one touch each; the voice tells every one. He can leave after the booster, as before: that half still has its own ending.
+His drag moves only the glowing handle and the tower's arms: the ship eases round after the handle by itself, and letting go or pulling
+the wrong way undoes nothing. Not under it, the ship hovers and waits; no bang is possible. Four surprises, one a flight, all seen
+before any comes back: an engine that won't light, a windy catch, a night landing and a foggy one, with the tower lit up.
+`js/doublecatch2.js`; the arms and the catch are one piece of code for both halves. The game's own satellite button stays away while the mission flies.
+
+## v288 (2026-12-24): missions that don't repeat, and a radio button that starts one
+
+In his game: **the three rescues are never the same twice running, and a glowing yellow radio button gives him one whenever he wants.**
+On the mountain it is a climber, a painter with a big picture, a baker holding a wedding cake or somebody inside a tuba; on a snowy
+mountain, a tall red rock or a green hill with waterfalls; their balloon ran out of puff, a giant snowball rolled down, or the ladder
+broke; and a goat, a seagull or an umbrella comes up the rope too. The ship carries sailors, a giant cake or an enormous rubber duck,
+and has a smoky engine, an octopus hugging it or a coat of seaweed, by the rocks, a lighthouse or a palm island; dolphins, a gull or a clapping seal come home with him. The bus is a school bus, a band's or an ice cream bus, stuck because of a cow, some
+ducks or a fallen tree, in the field, the pumpkin patch or by a lily pond, and a pig, a frog or a goose turns up to help. Somebody different is waiting at the end each time. Every part
+comes once before any comes back, also after the game is closed and opened. Captain Kite's robbers are dealt the same way. The steps,
+the controls and the time are as they were. The car wash button stays away while
+a rescue is on. The radio button is in the helicopter (below the missile), the speedboat, the monster truck and with Captain
+Kite; the flares still come by themselves.
+
+## v287 (2026-12-24): he catches the booster with the tower's arms (the double catch, first half)
+
+In his game: **standing on the pad in the Starship, the radio calls: today the tower will catch the booster, right out of
+the sky. He launches as he always does, and he is in it.** The parent: "HE moves the tower's arms: drag them to line up
+with it, and they close by themselves. Clang." Twelve steps, each one touch: lift off, tip it over, light the ship's
+engines, let the booster go, turn it round, fly it back, its little wings, slow it down, open the arms, **drag the arms
+under it until they turn green**, sound the horns, and tap the truck that rolls it away. Then he is flying the ship
+on, high up. The first time, one engine will not light and the others save it, as really happened. Nothing in it can bang:
+not lined up, the booster hovers and waits as long as he likes, and after a minute the help brings the arms with him. The
+house button and the cards leave it at any moment, and a launch without waiting for the call is an ordinary flight; so is the
+next launch after one of these, and the radio calls again on the one after that. The catch is seen from low down near the pad,
+looking up: the booster comes down huge between the arms on a long flame that lights the tower, they dip under its weight, and
+lights run up the tower with the horns. For every rocket: the ship shows up against black space, the lift-off is a warm glow
+under the buttons instead of a white flash over them, and the tower's idle arms no longer cross in an X. The
+voice tells all of it. New: `cockpit/js/doublecatch.js`, `TUNE.doubleCatch`, 31 lines and 11 cheers; checks DC1 to DC8 and a
+row in the leaving matrix. Next: the second half, where the same arms catch the ship too.
+
 ## v286 (2026-12-24): touch a place and Captain Kite goes there; a robber in a bathtub on wheels
 
 **He touches a roof, a wall, a street or a robber, and Kite swings to THAT and lands on it.** The parent: "Captain Kite is very
