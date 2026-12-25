@@ -158,11 +158,13 @@ const VO_ACTS = {
     hints: { go: "1", back: "2", pull: "7", honk: "10_all" },
     cheers: { go: ["right_there"], back: ["perfect_parking"], line: ["nice_and_gentle"], hook: ["right_on_target"], lock: ["hooked_on"], mats: ["all_in"],
               pull: ["whoosh"], tow: ["through_the_hoops"], free: ["nice_and_safe"] } },
-  // (v285) the Starship's double catch (doublecatch.js, dc.m). `extra`: lines it asks for itself; VOICE.md's others (`open`, steps 13 to 24) are the second half's, not in the game yet
-  catch: { dir: "catch", open: "open1", end: "crew", celebrate: { home: "half", boost: "half2" }, kind: "rocket", veh: "starship", extra: ["safe", "hover", "s_engine", "s_engine_ok"],
-    rows: { go: "1", tip: "2", light: "3", split: "4", turn: "5", burn: "6", fins: "7", slow: "8", open: "9", arms: "10", horn: "11", crew: "12" },
+  // (v285) the Starship's double catch (doublecatch.js, dc.m). `extra`: lines it asks for itself; the first half's own ending (`half`, `half2`) at `crew`, the ship's boom and its surprises (doublecatch2.js, v289)
+  catch: { dir: "catch", open: "open", end: "stack", celebrate: { home: "celebrate", boost: "celebrate2" }, kind: "rocket", veh: "starship", extra: ["safe", "hover", "s_engine", "s_engine_ok", "half", "half2", "boom", "s_wind", "s_night", "s_fog"],
+    rows: { go: "1", tip: "2", light: "3", split: "4", turn: "5", burn: "6", fins: "7", slow: "8", open: "9", arms: "10", horn: "11", crew: "12",
+            off: "13", door: "14", sats: "15", photo: "16", earth: "17", brake: "18", belly: "19", glow: "20", point: "21", flip: "22", arms2: "23", stack: "24" },
     cheers: { go: ["lift_off"], tip: ["over_we_go"], light: ["ship_is_lit"], split: ["bye_booster"], turn: ["turned_round"], burn: ["flying_home"],
-              fins: ["steady_now"], slow: ["slowing_down"], open: ["arms_wide"], arms: ["caught_it"], horn: ["honk_honk"] } },
+              fins: ["steady_now"], slow: ["slowing_down"], open: ["arms_wide"], arms: ["caught_it"], horn: ["honk_honk"],
+              sats: ["off_you_pop"], earth: ["round_the_world"], belly: ["belly_first"], arms2: ["caught_it"], stack: ["stacked_up"] } },
   // (v283) Captain Kite's robbers (kiterobbers.js): a mission of parts. { by: part, choice: id }: the line of the part it was
   // built with (m.parts); a cheer with a folder in its name is the act's own file
   robbers: { dir: "robbers", end: "home", kind: "hero",

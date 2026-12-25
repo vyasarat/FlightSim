@@ -1,8 +1,8 @@
 "use strict";
 // ---------------------------------------------------------------------------
 // WORKING RULES -- THE DOUBLE CATCH (v285; the parent, 2026-12-24: "HE moves the tower's arms: drag them to line up with it,
-// and they close by themselves. Clang."). The Starship's long mission: the tower catches the booster (this half), and in the
-// next release the ship too. Our own story, told after a real flight; no real name or logo anywhere.
+// and they close by themselves. Clang."). The Starship's long mission: the tower catches the booster (doublecatch.js),
+// then he flies on and it catches the ship too (doublecatch2.js: steps 13 to 24). Our own story, told after a real flight; no real name or logo anywhere.
 //
 // WHAT IT IS: a run of missionkit.js's steps (mkNew, mkFrame) with its own pictures. rocket.js asks dcHolds() and, while it
 // says yes, does not fly: the ship climbs, the booster falls and hovers on paths of their own, so there is nothing to hit
@@ -36,7 +36,7 @@ const DC_FREE = [];
 function dcAct() { return dc.m; }                               // voice.js: from the call to the end
 function dcHolds() { return !!dc.m && !dc.m.call; }             // rocket.js, traffic.js, flight.js, buttons.js: the mission flies
 function dcShotOn() { return dcHolds() && !!dc.shot; }          // vehicle.js: seen from outside, from the seat too
-function dcSeesShip() { return dcHolds() && dc.m.see === "ship"; }
+function dcSeesShip() { return dcHolds() && dc.m.see === "ship" && !dc.m.two; }   // (the second half draws a ship of its own, m.v)
 function dcTower() { return airports.find(r => r.idx === state.originIdx && r.catchArms) || null; }
 function dcOnPad() {
   if (!state.vp || !state.vp.starship || vehKind() !== "rocket") return false;
@@ -71,7 +71,9 @@ function dcBuild() {
     return dc.kit = { beacons, fire: dcPut(fire, 3), beam: dcPut(beam, 2), spot: dcPut(spot, 6), puffs, truck: dcPut(truck), folk, pn: 0, paint: [K.fire, K.warning].map(c => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.3 })) };
   });
 }
-function dcThings() { const Q = dc.kit; return Q ? [["fire", Q.fire], ["beam", Q.beam], ["spot", Q.spot], ["carrier", Q.truck], ...Q.puffs.map((s, i) => ["puff " + i, s]), ...Q.beacons.map((s, i) => ["beacon " + i, s]), ...Q.folk.map((g, i) => ["crew " + i, g])] : []; }
+function dcThings() { const Q = dc.kit; return Q ? [["fire", Q.fire], ["beam", Q.beam], ["spot", Q.spot], ["carrier", Q.truck], ...Q.puffs.map((s, i) => ["puff " + i, s]), ...Q.beacons.map((s, i) => ["beacon " + i, s]), ...Q.folk.map((g, i) => ["crew " + i, g]), ...dc2Things()] : []; }
+// what hangs in the arms: the booster, or in the second half the ship ({ x, y, z }: y is what rests on them); m from there to its engines; how far over the arms it rests
+const dcHB = (m) => m.two ? m.v.h : m.b, dcHF = (m) => m.two ? DCQ.two.hang * dcSize() * DCQ.big : dcFootB(m), dcRest = (m) => m.two ? DCQ.two.rest : DCQ.arm.rest;
 function dcHideKit() { for (const [, o] of dcThings()) { o.visible = false; if (o.userData.life) o.userData.t = 9; } }
 // a soft round puff of steam or dust, at (x, y, z), moving (vx, vy, vz) m/s
 function dcPuff(x, y, z, size, vx, vy, vz, color, life) {
@@ -133,7 +135,7 @@ function dcArmsPaint(a) { for (const lt of a.catchLights) lt.scale.setScalar(DCQ
 function dcArmsHue(on) { const K = TUNE.palette; dc.kit.paint.forEach((q, i) => { const c = on ? K.green : i ? K.warning : K.fire; q.color.setHex(c); q.emissive.setHex(c); q.emissiveIntensity = on ? 0.55 : 0.4; }); }
 const dcMidX = (m) => m.tw.x + Math.sin(m.tw.sw) * DCQ.arm.reach;                       // the arms' middle, where the booster comes down
 const dcMidZ = (m) => m.tw.z + (Math.cos(m.tw.sw) - 1) * DCQ.arm.reach;
-const dcBeamX = (m) => m.tw.x + m.s.at + Math.sin(m.t * DCQ.drift.rate) * DCQ.drift.amp * (m.sup.drift || 1);
+const dcBeamX = (m) => m.tw.x + m.s.at + Math.sin(m.t * DCQ.drift.rate) * DCQ.drift.amp * ((m.two && m.sup.drift) || 1);
 const dcArmsWant = (m) => Math.asin(clamp((dcBeamX(m) - m.tw.x) / DCQ.arm.reach, -DCQ.arm.max, DCQ.arm.max));
 
 // ---- the shots ---------------------------------------------------------------------------------------------------------------
@@ -141,6 +143,8 @@ const dcArmsWant = (m) => Math.asin(clamp((dcBeamX(m) - m.tw.x) / DCQ.arm.reach,
 // 1 looks with the way they fly going to the right), in the world's for the tower; `box`: [x0, x1, y0, y1, z0, z1] m kept in the picture
 function dcAnchor(m, at, out) {
   if (at === "ship") return out.set(m.ship.x, m.ship.y, m.ship.z);
+  if (at === "globe") return out.set(m.tw.x, m.tw.gy + DCQ.two.high, m.tw.z);
+  if (at === "v") return out.set(m.v.c.x, m.v.c.y, m.v.c.z);
   if (at === "boost") return dcAlongB(m, dcFootB(m) / 2, out);   // (its middle)
   return out.set(m.tw.x, m.tw.gy, m.tw.z);
 }
@@ -173,7 +177,7 @@ function dcShotTick(m, dt) {
 function dcSee(m, at) { if (m.see === at) return; m.see = at; dcWhere(m); dcSpace(m); }
 function dcSpace(m) { state.spaceF = clamp((state.y - m.tw.gy - TUNE.spaceAltitude) / TUNE.spaceBlendBand, 0, 1); }
 function dcWhere(m) {
-  const h = m.see === "ship" ? m.ship : m.see === "boost" ? m.b : { x: m.tw.x, y: m.tw.arm, z: m.tw.z };
+  const h = m.see === "ship" ? m.ship : m.see === "boost" ? m.b : m.see === "v" ? m.v.c : m.see === "globe" ? { x: m.tw.x, y: m.tw.gy + DCQ.two.high, z: m.tw.z } : { x: m.tw.x, y: m.tw.arm, z: m.tw.z };
   state.x = h.x; state.y = Math.max(h.y, m.tw.gy + 4); state.z = h.z;
 }
 // vehicle.js applyCamera's first line: true, it has set the camera
@@ -217,6 +221,30 @@ function dcDragRow(o) {
     assist(m, dt) { m.s[o.u] = Math.min(1, m.s[o.u] + dt / DCQ.assist); }, done: (m) => m.s[o.u] >= 1, end(m) { m.s[o.u] = 1; } }, o);
 }
 const DC_P = DCQ.pay;
+// THE CATCH, a row: his drag swings the arms (the booster's, and in the second half the ship's)
+function dcArmsStart(m, at) { Object.assign(m.s, { at, on: 0, lock: 0, hov: 0, caught: 0, said: false, was: false, lined: false, wide: true }); }
+function dcArmsRow(o) {
+  return Object.assign({ icon: DC_ICON.arms, gesture: "drag", pay: DC_P.arms, shot: "tower",
+    targets: (m) => [rsqPx(dcV.set(dcMidX(m), m.tw.arm, dcMidZ(m)), DCQ.touch)],
+    cue(m) { if (m.s.lock) return null; const h = rsqPx(dcV.set(dcMidX(m), m.tw.arm, dcMidZ(m)), DCQ.touch), s = rsqPx(dcV.set(dcBeamX(m), m.tw.arm, m.tw.z), DCQ.touch); return { kind: "along", ring: true, track: { x0: h.x, y0: h.y, x1: s.x, y1: s.y }, handle: { x: h.x, y: h.y }, socket: { x: s.x, y: s.y } }; },
+    ghost(m) { const c = this.cue(m); return c && { kind: "drag", x: c.handle.x, y: c.handle.y, tx: c.socket.x, ty: c.socket.y }; },
+    frame(m, g, dt) {
+      const T = m.tw, s = m.s; if (s.lock) return true;
+      const off = Math.abs(dcBeamX(m) - dcMidX(m));
+      if (g.touch && !g.down && g.dx) {   // (1:1: the arms' middle goes across the glass as far as his finger)
+        const x0 = dcV.set(T.x, T.arm, T.z).project(camera).x, px = Math.max(1, (dcV.set(T.x + 1, T.arm, T.z).project(camera).x - x0) / 2 * innerWidth);
+        T.sw = Math.asin(clamp(Math.sin(T.sw) + g.dx / px / DCQ.arm.reach, -DCQ.arm.max, DCQ.arm.max));
+      }
+      const now = Math.abs(dcBeamX(m) - dcMidX(m)), there = dcHB(m).y - dcHF(m) <= T.arm + DCQ.come.hover + 1;
+      s.lined = now < DCQ.tol; s.on = s.lined && there ? s.on + dt : 0;
+      if (s.lined && !s.was) chime(); s.was = s.lined;
+      if (there && !s.lined) { s.hov += dt; if (s.hov > DCQ.hoverSay && !s.said) { s.said = true; m.say.push("hover"); } }
+      if (s.on >= DCQ.hold) { s.lock = m.t; s.ly = dcHB(m).y; dcLog("lined up"); }
+      return g.touch && (now < off - 0.01 || s.lined);
+    },
+    assist(m, dt) { const T = m.tw; T.sw += clamp(dcArmsWant(m) - T.sw, -DCQ.arm.help * dt, DCQ.arm.help * dt); },
+    done: (m) => !!m.s.caught, end(m) { dcCaught(m, true); }}, o);
+}
 const DC_ROWS = [
   // THE CALL and the launch: his own (rocket.js): the ring is only drawn round his fire button
   { key: "go", icon: DC_ICON.go, gesture: "hold", pay: DC_P.go, shot: "ship",
@@ -233,30 +261,9 @@ const DC_ROWS = [
     begin(m) { Object.assign(m.b, { x: m.tw.x, z: m.tw.z, y: m.tw.gy + DCQ.fall.y0, up: true, fin: 0, big: DCQ.big }); m.s.v = DCQ.fall.v; sonicBoom(); }, onDone(m) { m.s.fin = m.t; noiseBurst(0.5, 700, 0.18, 0); } }),
   dcTapRow({ key: "slow", icon: DC_ICON.slow, pay: DC_P.slow, shot: "fall", at: (m, o) => dcAlongB(m, dcFootB(m), o), onDone(m) { m.s.slow = m.t; m.shake = 0.6; liftoffRoar(); if (m.sup.line) m.say.push(m.sup.line); } }),
   dcTapRow({ key: "open", icon: DC_ICON.open, pay: DC_P.open, shot: "tower", r: DCQ.touchBig, at: (m, o) => o.set(m.tw.x, m.tw.arm, m.tw.z), begin(m) { m.b.hide = true; }, onDone(m) { m.s.wide = true; stageSep(); } }),
-  // THE CATCH: his drag swings the arms
-  { key: "arms", icon: DC_ICON.arms, gesture: "drag", pay: DC_P.arms, shot: "tower",
-    begin(m) { Object.assign(m.s, { at: m.s.start, on: 0, lock: 0, hov: 0, wide: true }); m.b.hide = false; m.b.y = m.tw.arm + DCQ.come.from; },
-    targets: (m) => [rsqPx(dcV.set(dcMidX(m), m.tw.arm, dcMidZ(m)), DCQ.touch)],
-    cue(m) { if (m.s.lock) return null; const h = rsqPx(dcV.set(dcMidX(m), m.tw.arm, dcMidZ(m)), DCQ.touch), s = rsqPx(dcV.set(dcBeamX(m), m.tw.arm, m.tw.z), DCQ.touch); return { kind: "along", ring: true, track: { x0: h.x, y0: h.y, x1: s.x, y1: s.y }, handle: { x: h.x, y: h.y }, socket: { x: s.x, y: s.y } }; },
-    ghost(m) { const c = this.cue(m); return c && { kind: "drag", x: c.handle.x, y: c.handle.y, tx: c.socket.x, ty: c.socket.y }; },
-    frame(m, g, dt) {
-      const T = m.tw, s = m.s; if (s.lock) return true;
-      const off = Math.abs(dcBeamX(m) - dcMidX(m));
-      if (g.touch && !g.down && g.dx) {   // (1:1: the arms' middle goes across the glass as far as his finger)
-        const x0 = dcV.set(T.x, T.arm, T.z).project(camera).x, px = Math.max(1, (dcV.set(T.x + 1, T.arm, T.z).project(camera).x - x0) / 2 * innerWidth);
-        T.sw = Math.asin(clamp(Math.sin(T.sw) + g.dx / px / DCQ.arm.reach, -DCQ.arm.max, DCQ.arm.max));
-      }
-      const now = Math.abs(dcBeamX(m) - dcMidX(m)), there = m.b.y - dcFootB(m) <= T.arm + DCQ.come.hover + 1;
-      s.lined = now < DCQ.tol; s.on = s.lined && there ? s.on + dt : 0;
-      if (s.lined && !s.was) chime(); s.was = s.lined;
-      if (there && !s.lined) { s.hov += dt; if (s.hov > DCQ.hoverSay && !s.said) { s.said = true; m.say.push("hover"); } }
-      if (s.on >= DCQ.hold) { s.lock = m.t; s.ly = m.b.y; dcLog("lined up"); }
-      return g.touch && (now < off - 0.01 || s.lined);
-    },
-    assist(m, dt) { const T = m.tw; T.sw += clamp(dcArmsWant(m) - T.sw, -DCQ.arm.help * dt, DCQ.arm.help * dt); },
-    done: (m) => !!m.s.caught, end(m) { dcCaught(m, true); } },
+  dcArmsRow({ key: "arms", begin(m) { dcArmsStart(m, m.s.start); m.b.hide = false; m.b.y = m.tw.arm + DCQ.come.from; } }),
   dcTapRow({ key: "horn", icon: DC_ICON.horn, pay: DC_P.horn, shot: "tower", r: DCQ.touchBig, at: (m, o) => o.set(m.tw.x, m.tw.arm - 12, m.tw.z - DCQ.arm.reach), onDone(m) { m.s.truck = m.t; dcShow("sweep"); dcShow("horn"); dcShow("confetti"); } }),
-  dcTapRow({ key: "crew", icon: DC_ICON.crew, pay: DC_P.crew, shot: "crew", at: (m, o) => o.set(m.tw.x + m.s.tx - DCQ.truck.len * DCQ.truck.size / 2, m.tw.gy + 3, m.tw.z), onDone(m) { m.s.roll = m.t; m.showN = 0; } }),
+  dcTapRow({ key: "crew", icon: DC_ICON.crew, pay: DC_P.crew, shot: "crew", at: (m, o) => o.set(m.tw.x + m.s.tx - DCQ.truck.len * DCQ.truck.size / 2, m.tw.gy + 3, m.tw.z), onDone(m) { m.s.roll = m.t; m.showN = 0; m.say.push(m.choice === "boost" ? "half2" : "half"); } }),   // (the first half's own ending: he may leave after it)
 ];
 // ---- what is shuffled: the endings (their line: voice.js's `half`, `half2`; their show: [s after the tap, what]) and the surprises
 // (`fail`: s one engine will not light for; `line`, `okLine` said as it shows and as it is mended; `drift` x the booster's drifting)
@@ -264,29 +271,48 @@ const DC_ENDINGS = [
   { key: "horns", choice: "home", show: [[0.1, "fanfare"], [0.3, "confetti"], [1.4, "horn"], [2.4, "cheer"], [3.2, "sweep"], [4.2, "horn"], [5.2, "confetti"]] },
   { key: "lights", choice: "boost", show: [[0.1, "sweep"], [0.4, "cheer"], [1.6, "confetti"], [2.4, "fanfare"], [3.6, "sweep"], [4.2, "horn"], [5.2, "confetti"]] },
 ];
-const DC_SURPRISES = [{ key: "engine", fail: 1.4, line: "s_engine", okLine: "s_engine_ok" }, { key: "calm" }];
+// One a flight, dealt by deck.js (kept over a relaunch): the very first is the engine's; the other three are the second half's: `sky` state.sky,
+// `mist` 0..1 (dcSky), `lamps` the tower's lights stay on, `drift` x how far the ship drifts, `at` the step it is said at
+const DC_SURPRISES = [{ key: "engine", fail: 1.4, line: "s_engine", okLine: "s_engine_ok" }, { key: "wind", drift: 1.7, line2: "s_wind", at: "arms2" }, { key: "night", sky: 3, lamps: true, line2: "s_night", at: "point" }, { key: "fog", mist: 1, lamps: true, line2: "s_fog", at: "point" }];
+function dcSurprise() { deckLoad(); const all = DC_SURPRISES.map(q => q.key), first = !deckWas("catch.surprise", all).out.length; if (first) deckDealt("catch.surprise", all, "engine"); const id = first ? "engine" : deckTake("catch.surprise", all); return DC_SURPRISES.find(q => q.key === id); }
 function dcShow(what) { if (what === "sweep") tcatch.sweep = TC.sweepTime; else ({ horn: boatHorn, confetti: confettiBurst, cheer, fanfare })[what](); }
 
 function dcCaught(m, quiet) {
-  const s = m.s, T = m.tw; if (s.caught) return; s.caught = m.t; s.lock = s.lock || m.t; s.wide = false; m.b.hide = false; m.b.up = true; m.b.fin = 1;
+  const s = m.s, T = m.tw; if (s.caught) return; s.caught = m.t; s.lock = s.lock || m.t; s.wide = false; if (!m.two) { m.b.hide = false; m.b.up = true; m.b.fin = 1; } const h = dcHB(m);
   if (quiet) { T.sw = 0; T.open = DCQ.arm.shut; return; }
   clang(); deepPop(); noiseBurst(0.4, 110, 0.45, 0); m.shake = 1; flags.dcCatches = (flags.dcCatches || 0) + 1; dcLog("caught");
-  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; dcPuff(m.b.x + Math.cos(a) * 3, m.b.y - dcFootB(m) - 2, m.b.z + Math.sin(a) * 3, 9, Math.cos(a) * 15, -3 + (i % 3) * 3, Math.sin(a) * 15, 0xf2f4f7, 1.8); }   // (the engines cut: a burst of steam where the flame was)
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; dcPuff(h.x + Math.cos(a) * 3, h.y - dcHF(m) - 2, h.z + Math.sin(a) * 3, 9, Math.cos(a) * 15, -3 + (i % 3) * 3, Math.sin(a) * 15, 0xf2f4f7, 1.8); }   // (the engines cut: a burst of steam where the flame was)
 }
 
 // the flame's light on everything near: the ship's own plume lamp, lent to the scene while the ship is not in the picture (one light
 // more or less would make every shader again)
 function dcLamp(m, b) {
-  const L = vehicleModel.userData.plumeLight, Q = DCQ.lamp; if (!L || m.see === "ship") { dcLampBack(); return; }
+  const L = vehicleModel.userData.plumeLight, Q = DCQ.lamp; if (!L || (m.see === "ship" && !m.two)) { dcLampBack(); return; }
   if (!dc.lamp) { dc.lamp = { L, home: vehicleModel, p: L.position.clone(), d: L.distance }; scene.add(L); }
-  L.distance = Q.range; L.intensity = b.hide ? 0 : Q.power * m.fire * (0.9 + 0.1 * Math.sin(m.t * 43)); L.position.set(b.x + Q.off[0], b.y - dcFootB(m) + Q.off[1], b.z + Q.off[2]);
+  L.distance = Q.range; L.intensity = b.hide ? 0 : Q.power * m.fire * (0.9 + 0.1 * Math.sin(m.t * 43)); L.position.set(b.x + Q.off[0], b.y - dcHF(m) + Q.off[1], b.z + Q.off[2]);
 }
 function dcLampBack() { const q = dc.lamp; if (!q) return; dc.lamp = null; q.L.intensity = 0; q.L.distance = q.d; q.L.position.copy(q.p); q.home.add(q.L); }
+
+// it comes down on its flame between the arms (`b`: the booster, or the ship's h) and hovers till they are under it; gives how strong the flame is
+function dcComing(m, b, dt) {
+  const s = m.s, T = m.tw; let fire = 1;
+  if (!s.lock) { b.x = dcBeamX(m); b.z = T.z; b.y += (T.arm + DCQ.come.hover + dcHF(m) + Math.sin(m.t * 1.7) * 0.5 - b.y) * (1 - Math.exp(-DCQ.come.k * dt)); b.sway = Math.sin(m.t * 1.1) * 0.02; }
+  else { const u = clamp((m.t - s.lock) / DCQ.come.down, 0, 1), e = u * u * (3 - 2 * u), g = Math.min(1, 5 * dt); b.y = s.ly + (T.arm + dcRest(m) - s.ly) * e; b.x += (dcMidX(m) - b.x) * g; b.z += (dcMidZ(m) - b.z) * g; s.wide = u < DCQ.come.shutAt; fire = 1 - 0.45 * e; if (u >= 1) dcCaught(m); }
+  if (dcEvery(m, 8, dt)) { const c = Math.floor(m.t * 8) * 2.4; dcPuff(b.x + Math.cos(c) * 9, T.gy + DCQ.puff.dust, T.z + Math.sin(c) * 5, 10, Math.cos(c) * 13, 4, Math.sin(c) * 5, Math.floor(m.t * 8) % 3 ? 0xe6e9ee : 0xffd9a0, 2.2); }   // (dust and steam rolling up off the pad, into the foot of the picture)
+  return fire;
+}
+// it hangs there: its weight pulls the arms down and they spring back
+function dcHang(m, b, dt) {
+  const s = m.s, T = m.tw, D = DCQ.arm, w = m.t - s.caught, sh = Math.exp(-D.dipFade * w);
+  T.sw -= T.sw * Math.min(1, 1.6 * dt); T.dip = D.dip * sh * Math.sin(D.dipRate * w); T.shud = D.shudder * sh * Math.sin(w * 70);
+  b.x = dcMidX(m); b.z = dcMidZ(m); b.y = T.arm - T.drop + dcRest(m) - T.dip; b.sway = Math.exp(-w * 0.5) * 0.07 * Math.sin(w * 2.4);
+}
 
 // ---- the world, every frame -------------------------------------------------------------------------------------------------
 function dcWorld(m, dt) {
   const k = m.k, row = k.rows[k.i], key = row.begin && m.begun !== k.i ? "" : row.key, b = m.b, s = m.s, T = m.tw, S = m.ship, Q = dc.kit, A = DCQ.climb;   // (a step whose picture is still to come moves nothing)
   m.shake = Math.max(0, m.shake - dt * DCQ.shake.fade); m.fire = 0; Q.fire.visible = false;
+  if (m.two) dc2World(m, dt, key); else {
   // the ship: up and up, then steadily slower toward `top`: it never stops, and never gets anywhere he could miss
   if (m.see === "ship") {
     S.v = Math.min(S.v + A.a * dt, Math.max(A.least, Math.min(A.v, (T.gy + A.top - S.y) * A.k)));
@@ -313,15 +339,12 @@ function dcWorld(m, dt) {
       if (on && !bad && m.sup.okLine && !s.okSaid) { s.okSaid = true; m.say.push(m.sup.okLine); m.shake = 0.5; deepPop(); }
       if (!on && dcEvery(m, 5, dt)) { const i = Math.floor(m.t * 5) % 4 * 2.1; dcPuff(b.x + Math.cos(i) * 8, b.y - 40, b.z + Math.sin(i) * 6, 2.5, 0, 40, 0, 0xf2f4f7, 1.1); }   // (the air going by)
     } else if (key === "arms" && !s.caught) {
-      b.up = true; b.fin = 1; b.wag = 0; fire = 1;
-      if (!s.lock) { b.x = dcBeamX(m); b.z = T.z; b.y += (T.arm + DCQ.come.hover + dcFootB(m) + Math.sin(m.t * 1.7) * 0.5 - b.y) * (1 - Math.exp(-DCQ.come.k * dt)); b.sway = Math.sin(m.t * 1.1) * 0.02; }
-      else { const u = clamp((m.t - s.lock) / DCQ.come.down, 0, 1), e = u * u * (3 - 2 * u), g = Math.min(1, 5 * dt); b.y = s.ly + (T.arm + DCQ.arm.rest - s.ly) * e; b.x += (dcMidX(m) - b.x) * g; b.z += (dcMidZ(m) - b.z) * g; s.wide = u < DCQ.come.shutAt; fire = 1 - 0.45 * e; if (u >= 1) dcCaught(m); }
-      if (dcEvery(m, 8, dt)) { const c = Math.floor(m.t * 8) * 2.4; dcPuff(b.x + Math.cos(c) * 9, T.gy + DCQ.puff.dust, T.z + Math.sin(c) * 5, 10, Math.cos(c) * 13, 4, Math.sin(c) * 5, Math.floor(m.t * 8) % 3 ? 0xe6e9ee : 0xffd9a0, 2.2); }   // (dust and steam rolling up off the pad, into the foot of the picture)
+      b.up = true; b.fin = 1; b.wag = 0;
+      fire = dcComing(m, b, dt);
     } else if (s.caught) {
-      T.sw -= T.sw * Math.min(1, 1.6 * dt); const w = m.t - s.caught, R = DCQ.truck, D = DCQ.arm, sh = Math.exp(-D.dipFade * w); T.dip = D.dip * sh * Math.sin(D.dipRate * w); T.shud = D.shudder * sh * Math.sin(w * 70);   // (its weight: the arms go down and spring back)
+      const R = DCQ.truck; dcHang(m, b, dt);
       if (s.truck && !s.roll) { const u = clamp((m.t - s.truck) / R.come, 0, 1); s.tx = -R.from * (1 - u) * (1 - u); }   // (the carrier drives in while the horns sound)
-      if (!s.roll) { b.x = dcMidX(m); b.z = dcMidZ(m); b.y = T.arm + DCQ.arm.rest - T.dip; b.sway = Math.exp(-w * 0.5) * 0.07 * Math.sin(w * 2.4); }
-      else {   // let down on to the carrier, the arms open, and off it goes
+      if (s.roll) {   // let down on to the carrier, the arms open, and off it goes
         const z = m.t - s.roll, u = Math.max(0, z - R.letDown - 0.9), all = T.arm - T.gy + DCQ.arm.rest - dcFootB(m) - R.deck * R.size, e = smoothstep(0, R.letDown, z);
         T.drop = all * e; T.dip = 0; b.sway = 0; s.wide = z > R.letDown + 0.2; s.tx = Math.min(R.v * u, u * u * R.a); b.x = T.x + s.tx; b.z = T.z; b.y = T.arm - T.drop + DCQ.arm.rest;
       }
@@ -331,29 +354,36 @@ function dcWorld(m, dt) {
     b.g.visible = !b.hide; dcBoosterPose(m);
     if (fire > 0 && !b.hide) { dcAlongB(m, dcFootB(m), dcV); if (b.up) dcN.set(0, -1, 0); else dcN.set(-m.hx * Math.cos(b.a), -Math.sin(b.a), -m.hz * Math.cos(b.a)); dcFire(m, dcV, dcN, fire, b.big); m.fire = fire; }
   }
+  }
+  if (m.lamps && tcatch.sweep < 0.5) tcatch.sweep = TC.sweepTime;   // (the tower's own lights stay lit)
+  const arms = key === "arms" || key === "arms2", h = dcHB(m);
   const want = s.wide ? DCQ.arm.open : s.lock ? DCQ.arm.shut : DCQ.arm.idle; T.open += clamp(want - T.open, -DCQ.arm.rate * dt, DCQ.arm.rate * dt);
   // the beam and its light
-  const lit = key === "arms" && k.phase === "do" && !b.hide && !s.lock; Q.beam.visible = Q.spot.visible = lit;
+  const lit = arms && k.phase === "do" && !h.hide && !s.lock; Q.beam.visible = Q.spot.visible = lit;
   if (lit) {
-    const c = s.lined ? TUNE.palette.green : TUNE.palette.warning, h = Math.max(0.5, b.y - dcFootB(m) - T.arm); Q.beam.material.color.setHex(c); Q.spot.material.color.setHex(c);
-    Q.beam.position.set(b.x, T.arm + h / 2, b.z); Q.beam.scale.set(DCQ.beam, h, DCQ.beam); Q.spot.position.set(b.x, T.arm + 0.4, b.z); Q.spot.scale.setScalar(DCQ.beam * (1.35 + 0.12 * Math.sin(m.t * 6)));
+    const c = s.lined ? TUNE.palette.green : TUNE.palette.warning, H = Math.max(0.5, h.y - dcHF(m) - T.arm); Q.beam.material.color.setHex(c); Q.spot.material.color.setHex(c);
+    Q.beam.position.set(h.x, T.arm + H / 2, h.z); Q.beam.scale.set(DCQ.beam, H, DCQ.beam); Q.spot.position.set(h.x, T.arm + 0.4, h.z); Q.spot.scale.setScalar(DCQ.beam * (1.35 + 0.12 * Math.sin(m.t * 6)));
   }
-  dcArmsHue((key === "arms" && s.lined && k.phase === "do") || (s.lock && !s.roll && key === "arms"));
+  dcArmsHue(arms && ((s.lined && k.phase === "do") || (!!s.lock && !s.roll)));
   // the horns: lights running up the tower
-  const N = DCQ.beacon, run = tcatch.sweep > 0 && !!s.caught; Q.beacons.forEach((g, i) => { g.visible = run; if (run) { const u = ((m.t * N.rate + i * N.span / N.n) % N.span); g.position.set(T.x + (i % 2 ? -1 : 1) * N.side, T.gy + N.from + u, T.a.padZ + TUNE.rocketTune.catch.dz - 18 + N.front); g.scale.setScalar(N.size * (0.8 + 0.3 * Math.sin(m.t * 20 + i))); } });
-  dcLamp(m, b);
+  const N = DCQ.beacon, run = (tcatch.sweep > 0 && !!s.caught) || !!m.lamps; Q.beacons.forEach((g, i) => { g.visible = run; if (run) { const u = ((m.t * N.rate + i * N.span / N.n) % N.span); g.position.set(T.x + (i % 2 ? -1 : 1) * N.side, T.gy + N.from + u, T.a.padZ + TUNE.rocketTune.catch.dz - 18 + N.front); g.scale.setScalar(N.size * (0.8 + 0.3 * Math.sin(m.t * 20 + i))); } });
+  dcLamp(m, h);
   dcPuffs(dt); dcWhere(m);
-  if (s.roll) while (m.showN < m.end.show.length && m.t - s.roll >= m.end.show[m.showN][0]) dcShow(m.end.show[m.showN++][1]);
+  if (s.roll && !m.two) while (m.showN < m.end.show.length && m.t - s.roll >= m.end.show[m.showN][0]) dcShow(m.end.show[m.showN++][1]);
 }
+
+// flight.js updateSky: the mist of the fog surprise, over the sky's two colours; gives the fog's [near, far] or null
+const dcMistC = new THREE.Color();
+function dcSky(top, hor) { const f = dc.m ? dc.m.mist : 0; if (!(f > 0)) return null; dcMistC.setHex(DCQ.two.mist.color); top.lerp(dcMistC, f * 0.75); hor.lerp(dcMistC, f); return DCQ.two.mist.fog; }
 
 // ---- the life ---------------------------------------------------------------------------------------------------------------
 function dcLightsOff(a) { tcatch.sweep = 0; for (const lt of a.catchLights || []) lt.material.color.setHex(0x2a2f38); }
 function dcBegin() {
   const a = dcTower(), C = TUNE.rocketTune.catch, gy = AIRPORTS[a.idx].elev + 0.5; dcBuild(); dc.n++;
-  dc.m = { key: "catch", call: true, t: 0, k: mkNew(DC_ROWS), noStrip: true, kitWait: false, gone: false, fin: false, pic: 0, step: "", skipped: false, say: [], s: { start: dcPick("start", DCQ.starts), tx: 0 }, sup: dcPick("surprise", DC_SURPRISES), end: dcPick("ending", DC_ENDINGS), see: "", shake: 0, begun: -1,
+  dc.m = { key: "catch", call: true, t: 0, k: mkNew(DC_ROWS), noStrip: true, kitWait: false, gone: false, fin: false, pic: 0, step: "", skipped: false, say: [], s: { start: dcPick("start", DCQ.starts), tx: 0 }, sup: dcSurprise(), two: false, v: null, lamps: false, mist: 0, end: dcPick("ending", DC_ENDINGS), see: "", shake: 0, begun: -1,
     hx: -Math.sin(state.heading), hz: -Math.cos(state.heading), ship: { x: state.x, y: state.y, z: state.z, v: 0, tip: 0 }, b: { x: 0, y: 0, z: 0, a: 0, g: null, fins: [] },
     tw: { a, x: a.padX, z: a.padZ + C.dz, gy, arm: gy + C.armY, open: DCQ.arm.idle, sw: 0, drop: 0 } };
-  dc.m.choice = dc.m.end.choice; tcatch.sweep = TC.sweepTime;
+  dc.m.k.half = DC_HALF; dc.m.choice = dc.m.end.choice; tcatch.sweep = TC.sweepTime;
   dcLog("call"); flags.dcCalls = (flags.dcCalls || 0) + 1;
   [0, 0.16, 0.42, 0.58].forEach((w, i) => synthBlip("square", i % 2 ? 1180 : 940, i % 2 ? 1180 : 940, 0.1, 0.07, w));
   return true;
@@ -369,11 +399,11 @@ function dcEnd(why, pose) {
   const m = dc.m; if (!m) return; dcLog("end:" + why); flags.dcEnds = (flags.dcEnds || 0) + 1; if (why === "done") flags.dcDone = (flags.dcDone || 0) + 1;
   const held = !m.call; dcLampBack(); dc.m = null; dc.shot = null; if (held) dc.skip = 1;   // (never forced: his next launch is an ordinary one)
   m.gone = true; dc.wait = why === "ignored" ? DCQ.again : DCQ.first;
-  if (dc.drawn) { mkHide(); dc.drawn = false; } dcHideKit(); dcArmsBack(); dcLightsOff(m.tw.a); if (m.b.g) scene.remove(m.b.g);
+  if (dc.drawn) { mkHide(); dc.drawn = false; } dcHideKit(); dcArmsBack(); dcLightsOff(m.tw.a); if (m.b.g) scene.remove(m.b.g); if (m.two) dc2Off(m);
   if (dc.hud) { dc.hud = false; el.hud.classList.toggle("chase", state.viewChase); }
   if (!held || !pose) return;
   eventsArm();   // (what waits for this flight up there: rocket.js left it to us)
-  const S = m.ship, safe = why === "done" || why === "bang"; if (safe) { S.y = Math.max(S.y, m.tw.gy + DCQ.after.y); state.pitch = 90; }   // (straight up and as fast as he climbs by himself: the camera looks up at the sky, 137 draws; not over the whole city, 1460)
+  const S = m.ship, safe = why === "done" || why === "bang" || m.two; if (safe) { S.y = Math.max(S.y, m.tw.gy + DCQ.after.y); state.pitch = 90; }   // (straight up and as fast as he climbs by himself: the camera looks up at the sky, 137 draws; not over the whole city, 1460)
   state.x = S.x; state.y = S.y; state.z = S.z; const a = state.pitch * DEG, v = safe ? DCQ.after.v : S.v;
   rk.vx = m.hx * Math.cos(a) * v; rk.vy = Math.sin(a) * v; rk.vz = m.hz * Math.cos(a) * v; state.speed = v; state.phase = "AIRBORNE"; dcSpace(m);
   camera.position.set(S.x - m.hx * 34, S.y + 8 - 35 * Math.sin(a), S.z - m.hz * 34);   // (the chase camera's own place: it eases from there, not across the sky)
@@ -401,7 +431,7 @@ function dcTick(dt) {
   m.kitWait = dcShotTick(m, dt);
   if (!m.kitWait || k.phase === "pay") {
     const i = k.i, ph = k.phase; mkFrame(m, k, dt); if (ph === "do" && k.phase === "pay") { rsqDing(); dcLog("step"); }
-    if (k.fin) { k.i = k.rows.length - 1; dcEnd("done", true); return; }
+    if (k.fin) { k.i = k.rows.length - 1; dcEnd("done"); spawnForTakeoff(state.originIdx, state.dirIdx); camera.updateMatrixWorld(); return; }   // (the whole rocket on its pad again, ready to fly)
     if (k.i !== i) { m.payShot = null; m.kitWait = true; }   // (the next step's picture and `begin` come first)
   }
   dcWorld(m, dt);
@@ -409,7 +439,7 @@ function dcTick(dt) {
 // rocket.js updateRocket, in its flight's place: nothing of the flight model runs
 function dcFly() {
   const m = dc.m; dcArmsSet(m); rk.vx = rk.vy = rk.vz = 0; rk.igniteT = 0; rk.reentry = 0; state.speed = 0; state.airVy = null; forward.set(0, 1, 0);
-  setEngine(0); setReentryRoar(0); setRocketEngine(m.see === "ship" ? 1 : m.fire || 0, state.spaceF); rumble = 0;
+  setEngine(0); setReentryRoar(0); setRocketEngine(m.see === "ship" && !m.two ? 1 : m.fire || 0, state.spaceF); rumble = 0;
 }
 // flight.js framePicture's end: the camera is set; the kit's strip, rings and hand over it
 function dcLate() {

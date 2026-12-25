@@ -1037,6 +1037,7 @@ function rocketCullSatellites() {
   }
 }
 function rocketCanDeploySat() {
+  if (dcHolds()) return false;   // (v289) the double catch lets out its own
   return state.phase === "AIRBORNE" && !state.exploding && rocketIsFinal() && !rk.satOut && !rk.onBody && rk.chute === 0 &&
     (state.spaceF > 0.8 || rocketAlt() > RK.satAlt);
 }

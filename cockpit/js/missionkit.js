@@ -205,30 +205,31 @@ function mkStripBox(n) {
 function mkStripShow(k, m) {
   const N = mkNodes();
   if (!N.strip) return;
+  const lo = k.half && k.i >= k.half ? k.half : 0, rows = k.half ? k.rows.slice(lo, lo ? undefined : k.half) : k.rows;   // (v289) `k.half`: a long mission shows the pictures of the half he is in
   // (v240, QUEUE note b) a row's picture may be the play's own (`icon` a function of the act): the drum's step 7 is its skirt
   const icon = (r) => typeof r.icon === "function" ? r.icon(m) : r.icon;
-  const key = k.rows.map(r => r.key + (typeof r.icon === "function" ? ":" + icon(r).length : "")).join(",");
-  if (N.strip.dataset.n !== String(k.rows.length) || !N.strip.querySelector(".mkIcon") || N.strip.dataset.key !== key) {
+  const key = rows.map(r => r.key + (typeof r.icon === "function" ? ":" + icon(r).length : "")).join(",");
+  if (N.strip.dataset.n !== String(rows.length) || !N.strip.querySelector(".mkIcon") || N.strip.dataset.key !== key) {
     N.strip.innerHTML = "";
     const band = document.createElement("span"); band.className = "mkBand"; N.strip.appendChild(band);
-    for (const r of k.rows) {
+    for (const r of rows) {
       const s = document.createElement("span");
       s.className = "mkIcon"; s.dataset.k = r.key;
       s.innerHTML = icon(r) + '<svg class="mkStar" viewBox="0 0 40 40"><path d="M20 3 L25 14.5 L37.5 15.5 L28 24 L31 36.5 L20 30 L9 36.5 L12 24 L2.5 15.5 L15 14.5 Z" fill="#ffd23e" stroke="#7a5a08" stroke-width="2.5" stroke-linejoin="round"/></svg>';
       N.strip.appendChild(s);
     }
-    N.strip.dataset.n = String(k.rows.length); N.strip.dataset.key = key;
+    N.strip.dataset.n = String(rows.length); N.strip.dataset.key = key;
     mk.stripKey = "";
   }
   if (!mk.stripOn) { N.strip.classList.remove("mkHidden"); mk.stripOn = true; mk.stripKey = ""; }
   // laid out when the screen, the view or the buttons change; its state every frame it changes
   let btns = ""; for (const id in BUTTONS) if (el[id] && !el[id].classList.contains("hidden")) btns += id[0] + id.length;
-  const lay = innerWidth + "x" + innerHeight + (state.viewChase ? "c" : "s") + btns + "/" + k.rows.length;
+  const lay = innerWidth + "x" + innerHeight + (state.viewChase ? "c" : "s") + btns + "/" + rows.length;
   const st = k.i + "/" + k.done.map(d => d ? 1 : 0).join("") + (k.fin ? "f" : "");
   if (mk.stripKey === lay + "|" + st) return;
   const relay = !mk.stripKey.startsWith(lay + "|");
   mk.stripKey = lay + "|" + st;
-  if (relay) mk.strip = mkStripBox(k.rows.length);
+  if (relay) mk.strip = mkStripBox(rows.length);
   const B = mk.strip, kids = N.strip.querySelectorAll(".mkIcon"), n = kids.length;
   const total = (n - 1) * B.icon + B.cur + (n - 1) * B.gap;
   let x = (B.x0 + B.x1) / 2 - total / 2;
@@ -236,9 +237,9 @@ function mkStripShow(k, m) {
   const band = N.strip.querySelector(".mkBand");
   if (band) { const p = MK.strip.pad, hb = Math.max(B.icon, B.cur) / 2 + p; band.style.left = (x - p) + "px"; band.style.width = (total + 2 * p) + "px"; band.style.top = (cy - hb) + "px"; band.style.height = (2 * hb) + "px"; }
   for (let i = 0; i < n; i++) {
-    const cur = i === k.i && !k.fin, s = cur ? B.cur : B.icon, e = kids[i];
+    const cur = i + lo === k.i && !k.fin, s = cur ? B.cur : B.icon, e = kids[i];
     e.style.left = x + "px"; e.style.top = (cy - s / 2) + "px"; e.style.width = s + "px"; e.style.height = s + "px";
-    e.classList.toggle("cur", cur); e.classList.toggle("done", !!k.done[i]);
+    e.classList.toggle("cur", cur); e.classList.toggle("done", !!k.done[i + lo]);
     x += s + B.gap;
   }
 }

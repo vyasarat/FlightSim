@@ -1002,7 +1002,7 @@ module.exports = async function voiceChecks({ newPage, check, beat }) {
   const T = readTable();
   const ACTS = ["satellite", "dock", "telescope", "rescue", "jetride"];
   const NEW = ["dock", "telescope", "rescue", "jetride", "climber", "bus", "robbers", "catch"];   // (v275: the helicopter's rescue; v285: the Starship's double catch)
-  const LATER = { catch: /^(open|boom|s_wind|s_night|s_fog|celebrate2?|(step|hint)(1[3-9]|2\d))$/ }, LATER_CHEERS = ["off_you_pop", "round_the_world", "belly_first", "stacked_up"];   // (v285) its second half's, recorded, not in the game yet
+  const LATER = {}, LATER_CHEERS = [];   // (lines recorded and not in the game yet, by act: { act: /names/ }; none now)
   // ---- VO1. the files --------------------------------------------------------------------------------------------
   {
     const sw = fs.readFileSync(path.join(ROOT, "cockpit/sw.js"), "utf8"), html = fs.readFileSync(path.join(ROOT, "cockpit/index.html"), "utf8");
