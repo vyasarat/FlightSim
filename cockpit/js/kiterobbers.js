@@ -64,7 +64,7 @@ function krDt(dt) { return kr.slow === 1 ? dt : dt * kr.slow; }
 // the way the camera turns (rad) while the line winds a robber up, or null: to him, a little to the side, so that Kite is not over him
 function krLook() {
   if (kr.slow === 1 || !krNow()) { kr.side = 0; return null; }
-  const r = krWho(rsq.m), y = Math.atan2(he.x - r.x, he.z - r.z), a = KR.wind.aside * Math.min(1, camera.aspect), C = HE.cam;
+  const r = krSubject(krV), y = Math.atan2(he.x - r.x, he.z - r.z), a = KR.wind.aside * Math.min(1, camera.aspect), C = HE.cam;
   if (!kr.side) {   // (once: the side the camera has room on; with both, the nearer)
     const free = (q) => heClearTo(he.x, he.y + 0.6, he.z, he.x + Math.sin(y + q) * C.back, he.y + 0.6 + C.up, he.z + Math.cos(y + q) * C.back, C.clear), l = free(-a), g = free(a);
     kr.side = Math.abs(l - g) > 0.05 ? (l > g ? -1 : 1) : wrapPi((he.cam ? he.cam.yaw : he.psi) - y) < 0 ? -1 : 1;

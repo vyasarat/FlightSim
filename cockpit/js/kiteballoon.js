@@ -14,7 +14,7 @@
 // ---------------------------------------------------------------------------
 const KB = RSQ.balloon;
 const KB_PARTS = { which: ["snail", "octopus", "bunch"], whose: ["poppy", "drum", "seller"], where: ["zigzag", "bob", "round"], sur: ["zoom", "duck", "lift"], end: ["hundred", "parade", "bounce"] };
-const kb = { list: {}, b: null, rope: null, duck: null, props: {}, many: null, g: { x: 0, y: 0, z: 0 }, r: { x: 0, y: 0, z: 0 }, d: { x: 0, y: 0, z: 0 } };
+const kb = { list: {}, b: null, look: null, rope: null, duck: null, props: {}, many: null, g: { x: 0, y: 0, z: 0 }, r: { x: 0, y: 0, z: 0 }, d: { x: 0, y: 0, z: 0 } };
 
 // ---- the balloons: the knot at 0, all of it above, facing -z, about 10 m ------------------------------------------------------------------------
 const KB_SHAPE = {
@@ -105,7 +105,7 @@ const KB_ROWS = [
     enter(m) { rsqStationOff(m); m.s.hold = false; m.s.pt = 0; m.s.best = undefined; m.s.seeN = 0; }, frame(m, g, dt) { return kbAimed(m, dt, "balloon"); },
     done(m) { if (m.call) return false; const S = m.s; if (kbSeen(m, KB.see)) S.seeN += 1 / 60; return S.seeN > (krFar(kbBow(kb.d)) < 40 ? 0.05 : KB.seeT); }, onDone() { chirp(); } }),
   kbCatch({ key: "catch", pay: KB.pay.catch, icon: KR_I(kbBal(27, 13, 0.85, "#e0483e") + `<path d="M27 26 L20 31 L5 36" stroke="#ffd23e" stroke-width="4"/>`), then(m) { if (m.parts.sur !== "zoom") kbHangOn(m); },
-    payFrame(m) { const S = m.s, t = m.k.payT; if (S.beat < 1 && t > 0.3) { S.beat = 1; heTwang(); if (m.parts.sur !== "zoom") kmPop(); } if (m.parts.sur === "zoom" && S.beat < 2 && t > KB.zoom.at) { S.beat = 2; S.line = 0; kbTo("zoom"); kbPfft(KB.zoom.t); } } }),
+    payFrame(m) { const S = m.s, t = m.k.payT; if (S.beat < 1 && t > 0.3) { S.beat = 1; heTwang(); if (m.parts.sur !== "zoom") kmPop(); } if (m.parts.sur === "zoom" && S.beat < 2 && t > KB.zoom.at) { S.beat = 2; S.line = 0; const b = kb.b, F = KB.zoom.far, d = (f) => { const q = kbOn(m.st, b.s + f, b.t, kb.d); return Math.hypot(q.x - he.x, q.z - he.z); }; S.zf = d(F) >= d(-F) ? F : -F; kbTo("zoom"); kbPfft(KB.zoom.t); } } }),
   kbCatch({ key: "again", only: ["sur", "zoom"], pay: KB.pay.again, icon: KR_I(kbBal(27, 13, 0.7, "#e0483e") + `<path d="M4 8 Q12 4 10 12 Q8 20 17 17" stroke="#f2f4f7" stroke-width="2.500"/><path d="M27 24 L20 31 L5 36" stroke="#ffd23e" stroke-width="4"/>`),
     payFrame(m) { if (m.s.beat < 1 && m.k.payT > 0.3) { m.s.beat = 1; heTwang(); kmPop(); } } }),
   kmTapRow({ key: "duck", only: ["sur", "duck"], air: true, pay: KB.pay.duck, perch: () => kbHangPos(), icon: KR_I(kbBal(20, 27, 0.85, "#e0483e") + `<circle cx="17" cy="8" r="4.500" fill="#ffd23e" stroke="none"/><ellipse cx="23" cy="13" rx="8" ry="5" fill="#ffd23e" stroke="none"/><path d="M8 8 L13 7 L13 10 Z" fill="#ff7a1a" stroke="none"/>`),
@@ -135,12 +135,14 @@ function kbDuckFrame(m, dt, live) {
 function kbFrame(m, dt) {
   const live = m === rsq.m, S = m.s, T = m.st, b = kb.b, h = T.home, t = state.gameT, key = live ? krRow(m).key : "over", e = m.parts.end; if (!b) return;
   if (S.line) S.line += dt;
+  const zip = live && key === "catch" && m.k.phase === "pay" && m.parts.sur === "zoom"; kr.slow = zip ? KR.wind.slow : 1; if (!zip) kb.look = null;   // (he hangs in the air and watches it go: kiterobbers.js krLook)
   b.st0 += dt; b.sw = 0.12 * Math.sin(t * 1.3); b.sq = 1; let turn = 0.25 * Math.sin(t * 0.7); const u0 = b.st0, home = kbSpot(h);
   if (b.st === "drift") { if (!m.call) b.t += dt; b.s += kbV(b.t) * dt; const q = kbOn(T, b.s, b.t, kb.d), l = kmEase(u0 / 1.2); b.x = lerp(b.f.x, q.x, l); b.y = lerp(b.f.y, q.y, l) + 0.5 * Math.sin(t * 1.1); b.z = lerp(b.f.z, q.z, l); b.k = KB.k; }
   else if (b.st === "caught") { b.y += dt * 0.3 * Math.sin(t * 2); if (km.hang && T.view) { b.h += wrapPi(Math.atan2(T.view[0], T.view[1]) + 0.3 - b.h) * Math.min(1, 1.6 * dt); turn *= 0.6; } }   // (it turns its face to the picture)
   else if (b.st === "zoom") {   // pffft: round and round and up and down, to a little further along its way
-    const Z = KB.zoom, u = clamp(u0 / Z.t, 0, 1), q = kbOn(T, b.s + Z.far, b.t, kb.d), w = Math.sin(u * Math.PI), a = u * Z.turns * 6.283; b.x = lerp(b.f.x, q.x, kmEase(u)) + Math.sin(a) * Z.r[0] * w; b.z = lerp(b.f.z, q.z, kmEase(u)) + Math.sin(a * 0.5) * Z.r[1] * w; b.y = lerp(b.f.y, q.y, kmEase(u)) + (1 - Math.cos(a)) * Z.r[2] * w; b.sw = Math.sin(t * 20) * 0.5; turn = a; b.sq = 1 + 0.12 * Math.sin(t * 40) * w;
-    if (u >= 1) { b.s += Z.far; b.t = Math.max(b.t, KB.tire * 0.45); kbTo("drift"); }
+    const Z = KB.zoom, u = clamp(u0 / Z.t, 0, 1), q = kbOn(T, b.s + S.zf, b.t, kb.d), w = Math.sin(u * Math.PI), a = u * Z.turns * 6.283; b.x = lerp(b.f.x, q.x, kmEase(u)) + Math.sin(a) * Z.r[0] * w; b.z = lerp(b.f.z, q.z, kmEase(u)) + Math.sin(a * 0.5) * Z.r[1] * w; b.y = lerp(b.f.y, q.y, kmEase(u)) + (1 - Math.cos(a)) * Z.r[2] * w; b.sw = Math.sin(t * 20) * 0.5; turn = a; b.sq = 1 + 0.12 * Math.sin(t * 40) * w;
+    kb.look = { x: lerp(b.f.x, q.x, kmEase(u)), y: b.y * 0.35 + 0.65 * lerp(b.f.y, q.y, kmEase(u)), z: lerp(b.f.z, q.z, kmEase(u)) };   // (the camera goes with it, not round and round with it)
+    if (u >= 1) { b.s += S.zf; b.t = Math.max(b.t, KB.tire * 0.45); kbTo("drift"); }
   } else if (b.st === "tow") {   // over him and a little ahead, after him as he swings
     const O = KB.tow, l = kmEase(u0 / O.t), c = Math.cos(he.psi), s = Math.sin(he.psi), f = O.at[2] - state.speed * O.lag, x = he.x - s * f + c * O.at[0], z = he.z - c * f - s * O.at[0], y = he.y + O.at[1] + 0.45 * Math.sin(t * 2.6) - clamp(he.vy * 0.05, -1.2, 1.2);
     b.x = lerp(b.f.x, x, l); b.y = lerp(b.f.y, y, l); b.z = lerp(b.f.z, z, l); b.k = lerp(b.f.k, O.k, l); b.h += wrapPi(he.psi - b.h) * Math.min(1, 3 * dt); turn = 0.15 * Math.sin(t * 1.7);
@@ -196,7 +198,7 @@ function kbShot(m) {
 }
 const KB_DEF = kmDef({
   key: "balloon", rows: KB_ROWS, parts: KB_PARTS, frame: kbFrame, late: kbLate, shot: kbShot,
-  kite: { ring: (m) => krRow(m).home ? kbOwner(m) : kbRing(m), who: (m, out) => { const q = krRow(m).home ? kbOwner(m) : kbBow(kb.d); out.x = q.x; out.y = q.y; out.z = q.z; return out; },
+  kite: { ring: (m) => krRow(m).home ? kbOwner(m) : kbRing(m), who: (m, out) => { const q = krRow(m).home ? kbOwner(m) : kb.look || kbBow(kb.d); out.x = q.x; out.y = q.y; out.z = q.z; return out; },
     goal(m) { const g = kb.g; if (krRow(m).home) { const p = m.st.hp; g.x = p.x; g.y = p.y + KR.over; g.z = p.z; } else { kbBow(g); g.y += 2; } return g; },
     chase(m) { return krRow(m).home || !krRow(m).go ? 0 : 1 - smoothstep(KR.chase.near, KR.chase.far, krFar(kbBow(kb.d))); }, dive: (m) => /^(catch|again)/.test(krRow(m).key) && kb.b.st === "drift" ? kbTarget() : null },
   site() { kmBuild(true); const s = kbSite(rsqHand(KB_DEF).where); return { x: s.x, z: s.z }; },
