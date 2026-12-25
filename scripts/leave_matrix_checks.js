@@ -687,6 +687,13 @@ async function install(cfg) {
         if (k !== "monster" && (bzr.bus.g.visible || bzr.puffMesh.visible || bzr.sites.some(q => q.ground.visible || q.shelter.visible))) b("rescue mud left", "the stuck bus or its mud drawn in the " + state.vehicleKey);
       }
     }
+    // (v291) the little boat with its crew and Granny, the stuck train with its track and its solids, with none on
+    if (typeof hsr !== "undefined" && !(rsq.m || rsq.after)) {
+      const V = hsr.built ? [["boat", hsr.boat], ["sandbank", hsr.sand], ["basket", hsr.basket], ["boat pad", hsr.pad], ...hsr.folk.map(g => ["granny", g]), ...Object.values(hsr.crews).flat().map(g => ["crew", g])] : [];
+      if (ttr.built) V.push(["wheels", ttr.wheels], ["red ring", ttr.eye], ...ttr.sites.filter(q => q.track).flatMap(q => [["track", q.track], ["tunnels", q.things]]), ...Object.values(ttr.looks).flatMap(L => [L.eng, ...L.cars, ...L.in]).map(g => ["train", g]));
+      const left = V.filter(q => q[1].visible).map(q => q[0]); if (ttr.built && ttr.sol.some(q => q.o3.c[1] > -5e3)) left.push("the train's solids");
+      if (left.length) b("rescue left drawn", "v291's things drawn with none on: " + left.join(", "));
+    }
     // (v283) Captain Kite's robbers: them, the loot, the line, the arrow with none on; his town's station out of the hero
     if (typeof kr !== "undefined" && kr.built) {
       const on = k === "hero" && !menuOpen() && !dadActive(), left = [["Nick", kr.rob.nick.g], ["Paul", kr.rob.paul.g], ["line", kr.line], ["star", kr.st.star], ["arrow", kr.arrow], ["ducks", kr.ducks], ["confetti", kr.conf], ["tub", kr.tub.g], ["tub wheel", kr.tub.wheel]].concat(kr.st.loot.map((g, i) => ["loot " + i, g]), kr.st.crowd.map((g, i) => ["person " + i, g])).filter(q => q[1].visible).map(q => q[0]);

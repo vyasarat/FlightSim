@@ -55,10 +55,10 @@ module.exports = async function truckTrainChecks({ newPage, check, beat }) {
       check(`TT6 (${at}) a bang forced at each of the eight steps: the train and everyone in it whole all through it, and it goes on to its happy end`, b.every(ok), b.filter(q => !ok(q)));
     }
     if (want(7)) {
-      const x = await ev("TT7", () => ["cards", "vehicles", "vehicle"].flatMap(way => ["go", "clear", "free"].map(key => { const H = __HR; H.startT(0, 0, 110); rsqForce("train"); H.act({ react: 0.1 }); const got = H.to(key), no = []; if (way === "vehicles") { bzr.auto = null; __lp.state.speed = 0; H.step(3); }
-        if (way !== "vehicle") { const b = way === "cards" ? el.menuBtn : el.vehBtn, r = b.getBoundingClientRect(); if (r.width < 2 || b.classList.contains("hidden")) no.push("no button"); H.tap(r.left + r.width / 2, r.top + r.height / 2); if (!menuOpen()) no.push("not opened"); } else { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); }
-        const now = !rsq.m; if (way === "vehicle") H.step(30); const left = H.leaves(); H.step(30); __lp.api.skipScreens(); return { way, key, got, now, left, no }; })));
-      check(`TT7 (${at}) both buttons that open the cards and another vehicle, at three steps each: over that frame, nothing left`, x.every(q => q.got && q.now && !q.left.length && !q.no.length), x.filter(q => !(q.got && q.now && !q.left.length && !q.no.length)));
+      const x = await ev("TT7", () => ["cards", "vehicles", "vehicle", "place", "dad"].flatMap(way => ["go", "clear", "free"].map(key => { const H = __HR; H.startT(0, 0, 110); rsqForce("train"); H.act({ react: 0.1 }); const got = H.to(key), no = []; if (way === "vehicles") { bzr.auto = null; __lp.state.speed = 0; H.step(3); }
+        if (way === "cards" || way === "vehicles") { const b = way === "cards" ? el.menuBtn : el.vehBtn, r = b.getBoundingClientRect(); if (r.width < 2 || b.classList.contains("hidden")) no.push("no button"); H.tap(r.left + r.width / 2, r.top + r.height / 2); if (!menuOpen()) no.push("not opened"); } else if (way === "place") __lp.api.spawnAt(1, 0); else if (way === "dad") __lp.dadEnter("canyon"); else { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); }
+        const now = !rsq.m; if (way === "vehicle" || way === "dad") H.step(30); const left = H.leaves().filter(q => way !== "dad" || q !== "chase class"); H.step(30); if (way === "dad") __lp.dadExit(); __lp.api.skipScreens(); if (way === "place" || way === "dad") __lp.api.setVehicle("prop"); return { way, key, got, now, left, no }; })));
+      check(`TT7 (${at}) both buttons that open the cards, another vehicle, another place and dad mode, at three steps each: over that frame, nothing left`, x.every(q => q.got && q.now && !q.left.length && !q.no.length), x.filter(q => !(q.got && q.now && !q.left.length && !q.no.length)));
     }
     if (want(8)) {
       const r = await ev("TT8", () => { const H = __HR, S = __lp.state, out = [], c0 = flags.monCrushes || 0;
