@@ -121,8 +121,7 @@ before 2026-12-11 (done items, old notes Q-1 to Q-45) is archived at the end of 
    side (the view swinging back); the Starship is dark against its dark tower; a tree between camera and truck at the new farm; from far off (4 km) the
    helicopter's mission is about a minute and a half, half of it the way there.
 3a. **Captain Kite's cat and balloon, polish** (v293; none of it blocks): the view as he tows the balloon home over the long avenues is the dearest of
-   his (793 draws in the render rig, which had not merged the still things yet; `kite_missions_renders.js` now merges them first and says whose the most
-   are).
+   his (535 draws, 5 of them the mission's own; the rest is the city, which plain swinging draws there too).
 3a. **The double catch, polish** (v289's reviews, 2026-12-24; none of it blocks): step 21, the ship is small and dull beside the tower and the
    rainbow, worst in fog; step 23, two rings, and the white one is his handle; step 16, no click or flash as the picture is taken, and the game's camera
    button looks like the same idea; step 24, the ship turns dark grey; step 19's track is thin and dim on black; step 20 shows no boom, and its line does not

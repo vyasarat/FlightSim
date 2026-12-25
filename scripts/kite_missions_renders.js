@@ -2,7 +2,7 @@
 // Captain Kite's cat on the roof and his runaway balloon (v293) as he sees them, at both iPad shapes, played by a real finger.
 //   node scripts/kite_missions_renders.js [outDir] [--key=cat|balloon] [--set=0|1|2] [--only=<substring of a shot's name>] [--vp=1024x768]
 // Each says what it costs: "draws 640 own 9" -- the whole picture with the still things merged as they are in his game (perf.js merges them only after 90 frames
-// drawn, and this draws a few a picture: counted without that, a view over the city is about 200 too many), and what is the mission's own. Over `MANY`: whose the most are.
+// drawn, so this draws those first: counted without that, a view over the city is about 200 too many), and what is the mission's own. Over `MANY`: whose the most are.
 const path = require("path"), fs = require("fs");
 const { launch, openGame, serve } = require("./art_rig.js"), { fakeTouchInstall } = require("./noisy_drive.js");
 const { heliRescueInstall } = require("./heli_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js"), { kiteMissionsInstall } = require("./kite_missions_play.js");
@@ -13,9 +13,9 @@ const MANY = 450;
 // each: the row and phase it is taken in, and s after that began
 const SHOTS = {
   cat: [["01-call", "find", "call", 2.2], ["02-find", "find", "do", 2.5], ["03-find-near", "find", "near", 75], ["04-surprise", "wake|birds|hello", "on", 0.6], ["05-surprise-pay", "wake|birds|hello", "pay", 1.0], ["06-after", "after", "do", 0.8], ["07-climb", "climb", "on", 0.6], ["08-climb-pay", "climb", "pay", 1.3],
-    ["09-carry", "carry", "do", 1.6], ["10-carry-near", "carry", "near", 95], ["11-give", "give", "on", 0.6], ["12-give-pay", "give", "pay", 1.6], ["13-party", "party", "on", 1.6], ["14-ending", "party", "pay", 3.0], ["15-ending-late", "party", "pay", 6.5]],
+    ["09-carry", "carry", "do", 1.6], ["10-carry-near", "carry", "near", 95], ["11-give", "give", "on", 0.6], ["12-give-pay", "give", "pay", 1.6], ["13-party", "party", "on", 1.6], ["14-ending", "party", "pay", 3.0], ["15-ending-late", "party", "pay", 6.5], ["16-radio", "party", "free", 0.8]],
   balloon: [["01-call", "find", "call", 2.2], ["02-find", "find", "do", 1.0], ["03-catch", "catch", "do", 0.8], ["04-catch-near", "catch", "near", 50], ["05-caught", "catch", "pay", 0.9], ["05b-zoom", "catch", "pay", 1.4], ["06-zoom", "catch", "pay", 2.2], ["06b-zoom", "catch", "pay", 3.1], ["07-surprise", "again|duck|lift", "any", 0.7], ["08-surprise-pay", "again|duck|lift", "pay", 0.7], ["08b-surprise-late", "duck|lift", "pay", 2.4],
-    ["09-tow", "tow", "do", 1.8], ["10-tow-near", "tow", "near", 95], ["11-tie", "tie", "on", 0.6], ["12-pump", "pump", "on", 0.6], ["13-pump-pay", "pump", "pay", 1.4], ["14-party", "party", "on", 1.6], ["15-ending", "party", "pay", 3.0], ["16-ending-late", "party", "pay", 6.3]],
+    ["09-tow", "tow", "do", 1.8], ["10-tow-near", "tow", "near", 95], ["11-tie", "tie", "on", 0.6], ["12-pump", "pump", "on", 0.6], ["13-pump-pay", "pump", "pay", 1.4], ["14-party", "party", "on", 1.6], ["15-ending", "party", "pay", 3.0], ["16-ending-late", "party", "pay", 6.3], ["17-radio", "party", "free", 0.8]],
 };
 (async () => {
   fs.mkdirSync(out, { recursive: true });
@@ -23,6 +23,8 @@ const SHOTS = {
   for (const [W, H] of vps) {
     const p = await openGame(b, port, { width: W, height: H, errors });
     for (const f of [fakeTouchInstall, heliRescueInstall, kiteRobbersInstall, kiteMissionsInstall]) await p.evaluate(f);
+    // (as in his game after two seconds of it: a still thing is merged once it has been seen to stand still for 90 frames drawn)
+    await p.evaluate(() => { __HR.start(); __HR.step(30); __lp.noRender = false; window.__paint(); PERF.flush(); for (let i = 0; i < TUNE.perf.stableFrames + 5; i++) { __HR.step(1); window.__paint(); } PERF.flush(); __lp.noRender = true; });
     for (const key of keys) for (const n of sets) {
       const name0 = `${key}${n + 1}`; if (only && !SHOTS[key].some(s => `${name0}-${s[0]}`.includes(only))) continue;
       const parts = await p.evaluate(([key, n]) => { __lp.noRender = true; window.__km = null; __HR.start(); __HR.step(60); const q = __HR.sets(key)[n]; __HR.mission(key, q); return q; }, [key, n]); console.log(name0, JSON.stringify(parts));
@@ -34,7 +36,9 @@ const SHOTS = {
             if (!here && k.rows.findIndex(q => L.includes(q.key)) < k.i) return false;
             if (ph === "near") { if (here && k.phase === "do" && !m.call && krFar(m.def.kite.ring(m)) < at) return true; if (here && k.phase !== "do") return false; }
             else if (here && (ph === "any" ? !/pay$/.test(key) : key === H.row() + ph) && S.gameT - G.t >= at) return true;
-            if (m.call && ph === "call") H.step(1); else if (here && (ph === "on" || ph === "any") && m.on) H.step(1); else H.point();
+            if (ph === "free" && here && k.phase === "pay") {   // (a finger, and Kite is his again: the radio button is there)
+              if (rsqOver(m)) { H.step(1); if (S.gameT - G.f >= at) return true; } else { if (!H.held) { H.down(innerWidth * 0.3, innerHeight * 0.55); H.held = true; } H.step(1); if (rsqOver(m)) { H.lift(); G.f = S.gameT; } }
+            } else if (m.call && ph === "call") H.step(1); else if (here && (ph === "on" || ph === "any") && m.on) H.step(1); else H.point();
           }
           return false;
         }, [row, ph, at]);

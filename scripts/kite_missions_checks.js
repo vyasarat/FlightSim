@@ -10,6 +10,8 @@
 //   KM7  every roof and every home: clear of the roofs' own things and of every wall, both pictures clear, a way on to it; nothing in the solids registry
 //   KM8  with no mission on nothing here touches his swinging
 //   KM9  a finger all through the last scene: Kite stays in the picture; after that it is his again, and he is never left standing on air
+//   KM10 the radio button in all three of his endings: not there before Kite is his again, there the next moment, on the glass; tapped at once, while the voice is still
+//        telling the last one: that is said to its end, then the next one's opening, neither cut; nothing left of the last one; and so again
 const { fakeTouchInstall } = require("./noisy_drive.js"), { heliRescueInstall } = require("./heli_rescue_play.js"), { kiteRobbersInstall } = require("./kite_robbers_play.js"), { kiteMissionsInstall } = require("./kite_missions_play.js");
 const { fastSkip } = require("./harness_tiers.js");
 const SUR = { cat: { sleep: ["wake"], birds: ["birds"], hop: ["hello", "after"] }, balloon: { zoom: ["again"], duck: ["duck"], lift: ["lift"] } };
@@ -61,11 +63,12 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
     }
     if (want(5)) for (const key of ["cat", "balloon"]) for (const sur of Object.keys(SUR[key])) {
       const r = await ev(`KM5 ${key} ${sur}`, ([key, sur, STEPS]) => STEPS.flatMap((row, i) => ["cards", "vehicle", "pay", ["other", "dad", "again"][i % 3]].map(way => {
-        const H = __HR; H.start(); H.mission(key, { sur }); const got = H.toRow(row); if (way === "pay") H.run(60, m => m.k.phase === "pay" && m.k.i >= i); H.step(way === "pay" ? 20 : 5); H.lift(); let open = true;
-        if (way === "vehicle") { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); } else if (way === "other") { rsqForce(key === "cat" ? "balloon" : "robbers"); rsqEnd("left"); H.step(60); } else if (way === "dad") { dadEnter(); H.step(3); const L = H.leaves(); open = !L.length; dadExit(); H.step(1); } else if (way === "again") { __lp.api.setVehicle("hero"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); } else { const b = !el.menuBtn.classList.contains("hidden") ? el.menuBtn : el.vehBtn, q = b.getBoundingClientRect(); H.tap(q.left + q.width / 2, q.top + q.height / 2); open = menuOpen(); }
-        H.step(3); const left = H.leaves(); if (way === "other" && he.mode === "leg" && he.leg && he.leg.T > 1e6) left.push("hanging in the air"); __lp.api.skipScreens(); return { row, way, got, open, left };
+        const H = __HR; H.start(); H.mission(key, { sur }); const got = H.toRow(row); if (way === "pay") H.run(60, m => m.k.phase === "pay" && m.k.i >= i); H.step(way === "pay" ? 20 : 5); H.lift(); let open = true, inside = null;
+        if (way === "vehicle") { __lp.api.setVehicle("prop"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); } else if (way === "other") { rsqForce(key === "cat" ? "balloon" : "robbers"); rsqEnd("left"); H.step(60); } else if (way === "dad") { dadEnter(); H.step(3); inside = H.leaves(); dadExit(); H.step(1); } else if (way === "again") { __lp.api.setVehicle("hero"); __lp.api.spawnAt(0, 0); __lp.api.skipScreens(); } else { const b = !el.menuBtn.classList.contains("hidden") ? el.menuBtn : el.vehBtn, q = b.getBoundingClientRect(); H.tap(q.left + q.width / 2, q.top + q.height / 2); open = menuOpen(); }
+        H.step(3); const left = H.leaves(); if (way === "other" && he.mode === "leg" && he.leg && he.leg.T > 1e6) left.push("hanging in the air"); __lp.api.skipScreens(); return { row, way, got, open, left, inside };
       })), [key, sur, STEPS[key](sur)]);
-      if (sur === "sleep") { const n = await page.evaluate(() => { const H = __HR; H.start(); return H.leaves(); }); if (n.length) r.push({ row: "start", left: n }); } const bad = r.filter(q => !(q.got && q.open && !q.left.length)); check(`KM5 ${key} (${sur}) the cards, another vehicle, himself again, dad mode and another mission, at every step and in every payoff: over that frame, nothing of it left`, !bad.length, bad);
+      if (sur === "sleep") { const n = await page.evaluate(() => { const H = __HR; H.start(); return H.leaves(); }); if (n.length) r.push({ row: "start", left: n }); } const bad = r.filter(q => !(q.got && q.open && !q.left.length)); check(`KM5 ${key} (${sur}) the cards, another vehicle, himself again, dad mode (once it is left) and another mission, at every step and in every payoff: over that frame, nothing of it left`, !bad.length, bad);
+      check(`(hidden switch) KM5 ${key} (${sur}) inside dad mode, nothing of it drawn`, r.filter(q => q.inside).length > 0 && r.every(q => !q.inside || !q.inside.length), r.filter(q => q.inside && q.inside.length));
     }
     if (want(6)) {
       const r = await ev("KM6", () => { const o = { twice: 0, n: {}, lines: [], deck: [] }; for (const key of ["cat", "balloon"]) { const d = __HR.def(key), seen = {}; let was = {}; for (let i = 0; i < 40; i++) { const p = rsqHand(d, true); for (const k in p) { if (p[k] === was[k]) o.twice++; (seen[k] = seen[k] || {})[p[k]] = 1; } was = p; } for (const k in d.parts) o.n[key + "." + k] = [Object.keys(seen[k]).length, d.parts[k].length];
@@ -95,6 +98,25 @@ module.exports = async function kiteMissionsChecks({ newPage, check, beat }) {
         if (down) H.up(); const u0 = S.gameT; while (rsq.m && S.gameT - u0 < 20) H.step(1); H.step(240); o.end = rsq.log.slice(-1)[0].what; o.stands = he.mode === "stand"; o.air = he.mode === "stand" ? +Math.min(...he.grid.boxes.filter(b => Math.abs(b.x - he.x) < b.hw + 0.5 && Math.abs(b.z - he.z) < b.hd + 0.5).map(b => Math.abs(b.y1 + HE.height / 2 - he.y)).concat(Math.abs(krFeet(he.x, he.z) + HE.height / 2 - he.y))).toFixed(2) : 0; o.turn = Math.round(RSQ.cam.t * 60); rsqReset(); return o;
       }), [key, end]);
       check(`KM9 ${key} (${end}) a finger all through the last scene, tapping, held or none: Kite stays in the picture; after that it is his again; and he is never left standing on air`, r.every(q => q.got && q.n > 200 && q.end === "end:done" && !q.early && !q.lost && q.worst <= q.turn && q.air < 0.6) && r.filter(q => q.way !== "none").every(q => q.free), r);
+    }
+    if (want(10)) {
+      const r = await ev("KM10", async () => {
+        const H = __HR, S = __lp.state, out = [], last = (m) => m.k.i === m.k.rows.length - 1; try { await __lp.audio.unlock(); } catch (e) {}
+        for (let i = 0; i < 60 && __lp.audio.ctxState() !== "running"; i++) await new Promise(r => setTimeout(r, 50));
+        const load = async () => { voLoadFrame(); for (let i = 0; i < 300 && [...(vo.actWant || ["-"])].some(f => !vo.bufs[f]); i++) { voLoadFrame(); await new Promise(r => setTimeout(r, 50)); } };
+        H.start();
+        for (const [key, parts] of [["robbers", {}], ["cat", {}], ["balloon", { end: "bounce" }], ["balloon", { end: "hundred" }], ["robbers", {}]]) {
+          rsqReset(); H.step(3); H.mission(key, parts); rsqJoin(rsq.m); H.step(2); await load(); const m = rsq.m, o = { key, early: 0 }; H.run(300, last); await load(); const n0 = vo.seq; H.run(60, q => last(q) && q.k.phase === "pay"); H.lift();
+          const b = el.radioBtn, there = () => !b.classList.contains("hidden") && rsqRadioShows(); H.down(innerWidth * 0.3, innerHeight * 0.55); for (let i = 0; i < 1200 && rsq.m === m && !rsqOver(m); i++) { if (there()) o.early++; H.step(1); } H.up(); o.free = +m.k.payT.toFixed(2);
+          for (o.wait = 0; o.wait < 60 && !there(); o.wait++) H.step(1); const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; o.top = q.width > 40 && b.contains(document.elementFromPoint(x, y)); o.live = rsq.m === m; o.says = vo.cur && vo.cur.kind; const d0 = flags.rsqDone || 0;
+          H.tap(x, y); H.step(1); const n = rsq.m; o.next = !!n && n !== m && !n.call && n.key; o.done = (flags.rsqDone || 0) - d0; o.left = H.leaves().filter(l => ({ robbers: /^(nick|paul|loot|crowd|star)/, cat: /^cat/, balloon: /^balloon/ })[key].test(l));
+          for (let i = 0; i < 60 * 24 && !(vo.log.some(e => e.n >= n0 && e.kind === "open" && e.t1 <= vo.t)); i++) H.step(1);
+          const L = vo.log.filter(e => e.n >= n0 && /proud|celebrate|open/.test(e.kind)); o.said = L.map(e => [e.id, e.kind, +e.t0.toFixed(2), +e.t1.toFixed(2), e.why || ""]);
+          o.order = L.map(e => e.kind).join(); o.cut = L.filter(e => e.cut !== null).length; o.gap = L.length === 3 ? +(L[2].t0 - L[1].t1).toFixed(2) : null; o.over = L.some((e, i) => i && (e.t0 < L[i - 1].t1 - 0.02 || e.at < L[i - 1].stop - 0.02)); o.whose = !!n && L.length === 3 && L[2].file.startsWith(VO_ACTS[n.key].dir + "/"); out.push(o);
+        }
+        rsqReset(); return out;
+      });
+      check("KM10 the radio button in his endings: there the moment Kite is his again, not before; tapped at once, what is being said of the last one is said to its end, then the next one's opening, neither cut; the last one put away", r.every(o => !o.early && o.live && o.wait <= 3 && o.top && o.next && o.done === 1 && !o.left.length && o.free < 8.5 && o.order === "proud,celebrate,open" && !o.cut && !o.over && o.gap >= 0 && o.gap < 2 && o.whose) && r.filter(o => o.says === "celebrate").length >= 3, r);
     }
     check(`KM0 (${at}) no error on the page`, !errors.length, errors.slice(0, 5));
     await ctx.close();
